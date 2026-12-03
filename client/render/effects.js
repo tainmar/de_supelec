@@ -1,0 +1,167 @@
+// Short-lived visual effects: tracers, bullet holes, sparks, blood, glass shards, explosions.
+
+import * as THREE from '/vendor/three.module.js';
+import { q2t } from './world.js';
+import { flashTexture } from './models.js';
+
+function dotTexture(inner, outer) {
+  const c = document.createElement('canvas');
+  c.width = c.height = 32;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
+  g.addColorStop(0, inner);
+  g.addColorStop(0.55, inner);
+  g.addColorStop(1, outer);
+  ctx.fillStyle = g;
+  ctx.fillRect(0, 0, 32, 32);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.NoColorSpace;
+  return t;
+}
+
+const tmpA = new THREE.Vector3();
+const tmpB = new THREE.Vector3();
+
+export class Effects {
+  constructor(scene) {
+    this.scene = scene;
+    this.items = [];
+    this.decals = [];
+    this.maxDecals = 200;
+    this.decalGeo = new THREE.PlaneGeometry(2.4, 2.4);
+    this.decalMat = new THREE.MeshBasicMaterial({ map: dotTexture('rgba(20,18,15,0.95)', 'rgba(20,18,15,0)'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    this.bloodDecalMat = new THREE.MeshBasicMaterial({ map: dotTexture('rgba(110,0,0,0.85)', 'rgba(110,0,0,0)'), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2 });
+    this.sparkMat = new THREE.SpriteMaterial({ map: dotTexture('rgba(255,230,160,1)', 'rgba(255,160,40,0)'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+    this.dustMat = new THREE.SpriteMaterial({ map: dotTexture('rgba(170,160,140,0.6)', 'rgba(170,160,140,0)'), depthWrite: false, transparent: true });
+    this.bloodMat = new THREE.SpriteMaterial({ map: dotTexture('rgba(150,0,0,0.9)', 'rgba(120,0,0,0)'), depthWrite: false, transparent: true });
+    this.smokeMat = new THREE.SpriteMaterial({ map: dotTexture('rgba(60,58,55,0.7)', 'rgba(60,58,55,0)'), depthWrite: false, transparent: true });
+    this.fireMat = new THREE.SpriteMaterial({ map: dotTexture('rgba(255,200,90,1)', 'rgba(255,80,0,0)'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+    this.flashMat = new THREE.SpriteMaterial({ map: flashTexture(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+    this.tracerMat = new THREE.LineBasicMaterial({ color: '#ffe9a8', transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
+    this.glassMat = new THREE.MeshBasicMaterial({ color: '#a9c8e0', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
+    this.shardGeo = new THREE.BufferGeometry();
+    this.shardGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 3, 0.5, 0, 1, 3, 0], 3));
+  }
+
+  add(obj, life, update) {
+    this.scene.add(obj);
+    this.items.push({ obj, life, t: 0, update });
+  }
+
+  sprite(mat, posQ, size, life, vel = null, grav = 0, grow = 0) {
+    const s = new THREE.Sprite(mat.clone());
+    q2t(posQ, s.position);
+    s.scale.set(size, size, size);
+    const v = vel ? q2t(vel) : null;
+    this.add(s, life, (it, dt) => {
+      const k = 1 - it.t / it.life;
+      s.material.opacity = k;
+      if (v) {
+        v.y -= grav * dt;
+        s.position.addScaledVector(v, dt);
+      }
+      if (grow) { const sc = size * (1 + grow * it.t); s.scale.set(sc, sc, sc); }
+    });
+    return s;
+  }
+
+  tracer(startQ, endQ) {
+    const g = new THREE.BufferGeometry().setFromPoints([q2t(startQ, tmpA).clone(), q2t(endQ, tmpB).clone()]);
+    const l = new THREE.Line(g, this.tracerMat.clone());
+    this.add(l, 0.06, (it) => { l.material.opacity = 0.55 * (1 - it.t / it.life); });
+    l.userData.dispose = () => g.dispose();
+  }
+
+  muzzle(posQ) {
+    const s = this.sprite(this.flashMat, posQ, 10, 0.05);
+    s.material.rotation = Math.random() * Math.PI;
+  }
+
+  decal(posQ, normalQ, blood = false) {
+    const m = new THREE.Mesh(this.decalGeo, blood ? this.bloodDecalMat : this.decalMat);
+    const n = q2t(normalQ).normalize();
+    q2t(posQ, m.position).addScaledVector(n, 0.08);
+    m.lookAt(m.position.clone().add(n));
+    m.rotateZ(Math.random() * Math.PI);
+    if (blood) m.scale.setScalar(3 + Math.random() * 3);
+    this.scene.add(m);
+    this.decals.push(m);
+    if (this.decals.length > this.maxDecals) this.scene.remove(this.decals.shift());
+  }
+
+  impact(posQ, normalQ, sky = false) {
+    if (sky) return;
+    if (normalQ) this.decal(posQ, normalQ);
+    const n = normalQ || [0, 0, 1];
+    for (let i = 0; i < 4; i++) {
+      const v = [n[0] * 60 + (Math.random() - 0.5) * 120, n[1] * 60 + (Math.random() - 0.5) * 120, n[2] * 60 + Math.random() * 80];
+      this.sprite(this.sparkMat, posQ, 1.2, 0.15 + Math.random() * 0.1, v, 400);
+    }
+    this.sprite(this.dustMat, [posQ[0] + n[0] * 2, posQ[1] + n[1] * 2, posQ[2] + n[2] * 2], 6, 0.5, [n[0] * 20, n[1] * 20, n[2] * 20 + 10], 0, 1.5);
+  }
+
+  blood(posQ, dirQ) {
+    for (let i = 0; i < 7; i++) {
+      const v = [dirQ[0] * 80 + (Math.random() - 0.5) * 90, dirQ[1] * 80 + (Math.random() - 0.5) * 90, dirQ[2] * 80 + Math.random() * 60];
+      this.sprite(this.bloodMat, posQ, 2.2 + Math.random() * 2, 0.35 + Math.random() * 0.2, v, 500);
+    }
+    this.sprite(this.bloodMat, posQ, 7, 0.25, null, 0, 1.2);
+  }
+
+  bloodSplat(posQ, normalQ) { this.decal(posQ, normalQ, true); }
+
+  glass(mins, maxs) {
+    const n = 26;
+    for (let i = 0; i < n; i++) {
+      const p = [mins[0] + Math.random() * (maxs[0] - mins[0]), mins[1] + Math.random() * (maxs[1] - mins[1]), mins[2] + Math.random() * (maxs[2] - mins[2])];
+      const m = new THREE.Mesh(this.shardGeo, this.glassMat);
+      q2t(p, m.position);
+      m.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+      const sc = 0.6 + Math.random() * 1.6;
+      m.scale.set(sc, sc, sc);
+      const v = new THREE.Vector3((Math.random() - 0.5) * 120, Math.random() * 60, (Math.random() - 0.5) * 120);
+      const spin = new THREE.Vector3(Math.random() * 10, Math.random() * 10, Math.random() * 10);
+      const floorY = m.position.y - (p[2] - mins[2]) - 2;
+      this.add(m, 1.6 + Math.random() * 0.6, (it, dt) => {
+        v.y -= 800 * dt;
+        m.position.addScaledVector(v, dt);
+        if (m.position.y < floorY) { m.position.y = floorY; v.set(0, 0, 0); spin.set(0, 0, 0); }
+        m.rotation.x += spin.x * dt; m.rotation.y += spin.y * dt; m.rotation.z += spin.z * dt;
+      });
+    }
+  }
+
+  explosion(posQ) {
+    for (let i = 0; i < 40; i++) {
+      const v = [(Math.random() - 0.5) * 700, (Math.random() - 0.5) * 700, Math.random() * 600];
+      this.sprite(this.fireMat, posQ, 30 + Math.random() * 40, 0.6 + Math.random() * 0.6, v, 200, 2);
+    }
+    for (let i = 0; i < 30; i++) {
+      const v = [(Math.random() - 0.5) * 300, (Math.random() - 0.5) * 300, 80 + Math.random() * 200];
+      this.sprite(this.smokeMat, posQ, 60 + Math.random() * 60, 2.5 + Math.random() * 1.5, v, -20, 1.5);
+    }
+    const light = new THREE.PointLight('#ffb060', 6, 1500, 1.2);
+    q2t(posQ, light.position);
+    this.add(light, 0.8, (it) => { light.intensity = 6 * (1 - it.t / it.life); });
+  }
+
+  clearDecals() {
+    for (const d of this.decals) this.scene.remove(d);
+    this.decals = [];
+  }
+
+  update(dt) {
+    for (let i = this.items.length - 1; i >= 0; i--) {
+      const it = this.items[i];
+      it.t += dt;
+      if (it.t >= it.life) {
+        this.scene.remove(it.obj);
+        if (it.obj.userData.dispose) it.obj.userData.dispose();
+        if (it.obj.isSprite) it.obj.material.dispose();
+        this.items.splice(i, 1);
+        continue;
+      }
+      if (it.update) it.update(it, dt);
+    }
+  }
+}

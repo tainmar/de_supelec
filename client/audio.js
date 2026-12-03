@@ -1,0 +1,265 @@
+// Synthesized sound effects (WebAudio), positional in Quake coordinates.
+
+export class Audio {
+  constructor() {
+    this.ctx = null;
+    this.volume = 0.7;
+    this.enabled = true;
+  }
+
+  init() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) { this.enabled = false; return; }
+    this.ctx = new AC();
+    this.master = this.ctx.createGain();
+    this.master.gain.value = this.volume;
+    const comp = this.ctx.createDynamicsCompressor();
+    comp.threshold.value = -14;
+    comp.ratio.value = 4;
+    this.master.connect(comp).connect(this.ctx.destination);
+    const len = this.ctx.sampleRate * 2;
+    this.noise = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+    const d = this.noise.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    this.listener = this.ctx.listener;
+  }
+
+  setVolume(v) {
+    this.volume = v;
+    if (this.master) this.master.gain.value = v;
+  }
+
+  // pos: Quake coords or null (2D). Returns the node to connect sources to.
+  out(pos, gain = 1) {
+    const g = this.ctx.createGain();
+    g.gain.value = gain;
+    if (pos) {
+      const p = this.ctx.createPanner();
+      p.panningModel = 'equalpower';
+      p.distanceModel = 'inverse';
+      p.refDistance = 160;
+      p.rolloffFactor = 1.1;
+      p.maxDistance = 6000;
+      if (p.positionX) { p.positionX.value = pos[0]; p.positionY.value = pos[2]; p.positionZ.value = -pos[1]; }
+      else p.setPosition(pos[0], pos[2], -pos[1]);
+      g.connect(p).connect(this.master);
+    } else g.connect(this.master);
+    return g;
+  }
+
+  setListener(pos, fwd, up) {
+    if (!this.ctx) return;
+    const l = this.listener;
+    const t = this.ctx.currentTime;
+    if (l.positionX) {
+      l.positionX.setValueAtTime(pos.x, t); l.positionY.setValueAtTime(pos.y, t); l.positionZ.setValueAtTime(pos.z, t);
+      l.forwardX.setValueAtTime(fwd.x, t); l.forwardY.setValueAtTime(fwd.y, t); l.forwardZ.setValueAtTime(fwd.z, t);
+      l.upX.setValueAtTime(up.x, t); l.upY.setValueAtTime(up.y, t); l.upZ.setValueAtTime(up.z, t);
+    } else {
+      l.setPosition(pos.x, pos.y, pos.z);
+      l.setOrientation(fwd.x, fwd.y, fwd.z, up.x, up.y, up.z);
+    }
+  }
+
+  ready() { return this.enabled && this.ctx && this.ctx.state === 'running'; }
+
+  noiseBurst(dest, { t0 = 0, dur = 0.1, type = 'lowpass', freq = 2000, q = 0.7, gain = 1, attack = 0.002, freqEnd = null }) {
+    const c = this.ctx;
+    const src = c.createBufferSource();
+    src.buffer = this.noise;
+    src.playbackRate.value = 0.8 + Math.random() * 0.4;
+    const f = c.createBiquadFilter();
+    f.type = type;
+    f.Q.value = q;
+    const t = c.currentTime + t0;
+    f.frequency.setValueAtTime(freq, t);
+    if (freqEnd) f.frequency.exponentialRampToValueAtTime(freqEnd, t + dur);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    src.connect(f).connect(g).connect(dest);
+    src.start(t, Math.random() * 1.5);
+    src.stop(t + dur + 0.05);
+  }
+
+  tone(dest, { t0 = 0, dur = 0.1, freq = 440, freqEnd = null, type = 'sine', gain = 0.5, attack = 0.003 }) {
+    const c = this.ctx;
+    const o = c.createOscillator();
+    o.type = type;
+    const t = c.currentTime + t0;
+    o.frequency.setValueAtTime(freq, t);
+    if (freqEnd) o.frequency.exponentialRampToValueAtTime(freqEnd, t + dur);
+    const g = c.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(gain, t + attack);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(dest);
+    o.start(t);
+    o.stop(t + dur + 0.05);
+  }
+
+  shot(weapon, pos) {
+    if (!this.ready()) return;
+    const d = this.out(pos, pos ? 1.6 : 0.9);
+    switch (weapon) {
+      case 'awp':
+        this.noiseBurst(d, { dur: 0.55, freq: 2600, freqEnd: 300, gain: 1.0 });
+        this.tone(d, { dur: 0.5, freq: 90, freqEnd: 40, gain: 0.9, type: 'triangle' });
+        this.noiseBurst(d, { t0: 0.05, dur: 0.9, type: 'bandpass', freq: 600, q: 0.5, gain: 0.25 });
+        break;
+      case 'ak47':
+        this.noiseBurst(d, { dur: 0.2, freq: 3200, freqEnd: 500, gain: 0.95 });
+        this.tone(d, { dur: 0.16, freq: 110, freqEnd: 50, gain: 0.7, type: 'triangle' });
+        break;
+      case 'm4a1':
+        this.noiseBurst(d, { dur: 0.17, freq: 4200, freqEnd: 700, gain: 0.85 });
+        this.tone(d, { dur: 0.13, freq: 130, freqEnd: 60, gain: 0.55, type: 'triangle' });
+        break;
+      case 'mp5':
+        this.noiseBurst(d, { dur: 0.12, freq: 3500, freqEnd: 900, gain: 0.6 });
+        this.tone(d, { dur: 0.08, freq: 160, freqEnd: 80, gain: 0.35, type: 'triangle' });
+        break;
+      case 'deagle':
+        this.noiseBurst(d, { dur: 0.3, freq: 2400, freqEnd: 350, gain: 1.0 });
+        this.tone(d, { dur: 0.25, freq: 95, freqEnd: 45, gain: 0.8, type: 'triangle' });
+        break;
+      default: // pistols
+        this.noiseBurst(d, { dur: 0.13, freq: 4500, freqEnd: 900, gain: 0.7 });
+        this.tone(d, { dur: 0.08, freq: 180, freqEnd: 90, gain: 0.35, type: 'triangle' });
+    }
+  }
+
+  step(pos, gain = 0.5) {
+    if (!this.ready()) return;
+    const d = this.out(pos, gain);
+    this.noiseBurst(d, { dur: 0.07, freq: 700 + Math.random() * 300, gain: 0.7 });
+    this.tone(d, { dur: 0.05, freq: 70 + Math.random() * 20, gain: 0.3 });
+  }
+
+  land(pos) {
+    if (!this.ready()) return;
+    const d = this.out(pos, 0.8);
+    this.noiseBurst(d, { dur: 0.12, freq: 500, gain: 0.8 });
+    this.tone(d, { dur: 0.1, freq: 60, gain: 0.5 });
+  }
+
+  click(pos, freq = 3000, gain = 0.4) {
+    if (!this.ready()) return;
+    const d = this.out(pos, gain);
+    this.noiseBurst(d, { dur: 0.03, type: 'bandpass', freq, q: 3, gain: 0.9 });
+  }
+
+  reload(pos, weapon) {
+    if (!this.ready()) return;
+    const d = this.out(pos, pos ? 0.7 : 0.5);
+    this.noiseBurst(d, { t0: 0.15, dur: 0.05, type: 'bandpass', freq: 1800, q: 2, gain: 0.8 });
+    this.noiseBurst(d, { t0: weapon === 'awp' ? 1.0 : 0.8, dur: 0.06, type: 'bandpass', freq: 2500, q: 2, gain: 0.9 });
+    this.noiseBurst(d, { t0: weapon === 'awp' ? 1.9 : 1.6, dur: 0.05, type: 'bandpass', freq: 3500, q: 3, gain: 0.9 });
+  }
+
+  dry(pos) { this.click(pos, 4500, 0.4); }
+
+  knife(pos) {
+    if (!this.ready()) return;
+    const d = this.out(pos, 0.5);
+    this.noiseBurst(d, { dur: 0.18, type: 'bandpass', freq: 1200, freqEnd: 4000, q: 1.5, gain: 0.6, attack: 0.03 });
+  }
+
+  knifeHit(pos) {
+    if (!this.ready()) return;
+    const d = this.out(pos, 0.9);
+    this.noiseBurst(d, { dur: 0.1, freq: 900, gain: 0.9 });
+    this.tone(d, { dur: 0.12, freq: 120, freqEnd: 60, gain: 0.6 });
+  }
+
+  knifeWall(pos) {
+    if (!this.ready()) return;
+    const d = this.out(pos, 0.6);
+    this.tone(d, { dur: 0.15, freq: 2400, freqEnd: 1800, gain: 0.3, type: 'square' });
+    this.noiseBurst(d, { dur: 0.05, type: 'highpass', freq: 3000, gain: 0.6 });
+  }
+
+  impact(pos) {
+    if (!this.ready()) return;
+    const d = this.out(pos, 0.35);
+    this.noiseBurst(d, { dur: 0.05, type: 'bandpass', freq: 2500 + Math.random() * 2000, q: 1, gain: 0.7 });
+  }
+
+  hitConfirm(head) {
+    if (!this.ready()) return;
+    const d = this.out(null, 0.35);
+    if (head) {
+      this.tone(d, { dur: 0.25, freq: 2900, gain: 0.5, type: 'triangle' });
+      this.tone(d, { dur: 0.2, freq: 4100, gain: 0.25 });
+    } else this.tone(d, { dur: 0.05, freq: 1800, gain: 0.35 });
+  }
+
+  hurt() {
+    if (!this.ready()) return;
+    const d = this.out(null, 0.7);
+    this.tone(d, { dur: 0.18, freq: 140, freqEnd: 70, gain: 0.7, type: 'sawtooth' });
+    this.noiseBurst(d, { dur: 0.1, freq: 600, gain: 0.5 });
+  }
+
+  glass(pos) {
+    if (!this.ready()) return;
+    const d = this.out(pos, 0.9);
+    this.noiseBurst(d, { dur: 0.35, type: 'highpass', freq: 3000, gain: 0.8 });
+    for (let i = 0; i < 6; i++) this.tone(d, { t0: Math.random() * 0.35, dur: 0.15, freq: 3000 + Math.random() * 4000, gain: 0.12 });
+  }
+
+  beep(pos, freq = 1500) {
+    if (!this.ready()) return;
+    const d = this.out(pos, 0.8);
+    this.tone(d, { dur: 0.09, freq, gain: 0.5, type: 'square' });
+  }
+
+  plant(pos) {
+    if (!this.ready()) return;
+    const d = this.out(pos, 0.7);
+    for (let i = 0; i < 7; i++) this.tone(d, { t0: i * 0.38, dur: 0.08, freq: 1900 + (i % 3) * 300, gain: 0.3, type: 'square' });
+  }
+
+  defuse(pos) {
+    if (!this.ready()) return;
+    const d = this.out(pos, 0.6);
+    for (let i = 0; i < 4; i++) this.noiseBurst(d, { t0: i * 0.25, dur: 0.05, type: 'bandpass', freq: 2200, q: 3, gain: 0.7 });
+  }
+
+  explosion(pos) {
+    if (!this.ready()) return;
+    const d = this.out(pos, 3.5);
+    this.noiseBurst(d, { dur: 2.5, freq: 1800, freqEnd: 80, gain: 1.0 });
+    this.tone(d, { dur: 2.0, freq: 70, freqEnd: 25, gain: 1.0, type: 'triangle' });
+  }
+
+  radio(kind) {
+    if (!this.ready()) return;
+    const d = this.out(null, 0.35);
+    if (kind === 'go') {
+      this.tone(d, { dur: 0.08, freq: 880, gain: 0.4, type: 'square' });
+      this.tone(d, { t0: 0.1, dur: 0.12, freq: 1320, gain: 0.4, type: 'square' });
+    } else if (kind === 'win') {
+      [523, 659, 784, 1046].forEach((f, i) => this.tone(d, { t0: i * 0.12, dur: 0.35, freq: f, gain: 0.35, type: 'triangle' }));
+    } else if (kind === 'lose') {
+      [440, 415, 392, 330].forEach((f, i) => this.tone(d, { t0: i * 0.15, dur: 0.35, freq: f, gain: 0.35, type: 'triangle' }));
+    } else if (kind === 'planted') {
+      [988, 740, 988, 740].forEach((f, i) => this.tone(d, { t0: i * 0.15, dur: 0.12, freq: f, gain: 0.35, type: 'square' }));
+    }
+  }
+
+  ui() {
+    if (!this.ready()) return;
+    const d = this.out(null, 0.25);
+    this.tone(d, { dur: 0.04, freq: 1200, gain: 0.3 });
+  }
+
+  pickup() {
+    if (!this.ready()) return;
+    const d = this.out(null, 0.4);
+    this.noiseBurst(d, { dur: 0.06, type: 'bandpass', freq: 1500, q: 2, gain: 0.8 });
+    this.tone(d, { t0: 0.04, dur: 0.06, freq: 900, gain: 0.2 });
+  }
+}

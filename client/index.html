@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>de_supelec</title>
+  <meta name="description" content="Counter-Strike-like multijoueur dans le navigateur, sur la map de_supelec.">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/client/style.css">
+</head>
+<body>
+  <div id="game"></div>
+
+  <!-- ============================== HUD -->
+  <div id="hud" class="hidden">
+    <div id="crosshair"><i class="ct"></i><i class="cb"></i><i class="cl"></i><i class="cr"></i></div>
+    <div id="scope" class="hidden"><div class="lens"></div><i class="sh"></i><i class="sv"></i></div>
+    <div id="damage"></div>
+    <div id="dmgDir"></div>
+
+    <div id="topbar">
+      <div class="team t2"><span id="scoreCT">0</span><small>AT</small></div>
+      <div class="mid"><div id="timer">0:00</div><div id="roundInfo"></div></div>
+      <div class="team t1"><small>T</small><span id="scoreT">0</span></div>
+    </div>
+    <div id="roomBadge"></div>
+    <div id="netinfo"></div>
+
+    <div id="killfeed"></div>
+    <div id="centerWrap"><div id="center"></div><div id="subcenter"></div></div>
+    <div id="progress" class="hidden"><span id="progressLabel"></span><div class="track"><div id="progressBar"></div></div></div>
+    <div id="aimName"></div>
+    <div id="spectate"></div>
+
+    <div id="vitals">
+      <div class="vital"><span class="ico">+</span><span id="hpVal">100</span></div>
+      <div class="vital"><span class="ico">◈</span><span id="armorVal">0</span><span id="helmetIcon" class="hidden">⛑</span></div>
+      <div id="bombIcon" class="badge hidden">C4</div>
+      <div id="kitIcon" class="badge hidden">KIT</div>
+    </div>
+    <div id="moneyBox"><div id="money">$ 800</div><div id="moneyDelta"></div></div>
+    <div id="slots"></div>
+    <div id="ammoBox"><span id="weaponName"></span><span id="clip"></span><span id="reserve"></span></div>
+
+    <div id="chat"><div id="chatLog"></div><input id="chatInput" class="hidden" maxlength="120" autocomplete="off" spellcheck="false"></div>
+  </div>
+
+  <!-- ============================== Lobby -->
+  <div id="lobby" class="screen">
+    <div class="panel lobbypanel">
+      <h1>de_<span>supelec</span></h1>
+      <p class="tag">Counter-Strike-like multijoueur · dans le navigateur</p>
+      <label>Pseudo <input id="nameInput" maxlength="20" autocomplete="off" spellcheck="false"></label>
+      <div class="row">
+        <button id="createBtn" class="primary" disabled>Créer une partie</button>
+      </div>
+      <div class="or">ou rejoindre avec un code</div>
+      <div class="row">
+        <input id="codeInput" maxlength="8" placeholder="CODE" autocomplete="off" spellcheck="false">
+        <button id="joinBtn" disabled>Rejoindre</button>
+      </div>
+      <div id="lobbyMsg"></div>
+      <div id="loadState">Chargement de la map…</div>
+      <details class="help">
+        <summary>Commandes</summary>
+        <ul>
+          <li><b>ZQSD / WASD</b> se déplacer · <b>Espace</b> sauter · <b>Ctrl / C</b> s’accroupir · <b>Maj</b> marcher</li>
+          <li><b>Clic gauche</b> tirer · <b>Clic droit</b> lunette (AWP) / coup puissant (couteau) · <b>R</b> recharger</li>
+          <li><b>1-5</b> armes · <b>A / Q</b> arme précédente · <b>G</b> lâcher · <b>E</b> désamorcer</li>
+          <li><b>B</b> acheter · <b>M</b> équipe · <b>Tab</b> scores · <b>Y / U</b> chat (tous / équipe) · <b>Échap</b> menu</li>
+          <li><b>Souris</b> viser (ou <b>flèches</b> si la souris n’est pas capturée)</li>
+          <li>Terroristes : posez la bombe (C4, maintenir clic gauche) sur un site. Anti-Terroristes : empêchez-le ou désamorcez (E).</li>
+        </ul>
+      </details>
+    </div>
+  </div>
+
+  <!-- ============================== Team select -->
+  <div id="teamMenu" class="screen hidden">
+    <div class="panel">
+      <h2>Choisissez votre équipe</h2>
+      <div class="teams">
+        <button class="teambtn t1" data-team="T"><b>Terroristes</b><span id="countT">0</span></button>
+        <button class="teambtn t2" data-team="CT"><b>Anti-Terroristes</b><span id="countCT">0</span></button>
+      </div>
+      <div class="row center">
+        <button data-team="AUTO">Équipe auto</button>
+        <button data-team="SPEC">Spectateur</button>
+      </div>
+      <div class="invite">
+        <span>Invitez vos amis :</span>
+        <input id="inviteLink" readonly>
+        <button id="copyInvite">Copier le lien</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============================== Buy menu -->
+  <div id="buyMenu" class="screen hidden">
+    <div class="panel wide">
+      <div class="buyhead"><h2>Acheter</h2><span id="buyMoney"></span></div>
+      <div id="buyList"></div>
+      <p class="hint">Touches 0-9 pour acheter · B ou Échap pour fermer</p>
+    </div>
+  </div>
+
+  <!-- ============================== Scoreboard -->
+  <div id="scoreboard" class="hidden">
+    <div class="panel wide">
+      <div id="scoreboardTitle">de_supelec</div>
+      <div id="scoreboardBody"></div>
+      <div id="scoreboardSpecs"></div>
+    </div>
+  </div>
+
+  <!-- ============================== Pause -->
+  <div id="pauseMenu" class="screen hidden">
+    <div class="panel">
+      <h2>Pause</h2>
+      <button id="resumeBtn" class="primary">Reprendre</button>
+      <button id="pauseTeamBtn">Changer d’équipe</button>
+      <label>Sensibilité souris <input id="sensInput" type="range" min="0.3" max="8" step="0.1"><span id="sensVal"></span></label>
+      <label>Volume <input id="volInput" type="range" min="0" max="1" step="0.05"><span id="volVal"></span></label>
+      <label>Champ de vision <input id="fovInput" type="range" min="80" max="110" step="1"><span id="fovVal"></span></label>
+      <label>Qualité graphique
+        <select id="qualityInput"><option value="high">Haute (bloom, anticrénelage, HD)</option><option value="low">Basse (plus fluide)</option></select>
+      </label>
+      <div class="invite">
+        <span>Code de la partie : <b id="pauseCode"></b></span>
+        <button id="copyInvite2">Copier le lien d’invitation</button>
+      </div>
+      <button id="leaveBtn" class="danger">Quitter la partie</button>
+    </div>
+  </div>
+
+  <div id="clickToPlay" class="hidden"><span>Cliquez pour jouer</span></div>
+  <div id="toast"></div>
+
+  <script type="module" src="/client/main.js"></script>
+</body>
+</html>

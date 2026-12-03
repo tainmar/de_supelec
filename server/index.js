@@ -1,0 +1,217 @@
+// HTTP static server + WebSocket game server with shareable room codes.
+
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import { WebSocketServer } from 'ws';
+import { parseBSP } from '../shared/bsp.js';
+import { Room } from './room.js';
+import { TICK_MS } from '../shared/constants.js';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const PORT = Number(process.env.PORT) || 3000;
+const MAX_ROOMS = 300;
+const ROOM_IDLE_MS = 2 * 60 * 1000;
+const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+
+const bspBytes = fs.readFileSync(path.join(ROOT, 'maps', 'de_supelec.bsp'));
+const bsp = parseBSP(bspBytes);
+
+// ------------------------------------------------------------------ static files
+
+const STATIC = {
+  '/': 'client/index.html',
+  '/vendor/three.module.js': 'node_modules/three/build/three.module.min.js',
+  '/maps/de_supelec.bsp': 'maps/de_supelec.bsp',
+};
+const ALLOWED_DIRS = ['client', 'shared'];
+const TYPES = {
+  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
+  '.bsp': 'application/octet-stream', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon',
+  '.jpg': 'image/jpeg', '.glb': 'model/gltf-binary',
+};
+const NO_GZIP = new Set(['.jpg', '.png']);
+const JSM_ROOT = path.join(ROOT, 'node_modules', 'three', 'examples', 'jsm');
+const cache = new Map();
+
+function resolveStatic(urlPath) {
+  if (STATIC[urlPath]) return path.join(ROOT, STATIC[urlPath]);
+  if (urlPath.startsWith('/vendor/jsm/')) {
+    // three.js add-ons, served with their bare 'three' import rewritten (no import map needed)
+    const rel = path.posix.normalize(urlPath.slice('/vendor/jsm/'.length));
+    if (rel.includes('..') || !rel.endsWith('.js')) return null;
+    const full = path.join(JSM_ROOT, rel);
+    return full.startsWith(JSM_ROOT + path.sep) ? full : null;
+  }
+  const clean = path.posix.normalize(urlPath).replace(/^\/+/, '');
+  const top = clean.split('/')[0];
+  if (!ALLOWED_DIRS.includes(top) || clean.includes('..')) return null;
+  const full = path.join(ROOT, clean);
+  if (!full.startsWith(path.join(ROOT, top) + path.sep)) return null;
+  return full;
+}
+
+function loadFile(full) {
+  const isDev = process.env.NODE_ENV !== 'production';
+  let entry = cache.get(full);
+  if (entry && !isDev) return entry;
+  let stat;
+  try { stat = fs.statSync(full); } catch { return null; }
+  if (!stat.isFile()) return null;
+  if (entry && entry.mtime === stat.mtimeMs) return entry;
+  let raw = fs.readFileSync(full);
+  if (full.startsWith(JSM_ROOT)) {
+    raw = Buffer.from(raw.toString('utf8').replace(/from\s*(['"])three\1/g, "from '/vendor/three.module.js'"));
+  }
+  const gz = NO_GZIP.has(path.extname(full)) ? null : zlib.gzipSync(raw, { level: 9 });
+  const etag = '"' + crypto.createHash('sha1').update(raw).digest('hex').slice(0, 16) + '"';
+  entry = { raw, gz, etag, mtime: stat.mtimeMs, type: TYPES[path.extname(full)] || 'application/octet-stream' };
+  cache.set(full, entry);
+  return entry;
+}
+
+const server = http.createServer((req, res) => {
+  const url = new URL(req.url, 'http://localhost');
+  if (url.pathname === '/health') {
+    res.writeHead(200, { 'content-type': 'application/json' });
+    res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: [...rooms.values()].reduce((n, r) => n + r.playerCount, 0) }));
+    return;
+  }
+  if (req.method !== 'GET' && req.method !== 'HEAD') { res.writeHead(405); res.end(); return; }
+  const full = resolveStatic(url.pathname);
+  const f = full && loadFile(full);
+  if (!f) { res.writeHead(404, { 'content-type': 'text/plain' }); res.end('Not found'); return; }
+  const headers = {
+    'content-type': f.type,
+    etag: f.etag,
+    // code always revalidates (ETag -> 304); heavy immutable-ish assets may be cached for an hour
+    'cache-control': /\.(jpg|png|glb|bsp)$/.test(url.pathname) ? 'public, max-age=3600' : 'no-cache',
+    'x-content-type-options': 'nosniff',
+  };
+  if (url.pathname === '/') {
+    headers['content-security-policy'] = "default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'";
+  }
+  if (req.headers['if-none-match'] === f.etag) { res.writeHead(304, headers); res.end(); return; }
+  const gzipOk = !!f.gz && /\bgzip\b/.test(req.headers['accept-encoding'] || '');
+  const body = gzipOk ? f.gz : f.raw;
+  if (gzipOk) headers['content-encoding'] = 'gzip';
+  headers['content-length'] = body.length;
+  headers.vary = 'accept-encoding';
+  res.writeHead(200, headers);
+  res.end(req.method === 'HEAD' ? undefined : body);
+});
+
+// ------------------------------------------------------------------ rooms
+
+const rooms = new Map();
+
+function newCode() {
+  for (let attempt = 0; attempt < 50; attempt++) {
+    let c = '';
+    for (let i = 0; i < 5; i++) c += CODE_ALPHABET[crypto.randomInt(0, CODE_ALPHABET.length)];
+    if (!rooms.has(c)) return c;
+  }
+  return null;
+}
+
+function normalizeCode(c) {
+  return String(c ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+}
+
+// Fixed-rate simulation for all rooms.
+let last = performance.now();
+let acc = 0;
+setInterval(() => {
+  const now = performance.now();
+  acc += now - last;
+  last = now;
+  let steps = 0;
+  while (acc >= TICK_MS && steps < 8) {
+    for (const room of rooms.values()) {
+      try { room.step(); } catch (e) { console.error(`room ${room.code} step failed`, e); }
+    }
+    acc -= TICK_MS;
+    steps++;
+  }
+  if (acc > TICK_MS * 8) acc = 0; // server hiccup: do not try to catch up forever
+}, 2);
+
+setInterval(() => {
+  const now = Date.now();
+  for (const [code, room] of rooms) {
+    if (room.playerCount === 0 && room.emptySince && now - room.emptySince > ROOM_IDLE_MS) rooms.delete(code);
+  }
+}, 10000);
+
+// ------------------------------------------------------------------ websockets
+
+const wss = new WebSocketServer({ noServer: true, maxPayload: 32 * 1024, perMessageDeflate: false });
+
+server.on('upgrade', (req, socket, head) => {
+  const url = new URL(req.url, 'http://localhost');
+  if (url.pathname !== '/ws') { socket.destroy(); return; }
+  wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+});
+
+wss.on('connection', (ws) => {
+  let room = null;
+  let player = null;
+  ws.isAlive = true;
+  ws.on('pong', () => { ws.isAlive = true; });
+  let tokens = 300;
+  let lastRefill = Date.now();
+
+  const send = (obj) => { try { ws.send(JSON.stringify(obj)); } catch { /* closed */ } };
+
+  ws.on('message', (data, isBinary) => {
+    if (isBinary) return;
+    const now = Date.now();
+    tokens = Math.min(300, tokens + (now - lastRefill) * 0.2); // 200 msg/s sustained
+    lastRefill = now;
+    if (tokens < 1) return;
+    tokens -= 1;
+    let msg;
+    try { msg = JSON.parse(data.toString()); } catch { return; }
+    if (!msg || typeof msg !== 'object') return;
+
+    if (!player) {
+      if (msg.t === 'create') {
+        if (rooms.size >= MAX_ROOMS) return send({ t: 'error', k: 'full' });
+        const code = newCode();
+        if (!code) return send({ t: 'error', k: 'full' });
+        room = new Room(code, bsp);
+        rooms.set(code, room);
+      } else if (msg.t === 'join') {
+        const code = normalizeCode(msg.code);
+        room = rooms.get(code);
+        if (!room) return send({ t: 'error', k: 'notfound' });
+      } else return;
+      player = room.addPlayer(ws, msg.name);
+      if (!player) { room = null; return send({ t: 'error', k: 'roomfull' }); }
+      send(room.welcome(player));
+      return;
+    }
+    room.onMessage(player, msg);
+  });
+
+  ws.on('close', () => {
+    if (room && player) room.removePlayer(player.id);
+    room = null; player = null;
+  });
+  ws.on('error', () => { /* handled by close */ });
+});
+
+setInterval(() => {
+  for (const ws of wss.clients) {
+    if (!ws.isAlive) { ws.terminate(); continue; }
+    ws.isAlive = false;
+    try { ws.ping(); } catch { /* ignore */ }
+  }
+}, 15000);
+
+server.listen(PORT, () => {
+  console.log(`de_supelec server listening on http://localhost:${PORT}`);
+});

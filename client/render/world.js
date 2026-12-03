@@ -260,15 +260,20 @@ export class WorldRenderer {
       })();
       if (verts.length < 3) continue;
 
-      // Winding: make triangle normals agree with the face plane normal.
+      // Winding: make triangle normals agree with the face plane normal. GoldSrc faces often start
+      // with collinear vertices (edge splits), so use the whole polygon's Newell normal, not the
+      // first triangle (whose sign is noise when it is degenerate -> culled faces = holes).
       const pn = face.planenum * 3;
       const sgn = face.side ? -1 : 1;
       const nx = bsp.planeNormals[pn] * sgn, ny = bsp.planeNormals[pn + 1] * sgn, nz = bsp.planeNormals[pn + 2] * sgn;
       const V = (k) => [bsp.vertices[verts[k] * 3] + offset[0], bsp.vertices[verts[k] * 3 + 1] + offset[1], bsp.vertices[verts[k] * 3 + 2] + offset[2]];
-      const a = V(0), b = V(1), c = V(2);
-      const ux = b[0] - a[0], uy = b[1] - a[1], uz = b[2] - a[2];
-      const vx = c[0] - a[0], vy = c[1] - a[1], vz = c[2] - a[2];
-      const cx = uy * vz - uz * vy, cy = uz * vx - ux * vz, cz = ux * vy - uy * vx;
+      let cx = 0, cy = 0, cz = 0;
+      for (let k = 0; k < verts.length; k++) {
+        const p = V(k), q = V((k + 1) % verts.length);
+        cx += (p[1] - q[1]) * (p[2] + q[2]);
+        cy += (p[2] - q[2]) * (p[0] + q[0]);
+        cz += (p[0] - q[0]) * (p[1] + q[1]);
+      }
       const flip = cx * nx + cy * ny + cz * nz < 0;
 
       if (isSky(name)) {

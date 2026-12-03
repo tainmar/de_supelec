@@ -13,7 +13,6 @@ import { EffectComposer } from '/vendor/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from '/vendor/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '/vendor/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from '/vendor/jsm/postprocessing/OutputPass.js';
-import { GTAOPass } from '/vendor/jsm/postprocessing/GTAOPass.js';
 import { RoomEnvironment } from '/vendor/jsm/environments/RoomEnvironment.js';
 import { WorldRenderer, q2t } from './render/world.js';
 import { PlayerModel, ViewModel, weaponMesh } from './render/models.js';
@@ -90,19 +89,12 @@ const viewPass = new RenderPass(viewScene, viewCamera);
 viewPass.clear = false;
 viewPass.clearDepth = true;
 const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.22, 0.5, 0.92);
-// Ground-truth ambient occlusion: contact shadows in corners and under objects (units: inches).
-const aoPass = new GTAOPass(scene, camera, window.innerWidth, window.innerHeight);
-aoPass.updateGtaoMaterial({ radius: 28, distanceExponent: 1.4, thickness: 18, scale: 1.15, samples: 12, distanceFallOff: 1 });
-aoPass.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
-aoPass.blendIntensity = 0.9;
 composer.addPass(worldPass);
-composer.addPass(aoPass);
 composer.addPass(viewPass);
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 function applyQuality() {
   bloomPass.enabled = settings.quality === 'high';
-  aoPass.enabled = settings.quality === 'high';
   const pr = settings.quality === 'high' ? Math.min(window.devicePixelRatio || 1, 1.5) : 1;
   renderer.setPixelRatio(pr);
   composer.setPixelRatio(pr);

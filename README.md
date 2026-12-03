@@ -40,7 +40,7 @@ Node ≥ 20. Le port se règle avec `PORT`. En production, mettre `NODE_ENV=prod
   - `pmove.js` : mouvement joueur porté de `pm_shared` (HL/CS 1.6) : friction, air-strafe, marches, accroupi, échelles, stamina du saut.
   - `sim.js` : simulation par commande (mouvement et armes) avec la dispersion, le recul (`KickBack`) et la précision de CS 1.6, sur un aléa partagé.
 - `server/` : serveur autoritaire à 64 ticks/s, salles par code, snapshots à 32 Hz, **lag compensation** (rembobinage jusqu'à 400 ms), anti speed-hack (crédit de commandes), règles de manche, bombe et économie.
-- `client/` : three.js, prédiction côté client avec réconciliation, interpolation des autres joueurs (100 ms), lightmaps d'origine de la map, matériaux photo (normal et roughness maps), occlusion ambiante GTAO, bloom, tone mapping ACES, personnages animés, sons synthétisés (WebAudio).
+- `client/` : three.js, prédiction côté client avec réconciliation, interpolation des autres joueurs (100 ms), lightmaps d'origine de la map, matériaux photo (normal et roughness maps), bloom, tone mapping ACES, MSAA, personnages animés, sons synthétisés (WebAudio).
 
 ## Crédits et licences
 

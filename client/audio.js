@@ -54,7 +54,8 @@ export class Audio {
   }
 
   // Play a recorded sample; far sources are muffled (air absorbs highs). Returns false if not loaded.
-  sample(name, pos, { gain = 1, rate = 1, jitter = 0.03 } = {}) {
+  // lowpass: extra low-pass cutoff in Hz (silenced shots).
+  sample(name, pos, { gain = 1, rate = 1, jitter = 0.03, lowpass = 0 } = {}) {
     const buf = this.buffers.get(name);
     if (!buf || !this.ready()) return false;
     const c = this.ctx;
@@ -62,15 +63,17 @@ export class Audio {
     src.buffer = buf;
     src.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * jitter);
     let node = src;
+    let cutoff = lowpass || Infinity;
     if (pos) {
       const d = Math.hypot(pos[0] - this.listenerPos[0], pos[1] - this.listenerPos[1], pos[2] - this.listenerPos[2]);
-      if (d > 600) {
-        const f = c.createBiquadFilter();
-        f.type = 'lowpass';
-        f.frequency.value = Math.max(900, 16000 - (d - 600) * 5);
-        node.connect(f);
-        node = f;
-      }
+      if (d > 600) cutoff = Math.min(cutoff, Math.max(900, 16000 - (d - 600) * 5));
+    }
+    if (cutoff < Infinity) {
+      const f = c.createBiquadFilter();
+      f.type = 'lowpass';
+      f.frequency.value = cutoff;
+      node.connect(f);
+      node = f;
     }
     node.connect(this.out(pos, gain));
     src.start();
@@ -153,8 +156,9 @@ export class Audio {
     o.stop(t + dur + 0.05);
   }
 
-  shot(weapon, pos) {
+  shot(weapon, pos, silenced = false) {
     if (!this.ready()) return;
+    if (silenced) { this.silencedShot(weapon, pos); return; }
     if (this.sample(weapon, pos, { gain: pos ? 1.5 : 0.85 })) return;
     const d = this.out(pos, pos ? 1.6 : 0.9);
     switch (weapon) {
@@ -183,6 +187,25 @@ export class Audio {
         this.noiseBurst(d, { dur: 0.13, freq: 4500, freqEnd: 900, gain: 0.7 });
         this.tone(d, { dur: 0.08, freq: 180, freqEnd: 90, gain: 0.35, type: 'triangle' });
     }
+  }
+
+  // No suppressed recordings in the CC0 library: the real shot, heavily muffled and much quieter,
+  // plus the sharp "pfft" of the gas leaving the silencer and the click of the action.
+  silencedShot(weapon, pos) {
+    const rifle = weapon === 'm4a1';
+    this.sample(weapon, pos, { gain: pos ? 0.4 : 0.22, lowpass: rifle ? 1300 : 1000, rate: 1.04 });
+    const d = this.out(pos, pos ? 0.55 : 0.35);
+    this.noiseBurst(d, { dur: rifle ? 0.07 : 0.055, type: 'bandpass', freq: rifle ? 2300 : 2900, freqEnd: 800, q: 0.9, gain: 1.0 });
+    this.tone(d, { dur: 0.04, freq: rifle ? 150 : 190, freqEnd: 80, gain: 0.25, type: 'triangle' });
+    this.noiseBurst(d, { t0: 0.015, dur: 0.02, type: 'bandpass', freq: 4300, q: 3, gain: 0.45 });
+  }
+
+  // Screwing a silencer on or off: thread scrapes, then a final click.
+  silencer(pos) {
+    if (!this.ready()) return;
+    const d = this.out(pos, pos ? 0.5 : 0.35);
+    for (let i = 0; i < 5; i++) this.noiseBurst(d, { t0: 0.3 + i * 0.17, dur: 0.08, type: 'bandpass', freq: 2800 + i * 260, q: 5, gain: 0.55 });
+    this.noiseBurst(d, { t0: 1.25, dur: 0.03, type: 'bandpass', freq: 1800, q: 3, gain: 0.9 });
   }
 
   step(pos, gain = 0.5) {

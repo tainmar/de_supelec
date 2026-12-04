@@ -257,10 +257,11 @@ export class ViewModel {
     this.muzzle = new THREE.Vector3(0, 1, -20);
   }
 
-  set(id, team) {
-    const key = id + ':' + team + ':' + (assetsReady() ? 1 : 0);
+  set(id, team, silenced = false) {
+    const key = id + ':' + team + ':' + (assetsReady() ? 1 : 0) + ':' + (silenced ? 1 : 0);
     if (key === this.key) return;
     this.key = key;
+    const sameGun = id === this.id;
     this.id = id;
     this.holder.clear();
     if (!id) return;
@@ -268,7 +269,7 @@ export class ViewModel {
     const sleeve = SLEEVE[team] || SLEEVE[2];
     const isPistol = id === 'glock' || id === 'usp' || id === 'deagle';
     // real gun model (normalised: barrel -z, grip at the origin), procedural fallback while loading
-    const model = gunMesh(id);
+    const model = gunMesh(id, silenced);
     if (model) {
       // First-person guns are drawn a bit smaller than life so they sit in the corner like CS view models.
       model.scale.setScalar({ ak47: 0.62, m4a1: 0.64, awp: 0.55, mp5: 0.72, glock: 0.95, usp: 0.92, deagle: 0.85, knife: 0.9 }[id] || 0.7);
@@ -294,13 +295,16 @@ export class ViewModel {
       g.add(limb(sup, new THREE.Vector3(isPistol ? -5 : -9, -11, 14), 2.2, sleeve));
     }
     this.holder.add(g);
-    this.deployT = 1;
-    this.reloadT = 0;
+    if (!sameGun) { // a silencer change keeps the current lowering animation going
+      this.deployT = 1;
+      this.reloadT = 0;
+    }
   }
 
-  fire() {
+  // silenced: no muzzle flash (as in CS)
+  fire(silenced = false) {
     this.kick = 1;
-    if (this.id !== 'knife' && this.id !== 'c4') {
+    if (this.id !== 'knife' && this.id !== 'c4' && !silenced) {
       this.flashTime = 0.045;
       this.flash.rotation.z = Math.random() * Math.PI;
     }

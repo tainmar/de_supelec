@@ -355,6 +355,7 @@ function closeMenus() {
 
 const keys = new Set();
 let mouseButtons = 0;
+let mouseClicks = 0; // buttons pressed since the last command: a click shorter than a tick or a frame still counts
 
 // Pointer lock is preferred. Embedded browsers (iframes, app panes) may refuse it: we then fall
 // back to plain mouse movement over the canvas, plus arrow keys to turn.
@@ -397,6 +398,7 @@ function unlockPointer() {
 function pauseGame() {
   unlockPointer();
   mouseButtons = 0;
+  mouseClicks = 0;
   if (S.connected && !anyMenuOpen() && !S.chatOpen) {
     $('pauseCode').textContent = S.code;
     showScreen('pauseMenu');
@@ -431,8 +433,8 @@ document.addEventListener('mousemove', (e) => {
 renderer.domElement.addEventListener('mousedown', (e) => {
   if (!inGame()) return;
   audio.init();
-  if (e.button === 0) mouseButtons |= 1;
-  if (e.button === 2) mouseButtons |= 2;
+  if (e.button === 0) { mouseButtons |= 1; mouseClicks |= 1; }
+  if (e.button === 2) { mouseButtons |= 2; mouseClicks |= 2; }
   if (!S.alive && e.button === 0) cycleSpectate(1);
   if (!S.alive && e.button === 2) cycleSpectate(-1);
 });
@@ -512,7 +514,7 @@ document.addEventListener('keyup', (e) => {
   keys.delete(e.code);
   if (e.code === 'Tab') $('scoreboard').classList.add('hidden');
 });
-window.addEventListener('blur', () => { keys.clear(); mouseButtons = 0; });
+window.addEventListener('blur', () => { keys.clear(); mouseButtons = 0; mouseClicks = 0; });
 
 function openChat(team) {
   S.chatOpen = true;
@@ -561,9 +563,11 @@ function currentButtons() {
   if (keys.has('KeyR')) b |= BTN.RELOAD;
   if (keys.has('KeyG')) b |= BTN.DROP;
   if (inGame()) {
-    if (mouseButtons & 1) b |= BTN.ATTACK;
-    if (mouseButtons & 2) b |= BTN.ATTACK2;
+    const m = mouseButtons | mouseClicks;
+    if (m & 1) b |= BTN.ATTACK;
+    if (m & 2) b |= BTN.ATTACK2;
   }
+  mouseClicks = 0;
   return b;
 }
 
@@ -732,10 +736,10 @@ function applyWorldState(ws) {
   }
   S.broken = broken;
   const seen = new Set();
-  for (const [id, wid, x, y, z] of ws.items) {
+  for (const [id, wid, x, y, z, sil] of ws.items) {
     seen.add(id);
     if (S.items.has(id)) continue;
-    const g = gunMesh(wid) || weaponMesh(wid);
+    const g = gunMesh(wid, !!sil) || weaponMesh(wid);
     const holder = new THREE.Group();
     holder.add(g);
     g.rotation.set(0, 0, Math.PI / 2);
@@ -786,11 +790,11 @@ function handleEvent(ev, priv = false) {
   switch (ev.e) {
     case 'shot': {
       if (ev.p === S.myId) break; // predicted locally
-      audio.shot(ev.w, ev.s);
+      audio.shot(ev.w, ev.s, !!ev.sl);
       const b = S.bodies.get(ev.p);
       const muzzle = b && b.model ? muzzleOf(b) : ev.s;
       effects.tracer(muzzle, ev.d);
-      if (b) effects.muzzle(muzzle);
+      if (b && !ev.sl) effects.muzzle(muzzle); // silencers hide the flash
       if (ev.h === 1) {
         const dir = norm3([ev.d[0] - ev.s[0], ev.d[1] - ev.s[1], ev.d[2] - ev.s[2]]);
         const tr = S.world.traceLine(ev.s, [ev.d[0] + dir[0] * 4, ev.d[1] + dir[1] * 4, ev.d[2] + dir[2] * 4]);
@@ -863,7 +867,7 @@ function handleEvent(ev, priv = false) {
       break;
     }
     case 'snd': {
-      if (ev.p === S.myId && ['reload', 'dry', 'knife', 'plant', 'land'].includes(ev.s)) break; // already played by prediction
+      if (ev.p === S.myId && ['reload', 'dry', 'knife', 'plant', 'land', 'silencer'].includes(ev.s)) break; // already played by prediction
       const pos = ev.p === S.myId ? null : bodyPos(ev.p);
       if (ev.p !== S.myId && !pos) break;
       switch (ev.s) {
@@ -875,6 +879,7 @@ function handleEvent(ev, priv = false) {
         case 'knifewall': audio.knifeWall(pos); break;
         case 'plant': audio.plant(pos); break;
         case 'defuse': audio.defuse(pos); break;
+        case 'silencer': audio.silencer(pos); break;
         default: break;
       }
       break;
@@ -925,8 +930,8 @@ function handlePredicted(evs) {
   for (const ev of evs) {
     switch (ev.type) {
       case 'fire': {
-        audio.shot(ev.weapon, null);
-        viewModel.fire();
+        audio.shot(ev.weapon, null, ev.sil);
+        viewModel.fire(ev.sil);
         const end = [ev.eye[0] + ev.dir[0] * 8192, ev.eye[1] + ev.dir[1] * 8192, ev.eye[2] + ev.dir[2] * 8192];
         const tr = S.world.traceLine(ev.eye, end);
         // stop the tracer at the first remote player along the ray
@@ -952,6 +957,11 @@ function handlePredicted(evs) {
       case 'dry': audio.dry(null); break;
       case 'reload': audio.reload(null, ev.weapon); break;
       case 'zoom': audio.click(null, 2000, 0.25); break;
+      case 'silencer': audio.silencer(null); break;
+      case 'mode':
+        audio.click(null, 2600, 0.3);
+        hud.center(ev.burst ? 'Mode rafale' : 'Mode semi-automatique', '', 1500);
+        break;
       case 'jump': break;
       case 'land': if (ev.vel > 300) audio.land(null); break;
       case 'switch': audio.deploy(null); break;
@@ -1064,7 +1074,7 @@ function updateBodies(dt) {
     q2t([st.pos[0], st.pos[1], feetZ], b.model.root.position);
     b.model.root.rotation.y = (st.yaw - 90) * DEG;
     const speed = Math.hypot(st.vel[0], st.vel[1]);
-    b.model.setWeapon(st.weapon === 'c4' && !(st.flags & 8) ? 'c4' : st.weapon);
+    b.model.setWeapon(st.weapon === 'c4' && !(st.flags & 8) ? 'c4' : st.weapon, (st.flags & 512) !== 0);
     b.model.bombPack.visible = (st.flags & 64) !== 0 && st.weapon !== 'c4';
     b.model.kitPack.visible = (st.flags & 256) !== 0;
     b.model.pose(b.ducked ? 1 : duck, speed, dt, st.pitch, (st.flags & 2) !== 0, st.flags);
@@ -1284,7 +1294,8 @@ function updateHud(now) {
   const st = S.pred;
   if (S.alive && st) {
     const it = currentItem(st);
-    hud.setAmmo(st.weapon, it && it.clip !== undefined ? it.clip : null, it ? it.reserve : 0);
+    hud.setAmmo(st.weapon, it && it.clip !== undefined ? it.clip : null, it ? it.reserve : 0,
+      it && it.sil ? 'Silencieux' : it && it.burst ? 'Rafale' : '');
     hud.setSlots(st.slots, st.weapon);
     hud.setIcons(!!st.slots[5], !!S.priv.kit);
     // crosshair gap follows movement and spray (CS dynamic crosshair)
@@ -1382,11 +1393,17 @@ function frame(now) {
 
     // view model
     const st = S.alive ? S.pred : null;
-    viewModel.set(st ? (st.weapon === 'c4' && st.plantStart ? 'c4' : st.weapon) : null, S.team);
+    // the silencer appears/disappears halfway through the screwing animation, while the gun is lowered
+    const vit = st && currentItem(st);
+    const silDef = st && WEAPONS[st.weapon] && WEAPONS[st.weapon].silencer;
+    const screwing = !!(silDef && st.silEnd > st.time);
+    let silOn = !!(vit && vit.sil);
+    if (screwing && st.silEnd - st.time > silDef.time * 0.5) silOn = !silOn;
+    viewModel.set(st ? (st.weapon === 'c4' && st.plantStart ? 'c4' : st.weapon) : null, S.team, silOn);
     viewModel.update(dt, {
       bobSpeed: st && st.onground !== -1 ? Math.hypot(st.velocity[0], st.velocity[1]) : 0,
       time: now / 1000,
-      reloading: !!(st && st.reloadEnd),
+      reloading: !!(st && st.reloadEnd) || screwing,
       scoped: !!(st && st.zoom),
     });
 

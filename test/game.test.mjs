@@ -302,3 +302,95 @@ test('cannot buy outside the buy zone or after buy time; can buy at spawn', () =
   room.buy(a, 'vest');
   assert.equal(a.armor, 0);
 });
+
+// A player standing at the T spawn, driven directly through simulateCmd.
+function simAt(room, p, weapon) {
+  const s = cloneSimState(p.sim);
+  giveWeapon(s, weapon); deploy(s, weapon);
+  const ctx = { world: room.world, boxes: [], frozen: false, seed: 1234, inBombTarget: null, bomb: null };
+  let seq = 0;
+  const run = (buttons, n = 1) => {
+    const evs = [];
+    for (let i = 0; i < n; i++) evs.push(...simulateCmd(s, { seq: ++seq, buttons, pitch: 0, yaw: 90, slot: 0 }, ctx));
+    return evs;
+  };
+  run(0, 80); // finish deploying
+  return { s, run, ctx };
+}
+const fires = (evs) => evs.filter((e) => e.type === 'fire');
+
+test('Glock: right click toggles burst mode; bursts fire 3 rounds and repeat while held', () => {
+  const { room, a } = liveRoom();
+  const { s, run } = simAt(room, a, 'glock');
+  // semi-automatic: holding fires once
+  assert.equal(fires(run(BTN.ATTACK, 64)).length, 1);
+  run(0, 40);
+  const mode = run(BTN.ATTACK2).find((e) => e.type === 'mode');
+  assert.ok(mode && mode.burst, 'switched to burst');
+  assert.equal(s.slots[2].burst, 1);
+  run(0, 40);
+  const clip = s.slots[2].clip;
+  const first = fires(run(BTN.ATTACK, 32));
+  assert.equal(first.length, 3, 'one burst in 0.5 s');
+  assert.deepEqual(first.map((e) => e.dmg), [25, 18, 18]);
+  assert.equal(fires(run(BTN.ATTACK, 32)).length, 3, 'holding fires the next burst');
+  assert.equal(s.slots[2].clip, clip - 6);
+  // right click again: back to semi-automatic
+  run(0, 40);
+  assert.equal(run(BTN.ATTACK2).find((e) => e.type === 'mode').burst, false);
+  assert.equal(fires(run(BTN.ATTACK, 64)).length, 1);
+});
+
+test('Glock burst replays identically from a packed mid-burst state (prediction)', () => {
+  const { room, a } = liveRoom();
+  const { s, run, ctx } = simAt(room, a, 'glock');
+  run(BTN.ATTACK2); run(0, 40);
+  run(BTN.ATTACK, 3); // first round fired, two pending
+  assert.equal(s.burstLeft, 2);
+  const copy = unpackSimState(JSON.parse(JSON.stringify(packSimState(s))));
+  const evA = [], evB = [];
+  for (let i = 0; i < 20; i++) {
+    const c = { seq: 1000 + i, buttons: 0, pitch: 3, yaw: 95, slot: 0 };
+    evA.push(...simulateCmd(s, c, ctx));
+    evB.push(...simulateCmd(copy, c, ctx));
+  }
+  assert.equal(fires(evA).length, 2);
+  assert.deepEqual(fires(evB).map((e) => e.dir), fires(evA).map((e) => e.dir));
+  assert.equal(copy.slots[2].clip, s.slots[2].clip);
+});
+
+test('USP and M4A1: right click screws the silencer on, blocks firing meanwhile, changes damage', () => {
+  const { room, a } = liveRoom();
+  for (const [id, slot, time, dmgOff, dmgOn] of [['usp', 2, 3.0, 34, 30], ['m4a1', 1, 2.0, 32, 33]]) {
+    const { s, run } = simAt(room, a, id);
+    assert.equal(fires(run(BTN.ATTACK))[0].dmg, dmgOff);
+    assert.equal(fires(run(BTN.ATTACK))[0]?.sil ?? false, false);
+    run(0, 40);
+    const ev = run(BTN.ATTACK2).find((e) => e.type === 'silencer');
+    assert.ok(ev && ev.on, id + ' silencer on');
+    assert.equal(s.slots[slot].sil, 1);
+    // firing and reloading are blocked while screwing it on
+    assert.equal(fires(run(BTN.ATTACK, Math.floor(time * 64) - 4)).length, 0, id + ' cannot fire while attaching');
+    run(0, 10);
+    const shot = fires(run(BTN.ATTACK))[0];
+    assert.ok(shot && shot.sil, id + ' fires silenced');
+    assert.equal(shot.dmg, dmgOn);
+  }
+});
+
+test('server: silenced shots are flagged, and a dropped weapon keeps its silencer', () => {
+  const { room, a } = liveRoom();
+  giveWeapon(a.sim, 'usp'); deploy(a.sim, 'usp');
+  for (let i = 0; i < 80; i++) { cmd(room, a); room.step(); } // sim time advances with commands
+  cmd(room, a, { buttons: BTN.ATTACK2 }); room.step();
+  assert.ok(room.bodyFlags(a) & 512, 'body shows the silencer');
+  for (let i = 0; i < 200; i++) { cmd(room, a); room.step(); }
+  room.events = [];
+  cmd(room, a, { buttons: BTN.ATTACK, pitch: 10 });
+  const shot = room.events.find((e) => e.e === 'shot');
+  assert.ok(shot && shot.sl === 1, 'shot event is silenced');
+  cmd(room, a); room.step();
+  cmd(room, a, { buttons: BTN.DROP }); room.step();
+  const dropped = [...room.items.values()].find((it) => it.item.id === 'usp');
+  assert.ok(dropped && dropped.item.sil === 1, 'dropped USP keeps its silencer');
+});

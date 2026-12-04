@@ -74,12 +74,16 @@ export const RULES = {
 // slot: 1 primary, 2 pistol, 3 knife, 5 bomb.
 export const WEAPONS = {
   knife: { id: 'knife', slot: 3, name: 'Couteau', price: 0, speed: 250, deploy: 0.75 },
-  glock: { id: 'glock', slot: 2, name: 'Glock-18', price: 400, clip: 20, reserve: 120, dmg: 25, range: 0.75, pen: 0.525, cycle: 0.2, auto: false, reload: 2.2, speed: 250, deploy: 0.75, kind: 'pistol', team: 1 },
-  usp: { id: 'usp', slot: 2, name: 'USP', price: 500, clip: 12, reserve: 100, dmg: 34, range: 0.79, pen: 0.5, cycle: 0.225, auto: false, reload: 2.7, speed: 250, deploy: 0.75, kind: 'pistol', team: 2 },
+  glock: { id: 'glock', slot: 2, name: 'Glock-18', price: 400, clip: 20, reserve: 120, dmg: 25, range: 0.75, pen: 0.525, cycle: 0.2, auto: false, reload: 2.2, speed: 250, deploy: 0.75, kind: 'pistol', team: 1,
+    // burst mode: 3 rounds, the 2nd and 3rd 0.1 s apart with fixed spread and lower damage, 0.5 s between bursts
+    burst: { cycle: 0.5, count: 3, gap: 0.1, dmg: 18, range: 0.9, spread: 0.05 } },
+  usp: { id: 'usp', slot: 2, name: 'USP', price: 500, clip: 12, reserve: 100, dmg: 34, range: 0.79, pen: 0.5, cycle: 0.225, auto: false, reload: 2.7, speed: 250, deploy: 0.75, kind: 'pistol', team: 2,
+    silencer: { dmg: 30, range: 0.79, time: 3.0 } },
   deagle: { id: 'deagle', slot: 2, name: 'Desert Eagle', price: 650, clip: 7, reserve: 35, dmg: 54, range: 0.81, pen: 0.75, cycle: 0.225, auto: false, reload: 2.2, speed: 250, deploy: 0.75, kind: 'pistol' },
   mp5: { id: 'mp5', slot: 1, name: 'MP5', price: 1500, clip: 30, reserve: 120, dmg: 26, range: 0.84, pen: 0.5, cycle: 0.075, auto: true, reload: 2.63, speed: 250, deploy: 0.75, kind: 'smg' },
   ak47: { id: 'ak47', slot: 1, name: 'AK-47', price: 2500, clip: 30, reserve: 90, dmg: 36, range: 0.98, pen: 0.775, cycle: 0.0955, auto: true, reload: 2.45, speed: 221, deploy: 1.0, kind: 'rifle', team: 1 },
-  m4a1: { id: 'm4a1', slot: 1, name: 'M4A1', price: 3100, clip: 30, reserve: 90, dmg: 33, range: 0.97, pen: 0.7, cycle: 0.0875, auto: true, reload: 3.05, speed: 230, deploy: 1.0, kind: 'rifle', team: 2 },
+  m4a1: { id: 'm4a1', slot: 1, name: 'M4A1', price: 3100, clip: 30, reserve: 90, dmg: 32, range: 0.97, pen: 0.7, cycle: 0.0875, auto: true, reload: 3.05, speed: 230, deploy: 1.0, kind: 'rifle', team: 2,
+    silencer: { dmg: 33, range: 0.95, time: 2.0 } },
   awp: { id: 'awp', slot: 1, name: 'AWP', price: 4750, clip: 10, reserve: 30, dmg: 115, range: 0.99, pen: 0.975, cycle: 1.45, auto: false, reload: 2.5, speed: 210, scopedSpeed: 150, deploy: 1.25, kind: 'sniper' },
   c4: { id: 'c4', slot: 5, name: 'C4', price: 0, speed: 250, deploy: 0.75 },
 };

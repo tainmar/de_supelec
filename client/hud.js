@@ -74,8 +74,9 @@ export class Hud {
     this.el.money.textContent = '$ ' + m;
   }
 
-  setAmmo(weapon, clip, reserve) {
-    this.el.weapon.textContent = WEAPON_LABEL[weapon] || '';
+  // mode: weapon mode shown next to its name ('Silencieux', 'Rafale')
+  setAmmo(weapon, clip, reserve, mode = '') {
+    this.el.weapon.textContent = (WEAPON_LABEL[weapon] || '') + (mode ? ' · ' + mode : '');
     const gun = clip !== undefined && clip !== null;
     this.el.clip.textContent = gun ? String(clip) : '';
     this.el.reserve.textContent = gun ? '/ ' + reserve : '';

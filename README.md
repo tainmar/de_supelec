@@ -13,7 +13,7 @@ On crée une partie, on envoie le lien (ou le code à 5 caractères) et les autr
 |---|---|
 | ZQSD / WASD | se déplacer (les touches physiques sont reconnues, quelle que soit la disposition du clavier) |
 | Espace / Ctrl ou C / Maj | sauter / s'accroupir / marcher (silencieux) |
-| Clic gauche / clic droit | tirer / lunette AWP ou coup puissant au couteau |
+| Clic gauche / clic droit | tirer / lunette AWP, silencieux USP et M4A1, mode rafale du Glock, coup puissant au couteau |
 | R / G / E | recharger / lâcher l'arme / désamorcer |
 | 1-5, molette, A/Q | changer d'arme, arme précédente |
 | B / M / Tab | acheter / équipe / scores |

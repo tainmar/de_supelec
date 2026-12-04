@@ -5,7 +5,7 @@ import { World } from '../shared/collision.js';
 import {
   TICK_MS, SNAPSHOT_EVERY, BTN, RULES, WEAPONS, EQUIP, TEAM, HITGROUP, HITGROUP_MULT, MAX_UNLAG_MS, WEAPON_INDEX,
 } from '../shared/constants.js';
-import { newSimState, simulateCmd, giveWeapon, deploy, bestWeapon, packSimState } from '../shared/sim.js';
+import { newSimState, simulateCmd, giveWeapon, deploy, bestWeapon, packSimState, currentItem } from '../shared/sim.js';
 import { rayPlayer, playerBox } from '../shared/hitbox.js';
 
 const PHASE = { WARMUP: 'warmup', FREEZE: 'freeze', LIVE: 'live', OVER: 'over', MATCHOVER: 'matchover' };
@@ -457,6 +457,7 @@ export class Room {
         case 'plant': this.plantBomb(p, ev.origin); break;
         case 'reload': this.broadcastEvent({ e: 'snd', p: p.id, s: 'reload', w: ev.weapon }); break;
         case 'dry': this.broadcastEvent({ e: 'snd', p: p.id, s: 'dry' }); break;
+        case 'silencer': this.broadcastEvent({ e: 'snd', p: p.id, s: 'silencer' }); break;
         case 'plantStart': this.broadcastEvent({ e: 'snd', p: p.id, s: 'plant' }); break;
         default: break;
       }
@@ -510,6 +511,8 @@ export class Room {
 
   handleFire(p, ev, rt) {
     const def = WEAPONS[ev.weapon];
+    // silencer and burst rounds change damage and range; ev comes from our own simulateCmd
+    const baseDmg = ev.dmg ?? def.dmg, rangeMod = ev.range ?? def.range;
     const targets = this.rewind(p, rt);
     const dir = ev.dir;
     let start = ev.eye;
@@ -531,7 +534,7 @@ export class Room {
       if (best) {
         const dist = travelled + best.t;
         const pos = [start[0] + dir[0] * best.t, start[1] + dir[1] * best.t, start[2] + dir[2] * best.t];
-        const dmg = def.dmg * Math.pow(def.range, dist / 500) * HITGROUP_MULT[best.group];
+        const dmg = baseDmg * Math.pow(rangeMod, dist / 500) * HITGROUP_MULT[best.group];
         endpoint = pos;
         hitKind = 2;
         this.broadcastEvent({ e: 'blood', p: pos.map(r2), d: dir.map((v) => r2(v)), v: best.tg.p.id });
@@ -541,7 +544,7 @@ export class Room {
       if (tr.ent >= 100000) {
         const b = this.world.brushEnts[tr.ent - 100000];
         if (b && b.breakable && !b.broken) {
-          b.hp -= def.dmg;
+          b.hp -= baseDmg;
           if (b.hp <= 0) {
             b.broken = true;
             this.worldVersion++;
@@ -562,7 +565,9 @@ export class Room {
       break;
     }
     if (!endpoint) endpoint = [start[0] + dir[0] * 64, start[1] + dir[1] * 64, start[2] + dir[2] * 64];
-    this.broadcastEvent({ e: 'shot', p: p.id, w: def.id, s: ev.eye.map(r2), d: endpoint.map(r2), h: hitKind, q: ev.seq });
+    const shot = { e: 'shot', p: p.id, w: def.id, s: ev.eye.map(r2), d: endpoint.map(r2), h: hitKind, q: ev.seq };
+    if (ev.sil) shot.sl = 1;
+    this.broadcastEvent(shot);
   }
 
   handleKnife(p, ev, rt) {
@@ -834,13 +839,15 @@ export class Room {
     let f = 0;
     if (s.usehull === 1) f |= 1;
     if (s.onground !== -1) f |= 2;
-    if (s.reloadEnd) f |= 4;
+    if (s.reloadEnd || s.silEnd > s.time) f |= 4; // reloading or screwing the silencer: same arm animation
     if (s.plantStart) f |= 8;
     if (s.defusing) f |= 16;
     if (s.zoom) f |= 32;
     if (s.slots[5]) f |= 64;
     if (s.movetype === 1) f |= 128;
     if (p.defuser) f |= 256;
+    const it = currentItem(s);
+    if (it && it.sil) f |= 512;
     return f;
   }
 
@@ -877,7 +884,7 @@ export class Room {
       if (p.lastWorldVersion !== this.worldVersion) {
         if (!worldState) {
           const broken = this.world.brushEnts.filter((x) => x.broken).map((x) => x.index);
-          const items = [...this.items.values()].map((it) => [it.id, it.item.id, r2(it.pos[0]), r2(it.pos[1]), r2(it.pos[2])]);
+          const items = [...this.items.values()].map((it) => [it.id, it.item.id, r2(it.pos[0]), r2(it.pos[1]), r2(it.pos[2]), it.item.sil ? 1 : 0]);
           worldState = { broken, items };
         }
         priv.ws = worldState;

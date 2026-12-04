@@ -7,14 +7,15 @@ import { GLTFLoader } from '/vendor/jsm/loaders/GLTFLoader.js';
 import * as SkeletonUtils from '/vendor/jsm/utils/SkeletonUtils.js';
 
 // Weapon models are normalised to: barrel along -z, up +y, grip at the origin, real size in game units (inches).
-// axis: long axis in the source file; muzzle: which end of it is the muzzle; grip: [fraction from the muzzle, height fraction].
+// axis: long axis in the source file; muzzle: which end of it is the muzzle; grip: [fraction from the muzzle, height fraction];
+// sil: silencer size (length, radius) for the guns that take one.
 const GUNS = {
   ak47: { len: 35, axis: 'x', muzzle: 1, grip: [0.6, 0.3] },
-  m4a1: { len: 33, axis: 'x', muzzle: 1, grip: [0.6, 0.3] },
+  m4a1: { len: 33, axis: 'x', muzzle: 1, grip: [0.6, 0.3], sil: [6.5, 0.8] },
   awp: { len: 46, axis: 'x', muzzle: 1, grip: [0.68, 0.35] },
   mp5: { len: 26, axis: 'x', muzzle: 1, grip: [0.58, 0.3] },
   glock: { len: 7.5, axis: 'x', muzzle: 1, grip: [0.75, 0.3] },
-  usp: { len: 8.5, axis: 'x', muzzle: 1, grip: [0.75, 0.3] },
+  usp: { len: 8.5, axis: 'x', muzzle: 1, grip: [0.75, 0.3], sil: [5.5, 0.62] },
   deagle: { len: 10.5, axis: 'x', muzzle: 1, grip: [0.75, 0.3] },
   knife: { len: 11, axis: 'y', muzzle: 1, grip: [0.78, 0.5] },
 };
@@ -65,6 +66,7 @@ function normaliseGun(scene, spec) {
   const gripZ = b2.min.z + (b2.max.z - b2.min.z) * spec.grip[0];
   const gripY = b2.min.y + (b2.max.y - b2.min.y) * spec.grip[1];
   rot.position.set(-(b2.min.x + b2.max.x) / 2, -gripY, -gripZ);
+  if (spec.sil) proto.userData.sil = { at: boreAt(proto), len: spec.sil[0], r: spec.sil[1] };
   proto.traverse((o) => {
     if (!o.isMesh) return;
     const conv = (m) => {
@@ -81,9 +83,52 @@ function normaliseGun(scene, spec) {
   return proto;
 }
 
-export function gunMesh(id) {
+// Centre of the muzzle face: the middle of the vertices in the front-most slice of the gun (barrel along -z).
+function boreAt(proto) {
+  proto.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(proto);
+  const front = box.min.z + (box.max.z - box.min.z) * 0.03;
+  const slice = new THREE.Box3();
+  const v = new THREE.Vector3();
+  proto.traverse((o) => {
+    if (!o.isMesh) return;
+    const pos = o.geometry.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      v.fromBufferAttribute(pos, i).applyMatrix4(o.matrixWorld);
+      if (v.z <= front) slice.expandByPoint(v);
+    }
+  });
+  if (slice.isEmpty()) return [0, box.max.y * 0.7, box.min.z];
+  return [(slice.min.x + slice.max.x) / 2, (slice.min.y + slice.max.y) / 2, box.min.z];
+}
+
+export function gunMesh(id, silenced = false) {
   if (!assets || !assets.guns[id]) return null;
-  return assets.guns[id].clone(true);
+  const g = assets.guns[id].clone(true);
+  if (silenced) setSilencer(g, true);
+  return g;
+}
+
+const silencerGeos = new Map();
+const silencerMat = new THREE.MeshStandardMaterial({ color: '#1d1e20', roughness: 0.42, metalness: 0.75 });
+
+// Screws a silencer on the muzzle of a gun from gunMesh() (or removes it).
+export function setSilencer(gun, on) {
+  const cur = gun.getObjectByName('silencer');
+  if (!on) { if (cur) gun.remove(cur); return; }
+  const spec = gun.userData.sil;
+  if (cur || !spec) return;
+  const key = spec.len + ':' + spec.r;
+  if (!silencerGeos.has(key)) {
+    const geo = new THREE.CylinderGeometry(spec.r, spec.r, spec.len, 20, 1);
+    geo.rotateX(Math.PI / 2); // along z
+    silencerGeos.set(key, geo);
+  }
+  const m = new THREE.Mesh(silencerGeos.get(key), silencerMat);
+  m.name = 'silencer';
+  // overlaps the barrel tip a little so it looks screwed on
+  m.position.set(spec.at[0], spec.at[1], spec.at[2] - spec.len / 2 + 0.4);
+  gun.add(m);
 }
 
 function prepareCharacter(gltf) {
@@ -263,13 +308,15 @@ export class CharacterModel {
     for (const [n, a] of Object.entries(u)) a.setEffectiveWeight(w[n] || 0);
   }
 
-  setWeapon(id) {
-    if (id === this.weaponId) return;
+  setWeapon(id, silenced = false) {
+    const key = id + (silenced ? ':sil' : '');
+    if (key === this.weaponKey) return;
+    this.weaponKey = key;
     this.weaponId = id;
     if (this.weapon) this.handMount.remove(this.weapon);
     this.weapon = null;
     if (!id || id === 'c4') return;
-    const g = gunMesh(id);
+    const g = gunMesh(id, silenced);
     if (!g) return;
     // attach() preserved the mount's world transform, so the gun keeps its real size here
     this.handMount.add(g);

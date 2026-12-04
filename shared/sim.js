@@ -40,6 +40,9 @@ export function newSimState() {
   s.prevButtons = 0;
   s.plantStart = 0;
   s.defusing = false;
+  s.burstLeft = 0;   // Glock burst: rounds still to fire
+  s.burstNext = 0;   // time of the next burst round
+  s.silEnd = 0;      // end of the silencer attach/detach animation
   return s;
 }
 
@@ -54,6 +57,7 @@ export function cloneSimState(s) {
   d.shotsFired = s.shotsFired; d.decreaseShotsFired = s.decreaseShotsFired; d.accuracy = s.accuracy; d.lastFire = s.lastFire;
   d.direction = s.direction; d.zoom = s.zoom; d.resumeZoom = s.resumeZoom; d.prevButtons = s.prevButtons;
   d.plantStart = s.plantStart; d.defusing = s.defusing;
+  d.burstLeft = s.burstLeft; d.burstNext = s.burstNext; d.silEnd = s.silEnd;
   return d;
 }
 
@@ -89,6 +93,8 @@ export function deploy(s, id) {
   s.accuracy = INITIAL_ACCURACY[id] ?? 0;
   s.lastFire = 0;
   s.plantStart = 0;
+  s.burstLeft = 0;
+  s.silEnd = 0;
 }
 
 export function maxSpeedFor(s) {
@@ -114,7 +120,8 @@ function kickBack(s, rng, upBase, latBase, upMod, latMod, upMax, latMax, dirChan
 }
 
 // Computes spread, applies accuracy bookkeeping and recoil. Must be called with shotsFired already incremented.
-function weaponSpreadAndKick(s, rng, prevShots) {
+// item carries the weapon's own modes: sil (silencer on), burst (Glock burst mode).
+function weaponSpreadAndKick(s, rng, prevShots, item) {
   const speed2d = Math.hypot(s.velocity[0], s.velocity[1]);
   const air = s.onground === -1;
   const duck = s.ducking;
@@ -131,14 +138,18 @@ function weaponSpreadAndKick(s, rng, prevShots) {
   switch (w) {
     case 'glock': {
       const a = 1 - s.accuracy;
-      spread = air ? 1.0 * a : speed2d > 0 ? 0.165 * a : duck ? 0.075 * a : 0.1 * a;
+      spread = item && item.burst
+        ? (air ? 1.2 * a : speed2d > 0 ? 0.185 * a : duck ? 0.095 * a : 0.3 * a)
+        : (air ? 1.0 * a : speed2d > 0 ? 0.165 * a : duck ? 0.075 * a : 0.1 * a);
       pistolAcc(0.325, 0.275, 0.6, 0.9);
       s.punch[0] -= 2;
       break;
     }
     case 'usp': {
       const a = 1 - s.accuracy;
-      spread = air ? 1.2 * a : speed2d > 0 ? 0.225 * a : duck ? 0.08 * a : 0.1 * a;
+      spread = item && item.sil
+        ? (air ? 1.3 * a : speed2d > 0 ? 0.25 * a : duck ? 0.125 * a : 0.15 * a)
+        : (air ? 1.2 * a : speed2d > 0 ? 0.225 * a : duck ? 0.08 * a : 0.1 * a);
       pistolAcc(0.3, 0.275, 0.6, 0.92);
       s.punch[0] -= 2;
       break;
@@ -170,7 +181,7 @@ function weaponSpreadAndKick(s, rng, prevShots) {
     }
     case 'm4a1': {
       const acc = prevShots === 0 ? INITIAL_ACCURACY.m4a1 : Math.min(1.0, (prevShots ** 3) / 220 + 0.3);
-      spread = air ? 0.035 + 0.4 * acc : speed2d > 140 ? 0.035 + 0.07 * acc : 0.025 * acc;
+      spread = air ? 0.035 + 0.4 * acc : speed2d > 140 ? 0.035 + 0.07 * acc : (item && item.sil ? 0.025 : 0.02) * acc;
       if (speed2d > 0) kickBack(s, rng, 1.0, 0.45, 0.28, 0.045, 3.75, 3.0, 7);
       else if (air) kickBack(s, rng, 1.2, 0.5, 0.23, 0.15, 5.5, 3.5, 6);
       else if (duck) kickBack(s, rng, 0.6, 0.3, 0.2, 0.0125, 3.25, 2.0, 7);
@@ -186,6 +197,25 @@ function weaponSpreadAndKick(s, rng, prevShots) {
     default: break;
   }
   return spread;
+}
+
+// Bullet direction: view + punch, then shared-random spread (FireBullets3).
+function shotDirection(s, cmd, rng, spread) {
+  const ang = angleVectors(cmd.pitch + s.punch[0], cmd.yaw + s.punch[1]);
+  let x, y, z;
+  do {
+    x = (rng() - 0.5) + (rng() - 0.5);
+    y = (rng() - 0.5) + (rng() - 0.5);
+    z = x * x + y * y;
+  } while (z > 1);
+  const dir = [
+    ang.forward[0] + x * spread * ang.right[0] + y * spread * ang.up[0],
+    ang.forward[1] + x * spread * ang.right[1] + y * spread * ang.up[1],
+    ang.forward[2] + x * spread * ang.right[2] + y * spread * ang.up[2],
+  ];
+  const l = Math.hypot(dir[0], dir[1], dir[2]);
+  dir[0] /= l; dir[1] /= l; dir[2] /= l;
+  return dir;
 }
 
 // Ticks the player's simulation by one command.
@@ -265,11 +295,12 @@ export function simulateCmd(s, cmd, ctx) {
 
   const canAct = !ctx.frozen && s.time >= s.deployEnd;
   const startReload = () => {
-    if (item && def.clip && !s.reloadEnd && item.clip < def.clip && item.reserve > 0) {
+    if (item && def.clip && !s.reloadEnd && s.time >= s.silEnd && item.clip < def.clip && item.reserve > 0) {
       s.reloadEnd = s.time + def.reload;
       s.zoom = 0;
       s.resumeZoom = 0;
       s.shotsFired = 0;
+      s.burstLeft = 0;
       events.push({ type: 'reload', weapon: s.weapon });
     }
   };
@@ -282,6 +313,23 @@ export function simulateCmd(s, cmd, ctx) {
     s.resumeZoom = 0;
     s.nextAttack2 = s.time + 0.3;
     events.push({ type: 'zoom', zoom: s.zoom });
+  }
+
+  // Right click on the USP / M4A1 screws the silencer on or off; on the Glock it toggles burst mode.
+  // Both are kept on the weapon itself, so a dropped weapon keeps them (as in CS).
+  if (canAct && (pressed & BTN.ATTACK2) && item && !s.reloadEnd && s.time >= s.nextAttack2) {
+    if (def.silencer) {
+      item.sil = item.sil ? 0 : 1;
+      s.silEnd = s.time + def.silencer.time;
+      s.nextAttack = Math.max(s.nextAttack, s.silEnd);
+      s.nextAttack2 = s.silEnd;
+      s.burstLeft = 0;
+      events.push({ type: 'silencer', weapon: def.id, on: !!item.sil });
+    } else if (def.burst) {
+      item.burst = item.burst ? 0 : 1;
+      s.nextAttack2 = s.time + 0.3;
+      events.push({ type: 'mode', weapon: def.id, burst: !!item.burst });
+    }
   }
 
   // C4 planting
@@ -315,7 +363,9 @@ export function simulateCmd(s, cmd, ctx) {
 
   // Guns
   if (canAct && def.clip && (buttons & BTN.ATTACK) && !s.reloadEnd && s.time >= s.nextAttack) {
-    const semiBlocked = !def.auto && (s.prevButtons & BTN.ATTACK);
+    const burst = def.burst && item.burst ? def.burst : null;
+    // semi-automatic weapons need a new click; the Glock in burst mode keeps firing bursts while held
+    const semiBlocked = !def.auto && !burst && (s.prevButtons & BTN.ATTACK);
     if (item.clip <= 0) {
       if (!(s.prevButtons & BTN.ATTACK)) {
         events.push({ type: 'dry' });
@@ -327,26 +377,28 @@ export function simulateCmd(s, cmd, ctx) {
       s.shotsFired++;
       item.clip--;
       const rng = shotRng(ctx.seed, cmd.seq);
-      const spread = weaponSpreadAndKick(s, rng, prevShots);
-      s.nextAttack = s.time + def.cycle;
+      const spread = weaponSpreadAndKick(s, rng, prevShots, item);
+      s.nextAttack = s.time + (burst ? burst.cycle : def.cycle);
+      if (burst) { s.burstLeft = burst.count - 1; s.burstNext = s.time + burst.gap; }
       if (def.id === 'awp' && s.zoom > 0) { s.resumeZoom = s.zoom; s.zoom = 0; }
-      // Direction: view + punch, then shared-random spread (FireBullets3)
-      const ang = angleVectors(cmd.pitch + s.punch[0], cmd.yaw + s.punch[1]);
-      let x, y, z;
-      do {
-        x = (rng() - 0.5) + (rng() - 0.5);
-        y = (rng() - 0.5) + (rng() - 0.5);
-        z = x * x + y * y;
-      } while (z > 1);
-      const dir = [
-        ang.forward[0] + x * spread * ang.right[0] + y * spread * ang.up[0],
-        ang.forward[1] + x * spread * ang.right[1] + y * spread * ang.up[1],
-        ang.forward[2] + x * spread * ang.right[2] + y * spread * ang.up[2],
-      ];
-      const l = Math.hypot(dir[0], dir[1], dir[2]);
-      dir[0] /= l; dir[1] /= l; dir[2] /= l;
+      const dir = shotDirection(s, cmd, rng, spread);
       const eye = [s.origin[0], s.origin[1], s.origin[2] + s.viewOfs];
-      events.push({ type: 'fire', weapon: def.id, eye, dir, seq: cmd.seq, spread });
+      const sil = def.silencer && item.sil ? def.silencer : null;
+      events.push({
+        type: 'fire', weapon: def.id, eye, dir, seq: cmd.seq, spread,
+        dmg: sil ? sil.dmg : def.dmg, range: sil ? sil.range : def.range, sil: !!sil,
+      });
+    }
+  } else if (s.burstLeft > 0 && s.time >= s.burstNext) {
+    // rest of a Glock burst (CS FireRemaining): fixed small spread, lower damage, no extra recoil
+    if (!def.burst || !item || item.clip <= 0 || s.reloadEnd || ctx.frozen) s.burstLeft = 0;
+    else {
+      item.clip--;
+      s.burstLeft--;
+      s.burstNext = s.time + def.burst.gap;
+      const dir = shotDirection(s, cmd, shotRng(ctx.seed, cmd.seq), def.burst.spread);
+      const eye = [s.origin[0], s.origin[1], s.origin[2] + s.viewOfs];
+      events.push({ type: 'fire', weapon: def.id, eye, dir, seq: cmd.seq, spread: def.burst.spread, dmg: def.burst.dmg, range: def.burst.range, sil: false, burst: true });
     }
   }
   if (canAct && def.clip && item && item.clip === 0 && item.reserve > 0 && !s.reloadEnd && s.time >= s.nextAttack && !(buttons & BTN.ATTACK)) startReload();
@@ -366,7 +418,7 @@ export function packSimState(s) {
     og: s.onground, ob: s.oldButtons, st: s.stamina, fv: s.fallVelocity, mt: s.movetype, pu: s.punch,
     t: s.time, w: s.weapon, lw: s.lastWeapon, sl: s.slots, na: s.nextAttack, na2: s.nextAttack2, re: s.reloadEnd, de: s.deployEnd,
     sf: s.shotsFired, dsf: s.decreaseShotsFired, ac: s.accuracy, lf: s.lastFire, dr: s.direction, zm: s.zoom, rz: s.resumeZoom,
-    pb: s.prevButtons, ps: s.plantStart, df: s.defusing ? 1 : 0,
+    pb: s.prevButtons, ps: s.plantStart, df: s.defusing ? 1 : 0, bl: s.burstLeft, bn: s.burstNext, se: s.silEnd,
   };
 }
 
@@ -379,6 +431,7 @@ export function unpackSimState(p, s = newSimState()) {
   for (const k of [1, 2, 3, 5]) s.slots[k] = p.sl[k] ? { ...p.sl[k] } : null;
   s.nextAttack = p.na; s.nextAttack2 = p.na2; s.reloadEnd = p.re; s.deployEnd = p.de; s.shotsFired = p.sf; s.decreaseShotsFired = p.dsf;
   s.accuracy = p.ac; s.lastFire = p.lf; s.direction = p.dr; s.zoom = p.zm; s.resumeZoom = p.rz; s.prevButtons = p.pb; s.plantStart = p.ps; s.defusing = !!p.df;
+  s.burstLeft = p.bl || 0; s.burstNext = p.bn || 0; s.silEnd = p.se || 0;
   return s;
 }
 

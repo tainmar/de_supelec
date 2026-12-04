@@ -278,10 +278,15 @@ export class ViewModel {
     } else {
       g.add(weaponMesh(id));
     }
-    // muzzle: front-most point of the weapon
+    // muzzle: the model's own bore (or silencer tip); front-most point of the procedural fallback
     g.updateMatrixWorld(true);
     const box = new THREE.Box3().setFromObject(g.children[0]);
-    this.muzzle = new THREE.Vector3((box.min.x + box.max.x) / 2, box.max.y - (box.max.y - box.min.y) * 0.25, box.min.z - 1);
+    if (model && model.userData.muzzle) {
+      const m = model.userData.muzzle;
+      this.muzzle = model.localToWorld(new THREE.Vector3(m[0], m[1], m[2]));
+    } else {
+      this.muzzle = new THREE.Vector3((box.min.x + box.max.x) / 2, box.max.y - (box.max.y - box.min.y) * 0.25, box.min.z - 1);
+    }
     // gloved hands and sleeved forearms, anchored on the weapon itself
     const gripPos = new THREE.Vector3(0.3, -1.8, 0.8);
     g.add(glove(gripPos));
@@ -311,6 +316,12 @@ export class ViewModel {
   }
 
   slash() { this.swing = 1; }
+
+  // Muzzle position in view-camera space (the view model camera sits at the origin looking down -z).
+  muzzleView(out = new THREE.Vector3()) {
+    this.holder.updateMatrix();
+    return out.copy(this.muzzle).applyMatrix4(this.holder.matrix);
+  }
 
   update(dt, { bobSpeed, time, reloading, scoped }) {
     this.root.visible = !scoped && !!this.id;

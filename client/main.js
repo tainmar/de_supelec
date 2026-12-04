@@ -942,7 +942,7 @@ function handlePredicted(evs) {
           if (h) { dist = h.t; }
         }
         const hit = [ev.eye[0] + ev.dir[0] * dist, ev.eye[1] + ev.dir[1] * dist, ev.eye[2] + ev.dir[2] * dist];
-        const muzzleStart = [ev.eye[0] + ev.dir[0] * 20, ev.eye[1] + ev.dir[1] * 20, ev.eye[2] + ev.dir[2] * 20 - 4];
+        const muzzleStart = viewMuzzleWorld() || [ev.eye[0] + ev.dir[0] * 20, ev.eye[1] + ev.dir[1] * 20, ev.eye[2] + ev.dir[2] * 20 - 4];
         effects.tracer(muzzleStart, hit);
         if (dist >= tr.fraction * 8192 - 0.01 && tr.fraction < 1) {
           const brush = tr.ent >= 100000 ? S.world.brushEnts[tr.ent - 100000] : null;
@@ -1031,7 +1031,24 @@ function interpolatedBodies(rt) {
   return out;
 }
 
+// The first-person gun is drawn by a separate camera (own FOV, own space). To make the bullet leave the gun
+// on screen, project its muzzle to the screen and take the world point under that pixel at the same depth.
+const _vmA = new THREE.Vector3(), _vmB = new THREE.Vector3();
+function viewMuzzleWorld() {
+  if (!viewModel.id || !viewModel.root.visible || viewModel.id === 'knife' || viewModel.id === 'c4') return null;
+  viewModel.muzzleView(_vmA);
+  const depth = -_vmA.z;
+  if (!(depth > 2)) return null;
+  _vmA.applyMatrix4(viewCamera.projectionMatrix); // normalised screen coordinates
+  _vmB.set(_vmA.x, _vmA.y, 0.5).applyMatrix4(camera.projectionMatrixInverse);
+  _vmB.multiplyScalar(-depth / _vmB.z).applyMatrix4(camera.matrixWorld);
+  return [_vmB.x, -_vmB.z, _vmB.y];
+}
+
+const _mzl = new THREE.Vector3();
 function muzzleOf(b) {
+  // the gun actually held by the character model
+  if (b.model.muzzleWorld && b.model.muzzleWorld(_mzl)) return [_mzl.x, -_mzl.z, _mzl.y];
   const y = b.yaw * DEG, p = b.pitch * DEG;
   const f = [Math.cos(p) * Math.cos(y), Math.cos(p) * Math.sin(y), -Math.sin(p)];
   const r = [Math.sin(y), -Math.cos(y), 0];

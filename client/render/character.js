@@ -66,7 +66,11 @@ function normaliseGun(scene, spec) {
   const gripZ = b2.min.z + (b2.max.z - b2.min.z) * spec.grip[0];
   const gripY = b2.min.y + (b2.max.y - b2.min.y) * spec.grip[1];
   rot.position.set(-(b2.min.x + b2.max.x) / 2, -gripY, -gripZ);
-  if (spec.sil) proto.userData.sil = { at: boreAt(proto), len: spec.sil[0], r: spec.sil[1] };
+  // muzzle: where bullets and the flash come out (gun space); moves to the silencer tip when one is fitted
+  const bore = boreAt(proto);
+  proto.userData.bore = bore;
+  proto.userData.muzzle = bore.slice();
+  if (spec.sil) proto.userData.sil = { at: bore, len: spec.sil[0], r: spec.sil[1] };
   proto.traverse((o) => {
     if (!o.isMesh) return;
     const conv = (m) => {
@@ -115,9 +119,14 @@ const silencerMat = new THREE.MeshStandardMaterial({ color: '#1d1e20', roughness
 // Screws a silencer on the muzzle of a gun from gunMesh() (or removes it).
 export function setSilencer(gun, on) {
   const cur = gun.getObjectByName('silencer');
-  if (!on) { if (cur) gun.remove(cur); return; }
   const spec = gun.userData.sil;
+  if (!on) {
+    if (cur) gun.remove(cur);
+    if (gun.userData.bore) gun.userData.muzzle = gun.userData.bore.slice();
+    return;
+  }
   if (cur || !spec) return;
+  gun.userData.muzzle = [spec.at[0], spec.at[1], spec.at[2] - spec.len + 0.4];
   const key = spec.len + ':' + spec.r;
   if (!silencerGeos.has(key)) {
     const geo = new THREE.CylinderGeometry(spec.r, spec.r, spec.len, 20, 1);
@@ -321,6 +330,14 @@ export class CharacterModel {
     // attach() preserved the mount's world transform, so the gun keeps its real size here
     this.handMount.add(g);
     this.weapon = g;
+  }
+
+  // World position (three.js coords) of the held gun's muzzle, or null.
+  muzzleWorld(out = new THREE.Vector3()) {
+    if (!this.weapon || !this.weapon.userData.muzzle) return null;
+    const m = this.weapon.userData.muzzle;
+    this.weapon.updateWorldMatrix(true, false);
+    return this.weapon.localToWorld(out.set(m[0], m[1], m[2]));
   }
 
   // duck 0..1, horizontal speed, frame dt, view pitch (deg), on ground, flags from the snapshot

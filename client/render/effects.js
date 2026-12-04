@@ -19,8 +19,7 @@ function dotTexture(inner, outer) {
   return t;
 }
 
-const tmpA = new THREE.Vector3();
-const tmpB = new THREE.Vector3();
+const Y_UP = new THREE.Vector3(0, 1, 0);
 
 export class Effects {
   constructor(scene) {
@@ -37,7 +36,14 @@ export class Effects {
     this.smokeMat = new THREE.SpriteMaterial({ map: dotTexture('rgba(60,58,55,0.7)', 'rgba(60,58,55,0)'), depthWrite: false, transparent: true });
     this.fireMat = new THREE.SpriteMaterial({ map: dotTexture('rgba(255,200,90,1)', 'rgba(255,80,0,0)'), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
     this.flashMat = new THREE.SpriteMaterial({ map: flashTexture(), blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
-    this.tracerMat = new THREE.LineBasicMaterial({ color: '#ffe9a8', transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
+    // bullet streak: a thin tapered tube, bright at the head and fading to nothing at the tail
+    const sg = new THREE.CylinderGeometry(1, 0.2, 1, 6, 1, true);
+    sg.translate(0, -0.5, 0); // head at y = 0, tail at y = -1
+    const sp = sg.attributes.position, col = [];
+    for (let i = 0; i < sp.count; i++) { const k = sp.getY(i) > -0.5 ? 1 : 0; col.push(k, k * 0.88, k * 0.62); }
+    sg.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    this.streakGeo = sg;
+    this.streakMat = new THREE.MeshBasicMaterial({ vertexColors: true, color: '#fff0c8', transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
     this.glassMat = new THREE.MeshBasicMaterial({ color: '#a9c8e0', transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
     this.shardGeo = new THREE.BufferGeometry();
     this.shardGeo.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0, 3, 0.5, 0, 1, 3, 0], 3));
@@ -65,11 +71,25 @@ export class Effects {
     return s;
   }
 
+  // A bullet streak flying from the muzzle to the impact point.
   tracer(startQ, endQ) {
-    const g = new THREE.BufferGeometry().setFromPoints([q2t(startQ, tmpA).clone(), q2t(endQ, tmpB).clone()]);
-    const l = new THREE.Line(g, this.tracerMat.clone());
-    this.add(l, 0.06, (it) => { l.material.opacity = 0.55 * (1 - it.t / it.life); });
-    l.userData.dispose = () => g.dispose();
+    const a = q2t(startQ, new THREE.Vector3());
+    const dir = q2t(endQ, new THREE.Vector3()).sub(a);
+    const dist = dir.length();
+    if (dist < 4) return;
+    dir.divideScalar(dist);
+    const m = new THREE.Mesh(this.streakGeo, this.streakMat);
+    m.quaternion.setFromUnitVectors(Y_UP, dir);
+    const speed = 7000, maxLen = 120, r = 0.13, lead = 0.006; // lead: it has already left the barrel when drawn
+    const place = (t) => {
+      const head = Math.min(dist, (t + lead) * speed);
+      const tail = Math.max(0, (t + lead) * speed - maxLen);
+      m.visible = head - tail > 0.5;
+      m.position.copy(a).addScaledVector(dir, head);
+      m.scale.set(r, Math.max(0.5, head - tail), r);
+    };
+    place(0);
+    this.add(m, (dist + maxLen) / speed, (it) => place(it.t));
   }
 
   muzzle(posQ) {

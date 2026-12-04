@@ -13,9 +13,9 @@ const GUNS = {
   m4a1: { len: 33, axis: 'x', muzzle: 1, grip: [0.6, 0.3] },
   awp: { len: 46, axis: 'x', muzzle: 1, grip: [0.68, 0.35] },
   mp5: { len: 26, axis: 'x', muzzle: 1, grip: [0.58, 0.3] },
-  glock: { len: 7.5, axis: 'x', muzzle: -1, grip: [0.75, 0.3] },
-  usp: { len: 8.5, axis: 'x', muzzle: -1, grip: [0.75, 0.3] },
-  deagle: { len: 10.5, axis: 'x', muzzle: -1, grip: [0.75, 0.3] },
+  glock: { len: 7.5, axis: 'x', muzzle: 1, grip: [0.75, 0.3] },
+  usp: { len: 8.5, axis: 'x', muzzle: 1, grip: [0.75, 0.3] },
+  deagle: { len: 10.5, axis: 'x', muzzle: 1, grip: [0.75, 0.3] },
   knife: { len: 11, axis: 'y', muzzle: 1, grip: [0.78, 0.5] },
 };
 

@@ -16,7 +16,7 @@ import { OutputPass } from '/vendor/jsm/postprocessing/OutputPass.js';
 import { RoomEnvironment } from '/vendor/jsm/environments/RoomEnvironment.js';
 import { WorldRenderer, q2t } from './render/world.js';
 import { PlayerModel, ViewModel, weaponMesh } from './render/models.js';
-import { loadSoldier, soldierReady, SoldierModel } from './render/soldier.js';
+import { loadAssets, assetsReady, CharacterModel, gunMesh } from './render/character.js';
 import { Effects } from './render/effects.js';
 import { Audio } from './audio.js';
 import { Hud, renderScoreboard, renderBuyMenu, BUY_LIST, WEAPON_LABEL } from './hud.js';
@@ -118,6 +118,7 @@ window.addEventListener('resize', onResize);
 const hud = new Hud();
 const audio = new Audio();
 audio.setVolume(settings.volume);
+audio.loadSamples();
 const effects = new Effects(scene);
 
 // ------------------------------------------------------------------ state
@@ -165,7 +166,7 @@ async function loadMap() {
       ls.textContent = 'Chargement de la map…';
       buf = new Uint8Array(await res.arrayBuffer());
     }
-    loadSoldier().then(() => { S.rebuildBodies = true; }).catch((e) => console.warn('character model unavailable, using fallback', e));
+    loadAssets().then(() => { S.rebuildBodies = true; S.rebuildItems = true; }).catch((e) => console.warn('character/weapon models unavailable, using fallback', e));
     S.bsp = parseBSP(buf);
     S.world = new World(S.bsp);
     await new Promise((r) => setTimeout(r, 0));
@@ -734,7 +735,7 @@ function applyWorldState(ws) {
   for (const [id, wid, x, y, z] of ws.items) {
     seen.add(id);
     if (S.items.has(id)) continue;
-    const g = weaponMesh(wid);
+    const g = gunMesh(wid) || weaponMesh(wid);
     const holder = new THREE.Group();
     holder.add(g);
     g.rotation.set(0, 0, Math.PI / 2);
@@ -953,7 +954,7 @@ function handlePredicted(evs) {
       case 'zoom': audio.click(null, 2000, 0.25); break;
       case 'jump': break;
       case 'land': if (ev.vel > 300) audio.land(null); break;
-      case 'switch': audio.click(null, 1200, 0.2); break;
+      case 'switch': audio.deploy(null); break;
       case 'plantStart': audio.plant(null); break;
       default: break;
     }
@@ -1043,10 +1044,10 @@ function updateBodies(dt) {
     const team = r ? r.team : T;
     seen.add(id);
     let b = S.bodies.get(id);
-    if (!b || b.team !== team || (S.rebuildBodies && !b.soldier && soldierReady())) {
+    if (!b || b.team !== team || (S.rebuildBodies && !b.soldier && assetsReady())) {
       if (b) scene.remove(b.model.root);
-      const soldier = soldierReady();
-      b = { model: soldier ? new SoldierModel(team) : new PlayerModel(team), soldier, team, stepDist: 0, lastPos: null };
+      const soldier = assetsReady();
+      b = { model: soldier ? new CharacterModel(team) : new PlayerModel(team), soldier, team, stepDist: 0, lastPos: null };
       scene.add(b.model.root);
       S.bodies.set(id, b);
     }
@@ -1066,7 +1067,7 @@ function updateBodies(dt) {
     b.model.setWeapon(st.weapon === 'c4' && !(st.flags & 8) ? 'c4' : st.weapon);
     b.model.bombPack.visible = (st.flags & 64) !== 0 && st.weapon !== 'c4';
     b.model.kitPack.visible = (st.flags & 256) !== 0;
-    b.model.pose(b.ducked ? 1 : duck, speed, dt, st.pitch, (st.flags & 2) !== 0);
+    b.model.pose(b.ducked ? 1 : duck, speed, dt, st.pitch, (st.flags & 2) !== 0, st.flags);
     // footsteps of others
     if (b.lastPos && (st.flags & 2) && speed > 150) {
       b.stepDist += Math.hypot(st.pos[0] - b.lastPos[0], st.pos[1] - b.lastPos[1]);
@@ -1095,8 +1096,8 @@ function spawnCorpse(id) {
   const team = playerTeam(id) || (b ? b.team : T);
   if (id === S.myId && S.deathPos) { pos = S.deathPos; yaw = S.yaw; }
   if (!pos) return;
-  const soldier = soldierReady();
-  const m = soldier ? new SoldierModel(team) : new PlayerModel(team);
+  const soldier = assetsReady();
+  const m = soldier ? new CharacterModel(team) : new PlayerModel(team);
   if (soldier) m.die();
   else { m.setWeapon(null); m.pose(0, 0, 0, 0, true); }
   const feet = [pos[0], pos[1], pos[2] - (ducked ? 18 : 36)];
@@ -1394,5 +1395,8 @@ function frame(now) {
   }
 }
 requestAnimationFrame(frame);
+
+// Debug hook for testing (state is client-side only; the server stays authoritative).
+if (params.get('debug') === '1') window.__S = S;
 
 loadMap();

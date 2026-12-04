@@ -40,12 +40,16 @@ Node ≥ 20. Le port se règle avec `PORT`. En production, mettre `NODE_ENV=prod
   - `pmove.js` : mouvement joueur porté de `pm_shared` (HL/CS 1.6) : friction, air-strafe, marches, accroupi, échelles, stamina du saut.
   - `sim.js` : simulation par commande (mouvement et armes) avec la dispersion, le recul (`KickBack`) et la précision de CS 1.6, sur un aléa partagé.
 - `server/` : serveur autoritaire à 64 ticks/s, salles par code, snapshots à 32 Hz, **lag compensation** (rembobinage jusqu'à 400 ms), anti speed-hack (crédit de commandes), règles de manche, bombe et économie.
-- `client/` : three.js, prédiction côté client avec réconciliation, interpolation des autres joueurs (100 ms), lightmaps d'origine de la map, matériaux photo (normal et roughness maps), bloom, tone mapping ACES, MSAA, personnages animés, sons synthétisés (WebAudio).
+- `client/` : three.js, prédiction côté client avec réconciliation, interpolation des autres joueurs (100 ms), lightmaps d'origine de la map, matériaux photo (normal et roughness maps), bloom, tone mapping ACES, MSAA, personnages animés, sons réels (enregistrements CC0) et synthétisés (WebAudio).
 
 ## Crédits et licences
 
 - Map **de_supelec** : map CS 1.6 de 2013, fournie par le propriétaire du dépôt. Les textures WAD d'origine (dont `supelec.wad`) ne sont pas disponibles : les panneaux (Cafet', RU, ENJOY, logo…) sont redessinés en procédural.
-- Textures photo : [ambientCG](https://ambientcg.com), **CC0 1.0** : PaintedPlaster017, Tiles043, OfficeCeiling005, Carpet012, WoodFloor051, Concrete034, Metal032.
-- Personnage animé et armes portées : « Character Soldier » de [Quaternius](https://quaternius.com), via [poly.pizza](https://poly.pizza/m/PpLF4rt4ah), **CC0 1.0**.
+- Textures photo, **CC0 1.0** :
+  - [ambientCG](https://ambientcg.com) : PaintedPlaster017, Tiles043, OfficeCeiling005, Carpet012, WoodFloor051, Concrete034, Metal032 ;
+  - [Poly Haven](https://polyhaven.com) : brick_wall_001, corrugated_iron, metal_plate, plywood, dirty_carpet, et le ciel `kloofendal_48d_partly_cloudy_puresky`.
+- Personnage : « Animated Base Character » de [Quaternius](https://quaternius.com), via [poly.pizza](https://poly.pizza/m/cwYvO5UauX), **CC-BY 3.0** (attribution : Quaternius). Il est recoloré par équipe et équipé d'un gilet et d'un casque.
+- Armes : modèles de [Quaternius](https://quaternius.com) via poly.pizza, **CC0 1.0** (fusils d'assaut, fusil de précision, mitraillette, pistolets, couteau).
+- Sons, **CC0 1.0**, tous sur [OpenGameArt](https://opengameart.org) : coups de feu de « The Free Firearm Sound Library » (bart), recharges (SpringySpringo, zer0_sol, BMacZero), pas (qubodup, « Fantozzi's Footsteps »), verre (TinyWorlds), explosion (TinyWorlds), couteau (remaxim). Les autres sons sont synthétisés.
 - [three.js](https://threejs.org) (MIT), [ws](https://github.com/websockets/ws) (MIT).
 - Counter-Strike est une marque de Valve. Ce projet n'est pas affilié à Valve et n'utilise aucun de ses assets.

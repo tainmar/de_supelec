@@ -4,18 +4,21 @@
 import { HITGROUP } from './constants.js';
 
 // [kind, hitgroup, params...] — sphere: cz, r ; cylinder: zmin, zmax, r
+// Measured on the animated character (client/render/character.js): standing head joint 61 units above
+// the feet (head centre ~65); crouched head centre 42-45 above the feet, i.e. well above the 36-unit
+// duck hull, like CS models. Hitboxes only matter for bullets, so they may exceed the movement hull.
 export const HITBOXES = {
   stand: [
-    { kind: 'sphere', group: HITGROUP.HEAD, cz: 28.5, r: 6.5 },
-    { kind: 'cyl', group: HITGROUP.CHEST, z0: 8, z1: 22, r: 10 },
+    { kind: 'sphere', group: HITGROUP.HEAD, cz: 29.5, r: 6.5 },
+    { kind: 'cyl', group: HITGROUP.CHEST, z0: 8, z1: 23, r: 10 },
     { kind: 'cyl', group: HITGROUP.STOMACH, z0: -4, z1: 8, r: 10 },
     { kind: 'cyl', group: HITGROUP.LEGS, z0: -36, z1: -4, r: 8.5 },
   ],
   duck: [
-    { kind: 'sphere', group: HITGROUP.HEAD, cz: 12, r: 6 },
-    { kind: 'cyl', group: HITGROUP.CHEST, z0: 0, z1: 6, r: 10.5 },
-    { kind: 'cyl', group: HITGROUP.STOMACH, z0: -8, z1: 0, r: 10.5 },
-    { kind: 'cyl', group: HITGROUP.LEGS, z0: -18, z1: -8, r: 11 },
+    { kind: 'sphere', group: HITGROUP.HEAD, cz: 25.5, r: 7 },
+    { kind: 'cyl', group: HITGROUP.CHEST, z0: 6, z1: 19, r: 11 },
+    { kind: 'cyl', group: HITGROUP.STOMACH, z0: -2, z1: 6, r: 11 },
+    { kind: 'cyl', group: HITGROUP.LEGS, z0: -18, z1: -2, r: 12 },
   ],
 };
 

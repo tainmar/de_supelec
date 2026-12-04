@@ -2,7 +2,7 @@
 // Model space: three.js units == Quake units; y up. Player group origin = feet.
 
 import * as THREE from '/vendor/three.module.js';
-import { soldierProp, soldierReady, PROP_FOR } from './soldier.js';
+import { gunMesh, assetsReady } from './character.js';
 
 const matCache = new Map();
 function mat(color, opts = {}) {
@@ -212,26 +212,6 @@ export class PlayerModel {
 
 // ------------------------------------------------------------------ first-person viewmodel
 
-// Rotation taking the soldier's hand-bone frame (barrel / side axes measured from the model's props)
-// into view space: barrel -> -z (forward), side -> +-x, up -> +y.
-function basisQuat(barrel, side, muzzleSign, sideSign) {
-  const B1 = new THREE.Vector3(...barrel).normalize();
-  const B2 = new THREE.Vector3(...side);
-  B2.addScaledVector(B1, -B2.dot(B1)).normalize();
-  const B3 = new THREE.Vector3().crossVectors(B1, B2);
-  const T1 = new THREE.Vector3(0, 0, -muzzleSign);
-  const T2 = new THREE.Vector3(sideSign, 0, 0);
-  const T3 = new THREE.Vector3().crossVectors(T1, T2);
-  const MB = new THREE.Matrix4().makeBasis(B1, B2, B3);
-  const MT = new THREE.Matrix4().makeBasis(T1, T2, T3);
-  return new THREE.Quaternion().setFromRotationMatrix(MT.multiply(MB.transpose()));
-}
-export const VM_CAL = {
-  gun: { barrel: [0.44, 0.9, -0.05], side: [-0.2, 0.04, -0.98], m: 1, s: -1 },
-  knife: { barrel: [-0.9, 0.44, -0.04], side: [-0.01, 0.06, 1], m: 1, s: -1 },
-  scale: 1250,
-};
-
 const std = new Map();
 function smat(color, rough = 0.75, metal = 0) {
   const k = color + rough + metal;
@@ -278,7 +258,7 @@ export class ViewModel {
   }
 
   set(id, team) {
-    const key = id + ':' + team + ':' + (soldierReady() ? 1 : 0);
+    const key = id + ':' + team + ':' + (assetsReady() ? 1 : 0);
     if (key === this.key) return;
     this.key = key;
     this.id = id;
@@ -286,16 +266,14 @@ export class ViewModel {
     if (!id) return;
     const g = new THREE.Group();
     const sleeve = SLEEVE[team] || SLEEVE[2];
-    const propName = PROP_FOR[id];
-    const prop = propName ? soldierProp(propName) : null;
     const isPistol = id === 'glock' || id === 'usp' || id === 'deagle';
-    if (prop) {
-      const cal = id === 'knife' ? VM_CAL.knife : VM_CAL.gun;
-      const hand = new THREE.Group();
-      hand.add(prop);
-      hand.quaternion.copy(basisQuat(cal.barrel, cal.side, cal.m, cal.s));
-      hand.scale.setScalar(VM_CAL.scale);
-      g.add(hand);
+    // real gun model (normalised: barrel -z, grip at the origin), procedural fallback while loading
+    const model = gunMesh(id);
+    if (model) {
+      // First-person guns are drawn a bit smaller than life so they sit in the corner like CS view models.
+      model.scale.setScalar({ ak47: 0.62, m4a1: 0.64, awp: 0.55, mp5: 0.72, glock: 0.95, usp: 0.92, deagle: 0.85, knife: 0.9 }[id] || 0.7);
+      if (id === 'knife') model.rotation.set(-0.25, 0.15, 0); // blade slightly up and inward
+      g.add(model);
     } else {
       g.add(weaponMesh(id));
     }

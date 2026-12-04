@@ -1,16 +1,26 @@
-// Synthesized sound effects (WebAudio), positional in Quake coordinates.
+// Sound effects (WebAudio), positional in Quake coordinates.
+// Gunshots, reloads, footsteps, glass, explosion and knife use CC0 recordings
+// (OpenGameArt: "The Free Firearm Sound Library", reload/footstep/glass/melee packs);
+// everything else, and anything not loaded yet, is synthesised.
+
+const SAMPLES = ['ak47', 'm4a1', 'awp', 'mp5', 'glock', 'usp', 'deagle', 'reload_rifle', 'reload_pistol', 'dry', 'deploy',
+  'glass', 'explosion', 'knifehit', 'step1', 'step2', 'step3', 'step4', 'step5', 'step6'];
 
 export class Audio {
   constructor() {
     this.ctx = null;
     this.volume = 0.7;
     this.enabled = true;
+    this.buffers = new Map();
+    this.listenerPos = [0, 0, 0];
+    this.lastStep = 0;
   }
 
-  init() {
-    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+  // Creating a context before any gesture is allowed (it starts suspended); decoding works meanwhile.
+  ensureContext() {
+    if (this.ctx) return true;
     const AC = window.AudioContext || window.webkitAudioContext;
-    if (!AC) { this.enabled = false; return; }
+    if (!AC) { this.enabled = false; return false; }
     this.ctx = new AC();
     this.master = this.ctx.createGain();
     this.master.gain.value = this.volume;
@@ -23,6 +33,48 @@ export class Audio {
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     this.listener = this.ctx.listener;
+    return true;
+  }
+
+  init() {
+    if (this.ctx) { if (this.ctx.state === 'suspended') this.ctx.resume(); return; }
+    if (this.ensureContext() && this.ctx.state === 'suspended') this.ctx.resume();
+  }
+
+  async loadSamples(base = '/client/assets/sfx/') {
+    if (!this.ensureContext()) return;
+    await Promise.all(SAMPLES.map(async (n) => {
+      try {
+        const res = await fetch(base + n + '.wav');
+        if (!res.ok) return;
+        const buf = await this.ctx.decodeAudioData(await res.arrayBuffer());
+        this.buffers.set(n, buf);
+      } catch { /* keep the synthesised fallback */ }
+    }));
+  }
+
+  // Play a recorded sample; far sources are muffled (air absorbs highs). Returns false if not loaded.
+  sample(name, pos, { gain = 1, rate = 1, jitter = 0.03 } = {}) {
+    const buf = this.buffers.get(name);
+    if (!buf || !this.ready()) return false;
+    const c = this.ctx;
+    const src = c.createBufferSource();
+    src.buffer = buf;
+    src.playbackRate.value = rate * (1 + (Math.random() * 2 - 1) * jitter);
+    let node = src;
+    if (pos) {
+      const d = Math.hypot(pos[0] - this.listenerPos[0], pos[1] - this.listenerPos[1], pos[2] - this.listenerPos[2]);
+      if (d > 600) {
+        const f = c.createBiquadFilter();
+        f.type = 'lowpass';
+        f.frequency.value = Math.max(900, 16000 - (d - 600) * 5);
+        node.connect(f);
+        node = f;
+      }
+    }
+    node.connect(this.out(pos, gain));
+    src.start();
+    return true;
   }
 
   setVolume(v) {
@@ -50,6 +102,7 @@ export class Audio {
 
   setListener(pos, fwd, up) {
     if (!this.ctx) return;
+    this.listenerPos = [pos.x, -pos.z, pos.y];
     const l = this.listener;
     const t = this.ctx.currentTime;
     if (l.positionX) {
@@ -102,6 +155,7 @@ export class Audio {
 
   shot(weapon, pos) {
     if (!this.ready()) return;
+    if (this.sample(weapon, pos, { gain: pos ? 1.5 : 0.85 })) return;
     const d = this.out(pos, pos ? 1.6 : 0.9);
     switch (weapon) {
       case 'awp':
@@ -133,6 +187,8 @@ export class Audio {
 
   step(pos, gain = 0.5) {
     if (!this.ready()) return;
+    this.lastStep = (this.lastStep + 1 + Math.floor(Math.random() * 2)) % 6;
+    if (this.sample('step' + (this.lastStep + 1), pos, { gain: gain * 1.4, jitter: 0.06 })) return;
     const d = this.out(pos, gain);
     this.noiseBurst(d, { dur: 0.07, freq: 700 + Math.random() * 300, gain: 0.7 });
     this.tone(d, { dur: 0.05, freq: 70 + Math.random() * 20, gain: 0.3 });
@@ -140,6 +196,7 @@ export class Audio {
 
   land(pos) {
     if (!this.ready()) return;
+    if (this.sample('step' + (1 + Math.floor(Math.random() * 6)), pos, { gain: 1.1, rate: 0.8 })) return;
     const d = this.out(pos, 0.8);
     this.noiseBurst(d, { dur: 0.12, freq: 500, gain: 0.8 });
     this.tone(d, { dur: 0.1, freq: 60, gain: 0.5 });
@@ -153,13 +210,17 @@ export class Audio {
 
   reload(pos, weapon) {
     if (!this.ready()) return;
+    const pistol = weapon === 'glock' || weapon === 'usp' || weapon === 'deagle';
+    if (this.sample(pistol ? 'reload_pistol' : 'reload_rifle', pos, { gain: pos ? 0.9 : 0.6, jitter: 0 })) return;
     const d = this.out(pos, pos ? 0.7 : 0.5);
     this.noiseBurst(d, { t0: 0.15, dur: 0.05, type: 'bandpass', freq: 1800, q: 2, gain: 0.8 });
     this.noiseBurst(d, { t0: weapon === 'awp' ? 1.0 : 0.8, dur: 0.06, type: 'bandpass', freq: 2500, q: 2, gain: 0.9 });
     this.noiseBurst(d, { t0: weapon === 'awp' ? 1.9 : 1.6, dur: 0.05, type: 'bandpass', freq: 3500, q: 3, gain: 0.9 });
   }
 
-  dry(pos) { this.click(pos, 4500, 0.4); }
+  dry(pos) { if (!this.sample('dry', pos, { gain: 0.6 })) this.click(pos, 4500, 0.4); }
+
+  deploy(pos) { if (!this.sample('deploy', pos, { gain: 0.45 })) this.click(pos, 1200, 0.2); }
 
   knife(pos) {
     if (!this.ready()) return;
@@ -169,6 +230,7 @@ export class Audio {
 
   knifeHit(pos) {
     if (!this.ready()) return;
+    if (this.sample('knifehit', pos, { gain: 0.9 })) return;
     const d = this.out(pos, 0.9);
     this.noiseBurst(d, { dur: 0.1, freq: 900, gain: 0.9 });
     this.tone(d, { dur: 0.12, freq: 120, freqEnd: 60, gain: 0.6 });
@@ -205,6 +267,7 @@ export class Audio {
 
   glass(pos) {
     if (!this.ready()) return;
+    if (this.sample('glass', pos, { gain: 1.0, jitter: 0.08 })) return;
     const d = this.out(pos, 0.9);
     this.noiseBurst(d, { dur: 0.35, type: 'highpass', freq: 3000, gain: 0.8 });
     for (let i = 0; i < 6; i++) this.tone(d, { t0: Math.random() * 0.35, dur: 0.15, freq: 3000 + Math.random() * 4000, gain: 0.12 });
@@ -230,7 +293,9 @@ export class Audio {
 
   explosion(pos) {
     if (!this.ready()) return;
-    const d = this.out(pos, 3.5);
+    // recorded blast layered over a long synthetic rumble
+    this.sample('explosion', pos, { gain: 3.2, rate: 0.85, jitter: 0 });
+    const d = this.out(pos, 2.2);
     this.noiseBurst(d, { dur: 2.5, freq: 1800, freqEnd: 80, gain: 1.0 });
     this.tone(d, { dur: 2.0, freq: 70, freqEnd: 25, gain: 1.0, type: 'triangle' });
   }

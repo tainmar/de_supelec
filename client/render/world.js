@@ -43,7 +43,7 @@ uniform float hasNormal;
 uniform float normalStrength;
 uniform float specular;
 uniform vec3 tint;
-uniform float uvScale;
+uniform vec2 uvScale;
 uniform float opacity;
 uniform float alphaTest;
 uniform float minLight;
@@ -92,20 +92,19 @@ void main() {
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 
+// Real sky: equirectangular photo of a partly cloudy sky (Poly Haven, CC0), sampled by view direction.
 const SKY_FRAG = /* glsl */`
 uniform vec3 camPos;
+uniform sampler2D skyMap;
+uniform float skyRotate;
+uniform float skyIntensity;
 varying vec3 vWorld;
 void main() {
   vec3 d = normalize(vWorld - camPos);
-  float h = clamp(d.y, -0.2, 1.0);
-  vec3 horizon = vec3(0.86, 0.80, 0.70);
-  vec3 zenith = vec3(0.36, 0.56, 0.82);
-  vec3 c = mix(horizon, zenith, pow(max(h, 0.0), 0.55));
-  // soft sun glow
-  vec3 sunDir = normalize(vec3(0.5, 0.45, -0.35));
-  float s = max(dot(d, sunDir), 0.0);
-  c += vec3(1.0, 0.9, 0.7) * pow(s, 64.0) * 0.6;
-  gl_FragColor = vec4(pow(c, vec3(2.2)) * 1.4, 1.0);
+  float u = fract(atan(d.z, d.x) / 6.2831853 + 0.5 + skyRotate);
+  float v = asin(clamp(d.y, -1.0, 1.0)) / 3.14159265 + 0.5;
+  vec3 c = texture2D(skyMap, vec2(u, max(v, 0.505))).rgb;
+  gl_FragColor = vec4(c * skyIntensity, 1.0);
 }`;
 
 function buildLightmapAtlas(bsp, layout) {
@@ -158,7 +157,12 @@ export class WorldRenderer {
     this.group = new THREE.Group();
     this.breakableMeshes = new Map(); // brushEnt index -> Object3D
     this.lightUniforms = { exposure: { value: 0.85 } };
-    this.skyUniforms = { camPos: { value: new THREE.Vector3() } };
+    const skyTex = new THREE.TextureLoader().load('/client/assets/env/sky_2k.jpg');
+    skyTex.colorSpace = THREE.SRGBColorSpace;
+    skyTex.minFilter = THREE.LinearFilter; // no mipmaps: avoids a seam where the longitude wraps
+    skyTex.generateMipmaps = false;
+    skyTex.wrapS = THREE.RepeatWrapping;
+    this.skyUniforms = { camPos: { value: new THREE.Vector3() }, skyMap: { value: skyTex }, skyRotate: { value: 0.18 }, skyIntensity: { value: 1.15 } };
     this.textures = new Map();
     this.maxAniso = renderer.capabilities.getMaxAnisotropy();
     onProgress('Calcul des lightmaps…');
@@ -215,7 +219,7 @@ export class WorldRenderer {
       normalStrength: { value: ph ? ph.normal ?? 1 : 1 },
       specular: { value: ph ? ph.spec ?? 0.15 : 0.1 },
       tint: { value: new THREE.Vector3(...(ph ? ph.tint : [1, 1, 1])) },
-      uvScale: { value: ph ? ph.scale ?? 1 : 1 },
+      uvScale: { value: ph ? new THREE.Vector2(texInfo.width / ph.size, texInfo.height / ph.size) : new THREE.Vector2(1, 1) },
       opacity: { value: 1 },
       alphaTest: { value: 0 },
       minLight: { value: texInfo.light ? 1.4 : 0.0 },
@@ -292,6 +296,9 @@ export class WorldRenderer {
       const lp = info ? this.atlas.pos.get(fi) : null;
       // tangent frame in three.js space: s axis, and -t axis (v = -t)
       const sl = Math.hypot(ti.s[0], ti.s[1], ti.s[2]) || 1, tl = Math.hypot(ti.t[0], ti.t[1], ti.t[2]) || 1;
+      // Photo materials tile by real-world size, so undo the mapper's per-face texture scale for them.
+      const photo = PHOTO[baseTextureName(name)];
+      const su = photo ? 1 / sl : 1, tu = photo ? 1 / tl : 1;
       const tsx = ti.s[0] / sl, tsy = ti.s[2] / sl, tsz = -ti.s[1] / sl;
       const ttx = -ti.t[0] / tl, tty = -ti.t[2] / tl, ttz = ti.t[1] / tl;
       for (let k = 0; k < verts.length; k++) {
@@ -300,7 +307,7 @@ export class WorldRenderer {
         const s = x * ti.s[0] + y * ti.s[1] + z * ti.s[2] + ti.s[3];
         const t = x * ti.t[0] + y * ti.t[1] + z * ti.t[2] + ti.t[3];
         batch.pos.push(x + offset[0], z + offset[2], -(y + offset[1]));
-        batch.uv.push(s / mt.width, -t / mt.height);
+        batch.uv.push((s * su) / mt.width, (-t * tu) / mt.height);
         batch.nrm.push(nx, nz, -ny);
         batch.ts.push(tsx, tsy, tsz);
         batch.tt.push(ttx, tty, ttz);

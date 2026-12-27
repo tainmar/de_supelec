@@ -74,6 +74,20 @@ Object.assign(PHOTO, {
   janet_slats: { id: 'slatWood', size: 72, tint: [1, 1, 1], normal: 1, wear: 0.1 },
 });
 
+// Painted walls and ceilings of the halls of residence.
+Object.assign(PHOTO, {
+  flat_wall: { id: 'paint', size: 90, tint: [0.88, 0.86, 0.8], normal: 0.5, wear: 0.012 },
+  flat_ceiling: { id: 'paint', size: 90, tint: [0.93, 0.93, 0.91], normal: 0.4, wear: 0.01 },
+});
+
+// What the objects use beside its plain colours.
+const cloth = (tint) => ({ id: 'weave', size: 26, tint, normal: 1, wear: 0.12, f0: 0.03 });
+export const FURNITURE = {
+  oak: { id: 'paleWood', size: 60, tint: [0.92, 0.8, 0.62], normal: 0.35, wear: 0.05, gloss: 1.05 },
+  linen: cloth([0.92, 0.9, 0.86]), fabricBlue: cloth([0.075, 0.125, 0.26]), fabricRed: cloth([0.42, 0.05, 0.04]), fabricGreen: cloth([0.14, 0.24, 0.09]), fabricOchre: cloth([0.62, 0.34, 0.06]), fabricGrey: cloth([0.2, 0.2, 0.21]),
+  rugRed: { ...cloth([0.36, 0.07, 0.05]), size: 40 }, rugBlue: { ...cloth([0.08, 0.13, 0.24]), size: 40 }, rugSand: { ...cloth([0.6, 0.48, 0.33]), size: 40 },
+};
+
 // Outdoors.
 Object.assign(PHOTO, {
   asphalt: { id: 'asphalt', size: 210, tint: [1.0, 1.0, 1.02], normal: 1, gloss: 0.7, wear: 0.3 },
@@ -87,7 +101,7 @@ const plastered = { id: 'plaster', size: 110, amount: 0.7 }, concrete = { id: 'C
 export const GRAIN = {
   track_red: tarmac, court_green: tarmac, court_tennis: tarmac, court_basket: tarmac, white_line: tarmac,
   kerb: concrete, facade: concrete, rez1_facade: concrete, rez1_end: concrete, pave_rose: { ...concrete, size: 90 },
-  rez_white: plastered, rez2_win: plastered, rez2_bay: plastered, rez2_side: plastered,
+  rez_white: { ...plastered, amount: 0.35, wear: 0.07 }, rez2_win: plastered, rez2_bay: plastered, rez2_side: plastered,
   sand: { id: 'gravel', size: 60, amount: 0.35 }, tk_fabric: concrete, carrelage: { ...concrete, amount: 0.4 },
 };
 

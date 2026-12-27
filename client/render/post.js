@@ -17,7 +17,7 @@ uniform sampler2D color;
 uniform sampler2D depth;
 varying vec2 vUv;
 ${DEPTH}
-void main() { gl_FragColor = vec4(texture2D(color, vUv).rgb, distanceAt(texture2D(depth, vUv).r)); }`;
+void main() { vec3 c = texture2D(color, vUv).rgb; gl_FragColor = vec4(c.r + c.g + c.b < 1e4 ? c : vec3(0.0), distanceAt(texture2D(depth, vUv).r)); }`;
 
 const OCCLUSION = /* glsl */`
 uniform sampler2D depth;
@@ -68,6 +68,7 @@ uniform sampler2D occlusion;
 varying vec2 vUv;
 void main() {
   vec4 c = texture2D(color, vUv);
+  if (!(c.r + c.g + c.b < 1e4)) c = vec4(0.0); // one bad pixel must not spread through the bloom
   float o = texture2D(occlusion, vUv).r;
   // lamps and sunlit surfaces keep their light
   o = mix(o, 1.0, smoothstep(0.9, 2.2, max(c.r, max(c.g, c.b))));

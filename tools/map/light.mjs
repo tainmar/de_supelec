@@ -10,7 +10,7 @@ import { FACE_INTS, FACE_FLOATS, CONTENTS } from '../../shared/mapdata.js';
 // Response fitted on the lightmaps of the original map: they held direct light only.
 export const TONE = { scale: 30.5, gamma: 0.49 };
 const BOUNCE = 0.75; // strength of the bounced light, which the original did not have
-const CELL = 32, RAYS = 160, REACH = 24000, FAR_LIGHT = 1400;
+const CELL = 32, RAYS = 384, REACH = 24000, FAR_LIGHT = 1400;
 
 const lightsOf = (map) => map.entities.filter((e) => e.classname === 'light').map((e) => {
   const c = (e._light || e.light || '255 255 255 200').split(/\s+/).map(Number);
@@ -71,6 +71,16 @@ function place(map, f, i, j, d) {
   return p;
 }
 const planeD = (map, f) => { const v = map.faceInts[f * FACE_INTS] * 3, o = f * FACE_FLOATS; return map.faceFloats[o] * map.verts[v] + map.faceFloats[o + 1] * map.verts[v + 1] + map.faceFloats[o + 2] * map.verts[v + 2]; };
+
+// Bounced light varies slowly: average it between neighbouring samples, to hide the few rays it is made of.
+function soften(data, w, h) {
+  const tmp = new Float32Array(data.length), K = [0.375, 0.25, 0.0625];
+  for (let pass = 0; pass < 3; pass++) for (const [from, to, sx, sy] of [[data, tmp, 1, 0], [tmp, data, 0, 1]]) for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) for (let c = 0; c < 3; c++) {
+    let sum = 0;
+    for (let k = -2; k <= 2; k++) sum += K[Math.abs(k)] * from[(Math.min(h - 1, Math.max(0, j + k * sy)) * w + Math.min(w - 1, Math.max(0, i + k * sx))) * 3 + c];
+    to[(j * w + i) * 3 + c] = sum;
+  }
+}
 
 const side = (n) => { const a = n.map(Math.abs), k = a.indexOf(Math.max(...a)); return k * 2 + (n[k] < 0 ? 1 : 0); };
 const cellKey = (p, s) => ((Math.floor(p[0] / CELL) + 512) * 1024 + Math.floor(p[1] / CELL) + 512) * 1024 * 8 + (Math.floor(p[2] / CELL) + 64) * 8 + s;
@@ -189,7 +199,7 @@ if (!isMainThread && workerData?.refl) {
           const v = [n[1] * u[2] - n[2] * u[1], n[2] * u[0] - n[0] * u[2], n[0] * u[1] - n[1] * u[0]];
           const rays = dirs.map((h) => [0, 1, 2].map((c) => (u[c] * h[0] + v[c] * h[1] + n[c] * h[2]) * REACH));
           out.forEach((pts, k) => {
-            const p = pts[k & 3];
+            const p = [0, 1, 2].map((c) => (pts[0][c] + pts[2][c]) / 2);
             rays.forEach((r, i) => {
               const t = world.trace(p, [p[0] + r[0], p[1] + r[1], p[2] + r[2]], null);
               if (t.fraction === 1 || t.startsolid) return;
@@ -203,6 +213,7 @@ if (!isMainThread && workerData?.refl) {
           else if (h === SKY && env && bounce === 1) for (let c = 0; c < 3; c++) data[k + c] += env.sky[c] / RAYS;
         }
       }
+      if (bounce) soften(data, map.faceInts[f * FACE_INTS + 4], map.faceInts[f * FACE_INTS + 5]);
       res.push({ ofs: map.faceInts[f * FACE_INTS + 3], data, sun });
     }
     parentPort.postMessage(res);

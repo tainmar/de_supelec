@@ -1,0 +1,141 @@
+// Tools that every object of the library is modelled with: rounded boxes and cushions (block), bent tubes (tube), turned
+// shapes (turn), free surfaces (sheet). An improvement here improves all the objects.
+import { PALETTE } from '../render/details.js';
+
+export const TAU = Math.PI * 2;
+export function rng(seed) {
+  let a = seed >>> 0;
+  return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+}
+
+// Where the triangles go: one list per material and per part of the map.
+export class Mesher {
+  // coarse: fewer triangles, for phones
+  constructor(coarse) { this.batches = new Map(); this.coarse = coarse; }
+
+  // origin, angle (degrees) and light (place in the lightmap) of the next object
+  begin(origin, yaw, light, cell) {
+    const a = (yaw * Math.PI) / 180;
+    Object.assign(this, { o: origin, c: Math.cos(a), s: Math.sin(a), light, cell });
+  }
+
+  // What follows is modelled from this height.
+  raise(z) { this.o = [this.o[0], this.o[1], this.o[2] + z]; }
+
+  // material: a colour of the palette (number), or the name of one of the materials of world.js
+  use(material) {
+    const plain = typeof material === 'number', key = `${plain ? 'palette' : material} ${this.cell}`;
+    let b = this.batches.get(key);
+    if (!b) this.batches.set(key, b = { material: plain ? 'palette' : material, far: this.cell.endsWith('far'), pos: [], nrm: [], uv: [], lm: [], idx: [] });
+    this.b = b;
+    this.color = plain ? (material + 0.5) / PALETTE.length : null;
+  }
+
+  vertex(p, n, uv = [0, 0]) {
+    const { b, o, c, s } = this;
+    if (!(n[0] * n[0] + n[1] * n[1] + n[2] * n[2] > 0.01)) n = [0, 0, 1]; // tip of a shape: no direction of its own
+    b.pos.push(o[0] + p[0] * c - p[1] * s, o[2] + p[2], -(o[1] + p[0] * s + p[1] * c));
+    b.nrm.push(n[0] * c - n[1] * s, n[2], -(n[0] * s + n[1] * c));
+    if (this.color === null) b.uv.push(uv[0], uv[1]); else b.uv.push(this.color, 0.5);
+    b.lm.push(this.light[0], this.light[1]);
+    return b.pos.length / 3 - 1;
+  }
+
+  // Smooth surface through at(u, v), u and v from 0 to 1. Its front is on the side of du x dv.
+  sheet(at, nu, nv, { both = false, uv = null } = {}) {
+    const e = 1e-3, idx = this.b.idx;
+    if (this.coarse) { nu = Math.max(1, Math.round(nu * 0.6)); nv = Math.max(1, Math.round(nv * 0.5)); }
+    for (const back of both ? [1, -1] : [1]) {
+      const first = this.b.pos.length / 3;
+      for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+        const u = i / nu, v = j / nv, p = at(u, v), q = at(u + e, v), o = at(u - e, v), r = at(u, v + e), t = at(u, v - e);
+        const a = q.map((x, k) => x - o[k]), c = r.map((x, k) => x - t[k]), n = [a[1] * c[2] - a[2] * c[1], a[2] * c[0] - a[0] * c[2], a[0] * c[1] - a[1] * c[0]], l = Math.hypot(...n) * back || 1;
+        this.vertex(p, n.map((x) => x / l), uv ? uv(u, v) : [p[0], p[1] + p[2]]);
+        if (i < nu && j < nv) { const k = first + j * (nu + 1) + i, w = nu + 1; if (back > 0) idx.push(k, k + 1, k + w + 1, k, k + w + 1, k + w); else idx.push(k, k + w + 1, k + 1, k, k + w, k + w + 1); }
+      }
+    }
+  }
+
+  // Box with rounded edges of radius r. swell: how much its faces bulge, [x, y, z]; bend(p) moves each point.
+  block([x0, y0, z0], [x1, y1, z1], r = 0.6, { swell = null, bend = null, fine = 2, grain = 0 } = {}) {
+    const mid = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], half = [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2], idx = this.b.idx;
+    r = Math.min(r, ...half);
+    if (this.coarse) fine = 1;
+    const cuts = half.map((h) => {
+      const list = [];
+      for (let i = 0; i <= fine; i++) list.push(-h + r * (1 - Math.tan((Math.PI / 4) * (1 - i / fine))));
+      const inner = h - r, n = swell || bend ? Math.max(2, Math.min(9, Math.round(inner / 4))) : 1;
+      for (let i = 1; i < n; i++) list.push(-inner + (2 * inner * i) / n);
+      for (let i = fine; i >= 0; i--) list.push(h - r * (1 - Math.tan((Math.PI / 4) * (1 - i / fine))));
+      return list.filter((x, i) => !i || x - list[i - 1] > 1e-4);
+    });
+    const put = (q) => {
+      const inside = q.map((x, k) => Math.max(-(half[k] - r), Math.min(half[k] - r, x))), d = q.map((x, k) => x - inside[k]), l = Math.hypot(...d) || 1;
+      const p = inside.map((x, k) => x + (d[k] / l) * r);
+      if (swell) for (let k = 0; k < 3; k++) { const a = (k + 1) % 3, b = (k + 2) % 3; p[k] += (p[k] / half[k]) * swell[k] * (1 - (p[a] / half[a]) ** 2) * (1 - (p[b] / half[b]) ** 2); }
+      const w = p.map((x, k) => x + mid[k]);
+      return bend ? bend(w) : w;
+    };
+    for (let k = 0; k < 3; k++) for (const s of [-1, 1]) {
+      const a = (k + 1) % 3, b = (k + 2) % 3, A = cuts[a], B = cuts[b], first = this.b.pos.length / 3, e = 1e-3 * Math.max(...half);
+      const at = (u, v) => { const q = [0, 0, 0]; q[k] = half[k] * s; q[a] = u; q[b] = v; return put(q); };
+      for (let j = 0; j < B.length; j++) for (let i = 0; i < A.length; i++) {
+        const p = at(A[i], B[j]);
+        let n;
+        if (!swell && !bend) {
+          const q = [0, 0, 0]; q[k] = half[k] * s; q[a] = A[i]; q[b] = B[j];
+          const d = q.map((x, m) => x - Math.max(-(half[m] - r), Math.min(half[m] - r, x))), l = Math.hypot(...d) || 1;
+          n = d.map((x) => x / l);
+        } else {
+          const P = at(A[i] + e, B[j]), Q = at(A[i] - e, B[j]), R = at(A[i], B[j] + e), T = at(A[i], B[j] - e), x = P.map((v, m) => v - Q[m]), y = R.map((v, m) => v - T[m]);
+          n = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];
+          const l = (Math.hypot(...n) || 1) * s;
+          n = n.map((v) => v / l);
+        }
+        // grain: axis along which the wood runs
+        const other = [0, 1, 2].filter((m) => m !== k && m !== grain);
+        this.vertex(p, n, k === grain ? [p[a], p[b]] : [p[grain], p[other[0]] + k * 17]);
+        if (i + 1 < A.length && j + 1 < B.length) { const o = first + j * A.length + i, w = A.length; if (s > 0) idx.push(o, o + 1, o + w + 1, o, o + w + 1, o + w); else idx.push(o, o + w + 1, o + 1, o, o + w, o + w + 1); }
+      }
+    }
+  }
+
+  // Round tube through points, its corners rounded off.
+  tube(points, r, sides = 8, corner = 2.5) {
+    if (this.coarse) sides = 5;
+    const path = [points[0]];
+    for (let i = 1; i + 1 < points.length; i++) {
+      const [a, b, c] = [points[i - 1], points[i], points[i + 1]], la = Math.hypot(...a.map((x, k) => x - b[k])), lc = Math.hypot(...c.map((x, k) => x - b[k])), q = Math.min(corner, la / 2, lc / 2);
+      const from = b.map((x, k) => x + ((a[k] - x) / la) * q), to = b.map((x, k) => x + ((c[k] - x) / lc) * q);
+      for (let t = 0; t <= 4; t++) { const w = t / 4; path.push(b.map((x, k) => from[k] * (1 - w) ** 2 + x * 2 * w * (1 - w) + to[k] * w * w)); }
+    }
+    path.push(points.at(-1));
+    const first = this.b.pos.length / 3, idx = this.b.idx, unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
+    const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+    let side = null;
+    path.forEach((p, i) => {
+      const d = unit(path[Math.min(i + 1, path.length - 1)].map((x, k) => x - path[Math.max(i - 1, 0)][k]));
+      side ??= unit(cross(d, Math.abs(d[2]) < 0.9 ? [0, 0, 1] : [1, 0, 0]));
+      const dot = side[0] * d[0] + side[1] * d[1] + side[2] * d[2];
+      side = unit(side.map((x, k) => x - d[k] * dot));
+      const up = cross(d, side);
+      for (let k = 0; k <= sides; k++) { const a = (k / sides) * TAU, n = side.map((x, m) => x * Math.cos(a) + up[m] * Math.sin(a)); this.vertex(p.map((x, m) => x + n[m] * r), n, [k, i]); }
+      if (i) for (let k = 0; k < sides; k++) { const o = first + (i - 1) * (sides + 1) + k, w = sides + 1; idx.push(o, o + 1, o + w + 1, o, o + w + 1, o + w); }
+    });
+  }
+
+  // Turned shape: profile of [radius, height] around an axis through c. axis: 2 upright, 1 lying along y.
+  turn(c, profile, sides = 20, axis = 2) {
+    if (this.coarse) sides = Math.ceil(sides * 0.6);
+    const first = this.b.pos.length / 3, idx = this.b.idx, N = profile.length;
+    profile.forEach(([r, h], i) => {
+      const [r0, h0] = profile[Math.max(0, i - 1)], [r1, h1] = profile[Math.min(N - 1, i + 1)], l = Math.hypot(r1 - r0, h1 - h0) || 1, nr = (h1 - h0) / l, nh = -(r1 - r0) / l;
+      for (let k = 0; k <= sides; k++) {
+        const a = (k / sides) * TAU, x = Math.cos(a), y = Math.sin(a);
+        if (axis === 2) this.vertex([c[0] + x * r, c[1] + y * r, c[2] + h], [x * nr, y * nr, nh], [k, h]);
+        else this.vertex([c[0] + y * r, c[1] + h, c[2] + x * r], [y * nr, nh, x * nr], [k, h]);
+        if (i && k < sides) { const o = first + (i - 1) * (sides + 1) + k, w = sides + 1; idx.push(o, o + 1, o + w + 1, o, o + w + 1, o + w); }
+      }
+    });
+  }
+}

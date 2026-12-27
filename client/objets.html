@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Catalogue des objets</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; display: grid; grid-template-columns: 260px 1fr; height: 100dvh; font: 15px/1.4 system-ui, sans-serif; background: #1b1d21; color: #e8e6e1; }
+  nav { overflow-y: auto; padding: 16px 12px; border-right: 1px solid #33363c; }
+  h1 { font-size: 17px; margin: 0 0 12px; }
+  h2 { font-size: 13px; font-weight: 600; color: #9aa0a8; margin: 16px 0 4px; }
+  button { font: inherit; color: inherit; background: none; border: 1px solid transparent; border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+  nav button { display: block; width: 100%; text-align: left; }
+  button:hover { background: #2a2d33; }
+  button[aria-pressed=true] { background: #24476f; }
+  button:focus-visible { outline: 2px solid #7fb2ec; }
+  main { position: relative; min-width: 0; min-height: 0; }
+  canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+  #card { position: absolute; left: 16px; right: 16px; bottom: 16px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  #card button { background: #2a2d33; }
+  #card button[aria-pressed=true] { background: #24476f; }
+  #facts { flex-basis: 100%; font-variant-numeric: tabular-nums; text-shadow: 0 1px 3px #000; }
+  @media (max-width: 640px) { body { grid-template-columns: 1fr; grid-template-rows: 38dvh 1fr; } nav { border-right: 0; border-bottom: 1px solid #33363c; order: 0; } }
+</style>
+</head>
+<body>
+<nav id="list"><h1>Catalogue des objets</h1></nav>
+<main><canvas id="view"></canvas><div id="card"></div></main>
+<script type="module" src="/client/objets.js"></script>
+</body>
+</html>

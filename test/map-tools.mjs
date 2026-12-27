@@ -73,12 +73,15 @@ export function assertNoHole({ map, world }, walk, rays = 60000) {
       return l < 3 || ((e[1] * r[2] - e[2] * r[1]) * n[0] + (e[2] * r[0] - e[0] * r[2]) * n[1] + (e[0] * r[1] - e[1] * r[0]) * n[2]) / l > -0.3;
     });
   });
+  // furniture and cars: invisible blocks here, drawn by client/objects
+  const props = map.entities.filter((e) => e.classname === 'env_prop').map((e) => ({ at: e.origin.split(' ').map(Number), reach: e.kind === 'car' ? 90 : 55 }));
+  const furniture = (p) => props.some(({ at, reach }) => Math.hypot(p[0] - at[0], p[1] - at[1]) < reach && p[2] > at[2] - 1 && p[2] < at[2] + 82);
   const holes = [];
   for (let i = 0; i < rays; i++) {
     const p = walk[Math.floor(rnd(0, walk.length))], eye = [p[0], p[1], p[2] + 28];
     const a = rnd(0, Math.PI * 2), z = rnd(-1, 1), c = Math.sqrt(1 - z * z);
     const t = world.sets[0].trace(eye, [eye[0] + Math.cos(a) * c * 24000, eye[1] + Math.sin(a) * c * 24000, eye[2] + z * 24000], null);
-    if (t.fraction === 1 || !drawn(t.endpos, t.normal)) holes.push(`${eye.map(Math.round)} -> ${t.fraction === 1 ? 'outside' : t.endpos.map(Math.round)}`);
+    if (t.fraction === 1 || !drawn(t.endpos, t.normal) && !furniture(t.endpos)) holes.push(`${eye.map(Math.round)} -> ${t.fraction === 1 ? 'outside' : t.endpos.map(Math.round)}`);
   }
   assert.deepEqual(holes.slice(0, 20), [], `${holes.length} rays see through`);
 }

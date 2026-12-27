@@ -10,9 +10,10 @@ import { addDetails, PALETTE, COLORS } from './details.js';
 import { hangProps, propsSheet } from './props.js';
 import { lookOf, furnishJanet, growPlant } from './interior.js';
 import { hangLamps } from './lamps.js';
+import { furnish } from '../objects/index.js';
 import { Grass } from './grass.js';
 import { crown } from '/shared/trees.js';
-import { PHOTO, GRAIN, photoMaterial, photosLoaded, showNextPhoto, loadPhoto } from './materials.js';
+import { PHOTO, GRAIN, FURNITURE, photoMaterial, photosLoaded, showNextPhoto, loadPhoto } from './materials.js';
 import { VERT, FRAG, SKY_VERT, SKY_FRAG, grainTexture } from './surface.js';
 import { ProbeField } from './probes.js';
 import { SunMap } from './sun.js';
@@ -117,6 +118,7 @@ export class WorldRenderer {
     this.exposure = { value: 1.05 };
     this.light = light;
     this.time = { value: 0 }; // seconds, for the wind
+    this.indoors = []; // furniture of the rooms, not drawn from afar
     this.surfaces = []; // materials whose detail follows the quality setting
     this.probes = new ProbeField(map, world.sets[0], light ? 64 : 128);
     const env = map.entities.find((e) => e.classname === 'light_environment');
@@ -194,7 +196,7 @@ export class WorldRenderer {
       gloss: { value: ph?.gloss ?? 1 },
       metal: { value: ph?.metal ?? 0 },
       f0: { value: ph?.f0 ?? 0.04 },
-      wear: { value: texInfo.light ? 0 : ph?.wear ?? 0.25 },
+      wear: { value: texInfo.light ? 0 : ph?.wear ?? texInfo.grain?.wear ?? 0.25 },
       tint: { value: new THREE.Vector3(...(ph ? ph.tint : [1, 1, 1])) },
       uvScale: { value: ph ? new THREE.Vector2(texInfo.width / ph.size, texInfo.height / ph.size) : new THREE.Vector2(1, 1) },
       opacity: { value: 1 },
@@ -428,15 +430,7 @@ export class WorldRenderer {
       hangProps(this.map, { picture, box, disc, clear: (a, b) => !blocked(a, b), taken, colors: COLORS });
     }
     if (!idx.length) return;
-    const row = (f) => {
-      const t = new THREE.DataTexture(Uint8Array.from(PALETTE.flatMap(f)), PALETTE.length, 1, THREE.RGBAFormat);
-      t.needsUpdate = true;
-      return t;
-    };
-    const tex = row(([c]) => [...c, 255]);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    const mat = this.material({ name: 'details', tex, relief: row(([, rough, metal]) => [128, metal * 255, rough * 255, 255]) }, 'opaque');
-    mat.defines.PALETTE = 1;
+    const mat = this.paletteMaterial();
     const g = new THREE.BufferGeometry();
     for (const [name, a, n] of [['position', pos, 3], ['uv', uv, 2], ['lmuv', lm, 2], ['normal', nrm, 3], ['tangentS', tan, 3], ['tangentT', tan, 3]]) g.setAttribute(name, new THREE.Float32BufferAttribute(a, n));
     const parts = [[idx, mat]];
@@ -451,13 +445,77 @@ export class WorldRenderer {
     parts.forEach(([list], i) => { g.addGroup(all.length, list.length, i); for (const k of list) all.push(k); });
     g.setIndex(all);
     const mesh = new THREE.Mesh(g, parts.map(([, m]) => m));
-    mesh.userData.dispose = () => { tex.dispose(); this.sheet?.dispose(); mat.uniforms.relief.value.dispose(); };
+    mesh.userData.dispose = () => { mat.uniforms.map.value.dispose(); this.sheet?.dispose(); mat.uniforms.relief.value.dispose(); };
     this.group.add(mesh);
+  }
+
+  // Colours of the small volumes, and their roughness and metal.
+  paletteMaterial() {
+    const row = (f) => {
+      const t = new THREE.DataTexture(Uint8Array.from(PALETTE.flatMap(f)), PALETTE.length, 1, THREE.RGBAFormat);
+      t.needsUpdate = true;
+      return t;
+    };
+    const tex = row(([c]) => [...c, 255]);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = this.material({ name: 'details', tex, relief: row(([, rough, metal]) => [128, metal * 255, rough * 255, 255]) }, 'opaque');
+    mat.defines.PALETTE = 1;
+    return mat;
+  }
+
+  // Furniture and cars: see ../objects. Each one takes the light of the floor around it.
+  buildFurniture() {
+    if (!this.map.entities.some((e) => e.classname === 'env_prop')) return;
+    const { faceInts: I, faceFloats: F, verts, lighting } = this.map, { firstface, numfaces } = this.map.models[0], floors = [];
+    for (let fi = firstface; fi < firstface + numfaces; fi++) {
+      const o = fi * FACE_INTS;
+      if (F[fi * FACE_FLOATS + 2] < 0.9 || !this.atlas.pos.has(fi)) continue;
+      const pts = Array.from({ length: I[o + 1] }, (_, k) => [...verts.subarray((I[o] + k) * 3, (I[o] + k) * 3 + 3)]);
+      floors.push({ fi, pts, lo: [0, 1].map((k) => Math.min(...pts.map((p) => p[k]))), hi: [0, 1].map((k) => Math.max(...pts.map((p) => p[k]))) });
+    }
+    const lightAt = (x, y, z, reach) => {
+      let best = [2 / ATLAS_W, 2 / this.atlas.H], most = -1;
+      for (let i = 0; i < 16; i++) {
+        const a = (i / 8) * Math.PI * 2 + (i > 7 ? 0.4 : 0), d = i > 7 ? reach * 1.7 : reach, px = x + Math.cos(a) * d, py = y + Math.sin(a) * d;
+        for (const { fi, pts, lo, hi } of floors) {
+          if (px < lo[0] || px > hi[0] || py < lo[1] || py > hi[1] || Math.abs(pts[0][2] - z) > 60) continue;
+          const f = fi * FACE_FLOATS, n = [F[f], F[f + 1], F[f + 2]], h = (n[0] * (pts[0][0] - px) + n[1] * (pts[0][1] - py)) / n[2] + pts[0][2];
+          if (Math.abs(h - z) > 9 || pts.some((p, k) => { const q = pts[(k + 1) % pts.length]; return (q[0] - p[0]) * (py - p[1]) - (q[1] - p[1]) * (px - p[0]) > 0.01; }) && pts.some((p, k) => { const q = pts[(k + 1) % pts.length]; return (q[0] - p[0]) * (py - p[1]) - (q[1] - p[1]) * (px - p[0]) < -0.01; })) continue;
+          const o = fi * FACE_INTS, w = I[o + 4], on = (k) => px * F[f + k] + py * F[f + k + 1] + h * F[f + k + 2] + F[f + k + 3], u = Math.min(w - 1, Math.max(0, on(11))), v = Math.min(I[o + 5] - 1, Math.max(0, on(15)));
+          const q = I[o + 3] + (Math.round(v) * w + Math.round(u)) * 3, sum = lighting[q] + lighting[q + 1] + lighting[q + 2], at = this.atlas.pos.get(fi);
+          if (sum > most) { most = sum; best = [(at.x + u + 0.5) / ATLAS_W, (at.y + v + 0.5) / this.atlas.H]; }
+        }
+      }
+      return best;
+    };
+    const materials = new Map(), flat = new THREE.Color(5, 4.4, 3.4);
+    const materialOf = (name) => {
+      let m = materials.get(name);
+      if (m) return m;
+      if (name === 'glow') m = new THREE.MeshBasicMaterial({ color: flat });
+      else if (name === 'screen') m = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.55, 0.75, 1.1) });
+      else if (name === 'palette') m = this.paletteMaterial();
+      else { const photo = FURNITURE[name], pm = photoMaterial(photo.id, Math.min(8, this.maxAniso)); m = this.material({ name, photo, tex: pm.color, relief: pm.relief, width: 1, height: 1 }, 'opaque'); }
+      if (m.defines) m.defines.PROP = 1;
+      materials.set(name, m);
+      return m;
+    };
+    for (const b of furnish(this.map.entities, lightAt, this.light)) {
+      const g = new THREE.BufferGeometry(), n = b.pos.length / 3, tan = new Float32Array(n * 3), bit = new Float32Array(n * 3), a = new THREE.Vector3(), t = new THREE.Vector3();
+      for (let i = 0; i < n; i++) { a.fromArray(b.nrm, i * 3); t.set(0, 1, 0).cross(a); if (t.lengthSq() < 0.05) t.set(1, 0, 0); t.normalize(); t.toArray(tan, i * 3); a.cross(t).toArray(bit, i * 3); }
+      for (const [name, list, size] of [['position', b.pos, 3], ['normal', b.nrm, 3], ['uv', b.uv, 2], ['lmuv', b.lm, 2], ['tangentS', tan, 3], ['tangentT', bit, 3]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
+      g.setIndex(b.idx);
+      g.computeBoundingSphere();
+      const mesh = new THREE.Mesh(g, materialOf(b.material));
+      if (!b.far) this.indoors.push(mesh);
+      this.group.add(mesh);
+    }
   }
 
   build() {
     this.group.add(this.buildModel(0, 'opaque', [0, 0, 0]));
     this.buildDetails();
+    this.buildFurniture();
     for (const ent of this.world.brushEnts) {
       if (!ent.visible) continue;
       let mode = 'opaque';
@@ -669,6 +727,7 @@ export class WorldRenderer {
     }
     if (this.sun.on) this.trees.update(camera);
     this.grass?.update(camera, this.high);
+    for (const m of this.indoors) m.visible = m.geometry.boundingSphere.center.distanceTo(camera.position) < 1500 + m.geometry.boundingSphere.radius;
     this.runOven(performance.now() / 1000);
   }
 }

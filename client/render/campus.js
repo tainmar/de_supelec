@@ -136,6 +136,20 @@ const RECIPES = {
       return [134 * t, 82 * t, 54 * t, joint, 0.45];
     };
   },
+  // Wall paint laid with a roller: even, with the faint orange peel it leaves.
+  paint() {
+    const peel = noise(111, 72, 72, 3), broad = noise(113, 3, 3, 3);
+    return (u, v) => { const t = 0.975 + (broad(u, v) - 0.5) * 0.01; return [240 * t, 238 * t, 231 * t, peel(u, v) * 0.32, 0.62 + (peel(u, v) - 0.5) * 0.12]; };
+  },
+  // Woven cloth, off-white: its colour comes from the tint.
+  weave() {
+    const n = 64, tone = noise(121, 64, 64, 2), broad = noise(123, 4, 4, 3);
+    return (u, v) => {
+      const x = u * n, y = v * n, i = Math.floor(x), j = Math.floor(y), over = (i + j) % 2, fx = (x - i) * 2 - 1, fy = (y - j) * 2 - 1;
+      const h = over ? (1 - fx * fx) * (0.55 + 0.45 * (1 - fy * fy)) : (1 - fy * fy) * (0.55 + 0.45 * (1 - fx * fx)), t = (0.74 + 0.24 * h) * (0.9 + tone(u, v) * 0.2) * (0.96 + broad(u, v) * 0.08);
+      return [235 * t, 233 * t, 228 * t, h * 0.75, 0.92];
+    };
+  },
   // Point-elastic sports floor: nearly plain, very fine speckle.
   sportsFloor() {
     const wear = noise(51, 3, 3, 4), speck = noise(53, 128, 128, 1);
@@ -160,7 +174,7 @@ function panel(rgb, seed, n, rough, vary) {
 export const TONES = {
   stoneFloor: [196, 180, 151], slatCeiling: [205, 200, 188], redPanel: [176, 63, 29], olivePanel: [145, 133, 63], ochrePanel: [199, 114, 35],
   creamPanel: [224, 216, 193], paleWood: [205, 168, 115], darkFloor: [68, 67, 64], woodPanel: [122, 75, 49], sportsFloor: [160, 97, 79],
-  checkCeiling: [203, 189, 163], tileCeiling: [222, 220, 212], slatWood: [168, 126, 78],
+  checkCeiling: [203, 189, 163], tileCeiling: [222, 220, 212], slatWood: [168, 126, 78], paint: [234, 232, 225], weave: [205, 203, 198],
 };
 
 export function isCampus(id) { return Object.hasOwn(RECIPES, id); }

@@ -3,7 +3,7 @@
 import { FACE_INTS, FACE_FLOATS } from '/shared/mapdata.js';
 import { baseTextureName } from './textures.js';
 
-// Colour (0-255), roughness, metal.
+// Colour (0-255), roughness, metal, and name for ../objects.
 export const PALETTE = [
   [[236, 233, 224], 0.55, 0], // 0 white joinery
   [[34, 37, 43], 0.4, 0], // 1 dark joinery
@@ -18,6 +18,11 @@ export const PALETTE = [
   [[232, 218, 186], 0.8, 0], // 10 cream panels
   [[74, 112, 36], 0.6, 0], // 11 leaves
   [[112, 146, 54], 0.6, 0], // 12 lighter leaves
+  [[222, 98, 28], 0.38, 0, 'shellOrange'], [[44, 78, 130], 0.38, 0, 'shellBlue'], [[96, 124, 52], 0.38, 0, 'shellGreen'],
+  [[18, 18, 19], 0.55, 0, 'black'], [[232, 230, 224], 0.6, 0, 'paper'], [[150, 152, 156], 0.4, 0.7, 'grey'], [[178, 92, 58], 0.85, 0, 'terracotta'], [[176, 138, 92], 0.9, 0, 'card'],
+  [[128, 28, 30], 0.6, 0, 'book1'], [[28, 58, 108], 0.6, 0, 'book2'], [[38, 88, 60], 0.6, 0, 'book3'], [[208, 160, 52], 0.6, 0, 'book4'], [[62, 52, 74], 0.6, 0, 'book5'], [[74, 104, 60], 0.8, 0, 'fabricGreen'],
+  [[136, 12, 16], 0.12, 0, 'paintRed'], [[20, 46, 104], 0.12, 0, 'paintBlue'], [[128, 132, 138], 0.16, 0.5, 'paintGrey'], [[226, 226, 224], 0.12, 0, 'paintWhite'], [[14, 15, 17], 0.1, 0, 'paintBlack'],
+  [[9, 11, 13], 0.03, 0, 'glass'], [[20, 44, 26], 0.06, 0, 'glassGreen'], [[58, 28, 10], 0.06, 0, 'glassBrown'], [[214, 220, 226], 0.05, 0.5, 'lens'], [[150, 10, 12], 0.08, 0, 'tail'],
 ];
 const WHITE = 0, DARK = 1, CONCRETE = 2, STEEL = 3, CASING = 4, RIM = 5, RUBBER = 6, RED = 7;
 export const COLORS = { white: WHITE, steel: STEEL, black: RUBBER, red: RED, dark: DARK, oak: 8, blue: 9, cream: 10, leaf: 11, leaf2: 12 };

@@ -37,7 +37,7 @@ void main() {
 
 // Defines: HIGH (extra detail), GLASS (panes), RELIEF (photo with its relief), GRAIN (drawn texture
 // with the grain of a photo), SOIL (lawn that gives way to dead leaves under the trees),
-// PALETTE (small volumes in plain colours: metal in the green of
+// PROP (furniture: takes the light of the floor around it), PALETTE (small volumes in plain colours: metal in the green of
 // the relief), GLOSSY_DARK (painted windows: the dark parts of the texture are glass).
 export const FRAG = /* glsl */`
 #define FLOOR_Z ${FLOOR_Z.toFixed(1)}
@@ -175,7 +175,9 @@ void main() {
 #endif
 #ifdef PALETTE
   float metal = rl.g;
+#ifndef PROP
   lm *= 0.82 + 0.26 * Nf.y;
+#endif
   rl.xy = vec2(0.5);
 #endif
   nm.xy = (rl.xy * 2.0 - 1.0) * normalStrength * bumpy;
@@ -215,7 +217,7 @@ void main() {
   rough = clamp(rough + (middle.g - 0.5) * wear * 0.45 + (large.g - 0.5) * wear * 0.3, 0.03, 1.0);
 #ifdef HIGH
   vec4 fine = texture2D(grain, wp / 23.0);
-  albedo *= 1.0 + (fine.r - 0.5) * 0.22 * near * (1.0 - metal);
+  albedo *= 1.0 + (fine.r - 0.5) * min(0.22, wear) * near * (1.0 - metal);
   nm.xy += (fine.ba - 0.5) * 0.16 * near * rough;
 #endif
   vec3 N = normalize(T * nm.x + B * nm.y + Nf * max(nm.z, 0.2));
@@ -223,6 +225,10 @@ void main() {
   float nv = clamp(dot(N, V), 0.02, 1.0);
 
   Probes pr = probeLight(vWorld, Nf, N, reflect(-V, N), rough);
+#ifdef PROP
+  // its lightmap is the one of the floor around: turn it towards the light the room really sends on this side
+  if (pr.ready > 0.5) lm *= clamp(lum(pr.flat_) / max(lum(probeLight(vWorld, vec3(0.0, 1.0, 0.0), vec3(0.0, 1.0, 0.0), V, 1.0).flat_), 0.004), 0.3, 1.7);
+#endif
   float shade;
   if (pr.ready > 0.5) shade = clamp(lum(pr.bumped) / max(lum(pr.flat_), 0.004), 0.4, 1.9);
   else shade = clamp((dot(N, vec3(0.28, 0.94, 0.19)) + 1.0) / max(dot(Nf, vec3(0.28, 0.94, 0.19)) + 1.0, 0.3), 0.55, 1.6);
@@ -245,7 +251,7 @@ void main() {
   // a probe knows its room, not the shadow under this table: dim the reflections like the light that falls here
   float local = pr.ready > 0.5 ? clamp(lum(lm) / max(lum(pr.flat_), 0.02), 0.25, 1.15) : 1.0;
   vec3 spec = (pr.ready > 0.5 ? pr.specular * mix(local, 1.0, 0.35 * (1.0 - rough)) : lm * 0.5) * share;
-#ifdef HIGH
+#if defined(HIGH) && !defined(PROP)
   if (Nf.y > 0.9 && rough < 0.55 && pr.ready > 0.5 && lastOn > 0.5) {
     vec4 m = mirror(vWorld, reflect(-V, normalize(mix(Nf, N, 0.35))), rough);
     spec = mix(spec, m.rgb * share, m.a);

@@ -60,6 +60,8 @@
   "vend_coffee": {"size": [192, 304]},
   "momunsch": {"size": [400, 304]},
   "murblanc": {"size": [64, 64]},
+  "flat_wall": {"size": [64, 64], "reflect": [0.78, 0.76, 0.7]},
+  "flat_ceiling": {"size": [64, 64], "reflect": [0.82, 0.82, 0.8]},
   "murorange": {"size": [64, 64]},
   "murrouge": {"size": [64, 64]},
   "murvert": {"size": [64, 64]},

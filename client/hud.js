@@ -1,6 +1,6 @@
 // DOM heads-up display, menus and scoreboard. All user-provided strings go through textContent.
 
-import { WEAPONS, EQUIP, TEAM, RULES } from '/shared/constants.js';
+import { WEAPONS, EQUIP, TEAM, RULES, equipPrice } from '/shared/constants.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -27,9 +27,10 @@ const BUY_ERR = {
   unknown: 'Achat impossible.',
 };
 
-export function itemInfo(id) {
+// armor: the player's, which changes the price of the helmet
+export function itemInfo(id, armor = 0) {
   if (WEAPONS[id]) return { name: WEAPONS[id].name, price: WEAPONS[id].price, team: WEAPONS[id].team || 0 };
-  if (EQUIP[id]) return { name: EQUIP[id].name, price: EQUIP[id].price, team: EQUIP[id].team || 0 };
+  if (EQUIP[id]) return { name: EQUIP[id].name, price: equipPrice(id, armor), team: EQUIP[id].team || 0 };
   return { name: id, price: 0, team: 0 };
 }
 
@@ -253,11 +254,11 @@ export function renderScoreboard(roster, myId, scores) {
   $('scoreboardSpecs').textContent = specs ? 'Spectateurs : ' + specs : '';
 }
 
-export function renderBuyMenu(team, money, onBuy) {
+export function renderBuyMenu(team, money, armor, onBuy) {
   const root = $('buyList');
   const cats = new Map();
   for (const b of BUY_LIST) {
-    const info = itemInfo(b.id);
+    const info = itemInfo(b.id, armor);
     if (!cats.has(b.cat)) cats.set(b.cat, []);
     cats.get(b.cat).push({ ...b, ...info });
   }

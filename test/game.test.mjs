@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { parseMap, FACE_INTS } from '../shared/mapdata.js';
 import { World } from '../shared/collision.js';
 import { Room } from '../server/room.js';
-import { BTN, TEAM, TICK_MS, RULES, WEAPONS } from '../shared/constants.js';
+import { BTN, TEAM, TICK_MS, TICK_DT, RULES, WEAPONS, equipPrice } from '../shared/constants.js';
 import { newSimState, simulateCmd, cloneSimState, giveWeapon, deploy, packSimState, unpackSimState } from '../shared/sim.js';
 import { newPlayerState, playerMove, moveFromButtons } from '../shared/pmove.js';
 
@@ -417,4 +417,129 @@ test('server: silenced shots are flagged, and a dropped weapon keeps its silence
   cmd(room, a, { buttons: BTN.DROP }); room.step();
   const dropped = [...room.items.values()].find((it) => it.item.id === 'usp');
   assert.ok(dropped && dropped.item.sil === 1, 'dropped USP keeps its silencer');
+});
+
+test('values of the wrong type in a message are ignored', () => {
+  const { room, a } = liveRoom();
+  const evil = JSON.parse('{"toString":1,"valueOf":1}'); // String() and Number() throw on it
+  assert.equal(room.addPlayer(fakeWs(), evil).name, 'Joueur');
+  room.onMessage(a, { t: 'chat', m: evil });
+  const before = a.lastSeq;
+  for (let i = 0; i < 6; i++) {
+    const c = [before + 1, 0, 0, 0, 0, 0];
+    c[i] = evil;
+    room.onMessage(a, { t: 'c', c: [c] });
+  }
+  assert.equal(a.lastSeq, before);
+});
+
+test('the bomb dropped against a wall stays within reach', () => {
+  const { room, a } = liveRoom();
+  let walls = 0;
+  for (const sp of room.world.spawns[TEAM.T]) {
+    for (let yaw = 0; yaw < 360; yaw += 30) {
+      // walk up to whatever is there
+      const y = (yaw * Math.PI) / 180, from = [sp.origin[0], sp.origin[1], sp.origin[2] + 1];
+      const tr = room.world.playerTrace(from, [from[0] + Math.cos(y) * 2000, from[1] + Math.sin(y) * 2000, from[2]], 0);
+      if (tr.fraction === 1 || tr.startsolid) continue;
+      walls++;
+      a.sim = newSimState();
+      a.sim.origin = [...tr.endpos];
+      giveWeapon(a.sim, 'c4');
+      a.sim.weapon = 'c4';
+      room.bomb = { state: 'carried', carrier: a.id };
+      cmd(room, a, { buttons: BTN.DROP, yaw });
+      assert.equal(room.bomb.state, 'dropped');
+      room.updateItems();
+      assert.equal(room.bomb.state, 'dropped', 'not picked up again at once');
+      const eye = [a.sim.origin[0], a.sim.origin[1], a.sim.origin[2] + 16];
+      assert.equal(room.world.traceLine(eye, [room.bomb.pos[0], room.bomb.pos[1], eye[2]]).fraction, 1, `behind a wall: ${tr.endpos} yaw ${yaw}`);
+    }
+  }
+  assert.ok(walls > 20);
+});
+
+test('a cooldown stays with its weapon: it neither blocks the next one nor goes away by switching', () => {
+  const world = new World(map);
+  const s = newSimState();
+  s.origin = [...world.spawns[1][0].origin];
+  s.time = 10;
+  giveWeapon(s, 'usp'); giveWeapon(s, 'awp');
+  deploy(s, 'awp');
+  let seq = 0;
+  const run = (n, c = {}) => {
+    const evs = [];
+    for (let i = 0; i < n; i++) evs.push(...simulateCmd(s, { seq: ++seq, buttons: 0, pitch: 0, yaw: 0, slot: 0, ...c }, { world, boxes: [], frozen: false, seed: 1 }));
+    return evs;
+  };
+  const ticks = (sec) => Math.ceil(sec / TICK_DT) + 1;
+  const until = (type, c, max = 400) => { for (let i = 1; i <= max; i++) if (run(1, c).some((e) => e.type === type)) return i * TICK_DT; return Infinity; };
+  run(ticks(WEAPONS.awp.deploy));
+
+  // the pistol fires as soon as it is drawn after an AWP shot
+  const shotAt = s.time;
+  assert.ok(run(1, { buttons: BTN.ATTACK }).some((e) => e.type === 'fire'));
+  run(1, { slot: 2 });
+  run(ticks(WEAPONS.usp.deploy));
+  assert.ok(run(1, { buttons: BTN.ATTACK }).some((e) => e.type === 'fire'), 'USP ready');
+  assert.ok(s.time - shotAt < WEAPONS.awp.cycle);
+
+  // switching away and back does not shorten the bolt cycle
+  run(1, { slot: 1 });
+  run(ticks(2));
+  assert.ok(run(1, { buttons: BTN.ATTACK }).some((e) => e.type === 'fire'));
+  const second = s.time;
+  run(1, { slot: 3 }); run(1, { slot: 1 });
+  let on = 0;
+  while (!run(1, { buttons: on++ % 2 ? BTN.ATTACK : 0 }).some((e) => e.type === 'fire')) assert.ok(on < 400);
+  assert.ok(s.time - second >= WEAPONS.awp.cycle, 'AWP cycle kept');
+
+  // leaving while screwing the silencer: the knife is usable, and the silencer is not on
+  run(1, { slot: 2 }); run(ticks(1));
+  assert.ok(run(1, { buttons: BTN.ATTACK2 }).some((e) => e.type === 'silencer'));
+  run(1, { slot: 3 });
+  assert.ok(until('knife', { buttons: BTN.ATTACK }) <= WEAPONS.knife.deploy + 2 * TICK_DT, 'knife ready');
+  assert.ok(!s.slots[2].sil);
+});
+
+test('buying a pistol while screwing the silencer of the rifle cancels the silencer and its delay', () => {
+  const { room, a } = liveRoom();
+  a.money = 16000;
+  giveWeapon(a.sim, 'm4a1'); deploy(a.sim, 'm4a1');
+  for (let i = 0; i < 80; i++) { cmd(room, a); room.step(); }
+  cmd(room, a, { buttons: BTN.ATTACK2 });
+  assert.ok(a.sim.silEnd > a.sim.time);
+  room.buy(a, 'deagle');
+  assert.equal(a.sim.weapon, 'deagle');
+  assert.ok(!a.sim.slots[1].sil && !a.sim.slots[1].na);
+  assert.ok(a.sim.nextAttack <= a.sim.time);
+});
+
+test('a weapon kept into the next round fires at once', () => {
+  const { room, a } = liveRoom();
+  giveWeapon(a.sim, 'awp');
+  a.sim.slots[1].na = a.sim.time + 100;
+  room.startRound();
+  assert.equal(a.sim.weapon, 'awp');
+  assert.ok(a.sim.nextAttack <= a.sim.time);
+});
+
+test('the scoreboard shows the bomb carrier to terrorists only', () => {
+  const { room, a, b } = liveRoom();
+  room.rosterDirty = true;
+  a.ws.msgs = []; b.ws.msgs = [];
+  steps(room, 2);
+  const carriers = (p) => JSON.parse(p.ws.msgs.find((m) => m.startsWith('{"t":"r"'))).l.filter((r) => r[7]).length;
+  assert.equal(carriers(a), 1);
+  assert.equal(carriers(b), 0);
+});
+
+test('with an intact vest, the helmet alone is paid for', () => {
+  const { room, a } = liveRoom();
+  a.armor = 100; a.money = 400;
+  room.buy(a, 'vesthelm');
+  assert.equal(a.helmet, true);
+  assert.equal(a.money, 400 - equipPrice('vesthelm', 100));
+  assert.equal(equipPrice('vesthelm', 100), 350);
+  assert.equal(equipPrice('vesthelm', 99), 1000);
 });

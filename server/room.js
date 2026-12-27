@@ -3,9 +3,9 @@
 import crypto from 'node:crypto';
 import { World } from '../shared/collision.js';
 import {
-  TICK_MS, SNAPSHOT_EVERY, BTN, RULES, WEAPONS, EQUIP, TEAM, HITGROUP, HITGROUP_MULT, MAX_UNLAG_MS, WEAPON_INDEX,
+  TICK_MS, SNAPSHOT_EVERY, BTN, RULES, WEAPONS, EQUIP, TEAM, HITGROUP, HITGROUP_MULT, MAX_UNLAG_MS, WEAPON_INDEX, equipPrice,
 } from '../shared/constants.js';
-import { newSimState, simulateCmd, giveWeapon, deploy, bestWeapon, packSimState, currentItem } from '../shared/sim.js';
+import { newSimState, simulateCmd, giveWeapon, deploy, holster, bestWeapon, packSimState, currentItem } from '../shared/sim.js';
 import { rayPlayer, playerBox } from '../shared/hitzones.js';
 
 const PHASE = { WARMUP: 'warmup', FREEZE: 'freeze', LIVE: 'live', OVER: 'over', MATCHOVER: 'matchover' };
@@ -15,7 +15,7 @@ const MAX_CREDIT = 48;
 const r2 = (v) => Math.round(v * 100) / 100;
 
 function sanitizeName(raw) {
-  let s = String(raw ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim();
+  let s = (typeof raw === 'string' ? raw : '').replace(/[\u0000-\u001f\u007f<>]/g, '').trim();
   if (s.length > 20) s = s.slice(0, 20);
   return s || 'Joueur';
 }
@@ -165,7 +165,10 @@ export class Room {
     const old = p.sim;
     const s = newSimState();
     if (keepWeapons && p.alive) {
-      for (const k of [1, 2]) s.slots[k] = old.slots[k] ? { ...old.slots[k] } : null;
+      for (const k of [1, 2]) {
+        s.slots[k] = old.slots[k] ? { ...old.slots[k] } : null;
+        if (s.slots[k]) delete s.slots[k].na; // the clock restarts from 0
+      }
     }
     if (!s.slots[2]) giveWeapon(s, p.team === T ? 'glock' : 'usp');
     s.origin = spot.origin;
@@ -346,6 +349,7 @@ export class Room {
   dropOnDeath(p) {
     const s = p.sim;
     const pos = [s.origin[0], s.origin[1], s.origin[2]];
+    holster(s);
     if (s.slots[5]) {
       s.slots[5] = null;
       this.dropBomb(pos);
@@ -355,9 +359,10 @@ export class Room {
     s.slots[1] = null; s.slots[2] = null;
   }
 
-  dropBomb(pos) {
-    const ground = this.dropToFloor(pos);
-    this.bomb = { state: 'dropped', pos: ground };
+  // by: the player who threw it away on purpose, who does not pick it up again at once
+  dropBomb(pos, off = [0, 0, 0], by = 0) {
+    const ground = this.landingSpot(pos, off);
+    this.bomb = { state: 'dropped', pos: ground, by, born: this.time };
     this.broadcastEvent({ e: 'bomb', s: 'dropped', p: ground });
   }
 
@@ -367,11 +372,16 @@ export class Room {
     return [pos[0], pos[1], tr.endpos[2] + 2];
   }
 
+  // Where something thrown from pos over the horizontal distance off comes to rest: in front of a wall, never inside.
+  landingSpot(pos, off) {
+    const end = [pos[0] + off[0], pos[1] + off[1], pos[2]];
+    const tr = this.world.traceLine(pos, end);
+    return this.dropToFloor(tr.fraction < 1 ? [tr.endpos[0] - off[0] * 0.04, tr.endpos[1] - off[1] * 0.04, tr.endpos[2]] : end);
+  }
+
   spawnItem(item, pos, vel) {
-    const start = [pos[0] + vel[0] * 0.25, pos[1] + vel[1] * 0.25, pos[2]];
-    // keep the item inside the level: trace from the drop point to the thrown position
-    const tr = this.world.traceLine(pos, start);
-    const p = this.dropToFloor(tr.fraction < 1 ? [tr.endpos[0] - vel[0] * 0.01, tr.endpos[1] - vel[1] * 0.01, tr.endpos[2]] : start);
+    const p = this.landingSpot(pos, [vel[0] * 0.25, vel[1] * 0.25]);
+    delete item.na; // a cooldown on the clock of the player who dropped it
     const id = this.nextItemId++;
     this.items.set(id, { id, item, pos: p, born: this.time });
     this.worldVersion++;
@@ -390,7 +400,7 @@ export class Room {
   handleCmds(p, list) {
     if (!Array.isArray(list)) return;
     for (const c of list.slice(0, 64)) {
-      if (!Array.isArray(c) || c.length < 6) continue;
+      if (!Array.isArray(c) || c.length < 6 || !c.every((v) => typeof v === 'number')) continue;
       const seq = c[0] | 0;
       if (seq <= p.lastSeq) continue;
       if (p.credit < 1) continue; // more commands than real time allows: drop
@@ -450,7 +460,7 @@ export class Room {
         case 'drop': {
           const { forward } = this.forwardOf(cmd);
           const pos = [p.sim.origin[0], p.sim.origin[1], p.sim.origin[2] + 16];
-          if (ev.item.id === 'c4') this.dropBomb([pos[0] + forward[0] * 48, pos[1] + forward[1] * 48, pos[2]]);
+          if (ev.item.id === 'c4') this.dropBomb(pos, [forward[0] * 48, forward[1] * 48], p.id);
           else this.spawnItem(ev.item, pos, [forward[0] * 300, forward[1] * 300, 0]);
           break;
         }
@@ -651,6 +661,7 @@ export class Room {
       } else {
         if (cur && this.phase !== PHASE.WARMUP) {
           const { forward } = this.forwardOf({ yaw: p.yaw });
+          holster(s);
           this.spawnItem({ ...cur }, [s.origin[0], s.origin[1], s.origin[2] + 16], [forward[0] * 200, forward[1] * 200, 0]);
         }
         giveWeapon(s, what);
@@ -667,7 +678,7 @@ export class Room {
       p.armor = 100;
     } else if (what === 'vesthelm') {
       if (p.armor >= 100 && p.helmet) return fail('owned');
-      const price = p.armor >= 100 ? 350 : EQUIP.vesthelm.price;
+      const price = equipPrice('vesthelm', p.armor);
       if (p.money < price) return fail('money');
       p.money -= price;
       p.armor = 100;
@@ -791,7 +802,8 @@ export class Room {
       if (!p.alive) continue;
       const o = p.sim.origin;
       const near = (pos) => Math.hypot(pos[0] - o[0], pos[1] - o[1]) < ITEM_PICKUP_RADIUS && pos[2] > o[2] - 60 && pos[2] < o[2] + 40;
-      if (this.bomb.state === 'dropped' && p.team === T && near(this.bomb.pos)) {
+      if (this.bomb.state === 'dropped' && p.team === T && near(this.bomb.pos)
+        && !(this.bomb.by === p.id && this.time - this.bomb.born < 500)) {
         giveWeapon(p.sim, 'c4');
         this.bomb = { state: 'carried', carrier: p.id };
         this.sendPrivate(p, { e: 'pickup', i: 'c4' });
@@ -823,10 +835,11 @@ export class Room {
 
   sendPrivate(p, ev) { p.events.push(ev); }
 
-  rosterMessage() {
+  // showBomb: who carries the bomb is a secret of the terrorists
+  rosterMessage(showBomb) {
     const list = [];
     for (const p of this.players.values()) {
-      list.push([p.id, p.name, p.team, p.kills, p.deaths, p.alive ? 1 : 0, Math.round(p.ping), p.sim.slots[5] && p.team === T ? 1 : 0]);
+      list.push([p.id, p.name, p.team, p.kills, p.deaths, p.alive ? 1 : 0, Math.round(p.ping), showBomb && p.sim.slots[5] && p.team === T ? 1 : 0]);
     }
     return JSON.stringify({ t: 'r', l: list });
   }
@@ -868,7 +881,7 @@ export class Room {
 
     let roster = null;
     if (this.rosterDirty || this.time - this.lastRosterSent > 1000) {
-      roster = this.rosterMessage();
+      roster = { full: this.rosterMessage(true), ct: this.rosterMessage(false) };
       this.rosterDirty = false;
       this.lastRosterSent = this.time;
     }
@@ -890,7 +903,7 @@ export class Room {
       const msg = '{"t":"s",' + sharedBody + ',' + JSON.stringify(priv).slice(1);
       try {
         if (p.ws.bufferedAmount < 1 << 20) p.ws.send(msg);
-        if (roster) p.ws.send(roster);
+        if (roster) p.ws.send(p.team === CT ? roster.ct : roster.full);
       } catch { /* socket closing */ }
     }
   }
@@ -917,7 +930,7 @@ export class Room {
     p.lastChat = now;
     if (p.chatTokens < 1) return;
     p.chatTokens -= 1;
-    let text = String(msg.m ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim();
+    let text = (typeof msg.m === 'string' ? msg.m : '').replace(/[\u0000-\u001f\u007f]/g, '').trim();
     if (!text) return;
     if (text.length > 120) text = text.slice(0, 120);
     const teamOnly = !!msg.team;

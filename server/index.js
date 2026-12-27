@@ -73,8 +73,14 @@ function loadFile(full) {
   return entry;
 }
 
+// The request line comes from anyone: some, like "GET //", are not valid URLs. Returns null for those.
+function parseUrl(req) {
+  try { return new URL(req.url, 'http://localhost'); } catch { return null; }
+}
+
 const server = http.createServer((req, res) => {
-  const url = new URL(req.url, 'http://localhost');
+  const url = parseUrl(req);
+  if (!url) { res.writeHead(400, { 'content-type': 'text/plain' }); res.end('Bad request'); return; }
   if (url.pathname === '/health') {
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: [...rooms.values()].reduce((n, r) => n + r.playerCount, 0) }));
@@ -118,7 +124,7 @@ function newCode() {
 }
 
 function normalizeCode(c) {
-  return String(c ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
+  return (typeof c === 'string' ? c : '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
 }
 
 // Fixed-rate simulation for all rooms.
@@ -151,8 +157,8 @@ setInterval(() => {
 const wss = new WebSocketServer({ noServer: true, maxPayload: 32 * 1024, perMessageDeflate: false });
 
 server.on('upgrade', (req, socket, head) => {
-  const url = new URL(req.url, 'http://localhost');
-  if (url.pathname !== '/ws') { socket.destroy(); return; }
+  const url = parseUrl(req);
+  if (!url || url.pathname !== '/ws') { socket.destroy(); return; }
   wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
 });
 
@@ -166,8 +172,16 @@ wss.on('connection', (ws) => {
 
   const send = (obj) => { try { ws.send(JSON.stringify(obj)); } catch { /* closed */ } };
 
+  // One player's message must never stop the server, which holds everyone's games.
   ws.on('message', (data, isBinary) => {
     if (isBinary) return;
+    try { onMessage(data); } catch (e) {
+      console.error('message handler failed', e);
+      ws.terminate();
+    }
+  });
+
+  function onMessage(data) {
     const now = Date.now();
     tokens = Math.min(300, tokens + (now - lastRefill) * 0.2); // 200 msg/s sustained
     lastRefill = now;
@@ -195,7 +209,7 @@ wss.on('connection', (ws) => {
       return;
     }
     room.onMessage(player, msg);
-  });
+  }
 
   ws.on('close', () => {
     if (room && player) room.removePlayer(player.id);

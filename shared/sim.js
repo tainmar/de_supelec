@@ -80,12 +80,27 @@ export function currentItem(s) {
   return def ? s.slots[def.slot] : null;
 }
 
+// Puts the weapon in hand away. Its cooldown stays with it (item.na, on this player's clock), so it neither blocks
+// the next weapon nor disappears by switching back and forth. A silencer half screwed on or off is back as it was.
+export function holster(s) {
+  const item = currentItem(s);
+  if (item && item.id === s.weapon) {
+    if (s.silEnd > s.time) item.sil = item.sil ? 0 : 1;
+    else if (s.nextAttack > s.time) item.na = s.nextAttack;
+  }
+  s.nextAttack = s.time;
+  s.silEnd = 0;
+}
+
 export function deploy(s, id) {
+  holster(s);
   if (s.weapon !== id) s.lastWeapon = s.weapon;
   s.weapon = id;
   const def = WEAPONS[id];
   s.deployEnd = s.time + (def.deploy || 0.75);
-  s.nextAttack = Math.max(s.nextAttack, s.time);
+  const item = currentItem(s);
+  s.nextAttack = s.nextAttack2 = Math.max((item && item.na) || 0, s.time);
+  if (item) delete item.na;
   s.reloadEnd = 0;
   s.zoom = 0;
   s.resumeZoom = 0;
@@ -94,7 +109,6 @@ export function deploy(s, id) {
   s.lastFire = 0;
   s.plantStart = 0;
   s.burstLeft = 0;
-  s.silEnd = 0;
 }
 
 export function maxSpeedFor(s) {
@@ -239,6 +253,7 @@ export function simulateCmd(s, cmd, ctx) {
     const def = WEAPONS[s.weapon];
     if (def && (def.slot === 1 || def.slot === 2 || def.slot === 5) && s.slots[def.slot]) {
       const item = s.slots[def.slot];
+      holster(s);
       s.slots[def.slot] = null;
       events.push({ type: 'drop', item: { ...item } });
       deploy(s, bestWeapon(s));

@@ -91,9 +91,15 @@ export const WEAPON_INDEX = Object.fromEntries(WEAPON_IDS.map((k, i) => [k, i]))
 
 export const EQUIP = {
   vest: { id: 'vest', name: 'Kevlar', price: 650 },
-  vesthelm: { id: 'vesthelm', name: 'Kevlar + Casque', price: 1000 },
+  vesthelm: { id: 'vesthelm', name: 'Kevlar + Casque', price: 1000, helmetOnly: 350 },
   defuser: { id: 'defuser', name: 'Kit de désamorçage', price: 200, team: 2 },
 };
+
+// Price of a piece of equipment for a player: with an intact vest, only the helmet is paid for.
+export function equipPrice(id, armor) {
+  const def = EQUIP[id];
+  return def.helmetOnly && armor >= 100 ? def.helmetOnly : def.price;
+}
 
 export const HITGROUP = { GENERIC: 0, HEAD: 1, CHEST: 2, STOMACH: 3, LEGS: 4 };
 export const HITGROUP_MULT = [1, 4, 1, 1.25, 0.75];

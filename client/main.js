@@ -284,6 +284,8 @@ function resetGameState() {
   S.items.clear();
   if (S.bombMesh) { scene.remove(S.bombMesh); S.bombMesh = null; }
   S.pred = null; S.pending = []; S.snaps = []; S.roster.clear(); S.game = null;
+  // player ids and the clock start again in another game: a death left here would hide a player there
+  S.killed.clear(); S.spectateId = 0; S.lastKiller = 0; S.deathPos = null;
   S.myId = 0; S.team = SPEC; S.alive = false; S.everSpawned = false;
   if (S.wakeLock) S.wakeLock.release().catch(() => {});
   history.replaceState(null, '', '/');
@@ -393,8 +395,8 @@ function openTeamMenu() {
 function openBuyMenu() {
   if (!S.alive) { hud.chat('', 0, 'Vous devez être en vie pour acheter.', { system: true }); return; }
   unlockPointer();
-  S.buyKey = S.team + ':' + S.priv.mn;
-  renderBuyMenu(S.team, S.priv.mn, (id) => { send({ t: 'buy', i: id }); audio.ui(); });
+  S.buyKey = S.team + ':' + S.priv.mn + ':' + S.priv.ar;
+  renderBuyMenu(S.team, S.priv.mn, S.priv.ar, (id) => { send({ t: 'buy', i: id }); audio.ui(); });
   showScreen('buyMenu');
 }
 
@@ -955,10 +957,10 @@ function onSnapshot(m) {
   if (prevPhase !== m.g.ph) onPhase(prevPhase, m.g.ph);
 
   if (S.buyOpen) {
-    const key = S.team + ':' + S.priv.mn;
+    const key = S.team + ':' + S.priv.mn + ':' + S.priv.ar;
     if (key !== S.buyKey) {
       S.buyKey = key;
-      renderBuyMenu(S.team, S.priv.mn, (id) => { send({ t: 'buy', i: id }); audio.ui(); });
+      renderBuyMenu(S.team, S.priv.mn, S.priv.ar, (id) => { send({ t: 'buy', i: id }); audio.ui(); });
     }
   }
 }

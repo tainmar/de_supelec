@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
@@ -126,6 +127,44 @@ test('bots create, join by code, play rounds over WebSocket', { timeout: 60000 }
     bad.ws.close();
     await new Promise((r) => setTimeout(r, 200));
     assert.equal(srv.stderr(), '', 'no server errors');
+  } finally {
+    srv.proc.kill();
+  }
+});
+
+// Sends raw bytes and returns what comes back (fetch would refuse to send an invalid address).
+function raw(text) {
+  return new Promise((resolve, reject) => {
+    let out = '';
+    const c = net.connect(PORT, 'localhost', () => c.write(text));
+    c.on('data', (d) => { out += d; });
+    c.on('close', () => resolve(out));
+    c.on('error', reject);
+  });
+}
+
+test('malformed requests and messages do not stop the server', { timeout: 20000 }, async () => {
+  const srv = await startServer();
+  try {
+    assert.match(await raw('GET // HTTP/1.1\r\nHost: x\r\nConnection: close\r\n\r\n'), /^HTTP\/1\.1 400/);
+    await raw('GET // HTTP/1.1\r\nHost: x\r\nConnection: Upgrade\r\nUpgrade: websocket\r\n\r\n');
+
+    const evil = { toString: 1, valueOf: 1 };
+    const bot = new Bot('evil');
+    await bot.connect();
+    bot.send({ t: 'join', code: evil });
+    assert.equal((await bot.waitFor((m) => m.t === 'error')).k, 'notfound');
+    bot.send({ t: 'create', name: evil });
+    assert.equal((await bot.waitFor((m) => m.t === 'welcome')).name, 'Joueur');
+    bot.send({ t: 'chat', m: evil });
+    bot.send({ t: 'c', c: [[evil, evil, evil, evil, evil, evil]] });
+    bot.send({ t: 'ping', c: 1 });
+    await bot.waitFor((m) => m.t === 'pong');
+
+    assert.equal((await fetch(`http://localhost:${PORT}/health`)).status, 200);
+    bot.ws.close();
+    assert.equal(srv.proc.exitCode, null);
+    assert.equal(srv.stderr(), '');
   } finally {
     srv.proc.kill();
   }

@@ -331,7 +331,7 @@ export class Room {
     const dealt = Math.max(1, Math.floor(health));
     victim.health -= dealt;
     this.sendPrivate(victim, { e: 'hurt', d: dealt, f: from ? [r2(from[0]), r2(from[1]), r2(from[2])] : null });
-    if (attacker && attacker !== victim) this.sendPrivate(attacker, { e: 'dealt', v: victim.id, d: dealt, hs: group === HITGROUP.HEAD ? 1 : 0 });
+    if (attacker && attacker.team !== victim.team) this.sendPrivate(attacker, { e: 'dealt', v: victim.id, d: dealt, hs: group === HITGROUP.HEAD ? 1 : 0, k: victim.health <= 0 ? 1 : 0 });
     if (victim.health <= 0) {
       victim.health = 0;
       this.killPlayer(victim, attacker, weapon, group === HITGROUP.HEAD);
@@ -557,7 +557,7 @@ export class Room {
         const dmg = baseDmg * Math.pow(rangeMod, dist / 500) * HITGROUP_MULT[best.group];
         endpoint = pos;
         hitKind = 2;
-        this.broadcastEvent({ e: 'blood', p: pos.map(r2), d: dir.map((v) => r2(v)), v: best.tg.p.id });
+        this.broadcastEvent({ e: 'blood', p: pos.map(r2), d: dir.map((v) => r2(v)), v: best.tg.p.id, a: p.id, q: ev.seq });
         this.applyDamage(best.tg.p, p, dmg, def.id, best.group, ev.eye, def.pen);
         break;
       }

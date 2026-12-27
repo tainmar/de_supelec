@@ -8,7 +8,8 @@ import { parseMap, FACE_INTS } from '../shared/mapdata.js';
 import { World } from '../shared/collision.js';
 import { Room } from '../server/room.js';
 import { BTN, TEAM, TICK_MS, TICK_DT, RULES, WEAPONS, equipPrice } from '../shared/constants.js';
-import { newSimState, simulateCmd, cloneSimState, giveWeapon, deploy, packSimState, unpackSimState } from '../shared/sim.js';
+import { currentSpread, newSimState, simulateCmd, cloneSimState, giveWeapon, deploy, packSimState, unpackSimState } from '../shared/sim.js';
+import { StepSmoother, LandingDip } from '../client/feel.js';
 import { newPlayerState, playerMove, moveFromButtons } from '../shared/pmove.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -552,4 +553,69 @@ test('with an intact vest, the helmet alone is paid for', () => {
   assert.equal(a.money, 400 - equipPrice('vesthelm', 100));
   assert.equal(equipPrice('vesthelm', 100), 350);
   assert.equal(equipPrice('vesthelm', 99), 1000);
+});
+
+test('the shooter is told of a hit on an enemy, and whether it killed', () => {
+  const { room, a, b } = liveRoom();
+  const sent = [];
+  room.sendPrivate = (p, ev) => { if (p === a && ev.e === 'dealt') sent.push(ev); };
+  b.armor = 0;
+  room.applyDamage(b, a, 40, 'ak47', 2, a.sim.origin, 0.775);
+  room.applyDamage(b, a, 90, 'ak47', 1, a.sim.origin, 0.775);
+  assert.deepEqual(sent.map((e) => [e.v, e.hs, e.k]), [[b.id, 0, 0], [b.id, 1, 1]]);
+});
+
+test('the crosshair shows the spread of the next bullet, without changing it', () => {
+  for (const weapon of ['glock', 'usp', 'deagle', 'mp5', 'ak47', 'm4a1', 'awp']) {
+    const { room, a } = liveRoom();
+    giveWeapon(a.sim, weapon); deploy(a.sim, weapon);
+    a.sim.nextAttack = a.sim.deployEnd = 0;
+    let shots = 0;
+    for (let i = 0; i < 120; i++) {
+      // the trigger is released from time to time for the guns that are not automatic
+      const c = { seq: i + 1, pitch: 0, yaw: 0, buttons: (i % 20 < 14 ? BTN.ATTACK : 0) | (i > 60 ? BTN.LEFT : 0), slot: 0, rt: 0 };
+      const probe = cloneSimState(a.sim);
+      assert.equal(currentSpread(a.sim), currentSpread(probe));
+      assert.deepEqual(packSimState(a.sim), packSimState(probe), weapon + ': the state is untouched');
+      // the shot is computed after the movement of the same command
+      const moved = cloneSimState(a.sim);
+      const evs = simulateCmd(a.sim, c, { world: room.world, seed: 1 });
+      const fire = evs.find((e) => e.type === 'fire');
+      if (!fire) continue;
+      shots++;
+      simulateCmd(moved, { ...c, buttons: c.buttons & ~BTN.ATTACK }, { world: room.world, seed: 1 });
+      moved.shotsFired = a.sim.shotsFired - 1;
+      if (i % 20 < 14 && moved.zoom === a.sim.zoom) assert.ok(Math.abs(currentSpread(moved) - fire.spread) < 0.02, `${weapon}: ${currentSpread(moved)} / ${fire.spread}`);
+    }
+    assert.ok(shots > 1, weapon + ' fired');
+  }
+});
+
+test('the camera climbs stairs smoothly and comes back to the eye', () => {
+  const cam = new StepSmoother();
+  let z = 0, last = 0, jump = 0;
+  for (let i = 0; i < 200; i++) {
+    const rise = i < 64 && i % 7 % 4 === 0 ? 8.5 : 0; // 18 steps at running speed
+    z += rise;
+    cam.tick(rise, true);
+    jump = Math.max(jump, Math.abs(z + cam.offset - last));
+    assert.ok(Math.abs(cam.offset) <= 10, 'near the real eye, bullets leave from there');
+    last = z + cam.offset;
+  }
+  assert.ok(jump < 4, `largest move in a tick: ${jump}`);
+  assert.equal(cam.offset, 0);
+});
+
+test('landing lowers the camera for a moment, more after a high fall', () => {
+  const depth = (speed) => {
+    const dip = new LandingDip();
+    dip.land(speed);
+    let low = 0;
+    for (let t = 0; t < 1; t += 1 / 60) low = Math.min(low, dip.update(1 / 60));
+    assert.ok(Math.abs(dip.update(1 / 60)) < 0.01, 'over after a second');
+    return Math.abs(low);
+  };
+  assert.equal(depth(100), 0);
+  assert.ok(depth(270) > 1.5 && depth(270) < 3);
+  assert.ok(depth(1000) > depth(270) && depth(1000) <= 6);
 });

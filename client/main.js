@@ -7,7 +7,7 @@ import { World } from '/shared/collision.js';
 import {
   TICK_DT, TICK_MS, INTERP_MS, BTN, TEAM, WEAPONS, WEAPON_IDS, RULES, AWP_ZOOM, FOV_DEFAULT, PLAYER_MINS, VIEW_DUCK,
 } from '/shared/constants.js';
-import { simulateCmd, unpackSimState, currentItem } from '/shared/sim.js';
+import { simulateCmd, unpackSimState, currentItem, currentSpread } from '/shared/sim.js';
 import { angleVectors } from '/shared/pmove.js';
 import { rayPlayer, playerBox } from '/shared/hitzones.js';
 import {
@@ -20,7 +20,11 @@ import { OutputPass } from '/vendor/jsm/postprocessing/OutputPass.js';
 import { RoomEnvironment } from '/vendor/jsm/environments/RoomEnvironment.js';
 import { WorldRenderer, q2t } from './render/world.js';
 import { PlayerModel, ViewModel, weaponMesh } from './render/models.js';
-import { loadAssets, assetsReady, CharacterModel, gunMesh } from './render/character.js';
+import { Radar } from './radar.js';
+import { StepSmoother, LandingDip, spreadPixels } from './feel.js';
+import { addRim, setRimView } from './render/rim.js';
+import { loadAssets, gunMesh } from './render/character.js';
+import { loadPlayers, playersReady, CharacterModel } from './render/players.js';
 import { Effects } from './render/effects.js';
 import { Audio } from './audio.js';
 import { Hud, renderScoreboard, renderBuyMenu, BUY_LIST, WEAPON_LABEL } from './hud.js';
@@ -163,7 +167,7 @@ const S = {
   pitch: 0, yaw: 0, slotReq: 0,
   snaps: [], clockOffset: null,
   roster: new Map(), game: null, priv: { hp: 100, ar: 0, hm: 0, mn: 0, kit: 0, al: 0, tm2: 0 },
-  bodies: new Map(), corpses: [], items: new Map(), broken: new Set(), killed: new Map(), lastSnapTm: 0, buyKey: '',
+  bodies: new Map(), corpses: [], items: new Map(), broken: new Set(), killed: new Map(), bloodShown: new Set(), gap: 4, lastSnapTm: 0, buyKey: '',
   spectateId: 0, deathTime: 0, deathPos: null, lastKiller: 0,
   bombMesh: null, lastBeep: 0, stepDist: 0, lastTickRealtime: 0,
   lastPhase: null, rtt: 0, lastPingSent: 0, buyOpen: false, teamOpen: false, chatOpen: false, chatTeam: false,
@@ -201,12 +205,13 @@ async function loadMap(id, show) {
     show('Carte…');
     buf = new Uint8Array(await res.arrayBuffer());
   }
-  if (!assetsAsked) loadAssets().then(() => { S.rebuildBodies = true; S.rebuildItems = true; }).catch((e) => console.warn('character/weapon models unavailable, using fallback', e));
+  if (!assetsAsked) Promise.all([loadAssets(), loadPlayers({ normals: !HANDHELD && settings.quality === 'high' })]).then(() => { S.rebuildBodies = true; S.rebuildItems = true; }).catch((e) => console.warn('character/weapon models unavailable, using fallback', e));
   assetsAsked = true;
   if (S.worldRenderer) { scene.remove(S.worldRenderer.group); S.worldRenderer.dispose(); S.worldRenderer = worldRenderer = null; }
   S.broken.clear();
   S.map = parseMap(buf);
   S.world = new World(S.map);
+  radar.setMap(S.map, S.world.bombTargets, id);
   S.glass = glassPanes(S.world);
   await new Promise((r) => setTimeout(r, 0));
   const wr = new WorldRenderer(S.map, S.world, renderer, HANDHELD);
@@ -641,6 +646,7 @@ document.addEventListener('keydown', (e) => {
       break;
     case 'KeyB': if (!S.buyOpen) openBuyMenu(); break;
     case 'KeyM': openTeamMenu(); break;
+    case 'KeyN': $('plan').classList.toggle('hidden'); break;
     case 'KeyY': openChat(false); e.preventDefault(); break;
     case 'KeyU': openChat(true); e.preventDefault(); break;
     default: break;
@@ -667,6 +673,7 @@ const touch = new TouchControls({
       case 'menu': pauseGame(); break;
       case 'buy': openBuyMenu(); break;
       case 'auto': setAutoFire(!settings.autoFire); saveSettings(); break;
+      case 'map': $('plan').classList.toggle('hidden'); break;
       case 'score':
         $('scoreboard').classList.toggle('hidden');
         renderScoreboard(S.roster, S.myId, S.game ? S.game.sc : null);
@@ -1129,6 +1136,14 @@ const MSG = {
   planted: () => ['La bombe a été posée !', ''],
 };
 
+function bleed(pos, dir) {
+  effects.blood(pos, dir);
+  // splat on a wall behind the victim
+  const end = [pos[0] + dir[0] * 96, pos[1] + dir[1] * 96, pos[2] + dir[2] * 96 - 20];
+  const tr = S.world.traceLine(pos, end);
+  if (tr.fraction < 1 && !tr.sky) effects.bloodSplat(tr.endpos, tr.normal);
+}
+
 function handleEvent(ev, priv = false) {
   switch (ev.e) {
     case 'shot': {
@@ -1136,6 +1151,7 @@ function handleEvent(ev, priv = false) {
       audio.shot(ev.w, ev.s, !!ev.sl);
       const b = S.bodies.get(ev.p);
       const muzzle = b && b.model ? muzzleOf(b) : ev.s;
+      if (b && b.soldier) b.model.fired();
       effects.tracer(muzzle, ev.d);
       if (b && !ev.sl) effects.muzzle(muzzle); // silencers hide the flash
       if (ev.h === 1) {
@@ -1147,11 +1163,10 @@ function handleEvent(ev, priv = false) {
       break;
     }
     case 'blood': {
-      effects.blood(ev.p, ev.d);
-      // splat on a wall behind the victim
-      const end = [ev.p[0] + ev.d[0] * 96, ev.p[1] + ev.d[1] * 96, ev.p[2] + ev.d[2] * 96 - 20];
-      const tr = S.world.traceLine(ev.p, end);
-      if (tr.fraction < 1 && !tr.sky) effects.bloodSplat(tr.endpos, tr.normal);
+      const hit = S.bodies.get(ev.v);
+      if (hit && hit.soldier) hit.model.hurt();
+      if (ev.a === S.myId && S.bloodShown.delete(ev.q)) break; // already shown when we fired
+      bleed(ev.p, ev.d);
       break;
     }
     case 'glass': {
@@ -1217,8 +1232,8 @@ function handleEvent(ev, priv = false) {
         case 'reload': audio.reload(pos, ev.w); break;
         case 'dry': audio.dry(pos); break;
         case 'land': audio.land(pos); break;
-        case 'knife': audio.knife(pos); break;
-        case 'knifehit': audio.knifeHit(pos); break;
+        case 'knife': audio.knife(pos); if (S.bodies.get(ev.p)?.soldier) S.bodies.get(ev.p).model.fired(); break;
+        case 'knifehit': audio.knifeHit(pos); if (S.bodies.get(ev.p)?.soldier) S.bodies.get(ev.p).model.fired(); break;
         case 'knifewall': audio.knifeWall(pos); break;
         case 'plant': audio.plant(pos); break;
         case 'defuse': audio.defuse(pos); break;
@@ -1240,6 +1255,8 @@ function handleEvent(ev, priv = false) {
     case 'spawn': {
       if (Number.isFinite(ev.yaw)) { S.yaw = ev.yaw; S.pitch = 0; }
       S.pred = null;
+      stairs.reset();
+      landing.reset();
       touch.setDuck(false);
       autoFire.reset();
       S.everSpawned = true;
@@ -1257,7 +1274,7 @@ function handleEvent(ev, priv = false) {
       hud.damageFlash(dir);
       break;
     }
-    case 'dealt': audio.hitConfirm(!!ev.hs); break;
+    case 'dealt': audio.hitConfirm(!!ev.hs, !!ev.k); hud.hitMarker(!!ev.hs, !!ev.k); break;
     case 'buy': if (ev.ok) audio.pickup(); else hud.buyResult(ev); break;
     case 'pickup': audio.pickup(); break;
     default: break;
@@ -1280,15 +1297,20 @@ function handlePredicted(evs) {
         const end = [ev.eye[0] + ev.dir[0] * 8192, ev.eye[1] + ev.dir[1] * 8192, ev.eye[2] + ev.dir[2] * 8192];
         const tr = S.world.traceLine(ev.eye, end);
         // stop the tracer at the first remote player along the ray
-        let dist = tr.fraction * 8192;
+        let dist = tr.fraction * 8192, touched = false;
         for (const b of S.bodies.values()) {
           if (!b.visible || !b.pos) continue;
           const h = rayPlayer(ev.eye, ev.dir, b.pos, b.ducked, dist);
-          if (h) { dist = h.t; }
+          if (h) { dist = h.t; touched = true; }
         }
         const hit = [ev.eye[0] + ev.dir[0] * dist, ev.eye[1] + ev.dir[1] * dist, ev.eye[2] + ev.dir[2] * dist];
         const muzzleStart = viewMuzzleWorld() || [ev.eye[0] + ev.dir[0] * 20, ev.eye[1] + ev.dir[1] * 20, ev.eye[2] + ev.dir[2] * 20 - 4];
         effects.tracer(muzzleStart, hit);
+        if (touched) { // without waiting for the server; the hit marker does wait, it never lies
+          if (S.bloodShown.size > 64) S.bloodShown.clear();
+          S.bloodShown.add(ev.seq);
+          bleed(hit, ev.dir);
+        }
         if (dist >= tr.fraction * 8192 - 0.01 && tr.fraction < 1) {
           const brush = tr.ent >= 100000 ? S.world.brushEnts[tr.ent - 100000] : null;
           if (!brush || !brush.breakable) {
@@ -1308,13 +1330,20 @@ function handlePredicted(evs) {
         hud.center(ev.burst ? 'Mode rafale' : 'Mode semi-automatique', '', 1500);
         break;
       case 'jump': break;
-      case 'land': if (ev.vel > 300) audio.land(null); break;
+      case 'land':
+        landing.land(ev.vel);
+        if (ev.vel > 300) audio.land(null); else if (ev.vel > 150) audio.step(null, 0.4);
+        break;
       case 'switch': audio.deploy(null); break;
       case 'plantStart': audio.plant(null); break;
       default: break;
     }
   }
 }
+
+const stairs = new StepSmoother();
+const landing = new LandingDip();
+const calmCamera = matchMedia('(prefers-reduced-motion: reduce)');
 
 function tick() {
   const cmd = {
@@ -1330,7 +1359,9 @@ function tick() {
     S.prevOrigin = [...S.pred.origin];
     S.prevViewOfs = S.pred.viewOfs;
     S.prevPunch = [...S.pred.punch];
+    const { onground, usehull } = S.pred, z = S.pred.origin[2];
     const evs = simulateCmd(S.pred, cmd, predictCtx());
+    stairs.tick(S.pred.origin[2] - z, onground !== -1 && S.pred.onground !== -1 && usehull === S.pred.usehull);
     handlePredicted(evs);
     // footsteps
     const sp = Math.hypot(S.pred.velocity[0], S.pred.velocity[1]);
@@ -1405,6 +1436,7 @@ function updateBodies(dt) {
   const rt = renderTime();
   const interp = interpolatedBodies(rt);
   const seen = new Set();
+  setRimView(S.team);
   for (const [id, st] of interp) {
     if (id === S.myId && S.alive) continue;
     const k = S.killed.get(id);
@@ -1416,11 +1448,12 @@ function updateBodies(dt) {
     const team = r ? r.team : T;
     seen.add(id);
     let b = S.bodies.get(id);
-    if (!b || b.team !== team || (S.rebuildBodies && !b.soldier && assetsReady())) {
+    if (!b || b.team !== team || (S.rebuildBodies && !b.soldier && playersReady())) {
       if (b) scene.remove(b.model.root);
-      const soldier = assetsReady();
-      b = { model: soldier ? new CharacterModel(team) : new PlayerModel(team), soldier, team, stepDist: 0, lastPos: null };
+      const soldier = playersReady();
+      b = { model: soldier ? new CharacterModel(team, id) : new PlayerModel(team), soldier, team, stepDist: 0, lastPos: null };
       scene.add(b.model.root);
+      if (soldier) addRim(b.model.root, team);
       S.bodies.set(id, b);
     }
     b.visible = true;
@@ -1439,7 +1472,7 @@ function updateBodies(dt) {
     b.model.setWeapon(st.weapon === 'c4' && !(st.flags & 8) ? 'c4' : st.weapon, (st.flags & 512) !== 0);
     b.model.bombPack.visible = (st.flags & 64) !== 0 && st.weapon !== 'c4';
     b.model.kitPack.visible = (st.flags & 256) !== 0;
-    b.model.pose(b.ducked ? 1 : duck, speed, dt, st.pitch, (st.flags & 2) !== 0, st.flags);
+    b.model.pose(b.ducked ? 1 : duck, speed, dt, st.pitch, (st.flags & 2) !== 0, st.flags, Math.atan2(st.vel[1], st.vel[0]) - st.yaw * DEG);
     // footsteps of others
     if (b.lastPos && (st.flags & 2) && speed > 150) {
       b.stepDist += Math.hypot(st.pos[0] - b.lastPos[0], st.pos[1] - b.lastPos[1]);
@@ -1468,8 +1501,8 @@ function spawnCorpse(id) {
   const team = playerTeam(id) || (b ? b.team : T);
   if (id === S.myId && S.deathPos) { pos = S.deathPos; yaw = S.yaw; }
   if (!pos) return;
-  const soldier = assetsReady();
-  const m = soldier ? new CharacterModel(team) : new PlayerModel(team);
+  const soldier = playersReady();
+  const m = soldier ? new CharacterModel(team, id) : new PlayerModel(team);
   if (soldier) m.die();
   else { m.setWeapon(null); m.pose(0, 0, 0, 0, true); }
   const feet = [pos[0], pos[1], pos[2] - (ducked ? 18 : 36)];
@@ -1569,6 +1602,8 @@ function updateCamera(now, alpha, dt) {
     const pu = [S.prevPunch[0] + (S.pred.punch[0] - S.prevPunch[0]) * alpha, S.prevPunch[1] + (S.pred.punch[1] - S.prevPunch[1]) * alpha];
     let shake = 0;
     if (S.shake) { shake = S.shake; S.shake = Math.max(0, S.shake - dt * 1.2); }
+    const dip = landing.update(dt);
+    o[2] += stairs.at(alpha) + (calmCamera.matches ? 0 : dip);
     const eye = [o[0], o[1], o[2] + vo];
     setCameraFrom(eye, S.pitch + pu[0] + (Math.random() - 0.5) * shake * 3, S.yaw + pu[1] + (Math.random() - 0.5) * shake * 3);
     if (S.pred.zoom) fovH = AWP_ZOOM[S.pred.zoom];
@@ -1635,7 +1670,19 @@ function fmtTime(sec) {
   return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0');
 }
 
-function updateHud(now) {
+const radar = new Radar($('radarMap'), $('placeName'), $('plan'), HANDHELD ? 12 : 8);
+
+function updateRadar() {
+  const f = camera.getWorldDirection(tmpF), b = S.game.b;
+  const me = { x: camera.position.x, y: -camera.position.z, feet: camera.position.y - (S.alive && S.pred && S.pred.usehull === 1 ? 30 : 64), yaw: Math.atan2(-f.z, f.x) };
+  const mates = [];
+  for (const [id, m] of S.bodies) if (m.visible && m.pos && (m.team === S.team || S.team === SPEC) && (S.alive || id !== S.spectateId)) mates.push({ x: m.pos[0], y: m.pos[1], yaw: m.yaw * DEG, team: m.team });
+  // the counter-terrorists have to look for it
+  const bomb = b.p && S.team === T && (b.s === 'planted' || b.s === 'dropped') ? { x: b.p[0], y: b.p[1] } : null;
+  radar.draw(me, mates, bomb);
+}
+
+function updateHud(now, dt) {
   hud.update(now);
   const g = S.game;
   if (!g) return;
@@ -1648,6 +1695,7 @@ function updateHud(now) {
     else timer = fmtTime(rem);
     if (g.ph === 'live' && rem < 15 && g.b.s !== 'planted') urgent = true;
   }
+  updateRadar();
   hud.setTimer(timer, urgent);
   hud.setScore(g.sc[0], g.sc[1], g.ph === 'warmup' ? (S.stroll ? 'Balade' : 'Échauffement') : 'Manche ' + g.rn);
   hud.setVitals(S.alive ? S.priv.hp : 0, S.alive ? S.priv.ar : 0, S.priv.hm);
@@ -1661,12 +1709,11 @@ function updateHud(now) {
       it && it.sil ? 'Silencieux' : it && it.burst ? 'Rafale' : '');
     hud.setSlots(st.slots, st.weapon, S.touch);
     hud.setIcons(!!st.slots[5], !!S.priv.kit);
-    // crosshair gap follows movement and spray (CS dynamic crosshair)
-    const speed = Math.hypot(st.velocity[0], st.velocity[1]);
+    // the crosshair opens to the cone the next bullet can take (capped: it would leave the screen in a jump)
     const def = WEAPONS[st.weapon];
-    let gap = 4 + Math.min(10, speed / 25) + Math.min(10, st.shotsFired * 1.2) + (st.onground === -1 ? 10 : 0) - (st.ducking ? 1 : 0);
-    if (def && def.kind === 'sniper') gap += 6;
-    hud.crosshair(Math.max(2, gap), !(def && def.kind === 'sniper'));
+    const h = innerHeight, edge = def && def.clip ? spreadPixels(currentSpread(st), h, camera.fov) : 4;
+    S.gap += (Math.max(3, Math.min(h * 0.1, edge)) - S.gap) * (1 - Math.exp(-dt * 25));
+    hud.crosshair(S.gap, !(def && def.kind === 'sniper'));
     hud.scope(st.zoom > 0);
     // plant / defuse progress
     if (st.plantStart) hud.progress('Pose de la bombe…', (st.time - st.plantStart) / RULES.plantTime);
@@ -1780,7 +1827,7 @@ function frame(now) {
     updateCamera(now, alpha, dt);
     effects.update(dt);
     S.worldRenderer.update(camera);
-    if (S.connected) updateHud(now);
+    if (S.connected) updateHud(now, dt);
 
     // view model
     const st = S.alive ? S.pred : null;

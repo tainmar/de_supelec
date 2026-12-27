@@ -46,7 +46,7 @@ export class Hud {
       scoreT: $('scoreT'), scoreCT: $('scoreCT'), clip: $('clip'), reserve: $('reserve'), weapon: $('weaponName'),
       killfeed: $('killfeed'), center: $('center'), sub: $('subcenter'), chatLog: $('chatLog'), chatInput: $('chatInput'),
       progress: $('progress'), progressBar: $('progressBar'), progressLabel: $('progressLabel'), scope: $('scope'),
-      crosshair: $('crosshair'), damage: $('damage'), aim: $('aimName'), spectate: $('spectate'), badge: $('roomBadge'),
+      crosshair: $('crosshair'), hit: $('hitMarker'), damage: $('damage'), aim: $('aimName'), spectate: $('spectate'), badge: $('roomBadge'),
       bomb: $('bombIcon'), kit: $('kitIcon'), net: $('netinfo'), slots: $('slots'), round: $('roundInfo'), dir: $('dmgDir'),
       moneyDelta: $('moneyDelta'),
     };
@@ -181,6 +181,16 @@ export class Hud {
   crosshair(gap, visible) {
     this.el.crosshair.style.setProperty('--gap', gap.toFixed(1) + 'px');
     this.el.crosshair.classList.toggle('hidden', !visible);
+  }
+
+  // A bullet of ours touched an enemy: white, yellow for the head, larger and red when it kills.
+  hitMarker(head, kill) {
+    const el = this.el.hit;
+    if (!kill && el.classList.contains('kill') && performance.now() - this.killAt < 350) return; // do not cut a kill short
+    if (kill) this.killAt = performance.now();
+    el.className = '';
+    void el.offsetWidth;
+    el.className = 'show' + (kill ? ' kill' : head ? ' head' : '');
   }
 
   scope(on) { this.el.scope.classList.toggle('hidden', !on); }

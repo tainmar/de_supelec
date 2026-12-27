@@ -117,6 +117,19 @@ html:not(.touch) .touch-only, html.touch .mouse-only { display: none !important;
 #crosshair .cl { right: var(--gap); }
 #crosshair .cr { left: var(--gap); }
 
+#hitMarker { position: absolute; left: 50%; top: 50%; width: 0; height: 0; z-index: 1; opacity: 0; color: #fff; }
+#hitMarker i { position: absolute; left: -1px; top: 0; width: 2px; height: 9px; background: currentColor; box-shadow: 0 0 2px #000; transform-origin: 1px 0; }
+#hitMarker i:nth-child(1) { transform: rotate(45deg) translateY(6px); }
+#hitMarker i:nth-child(2) { transform: rotate(135deg) translateY(6px); }
+#hitMarker i:nth-child(3) { transform: rotate(225deg) translateY(6px); }
+#hitMarker i:nth-child(4) { transform: rotate(315deg) translateY(6px); }
+#hitMarker.head { color: #ffd23c; }
+#hitMarker.kill { color: #ff3b2f; }
+#hitMarker.show { animation: hit .16s ease-out; }
+#hitMarker.show.kill { animation: hitkill .45s ease-out; }
+@keyframes hit { 0% { opacity: 1; transform: scale(1.25); } 40% { opacity: 1; transform: scale(1); } 100% { opacity: 0; } }
+@keyframes hitkill { 0% { opacity: 1; transform: scale(2.1); } 25% { opacity: 1; transform: scale(1.5); } 60% { opacity: 1; transform: scale(1.5); } 100% { opacity: 0; transform: scale(1.7); } }
+
 #scope { position: absolute; inset: 0; }
 #scope .lens { position: absolute; left: 50%; top: 50%; width: 100vmin; height: 100vmin; transform: translate(-50%, -50%); border-radius: 50%; box-shadow: 0 0 0 200vmax #000; }
 #scope .sh { position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: #000; }
@@ -138,8 +151,13 @@ html:not(.touch) .touch-only, html.touch .mouse-only { display: none !important;
 #timer { font-size: 24px; color: var(--hud); font-variant-numeric: tabular-nums; }
 #timer.urgent { color: #ff5a4a; }
 #roundInfo { font-size: 11px; color: var(--muted); font-weight: 500; }
-#roomBadge { position: absolute; top: 12px; left: 14px; color: var(--muted); font-size: 12px; font-weight: 600; }
-#netinfo { position: absolute; top: 30px; left: 14px; color: var(--muted); font-size: 11px; font-weight: 500; }
+#radar { position: absolute; top: 12px; left: 14px; width: 180px; text-align: center; }
+#radarMap { display: block; width: 180px; height: 180px; }
+#placeName { display: inline-block; margin-top: 4px; padding: 1px 10px; border-radius: 8px; background: rgba(0, 0, 0, .45); font-size: 13px; }
+#plan { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(88vw, 1100px); height: 78vh; border-radius: 10px; background: rgba(12, 14, 18, .9); z-index: 2; }
+#hud:has(#plan:not(.hidden)) #radar { visibility: hidden; }
+#roomBadge { position: absolute; top: 224px; left: 14px; color: var(--muted); font-size: 12px; font-weight: 600; }
+#netinfo { position: absolute; top: 242px; left: 14px; color: var(--muted); font-size: 11px; font-weight: 500; }
 
 #killfeed { position: absolute; top: 12px; right: 14px; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
 .kf { background: rgba(0, 0, 0, .5); padding: 3px 10px; border-radius: 4px; font-size: 14px; }
@@ -270,11 +288,16 @@ html.touch:not(.alive) #touchPad .play { display: none; }
 @media (orientation: portrait) and (max-width: 640px) { html.touch.playing #rotate { display: flex; } }
 
 /* HUD rearranged around the thumbs */
-html.touch #roomBadge { left: var(--L); top: calc(var(--Tp) + 48px); font-size: 11px; }
-html.touch #netinfo { left: var(--L); top: calc(var(--Tp) + 63px); }
-html.touch #moneyBox { left: var(--L); top: calc(var(--Tp) + 78px); bottom: auto; display: flex; gap: 8px; align-items: baseline; }
+html.touch #radar { left: var(--L); top: calc(var(--Tp) + 48px); width: 96px; }
+html.touch #radarMap { width: 96px; height: 96px; }
+html.touch #placeName { font-size: 10px; padding: 1px 6px; white-space: nowrap; }
+.t-map { position: absolute; left: var(--L); top: calc(var(--Tp) + 48px); width: 96px; height: 96px; border: 0; background: none; border-radius: 50%; pointer-events: auto; }
+html:has(#plan:not(.hidden)) .t-map { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 88vw; height: 78vh; } /* a tap on the large plan closes it */
+html.touch #roomBadge { left: calc(var(--L) + 106px); top: calc(var(--Tp) + 48px); font-size: 11px; }
+html.touch #netinfo { left: calc(var(--L) + 106px); top: calc(var(--Tp) + 63px); }
+html.touch #moneyBox { left: calc(var(--L) + 106px); top: calc(var(--Tp) + 78px); bottom: auto; display: flex; gap: 8px; align-items: baseline; }
 html.touch #money { font-size: 17px; }
-html.touch #chat { left: var(--L); top: calc(var(--Tp) + 106px); bottom: auto; width: min(300px, 36vw); font-size: 12px; }
+html.touch #chat { left: calc(var(--L) + 106px); top: calc(var(--Tp) + 106px); bottom: auto; width: min(300px, 36vw); font-size: 12px; }
 html.touch #chat.open { top: var(--Tp); left: 50%; transform: translateX(-50%); width: min(520px, 80vw); display: flex; flex-direction: column-reverse; }
 html.touch #chatInput { background: var(--bg); }
 html.touch .chatline:nth-last-child(n+5) { display: none; }

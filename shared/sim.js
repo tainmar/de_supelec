@@ -213,6 +213,11 @@ function weaponSpreadAndKick(s, rng, prevShots, item) {
   return spread;
 }
 
+// Spread of a bullet fired right now, for the crosshair. Works on a copy: neither the accuracy nor the recoil change.
+export function currentSpread(s) {
+  return weaponSpreadAndKick(cloneSimState(s), () => 0.5, s.shotsFired, currentItem(s));
+}
+
 // Bullet direction: view + punch, then shared-random spread (FireBullets3).
 function shotDirection(s, cmd, rng, spread) {
   const ang = angleVectors(cmd.pitch + s.punch[0], cmd.yaw + s.punch[1]);

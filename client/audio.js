@@ -272,8 +272,13 @@ export class Audio {
     this.noiseBurst(d, { dur: 0.05, type: 'bandpass', freq: 2500 + Math.random() * 2000, q: 1, gain: 0.7 });
   }
 
-  hitConfirm(head) {
+  hitConfirm(head, kill = false) {
     if (!this.ready()) return;
+    if (kill) { // two falling notes, unlike any other sound of the game
+      const k = this.out(null, 0.45);
+      this.tone(k, { dur: 0.09, freq: head ? 1500 : 1150, gain: 0.5, type: 'triangle' });
+      this.tone(k, { dur: 0.3, freq: head ? 1000 : 760, freqEnd: head ? 700 : 520, gain: 0.6, type: 'triangle' });
+    }
     const d = this.out(null, 0.35);
     if (head) {
       this.tone(d, { dur: 0.25, freq: 2900, gain: 0.5, type: 'triangle' });

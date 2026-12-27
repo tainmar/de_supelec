@@ -20,6 +20,7 @@
   <!-- ============================== HUD -->
   <div id="hud" class="hidden">
     <div id="crosshair"><i class="ct"></i><i class="cb"></i><i class="cl"></i><i class="cr"></i></div>
+    <div id="hitMarker"><i></i><i></i><i></i><i></i></div>
     <div id="scope" class="hidden"><div class="lens"></div><i class="sh"></i><i class="sv"></i></div>
     <div id="damage"></div>
     <div id="dmgDir"></div>
@@ -29,6 +30,8 @@
       <div class="mid"><div id="timer">0:00</div><div id="roundInfo"></div></div>
       <div class="team t1"><small>T</small><span id="scoreT">0</span></div>
     </div>
+    <div id="radar"><canvas id="radarMap"></canvas><span id="placeName"></span></div>
+    <canvas id="plan" class="hidden"></canvas>
     <div id="roomBadge"></div>
     <div id="netinfo"></div>
 
@@ -77,6 +80,7 @@
   <div id="touchPad">
     <button class="tb t-menu" data-t="menu" aria-label="Menu"><svg viewBox="0 0 24 24"><use href="#i-menu"/></svg></button>
     <button class="tb t-score" data-t="score" aria-label="Scores"><svg viewBox="0 0 24 24"><use href="#i-score"/></svg></button>
+    <button class="t-map" data-t="map" aria-label="Plan"></button>
     <button class="tb t-chat" data-t="chat" aria-label="Chat"><svg viewBox="0 0 24 24"><use href="#i-chat"/></svg></button>
     <button class="tb t-buy hidden" data-t="buy" aria-label="Acheter"><svg viewBox="0 0 24 24"><use href="#i-buy"/></svg></button>
     <button class="tb t-fire play" data-t="fire" aria-label="Tirer"><svg viewBox="0 0 24 24"><use href="#i-fire"/></svg></button>
@@ -124,9 +128,9 @@
           <li class="mouse-only"><b>ZQSD / WASD</b> se déplacer · <b>Espace</b> sauter · <b>Ctrl / C</b> s’accroupir · <b>Maj</b> marcher</li>
           <li class="mouse-only"><b>Clic gauche</b> tirer · <b>Clic droit</b> lunette (AWP), silencieux (USP, M4A1), rafale (Glock), coup puissant (couteau) · <b>R</b> recharger</li>
           <li class="mouse-only"><b>1-5</b> armes · <b>A / Q</b> arme précédente · <b>G</b> lâcher · <b>E</b> désamorcer</li>
-          <li class="mouse-only"><b>B</b> acheter · <b>M</b> équipe · <b>Tab</b> scores · <b>Y / U</b> chat (tous / équipe) · <b>Échap</b> menu</li>
+          <li class="mouse-only"><b>B</b> acheter · <b>M</b> équipe · <b>Tab</b> scores · <b>N</b> plan · <b>Y / U</b> chat (tous / équipe) · <b>Échap</b> menu</li>
           <li class="mouse-only"><b>Souris</b> viser (ou <b>flèches</b> si la souris n’est pas capturée)</li>
-          <li class="credits">Crédits : personnage « Animated Base Character » par Quaternius (CC-BY 3.0) ; armes Quaternius, textures ambientCG et Poly Haven, sons OpenGameArt (CC0).</li>
+          <li class="credits">Crédits : joueurs Microsoft Rocketbox (MIT) ; animations « Animated Base Character » par Quaternius (CC-BY 3.0) ; armes Quaternius, textures ambientCG et Poly Haven, sons OpenGameArt (CC0).</li>
           <li>Terroristes : posez la bombe (C4<span class="mouse-only">, maintenir clic gauche</span>) sur un site. Anti-Terroristes : empêchez-le ou désamorcez<span class="mouse-only"> (E)</span>.</li>
         </ul>
       </details>

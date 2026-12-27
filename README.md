@@ -21,6 +21,7 @@ The game's interface is in French; its labels are quoted below as they appear on
 | R / G / E | reload / drop the weapon / defuse |
 | 1-5, wheel, Q/A | switch weapon, previous weapon |
 | B / M / Tab | buy / team / scores |
+| N | large plan: you, your teammates and the sites (the small one, top left, is always there) |
 | Y / U | chat with everyone / with your team |
 | Arrow keys | aim with the keyboard (useful if the mouse cannot be captured) |
 
@@ -35,6 +36,7 @@ The same link works on mobile: the touch controls appear by themselves (`?touch=
 | **AUTO** | auto-fire: shoots as soon as the crosshair is on a visible enemy (on by default, tap to turn it off) |
 | Buttons | shoot, jump, crouch (stays on), reload, scope / silencer / burst, drop the weapon |
 | Bottom bar | tap a weapon to take it |
+| Small plan | tap it to open or close the large one |
 | **Poser** (plant) / **Désamorcer** (defuse) / cart | appear when they are useful; hold to plant or defuse |
 
 - Auto-fire has a reaction time of 0.13 s, shoots in bursts at long range, and never shoots at a teammate or through a wall. The AWP waits until you are scoped in and standing still.
@@ -96,7 +98,8 @@ node tools/map/compile.mjs ecole     # a single map; --fast: without indirect li
 - Photo textures, **CC0 1.0**:
   - [ambientCG](https://ambientcg.com): Tiles043, WoodFloor051, Concrete034, Metal032, Grass004 (`lawn`), LeafSet019 and LeafSet024 (`leaves`);
   - [Poly Haven](https://polyhaven.com): corrugated_iron, metal_plate, painted_plaster_wall (`plaster`), asphalt_02 (`asphalt`), gravel_floor (`gravel`), bark_brown_02 (`bark`), forrest_ground_01 (`undergrowth`), and the HDR sky `kloofendal_48d_partly_cloudy_puresky`.
-- Character: "Animated Base Character" by [Quaternius](https://quaternius.com), via [poly.pizza](https://poly.pizza/m/cwYvO5UauX), **CC-BY 3.0** (attribution: Quaternius). It is recoloured for each team and wears an added vest and helmet.
+- Players: eight avatars and the walking, running and standing animations of the [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox), **MIT**, Copyright (c) 2020 Microsoft (notice in `client/assets/models/players/LICENSE.md`). The files of the game are made from a copy of the library by `node tools/characters/build.mjs <copy>`, which needs ffmpeg.
+- Crouching, jumping and dying animations: "Animated Base Character" by [Quaternius](https://quaternius.com), via [poly.pizza](https://poly.pizza/m/cwYvO5UauX), **CC-BY 3.0** (attribution: Quaternius), carried over to the skeleton of the avatars.
 - Weapons: models by [Quaternius](https://quaternius.com) via poly.pizza, **CC0 1.0** (assault rifles, sniper rifle, submachine gun, pistols, knife).
 - Sounds, **CC0 1.0**, all from [OpenGameArt](https://opengameart.org): gunshots from "The Free Firearm Sound Library" (bart), reloads (SpringySpringo, zer0_sol, BMacZero), footsteps (qubodup, "Fantozzi's Footsteps"), glass (TinyWorlds), explosion (TinyWorlds), knife (remaxim). The other sounds are synthesized.
 - [three.js](https://threejs.org) (MIT), [ws](https://github.com/websockets/ws) (MIT).

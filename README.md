@@ -88,7 +88,6 @@ node tools/map/compile.mjs ecole     # a single map; --fast: without indirect li
 - Sides that are never visible: `NULL` texture. Walls that are invisible and only block players: `clip`. Furniture: `func_detail` entity. With `"solid" "0"`, it is drawn but players pass through it: use it on anything that barely sticks out of a wall (a painted door), otherwise players catch on it when they walk along the wall. Lamps: `light` entities; sun and sky: `light_environment`.
 - Trees: `env_tree` entities (`kind`: oak, pine or poplar; `height`), whose foliage is drawn by the client. Outdoor surfaces: `luxel` in `textures.json` spaces out the light samples.
 - `test/map.test.mjs`, `campus.test.mjs` and `residences.test.mjs` check that the compiled maps are up to date, have no holes and can be walked through.
-- `maps/original/de_supelec.bsp` is the 2013 map; `tools/map/decompile.mjs` extracted the first sources from it.
 
 ## Credits and licences
 

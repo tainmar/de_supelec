@@ -41,19 +41,52 @@ const clamp01 = (x) => Math.min(1, Math.max(0, x));
 
 // Each recipe returns a function (u, v) -> [r, g, b (0-255), height (0-1), roughness (0-1)].
 const RECIPES = {
-  // Long polished beige stone slabs laid in staggered strips.
+  // Travertine in long narrow strips, polished: brown and grey veins along the length, tones that vary a lot from one
+  // piece to the next, joints that can hardly be seen.
   stoneFloor() {
-    const rows = 8, r = rng(11);
-    const off = Array.from({ length: rows }, r), tone = Array.from({ length: rows * 2 }, r), warm = Array.from({ length: rows * 2 }, r);
-    const vein = noise(3, 3, 12, 4), grain = noise(5, 32, 64, 3);
+    const rows = 20, per = 3, r = rng(11), list = (n) => Array.from({ length: n }, r);
+    const off = list(rows), tone = list(rows * per), warm = list(rows * per), dark = list(rows * per);
+    const vein = noise(3, 5, 64, 4), streak = noise(7, 9, 128, 3), cloud = noise(9, 4, 6, 3), grain = noise(5, 32, 200, 1);
     return (u, v) => {
       const j = Math.floor(v * rows), fv = v * rows - j;
-      const x = ((u + off[j]) % 1) * 2, i = Math.floor(x), fu = x - i, k = j * 2 + i;
-      const du = Math.min(fu, 1 - fu) * N / 2, dv = Math.min(fv, 1 - fv) * N / rows;
-      const joint = clamp01(Math.min(du, dv) / 1.6);
-      const t = 0.92 + tone[k] * 0.09 + (vein((u + warm[k]) % 1, (v + tone[k]) % 1) - 0.5) * 0.17 + (grain(u, v) - 0.5) * 0.06;
-      const w = warm[k], s = t * mix(0.7, 1, joint);
-      return [mix(206, 214, w) * s, mix(190, 194, w) * s, mix(163, 158, w) * s, joint, mix(0.7, 0.24 + (1 - t) * 0.3, joint)];
+      const x = ((u + off[j]) % 1) * per, i = Math.floor(x), fu = x - i, k = j * per + i;
+      const joint = clamp01(Math.min(Math.min(fu, 1 - fu) * N / per, Math.min(fv, 1 - fv) * N / rows) / 0.9);
+      const uu = (u + warm[k]) % 1, vv = (v + tone[k]) % 1;
+      const brown = clamp01((vein(uu, vv) - 0.5) * 2.6) * (0.25 + dark[k] * 0.9), grey = clamp01((streak(uu, vv) - 0.56) * 4) * dark[k];
+      const s = (0.9 + tone[k] * 0.13 + (cloud(uu, vv) - 0.5) * 0.1 + (grain(u, v) - 0.5) * 0.16) * mix(0.86, 1, joint), w = warm[k];
+      let c = [mix(204, 216, w), mix(190, 196, w), mix(166, 164, w)];
+      c = c.map((q, n) => mix(mix(q, [156, 136, 110][n], brown * 0.55), [120, 113, 103][n], grey * 0.7) * s);
+      return [...c, 0.8 + 0.2 * joint, 0.2 + brown * 0.1 + grey * 0.12];
+    };
+  },
+  // South hall: a checkerboard of matte tiles in two close beiges.
+  checkCeiling() {
+    const n = 8, tone = Array.from({ length: n * n }, rng(81)), fleck = noise(83, 64, 64, 2), dirt = noise(85, 3, 3, 3);
+    return (u, v) => {
+      const x = u * n, y = v * n, i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
+      const joint = clamp01(Math.min(fx, 1 - fx, fy, 1 - fy) * N / n / 1.3);
+      const t = ((i + j) % 2 ? 0.92 : 1) * (0.97 + tone[j * n + i] * 0.05 + (fleck(u, v) - 0.5) * 0.12 + (dirt(u, v) - 0.5) * 0.06) * mix(0.88, 1, joint);
+      return [222 * t, 207 * t, 178 * t, joint, 0.9];
+    };
+  },
+  // Corridors: white metal tiles, each with a groove along its edges.
+  tileCeiling() {
+    const n = 4, tone = Array.from({ length: n * n }, rng(91)), dirt = noise(93, 4, 4, 3);
+    return (u, v) => {
+      const x = u * n, y = v * n, i = Math.floor(x), j = Math.floor(y), fx = x - i, fy = y - j;
+      const d = Math.min(fx, 1 - fx, fy, 1 - fy) * N / n, gap = clamp01(d / 1.6), groove = 1 - clamp01(1 - Math.abs(d - 9) / 1.6);
+      const t = (0.96 + tone[j * n + i] * 0.03 + (dirt(u, v) - 0.5) * 0.04) * mix(0.5, 1, gap) * mix(0.8, 1, groove);
+      return [232 * t, 230 * t, 222 * t, gap * 0.6 + groove * 0.4, 0.38];
+    };
+  },
+  // Janet lecture theatre: upright battens of pale wood on a dark ground.
+  slatWood() {
+    const n = 24, r = rng(101), tone = Array.from({ length: n }, r), off = Array.from({ length: n }, r), fig = noise(103, 48, 3, 3);
+    return (u, v) => {
+      const x = u * n, i = Math.floor(x), f = x - i, edge = Math.min(f, 0.76 - f);
+      if (edge < 0) return [58, 36, 20, 0, 0.9];
+      const h = clamp01(edge / 0.12), t = (0.86 + tone[i] * 0.16 + (fig(u, (v + off[i]) % 1) - 0.5) * 0.2) * mix(0.75, 1, h);
+      return [214 * t, 164 * t, 102 * t, 0.3 + 0.7 * h, 0.5];
     };
   },
   // Off-white metal slats separated by dark gaps.
@@ -116,9 +149,10 @@ const RECIPES = {
 function panel(rgb, seed, n, rough, vary) {
   const mottled = noise(seed, 3, 3, 4), tone = Array.from({ length: n }, rng(seed + 1));
   return (u, v) => {
-    const x = u * n, i = Math.floor(x), f = x - i, joint = clamp01(Math.min(f, 1 - f) * N / n / 2 - 3);
+    const x = u * n, i = Math.floor(x), f = x - i, joint = clamp01(Math.min(f, 1 - f) * N / n / 2 - 2.6);
     const t = 1 - vary + tone[i] * vary * 2 + (mottled(u, v) - 0.5) * 0.08;
-    return [mix(58, rgb[0] * t, joint), mix(32, rgb[1] * t, joint), mix(20, rgb[2] * t, joint), joint, rough]; // brown strip in the joints
+    const wood = 0.8 + mottled((u * 7) % 1, v) * 0.5; // the panels are held by brown wooden battens
+    return [mix(104 * wood, rgb[0] * t, joint), mix(62 * wood, rgb[1] * t, joint), mix(38 * wood, rgb[2] * t, joint), 1 - joint * 0.7, rough];
   };
 }
 
@@ -126,6 +160,7 @@ function panel(rgb, seed, n, rough, vary) {
 export const TONES = {
   stoneFloor: [196, 180, 151], slatCeiling: [205, 200, 188], redPanel: [176, 63, 29], olivePanel: [145, 133, 63], ochrePanel: [199, 114, 35],
   creamPanel: [224, 216, 193], paleWood: [205, 168, 115], darkFloor: [68, 67, 64], woodPanel: [122, 75, 49], sportsFloor: [160, 97, 79],
+  checkCeiling: [203, 189, 163], tileCeiling: [222, 220, 212], slatWood: [168, 126, 78],
 };
 
 export function isCampus(id) { return Object.hasOwn(RECIPES, id); }

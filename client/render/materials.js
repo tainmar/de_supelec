@@ -6,7 +6,7 @@
 import * as THREE from '/vendor/three.module.js';
 import { isCampus, drawCampus, TONES, N as DRAWN } from './campus.js';
 
-const PLINTH = { band: [-2, 4], bandColor: [0.2, 0.19, 0.17] }; // grey skirting board of the panelled walls
+const PLINTH = { band: [-2, 5], bandColor: [0.72, 0.69, 0.62] }; // white skirting board of the panelled walls
 
 export const PHOTO = {
   fifties_wall03: { id: 'plaster', size: 128, tint: [0.951, 0.92, 0.779], normal: 0.2 },
@@ -15,8 +15,8 @@ export const PHOTO = {
   murrouge: { id: 'redPanel', size: 96, tint: [1, 1, 1], normal: 1, wear: 0.1, gloss: 1.1, ...PLINTH },
   murorange: { id: 'ochrePanel', size: 96, tint: [1, 1, 1], normal: 1, wear: 0.1, gloss: 1.1, ...PLINTH },
   murvert: { id: 'olivePanel', size: 96, tint: [1, 1, 1], normal: 1, wear: 0.1, gloss: 1.1, ...PLINTH },
-  tnnl_crt1b: { id: 'stoneFloor', size: 128, tint: [1, 1, 1], normal: 0.5, wear: 0.1, gloss: 1.17, f0: 0.1 },
-  c1a1_flr2c: { id: 'stoneFloor', size: 128, tint: [1, 1, 1], normal: 0.5, wear: 0.1, gloss: 1.17, f0: 0.1 },
+  tnnl_crt1b: { id: 'stoneFloor', size: 190, tint: [1, 1, 1], normal: 0.35, wear: 0.1, gloss: 1.17, f0: 0.1 },
+  c1a1_flr2c: { id: 'stoneFloor', size: 190, tint: [1, 1, 1], normal: 0.35, wear: 0.1, gloss: 1.17, f0: 0.1 },
   ikgrndte: { id: 'Tiles043', size: 128, tint: [0.9, 0.62, 0.45], normal: 1 },
   core_urban_027: { id: 'slatCeiling', size: 80, tint: [1, 1, 1], normal: 0.8, wear: 0.08 },
   tk_fabricblu: { id: 'darkFloor', size: 192, tint: [1, 1, 1], normal: 0.4, wear: 0.2, f0: 0.07 },
@@ -63,6 +63,15 @@ Object.assign(PHOTO, {
   janet_stage: { id: 'WoodFloor051', size: 85, tint: [1.35, 1.2, 0.95], normal: 0.6, wear: 0.12 },
   janet_beam: { id: 'WoodFloor051', size: 85, tint: [0.42, 0.3, 0.22], normal: 1 },
   grass: { id: 'lawn', size: 110, tint: [1.12, 1.12, 1.05], normal: 0.9, gloss: 0.15, soil: 'undergrowth' },
+});
+
+// Looks given to parts of the school only: see interior.js.
+Object.assign(PHOTO, {
+  hall_ceiling: { id: 'checkCeiling', size: 144, tint: [1, 1, 1], normal: 0.4, wear: 0.06 },
+  corridor_ceiling: { id: 'tileCeiling', size: 96, tint: [1, 1, 1], normal: 0.6, wear: 0.05 },
+  bench_green: { id: 'plaster', size: 90, tint: [0.42, 0.68, 0.03], normal: 0.1, wear: 0.1, gloss: 1.9 },
+  planter: { id: 'Concrete034', size: 70, tint: [0.42, 0.33, 0.28], normal: 1 },
+  janet_slats: { id: 'slatWood', size: 72, tint: [1, 1, 1], normal: 1, wear: 0.1 },
 });
 
 // Outdoors.

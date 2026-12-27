@@ -484,12 +484,21 @@ G.chalkboard = (ctx, w, h, seed) => {
   ctx.globalAlpha = 1; ctx.fillStyle = '#b9b7ae';
   ctx.fillRect(0, 0, w, h * 0.02); ctx.fillRect(0, h * 0.98, w, h * 0.02); ctx.fillRect(0, h * 0.49, w, h * 0.02); ctx.fillRect(w * 0.497, 0, w * 0.006, h);
 };
-// Folded lecture theatre seats: one per tile, cream back with a blue edge.
-G.seats = (ctx, w, h) => {
-  ctx.fillStyle = '#2a2723'; ctx.fillRect(0, 0, w, h);
-  ctx.fillStyle = '#4f6f9c'; ctx.beginPath(); ctx.roundRect(w * 0.06, 0, w * 0.88, h * 0.94, w * 0.08); ctx.fill();
-  ctx.fillStyle = '#d9d2ac'; ctx.beginPath(); ctx.roundRect(w * 0.1, h * 0.03, w * 0.8, h * 0.86, w * 0.06); ctx.fill();
-  ctx.fillStyle = 'rgba(0,0,0,0.12)'; ctx.fillRect(w * 0.1, h * 0.5, w * 0.8, h * 0.03);
+// Projection screen of the Janet lecture theatre, with a slide in the middle (invented content).
+G.slide = (ctx, w, h) => {
+  ctx.fillStyle = '#8f8a80'; ctx.fillRect(0, 0, w, h);
+  const x = w * 0.2, sw = w * 0.6;
+  ctx.fillStyle = '#eef2fb'; ctx.fillRect(x, h * 0.04, sw, h * 0.92);
+  ctx.fillStyle = '#2b4a94'; ctx.font = `600 ${h * 0.1}px "Segoe UI", Arial, sans-serif`; ctx.textBaseline = 'middle';
+  ctx.fillText('Filtrage numérique : rappels', x + sw * 0.04, h * 0.15);
+  ctx.fillRect(x + sw * 0.04, h * 0.23, sw * 0.92, h * 0.01);
+  ctx.fillStyle = '#33383f'; ctx.font = `${h * 0.062}px "Segoe UI", Arial, sans-serif`;
+  ['• Un filtre est stable si ses pôles sont dans', '   le cercle unité', '• Réponse finie : toujours stable,', '   phase linéaire possible', '• Réponse infinie : moins de calculs', '• Travaux dirigés : jeudi, salle C2'].forEach((l, i) => ctx.fillText(l, x + sw * 0.05, h * (0.34 + i * 0.1)));
+  const gx = x + sw * 0.62, gy = h * 0.82, gw = sw * 0.32, gh = h * 0.46;
+  ctx.strokeStyle = '#33383f'; ctx.lineWidth = h * 0.008; ctx.beginPath(); ctx.moveTo(gx, gy - gh); ctx.lineTo(gx, gy); ctx.lineTo(gx + gw, gy); ctx.stroke();
+  ctx.strokeStyle = '#c4402c'; ctx.lineWidth = h * 0.012; ctx.beginPath();
+  for (let i = 0; i <= 80; i++) { const f = i / 80, g = f < 0.4 ? 0.9 + Math.sin(f * 40) * 0.03 : 0.9 / (1 + ((f - 0.4) * 9) ** 4) + Math.abs(Math.sin(f * 30)) * 0.05; ctx[i ? 'lineTo' : 'moveTo'](gx + f * gw, gy - g * gh); }
+  ctx.stroke();
 };
 // Room plate: the blue signs with white lettering of the campus.
 G.plate = (ctx, w, h, text) => {
@@ -972,7 +981,8 @@ const MAP = {
   bib_books: (c, w, h, s) => G.books(c, w, h, s),
   bib_books2: (c, w, h, s) => G.books(c, w, h, s),
   chalkboard: (c, w, h, s) => G.chalkboard(c, w, h, s),
-  janet_seat: (c, w, h) => G.seats(c, w, h),
+  janet_seat: (c, w, h) => { c.fillStyle = '#2a2d33'; c.fillRect(0, 0, w, h); }, // the seats themselves: see interior.js
+  janet_screen: (c, w, h) => G.slide(c, w, h),
   sign_bib: (c, w, h) => G.plate(c, w, h, 'Bibliothèque'),
   sign_janet: (c, w, h) => G.plate(c, w, h, 'Amphi Janet'),
   sign_mesny: (c, w, h) => G.plate(c, w, h, 'Amphi Mesny'),

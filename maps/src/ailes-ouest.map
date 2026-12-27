@@ -1194,34 +1194,34 @@
 {
 "origin" "-895 -380 357"
 "_fade" "1.0"
-"_light" "255 255 255 200"
+"_light" "255 238 206 200"
 "classname" "light"
 }
 // entity 12
 {
 "origin" "-1310 -381 357"
 "_fade" "1.0"
-"_light" "255 255 255 200"
+"_light" "255 238 206 200"
 "classname" "light"
 }
 // entity 13
 {
 "origin" "-902 -652 357"
 "_fade" "1.0"
-"_light" "255 255 255 200"
+"_light" "255 238 206 200"
 "classname" "light"
 }
 // entity 14
 {
 "origin" "-1317 -653 357"
 "_fade" "1.0"
-"_light" "255 255 255 200"
+"_light" "255 238 206 200"
 "classname" "light"
 }
 // entity 15
 {
 "origin" "-1167 -972 325"
 "_fade" "1.0"
-"_light" "255 255 255 200"
+"_light" "255 238 206 200"
 "classname" "light"
 }

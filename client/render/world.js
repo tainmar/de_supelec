@@ -8,6 +8,8 @@ import { buildTrees } from './trees.js';
 import { bevels } from './bevel.js';
 import { addDetails, PALETTE, COLORS } from './details.js';
 import { hangProps, propsSheet } from './props.js';
+import { lookOf, furnishJanet, growPlant } from './interior.js';
+import { hangLamps } from './lamps.js';
 import { Grass } from './grass.js';
 import { crown } from '/shared/trees.js';
 import { PHOTO, GRAIN, photoMaterial, photosLoaded, showNextPhoto, loadPhoto } from './materials.js';
@@ -146,10 +148,12 @@ export class WorldRenderer {
     this.build();
   }
 
-  texture(mi) {
-    let t = this.textures.get(mi);
+  // look: another texture drawn in its place, see interior.js
+  texture(mi, look = null) {
+    const key = look ? `${mi} ${look}` : mi;
+    let t = this.textures.get(key);
     if (t) return t;
-    const mt = this.map.textures[mi];
+    const mt = { ...this.map.textures[mi], ...(look && { name: look }) };
     const photo = PHOTO[baseTextureName(mt.name)];
     t = { transparent: isTransparentName(mt.name), light: isLightName(mt.name), name: mt.name, width: mt.width, height: mt.height, photo };
     if (photo) {
@@ -166,7 +170,7 @@ export class WorldRenderer {
       t.grain = GRAIN[baseTextureName(mt.name)];
       if (t.grain) { const pm = photoMaterial(t.grain.id, Math.min(8, this.maxAniso)); t.grainTex = pm.color; t.relief = pm.relief; }
     }
-    this.textures.set(mi, t);
+    this.textures.set(key, t);
     return t;
   }
 
@@ -188,7 +192,7 @@ export class WorldRenderer {
       uvScale: { value: ph ? new THREE.Vector2(texInfo.width / ph.size, texInfo.height / ph.size) : new THREE.Vector2(1, 1) },
       opacity: { value: 1 },
       alphaTest: { value: 0 },
-      minLight: { value: texInfo.light ? 1.4 : 0.0 },
+      minLight: { value: texInfo.light ? 1.4 : texInfo.name === 'janet_screen' ? 0.85 : 0.0 },
       exposure: this.exposure,
       band: { value: new THREE.Vector2(...(ph?.band ?? [0, 0])) },
       bandColor: { value: new THREE.Vector3(...(ph?.bandColor ?? [0, 0, 0])) },
@@ -257,11 +261,14 @@ export class WorldRenderer {
         fan(skyBatch.idx, base);
         continue;
       }
-      let batch = batches.get(mi);
-      if (!batch) { batch = { mi, photo: PHOTO[baseTextureName(mt.name)], pos: [], uv: [], lm: [], idx: [], nrm: [], ts: [], tt: [] }; batches.set(mi, batch); }
+      const lo = [0, 1, 2].map((k) => Math.min(...pts.map((p) => p[k]))), hi = [0, 1, 2].map((k) => Math.max(...pts.map((p) => p[k])));
+      const local = lookOf(baseTextureName(mt.name), lo, hi, [F[fo], F[fo + 1], F[fo + 2]]), look = local?.look ?? null;
+      const key = `${mi} ${look}`;
+      let batch = batches.get(key);
+      if (!batch) { batch = { mi, look, photo: PHOTO[look ?? baseTextureName(mt.name)], pos: [], uv: [], lm: [], idx: [], nrm: [], ts: [], tt: [] }; batches.set(key, batch); }
       const { photo } = batch, base = batch.pos.length / 3, lp = this.atlas.pos.get(fi);
       const axis = (o) => [F[fo + o], F[fo + o + 1], F[fo + o + 2], F[fo + o + 3]];
-      const n = axis(0), s = axis(3), t = axis(7), lu = axis(11), lv = axis(15);
+      const n = axis(0), s = local?.flat ? [1, 0, 0, 0] : local?.turned ? [0, 1, 0, 0] : axis(3), t = local?.flat ? [0, -1, 0, 0] : local?.turned ? [1, 0, 0, 0] : axis(7), lu = axis(11), lv = axis(15);
       const on = (a, p) => p[0] * a[0] + p[1] * a[1] + p[2] * a[2] + a[3];
       // tangent frame in three.js space: s axis, and -t axis (v = -t)
       const sl = Math.hypot(s[0], s[1], s[2]) || 1, tl = Math.hypot(t[0], t[1], t[2]) || 1;
@@ -300,9 +307,9 @@ export class WorldRenderer {
       g.setIndex(batch.idx);
       g.computeBoundingSphere();
       g.computeBoundingBox();
-      const tex = this.texture(batch.mi);
+      const tex = this.texture(batch.mi, batch.look);
       const mesh = new THREE.Mesh(g, this.material(tex, mode));
-      mesh.userData.ceiling = tex.photo?.id === 'slatCeiling';
+      mesh.userData.lamp = { slatCeiling: 'tray', checkCeiling: 'dome', tileCeiling: 'panel' }[tex.photo?.id];
       if (typeof mode === 'object') mesh.renderOrder = 2;
       else if (tex.transparent || mode === 'alphatest') mesh.renderOrder = 1;
       group.add(mesh);
@@ -349,8 +356,25 @@ export class WorldRenderer {
         idx.push(e, e + 1, e + 2, e, e + 2, e + 3);
       }
     };
+    // smooth surface through at(u, v), u and v from 0 to 1
+    const sheet = (fi, at, nu, nv, color) => {
+      const b = pos.length / 3, e = 0.01;
+      for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
+        const u = i / nu, v = j / nv, p = at(u, v), q = at(u + e, v), o = at(u - e, v), r = at(u, v + e), t = at(u, v - e);
+        const a = q.map((x, k) => x - o[k]), c = r.map((x, k) => x - t[k]), n = [a[1] * c[2] - a[2] * c[1], a[2] * c[0] - a[0] * c[2], a[0] * c[1] - a[1] * c[0]], l = Math.hypot(...n) || 1;
+        vertex(fi, p, n.map((x) => x / l), color);
+        if (i < nu && j < nv) { const k = b + j * (nu + 1) + i, w = nu + 1; idx.push(k, k + 1, k + w + 1, k, k + w + 1, k + w); }
+      }
+    };
     const blocked = (a, b) => this.world.traceLine(a, b).fraction < 1;
-    for (let fi = firstface; fi < firstface + numfaces; fi++) addDetails(this.map, fi, box, disc, blocked);
+    for (let fi = firstface; fi < firstface + numfaces; fi++) {
+      addDetails(this.map, fi, box, disc, blocked);
+      const I = this.map.faceInts, o = fi * FACE_INTS, name = baseTextureName(this.map.textures[I[o + 2]].name);
+      if (name !== 'janet_seat' && name !== 'janet_wood' && name !== 'planter') continue;
+      const n = [...F.subarray(fi * FACE_FLOATS, fi * FACE_FLOATS + 3)], pts = Array.from({ length: I[o + 1] }, (_, k) => [...this.map.verts.subarray((I[o] + k) * 3, (I[o] + k) * 3 + 3)]);
+      if (name !== 'planter') furnishJanet(name, fi, n, pts, { box, sheet, colors: COLORS });
+      else if (n[2] > 0.9) growPlant(fi, pts, { sheet, colors: COLORS });
+    }
     // flat pictures, on their own sheet; the exit signs are lit from within
     const flat = { sheet: [], lit: [] };
     const picture = (fi, c, w, h, axes, [u0, v0, u1, v1], glows) => {
@@ -419,15 +443,14 @@ export class WorldRenderer {
 
   }
 
-  // The map lights its corridors with point lights but has no visible fixtures: hang a fluorescent
-  // strip on the ceiling above each of them, along the slats.
+  // The map lights its rooms with point lights but has no visible fixtures: see lamps.js.
   addCeilingLights() {
     const ray = new THREE.Raycaster();
     const up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3();
     const spots = [], detectors = [];
     const [fx0, fy0, fx1, fy1, fz] = NEON_FRAME;
     this.group.updateMatrixWorld(true);
-    const ceilings = this.group.children[0].children.filter((m) => m.userData.ceiling);
+    const ceilings = this.group.children[0].children.filter((m) => m.userData.lamp);
     for (const e of this.map.entities) {
       if (e.classname !== 'light' || !e.origin) continue;
       const o = typeof e.origin === 'string' ? e.origin.split(' ').map(Number) : e.origin;
@@ -436,7 +459,7 @@ export class WorldRenderer {
       if (o[0] >= fx0 && o[0] <= fx1 && o[1] > fy0 - 20 && o[1] < fy1 + 20) continue; // lit by the neon frame
       const hit = ray.intersectObjects(ceilings, false)[0];
       if (!hit) continue;
-      spots.push(hit.point);
+      spots.push({ point: hit.point, kind: hit.object.userData.lamp });
       ray.set(q2t([o[0] + 34, o[1] + 62, o[2]], at), up);
       const beside = ray.intersectObjects(ceilings, false)[0];
       if (beside) detectors.push(beside.point);
@@ -447,40 +470,7 @@ export class WorldRenderer {
       q2t([x, y, fz], tube.position);
       this.group.add(tube);
     }
-    if (!spots.length) return;
-    // recessed light: a metal rim, and two tubes behind the blades of a reflector
-    const cv = document.createElement('canvas');
-    cv.width = 1024; cv.height = 160;
-    const c = cv.getContext('2d');
-    const g = c.createLinearGradient(0, 0, 0, cv.height);
-    for (const [at, v] of [[0, 70], [0.12, 105], [0.22, 190], [0.27, 255], [0.33, 255], [0.38, 190], [0.5, 95], [0.62, 190], [0.67, 255], [0.73, 255], [0.78, 190], [0.88, 105], [1, 70]]) g.addColorStop(at, `rgb(${v},${v},${Math.round(v * 0.97)})`);
-    c.fillStyle = g; c.fillRect(0, 0, 1024, 160);
-    for (const x of [0, 984]) { c.fillStyle = 'rgba(60,60,58,0.75)'; c.fillRect(x, 0, 40, 160); } // sockets
-    for (let x = 0; x <= 1024; x += 64) {
-      const b = c.createLinearGradient(x - 9, 0, x + 9, 0);
-      b.addColorStop(0, 'rgba(45,45,44,0)'); b.addColorStop(0.3, 'rgba(45,45,44,0.9)'); b.addColorStop(0.55, 'rgba(120,120,116,0.9)'); b.addColorStop(1, 'rgba(45,45,44,0)');
-      c.fillStyle = b; c.fillRect(x - 9, 0, 18, 160);
-    }
-    c.fillStyle = 'rgba(70,70,68,0.8)'; c.fillRect(0, 76, 1024, 8);
-    const map = new THREE.CanvasTexture(cv);
-    map.colorSpace = THREE.SRGBColorSpace;
-    map.anisotropy = Math.min(8, this.maxAniso);
-    const tray = new THREE.PlaneGeometry(94, 14).rotateX(Math.PI / 2);
-    const rim = new THREE.BufferGeometry(), rp = [], ri = [];
-    for (const [x, z, w, d] of [[0, -7.6, 97, 1.4], [0, 7.6, 97, 1.4], [-47.8, 0, 1.4, 14], [47.8, 0, 1.4, 14]]) {
-      const b = new THREE.BoxGeometry(w, 1.6, d).translate(x, 0, z), base = rp.length / 3;
-      rp.push(...b.attributes.position.array); ri.push(...Array.from(b.index.array, (k) => k + base));
-    }
-    rim.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3));
-    rim.setIndex(ri);
-    const m = new THREE.Matrix4();
-    const smoke = new THREE.CylinderGeometry(3.4, 2.4, 2, 14);
-    for (const [geo, mat, drop, where = spots] of [[smoke, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.55, 0.54, 0.5) }), 1, detectors], [tray, new THREE.MeshBasicMaterial({ map, color: glow.color }), 0.5], [rim, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.62, 0.61, 0.58) }), 0.7]]) {
-      const lamps = new THREE.InstancedMesh(geo, mat, where.length);
-      where.forEach((p, i) => lamps.setMatrixAt(i, m.makeTranslation(p.x, p.y - drop, p.z)));
-      lamps.computeBoundingSphere();
-      this.group.add(lamps);
-    }
+    if (spots.length) hangLamps(this.group, spots, detectors, Math.min(8, this.maxAniso));
   }
 
   addWallLogos() {

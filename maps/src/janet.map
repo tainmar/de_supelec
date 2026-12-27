@@ -1464,71 +1464,137 @@
 {
 "classname" "light"
 "origin" "-1603 4420 372"
-"_light" "255 240 214 230"
+"_light" "255 220 168 270"
 }
 // entity 7
 {
 "classname" "light"
 "origin" "-1123 4300 372"
-"_light" "255 240 214 190"
+"_light" "255 220 168 270"
 }
 // entity 8
 {
 "classname" "light"
 "origin" "-643 4420 372"
-"_light" "255 240 214 230"
+"_light" "255 220 168 270"
 }
 // entity 9
 {
 "classname" "light"
 "origin" "-1743 4640 372"
-"_light" "255 240 214 230"
+"_light" "255 220 168 270"
 }
 // entity 10
 {
 "classname" "light"
 "origin" "-1333 4600 372"
-"_light" "255 240 214 230"
+"_light" "255 220 168 270"
 }
 // entity 11
 {
 "classname" "light"
 "origin" "-913 4600 372"
-"_light" "255 240 214 230"
+"_light" "255 220 168 270"
 }
 // entity 12
 {
 "classname" "light"
 "origin" "-503 4640 372"
-"_light" "255 240 214 230"
+"_light" "255 220 168 270"
 }
 // entity 13
 {
 "classname" "light"
 "origin" "-1523 4860 372"
-"_light" "255 240 214 230"
+"_light" "255 220 168 270"
 }
 // entity 14
 {
 "classname" "light"
 "origin" "-1123 4860 372"
-"_light" "255 240 214 230"
+"_light" "255 220 168 270"
 }
 // entity 15
 {
 "classname" "light"
 "origin" "-723 4860 372"
-"_light" "255 240 214 230"
+"_light" "255 220 168 270"
 }
 // entity 16
 {
 "classname" "light"
 "origin" "-1343 5110 372"
-"_light" "255 240 214 260"
+"_light" "255 220 168 270"
 }
 // entity 17
 {
 "classname" "light"
 "origin" "-903 5110 372"
-"_light" "255 240 214 260"
+"_light" "255 220 168 270"
+}
+// light thrown on the walls
+{
+"classname" "light"
+"origin" "-1619 4242 384"
+"_light" "255 214 150 90"
+}
+{
+"classname" "light"
+"origin" "-1859 4452 384"
+"_light" "255 214 150 90"
+}
+{
+"classname" "light"
+"origin" "-1888 4631 384"
+"_light" "255 214 150 90"
+}
+{
+"classname" "light"
+"origin" "-1718 4874 384"
+"_light" "255 214 150 90"
+}
+{
+"classname" "light"
+"origin" "-1548 5118 384"
+"_light" "255 214 150 90"
+}
+{
+"classname" "light"
+"origin" "-1370 5224 384"
+"_light" "255 214 150 90"
+}
+{
+"classname" "light"
+"origin" "-1123 5224 384"
+"_light" "255 214 150 90"
+}
+{
+"classname" "light"
+"origin" "-876 5224 384"
+"_light" "255 214 150 90"
+}
+{
+"classname" "light"
+"origin" "-698 5118 384"
+"_light" "255 214 150 90"
+}
+{
+"classname" "light"
+"origin" "-528 4874 384"
+"_light" "255 214 150 90"
+}
+{
+"classname" "light"
+"origin" "-358 4631 384"
+"_light" "255 214 150 90"
+}
+{
+"classname" "light"
+"origin" "-387 4452 384"
+"_light" "255 214 150 90"
+}
+{
+"classname" "light"
+"origin" "-627 4242 384"
+"_light" "255 214 150 90"
 }

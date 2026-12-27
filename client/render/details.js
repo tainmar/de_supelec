@@ -13,9 +13,14 @@ export const PALETTE = [
   [[120, 122, 126], 0.35, 1], // 5 wheel rims
   [[24, 24, 25], 0.9, 0], // 6 rubber
   [[176, 18, 20], 0.25, 0], // 7 extinguisher red
+  [[222, 176, 108], 0.42, 0], // 8 varnished oak
+  [[46, 72, 150], 0.75, 0], // 9 blue fabric
+  [[232, 218, 186], 0.8, 0], // 10 cream panels
+  [[74, 112, 36], 0.6, 0], // 11 leaves
+  [[112, 146, 54], 0.6, 0], // 12 lighter leaves
 ];
 const WHITE = 0, DARK = 1, CONCRETE = 2, STEEL = 3, CASING = 4, RIM = 5, RUBBER = 6, RED = 7;
-export const COLORS = { white: WHITE, steel: STEEL, black: RUBBER, red: RED };
+export const COLORS = { white: WHITE, steel: STEEL, black: RUBBER, red: RED, dark: DARK, oak: 8, blue: 9, cream: 10, leaf: 11, leaf2: 12 };
 
 // Panes of the drawn fronts (see textures.js): [left, top, width, height] in shares of the tile, colour of the
 // frame, its width and how far it stands out, and how far the sill does (all in game units).

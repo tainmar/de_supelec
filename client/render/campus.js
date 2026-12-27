@@ -1,10 +1,10 @@
 // Materials of the real campus (Gif-sur-Yvette, around 2010), redrawn procedurally from reference footage:
 // stone-strip floor, metal slat ceiling, coloured wall panels, brown wood panelling, sports floor, dark corridor floor.
-// Each one yields tileable albedo, normal and roughness maps. Nothing here is copied from a photo or a video.
+// Each one yields tileable albedo and relief maps (normal in red and green, roughness in blue). Nothing here is copied from a photo or a video.
 
-import * as THREE from '/vendor/three.module.js';
+// No dependency on three.js: campus-worker.js runs this away from the main thread.
 
-const N = 512;
+export const N = 512;
 
 function rng(seed) {
   let a = seed >>> 0;
@@ -83,14 +83,6 @@ const RECIPES = {
       return [226 * t, 186 * t, 128 * t, joint, 0.42];
     };
   },
-  // Mown grass seen from the windows.
-  grass() {
-    const patch = noise(81, 4, 4, 4), blade = noise(83, 96, 96, 2);
-    return (u, v) => {
-      const t = 0.7 + (patch(u, v) - 0.5) * 0.5 + (blade(u, v) - 0.5) * 0.7;
-      return [98 * t, 122 * t, 52 * t, blade(u, v), 0.95];
-    };
-  },
   // Dark polished floor of the teaching corridors, in large tiles with barely visible joints.
   darkFloor() {
     const n = 4, tone = Array.from({ length: n * n }, rng(61)), wear = noise(63, 3, 3, 4), speck = noise(65, 96, 96, 2);
@@ -130,35 +122,31 @@ function panel(rgb, seed, n, rough, vary) {
   };
 }
 
+// Average colour of each one, shown until it is drawn.
+export const TONES = {
+  stoneFloor: [196, 180, 151], slatCeiling: [205, 200, 188], redPanel: [176, 63, 29], olivePanel: [145, 133, 63], ochrePanel: [199, 114, 35],
+  creamPanel: [224, 216, 193], paleWood: [205, 168, 115], darkFloor: [68, 67, 64], woodPanel: [122, 75, 49], sportsFloor: [160, 97, 79],
+};
+
 export function isCampus(id) { return Object.hasOwn(RECIPES, id); }
 
-export function campusMaterial(id, maxAniso = 8) {
+// { color, relief }: RGBA pixels, N x N.
+export function drawCampus(id) {
   const f = RECIPES[id]();
-  const color = new Uint8Array(N * N * 4), normal = new Uint8Array(N * N * 4), rough = new Uint8Array(N * N * 4);
+  const color = new Uint8ClampedArray(N * N * 4), relief = new Uint8ClampedArray(N * N * 4);
   const height = new Float32Array(N * N);
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const p = f(x / N, y / N), i = y * N + x, o = i * 4;
     for (let c = 0; c < 3; c++) color[o + c] = Math.max(0, Math.min(255, p[c]));
     height[i] = p[3];
-    rough[o] = rough[o + 1] = rough[o + 2] = clamp01(p[4]) * 255;
-    color[o + 3] = rough[o + 3] = 255;
+    relief[o + 2] = clamp01(p[4]) * 255;
+    color[o + 3] = relief[o + 3] = 255;
   }
   for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) {
     const at = (a, b) => height[((b + N) % N) * N + ((a + N) % N)];
     const dx = (at(x - 1, y) - at(x + 1, y)) * 0.8, dy = (at(x, y - 1) - at(x, y + 1)) * 0.8;
     const l = Math.hypot(dx, dy, 1), o = (y * N + x) * 4;
-    normal[o] = (dx / l * 0.5 + 0.5) * 255; normal[o + 1] = (dy / l * 0.5 + 0.5) * 255; normal[o + 2] = (1 / l * 0.5 + 0.5) * 255; normal[o + 3] = 255;
+    relief[o] = (dx / l * 0.5 + 0.5) * 255; relief[o + 1] = (dy / l * 0.5 + 0.5) * 255;
   }
-  const tex = (data, srgb) => {
-    const t = new THREE.DataTexture(data, N, N, THREE.RGBAFormat, THREE.UnsignedByteType);
-    t.wrapS = t.wrapT = THREE.RepeatWrapping;
-    t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
-    t.anisotropy = maxAniso;
-    t.minFilter = THREE.LinearMipmapLinearFilter;
-    t.magFilter = THREE.LinearFilter;
-    t.generateMipmaps = true;
-    t.needsUpdate = true;
-    return t;
-  };
-  return { color: tex(color, true), normal: tex(normal, false), rough: tex(rough, false) };
+  return { color, relief };
 }

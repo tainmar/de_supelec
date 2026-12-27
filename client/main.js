@@ -26,6 +26,7 @@ import { Audio } from './audio.js';
 import { Hud, renderScoreboard, renderBuyMenu, BUY_LIST, WEAPON_LABEL } from './hud.js';
 import { TouchControls, noDefault } from './touch.js';
 import { limitTextureSize } from './render/materials.js';
+import { ContactPass } from './render/post.js';
 
 const $ = (id) => document.getElementById(id);
 const T = TEAM.T, CT = TEAM.CT, SPEC = TEAM.SPEC;
@@ -100,21 +101,25 @@ viewScene.add(viewModel.root);
 }
 
 // Post-processing: MSAA render target -> world -> view model -> bloom -> ACES tone mapping + sRGB.
-const composerTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4 });
+const composerTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType) });
 const composer = new EffectComposer(renderer, composerTarget);
 const worldPass = new RenderPass(scene, camera);
 const viewPass = new RenderPass(viewScene, viewCamera);
 viewPass.clear = false;
 viewPass.clearDepth = true;
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.22, 0.5, 0.92);
+const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.1, 0.5, 1.0);
+const contactPass = new ContactPass(camera);
 composer.addPass(worldPass);
+composer.addPass(contactPass);
 composer.addPass(viewPass);
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 let resolutionScale = 1; // lowered on phones that cannot keep up
+let worldRenderer = null; // of the current map
 function applyQuality() {
   const high = settings.quality === 'high';
-  bloomPass.enabled = high;
+  bloomPass.enabled = contactPass.enabled = high;
+  worldRenderer?.setQuality(high);
   const dpr = window.devicePixelRatio || 1;
   // phones have small, very dense screens: rendering at 1 would look blurry there
   const pr = HANDHELD ? Math.min(dpr, high ? 2 : 1.5) * resolutionScale : high ? Math.min(dpr, 1.5) : 1;
@@ -198,15 +203,16 @@ async function loadMap(id, show) {
   }
   if (!assetsAsked) loadAssets().then(() => { S.rebuildBodies = true; S.rebuildItems = true; }).catch((e) => console.warn('character/weapon models unavailable, using fallback', e));
   assetsAsked = true;
-  if (S.worldRenderer) { scene.remove(S.worldRenderer.group); S.worldRenderer.dispose(); S.worldRenderer = null; }
+  if (S.worldRenderer) { scene.remove(S.worldRenderer.group); S.worldRenderer.dispose(); S.worldRenderer = worldRenderer = null; }
   S.broken.clear();
   S.map = parseMap(buf);
   S.world = new World(S.map);
   S.glass = glassPanes(S.world);
   await new Promise((r) => setTimeout(r, 0));
-  const wr = new WorldRenderer(S.map, S.world, renderer);
+  const wr = new WorldRenderer(S.map, S.world, renderer, HANDHELD);
+  wr.setQuality(settings.quality === 'high');
   await wr.load((k) => show(`Textures… ${Math.round(k * 100)} %`));
-  S.worldRenderer = wr;
+  S.worldRenderer = worldRenderer = wr;
   scene.add(S.worldRenderer.group);
   S.mapReady = true;
   S.mapId = id;

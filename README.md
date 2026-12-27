@@ -94,8 +94,8 @@ node tools/map/compile.mjs ecole     # a single map; --fast: without indirect li
 - **de_supelec** map: CS 1.6 map from 2013, provided by the owner of this repository. The original WAD textures (including `supelec.wad`) are not available: the signs (Cafet', RU, logo…) are redrawn procedurally.
 - Campus materials (`client/render/campus.js`: stone floor, slatted ceiling, coloured panels, wood, floors) and the hall mural: redrawn procedurally, with the "Lipdub Supélec 2010" and the music video of "Computer Camp Love" by Datarock as visual references. No image from these videos is used.
 - Photo textures, **CC0 1.0**:
-  - [ambientCG](https://ambientcg.com): PaintedPlaster017, Tiles043, OfficeCeiling005, WoodFloor051, Concrete034, Metal032;
-  - [Poly Haven](https://polyhaven.com): brick_wall_001, corrugated_iron, metal_plate, plywood, dirty_carpet, and the sky `kloofendal_48d_partly_cloudy_puresky`.
+  - [ambientCG](https://ambientcg.com): Tiles043, WoodFloor051, Concrete034, Metal032, Grass004 (`lawn`), LeafSet019 and LeafSet024 (`leaves`);
+  - [Poly Haven](https://polyhaven.com): corrugated_iron, metal_plate, painted_plaster_wall (`plaster`), asphalt_02 (`asphalt`), gravel_floor (`gravel`), bark_brown_02 (`bark`), forrest_ground_01 (`undergrowth`), and the HDR sky `kloofendal_48d_partly_cloudy_puresky`.
 - Character: "Animated Base Character" by [Quaternius](https://quaternius.com), via [poly.pizza](https://poly.pizza/m/cwYvO5UauX), **CC-BY 3.0** (attribution: Quaternius). It is recoloured for each team and wears an added vest and helmet.
 - Weapons: models by [Quaternius](https://quaternius.com) via poly.pizza, **CC0 1.0** (assault rifles, sniper rifle, submachine gun, pistols, knife).
 - Sounds, **CC0 1.0**, all from [OpenGameArt](https://opengameart.org): gunshots from "The Free Firearm Sound Library" (bart), reloads (SpringySpringo, zer0_sol, BMacZero), footsteps (qubodup, "Fantozzi's Footsteps"), glass (TinyWorlds), explosion (TinyWorlds), knife (remaxim). The other sounds are synthesized.

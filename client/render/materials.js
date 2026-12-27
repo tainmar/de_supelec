@@ -4,39 +4,38 @@
 // so tiling is right whatever the original texture's declared size and aspect.
 
 import * as THREE from '/vendor/three.module.js';
-import { isCampus, campusMaterial } from './campus.js';
+import { isCampus, drawCampus, TONES, N as DRAWN } from './campus.js';
 
 const PLINTH = { band: [-2, 4], bandColor: [0.2, 0.19, 0.17] }; // grey skirting board of the panelled walls
 
 export const PHOTO = {
-  fifties_wall03: { id: 'PaintedPlaster017', size: 128, tint: [0.98, 0.92, 0.82], normal: 0.2, spec: 0.1 },
-  generic99: { id: 'PaintedPlaster017', size: 128, tint: [0.95, 0.93, 0.88], normal: 0.2, spec: 0.1 },
-  murblanc: { id: 'PaintedPlaster017', size: 128, tint: [1, 0.97, 0.9], normal: 0.2, spec: 0.1 },
-  murrouge: { id: 'redPanel', size: 96, tint: [1, 1, 1], normal: 1, spec: 0.5, ...PLINTH },
-  murorange: { id: 'ochrePanel', size: 96, tint: [1, 1, 1], normal: 1, spec: 0.5, ...PLINTH },
-  murvert: { id: 'olivePanel', size: 96, tint: [1, 1, 1], normal: 1, spec: 0.5, ...PLINTH },
-  tnnl_crt1b: { id: 'stoneFloor', size: 128, tint: [1, 1, 1], normal: 0.5, spec: 0.8 },
-  c1a1_flr2c: { id: 'stoneFloor', size: 128, tint: [1, 1, 1], normal: 0.5, spec: 0.8 },
-  ikgrndte: { id: 'Tiles043', size: 128, tint: [0.9, 0.62, 0.45], normal: 1, spec: 0.25 },
-  core_urban_027: { id: 'slatCeiling', size: 80, tint: [1, 1, 1], normal: 0.8, spec: 0.25 },
-  tk_fabricblu: { id: 'darkFloor', size: 192, tint: [1, 1, 1], normal: 0.4, spec: 1.7 },
-  cstrike_fj2dock: { id: 'WoodFloor051', size: 85, tint: [0.9, 0.85, 0.8], normal: 1, spec: 0.3 },
-  c1a4_silo2b: { id: 'Concrete034', size: 128, tint: [0.9, 0.9, 0.88], normal: 1 },
-  cstrike_ca2st: { id: 'Concrete034', size: 128, tint: [0.95, 0.92, 0.86], normal: 1 },
-  generic102b: { id: 'Concrete034', size: 128, tint: [0.78, 0.78, 0.76], normal: 1 },
-  c1a0_labglu: { id: 'Concrete034', size: 128, tint: [0.88, 0.88, 0.86], normal: 1 },
-  c3a2a_tnk1b: { id: 'PaintedPlaster017', size: 128, tint: [0.2, 0.22, 0.42], normal: 0.25, spec: 0.25 },
-  generic015m: { id: 'Metal032', size: 64, tint: [0.8, 0.8, 0.8], normal: 1, spec: 0.6 },
-  tnnl_flr1: { id: 'Concrete034', size: 128, tint: [1.25, 1.0, 0.72], normal: 1 }, // faceted block next to the stands
-  metal_bord01: { id: 'metal_plate', size: 60, tint: [0.85, 0.85, 0.85], normal: 1, spec: 0.6 },
-  // Poly Haven (CC0)
-  core_urban_090: { id: 'woodPanel', size: 96, tint: [1, 1, 1], normal: 0.7, spec: 0.35 },
-  c1a3_dr1: { id: 'corrugated_iron', size: 80, tint: [0.85, 0.87, 0.88], normal: 1, spec: 0.5 },
-  c1a3_dr1a: { id: 'corrugated_iron', size: 80, tint: [0.85, 0.87, 0.88], normal: 1, spec: 0.5 },
-  lab1_door01: { id: 'metal_plate', size: 60, tint: [0.75, 0.8, 0.85], normal: 1, spec: 0.5 },
-  c1a3firedr01: { id: 'woodPanel', size: 96, tint: [1.15, 1.1, 1.05], normal: 0.7, spec: 0.35 },
-  c1a1_dr1b: { id: 'woodPanel', size: 96, tint: [1, 1, 1], normal: 0.7, spec: 0.35 },
-  tk_fabric: { id: 'Concrete034', size: 128, tint: [1.0, 0.86, 0.68], normal: 1 },
+  fifties_wall03: { id: 'plaster', size: 128, tint: [0.951, 0.92, 0.779], normal: 0.2 },
+  generic99: { id: 'plaster', size: 128, tint: [0.921, 0.93, 0.836], normal: 0.2 },
+  murblanc: { id: 'plaster', size: 128, tint: [0.97, 0.97, 0.855], normal: 0.2 },
+  murrouge: { id: 'redPanel', size: 96, tint: [1, 1, 1], normal: 1, wear: 0.1, gloss: 1.1, ...PLINTH },
+  murorange: { id: 'ochrePanel', size: 96, tint: [1, 1, 1], normal: 1, wear: 0.1, gloss: 1.1, ...PLINTH },
+  murvert: { id: 'olivePanel', size: 96, tint: [1, 1, 1], normal: 1, wear: 0.1, gloss: 1.1, ...PLINTH },
+  tnnl_crt1b: { id: 'stoneFloor', size: 128, tint: [1, 1, 1], normal: 0.5, wear: 0.1, gloss: 1.17, f0: 0.1 },
+  c1a1_flr2c: { id: 'stoneFloor', size: 128, tint: [1, 1, 1], normal: 0.5, wear: 0.1, gloss: 1.17, f0: 0.1 },
+  ikgrndte: { id: 'Tiles043', size: 128, tint: [0.9, 0.62, 0.45], normal: 1 },
+  core_urban_027: { id: 'slatCeiling', size: 80, tint: [1, 1, 1], normal: 0.8, wear: 0.08 },
+  tk_fabricblu: { id: 'darkFloor', size: 192, tint: [1, 1, 1], normal: 0.4, wear: 0.2, f0: 0.07 },
+  cstrike_fj2dock: { id: 'WoodFloor051', size: 85, tint: [0.9, 0.85, 0.8], normal: 1 },
+  c1a4_silo2b: { id: 'Concrete034', size: 128, tint: [0.882, 0.927, 0.836], normal: 1 },
+  cstrike_ca2st: { id: 'Concrete034', size: 128, tint: [0.931, 0.948, 0.817], normal: 1 },
+  generic102b: { id: 'Concrete034', size: 128, tint: [0.764, 0.803, 0.722], normal: 1 },
+  c1a0_labglu: { id: 'Concrete034', size: 128, tint: [0.862, 0.906, 0.817], normal: 1 },
+  c3a2a_tnk1b: { id: 'plaster', size: 128, tint: [0.194, 0.22, 0.399], normal: 0.25 },
+  generic015m: { id: 'Metal032', size: 64, tint: [0.8, 0.8, 0.8], normal: 1, metal: 0.9 },
+  tnnl_flr1: { id: 'Concrete034', size: 128, tint: [1.23, 1.03, 0.684], normal: 1 }, // faceted block next to the stands
+  metal_bord01: { id: 'metal_plate', size: 60, tint: [0.85, 0.85, 0.85], normal: 1, metal: 0.8 },
+  core_urban_090: { id: 'woodPanel', size: 96, tint: [1, 1, 1], normal: 0.7, wear: 0.12 },
+  c1a3_dr1: { id: 'corrugated_iron', size: 80, tint: [0.85, 0.87, 0.88], normal: 1 },
+  c1a3_dr1a: { id: 'corrugated_iron', size: 80, tint: [0.85, 0.87, 0.88], normal: 1 },
+  lab1_door01: { id: 'metal_plate', size: 60, tint: [0.75, 0.8, 0.85], normal: 1, metal: 0.6 },
+  c1a3firedr01: { id: 'woodPanel', size: 96, tint: [1.15, 1.1, 1.05], normal: 0.7, wear: 0.12 },
+  c1a1_dr1b: { id: 'woodPanel', size: 96, tint: [1, 1, 1], normal: 0.7, wear: 0.12 },
+  tk_fabric: { id: 'Concrete034', size: 128, tint: [0.98, 0.886, 0.646], normal: 1 },
 };
 
 // Storeys of the building: floors at 17 and 237. "band" repaints a strip of wall, in units above the floor.
@@ -46,66 +45,132 @@ Object.assign(PHOTO.c3a2a_tnk1b, { band: [35, 42], bandColor: [0.5, 0.47, 0.38] 
 // Colours of the real gym: brick-red floor, pale walls, ochre goal panels and gallery fronts.
 const gallery = { band: [140, STOREY], bandColor: [0.6, 0.33, 0.035] };
 Object.assign(PHOTO, {
-  gym_side: { id: 'PaintedPlaster017', size: 128, tint: [0.98, 0.86, 0.74], normal: 0.2, spec: 0.1, ...gallery },
-  gym_end: { id: 'woodPanel', size: 96, tint: [1.05, 1, 1], normal: 0.7, spec: 0.25, ...gallery },
-  gym_ochre: { id: 'PaintedPlaster017', size: 128, tint: [0.95, 0.52, 0.055], normal: 0.2, spec: 0.15 },
-  gym_floor: { id: 'sportsFloor', size: 160, tint: [1, 1, 1], normal: 0.5, spec: 0.6 },
+  gym_side: { id: 'plaster', size: 128, tint: [0.951, 0.86, 0.703], normal: 0.2, ...gallery },
+  gym_end: { id: 'woodPanel', size: 96, tint: [1.05, 1, 1], normal: 0.7, ...gallery },
+  gym_ochre: { id: 'plaster', size: 128, tint: [0.921, 0.52, 0.0522], normal: 0.2 },
+  gym_floor: { id: 'sportsFloor', size: 160, tint: [1, 1, 1], normal: 0.5, wear: 0.15, gloss: 1.08, f0: 0.06 },
 });
 
 // Library, the hall before it and the Janet lecture theatre.
 Object.assign(PHOTO, {
-  inox: { id: 'Metal032', size: 64, tint: [1, 1, 1], normal: 0.4, spec: 1 },
-  bib_panel: { id: 'creamPanel', size: 96, tint: [1, 1, 1], normal: 1, spec: 0.3, ...PLINTH },
-  bib_yellow: { id: 'PaintedPlaster017', size: 128, tint: [0.98, 0.72, 0.16], normal: 0.2, spec: 0.15 },
-  bib_table: { id: 'PaintedPlaster017', size: 128, tint: [0.98, 0.9, 0.74], normal: 0.05, spec: 0.5 },
-  bib_wood: { id: 'paleWood', size: 64, tint: [1.0, 0.86, 0.68], normal: 0.4, spec: 0.35 },
-  bib_frame: { id: 'woodPanel', size: 96, tint: [0.72, 0.62, 0.55], normal: 0.3, spec: 0.4 },
-  janet_wood: { id: 'paleWood', size: 128, tint: [1, 1, 1], normal: 0.7, spec: 0.3 },
-  janet_stage: { id: 'WoodFloor051', size: 85, tint: [1.35, 1.2, 0.95], normal: 0.6, spec: 0.5 },
-  janet_beam: { id: 'WoodFloor051', size: 85, tint: [0.42, 0.3, 0.22], normal: 1, spec: 0.2 },
-  grass: { id: 'grass', size: 256, tint: [1.45, 1.3, 1.3], normal: 0.6, spec: 0.02 },
+  inox: { id: 'Metal032', size: 64, tint: [1, 1, 1], normal: 0.4, metal: 0.65, gloss: 0.95, wear: 0.12 },
+  bib_panel: { id: 'creamPanel', size: 96, tint: [1, 1, 1], normal: 1, ...PLINTH },
+  bib_yellow: { id: 'plaster', size: 128, tint: [0.951, 0.72, 0.152], normal: 0.2 },
+  bib_table: { id: 'plaster', size: 128, tint: [0.951, 0.9, 0.703], normal: 0.05, wear: 0.12 },
+  bib_wood: { id: 'paleWood', size: 64, tint: [1.0, 0.86, 0.68], normal: 0.4, wear: 0.12 },
+  bib_frame: { id: 'woodPanel', size: 96, tint: [0.72, 0.62, 0.55], normal: 0.3 },
+  janet_wood: { id: 'paleWood', size: 128, tint: [1, 1, 1], normal: 0.7 },
+  janet_stage: { id: 'WoodFloor051', size: 85, tint: [1.35, 1.2, 0.95], normal: 0.6, wear: 0.12 },
+  janet_beam: { id: 'WoodFloor051', size: 85, tint: [0.42, 0.3, 0.22], normal: 1 },
+  grass: { id: 'lawn', size: 110, tint: [1.12, 1.12, 1.05], normal: 0.9, gloss: 0.15, soil: 'undergrowth' },
 });
 
-const loader = new THREE.TextureLoader();
+// Outdoors.
+Object.assign(PHOTO, {
+  asphalt: { id: 'asphalt', size: 210, tint: [1.0, 1.0, 1.02], normal: 1, gloss: 0.7, wear: 0.3 },
+  path_dirt: { id: 'gravel', size: 110, tint: [0.95, 0.98, 1], normal: 1, gloss: 0.4, wear: 0.3 },
+  roof_gravel: { id: 'gravel', size: 90, tint: [0.95, 1.05, 1.2], normal: 1 },
+  bark: { id: 'bark', size: 60, tint: [1, 1, 1], normal: 1.2 },
+});
+
+// Drawn textures that borrow the grain of a photo: its relief, and its light and dark.
+const plastered = { id: 'plaster', size: 110, amount: 0.7 }, concrete = { id: 'Concrete034', size: 120, amount: 1 }, tarmac = { id: 'asphalt', size: 90, amount: 0.8 };
+export const GRAIN = {
+  track_red: tarmac, court_green: tarmac, court_tennis: tarmac, court_basket: tarmac, white_line: tarmac,
+  kerb: concrete, facade: concrete, rez1_facade: concrete, rez1_end: concrete, pave_rose: { ...concrete, size: 90 },
+  rez_white: plastered, rez2_win: plastered, rez2_bay: plastered, rez2_side: plastered,
+  sand: { id: 'gravel', size: 60, amount: 0.35 }, tk_fabric: concrete, carrelage: { ...concrete, amount: 0.4 },
+};
+
 const cache = new Map();
 let maxSize = Infinity;
 
 // Photos wider than this are scaled down before they reach the GPU. Call before the first photoMaterial().
 export function limitTextureSize(px) { maxSize = px; }
 
-function shrink(t) {
-  const { width: w, height: h } = t.image;
-  const k = maxSize / Math.max(w, h);
-  if (k >= 1) return;
-  const c = document.createElement('canvas');
-  c.width = Math.round(w * k); c.height = Math.round(h * k);
-  c.getContext('2d').drawImage(t.image, 0, 0, c.width, c.height);
-  t.image = c;
+// Photos are decoded away from the main thread, then handed to the GPU one per frame: nothing waits for them.
+// Until then a plain colour stands in.
+let pending = 0;
+const ready = [];
+export function photosLoaded() { return pending === 0; }
+export function showNextPhoto() {
+  const next = ready.shift();
+  if (!next) return;
+  const [t, image] = next;
+  t.dispose(); // the stand-in has another size
+  t.image = image;
+  t.needsUpdate = true;
+  pending--;
 }
 
-function load(url, srgb, maxAniso) {
-  const t = loader.load(url, shrink);
+async function fetchPhoto(t, url) {
+  try {
+    const res = await fetch(url);
+    if (!res.ok) throw new Error(`${res.status} ${url}`);
+    const blob = await res.blob(), how = { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
+    let image = await createImageBitmap(blob, how);
+    const k = maxSize / Math.max(image.width, image.height);
+    if (k < 1) image = await createImageBitmap(blob, { ...how, resizeWidth: Math.round(image.width * k), resizeHeight: Math.round(image.height * k), resizeQuality: 'high' });
+    ready.push([t, image]);
+  } catch (e) {
+    pending--;
+    console.warn('photo unavailable', e);
+  }
+}
+
+function blank(standIn, srgb, maxAniso) {
+  pending++;
+  const t = new THREE.Texture(new ImageData(Uint8ClampedArray.from(standIn), 1, 1));
+  t.flipY = false; // already done while decoding
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   t.colorSpace = srgb ? THREE.SRGBColorSpace : THREE.NoColorSpace;
   t.anisotropy = maxAniso;
   t.minFilter = THREE.LinearMipmapLinearFilter;
   t.magFilter = THREE.LinearFilter;
+  t.needsUpdate = true;
   return t;
 }
 
+const GREY = [120, 118, 112, 255], FLAT = [128, 128, 190, 255];
+export function loadPhoto(url, srgb, maxAniso, standIn = srgb ? GREY : FLAT) {
+  const t = blank(standIn, srgb, maxAniso);
+  fetchPhoto(t, url);
+  return t;
+}
+
+// Drawn by a worker, or here when the browser has none for modules.
+const drawing = new Map(); // id -> its two textures
+let worker = null;
+function drawn({ id, color, relief }) {
+  const m = drawing.get(id);
+  if (!m) return;
+  drawing.delete(id);
+  ready.push([m.color, new ImageData(color, DRAWN, DRAWN)], [m.relief, new ImageData(relief, DRAWN, DRAWN)]);
+}
+function drawHere() {
+  worker = false;
+  for (const id of [...drawing.keys()]) drawn({ id, ...drawCampus(id) });
+}
+function loadDrawn(id, maxAniso) {
+  const m = { color: blank([...TONES[id], 255], true, maxAniso), relief: blank(FLAT, false, maxAniso) };
+  drawing.set(id, m);
+  if (worker === null) {
+    try {
+      worker = new Worker(new URL('./campus-worker.js', import.meta.url), { type: 'module' });
+      worker.onmessage = ({ data }) => drawn(data);
+      worker.onerror = drawHere;
+    } catch { worker = false; }
+  }
+  if (worker) worker.postMessage(id); else drawHere();
+  return m;
+}
+
+// color, and relief: normal map in red and green, roughness in blue.
 export function photoMaterial(id, maxAniso = 8) {
   let m = cache.get(id);
-  if (!m && isCampus(id)) {
-    m = campusMaterial(id, maxAniso);
-    cache.set(id, m);
-  }
   if (!m) {
     const base = `/client/assets/tex/${id}`;
-    m = {
-      color: load(`${base}_color.jpg`, true, maxAniso),
-      normal: load(`${base}_normal.jpg`, false, maxAniso),
-      rough: load(`${base}_roughness.jpg`, false, maxAniso),
-    };
+    m = isCampus(id) ? loadDrawn(id, maxAniso) : { color: loadPhoto(`${base}_color.webp`, true, maxAniso), relief: loadPhoto(`${base}_relief.webp`, false, maxAniso) };
     cache.set(id, m);
   }
   return m;

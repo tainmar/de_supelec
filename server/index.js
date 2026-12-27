@@ -33,10 +33,10 @@ const ALLOWED_DIRS = ['client', 'shared'];
 const TYPES = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.dsm': 'application/octet-stream', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon',
-  '.jpg': 'image/jpeg', '.glb': 'model/gltf-binary', '.wav': 'audio/wav',
+  '.jpg': 'image/jpeg', '.webp': 'image/webp', '.glb': 'model/gltf-binary', '.wav': 'audio/wav',
   '.webmanifest': 'application/manifest+json',
 };
-const NO_GZIP = new Set(['.jpg', '.png']);
+const NO_GZIP = new Set(['.jpg', '.png', '.webp']);
 const JSM_ROOT = path.join(ROOT, 'node_modules', 'three', 'examples', 'jsm');
 const cache = new Map();
 
@@ -109,7 +109,7 @@ const server = http.createServer((req, res) => {
     'content-type': f.type,
     etag: f.etag,
     // code always revalidates (ETag -> 304); heavy immutable-ish assets may be cached for an hour
-    'cache-control': /\.(jpg|png|glb|wav)$/.test(url.pathname) ? 'public, max-age=3600' : 'no-cache',
+    'cache-control': /\.(jpg|png|webp|glb|wav)$/.test(url.pathname) ? 'public, max-age=3600' : 'no-cache',
     'x-content-type-options': 'nosniff',
   };
   if (url.pathname === '/') {

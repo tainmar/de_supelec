@@ -5,7 +5,15 @@ import * as THREE from '/vendor/three.module.js';
 import { FACE_INTS, FACE_FLOATS } from '/shared/mapdata.js';
 import { generateTexture, isTransparentName, isLightName, isSky, baseTextureName, drawSupelecLogo, drawMural, drawPizza, LOGO_ASPECT } from './textures.js';
 import { buildTrees } from './trees.js';
-import { PHOTO, photoMaterial, FLOOR_Z, STOREY } from './materials.js';
+import { bevels } from './bevel.js';
+import { addDetails, PALETTE, COLORS } from './details.js';
+import { hangProps, propsSheet } from './props.js';
+import { Grass } from './grass.js';
+import { crown } from '/shared/trees.js';
+import { PHOTO, GRAIN, photoMaterial, photosLoaded, showNextPhoto, loadPhoto } from './materials.js';
+import { VERT, FRAG, SKY_VERT, SKY_FRAG, grainTexture } from './surface.js';
+import { ProbeField } from './probes.js';
+import { lastFrame } from './post.js';
 
 // Quake (x fwd, y left, z up) -> three (x, y up, z = -y)
 export function q2t(v, out = new THREE.Vector3()) { return out.set(v[0], v[2], -v[1]); }
@@ -29,114 +37,6 @@ const MURAL = { x: [64, 439], y: -1098, z: [237, 378] };
 const GYM = { courtY0: 1148, courtY1: 3200, floor: 16 };
 // Room with the blue walls: one continuous neon frame hangs over it. x0, y0, x1, y1, height.
 const NEON_FRAME = [-1331, 634, -875, 1148, 386];
-
-const VERT = /* glsl */`
-attribute vec2 lmuv;
-attribute vec3 tangentS;
-attribute vec3 tangentT;
-varying vec2 vUv;
-varying vec2 vLm;
-varying vec3 vN;
-varying vec3 vT;
-varying vec3 vB;
-varying vec3 vWorld;
-void main() {
-  vUv = uv;
-  vLm = lmuv;
-  vN = normal;
-  vT = tangentS;
-  vB = tangentT;
-  vec4 w = modelMatrix * vec4(position, 1.0);
-  vWorld = w.xyz;
-  gl_Position = projectionMatrix * viewMatrix * w;
-}`;
-
-// Linear workflow: albedo (sRGB texture, linearised on fetch) x baked GoldSrc lightmap (linearised),
-// plus normal-map relief and a little roughness-driven specular so photo materials read as real surfaces.
-const FRAG = /* glsl */`
-#define FLOOR_Z ${FLOOR_Z.toFixed(1)}
-#define STOREY ${STOREY.toFixed(1)}
-uniform sampler2D map;
-uniform sampler2D lightmap;
-uniform sampler2D normalMap;
-uniform sampler2D roughMap;
-uniform float hasNormal;
-uniform float normalStrength;
-uniform float specular;
-uniform vec3 tint;
-uniform vec2 uvScale;
-uniform float opacity;
-uniform float alphaTest;
-uniform float minLight;
-uniform float exposure;
-uniform vec2 band;
-uniform vec3 bandColor;
-varying vec2 vUv;
-varying vec2 vLm;
-varying vec3 vN;
-varying vec3 vT;
-varying vec3 vB;
-varying vec3 vWorld;
-void main() {
-  vec2 uv = vUv * uvScale;
-  vec4 t = texture2D(map, uv);
-  if (t.a < alphaTest) discard;
-  vec3 albedo = t.rgb * tint;
-  float relief = 1.0;
-  if (band.y > band.x) { // painted strip at a given height of each storey
-    float h = mod(vWorld.y - FLOOR_Z + 2.0, STOREY) - 2.0; // some floors are a unit lower
-    if (h > band.x && h < band.y) { albedo = bandColor; relief = 0.0; }
-  }
-  // Lift the shadows (these lightmaps were baked for a brighter, gamma-space renderer) and warm the light a little.
-  vec3 lm = (pow(texture2D(lightmap, vLm).rgb, vec3(0.62)) + 0.03) * vec3(1.04, 1.0, 0.92) * exposure;
-  lm = max(lm, vec3(minLight));
-  vec3 Nf = normalize(vN);
-  vec3 N = Nf;
-  float rough = 0.85;
-  if (hasNormal > 0.5) {
-    vec3 nm = texture2D(normalMap, uv).xyz * 2.0 - 1.0;
-    nm.xy *= normalStrength * relief;
-    N = normalize(normalize(vT) * nm.x + normalize(vB) * nm.y + Nf * nm.z);
-    rough = texture2D(roughMap, uv).r;
-  }
-  // relief relative to the flat face, lit from above like most of the map's ceiling lights
-  vec3 L = normalize(vec3(0.3, 1.0, 0.2));
-  float flat_ = dot(Nf, L) * 0.5 + 0.5;
-  float bump = dot(N, L) * 0.5 + 0.5;
-  float detail = clamp(bump / max(flat_, 0.15), 0.55, 1.6);
-  vec3 V = normalize(cameraPosition - vWorld);
-  vec3 H = normalize(V + vec3(0.0, 1.0, 0.0));
-  float gloss = 1.0 - rough;
-  float spec = pow(max(dot(N, H), 0.0), mix(6.0, 90.0, gloss)) * gloss * gloss * specular;
-  float lum = dot(lm, vec3(0.299, 0.587, 0.114));
-  // polished surfaces catch the room's light at grazing angles
-  float graze = pow(1.0 - max(dot(N, V), 0.0), 4.0) * gloss * specular * 0.5;
-  vec3 col = albedo * lm * detail + vec3(spec) * lum + lm * graze;
-  gl_FragColor = vec4(col, t.a * opacity);
-}`;
-
-const SKY_VERT = /* glsl */`
-varying vec3 vWorld;
-void main() {
-  vec4 w = modelMatrix * vec4(position, 1.0);
-  vWorld = w.xyz;
-  gl_Position = projectionMatrix * viewMatrix * w;
-}`;
-
-// Real sky: equirectangular photo of a partly cloudy sky (Poly Haven, CC0), sampled by view direction.
-const SKY_FRAG = /* glsl */`
-uniform vec3 camPos;
-uniform sampler2D skyMap;
-uniform float skyRotate;
-uniform float skyIntensity;
-varying vec3 vWorld;
-void main() {
-  vec3 d = normalize(vWorld - camPos);
-  float u = fract(atan(d.z, d.x) / 6.2831853 + 0.5 + skyRotate);
-  float v = asin(clamp(d.y, -1.0, 1.0)) / 3.14159265 + 0.5;
-  vec3 c = texture2D(skyMap, vec2(u, max(v, 0.505))).rgb;
-  gl_FragColor = vec4(c * skyIntensity, 1.0);
-}`;
 
 function buildLightmapAtlas(map) {
   // Shelf packing with a 1-luxel border around each block (edge replicated) to avoid bleeding.
@@ -183,19 +83,46 @@ function buildLightmapAtlas(map) {
   return { tex, pos, H };
 }
 
+// Where the ground is dead leaves rather than lawn: under the trees. One texel per 100 units.
+function soilMap(map) {
+  const lo = map.models[0].mins, hi = map.models[0].maxs, W = Math.max(1, Math.ceil((hi[0] - lo[0]) / 100)), H = Math.max(1, Math.ceil((hi[1] - lo[1]) / 100));
+  const sum = new Float32Array(W * H);
+  for (const e of map.entities) {
+    if (e.classname !== 'env_tree') continue;
+    const [x, y] = e.origin.split(/\s+/).map(Number), r = crown(e.kind, Number(e.height)).r * 1.15 / 100, cx = (x - lo[0]) / 100 - 0.5, cy = (y - lo[1]) / 100 - 0.5;
+    for (let j = Math.max(0, Math.floor(cy - r)); j <= Math.min(H - 1, cy + r); j++) for (let i = Math.max(0, Math.floor(cx - r)); i <= Math.min(W - 1, cx + r); i++) sum[j * W + i] += Math.max(0, 1 - Math.hypot(i - cx, j - cy) / r) * 0.8;
+  }
+  const tex = new THREE.DataTexture(Uint8Array.from(sum, (v) => Math.min(1, v) * 255), W, H, THREE.RedFormat);
+  tex.minFilter = tex.magFilter = THREE.LinearFilter;
+  tex.unpackAlignment = 1;
+  tex.needsUpdate = true;
+  return { tex, w: W, data: tex.image.data, area: new THREE.Vector4(lo[0], lo[1], W * 100, H * 100) };
+}
+
+// Procedural textures with painted windows: their dark parts reflect like glass.
+const GLOSSY_DARK = new Set(['facade', 'rez2_win', 'rez2_bay', 'rez1_facade', 'car_glass']);
+
 export class WorldRenderer {
-  constructor(map, world, renderer) {
+  // light: small screens and slow machines, with smaller reflections
+  constructor(map, world, renderer, light = false) {
+    this.renderer = renderer;
     this.map = map;
     this.world = world;
     this.group = new THREE.Group();
     this.breakableMeshes = new Map(); // brushEnt index -> Object3D
-    this.lightUniforms = { exposure: { value: 1.05 } };
-    const skyTex = new THREE.TextureLoader().load('/client/assets/env/sky_2k.jpg');
-    skyTex.colorSpace = THREE.SRGBColorSpace;
+    this.exposure = { value: 1.05 };
+    this.light = light;
+    this.time = { value: 0 }; // seconds, for the wind
+    this.surfaces = []; // materials whose detail follows the quality setting
+    this.probes = new ProbeField(map, world.sets[0], light ? 64 : 128);
+    const env = map.entities.find((e) => e.classname === 'light_environment');
+    const [pitch, yaw] = (env?.angles || '-45 45 0').split(/\s+/).map((x) => (Number(x) * Math.PI) / 180);
+    this.sunDir = new THREE.Vector3(-Math.cos(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.sin(yaw) * Math.cos(pitch));
+    const skyTex = loadPhoto('/client/assets/env/sky.webp', false, 1);
     skyTex.minFilter = THREE.LinearFilter; // no mipmaps: avoids a seam where the longitude wraps
     skyTex.generateMipmaps = false;
-    skyTex.wrapS = THREE.RepeatWrapping;
-    this.skyUniforms = { camPos: { value: new THREE.Vector3() }, skyMap: { value: skyTex }, skyRotate: { value: 0.18 }, skyIntensity: { value: 1.15 } };
+    this.skyUniforms = { skyMap: { value: skyTex }, sunDir: { value: this.sunDir }, sunOn: this.probes.uniforms.probesOn };
+    this.soil = soilMap(map);
     this.textures = new Map();
     this.maxAniso = renderer.capabilities.getMaxAnisotropy();
     this.atlas = buildLightmapAtlas(map);
@@ -227,7 +154,7 @@ export class WorldRenderer {
     t = { transparent: isTransparentName(mt.name), light: isLightName(mt.name), name: mt.name, width: mt.width, height: mt.height, photo };
     if (photo) {
       const pm = photoMaterial(photo.id, Math.min(8, this.maxAniso));
-      t.tex = pm.color; t.normal = pm.normal; t.rough = pm.rough;
+      t.tex = pm.color; t.relief = pm.relief;
     } else {
       const tex = t.tex = new THREE.CanvasTexture(generateTexture(mt.name, mt.width, mt.height));
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
@@ -236,6 +163,8 @@ export class WorldRenderer {
       tex.magFilter = THREE.LinearFilter;
       tex.minFilter = THREE.LinearMipmapLinearFilter;
       tex.generateMipmaps = true;
+      t.grain = GRAIN[baseTextureName(mt.name)];
+      if (t.grain) { const pm = photoMaterial(t.grain.id, Math.min(8, this.maxAniso)); t.grainTex = pm.color; t.relief = pm.relief; }
     }
     this.textures.set(mi, t);
     return t;
@@ -245,35 +174,64 @@ export class WorldRenderer {
     // mode: 'opaque' | 'alphatest' | {blend: opacity}
     const ph = texInfo.photo;
     const uniforms = {
+      ...this.probes.uniforms,
       map: { value: texInfo.tex },
       lightmap: { value: this.atlas.tex },
-      normalMap: { value: texInfo.normal || this.atlas.tex },
-      roughMap: { value: texInfo.rough || this.atlas.tex },
-      hasNormal: { value: texInfo.normal ? 1 : 0 },
-      normalStrength: { value: ph ? ph.normal ?? 1 : 1 },
-      specular: { value: ph ? ph.spec ?? 0.15 : 0.1 },
+      grain: { value: grainTexture() },
+      relief: { value: texInfo.relief || null },
+      normalStrength: { value: ph?.normal ?? 1 },
+      gloss: { value: ph?.gloss ?? 1 },
+      metal: { value: ph?.metal ?? 0 },
+      f0: { value: ph?.f0 ?? 0.04 },
+      wear: { value: texInfo.light ? 0 : ph?.wear ?? 0.25 },
       tint: { value: new THREE.Vector3(...(ph ? ph.tint : [1, 1, 1])) },
       uvScale: { value: ph ? new THREE.Vector2(texInfo.width / ph.size, texInfo.height / ph.size) : new THREE.Vector2(1, 1) },
       opacity: { value: 1 },
       alphaTest: { value: 0 },
       minLight: { value: texInfo.light ? 1.4 : 0.0 },
-      exposure: this.lightUniforms.exposure,
+      exposure: this.exposure,
       band: { value: new THREE.Vector2(...(ph?.band ?? [0, 0])) },
       bandColor: { value: new THREE.Vector3(...(ph?.bandColor ?? [0, 0, 0])) },
+      sunDir: { value: this.sunDir },
+      ...lastFrame,
     };
-    const mat = new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: FRAG });
+    const defines = {};
+    if (texInfo.grain) {
+      defines.GRAIN = 1;
+      Object.assign(uniforms, { grainMap: { value: texInfo.grainTex }, grainSize: { value: texInfo.grain.size }, grainAmount: { value: texInfo.grain.amount } });
+    } else if (texInfo.relief) defines.RELIEF = 1;
+    if (ph?.soil) {
+      const soil = photoMaterial(ph.soil, Math.min(8, this.maxAniso));
+      defines.SOIL = 1;
+      Object.assign(uniforms, { soilMap: { value: soil.color }, soilRelief: { value: soil.relief }, soilWhere: { value: this.soil.tex }, soilArea: { value: this.soil.area } });
+    }
+    if (GLOSSY_DARK.has(baseTextureName(texInfo.name))) defines.GLOSSY_DARK = 1;
+    if (this.high) defines.HIGH = 1;
+    const mat = new THREE.ShaderMaterial({ uniforms, defines, vertexShader: VERT, fragmentShader: FRAG });
+    this.surfaces.push(mat);
     if (mode === 'alphatest' || texInfo.transparent) {
       uniforms.alphaTest.value = 0.5;
       mat.side = THREE.DoubleSide;
     }
     if (typeof mode === 'object') {
       uniforms.opacity.value = mode.blend;
-      uniforms.specular.value = 0.9;
+      defines.GLASS = 1;
       mat.transparent = true;
+      mat.premultipliedAlpha = true; // reflections add up even where the pane lets everything through
       mat.depthWrite = false;
       mat.side = THREE.DoubleSide;
     }
     return mat;
+  }
+
+  // More detail in the shaders on machines that can afford it.
+  setQuality(high) {
+    if (this.high === high) return;
+    this.high = high;
+    for (const m of this.surfaces) {
+      if (high) m.defines.HIGH = 1; else delete m.defines.HIGH;
+      m.needsUpdate = true;
+    }
   }
 
   // Collect faces for one model into geometry batches keyed by texture.
@@ -281,6 +239,7 @@ export class WorldRenderer {
     const { faceInts: I, faceFloats: F, verts, textures, models } = this.map;
     const m = models[modelIndex];
     const batches = new Map();
+    const round = this.light || typeof mode === 'object' ? new Map() : bevels(this.map, modelIndex);
     const skyBatch = { pos: [], idx: [] };
     for (let fi = m.firstface; fi < m.firstface + m.numfaces; fi++) {
       const io = fi * FACE_INTS, fo = fi * FACE_FLOATS;
@@ -308,16 +267,25 @@ export class WorldRenderer {
       const sl = Math.hypot(s[0], s[1], s[2]) || 1, tl = Math.hypot(t[0], t[1], t[2]) || 1;
       // Photo materials tile by real-world size, so undo the mapper's per-face texture scale for them.
       const su = photo ? 1 / sl : 1, tu = photo ? 1 / tl : 1;
-      for (const p of pts) {
-        batch.pos.push(p[0] + offset[0], p[2] + offset[2], -(p[1] + offset[1]));
+      // at: where the point is drawn, when an edge is rounded; p: where it falls on the texture and the lightmap
+      const add = (p, at = p, nm = n) => {
+        batch.pos.push(at[0] + offset[0], at[2] + offset[2], -(at[1] + offset[1]));
         batch.uv.push((on(s, p) * su) / mt.width, (-on(t, p) * tu) / mt.height);
-        batch.nrm.push(n[0], n[2], -n[1]);
+        batch.nrm.push(nm[0], nm[2], -nm[1]);
         batch.ts.push(s[0] / sl, s[2] / sl, -s[1] / sl);
         batch.tt.push(-t[0] / tl, -t[2] / tl, t[1] / tl);
         if (lp) batch.lm.push((lp.x + on(lu, p) + 0.5) / ATLAS_W, (lp.y + on(lv, p) + 0.5) / this.atlas.H);
         else batch.lm.push(2 / ATLAS_W, 2 / this.atlas.H);
-      }
+      };
+      const r = round.get(fi);
+      for (let k = 0; k < count; k++) add(r ? r.inner[k] : pts[k]);
+      add(c);
       fan(batch.idx, base);
+      if (r) for (let k = 0; k < count; k++) {
+        const j = (k + 1) % count, b = batch.pos.length / 3, edge = r.normals[k] ?? n;
+        add(pts[k], r.outer[k], edge); add(pts[j], r.outer[j], edge); add(r.inner[j]); add(r.inner[k]);
+        batch.idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+      }
     }
 
     const group = new THREE.Group();
@@ -351,8 +319,81 @@ export class WorldRenderer {
     return group;
   }
 
+  // Frames, sills, door handles, wheels: see details.js. They take the light of the face that carries them.
+  buildDetails() {
+    const { firstface, numfaces } = this.map.models[0], F = this.map.faceFloats, H = this.atlas.H;
+    const pos = [], nrm = [], uv = [], lm = [], idx = [], tan = [];
+    const vertex = (fi, p, n, color) => {
+      const lp = this.atlas.pos.get(fi), o = fi * FACE_FLOATS + 11, on = (k) => p[0] * F[o + k] + p[1] * F[o + k + 1] + p[2] * F[o + k + 2] + F[o + k + 3];
+      const I = this.map.faceInts, w = I[fi * FACE_INTS + 4], h = I[fi * FACE_INTS + 5];
+      pos.push(p[0], p[2], -p[1]); nrm.push(n[0], n[2], -n[1]); uv.push(...(color.length ? color : [(color + 0.5) / PALETTE.length, 0.5])); tan.push(1, 0, 0);
+      if (lp) lm.push((lp.x + Math.min(w - 1, Math.max(0, on(0))) + 0.5) / ATLAS_W, (lp.y + Math.min(h - 1, Math.max(0, on(4))) + 0.5) / H);
+      else lm.push(2 / ATLAS_W, 2 / H);
+    };
+    const box = (fi, c, half, axes, color) => {
+      for (let a = 0; a < 3; a++) for (const s of [-1, 1]) {
+        if (a === 2 && s < 0) continue; // against the wall
+        const u = (a + 1) % 3, v = (a + 2) % 3, b = pos.length / 3, n = axes[a].map((x) => x * s);
+        for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) vertex(fi, c.map((x, k) => x + axes[a][k] * half[a] * s + axes[u][k] * half[u] * i * s + axes[v][k] * half[v] * j), n, color);
+        idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+      }
+    };
+    const disc = (fi, c, r, thick, axes, color) => {
+      const N = 20, b = pos.length / 3, ring = (i, d) => { const t = (i / N) * Math.PI * 2; return c.map((x, k) => x + (axes[0][k] * Math.cos(t) + axes[1][k] * Math.sin(t)) * r + axes[2][k] * d); };
+      vertex(fi, c.map((x, k) => x + axes[2][k] * thick), axes[2], color);
+      for (let i = 0; i < N; i++) vertex(fi, ring(i, thick), axes[2], color);
+      for (let i = 0; i < N; i++) idx.push(b, b + 1 + i, b + 1 + (i + 1) % N);
+      for (let i = 0; i < N; i++) {
+        const e = pos.length / 3, t = ((i + 0.5) / N) * Math.PI * 2, n = axes[0].map((x, k) => x * Math.cos(t) + axes[1][k] * Math.sin(t));
+        for (const [q, d] of [[i, 0], [i + 1, 0], [i + 1, thick], [i, thick]]) vertex(fi, ring(q, d), n, color);
+        idx.push(e, e + 1, e + 2, e, e + 2, e + 3);
+      }
+    };
+    const blocked = (a, b) => this.world.traceLine(a, b).fraction < 1;
+    for (let fi = firstface; fi < firstface + numfaces; fi++) addDetails(this.map, fi, box, disc, blocked);
+    // flat pictures, on their own sheet; the exit signs are lit from within
+    const flat = { sheet: [], lit: [] };
+    const picture = (fi, c, w, h, axes, [u0, v0, u1, v1], glows) => {
+      const b = pos.length / 3;
+      for (const [x, y, u, v] of [[-1, -1, u0, v0], [1, -1, u1, v0], [1, 1, u1, v1], [-1, 1, u0, v1]]) vertex(fi, c.map((q, k) => q + axes[0][k] * x * w / 2 + axes[1][k] * y * h / 2), axes[2], [u, v]);
+      flat[glows ? 'lit' : 'sheet'].push(b, b + 1, b + 2, b, b + 2, b + 3);
+    };
+    if (this.map.textures.some((t) => t.name === 'pizzeria')) {
+      const taken = WALL_LOGOS.map(({ at, w }) => [...at, w / 2]);
+      for (let x = MURAL.x[0]; x <= MURAL.x[1]; x += 50) taken.push([x, MURAL.y, 300, 70]);
+      hangProps(this.map, { picture, box, disc, clear: (a, b) => !blocked(a, b), taken, colors: COLORS });
+    }
+    if (!idx.length) return;
+    const row = (f) => {
+      const t = new THREE.DataTexture(Uint8Array.from(PALETTE.flatMap(f)), PALETTE.length, 1, THREE.RGBAFormat);
+      t.needsUpdate = true;
+      return t;
+    };
+    const tex = row(([c]) => [...c, 255]);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const mat = this.material({ name: 'details', tex, relief: row(([, rough, metal]) => [128, metal * 255, rough * 255, 255]) }, 'opaque');
+    mat.defines.PALETTE = 1;
+    const g = new THREE.BufferGeometry();
+    for (const [name, a, n] of [['position', pos, 3], ['uv', uv, 2], ['lmuv', lm, 2], ['normal', nrm, 3], ['tangentS', tan, 3], ['tangentT', tan, 3]]) g.setAttribute(name, new THREE.Float32BufferAttribute(a, n));
+    const parts = [[idx, mat]];
+    if (flat.sheet.length) {
+      const sheet = new THREE.CanvasTexture(propsSheet());
+      sheet.colorSpace = THREE.SRGBColorSpace;
+      sheet.anisotropy = Math.min(8, this.maxAniso);
+      this.sheet = sheet;
+      parts.push([flat.sheet, this.material({ name: 'props', tex: sheet, photo: { size: 1, tint: [1, 1, 1], wear: 0, gloss: 1.6 }, width: 1, height: 1 }, 'opaque')], [flat.lit, new THREE.MeshBasicMaterial({ map: sheet, color: new THREE.Color(1.7, 1.7, 1.7) })]);
+    }
+    const all = [];
+    parts.forEach(([list], i) => { g.addGroup(all.length, list.length, i); for (const k of list) all.push(k); });
+    g.setIndex(all);
+    const mesh = new THREE.Mesh(g, parts.map(([, m]) => m));
+    mesh.userData.dispose = () => { tex.dispose(); this.sheet?.dispose(); mat.uniforms.relief.value.dispose(); };
+    this.group.add(mesh);
+  }
+
   build() {
     this.group.add(this.buildModel(0, 'opaque', [0, 0, 0]));
+    this.buildDetails();
     for (const ent of this.world.brushEnts) {
       if (!ent.visible) continue;
       let mode = 'opaque';
@@ -374,7 +415,8 @@ export class WorldRenderer {
       this.addPizzaOven();
       this.addCourtLines();
     }
-    this.group.add(buildTrees(this.map.entities));
+    this.group.add(buildTrees(this.map.entities, this.sunDir, this.time, this.light));
+
   }
 
   // The map lights its corridors with point lights but has no visible fixtures: hang a fluorescent
@@ -382,7 +424,7 @@ export class WorldRenderer {
   addCeilingLights() {
     const ray = new THREE.Raycaster();
     const up = new THREE.Vector3(0, 1, 0), at = new THREE.Vector3();
-    const spots = [];
+    const spots = [], detectors = [];
     const [fx0, fy0, fx1, fy1, fz] = NEON_FRAME;
     this.group.updateMatrixWorld(true);
     const ceilings = this.group.children[0].children.filter((m) => m.userData.ceiling);
@@ -393,20 +435,52 @@ export class WorldRenderer {
       ray.far = 90;
       if (o[0] >= fx0 && o[0] <= fx1 && o[1] > fy0 - 20 && o[1] < fy1 + 20) continue; // lit by the neon frame
       const hit = ray.intersectObjects(ceilings, false)[0];
-      if (hit) spots.push(hit.point);
+      if (!hit) continue;
+      spots.push(hit.point);
+      ray.set(q2t([o[0] + 34, o[1] + 62, o[2]], at), up);
+      const beside = ray.intersectObjects(ceilings, false)[0];
+      if (beside) detectors.push(beside.point);
     }
-    const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.2, 2.05, 1.75) });
+    const glow = new THREE.MeshBasicMaterial({ color: new THREE.Color(8.5, 8, 7) });
     for (const [x, y, w, d] of [[(fx0 + fx1) / 2, fy0, fx1 - fx0 + 6, 6], [(fx0 + fx1) / 2, fy1, fx1 - fx0 + 6, 6], [fx0, (fy0 + fy1) / 2, 6, fy1 - fy0 - 6], [fx1, (fy0 + fy1) / 2, 6, fy1 - fy0 - 6]]) {
       const tube = new THREE.Mesh(new THREE.BoxGeometry(w, 3, d), glow);
       q2t([x, y, fz], tube.position);
       this.group.add(tube);
     }
     if (!spots.length) return;
-    const lamps = new THREE.InstancedMesh(new THREE.BoxGeometry(96, 2, 7), glow, spots.length);
+    // recessed light: a metal rim, and two tubes behind the blades of a reflector
+    const cv = document.createElement('canvas');
+    cv.width = 1024; cv.height = 160;
+    const c = cv.getContext('2d');
+    const g = c.createLinearGradient(0, 0, 0, cv.height);
+    for (const [at, v] of [[0, 70], [0.12, 105], [0.22, 190], [0.27, 255], [0.33, 255], [0.38, 190], [0.5, 95], [0.62, 190], [0.67, 255], [0.73, 255], [0.78, 190], [0.88, 105], [1, 70]]) g.addColorStop(at, `rgb(${v},${v},${Math.round(v * 0.97)})`);
+    c.fillStyle = g; c.fillRect(0, 0, 1024, 160);
+    for (const x of [0, 984]) { c.fillStyle = 'rgba(60,60,58,0.75)'; c.fillRect(x, 0, 40, 160); } // sockets
+    for (let x = 0; x <= 1024; x += 64) {
+      const b = c.createLinearGradient(x - 9, 0, x + 9, 0);
+      b.addColorStop(0, 'rgba(45,45,44,0)'); b.addColorStop(0.3, 'rgba(45,45,44,0.9)'); b.addColorStop(0.55, 'rgba(120,120,116,0.9)'); b.addColorStop(1, 'rgba(45,45,44,0)');
+      c.fillStyle = b; c.fillRect(x - 9, 0, 18, 160);
+    }
+    c.fillStyle = 'rgba(70,70,68,0.8)'; c.fillRect(0, 76, 1024, 8);
+    const map = new THREE.CanvasTexture(cv);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = Math.min(8, this.maxAniso);
+    const tray = new THREE.PlaneGeometry(94, 14).rotateX(Math.PI / 2);
+    const rim = new THREE.BufferGeometry(), rp = [], ri = [];
+    for (const [x, z, w, d] of [[0, -7.6, 97, 1.4], [0, 7.6, 97, 1.4], [-47.8, 0, 1.4, 14], [47.8, 0, 1.4, 14]]) {
+      const b = new THREE.BoxGeometry(w, 1.6, d).translate(x, 0, z), base = rp.length / 3;
+      rp.push(...b.attributes.position.array); ri.push(...Array.from(b.index.array, (k) => k + base));
+    }
+    rim.setAttribute('position', new THREE.Float32BufferAttribute(rp, 3));
+    rim.setIndex(ri);
     const m = new THREE.Matrix4();
-    spots.forEach((p, i) => lamps.setMatrixAt(i, m.makeTranslation(p.x, p.y - 0.9, p.z)));
-    lamps.computeBoundingSphere();
-    this.group.add(lamps);
+    const smoke = new THREE.CylinderGeometry(3.4, 2.4, 2, 14);
+    for (const [geo, mat, drop, where = spots] of [[smoke, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.55, 0.54, 0.5) }), 1, detectors], [tray, new THREE.MeshBasicMaterial({ map, color: glow.color }), 0.5], [rim, new THREE.MeshBasicMaterial({ color: new THREE.Color(0.62, 0.61, 0.58) }), 0.7]]) {
+      const lamps = new THREE.InstancedMesh(geo, mat, where.length);
+      where.forEach((p, i) => lamps.setMatrixAt(i, m.makeTranslation(p.x, p.y - drop, p.z)));
+      lamps.computeBoundingSphere();
+      this.group.add(lamps);
+    }
   }
 
   addWallLogos() {
@@ -533,9 +607,11 @@ export class WorldRenderer {
   }
 
   dispose() {
-    const seen = new Set([this.atlas.tex]);
+    this.probes.dispose();
+    const seen = new Set([this.atlas.tex, this.soil.tex, this.skyUniforms.skyMap.value]);
     this.group.traverse((o) => {
       o.geometry?.dispose();
+      o.userData.dispose?.();
       for (const m of [o.material].flat()) if (m) { if (m.map) seen.add(m.map); m.dispose(); }
     });
     for (const t of this.textures.values()) if (!t.photo) seen.add(t.tex); // photo materials stay cached for the next map
@@ -548,7 +624,14 @@ export class WorldRenderer {
   }
 
   update(camera) {
-    this.skyUniforms.camPos.value.copy(camera.position);
+    showNextPhoto();
+    if (photosLoaded()) this.probes.capture(this.renderer, this.group, camera); // not before: the reflections would keep the blanks
+    this.time.value = performance.now() / 1000 % 3600;
+    if (this.high && !this.light && !this.grass && photosLoaded()) {
+      this.grass = new Grass(this.map, this.atlas, ATLAS_W, this.soil, this.sunDir, this.time);
+      this.group.add(this.grass.mesh);
+    }
+    this.grass?.update(camera, this.high);
     this.runOven(performance.now() / 1000);
   }
 }

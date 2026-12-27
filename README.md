@@ -1,101 +1,105 @@
 # de_supelec
 
-Un Counter-Strike-like multijoueur qui tourne dans le navigateur, sur la map **de_supelec** (d'après une map CS 1.6 de 2013).
-On crée une partie, on envoie le lien (ou le code à 5 caractères) et les autres rejoignent. Il n'y a rien à installer.
+A Counter-Strike-like multiplayer game that runs in the browser, on the **de_supelec** map (based on a CS 1.6 map from 2013).
+Create a game, send the link (or the 5-character code), and the others join. There is nothing to install.
 
-## Jouer
+**Play now: [supelec.procrastination.land](https://supelec.procrastination.land)**
 
-1. Ouvrir le site, choisir un pseudo, **Créer une partie**.
-2. Copier le lien d'invitation (`/?r=CODE`) et l'envoyer. Les autres peuvent aussi saisir le code.
-3. Choisir une équipe. La partie démarre dès qu'il y a au moins un joueur de chaque côté (avant, c'est l'échauffement : réapparition et 16 000 $).
+## How to play
 
-| Touche | Action |
+The game's interface is in French; its labels are quoted below as they appear on screen.
+
+1. Open [the website](https://supelec.procrastination.land), choose a nickname, then **Créer une partie** (create a game).
+2. Copy the invite link (`/?r=CODE`) and send it. The others can also type the code.
+3. Choose a team. The match starts as soon as there is at least one player on each side (until then it is the warmup: players respawn and have $16,000).
+
+| Key | Action |
 |---|---|
-| ZQSD / WASD | se déplacer (les touches physiques sont reconnues, quelle que soit la disposition du clavier) |
-| Espace / Ctrl ou C / Maj | sauter / s'accroupir / marcher (silencieux) |
-| Clic gauche / clic droit | tirer / lunette AWP, silencieux USP et M4A1, mode rafale du Glock, coup puissant au couteau |
-| R / G / E | recharger / lâcher l'arme / désamorcer |
-| 1-5, molette, A/Q | changer d'arme, arme précédente |
-| B / M / Tab | acheter / équipe / scores |
-| Y / U | chat général / équipe |
-| Flèches | viser au clavier (utile si la souris ne peut pas être capturée) |
+| WASD / ZQSD | move (physical keys are used, whatever the keyboard layout) |
+| Space / Ctrl or C / Shift | jump / crouch / walk (silent) |
+| Left click / right click | shoot / AWP scope, USP and M4A1 silencer, Glock burst mode, heavy knife attack |
+| R / G / E | reload / drop the weapon / defuse |
+| 1-5, wheel, Q/A | switch weapon, previous weapon |
+| B / M / Tab | buy / team / scores |
+| Y / U | chat with everyone / with your team |
+| Arrow keys | aim with the keyboard (useful if the mouse cannot be captured) |
 
-### Sur téléphone ou tablette
+### On a phone or tablet
 
-Le même lien marche sur mobile : les commandes tactiles s'affichent toutes seules (`?touch=1` ou `?touch=0` pour forcer). Le jeu se joue à l'horizontale.
+The same link works on mobile: the touch controls appear by themselves (`?touch=1` or `?touch=0` to force them on or off). The game is played in landscape.
 
-| Geste | Action |
+| Gesture | Action |
 |---|---|
-| Pouce gauche | se déplacer : pousser un peu pour marcher sans bruit, à fond pour courir |
-| Pouce droit | viser en glissant, y compris depuis les boutons de tir, saut, etc. |
-| **AUTO** | tir automatique : tire dès que le viseur est sur un ennemi visible (activé par défaut, un appui le coupe) |
-| Boutons | tirer, sauter, s'accroupir (reste enclenché), recharger, lunette / silencieux / rafale, lâcher l'arme |
-| Barre du bas | toucher une arme pour la prendre |
-| **Poser** / **Désamorcer** / panier | apparaissent quand ils servent ; maintenir pour poser ou désamorcer |
+| Left thumb | move: push a little to walk silently, all the way to run |
+| Right thumb | aim by sliding, including from the shoot, jump and other buttons |
+| **AUTO** | auto-fire: shoots as soon as the crosshair is on a visible enemy (on by default, tap to turn it off) |
+| Buttons | shoot, jump, crouch (stays on), reload, scope / silencer / burst, drop the weapon |
+| Bottom bar | tap a weapon to take it |
+| **Poser** (plant) / **Désamorcer** (defuse) / cart | appear when they are useful; hold to plant or defuse |
 
-- Le tir automatique a un temps de réaction de 0,13 s, tire par rafales de loin, et ne tire ni sur un allié, ni à travers un mur. L'AWP attend la lunette et l'arrêt.
-- L'aide à la visée ralentit la vue près d'un ennemi visible et la rapproche doucement de lui, seulement quand un doigt est posé. Les deux se coupent dans le menu.
-- Android passe en plein écran horizontal. L'iPhone ne le permet pas à une page web : Partager → « Sur l'écran d'accueil » pour jouer en plein écran.
-- La résolution baisse d'elle-même si le téléphone ne suit pas.
+- Auto-fire has a reaction time of 0.13 s, shoots in bursts at long range, and never shoots at a teammate or through a wall. The AWP waits until you are scoped in and standing still.
+- Aim assist slows the view down near a visible enemy and gently pulls it towards them, only while a finger is on the screen. Both can be turned off in the menu.
+- Android switches to landscape full screen. The iPhone does not allow a web page to do so: use Share → "Add to Home Screen" to play in full screen.
+- The resolution drops by itself if the phone cannot keep up.
 
-Règles reprises de CS 1.6 : freeze time, achat en zone de spawn, économie (800 $ au départ, 300 $ par frag, bonus de défaite progressif), bombe C4 (pose en 3 s sur les sites A/B, explosion à 40 s, désamorçage en 10 s, 5 s avec le kit), vitres cassables, armes ramassables, pas de tir allié. Le match se gagne en 16 manches.
+The rules come from CS 1.6: freeze time, buying in the spawn zone, economy ($800 at the start, $300 per kill, increasing loss bonus), C4 bomb (planted in 3 s on sites A/B, explodes after 40 s, defused in 10 s, or 5 s with the kit), breakable windows, weapons that can be picked up, no friendly fire. The first team to win 16 rounds wins the match.
 
-## Lancer en local
+## Running it locally
 
 ```bash
 npm install
 npm start          # http://localhost:3000
-npm test           # moteur, règles, réseau de bout en bout
+npm test           # engine, rules, end-to-end networking
 ```
 
-Node ≥ 22.15. Le port se règle avec `PORT`. En production, mettre `NODE_ENV=production` (cache des fichiers en mémoire).
+Node ≥ 22.15. Set the port with `PORT`. In production, set `NODE_ENV=production` (files are cached in memory).
 
-GitHub Actions lance `npm test` sur les pull requests prêtes à être relues, pas sur les brouillons.
+GitHub Actions runs `npm test` on pull requests that are ready for review, not on drafts.
 
 ## Architecture
 
-- `shared/` est exécuté à l'identique par le serveur et par le navigateur :
-  - `mapdata.js` : lecture de la map compilée.
-  - `collision.js` : déplacement d'une boîte de joueur ou d'une balle à travers les brosses convexes de la map, objets, échelles, sites de bombe.
-  - `pmove.js` : mouvement joueur porté de `pm_shared` (HL/CS 1.6) : friction, air-strafe, marches, accroupi, échelles, stamina du saut.
-  - `touch-assist.js` : aides tactiles (manche virtuel, tir automatique, aide à la visée), utilisées par le client seul ; le serveur ne fait pas de différence entre les joueurs.
-  - `sim.js` : simulation par commande (mouvement et armes) avec la dispersion, le recul (`KickBack`) et la précision de CS 1.6, sur un aléa partagé.
-- `server/` : serveur autoritaire à 64 ticks/s, salles par code, snapshots à 32 Hz, **lag compensation** (rembobinage jusqu'à 400 ms), anti speed-hack (crédit de commandes), règles de manche, bombe et économie.
-- `client/` : `touch.js` pour les commandes tactiles, three.js, prédiction côté client avec réconciliation, interpolation des autres joueurs (100 ms), lightmaps précalculées, matériaux photo (normal et roughness maps), bloom, tone mapping ACES, MSAA, personnages animés, sons réels (enregistrements CC0) et synthétisés (WebAudio).
+- `shared/` runs identically on the server and in the browser:
+  - `mapdata.js`: reads the compiled map.
+  - `collision.js`: moves a player's box or a bullet through the map's convex brushes, objects, ladders, bomb sites.
+  - `pmove.js`: player movement ported from `pm_shared` (HL/CS 1.6): friction, air-strafing, steps, crouching, ladders, jump stamina.
+  - `touch-assist.js`: touch aids (virtual stick, auto-fire, aim assist), used by the client only; the server makes no difference between players.
+  - `sim.js`: per-command simulation (movement and weapons) with the spread, recoil (`KickBack`) and accuracy of CS 1.6, on shared randomness.
+- `server/`: authoritative server at 64 ticks/s, rooms by code, snapshots at 32 Hz, **lag compensation** (rewinds up to 400 ms), anti-speedhack (command credit), round, bomb and economy rules.
+- `client/`: `touch.js` for the touch controls, three.js, client-side prediction with reconciliation, interpolation of the other players (100 ms), precomputed lightmaps, photo materials (normal and roughness maps), bloom, ACES tone mapping, MSAA, animated characters, real sounds (CC0 recordings) and synthesized ones (WebAudio).
 
-## Modifier la map
+## Editing the map
 
-La map est à nous : ses sources sont dans `maps/src/`, un fichier `.map` par zone (format Valve 220, qui s'ouvre dans [TrenchBroom](https://trenchbroom.github.io) avec le profil Half-Life). `shared/maps.js` dit quelles zones composent chaque carte :
+The map is ours: its sources are in `maps/src/`, one `.map` file per zone (Valve 220 format, which opens in [TrenchBroom](https://trenchbroom.github.io) with the Half-Life profile). `shared/maps.js` says which zones make up each map:
 
-| Carte | Fichier | Contenu |
+| Map | File | Content |
 |---|---|---|
-| École | `de_supelec.dsm` | L'intérieur de l'école, porte sud fermée. Match |
-| Résidences | `residences.dsm` | Les résidences I et II et le bois entre les deux. Match |
-| Campus entier | `campus.dsm` | Tout, porte sud ouverte. Balade : ni manches ni bombe |
+| École (school) | `de_supelec.dsm` | The inside of the school, south door shut. Match |
+| Résidences (halls of residence) | `residences.dsm` | Residences I and II and the wood between them. Match |
+| Campus entier (whole campus) | `campus.dsm` | Everything, south door open. For walking around: no rounds, no bomb |
 
-On ajoute une zone en ajoutant un fichier et en le citant dans `shared/maps.js`.
+To add a zone, add a file and list it in `shared/maps.js`.
 
 ```bash
-npm run map                          # recompile les trois cartes (environ 3 min, lumière comprise)
-node tools/map/compile.mjs ecole     # une seule carte ; --fast : sans la lumière indirecte
+npm run map                          # recompiles the three maps (about 3 min, lighting included)
+node tools/map/compile.mjs ecole     # a single map; --fast: without indirect lighting
 ```
 
-- Unités : 1 ≈ 1 pouce. Étages à z = 17 et z = 237. Une texture nouvelle se déclare dans `maps/textures.json` (taille) et se dessine dans `client/render/materials.js` ou `textures.js`.
-- Côtés jamais visibles : texture `NULL`. Murs invisibles pour les joueurs seulement : `clip`. Meubles : entité `func_detail`. Avec `"solid" "0"`, il est dessiné mais on passe au travers : à mettre sur ce qui dépasse à peine d'un mur (porte peinte), sinon les joueurs s'y accrochent en longeant le mur. Lampes : entités `light` ; soleil et ciel : `light_environment`.
-- Arbres : entités `env_tree` (`kind` : oak, pine ou poplar ; `height`), dont le client dessine le feuillage. Surfaces du dehors : `luxel` dans `textures.json` espace les points de lumière.
-- `test/map.test.mjs`, `campus.test.mjs` et `residences.test.mjs` vérifient que les cartes compilées sont à jour, qu'elles n'ont pas de trou et qu'elles se parcourent.
-- `maps/original/de_supelec.bsp` est la map de 2013 ; `tools/map/decompile.mjs` en a tiré les premières sources.
+- Units: 1 ≈ 1 inch. Floors at z = 17 and z = 237. A new texture is declared in `maps/textures.json` (size) and drawn in `client/render/materials.js` or `textures.js`.
+- Sides that are never visible: `NULL` texture. Walls that are invisible and only block players: `clip`. Furniture: `func_detail` entity. With `"solid" "0"`, it is drawn but players pass through it: use it on anything that barely sticks out of a wall (a painted door), otherwise players catch on it when they walk along the wall. Lamps: `light` entities; sun and sky: `light_environment`.
+- Trees: `env_tree` entities (`kind`: oak, pine or poplar; `height`), whose foliage is drawn by the client. Outdoor surfaces: `luxel` in `textures.json` spaces out the light samples.
+- `test/map.test.mjs`, `campus.test.mjs` and `residences.test.mjs` check that the compiled maps are up to date, have no holes and can be walked through.
+- `maps/original/de_supelec.bsp` is the 2013 map; `tools/map/decompile.mjs` extracted the first sources from it.
 
-## Crédits et licences
+## Credits and licences
 
-- Map **de_supelec** : map CS 1.6 de 2013, fournie par le propriétaire du dépôt. Les textures WAD d'origine (dont `supelec.wad`) ne sont pas disponibles : les panneaux (Cafet', RU, logo…) sont redessinés en procédural.
-- Matériaux du campus (`client/render/campus.js` : sol en pierre, plafond à lames, panneaux de couleur, bois, sols) et fresque du hall : redessinés en procédural, avec le « Lipdub Supélec 2010 » et le clip « Computer Camp Love » de Datarock comme références visuelles. Aucune image de ces vidéos n’est utilisée.
-- Textures photo, **CC0 1.0** :
-  - [ambientCG](https://ambientcg.com) : PaintedPlaster017, Tiles043, OfficeCeiling005, WoodFloor051, Concrete034, Metal032 ;
-  - [Poly Haven](https://polyhaven.com) : brick_wall_001, corrugated_iron, metal_plate, plywood, dirty_carpet, et le ciel `kloofendal_48d_partly_cloudy_puresky`.
-- Personnage : « Animated Base Character » de [Quaternius](https://quaternius.com), via [poly.pizza](https://poly.pizza/m/cwYvO5UauX), **CC-BY 3.0** (attribution : Quaternius). Il est recoloré par équipe et équipé d'un gilet et d'un casque.
-- Armes : modèles de [Quaternius](https://quaternius.com) via poly.pizza, **CC0 1.0** (fusils d'assaut, fusil de précision, mitraillette, pistolets, couteau).
-- Sons, **CC0 1.0**, tous sur [OpenGameArt](https://opengameart.org) : coups de feu de « The Free Firearm Sound Library » (bart), recharges (SpringySpringo, zer0_sol, BMacZero), pas (qubodup, « Fantozzi's Footsteps »), verre (TinyWorlds), explosion (TinyWorlds), couteau (remaxim). Les autres sons sont synthétisés.
+- **de_supelec** map: CS 1.6 map from 2013, provided by the owner of this repository. The original WAD textures (including `supelec.wad`) are not available: the signs (Cafet', RU, logo…) are redrawn procedurally.
+- Campus materials (`client/render/campus.js`: stone floor, slatted ceiling, coloured panels, wood, floors) and the hall mural: redrawn procedurally, with the "Lipdub Supélec 2010" and the music video of "Computer Camp Love" by Datarock as visual references. No image from these videos is used.
+- Photo textures, **CC0 1.0**:
+  - [ambientCG](https://ambientcg.com): PaintedPlaster017, Tiles043, OfficeCeiling005, WoodFloor051, Concrete034, Metal032;
+  - [Poly Haven](https://polyhaven.com): brick_wall_001, corrugated_iron, metal_plate, plywood, dirty_carpet, and the sky `kloofendal_48d_partly_cloudy_puresky`.
+- Character: "Animated Base Character" by [Quaternius](https://quaternius.com), via [poly.pizza](https://poly.pizza/m/cwYvO5UauX), **CC-BY 3.0** (attribution: Quaternius). It is recoloured for each team and wears an added vest and helmet.
+- Weapons: models by [Quaternius](https://quaternius.com) via poly.pizza, **CC0 1.0** (assault rifles, sniper rifle, submachine gun, pistols, knife).
+- Sounds, **CC0 1.0**, all from [OpenGameArt](https://opengameart.org): gunshots from "The Free Firearm Sound Library" (bart), reloads (SpringySpringo, zer0_sol, BMacZero), footsteps (qubodup, "Fantozzi's Footsteps"), glass (TinyWorlds), explosion (TinyWorlds), knife (remaxim). The other sounds are synthesized.
 - [three.js](https://threejs.org) (MIT), [ws](https://github.com/websockets/ws) (MIT).
-- Le logo Supélec, redessiné, appartient à son propriétaire (aujourd’hui CentraleSupélec) ; il sert seulement de décor.
-- Counter-Strike est une marque de Valve. Ce projet n'est pas affilié à Valve et n'utilise aucun de ses assets.
+- The Supélec logo, redrawn, belongs to its owner (now CentraleSupélec); it is only used as decoration.
+- Counter-Strike is a trademark of Valve. This project is not affiliated with Valve and uses none of its assets.

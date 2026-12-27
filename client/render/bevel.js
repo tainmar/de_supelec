@@ -14,7 +14,7 @@ export function bevels(map, model) {
   const faces = [], edges = new Map();
   for (let fi = firstface; fi < firstface + numfaces; fi++) {
     const o = fi * FACE_INTS, name = textures[I[o + 2]].name;
-    if (isSky(name) || name === 'tnnl_flr1' /* cut in facets, sharp on purpose */ || isTransparentName(name) || isLightName(name)) continue;
+    if (isSky(name) || baseTextureName(name) === 'tnnl_flr1' /* cut in facets, sharp on purpose */ || isTransparentName(name) || isLightName(name)) continue;
     const pts = Array.from({ length: I[o + 1] }, (_, k) => [0, 1, 2].map((c) => verts[(I[o] + k) * 3 + c])), len = pts.length;
     const n = [0, 1, 2].map((c) => F[fi * FACE_FLOATS + c]);
     // inward direction of each edge, in the plane of the face

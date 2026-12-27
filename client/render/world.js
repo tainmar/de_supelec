@@ -4,7 +4,7 @@
 import * as THREE from '/vendor/three.module.js';
 import { FACE_INTS, FACE_FLOATS } from '/shared/mapdata.js';
 import { generateTexture, isTransparentName, isLightName, isSky, baseTextureName, drawSupelecLogo, drawMural, drawPizza, LOGO_ASPECT } from './textures.js';
-import { buildTrees } from './trees.js';
+import { Trees } from './trees.js';
 import { bevels } from './bevel.js';
 import { addDetails, PALETTE, COLORS } from './details.js';
 import { hangProps, propsSheet } from './props.js';
@@ -290,6 +290,7 @@ export class WorldRenderer {
       const fan = (idx, base) => { for (let k = 0; k < count; k++) idx.push(base + count, base + k, base + (k + 1) % count); };
       pts.push(c);
 
+      if (mt.name === 'bark') continue; // the trunks: see trees.js
       if (isSky(mt.name)) {
         const base = skyBatch.pos.length / 3;
         for (const p of pts) skyBatch.pos.push(p[0] + offset[0], p[2] + offset[2], -(p[1] + offset[1]));
@@ -478,8 +479,8 @@ export class WorldRenderer {
       this.addPizzaOven();
       this.addCourtLines();
     }
-    this.group.add(buildTrees(this.map.entities, this.sun, this.sunDir, this.time, this.light));
-
+    this.trees = new Trees(this.map.entities, this.sun, this.sunDir, this.time, this.light);
+    this.group.add(this.trees.group);
   }
 
   // The map lights its rooms with point lights but has no visible fixtures: see lamps.js.
@@ -639,6 +640,7 @@ export class WorldRenderer {
   dispose() {
     this.probes.dispose();
     this.sun.dispose();
+    this.trees?.dispose();
     this.clouds?.dispose();
     const seen = new Set([this.atlas.tex, this.soil.tex, this.skyUniforms.skyMap.value]);
     this.group.traverse((o) => {
@@ -658,13 +660,14 @@ export class WorldRenderer {
   update(camera) {
     showNextPhoto();
     if (this.high) this.clouds?.update(this.renderer, performance.now() / 1000);
-    if (photosLoaded() && !this.sun.on) { this.sun.on = true; this.sun.render(this.renderer, this.group); } // the leaves have to be there
+    if (photosLoaded() && !this.sun.on) { this.sun.on = true; this.trees.place(null); this.sun.render(this.renderer, this.group); } // the leaves have to be there
     if (photosLoaded()) this.probes.capture(this.renderer, this.group, camera); // not before: the reflections would keep the blanks
     this.time.value = performance.now() / 1000 % 3600;
     if (this.high && !this.light && !this.grass && photosLoaded()) {
       this.grass = new Grass(this.map, this.atlas, ATLAS_W, this.soil, this.sun, this.sunDir, this.time);
       this.group.add(this.grass.mesh);
     }
+    if (this.sun.on) this.trees.update(camera);
     this.grass?.update(camera, this.high);
     this.runOven(performance.now() / 1000);
   }

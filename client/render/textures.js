@@ -1015,6 +1015,7 @@ const MAP = {
   car_wheel: (c, w, h) => G.wheel(c, w, h),
   sign_rez1: (c, w, h) => G.plate(c, w, h, 'Résidence I'),
   sign_rez2: (c, w, h) => G.plate(c, w, h, 'Résidence II'),
+  ...Object.fromEntries(['A', 'B', 'C'].map((l) => [`sign_rez2${l.toLowerCase()}`, (c, w, h) => G.plate(c, w, h, `Résidence ${l}`)])),
   sign_supelec: (c, w, h, s) => G.schoolName(c, w, h, s),
   site_a: (c, w, h, s) => G.siteLetter(c, w, h, s, 'A'),
   site_b: (c, w, h, s) => G.siteLetter(c, w, h, s, 'B'),

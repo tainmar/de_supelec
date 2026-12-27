@@ -99,7 +99,7 @@ The map is ours: its sources are in `maps/src/`, one `.map` file per zone (Valve
 | Map | File | Content |
 |---|---|---|
 | École (school) | `de_supelec.dsm` | The inside of the school, south door shut. Match |
-| Résidences (halls of residence) | `residences.dsm` | Residences I and II and the wood between them. Match |
+| Résidences (halls of residence) | `residences.dsm` | Residence I, residences A, B and C (one door each, on the side of the wood) and the wood between them. Match |
 | Campus entier (whole campus) | `campus.dsm` | Everything, south door open. For walking around: no rounds, no bomb |
 
 To add a zone, add a file and list it in `shared/maps.js`.

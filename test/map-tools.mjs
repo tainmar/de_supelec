@@ -55,7 +55,7 @@ export function stroll({ world }, ...points) {
   }
   return ps.origin[2] - 36;
 }
-export const near = (a, b) => assert.ok(Math.abs(a - b) < 4, `height ${a}, expected ${b}`);
+export const near = (a, b, what = 'height') => assert.ok(Math.abs(a - b) < 4, `${what}: ${a}, expected ${b}`);
 
 // Whatever a player looks at is drawn: rays from the places in walk, in every direction.
 export function assertNoHole({ map, world }, walk, rays = 60000) {

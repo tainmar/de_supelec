@@ -19,12 +19,9 @@ test('the wood lies three metres down: its bank is walked down and up again', ()
   near(stroll(campus, ...down.toReversed()), 61);
 });
 
-test('residence II: in by one living room, through the landing, out by the other, and into a bedroom', () => {
-  const x = -4824, y = -1606; // middle of the block
-  const through = [[x + 90, y - 500, 98], [x + 54, y - 430, 98], [x + 25, y - 385, 98], [x + 85, y - 330, 98], [x + 85, y - 200, 98], [x - 32, y - 110, 98], [x - 32, y + 110, 98], [x + 85, y + 200, 98], [x + 85, y + 330, 98], [x + 25, y + 385, 98], [x + 54, y + 430, 98], [x + 90, y + 500, 98]];
-  near(stroll(campus, ...through), 60);
-  const room = [[x + 85, y + 200, 98], [x + 130, y + 172, 98], [x + 240, y + 172, 98], [x + 240, y + 240, 98]];
-  near(stroll(campus, ...room), 62);
+test('residence C: in from the wood by the door between the two blocks, through the hall and the landing, into a living room', () => {
+  const x = -4824, y = -1606; // middle of the eastern block
+  near(stroll(campus, [-5432, y + 700, 98], [-5432, y, 98], [x - 30, y, 98], [x - 30, y + 112, 98], [x - 48, y + 170, 98], [x, y + 171, 98], [x + 240, y + 171, 98]), 62);
 });
 
 test('nothing catches a player who slides along the wall of a residence corridor, past its closed doors', () => {

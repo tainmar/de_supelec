@@ -23,24 +23,53 @@ export const CATALOG = Object.assign({}, ...Object.values(FAMILIES));
 // How far around an object to look for the light that falls on it.
 const REACH = { car: 62, bed: 36, table: 60, rug: 70, sofa: 36 };
 
-// entities: those of the map; lightAt(x, y, z, reach): place in the lightmap of the light around an object.
-// Lists marked far can be seen from afar, unlike what stands in a room. coarse: fewer triangles, for phones.
-export function furnish(entities, lightAt, coarse) {
+// The random draws of an object: the same few everywhere, so that each is modelled only once.
+const DRAWS = 4;
+
+// One object alone, around the origin: a list of triangles per material.
+export function drawObject(kind, look, seed, coarse) {
   const m = new Mesher(coarse);
-  for (const [i, e] of entities.entries()) {
-    const card = e.classname === 'env_prop' && CATALOG[e.kind];
-    if (!card) continue;
-    const o = e.origin.split(/\s+/).map(Number), yaw = Number(e.angles?.split(/\s+/)[1] ?? 0);
-    m.begin(o, yaw, lightAt(o[0], o[1], o[2], REACH[e.kind] ?? 24), `${Math.floor(o[0] / 700)} ${Math.floor(o[1] / 700)} ${e.kind === 'car' ? 'far' : ''}`);
-    card.draw(m, rng(i * 7919 + 13), e.look || card.looks[0]);
-  }
+  CATALOG[kind].draw(m, rng(seed * 7919 + 13), look);
   return [...m.batches.values()];
 }
 
-// One object alone, for the catalogue.
-export function drawObject(kind, look, seed) {
-  const m = new Mesher();
-  m.begin([0, 0, 0], 0, [0, 0], '');
-  CATALOG[kind].draw(m, rng(seed), look);
-  return [...m.batches.values()];
+// entities: those of the map; lightAt(x, y, z, reach): place in the lightmap of the light around an object.
+// Returns the triangles of all of them, by material and by part of the map. Those marked far can be seen from afar, unlike
+// what stands in a room. coarse: fewer triangles, for phones.
+export function furnish(entities, lightAt, coarse) {
+  const models = new Map(), batches = new Map();
+  for (const [i, e] of entities.entries()) {
+    const card = e.classname === 'env_prop' && CATALOG[e.kind];
+    if (!card) continue;
+    const look = e.look || card.looks[0], seed = i % DRAWS, name = `${e.kind} ${look} ${seed}`, far = e.kind === 'car';
+    if (!models.has(name)) models.set(name, drawObject(e.kind, look, seed, coarse));
+    const o = e.origin.split(/\s+/).map(Number), a = (Number(e.angles?.split(/\s+/)[1] ?? 0) * Math.PI) / 180;
+    const place = { x: o[0], y: o[2], z: -o[1], c: Math.cos(a), s: Math.sin(a), light: lightAt(o[0], o[1], o[2], REACH[e.kind] ?? 24) };
+    for (const part of models.get(name)) {
+      const key = `${part.material} ${Math.floor(o[0] / 700)} ${Math.floor(o[1] / 700)} ${far}`;
+      let b = batches.get(key);
+      if (!b) batches.set(key, b = { material: part.material, far, parts: [], vertices: 0, indices: 0 });
+      b.parts.push([part, place]);
+      b.vertices += part.pos.length / 3;
+      b.indices += part.idx.length;
+    }
+  }
+  return [...batches.values()].map(gather);
+}
+
+// Copies the parts of a batch to their places.
+function gather({ material, far, parts, vertices, indices }) {
+  const out = { material, far, pos: new Float32Array(vertices * 3), nrm: new Float32Array(vertices * 3), uv: new Float32Array(vertices * 2), lm: new Float32Array(vertices * 2), idx: new Uint32Array(indices) };
+  let v = 0, k = 0;
+  for (const [{ pos, nrm, uv, idx }, { x, y, z, c, s, light }] of parts) {
+    for (const i of idx) out.idx[k++] = i + v;
+    out.uv.set(uv, v * 2);
+    for (let i = 0; i < pos.length; i += 3, v++) {
+      const j = v * 3;
+      out.pos[j] = x + pos[i] * c + pos[i + 2] * s; out.pos[j + 1] = y + pos[i + 1]; out.pos[j + 2] = z - pos[i] * s + pos[i + 2] * c;
+      out.nrm[j] = nrm[i] * c + nrm[i + 2] * s; out.nrm[j + 1] = nrm[i + 1]; out.nrm[j + 2] = nrm[i + 2] * c - nrm[i] * s;
+      out.lm[v * 2] = light[0]; out.lm[v * 2 + 1] = light[1];
+    }
+  }
+  return out;
 }

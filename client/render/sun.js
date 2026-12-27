@@ -49,7 +49,7 @@ export class SunMap {
     const depthTexture = this.depth = new THREE.DepthTexture(1, 1, THREE.UnsignedShortType);
     depthTexture.compareFunction = THREE.LessEqualCompare;
     depthTexture.minFilter = depthTexture.magFilter = THREE.LinearFilter;
-    this.target = new THREE.WebGLRenderTarget(Math.ceil(w * k), Math.ceil(h * k), { depthTexture });
+    this.target = new THREE.WebGLRenderTarget(Math.ceil(w * k), Math.ceil(h * k), { depthTexture, format: THREE.RedFormat });
     renderer.initRenderTarget(this.target); // a shadow sampler does not accept a texture still missing
     this.uniforms = {
       sunMap: { value: depthTexture }, sunTexel: { value: 1 / k }, sunOn: { value: 0 },

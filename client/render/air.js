@@ -18,7 +18,7 @@ void main() {
   float stretch = length(ray), end = min(textureLod(frame, vUv, 0.0).a * stretch, 5200.0);
   ray /= stretch;
   float turn = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715)))), sum = 0.0, before = 0.0;
-  const float N = 32.0;
+  const float N = 18.0;
   for (float i = 0.0; i < N; i++) {
     // short steps near the eye, long ones far away
     float next = end * pow((i + 1.0) / N, 1.7), t = mix(before, next, turn);

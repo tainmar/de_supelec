@@ -4,7 +4,7 @@
 import * as THREE from '/vendor/three.module.js';
 import { FullScreenQuad } from '/vendor/jsm/postprocessing/Pass.js';
 
-const W = 2048, H = 640, SLICES = 64, NOISE = 96;
+const W = 2048, H = 640, SLICES = 128, NOISE = 96;
 const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 
 // Panorama: longitude across, square root of the elevation upwards, so that the horizon gets most of the pixels.

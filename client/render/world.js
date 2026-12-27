@@ -126,7 +126,7 @@ export class WorldRenderer {
     this.sunDir = new THREE.Vector3(-Math.cos(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.sin(yaw) * Math.cos(pitch));
     const box = new THREE.Box3();
     { const at = new THREE.Vector3(), I = map.faceInts, m = map.models[0]; for (let f = m.firstface; f < m.firstface + m.numfaces; f++) if (!isSky(map.textures[I[f * FACE_INTS + 2]].name)) for (let k = 0; k < I[f * FACE_INTS + 1]; k++) box.expandByPoint(q2t(map.verts.subarray((I[f * FACE_INTS] + k) * 3), at)); }
-    this.sun = new SunMap(renderer, this.sunDir, box, Math.min(light ? 2048 : 8192, renderer.capabilities.maxTextureSize));
+    this.sun = new SunMap(renderer, this.sunDir, box, Math.min(light ? 2048 : 4096, renderer.capabilities.maxTextureSize));
     const skyTex = loadPhoto('/client/assets/env/sky.webp', false, 1);
     skyTex.minFilter = THREE.LinearFilter; // no mipmaps: avoids a seam where the longitude wraps
     skyTex.generateMipmaps = false;
@@ -475,10 +475,11 @@ export class WorldRenderer {
     }
     const lightAt = (x, y, z, reach) => {
       let best = [2 / ATLAS_W, 2 / this.atlas.H], most = -1;
+      const far = reach * 1.7, near = floors.filter(({ pts, lo, hi }) => x + far > lo[0] && x - far < hi[0] && y + far > lo[1] && y - far < hi[1] && Math.abs(pts[0][2] - z) <= 60);
       for (let i = 0; i < 16; i++) {
         const a = (i / 8) * Math.PI * 2 + (i > 7 ? 0.4 : 0), d = i > 7 ? reach * 1.7 : reach, px = x + Math.cos(a) * d, py = y + Math.sin(a) * d;
-        for (const { fi, pts, lo, hi } of floors) {
-          if (px < lo[0] || px > hi[0] || py < lo[1] || py > hi[1] || Math.abs(pts[0][2] - z) > 60) continue;
+        for (const { fi, pts, lo, hi } of near) {
+          if (px < lo[0] || px > hi[0] || py < lo[1] || py > hi[1]) continue;
           const f = fi * FACE_FLOATS, n = [F[f], F[f + 1], F[f + 2]], h = (n[0] * (pts[0][0] - px) + n[1] * (pts[0][1] - py)) / n[2] + pts[0][2];
           if (Math.abs(h - z) > 9 || pts.some((p, k) => { const q = pts[(k + 1) % pts.length]; return (q[0] - p[0]) * (py - p[1]) - (q[1] - p[1]) * (px - p[0]) > 0.01; }) && pts.some((p, k) => { const q = pts[(k + 1) % pts.length]; return (q[0] - p[0]) * (py - p[1]) - (q[1] - p[1]) * (px - p[0]) < -0.01; })) continue;
           const o = fi * FACE_INTS, w = I[o + 4], on = (k) => px * F[f + k] + py * F[f + k + 1] + h * F[f + k + 2] + F[f + k + 3], u = Math.min(w - 1, Math.max(0, on(11))), v = Math.min(I[o + 5] - 1, Math.max(0, on(15)));
@@ -503,8 +504,8 @@ export class WorldRenderer {
     for (const b of furnish(this.map.entities, lightAt, this.light)) {
       const g = new THREE.BufferGeometry(), n = b.pos.length / 3, tan = new Float32Array(n * 3), bit = new Float32Array(n * 3), a = new THREE.Vector3(), t = new THREE.Vector3();
       for (let i = 0; i < n; i++) { a.fromArray(b.nrm, i * 3); t.set(0, 1, 0).cross(a); if (t.lengthSq() < 0.05) t.set(1, 0, 0); t.normalize(); t.toArray(tan, i * 3); a.cross(t).toArray(bit, i * 3); }
-      for (const [name, list, size] of [['position', b.pos, 3], ['normal', b.nrm, 3], ['uv', b.uv, 2], ['lmuv', b.lm, 2], ['tangentS', tan, 3], ['tangentT', bit, 3]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
-      g.setIndex(b.idx);
+      for (const [name, list, size] of [['position', b.pos, 3], ['normal', b.nrm, 3], ['uv', b.uv, 2], ['lmuv', b.lm, 2], ['tangentS', tan, 3], ['tangentT', bit, 3]]) g.setAttribute(name, new THREE.BufferAttribute(list, size));
+      g.setIndex(new THREE.BufferAttribute(b.idx, 1));
       g.computeBoundingSphere();
       const mesh = new THREE.Mesh(g, materialOf(b.material));
       if (!b.far) this.indoors.push(mesh);

@@ -8,36 +8,29 @@ export function rng(seed) {
   return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
-// Where the triangles go: one list per material and per part of the map.
+// One object being modelled, around the origin: one list of triangles per material.
 export class Mesher {
   // coarse: fewer triangles, for phones
-  constructor(coarse) { this.batches = new Map(); this.coarse = coarse; }
-
-  // origin, angle (degrees) and light (place in the lightmap) of the next object
-  begin(origin, yaw, light, cell) {
-    const a = (yaw * Math.PI) / 180;
-    Object.assign(this, { o: origin, c: Math.cos(a), s: Math.sin(a), light, cell });
-  }
+  constructor(coarse) { this.batches = new Map(); this.coarse = coarse; this.z = 0; }
 
   // What follows is modelled from this height.
-  raise(z) { this.o = [this.o[0], this.o[1], this.o[2] + z]; }
+  raise(z) { this.z += z; }
 
   // material: a colour of the palette (number), or the name of one of the materials of world.js
   use(material) {
-    const plain = typeof material === 'number', key = `${plain ? 'palette' : material} ${this.cell}`;
+    const plain = typeof material === 'number', key = plain ? 'palette' : material;
     let b = this.batches.get(key);
-    if (!b) this.batches.set(key, b = { material: plain ? 'palette' : material, far: this.cell.endsWith('far'), pos: [], nrm: [], uv: [], lm: [], idx: [] });
+    if (!b) this.batches.set(key, b = { material: key, pos: [], nrm: [], uv: [], idx: [] });
     this.b = b;
     this.color = plain ? (material + 0.5) / PALETTE.length : null;
   }
 
   vertex(p, n, uv = [0, 0]) {
-    const { b, o, c, s } = this;
+    const { b } = this;
     if (!(n[0] * n[0] + n[1] * n[1] + n[2] * n[2] > 0.01)) n = [0, 0, 1]; // tip of a shape: no direction of its own
-    b.pos.push(o[0] + p[0] * c - p[1] * s, o[2] + p[2], -(o[1] + p[0] * s + p[1] * c));
-    b.nrm.push(n[0] * c - n[1] * s, n[2], -(n[0] * s + n[1] * c));
+    b.pos.push(p[0], p[2] + this.z, -p[1]);
+    b.nrm.push(n[0], n[2], -n[1]);
     if (this.color === null) b.uv.push(uv[0], uv[1]); else b.uv.push(this.color, 0.5);
-    b.lm.push(this.light[0], this.light[1]);
     return b.pos.length / 3 - 1;
   }
 

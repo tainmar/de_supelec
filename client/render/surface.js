@@ -1,9 +1,11 @@
 // Shaders of the map's surfaces and of the sky.
-// Light: the baked lightmap for the diffuse part, the reflection probes (probes.js) for the rest: reflections that
+// Light: the sun and its shadows (sun.js), the baked lightmap for what comes from everywhere else, the reflection probes (probes.js) for the rest: reflections that
 // sharpen on polished surfaces, and relief shaded by the light that really surrounds it.
 import * as THREE from '/vendor/three.module.js';
 import { FLOOR_Z, STOREY } from './materials.js';
 import { PROBES_GLSL } from './probes.js';
+import { SUN_GLSL } from './sun.js';
+import { CLOUDS_GLSL } from './clouds.js';
 
 // Air between the eye and what it sees: bluish, golden towards the sun.
 export const HAZE = /* glsl */`
@@ -83,6 +85,7 @@ varying vec3 vT;
 varying vec3 vB;
 varying vec3 vWorld;
 ${PROBES_GLSL}
+${SUN_GLSL}
 ${HAZE}
 float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 #if defined(HIGH) && defined(GLOSSY_DARK)
@@ -224,9 +227,14 @@ void main() {
   if (pr.ready > 0.5) shade = clamp(lum(pr.bumped) / max(lum(pr.flat_), 0.004), 0.4, 1.9);
   else shade = clamp((dot(N, vec3(0.28, 0.94, 0.19)) + 1.0) / max(dot(Nf, vec3(0.28, 0.94, 0.19)) + 1.0, 0.3), 0.55, 1.6);
   shade = mix(1.0, shade, 0.85);
-  // the direct sun, told from the rest by the strength of the lightmap: it grazes the relief and glints
-  float sunny = smoothstep(0.75, 1.15, lum(lm)) * step(0.05, dot(Nf, sunDir)) * step(minLight, 0.01);
-  shade = mix(shade, clamp(dot(N, sunDir) / max(dot(Nf, sunDir), 0.12), 0.25, 1.7), sunny * 0.8);
+  // the direct sun: it grazes the relief and glints
+  float facing = dot(Nf, sunDir);
+#ifdef GLASS
+  float sunny = 0.0;
+#else
+  float sunny = facing > 0.0 && minLight < 0.01 ? sunlit(vWorld, Nf) * smoothstep(0.0, 0.06, facing) : 0.0;
+#endif
+  vec3 direct = SUNLIGHT * sunny * max(mix(facing, dot(N, sunDir), 0.85), 0.0);
 
   vec3 head = mix(vec3(f0), albedo, metal);
   // split-sum approximation of the reflected share (Karis)
@@ -245,7 +253,7 @@ void main() {
 #endif
   vec3 h = normalize(V + sunDir);
   float a = max(rough * rough, 0.02), d = dot(N, h) * dot(N, h) * (a * a - 1.0) + 1.0;
-  spec += vec3(3.0, 2.7, 2.2) * sunny * min(a * a / (3.14 * d * d), 12.0) * (0.04 + 0.96 * pow(1.0 - max(dot(V, h), 0.0), 5.0)) * max(dot(N, sunDir), 0.0);
+  spec += SUNLIGHT * 1.2 * sunny * min(a * a / (3.14 * d * d), 12.0) * (0.04 + 0.96 * pow(1.0 - max(dot(V, h), 0.0), 5.0)) * max(dot(N, sunDir), 0.0);
 
 #ifdef GLASS
   float fres = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
@@ -253,7 +261,7 @@ void main() {
   float cover = clamp(dirt + fres * 0.9 + 0.05, 0.0, 1.0);
   gl_FragColor = vec4(albedo * lm * dirt + pr.specular * (fres + 0.02), cover);
 #else
-  gl_FragColor = vec4(haze(albedo * (1.0 - metal) * lm * shade + spec, -V, dist, sunDir), t.a * opacity);
+  gl_FragColor = vec4(haze(albedo * (1.0 - metal) * (lm * shade + direct) + spec, -V, dist, sunDir), t.a * opacity);
 #endif
 }`;
 
@@ -273,6 +281,7 @@ uniform sampler2D skyMap;
 uniform vec3 sunDir;
 uniform float sunOn;
 varying vec3 vWorld;
+${CLOUDS_GLSL}
 void main() {
   vec3 d = normalize(vWorld - cameraPosition);
   float u = fract((atan(d.z, d.x) - atan(sunDir.z, sunDir.x)) / 6.2831853 + 0.59504);
@@ -281,6 +290,7 @@ void main() {
   e += (0.53256 - es) / (es * (1.0 - es)) * e * (1.0 - e);
   vec3 c = (exp2(texture2D(skyMap, vec2(u, e)).rgb * 7.0112273) - 1.0) / 8.0;
   c *= 1.9;
+  if (skyOn > 0.5) c = computedSky(d);
   float s = max(dot(d, sunDir), 0.0);
   c += sunOn * (vec3(60.0, 54.0, 44.0) * smoothstep(0.99988, 0.99996, s) + vec3(1.0, 0.85, 0.6) * (0.9 * pow(s, 900.0) + 0.1 * pow(s, 40.0)));
   gl_FragColor = vec4(mix(vec3(0.62, 0.74, 0.9), c, smoothstep(0.0, 0.07, e) * 0.7 + 0.3), 1.0); // the haze of the horizon

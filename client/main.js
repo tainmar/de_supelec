@@ -34,6 +34,7 @@ import { Hud, renderScoreboard, renderBuyMenu, BUY_LIST, WEAPON_LABEL } from './
 import { TouchControls, noDefault } from './touch.js';
 import { limitTextureSize } from './render/materials.js';
 import { ContactPass } from './render/post.js';
+import { AirPass } from './render/air.js';
 
 const $ = (id) => document.getElementById(id);
 const T = TEAM.T, CT = TEAM.CT, SPEC = TEAM.SPEC;
@@ -129,8 +130,10 @@ viewPass.clear = false;
 viewPass.clearDepth = true;
 const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.1, 0.5, 1.0);
 const contactPass = new ContactPass(camera);
+const airPass = new AirPass(camera, contactPass);
 composer.addPass(worldPass);
 composer.addPass(contactPass);
+composer.addPass(airPass);
 composer.addPass(viewPass);
 composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
@@ -140,6 +143,8 @@ function applyQuality() {
   const high = settings.quality === 'high';
   renderer.shadowMap.enabled = high;
   bloomPass.enabled = contactPass.enabled = high;
+  airPass.enabled = high && !!worldRenderer;
+  airPass.world = worldRenderer;
   worldRenderer?.setQuality(high);
   const dpr = window.devicePixelRatio || 1;
   // phones have small, very dense screens: rendering at 1 would look blurry there
@@ -259,6 +264,7 @@ async function loadMap(id, show) {
     preview.dispose();
     weaponsReady = true;
   }
+  applyQuality();
   S.mapReady = true;
   S.mapId = id;
   // initial camera: overview of the CT spawn

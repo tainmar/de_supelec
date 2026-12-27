@@ -4,6 +4,7 @@ import * as THREE from '/vendor/three.module.js';
 import { crown } from '/shared/trees.js';
 import { loadPhoto } from './materials.js';
 import { HAZE } from './surface.js';
+import { SUN_GLSL } from './sun.js';
 
 // lumps: the crown is made of that many bunches; card: half width of a card, relative to the radius of the crown;
 // half: which half of the picture (0 broad leaves, 1 needles).
@@ -95,6 +96,7 @@ varying vec3 vTone;
 varying vec3 vWorld;
 varying float vDepth;
 ${HAZE}
+${SUN_GLSL}
 void main() {
   vec4 t = texture2D(map, vUv);
   // far away the averaged leaves let everything through: give them their thickness back
@@ -110,9 +112,10 @@ void main() {
   V /= dist;
   vec3 N = normalize(vN);
   float open = mix(0.22, 1.0, smoothstep(0.35, 0.95, vDepth)), side = dot(N, sunDir);
-  float sun = smoothstep(-0.25, 0.9, side) * open;
+  float seen = sunAt(vWorld + sunDir * 34.0); // the crown shades itself, and its neighbours
+  float sun = smoothstep(-0.25, 0.9, side) * mix(0.12, 1.0, seen);
   // light coming through the leaves, seen against the sun
-  float through = pow(max(dot(-V, sunDir), 0.0), 3.0) * (0.35 + 0.65 * max(side + 0.4, 0.0)) * open;
+  float through = pow(max(dot(-V, sunDir), 0.0), 3.0) * (0.35 + 0.65 * max(side + 0.4, 0.0)) * open * mix(0.15, 1.0, seen);
   float sky = (N.y * 0.5 + 0.5) * mix(0.45, 1.0, vDepth);
   vec3 leaf = t.rgb * vTone * tint;
   leaf = mix(vec3(dot(leaf, vec3(0.3, 0.59, 0.11))), leaf, 0.72);
@@ -122,7 +125,7 @@ void main() {
   gl_FragColor = vec4(haze(c, -V, dist, sunDir), a);
 }`;
 
-export function buildTrees(entities, sunDir, time, light) {
+export function buildTrees(entities, sun, sunDir, time, light) {
   const group = new THREE.Group();
   const trees = entities.filter((e) => e.classname === 'env_tree');
   if (!trees.length) return group;
@@ -132,7 +135,7 @@ export function buildTrees(entities, sunDir, time, light) {
     const list = trees.filter((e) => e.kind === kind);
     if (!list.length) continue;
     const look = light ? { ...base, cards: Math.round(base.cards * 0.45), card: base.card * 1.4 } : base;
-    const uniforms = { map: { value: map }, sunDir: { value: sunDir }, time, tint: { value: new THREE.Vector3(...look.tint) } };
+    const uniforms = { ...sun.uniforms, map: { value: map }, sunDir: { value: sunDir }, time, tint: { value: new THREE.Vector3(...look.tint) } };
     const mat = new THREE.ShaderMaterial({ uniforms, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, alphaToCoverage: true });
     const mesh = new THREE.InstancedMesh(crownGeometry(kind, look), mat, list.length);
     list.forEach((e, i) => {
@@ -144,6 +147,7 @@ export function buildTrees(entities, sunDir, time, light) {
     });
     mesh.computeBoundingSphere();
     mesh.userData.dispose = () => map.dispose();
+    mesh.userData.leaves = true;
     group.add(mesh);
   }
   return group;

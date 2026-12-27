@@ -6,7 +6,7 @@ import { Pass, FullScreenQuad } from '/vendor/jsm/postprocessing/Pass.js';
 // Uniforms of the surfaces (surface.js): the previous frame and the camera that saw it.
 export const lastFrame = { lastFrame: { value: null }, lastViewProj: { value: new THREE.Matrix4() }, lastOn: { value: 0 } };
 
-const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+export const VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
 const DEPTH = /* glsl */`
 uniform float near;
 uniform float far;
@@ -46,7 +46,7 @@ void main() {
   gl_FragColor = vec4(clamp(1.0 - dark / 14.0 * 1.7, 0.0, 1.0));
 }`;
 
-const BLUR = /* glsl */`
+export const BLUR = /* glsl */`
 uniform sampler2D occlusion;
 uniform sampler2D frame;
 uniform vec2 dir;
@@ -74,7 +74,7 @@ void main() {
   gl_FragColor = vec4(c.rgb * mix(vec3(o), vec3(1.0), (1.0 - o) * c.rgb * 0.35), 1.0);
 }`;
 
-const shader = (fragmentShader, names) => new THREE.ShaderMaterial({ uniforms: Object.fromEntries(names.map((n) => [n, { value: null }])), vertexShader: VERT, fragmentShader, depthTest: false, depthWrite: false });
+export const shader = (fragmentShader, names) => new THREE.ShaderMaterial({ uniforms: Object.fromEntries(names.map((n) => [n, { value: null }])), vertexShader: VERT, fragmentShader, depthTest: false, depthWrite: false });
 
 export class ContactPass extends Pass {
   constructor(camera) {

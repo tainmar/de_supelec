@@ -15,6 +15,8 @@ import { crown } from '/shared/trees.js';
 import { PHOTO, GRAIN, photoMaterial, photosLoaded, showNextPhoto, loadPhoto } from './materials.js';
 import { VERT, FRAG, SKY_VERT, SKY_FRAG, grainTexture } from './surface.js';
 import { ProbeField } from './probes.js';
+import { SunMap } from './sun.js';
+import { Clouds } from './clouds.js';
 import { lastFrame } from './post.js';
 
 // Quake (x fwd, y left, z up) -> three (x, y up, z = -y)
@@ -120,10 +122,13 @@ export class WorldRenderer {
     const env = map.entities.find((e) => e.classname === 'light_environment');
     const [pitch, yaw] = (env?.angles || '-45 45 0').split(/\s+/).map((x) => (Number(x) * Math.PI) / 180);
     this.sunDir = new THREE.Vector3(-Math.cos(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.sin(yaw) * Math.cos(pitch));
+    const box = new THREE.Box3();
+    { const at = new THREE.Vector3(), I = map.faceInts, m = map.models[0]; for (let f = m.firstface; f < m.firstface + m.numfaces; f++) if (!isSky(map.textures[I[f * FACE_INTS + 2]].name)) for (let k = 0; k < I[f * FACE_INTS + 1]; k++) box.expandByPoint(q2t(map.verts.subarray((I[f * FACE_INTS] + k) * 3), at)); }
+    this.sun = new SunMap(renderer, this.sunDir, box, Math.min(light ? 2048 : 8192, renderer.capabilities.maxTextureSize));
     const skyTex = loadPhoto('/client/assets/env/sky.webp', false, 1);
     skyTex.minFilter = THREE.LinearFilter; // no mipmaps: avoids a seam where the longitude wraps
     skyTex.generateMipmaps = false;
-    this.skyUniforms = { skyMap: { value: skyTex }, sunDir: { value: this.sunDir }, sunOn: this.probes.uniforms.probesOn };
+    this.skyUniforms = { skyMap: { value: skyTex }, sunDir: { value: this.sunDir }, sunOn: this.probes.uniforms.probesOn, skyA: { value: skyTex }, skyB: { value: skyTex }, skyMix: { value: 0 }, skyOn: { value: 0 } };
     this.soil = soilMap(map);
     this.textures = new Map();
     this.maxAniso = renderer.capabilities.getMaxAnisotropy();
@@ -180,6 +185,7 @@ export class WorldRenderer {
     const ph = texInfo.photo;
     const uniforms = {
       ...this.probes.uniforms,
+      ...this.sun.uniforms,
       map: { value: texInfo.tex },
       lightmap: { value: this.atlas.tex },
       grain: { value: grainTexture() },
@@ -233,6 +239,9 @@ export class WorldRenderer {
   setQuality(high) {
     if (this.high === high) return;
     this.high = high;
+    if (high && !this.light && !this.clouds) this.clouds = new Clouds(this.renderer, this.sunDir);
+    for (const [k, u] of Object.entries(this.clouds?.uniforms ?? {})) this.skyUniforms[k] = u;
+    if (this.clouds) this.clouds.uniforms.skyOn.value = high ? 1 : 0;
     for (const m of this.surfaces) {
       if (high) m.defines.HIGH = 1; else delete m.defines.HIGH;
       m.needsUpdate = true;
@@ -350,6 +359,7 @@ export class WorldRenderer {
       g.computeBoundingSphere();
       const mat = new THREE.ShaderMaterial({ uniforms: this.skyUniforms, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG });
       const mesh = new THREE.Mesh(g, mat);
+      mesh.userData.noShadow = true;
       group.add(mesh);
     }
     return group;
@@ -468,7 +478,7 @@ export class WorldRenderer {
       this.addPizzaOven();
       this.addCourtLines();
     }
-    this.group.add(buildTrees(this.map.entities, this.sunDir, this.time, this.light));
+    this.group.add(buildTrees(this.map.entities, this.sun, this.sunDir, this.time, this.light));
 
   }
 
@@ -628,6 +638,8 @@ export class WorldRenderer {
 
   dispose() {
     this.probes.dispose();
+    this.sun.dispose();
+    this.clouds?.dispose();
     const seen = new Set([this.atlas.tex, this.soil.tex, this.skyUniforms.skyMap.value]);
     this.group.traverse((o) => {
       o.geometry?.dispose();
@@ -645,10 +657,12 @@ export class WorldRenderer {
 
   update(camera) {
     showNextPhoto();
+    if (this.high) this.clouds?.update(this.renderer, performance.now() / 1000);
+    if (photosLoaded() && !this.sun.on) { this.sun.on = true; this.sun.render(this.renderer, this.group); } // the leaves have to be there
     if (photosLoaded()) this.probes.capture(this.renderer, this.group, camera); // not before: the reflections would keep the blanks
     this.time.value = performance.now() / 1000 % 3600;
     if (this.high && !this.light && !this.grass && photosLoaded()) {
-      this.grass = new Grass(this.map, this.atlas, ATLAS_W, this.soil, this.sunDir, this.time);
+      this.grass = new Grass(this.map, this.atlas, ATLAS_W, this.soil, this.sun, this.sunDir, this.time);
       this.group.add(this.grass.mesh);
     }
     this.grass?.update(camera, this.high);

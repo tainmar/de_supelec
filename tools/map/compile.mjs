@@ -80,7 +80,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     if (only.length && !only.includes(id)) continue;
     const map = build(readSources(id), textures, def);
     console.log(`${id} : ${map.brushes.length / BRUSH_INTS} brosses, ${map.faceInts.length / FACE_INTS} faces, ${map.lighting.length / 3} luxels (${s()})`);
-    await bake(map, textures, { bounces: process.argv.includes('--fast') ? 0 : 1 });
+    await bake(map, textures, process.argv.includes('--fast') ? { bounces: 0 } : {});
     const { entities, textures: tex, models, ...arrays } = map;
     const out = packMap({ entities, textures: tex, models }, arrays);
     fs.writeFileSync(path.join(ROOT, 'maps', `${def.file}.dsm`), out);

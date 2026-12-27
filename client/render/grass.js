@@ -4,6 +4,7 @@ import * as THREE from '/vendor/three.module.js';
 import { FACE_INTS, FACE_FLOATS } from '/shared/mapdata.js';
 import { baseTextureName } from './textures.js';
 import { HAZE } from './surface.js';
+import { SUN_GLSL } from './sun.js';
 
 const CELL = 96, REACH = 460, PER_CELL = 100, BLADES = 5, MAX = 9000;
 
@@ -36,13 +37,14 @@ varying float vUp;
 varying float vTone;
 varying vec3 vWorld;
 ${HAZE}
+${SUN_GLSL}
 void main() {
   vec3 lm = pow(texture2D(lightmap, vLm).rgb, vec3(0.78)) * 1.18 + 0.012;
   vec3 c = mix(vec3(0.075, 0.115, 0.022), mix(vec3(0.17, 0.235, 0.05), vec3(0.27, 0.25, 0.09), vTone * vTone), vUp);
   vec3 V = cameraPosition - vWorld;
-  float dist = length(V), lit = smoothstep(0.75, 1.15, dot(lm, vec3(0.333)));
+  float dist = length(V), lit = sunlit(vWorld, vec3(0.0, 1.0, 0.0));
   c *= 1.0 + 1.1 * lit * vUp * pow(max(dot(-V / dist, sunDir), 0.0), 3.0);
-  gl_FragColor = vec4(haze(c * lm, -V / dist, dist, sunDir), 1.0);
+  gl_FragColor = vec4(haze(c * (lm + SUNLIGHT * lit * sunDir.y * (0.6 + 0.5 * vUp)), -V / dist, dist, sunDir), 1.0);
 }`;
 
 function tuft() {
@@ -55,7 +57,7 @@ function tuft() {
 }
 
 export class Grass {
-  constructor(map, atlas, atlasWidth, soil, sunDir, time) {
+  constructor(map, atlas, atlasWidth, soil, sun, sunDir, time) {
     this.soil = soil;
     this.faces = new Map(); // cell -> faces of the ground over it, lawn or not
     const { faceInts: I, faceFloats: F, verts } = map, m = map.models[0];
@@ -84,7 +86,7 @@ export class Grass {
     g.setAttribute('rootLm', this.rootLm);
     g.instanceCount = 0;
     this.eye = { value: new THREE.Vector3() };
-    const mat = new THREE.ShaderMaterial({ uniforms: { lightmap: { value: atlas.tex }, sunDir: { value: sunDir }, time, eye: this.eye }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide });
+    const mat = new THREE.ShaderMaterial({ uniforms: { ...sun.uniforms, lightmap: { value: atlas.tex }, sunDir: { value: sunDir }, time, eye: this.eye }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide });
     this.mesh = new THREE.Mesh(g, mat);
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;

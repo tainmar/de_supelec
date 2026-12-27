@@ -96,7 +96,12 @@
       <h1>de_<span>supelec</span></h1>
       <p class="tag">Counter-Strike-like multijoueur · dans le navigateur</p>
       <label>Pseudo <input id="nameInput" maxlength="20" autocomplete="off" spellcheck="false"></label>
+      <div id="rooms" class="hidden">
+        <h2>Parties en cours</h2>
+        <div id="roomList"></div>
+      </div>
       <label>Carte <select id="mapInput"></select><span id="mapAbout"></span></label>
+      <label class="check"><input id="privateInput" type="checkbox"> Partie privée (sur invitation, absente de la liste)</label>
       <div class="row">
         <button id="createBtn" class="primary">Créer une partie</button>
       </div>

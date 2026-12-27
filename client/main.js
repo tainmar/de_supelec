@@ -249,10 +249,49 @@ function inviteUrl() {
 }
 
 function lobbyBusy(busy) {
-  for (const id of ['createBtn', 'joinBtn', 'mapInput']) $(id).disabled = busy;
+  for (const id of ['createBtn', 'joinBtn', 'mapInput', 'privateInput']) $(id).disabled = busy;
+  for (const b of $('roomList').children) b.disabled = busy || 'full' in b.dataset;
 }
 
-async function connect(mode) {
+// Games in progress. The server sleeps when nobody calls it, so a lobby left open must stop asking:
+// the list is only refreshed while the page is visible and was used in the last few minutes.
+const ROOMS_EVERY = 5000, ROOMS_IDLE = 3 * 60 * 1000;
+let lobbyUsed = performance.now(), roomsShown = '';
+const roomState = (r) => (MAPS[r.map].stroll ? '' : r.phase === 'warmup' ? 'Échauffement' : r.phase === 'matchover' ? 'Fin du match' : `Manche ${r.round} · ${r.score[0]}-${r.score[1]}`);
+
+async function refreshRooms() {
+  const lobbyOpen = () => !document.hidden && !$('lobby').classList.contains('hidden') && !$('createBtn').disabled;
+  if (!lobbyOpen() || performance.now() - lobbyUsed > ROOMS_IDLE) return;
+  let list;
+  try { list = await (await fetch('/rooms', { cache: 'no-store' })).json(); } catch { return; } // keep the last list
+  if (!lobbyOpen()) return;
+  list = list.filter((r) => Object.hasOwn(MAPS, r.map));
+  const key = JSON.stringify(list);
+  if (key === roomsShown) return; // no redraw under the finger
+  roomsShown = key;
+  $('rooms').classList.toggle('hidden', !list.length);
+  $('roomList').replaceChildren(...list.map((r) => {
+    const el = (tag, className, text) => Object.assign(document.createElement(tag), { className, textContent: text });
+    const b = document.createElement('button'), who = el('span', 'who', r.host), full = r.players >= r.max;
+    who.append(el('span', '', ' · ' + MAPS[r.map].name));
+    b.append(who, el('span', 'state', full ? 'Complet' : roomState(r)), el('span', 'count', `${r.players}/${r.max}`));
+    if (full) b.dataset.full = b.disabled = true;
+    b.addEventListener('click', () => { $('codeInput').value = r.code; connect('join', b.querySelector('.state')); });
+    return b;
+  }));
+}
+setInterval(refreshRooms, ROOMS_EVERY);
+const useLobby = () => {
+  const idle = performance.now() - lobbyUsed > ROOMS_EVERY;
+  lobbyUsed = performance.now();
+  if (idle) refreshRooms();
+};
+for (const type of ['pointerdown', 'pointermove', 'keydown']) $('lobby').addEventListener(type, useLobby);
+document.addEventListener('visibilitychange', useLobby);
+refreshRooms();
+
+// button: where to show the loading progress
+async function connect(mode, button = $(mode + 'Btn')) {
   if ($('createBtn').disabled) return; // already on its way
   audio.init();
   const name = $('nameInput').value.trim().slice(0, 20) || 'Joueur';
@@ -262,7 +301,7 @@ async function connect(mode) {
   lobbyMsg('Connexion…');
   lobbyBusy(true);
   // The map is only loaded now that it is known: the chosen one, or the one of the room.
-  const button = $(mode + 'Btn'), label = button.textContent;
+  const label = button.textContent;
   try {
     const id = mode === 'join' ? await mapOfRoom(code) : $('mapInput').value;
     if (!id) { lobbyMsg('Partie introuvable. Vérifiez le code.'); lobbyBusy(false); return; }
@@ -279,7 +318,7 @@ async function connect(mode) {
   const ws = new WebSocket(`${proto}://${location.host}/ws`);
   S.ws = ws;
   ws.onopen = () => {
-    ws.send(JSON.stringify(mode === 'create' ? { t: 'create', name, map: S.mapId } : { t: 'join', code, name }));
+    ws.send(JSON.stringify(mode === 'create' ? { t: 'create', name, map: S.mapId, private: $('privateInput').checked } : { t: 'join', code, name }));
   };
   ws.onmessage = (e) => {
     let m;
@@ -298,6 +337,7 @@ async function connect(mode) {
       lobbyMsg('Déconnecté du serveur. « Rejoindre » vous ramène dans la partie.');
       suggestJoin(S.code);
       resetGameState();
+      useLobby();
     } else if (!$('lobbyMsg').textContent.startsWith('Partie')) {
       lobbyMsg('Impossible de se connecter au serveur.');
     }

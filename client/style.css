@@ -53,6 +53,13 @@ html:not(.touch) .touch-only, html.touch .mouse-only { display: none !important;
 .row.center { justify-content: center; }
 .row button.primary { flex: 1; padding: 12px; font-size: 16px; }
 .or { text-align: center; color: var(--muted); font-size: 13px; }
+#rooms h2 { font-size: 13px; font-weight: 400; color: var(--muted); margin-bottom: 6px; }
+#roomList { display: flex; flex-direction: column; gap: 6px; max-height: 176px; overflow: auto; }
+#roomList button { display: flex; align-items: center; gap: 10px; padding: 8px 12px; text-align: left; flex: none; }
+#roomList button > * { white-space: nowrap; }
+#roomList .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+#roomList .who span, #roomList .state { color: var(--muted); font-size: 13px; font-weight: 400; }
+#roomList .count { font-variant-numeric: tabular-nums; }
 #lobbyMsg { min-height: 20px; color: #ffb3ab; font-size: 14px; }
 .help { color: var(--muted); font-size: 13px; }
 .help summary { cursor: pointer; }

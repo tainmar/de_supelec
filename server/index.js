@@ -16,6 +16,7 @@ import { TICK_MS } from '../shared/constants.js';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = Number(process.env.PORT) || 3000;
 const MAX_ROOMS = 300;
+const MAX_LISTED = 50; // rooms shown in the lobby
 const ROOM_IDLE_MS = 2 * 60 * 1000;
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 
@@ -86,6 +87,12 @@ const server = http.createServer((req, res) => {
   if (url.pathname === '/health') {
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: [...rooms.values()].reduce((n, r) => n + r.playerCount, 0) }));
+    return;
+  }
+  if (url.pathname === '/rooms') { // games one can join from the lobby
+    const list = [...rooms.values()].filter((r) => r.playerCount > 0 && !r.hidden).slice(0, MAX_LISTED).map((r) => r.summary());
+    res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+    res.end(JSON.stringify(list));
     return;
   }
   if (url.pathname === '/room') { // which map to load before joining
@@ -190,7 +197,7 @@ wss.on('connection', (ws, req) => {
       const code = newCode();
       if (!code) return 'full';
       const mapId = typeof msg.map === 'string' && Object.hasOwn(MAPS, msg.map) ? msg.map : DEFAULT_MAP;
-      room = new Room(code, maps[mapId], { mapId, stroll: !!MAPS[mapId].stroll });
+      room = new Room(code, maps[mapId], { mapId, stroll: !!MAPS[mapId].stroll, hidden: msg.private === true });
       rooms.set(code, room);
     } else {
       room = rooms.get(normalizeCode(msg.code));

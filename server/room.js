@@ -21,10 +21,11 @@ function sanitizeName(raw) {
 }
 
 export class Room {
-  constructor(code, map, { onEmpty, mapId = 'ecole', stroll = false } = {}) {
+  constructor(code, map, { onEmpty, mapId = 'ecole', stroll = false, hidden = false } = {}) {
     this.code = code;
     this.mapId = mapId;
     this.stroll = stroll; // no rounds: the warmup never ends
+    this.hidden = hidden; // private: joined by link or code only, never listed
     this.world = new World(map);
     this.players = new Map();
     this.nextId = 1;
@@ -53,6 +54,12 @@ export class Room {
   // ---------------------------------------------------------------- players
 
   get playerCount() { return this.players.size; }
+
+  // What the lobby shows of a game in progress. The host is whoever has been there the longest.
+  summary() {
+    const [host] = this.players.values();
+    return { code: this.code, map: this.mapId, host: host?.name ?? '', players: this.players.size, max: RULES.maxPlayers, phase: this.phase, round: this.round, score: [this.score[CT], this.score[T]] };
+  }
 
   addPlayer(ws, name) {
     if (this.players.size >= RULES.maxPlayers) return null;

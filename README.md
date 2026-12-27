@@ -10,7 +10,7 @@ Create a game, send the link (or the 5-character code), and the others join. The
 The game's interface is in French; its labels are quoted below as they appear on screen.
 
 1. Open [the website](https://supelec.procrastination.land), choose a nickname, then **Créer une partie** (create a game).
-2. Copy the invite link (`/?r=CODE`) and send it. The others can also type the code.
+2. Copy the invite link (`/?r=CODE`) and send it. The others can also type the code, or pick the game under **Parties en cours** (games in progress) on the home page. Every game is listed there for all visitors, except those created with the **Partie privée** (private game) box.
 3. Choose a team. The match starts as soon as there is at least one player on each side (until then it is the warmup: players respawn and have $16,000).
 
 | Key | Action |

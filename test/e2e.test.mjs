@@ -58,6 +58,42 @@ class Bot {
   }
 }
 
+test('the lobby lists the games one can join, and only those with someone in them', { timeout: 20000 }, async () => {
+  const srv = await startServer();
+  const rooms = async () => (await fetch(`http://localhost:${PORT}/rooms`)).json();
+  try {
+    assert.deepEqual(await rooms(), []);
+    const [a, b] = [new Bot('Alice'), new Bot('Bob')];
+    await Promise.all([a.connect(), b.connect()]);
+    a.send({ t: 'create', name: 'Alice', map: 'residences' });
+    const { code } = await a.waitFor((m) => m.t === 'welcome');
+    const alone = { code, map: 'residences', host: 'Alice', players: 1, max: 12, phase: 'warmup', round: 0, score: [0, 0] };
+    assert.deepEqual(await rooms(), [alone]);
+    b.send({ t: 'join', name: 'Bob', code });
+    await b.waitFor((m) => m.t === 'welcome');
+    assert.deepEqual(await rooms(), [{ ...alone, players: 2 }]);
+    a.ws.close();
+    await new Promise((r) => setTimeout(r, 200));
+    assert.deepEqual(await rooms(), [{ ...alone, host: 'Bob' }]);
+    b.ws.close();
+    await new Promise((r) => setTimeout(r, 200));
+    assert.deepEqual(await rooms(), []);
+    const [c, d] = [new Bot('Carol'), new Bot('Dan')];
+    await Promise.all([c.connect(), d.connect()]);
+    c.send({ t: 'create', name: 'Carol', private: true });
+    const secret = await c.waitFor((m) => m.t === 'welcome');
+    assert.deepEqual(await rooms(), [], 'a private game is not listed');
+    d.send({ t: 'join', name: 'Dan', code: secret.code });
+    assert.equal((await d.waitFor((m) => m.t === 'welcome')).code, secret.code, 'but its code still works');
+    c.ws.close(); d.ws.close();
+    assert.equal(srv.stderr(), '');
+  } finally {
+    srv.proc.removeAllListeners('exit');
+    srv.proc.kill();
+    await new Promise((r) => srv.proc.on('close', r));
+  }
+});
+
 test('a room is created on the chosen map, and tells it before one joins', { timeout: 20000 }, async () => {
   const srv = await startServer();
   try {

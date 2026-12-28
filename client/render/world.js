@@ -31,7 +31,7 @@ const ATLAS_W = 2048;
 const WALL_LOGOS = [
   { at: [30, 3200, 318], n: [0, -1], w: 130 }, // gym, above the goal
   { at: [-900, 3183, 352], n: [0, -1], w: 60 }, // library
-  { at: [1163, 2200, 325], n: [-1, 0], w: 100 }, // main hall
+  { at: [1163, 2108, 325], n: [-1, 0], w: 100 }, // main hall
   { at: [-127, -1550, 325], n: [1, 0], w: 100 }, // south entrance
   { at: [-1290, -1055, 325], n: [0, 1], w: 100 }, // room next to it
 ];

@@ -552,12 +552,61 @@ G.frontPage = (c, w, h, seed) => { // front page of the school paper
   c.fillStyle = '#5f7488'; c.fillRect(w * 0.05, h * 0.21, w * 0.56, h * 0.33); c.fillStyle = '#c9b27a'; c.beginPath(); c.moveTo(w * 0.3, h * 0.24); c.lineTo(w * 0.2, h * 0.4); c.lineTo(w * 0.31, h * 0.39); c.lineTo(w * 0.27, h * 0.52); c.lineTo(w * 0.45, h * 0.34); c.lineTo(w * 0.34, h * 0.35); c.lineTo(w * 0.41, h * 0.24); c.fill();
   c.fillStyle = 'rgba(50,50,54,0.75)'; for (let col = 0; col < 3; col++) for (let i = 0; i < 34; i++) { const y = 0.21 + i * 0.022; if (y > 0.95 || (col < 2 && y < 0.57)) continue; c.fillRect(w * (0.05 + col * 0.31), h * y, w * 0.28 * (i % 7 === 6 ? 0.5 : 0.93 + r() * 0.07), h * 0.008); }
 };
-G.sitePlan = (c, w, h, seed) => { // plan of a site under glass, with numbered buildings
-  c.fillStyle = '#e9ebe4'; c.fillRect(0, 0, w, h); c.fillStyle = '#c9d8b4'; c.fillRect(w * 0.03, h * 0.16, w * 0.94, h * 0.78);
-  letters(c, 'CESAL : PLAN DES RÉSIDENCES', w * 0.5, h * 0.085, h * 0.085, '#1f3f5c', SANS);
-  c.strokeStyle = '#f4f2ea'; c.lineWidth = h * 0.05; c.beginPath(); c.moveTo(w * 0.03, h * 0.7); c.bezierCurveTo(w * 0.3, h * 0.5, w * 0.6, h * 0.9, w * 0.97, h * 0.55); c.stroke();
-  const r = rng(seed); c.lineWidth = 1; c.strokeStyle = '#2b3b48';
-  for (let i = 0; i < 9; i++) { const x = w * (0.08 + (i % 5) * 0.18), y = h * (i < 5 ? 0.24 : 0.74) + r() * h * 0.05, a = w * 0.12, b = h * 0.16; c.fillStyle = i % 4 ? '#b9c4cc' : '#c0503c'; c.fillRect(x, y, a, b); c.strokeRect(x, y, a, b); for (let k = 1; k < 6; k++) { c.beginPath(); c.moveTo(x + (a * k) / 6, y); c.lineTo(x + (a * k) / 6, y + b); c.stroke(); } }
+// Plan of the residences, as they stand in maps/src (residence-1, residence-2, exterieur, sport): x0, y0, x1, y1 in tens of
+// game units. Pavilions: middle, 1 when they are long from north to south, letter.
+const RESIDENCES = {
+  roads: [[-687, 462, -637, 250], [-971, 266, -319, 235], [-971, 266, -945, 16], [-446, 462, -401, 250], [-386, 472, -319, 235], [-404, 392, -319, -152], [-806, 82, -537, 70], [-806, 82, -797, -95], [-806, -82, -537, -95], [-549, 82, -540, -91], [-544, -91, -533, -235], [-721, -153, -704, -230], [-721, -230, -319, -256]],
+  first: [[-1075, 172, -1025, 108], [-1091, 108, -1011, 44], [-1167, 69, -1091, 5], [-931, 83, -865, -34], [-1132, -58, -1014, -124], [-1015, -33, -839, -209], [-839, -121, -724, -185], [-990, -209, -924, -326]],
+  pavilions: [[-738, 142, 0, 'A'], [-615, 142, 0, 'A'], [-461, 131, 1, 'B'], [-461, 8, 1, 'B'], [-601, -163, 0, 'C'], [-479, -163, 0, 'C'], [-809, -413, 1, '']],
+  star: [-540, 346], wood: [-792, 65, -554, -79],
+  fields: [[-647, -340, -587, -451], [-556, -349, -513, -442], [-491, -349, -447, -442], [-390, -362, -355, -429]],
+};
+G.sitePlan = (c, w, h) => {
+  c.fillStyle = '#eef0ea'; c.fillRect(0, 0, w, h);
+  letters(c, 'CESAL : PLAN DES RÉSIDENCES', w * 0.5, h * 0.06, h * 0.062, '#1f3f5c', SANS);
+  const P = RESIDENCES, k = (h * 0.85) / 936, x = (v) => w * 0.03 + (v + 1172) * k, y = (v) => h * 0.12 + (436 - v) * k;
+  const box = ([x0, y0, x1, y1]) => c.fillRect(x(x0), y(y0), (x1 - x0) * k, (y0 - y1) * k);
+  c.fillStyle = '#c5d9ac'; box([-1172, 436, -319, -500]);
+  c.fillStyle = '#f7f5ee'; P.roads.forEach(box);
+  c.strokeStyle = '#f7f5ee'; c.lineWidth = 22 * k; c.beginPath(); c.roundRect(x(-658), y(-306), 420 * k, 176 * k, 88 * k); c.stroke(); // running track
+  c.fillStyle = '#eef0ea'; c.fillRect(x(-319), h * 0.1, w, h * 0.9);
+  c.fillStyle = '#d9825b'; P.fields.forEach(box);
+  c.fillStyle = '#5f9150'; box(P.wood);
+  c.fillStyle = '#b5473a'; P.first.forEach(box);
+  const cross = (cx, cy, tall) => { for (const [a, b] of [[44, 42], [58, 13], [13, 46]]) { const [p, q] = tall ? [b, a] : [a, b]; box([cx - p, cy + q, cx + p, cy - q]); } };
+  for (const [cx, cy, tall, name] of P.pavilions) { c.fillStyle = { A: '#2f6da0', B: '#d08a22', C: '#6d4c8f' }[name] || '#8b949c'; cross(cx, cy, tall); }
+  const [sx, sy] = P.star; c.fillStyle = '#8b949c'; box([sx - 60, sy + 60, sx + 60, sy - 60]);
+  c.beginPath(); c.moveTo(x(sx), y(sy + 83)); c.lineTo(x(sx + 83), y(sy)); c.lineTo(x(sx), y(sy - 83)); c.lineTo(x(sx - 83), y(sy)); c.fill();
+  for (const [cx, cy, , name] of P.pavilions) if (name) letters(c, name, x(cx), y(cy), 44 * k, '#fff', SANS);
+  letters(c, 'I', x(-926), y(-122), 60 * k, '#fff', SANS);
+  const row = (i, color, text) => { const q = h * (0.2 + i * 0.085); c.fillStyle = color; c.fillRect(w * 0.6, q - h * 0.022, h * 0.044, h * 0.044); c.fillStyle = '#26333d'; c.font = `600 ${h * 0.042}px "Segoe UI", Arial, sans-serif`; c.textBaseline = 'middle'; c.textAlign = 'left'; c.fillText(text, w * 0.645, q); };
+  [['#b5473a', 'Résidence I'], ['#2f6da0', 'Résidence II, A'], ['#d08a22', 'Résidence II, B'], ['#6d4c8f', 'Résidence II, C'], ['#8b949c', 'Autres bâtiments'], ['#5f9150', 'Bois'], ['#d9825b', 'Terrains de sport']].forEach(([a, b], i) => row(i, a, b));
+  c.strokeStyle = c.fillStyle = '#b3202f'; c.lineWidth = h * 0.012; c.beginPath(); c.moveTo(w * 0.6, h * 0.85); c.lineTo(w * 0.66, h * 0.85); c.stroke(); c.beginPath(); c.moveTo(w * 0.68, h * 0.85); c.lineTo(w * 0.655, h * 0.825); c.lineTo(w * 0.655, h * 0.875); c.fill();
+  c.font = `700 ${h * 0.042}px "Segoe UI", Arial, sans-serif`; c.fillText("Vers l'école", w * 0.7, h * 0.85); c.textBaseline = 'alphabetic';
+};
+// Dartboard in its cabinet, with ID photos of students pinned on it. The faces are invented. The darts stick out: see darts in
+// ../objects/decor.js, which aims at the same places.
+G.darts = (c, w, h) => {
+  c.fillStyle = '#17181b'; c.fillRect(0, 0, w, h); c.strokeStyle = '#6b4526'; c.lineWidth = w * 0.05; c.strokeRect(0, 0, w, h);
+  const m = w / 2, R = w * 0.43, ring = (a, b, i, color) => { const t = (i - 0.5) * Math.PI / 10; c.fillStyle = color; c.beginPath(); c.arc(m, m, R * a, t, t + Math.PI / 10); c.arc(m, m, R * b, t + Math.PI / 10, t, true); c.fill(); };
+  for (let i = 0; i < 20; i++) { const odd = i % 2; ring(0.84, 0, i, odd ? '#e8dcbc' : '#1f1f22'); for (const [a, b] of [[0.84, 0.77], [0.52, 0.45]]) ring(a, b, i, odd ? '#1f7a43' : '#b3202c'); }
+  c.strokeStyle = '#b9bcc0'; c.lineWidth = w * 0.003; for (const a of [0.84, 0.77, 0.52, 0.45]) { c.beginPath(); c.arc(m, m, R * a, 0, 7); c.stroke(); }
+  c.fillStyle = '#1f7a43'; c.beginPath(); c.arc(m, m, R * 0.1, 0, 7); c.fill();
+  [20, 1, 18, 4, 13, 6, 10, 15, 2, 17, 3, 19, 7, 16, 8, 11, 14, 9, 12, 5].forEach((n, i) => { const t = i * Math.PI / 10; letters(c, String(n), m + Math.sin(t) * R * 0.93, m - Math.cos(t) * R * 0.93, w * 0.04, '#e6e6e2', SANS); });
+  const people = [['#e3b38f', '#3a2416', 'short', 1], ['#c98f66', '#17120f', 'long', 0], ['#f0c9ab', '#c98a3a', 'curly', 0], ['#8a5a3c', '#14100e', 'short', 0], ['#ecc1a0', '#7a2f1a', 'long', 1]], back = ['#b9d3e6', '#e9e4d6', '#cfe0c8', '#e6d1d1', '#d8d4e8'];
+  people.forEach(([skin, hair, cut, glasses], i) => {
+    const [px, py, turn] = [[0.5, 0.5, -0.05], [0.27, 0.34, 0.16], [0.73, 0.32, -0.13], [0.3, 0.7, -0.18], [0.71, 0.71, 0.11]][i], a = w * 0.17, b = a * 1.28, dot = (x, y, r1, r2, color) => { c.fillStyle = color; c.beginPath(); c.ellipse(x * a, y * b, r1 * a, r2 * b, 0, 0, 7); c.fill(); };
+    c.save(); c.translate(w * px, h * py); c.rotate(turn);
+    c.fillStyle = 'rgba(0,0,0,0.45)'; c.fillRect(-a / 2 + 3, -b / 2 + 4, a, b); c.fillStyle = '#f6f4ee'; c.fillRect(-a / 2, -b / 2, a, b);
+    c.beginPath(); c.rect(-a * 0.43, -b * 0.45, a * 0.86, b * 0.8); c.clip(); c.fillStyle = back[i]; c.fillRect(-a, -b, a * 2, b * 2);
+    if (cut === 'long') { dot(0, -0.06, 0.29, 0.29, hair); c.fillStyle = hair; c.fillRect(-0.29 * a, -0.06 * b, 0.58 * a, 0.3 * b); }
+    if (cut === 'curly') for (let q = 0; q < 11; q++) dot(Math.cos(q * 0.6 + 3.2) * 0.23, -0.12 + Math.sin(q * 0.6 + 3.2) * 0.16, 0.1, 0.08, hair);
+    dot(0, 0.42, 0.42, 0.2, ['#27405e', '#7d2a34', '#3f5b45', '#c7a14a', '#33343a'][i]); c.fillStyle = skin; c.fillRect(-0.09 * a, 0.1 * b, 0.18 * a, 0.16 * b); dot(0, -0.03, 0.21, 0.21, skin);
+    c.fillStyle = hair; c.beginPath(); c.ellipse(0, -0.12 * b, 0.23 * a, 0.14 * b, 0, Math.PI, 0); c.quadraticCurveTo(0.05 * a, -0.15 * b, -0.23 * a, -0.1 * b); c.fill();
+    for (const e of [-0.085, 0.085]) { dot(e, -0.03, 0.036, 0.02, '#fff'); dot(e, -0.03, 0.02, 0.018, '#22201e'); if (glasses) { c.strokeStyle = '#1b1b1e'; c.lineWidth = a * 0.022; c.beginPath(); c.arc(e * a, -0.03 * b, a * 0.068, 0, 7); c.stroke(); } }
+    c.strokeStyle = '#8f4a3e'; c.lineWidth = a * 0.025; c.beginPath(); c.arc(0, 0.045 * b, a * 0.08, 0.3, 2.84); c.stroke();
+    c.restore();
+  });
 };
 G.greenBoard = (c, w, h, seed) => {
   noiseFill(c, w, h, hex('#1f6b4b'), 0.1, seed, 4, 3);
@@ -1076,7 +1125,8 @@ const MAP = {
   sign_court_circuit: (c, w, h) => G.plate(c, w, h, 'Court-Circuit'),
   une_journal: (c, w, h, s) => G.frontPage(c, w, h, s),
   sign_cesal: (c, w, h) => G.plate(c, w, h, 'CESAL'),
-  plan_residence: (c, w, h, s) => G.sitePlan(c, w, h, s),
+  plan_residence: (c, w, h) => G.sitePlan(c, w, h),
+  darts: (c, w, h) => G.darts(c, w, h),
   toss: (c, w, h, s) => G.toss(c, w, h, s),
   fresque_tennis: (c, w, h, s) => G.tennis(c, w, h, s),
   fresque_feu: (c, w, h, s) => G.flames(c, w, h, s),

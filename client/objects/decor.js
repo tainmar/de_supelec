@@ -51,6 +51,17 @@ function posters(m, r) {
   }
 }
 
+// Darts stuck in the photos of the dartboard, 44 wide, its middle at the origin (texture darts).
+function darts(m, r) {
+  for (const [u, v] of [[0.5, 0.47], [0.52, 0.53], [0.28, 0.33], [0.72, 0.35], [0.31, 0.72], [0.62, 0.55]]) {
+    const x = (u - 0.5) * 44, z = (0.5 - v) * 44, a = (r() - 0.5) * 0.35, b = 0.1 + r() * 0.2, p = (t) => [x + a * t, -t, z + b * t];
+    m.use(STEEL); m.tube([p(0), p(1.4)], 0.09, 6); m.tube([p(1.4), p(3.6)], 0.3, 8);
+    m.use(C.black); m.tube([p(3.6), p(5.2)], 0.14, 6);
+    m.use(r() < 0.5 ? C.paintRed : C.paintBlue);
+    for (const [dx, dz] of [[1, 0], [0, 1]]) m.sheet((s, t) => { const q = p(4.8 + t * 1.9), k = (s * 2 - 1) * (0.35 + 0.65 * Math.min(1, t * 2)); return [q[0] + dx * k, q[1], q[2] + dz * k]; }, 2, 3, { both: true });
+  }
+}
+
 function plant(m, r) { pot(m, r, 0, 0, 0, 1.5); }
 
 // Against a wall at +y, under a window. look: width.
@@ -74,6 +85,7 @@ export default {
   fairy: { name: 'Guirlande', on: 'hung', looks: ['34', '70'], draw: fairy },
   frame: { name: 'Tableau encadré', on: 'hung', looks: [''], draw: frame },
   posters: { name: 'Posters', on: 'hung', looks: [''], draw: posters },
+  darts: { name: 'Fléchettes', on: 'hung', looks: [''], draw: darts },
   plant: { name: 'Plante en pot', on: 'floor', looks: [''], draw: plant },
   radiator: { name: 'Radiateur', on: 'wall', looks: ['34', '60'], draw: radiator },
   bin: { name: 'Corbeille', on: 'floor', looks: [''], draw: bin },

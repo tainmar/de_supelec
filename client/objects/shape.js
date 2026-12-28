@@ -8,6 +8,11 @@ export function rng(seed) {
   return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
+// One of a list, at random.
+export const pick = (r, list) => list[Math.floor(r() * list.length)];
+// Moves a shape around (x, y) and turns it by a.
+export const at = (x, y, a) => ([p, q, z]) => [x + p * Math.cos(a) - q * Math.sin(a), y + p * Math.sin(a) + q * Math.cos(a), z];
+
 // One object being modelled, around the origin: one list of triangles per material.
 export class Mesher {
   // coarse: fewer triangles, for phones

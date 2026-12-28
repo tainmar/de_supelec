@@ -45,6 +45,7 @@
   "inox": {"size": [64, 64]},
   "carrelage": {"size": [64, 64]},
   "pizzeria": {"size": [784, 102]},
+  "cafet_menu": {"size": [648, 176]},
   "pizza_menu": {"size": [512, 136]},
   "cafet": {"size": [784, 160]},
   "clubnain": {"size": [288, 224]},

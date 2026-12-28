@@ -1,6 +1,7 @@
 // Shared by the tests of the compiled maps: where a player can go, walking through way points, looking for holes.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
 import { parseMap, FACE_INTS, FACE_FLOATS } from '../shared/mapdata.js';
 import { MAPS } from '../shared/maps.js';
 import { World } from '../shared/collision.js';
@@ -16,8 +17,10 @@ export function openMap(id) {
 export function assertUpToDate({ id, map }) {
   const textures = JSON.parse(fs.readFileSync(new URL('../maps/textures.json', import.meta.url), 'utf8'));
   const fresh = build(readSources(id), textures, MAPS[id]);
-  for (const k of ['planes', 'brushes', 'verts', 'faceInts', 'faceFloats']) assert.deepEqual(Buffer.from(map[k].buffer), Buffer.from(fresh[k].buffer), `${k}: run npm run map`);
-  assert.deepEqual(map.entities, fresh.entities);
+  // not assert.deepEqual: on buffers this large, writing out the differences takes tens of gigabytes
+  const stale = ['planes', 'brushes', 'verts', 'faceInts', 'faceFloats'].filter((k) => !Buffer.from(map[k].buffer).equals(Buffer.from(fresh[k].buffer)));
+  if (!isDeepStrictEqual(map.entities, fresh.entities)) stale.push('entities');
+  assert.equal(stale.join(', '), '', 'the compiled map differs from its sources: run npm run map');
 }
 
 let seed = 7;
@@ -74,8 +77,10 @@ export function assertNoHole({ map, world }, walk, rays = 60000) {
     });
   });
   // furniture and cars: invisible blocks here, drawn by client/objects
-  const props = map.entities.filter((e) => e.classname === 'env_prop').map((e) => ({ at: e.origin.split(' ').map(Number), reach: e.kind === 'car' || e.kind === 'counter' ? 90 : 70 }));
-  const furniture = (p) => props.some(({ at, reach }) => Math.hypot(p[0] - at[0], p[1] - at[1]) < reach && p[2] > at[2] - 1 && p[2] < at[2] + 95);
+  const wide = { car: 90, counter: 90, oven: 120 }; // the largest: how far they reach from their middle
+  const tall = { board: 98, oven: 142 }; // the tallest: the flue of the oven goes up to the ceiling
+  const props = map.entities.filter((e) => e.classname === 'env_prop').map((e) => ({ at: e.origin.split(' ').map(Number), reach: wide[e.kind] ?? 70, top: tall[e.kind] ?? 95 }));
+  const furniture = (p) => props.some(({ at, reach, top }) => Math.hypot(p[0] - at[0], p[1] - at[1]) < reach && p[2] > at[2] - 1 && p[2] < at[2] + top);
   const holes = [];
   for (let i = 0; i < rays; i++) {
     const p = walk[Math.floor(rnd(0, walk.length))], eye = [p[0], p[1], p[2] + 28];

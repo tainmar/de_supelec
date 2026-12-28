@@ -509,14 +509,26 @@ G.plate = (ctx, w, h, text) => {
   ctx.fillText(text, w / 2, h * 0.53);
   ctx.textAlign = 'left';
 };
+// Dishes and their prices, in two columns.
+function priced(ctx, w, h, list, left, column) {
+  const rows = Math.ceil(list.length / 2);
+  ctx.textBaseline = 'middle'; ctx.font = `600 ${h * 0.125}px "Segoe UI", Arial, sans-serif`;
+  list.forEach(([name, price], i) => {
+    const x = w * (left + Math.floor(i / rows) * (column + 0.02)), y = h * (0.22 + ((i % rows) * 0.56) / (rows - 1));
+    ctx.textAlign = 'left'; ctx.fillStyle = '#f2ede0'; ctx.fillText(name, x, y, w * column * 0.7);
+    ctx.textAlign = 'right'; ctx.fillStyle = '#e8b84a'; ctx.fillText(price, x + w * column * 0.94, y);
+  });
+  ctx.textAlign = 'left';
+}
+// Slate of the cafeteria.
+G.slate = (ctx, w, h) => {
+  ctx.fillStyle = '#23262a'; ctx.fillRect(0, 0, w, h);
+  priced(ctx, w, h, [['Café', '0,40'], ['Chocolat chaud', '0,60'], ['Thé', '0,40'], ['Croissant', '0,70'], ['Sandwich', '2,50'], ['Panini', '3,00'], ['Salade', '2,80'], ['Formule midi', '4,50']], 0.05, 0.43);
+};
 // Board above the pizza stand.
 G.menu = (ctx, w, h) => {
   ctx.fillStyle = '#26302c'; ctx.fillRect(0, 0, w, h);
-  ctx.textBaseline = 'middle'; ctx.fillStyle = '#f2ede0';
-  ['Margherita', 'Reine', 'Quatre fromages', 'Orientale', 'Chorizo', 'Végétarienne'].forEach((t, i) => {
-    const x = w * (i < 3 ? 0.06 : 0.42), y = h * (0.22 + (i % 3) * 0.28);
-    ctx.font = `600 ${h * 0.15}px "Segoe UI", Arial, sans-serif`; ctx.fillText(t, x, y);
-  });
+  priced(ctx, w, h, [['Margherita', '4,50'], ['Reine', '5,00'], ['Quatre fromages', '5,50'], ['Orientale', '5,50'], ['Chorizo', '5,00'], ['Végétarienne', '5,00']], 0.03, 0.36);
   drawPizza(ctx, w * 0.86, h * 0.5, h * 0.42, true);
 };
 // Dark floor tiles behind the counters.
@@ -976,6 +988,7 @@ const MAP = {
   but: (c, w, h) => G.goal(c, w, h),
   cafet: (c, w, h) => G.plate(c, w, h, 'Cafétéria'),
   pizzeria: (c, w, h) => G.plate(c, w, h, 'Pizzéria'),
+  cafet_menu: (c, w, h) => G.slate(c, w, h),
   pizza_menu: (c, w, h) => G.menu(c, w, h),
   carrelage: (c, w, h, s) => G.darkTiles(c, w, h, s),
   bib_books: (c, w, h, s) => G.books(c, w, h, s),

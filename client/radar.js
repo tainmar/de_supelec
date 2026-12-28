@@ -13,6 +13,11 @@ const SITES = [['A', 167, 2166], ['B', -1603, -1557], ['A', -9288, -1190], ['B',
 
 // [name, x0, y0, x1, y1, lowest and highest feet]; the first that contains the player wins.
 const PLACES = [
+  ['Self du RU', -334, -545, 421, -224, -1e9, 130],
+  ['Restaurant U', -334, -1356, 421, -545, -1e9, 130],
+  ['Escalier du RU', -800, -1250, -334, -576, -1e9, 130],
+  ['Escalier du RU', 421, -1250, 897, -528, -1e9, 130],
+  ['Sous-sol', 421, -528, 897, 740, -1e9, 130],
   ['Amphi Janet', -2010, 4100, -236, 5262],
   ['Gymnase', -570, 1148, 670, 3240],
   ['Bibliothèque', -1521, 1344, -576, 3650, 130],

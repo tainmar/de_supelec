@@ -105,6 +105,20 @@ test('the doors at the foot of the east stairs of the RU are wide open', () => {
   for (const x of [625, 656, 690]) near(stroll(school, [x, -600, 54], [x, -480, 54]), 17);
 });
 
+test('the university restaurant: along the line to the till, behind the counters, between the tables, out by the west stairs', () => {
+  const ways = [
+    [[600, -600, 54], [350, -600, 54], [330, -470, 54], [-170, -470, 54], [-280, -480, 54], [-280, -660, 54], [-420, -660, 54]],
+    [[330, -470, 54], [325, -330, 54], [-160, -330, 54], [-285, -330, 54], [-285, -480, 54]],
+    [[40, -640, 54], [40, -760, 54], [8, -870, 54], [8, -1130, 54], [40, -1204, 54]],
+    ...[-805, -935, -1065, -1195, -1318].map((y) => [[-265, y, 54], [360, y, 54]]),
+    [[360, -640, 54], [360, -1290, 54]],
+  ];
+  for (const w of ways) {
+    near(stroll(school, ...w), 17);
+    near(stroll(school, ...w.toReversed()), 17);
+  }
+});
+
 test('sliding along a wall never catches on the joint between two brushes', () => {
   const box = (x0, x1) => [1, 0, 0, x1, -1, 0, 0, -x0, 0, 1, 0, 0, 0, -1, 0, 32, 0, 0, 1, 100, 0, 0, -1, 0]; // wall behind y = 0
   const wall = new World({

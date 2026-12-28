@@ -147,5 +147,12 @@
   "site_b": {"size": [128, 128]},
   "sign_supelec": {"size": [512, 48]},
   "bench_green": {"size": [64, 64], "reflect": [0.3, 0.45, 0.04]},
-  "planter": {"size": [64, 64], "reflect": [0.16, 0.12, 0.1]}
+  "planter": {"size": [64, 64], "reflect": [0.16, 0.12, 0.1]},
+  "ru_menu": {"size": [512, 256]},
+  "sign_entrees": {"size": [384, 72]},
+  "sign_plats": {"size": [384, 72]},
+  "sign_garnitures": {"size": [384, 72]},
+  "sign_desserts": {"size": [384, 72]},
+  "sign_plateaux": {"size": [384, 72]},
+  "carrelage_blanc": {"size": [64, 64], "reflect": [0.78, 0.78, 0.74]}
 }

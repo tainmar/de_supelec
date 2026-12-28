@@ -649,6 +649,24 @@ G.menu = (ctx, w, h) => {
   priced(ctx, w, h, [['Margherita', '4,50'], ['Reine', '5,00'], ['Quatre fromages', '5,50'], ['Orientale', '5,50'], ['Chorizo', '5,00'], ['Végétarienne', '5,00']], 0.03, 0.36);
   drawPizza(ctx, w * 0.86, h * 0.5, h * 0.42, true);
 };
+// Menu of the day at the university restaurant, in chalk.
+G.menuRU = (ctx, w, h) => {
+  ctx.fillStyle = '#26302c'; ctx.fillRect(0, 0, w, h);
+  ctx.strokeStyle = '#a9793f'; ctx.lineWidth = h * 0.05; ctx.strokeRect(0, 0, w, h);
+  text(ctx, 'MENU DU JOUR', w / 2, h * 0.16, h * 0.13, '#e8b84a', { weight: '700' });
+  [['Entrée', 'Carottes râpées, œuf mayonnaise'], ['Plat', 'Steak frites ou poisson pané'], ['Garniture', 'Haricots verts, riz'], ['Dessert', 'Yaourt, tarte, fruit']].forEach(([a, b], i) => {
+    const y = h * (0.36 + i * 0.165);
+    ctx.textBaseline = 'middle'; ctx.textAlign = 'left';
+    ctx.font = `700 ${h * 0.085}px "Segoe UI", Arial, sans-serif`; ctx.fillStyle = '#e8b84a'; ctx.fillText(a, w * 0.07, y);
+    ctx.font = `600 ${h * 0.085}px "Segoe UI", Arial, sans-serif`; ctx.fillStyle = '#f2ede0'; ctx.fillText(b, w * 0.35, y, w * 0.6);
+  });
+};
+// White wall tiles of the kitchen.
+G.whiteTiles = (ctx, w, h, seed) => {
+  const r = rng(seed), n = 8, t = w / n;
+  ctx.fillStyle = '#b9b7ae'; ctx.fillRect(0, 0, w, h);
+  for (let i = 0; i < n * n; i++) { const v = 226 + r() * 10; ctx.fillStyle = `rgb(${v},${v},${v - 5})`; ctx.fillRect((i % n) * t + t * 0.03, Math.floor(i / n) * t + t * 0.03, t * 0.94, t * 0.94); }
+};
 // Dark floor tiles behind the counters.
 G.darkTiles = (ctx, w, h, seed) => {
   const r = rng(seed), n = 4, t = w / n;
@@ -1108,6 +1126,9 @@ const MAP = {
   pizzeria: (c, w, h) => G.plate(c, w, h, 'Pizzéria'),
   pizza_menu: (c, w, h) => G.menu(c, w, h),
   carrelage: (c, w, h, s) => G.darkTiles(c, w, h, s),
+  carrelage_blanc: (c, w, h, s) => G.whiteTiles(c, w, h, s),
+  ru_menu: (c, w, h) => G.menuRU(c, w, h),
+  ...Object.fromEntries([['entrees', 'Entrées'], ['plats', 'Plats chauds'], ['garnitures', 'Garnitures'], ['desserts', 'Desserts'], ['plateaux', 'Dépose plateaux']].map(([id, name]) => [`sign_${id}`, (c, w, h) => G.plate(c, w, h, name)])),
   bib_books: (c, w, h, s) => G.books(c, w, h, s),
   bib_books2: (c, w, h, s) => G.books(c, w, h, s),
   chalkboard: (c, w, h, s) => G.chalkboard(c, w, h, s),

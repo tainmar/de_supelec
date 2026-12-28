@@ -74,8 +74,8 @@ export function assertNoHole({ map, world }, walk, rays = 60000) {
     });
   });
   // furniture and cars: invisible blocks here, drawn by client/objects
-  const props = map.entities.filter((e) => e.classname === 'env_prop').map((e) => ({ at: e.origin.split(' ').map(Number), reach: e.kind === 'car' ? 90 : 55 }));
-  const furniture = (p) => props.some(({ at, reach }) => Math.hypot(p[0] - at[0], p[1] - at[1]) < reach && p[2] > at[2] - 1 && p[2] < at[2] + 82);
+  const props = map.entities.filter((e) => e.classname === 'env_prop').map((e) => ({ at: e.origin.split(' ').map(Number), reach: e.kind === 'car' || e.kind === 'counter' ? 90 : 70 }));
+  const furniture = (p) => props.some(({ at, reach }) => Math.hypot(p[0] - at[0], p[1] - at[1]) < reach && p[2] > at[2] - 1 && p[2] < at[2] + 95);
   const holes = [];
   for (let i = 0; i < rays; i++) {
     const p = walk[Math.floor(rnd(0, walk.length))], eye = [p[0], p[1], p[2] + 28];

@@ -16,12 +16,13 @@ import textiles from './textiles.js';
 import decor from './decor.js';
 import belongings from './belongings.js';
 import cars from './car.js';
+import school from './school.js';
 
-export const FAMILIES = { 'Assises': seats, 'Tables': tables, 'Rangements et cuisine': storage, 'Textiles': textiles, 'Déco et lumières': decor, 'Affaires': belongings, 'Dehors': cars };
+export const FAMILIES = { 'Assises': seats, 'Tables': tables, 'Rangements et cuisine': storage, 'Textiles': textiles, 'Déco et lumières': decor, 'Affaires': belongings, 'École': school, 'Dehors': cars };
 export const CATALOG = Object.assign({}, ...Object.values(FAMILIES));
 
 // How far around an object to look for the light that falls on it.
-const REACH = { car: 62, bed: 36, table: 60, rug: 70, sofa: 36 };
+const REACH = { car: 62, bed: 36, table: 60, rug: 70, sofa: 36, lecture: 30, reading: 66, stack: 40, counter: 45, bench: 30, bistro: 28 };
 
 // The random draws of an object: the same few everywhere, so that each is modelled only once.
 const DRAWS = 4;

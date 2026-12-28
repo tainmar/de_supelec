@@ -49,7 +49,7 @@ export class Mesher {
     }
   }
 
-  // Box with rounded edges of radius r. swell: how much its faces bulge, [x, y, z]; bend(p) moves each point.
+  // Box with rounded edges of radius r (0: sharp, 12 triangles). swell: how much its faces bulge, [x, y, z]; bend(p) moves each point.
   block([x0, y0, z0], [x1, y1, z1], r = 0.6, { swell = null, bend = null, fine = 2, grain = 0 } = {}) {
     const mid = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], half = [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2], idx = this.b.idx;
     r = Math.min(r, ...half);
@@ -78,7 +78,7 @@ export class Mesher {
         if (!swell && !bend) {
           const q = [0, 0, 0]; q[k] = half[k] * s; q[a] = A[i]; q[b] = B[j];
           const d = q.map((x, m) => x - Math.max(-(half[m] - r), Math.min(half[m] - r, x))), l = Math.hypot(...d) || 1;
-          n = d.map((x) => x / l);
+          n = r ? d.map((x) => x / l) : [0, 1, 2].map((m) => (m === k ? s : 0));
         } else {
           const P = at(A[i] + e, B[j]), Q = at(A[i] - e, B[j]), R = at(A[i], B[j] + e), T = at(A[i], B[j] - e), x = P.map((v, m) => v - Q[m]), y = R.map((v, m) => v - T[m]);
           n = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]];

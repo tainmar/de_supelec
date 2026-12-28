@@ -1,0 +1,31 @@
+# Routine updates: one pull request a month per ecosystem, major versions apart.
+# Security updates ignore this schedule and the cooldown.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      # These only work together, major versions included.
+      opentelemetry:
+        patterns: ["@opentelemetry/*"]
+      npm:
+        update-types: [minor, patch]
+    ignore:
+      # Update three.js by hand and play the game: every 0.x release can break rendering, and no test
+      # loads the client. Newer releases also drop three.module.min.js, which server/index.js serves.
+      - dependency-name: three
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns: ["*"]

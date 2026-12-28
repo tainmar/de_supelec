@@ -74,7 +74,7 @@ test('behind the counter of the pizza stand, through the gap on its right', () =
 test('the four lecture theatres by the south entrance: in from the hall, down the aisle to the last row, on to the next one', () => {
   const ways = {
     'Ferrie': [[-463, -1300, 274], [-463, -1500, 274], [-505, -1540, 274], [-505, -2080, 274]],
-    'its twin': [[561, -1300, 274], [561, -1500, 274], [603, -1540, 274], [603, -2080, 274]],
+    'Blondel': [[561, -1300, 274], [561, -1500, 274], [603, -1540, 274], [603, -2080, 274]],
     'Mesny': [[-1010, -1175, 274], [-1060, -1152, 274], [-1100, -1138, 274], [-1220, -1130, 274], [-1225, -1227, 274], [-1300, -1227, 274], [-1810, -1227, 274]],
     'Boucherot': [[1160, -1174, 274], [1350, -1174, 274], [1360, -1258, 274], [1435, -1258, 274], [1950, -1258, 274]],
   };
@@ -84,6 +84,21 @@ test('the four lecture theatres by the south entrance: in from the hall, down th
   }
   near(stroll(school, [-1040, -1500, 274], [-1040, -1710, 274], [-1200, -1710, 274]), 237);
   near(stroll(school, [1138, -1500, 274], [1138, -1710, 274], [1340, -1710, 274]), 237);
+});
+
+test('the rooms of the student clubs, the offices south of the gym and the rooms east of it: in by the door, out again', () => {
+  const ways = [
+    ...[-164, 76, 316].flatMap((y) => [[[-1066, y, 274], [-1300, y + 22, 274]], [[-1066, y, 274], [-845, y + 14, 274]]]),
+    ...[-391, -193, 6, 205, 403].map((x) => [[x, 800, 274], [x, 672, 274]]),
+    ...[0, 1, 2, 3, 4, 5].map((k) => [[1100, 1301 + k * 322, 274], [1260, 1301 + k * 322, 274]]),
+  ];
+  for (const w of ways) {
+    near(stroll(school, ...w), 237);
+    near(stroll(school, ...w.toReversed()), 237);
+  }
+  // doors between neighbours: these rooms are not dead ends
+  near(stroll(school, [-1442, 290, 274], [-1442, 215, 274]), 237);
+  near(stroll(school, [1537, 1520, 274], [1537, 1600, 274]), 237);
 });
 
 test('sliding along a wall never catches on the joint between two brushes', () => {

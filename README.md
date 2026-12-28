@@ -103,7 +103,7 @@ The map is ours: its sources are in `maps/src/`, one `.map` file per zone (Valve
 | Résidences (halls of residence) | `residences.dsm` | Residence I, residences A, B and C (one door each, on the side of the wood) and the wood between them. Match |
 | Campus entier (whole campus) | `campus.dsm` | Everything, south door open. For walking around: no rounds, no bomb |
 
-To add a zone, add a file and list it in `shared/maps.js`.
+To add a zone, add a file and list it in `shared/maps.js`. Where two brushes share a surface, the zone listed first draws it: `salles` (student clubs, offices, rooms east of the gym) comes first, to lay its floors over the old ones.
 
 ```bash
 npm run map                          # recompiles the three maps (about 3 min, lighting included)
@@ -123,7 +123,7 @@ Furniture, belongings and cars are modelled in code in `client/objects/`, one fi
 - `index.js` lists the families and explains what a card holds (name, variants, drawing function).
 - `shape.js` has the modelling tools (rounded boxes, tubes, turned shapes, free surfaces), `colors.js` the plain colours, `small.js` what stands on tables and shelves. Textured materials are in `FURNITURE`, in `client/render/materials.js`.
 - To improve an object, edit its function and reload the catalogue: it changes everywhere in the maps, which need no recompiling.
-- To add one, write its function and its card, then place it in a zone with an `env_prop` entity: `kind` (name of the card), `origin`, `angles` (`0 yaw 0`), `look` (variant). Add the `NULL` block if players should bump into it.
+- To add one, write its function and its card, then place it in a zone with an `env_prop` entity: `kind` (name of the card), `origin`, `angles` (`0 yaw 0`), `look` (variant). For what stands on a counter, keep the origin on the floor and give the counter's top as `height`. Add the `NULL` block if players should bump into it.
 
 ## Credits and licences
 

@@ -1,13 +1,9 @@
-// The school: lecture theatres, library, cafeteria. Whoever sits at a table is on the side of -y.
-import { TAU } from './shape.js';
+// The school: lecture theatres, library. Whoever sits at a table is on the side of -y.
+import { at, pick } from './shape.js';
 import { C, WHITE, STEEL } from './colors.js';
-import { cup, bottle, fruit, laptop } from './small.js';
+import { cup, laptop } from './small.js';
 
-const pick = (r, list) => list[Math.floor(r() * list.length)];
 const COVERS = ['book1', 'book2', 'book3', 'book4', 'book5', 'book1', 'book2', 'fabricGreen', 'shellBlue', 'terracotta', 'black', 'paper', 'card'];
-
-// Moves a shape around (x, y) and turns it by a.
-const at = (x, y, a) => ([p, q, z]) => [x + p * Math.cos(a) - q * Math.sin(a), y + p * Math.sin(a) + q * Math.cos(a), z];
 
 // Moulded seat and back on a frame of steel tubes, its back towards +y. look: material of the shell.
 function seat(m, r, look = 'oak') {
@@ -27,7 +23,7 @@ function seat(m, r, look = 'oak') {
 }
 
 // What a student leaves on a table: sheets, a pad and its pen, now and then a laptop, a coffee, a calculator.
-function work(m, r, x, y, z) {
+export function work(m, r, x, y, z) {
   const a = (r() - 0.5) * 0.5, put = at(x, y, a), k = r();
   if (k < 0.22) { laptop(m, x, y, z, r); return; }
   m.use(C.paper);
@@ -127,52 +123,10 @@ function counter(m, r) {
   for (let i = 0; i < 5; i++) { const a = i * 1.3; m.use(C[COVERS[i]]); m.tube([[34, -6, 0.5], [34 + Math.cos(a) * 1.7, -6 + Math.sin(a) * 1.7, 6.2]], 0.16, 5); }
 }
 
-// Seat of the green benches of the hall, 60 wide, its back towards +y.
-function bench(m) {
-  m.use(C.shellGreen);
-  for (const s of [-1, 1]) {
-    m.block([s > 0 ? 0.15 : -29.9, -15, 5], [s > 0 ? 29.9 : -0.15, 13, 17], 1.8, { swell: [0.2, 0.4, 0.9] });
-    m.block([s > 0 ? 0.15 : -29.9, 8, 17.4], [s > 0 ? 29.9 : -0.15, 14.6, 33], 1.8, { swell: [0.2, 0.9, 0.3], bend: ([x, y, z]) => [x, y + (z - 17) * 0.05, z] });
-  }
-  m.use(STEEL);
-  m.block([-29, -12.5, 3.6], [29, -10.5, 5.2], 0.3, { fine: 1 }); m.block([-29, 9.5, 3.6], [29, 11.5, 5.2], 0.3, { fine: 1 });
-  for (const x of [-25, 25]) for (const y of [-11.5, 10.5]) m.turn([x, y, 0], [[1, 0], [1, 3.8]], 10);
-}
-
-// Round-cornered table of the cafeteria on a single leg, with what is left of a lunch.
-function bistro(m, r) {
-  m.use(C.black); m.block([-24, -13, 28], [24, 13, 28.9], 0.45);
-  m.use(WHITE); m.block([-23.8, -12.8, 28.7], [23.8, 12.8, 29.5], 0.3);
-  m.use(C.black);
-  m.turn([0, 0, 0], [[0, 0], [10.6, 0], [10.8, 0.5], [9, 1], [2.4, 1.7], [1.6, 3], [1.5, 26], [4, 27.6], [4, 28], [0, 28]], 26);
-  for (const x of [-11, 11]) {
-    const k = r();
-    if (k < 0.55) { // tray
-      const t = x + (r() - 0.5) * 2;
-      m.use(C[pick(r, ['shellOrange', 'book2', 'terracotta'])]); m.block([t - 9, -8, 29.5], [t + 9, 5, 30], 0.2); for (const s of [-1, 1]) { m.block([t - 9, s > 0 ? 4.4 : -8, 29.8], [t + 9, s > 0 ? 5 : -7.4, 30.6], 0.2, { fine: 1 }); m.block([t + (s > 0 ? 8.4 : -9), -8, 29.8], [t + (s > 0 ? 9 : -8.4), 5, 30.6], 0.2, { fine: 1 }); }
-      m.use(C.paper); m.turn([t - 2, -2, 30], [[0, 0.25], [2.6, 0], [4.8, 0.9], [4.7, 1], [2.6, 0.35], [0, 0.4]], 24);
-      m.use(C[pick(r, ['book4', 'terracotta', 'fabricGreen'])]); m.turn([t - 2, -2, 30.3], [[2.6, 0], [2.2, 0.7], [1, 1.1], [0, 1.2]], 12);
-      m.use(C.lens); m.turn([t + 5.6, 1.6, 30], [[0, 0], [1.2, 0], [1.4, 3.6], [1.3, 3.6], [1.1, 0.3], [0, 0.3]], 14);
-      m.use(STEEL); for (const s of [4.2, 5]) m.tube([[t + s, -6, 30.15], [t + s, -1, 30.15]], 0.15, 5);
-    } else if (k < 0.85) cup(m, r, x, -4, 29.5);
-    else bottle(m, r, x, 2, 29.5);
-  }
-  if (r() < 0.3) fruit(m, r, 0, 5, 29.5);
-}
-
-// Pile of pizza boxes. look: how many.
-function boxes(m, r, look = '9') {
-  for (let i = 0; i < Number(look); i++) { const put = at((r() - 0.5) * 1.6, (r() - 0.5) * 1.6, (r() - 0.5) * 0.14), z = i * 2.2; m.use(C.card); m.block([-12, -12, z], [12, 12, z + 2.05], 0.18, { fine: 1, bend: put }); m.use(C.book1); m.sheet((u, v) => put([(u - 0.5) * 13, -12.06, z + 0.6 + v * 0.8]), 1, 1); }
-  m.use(C.book1); m.sheet((u, v) => { const a = u * TAU, z = Number(look) * 2.2 - 0.1; return [Math.cos(a) * v * 6, Math.sin(a) * v * 6, z]; }, 24, 1);
-}
-
 export default {
   seat: { name: 'Chaise d’école', on: 'floor', looks: ['oak', 'shellOrange', 'shellGreen', 'shellBlue'], draw: seat },
   lecture: { name: 'Table d’amphi', on: 'floor', looks: ['110x24', '83x24', '69x24'], draw: lecture },
   reading: { name: 'Table de lecture', on: 'floor', looks: ['120x58'], draw: reading },
   stack: { name: 'Rayonnage', on: 'floor', looks: ['82x36x94', '89x19x94'], draw: stack },
   counter: { name: 'Bureau de la bibliothèque', on: 'floor', looks: [''], draw: counter },
-  bench: { name: 'Banquette verte', on: 'wall', looks: [''], draw: bench },
-  bistro: { name: 'Table de cafétéria', on: 'floor', looks: [''], draw: bistro },
-  boxes: { name: 'Cartons à pizza', on: 'floor', looks: ['9', '6'], draw: boxes },
 };

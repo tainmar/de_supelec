@@ -500,6 +500,80 @@ G.slide = (ctx, w, h) => {
   for (let i = 0; i <= 80; i++) { const f = i / 80, g = f < 0.4 ? 0.9 + Math.sin(f * 40) * 0.03 : 0.9 / (1 + ((f - 0.4) * 9) ** 4) + Math.abs(Math.sin(f * 30)) * 0.05; ctx[i ? 'lineTo' : 'moveTo'](gx + f * gw, gy - g * gh); }
   ctx.stroke();
 };
+// Rooms of the student clubs: their banners and what hung in their corridor, redrawn.
+const letters = (c, text, x, y, size, color, font = '900 SIZEpx Georgia, serif') => { c.fillStyle = color; c.font = font.replace('SIZE', size); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, x, y); c.textAlign = 'left'; };
+const SANS = '800 SIZEpx "Segoe UI", Arial, sans-serif';
+G.sheet = (c, w, h, color) => { // hung cloth or paper, with a few soft folds
+  c.fillStyle = color; c.fillRect(0, 0, w, h);
+  for (let i = 0; i < 6; i++) { const x = w * (0.08 + i * 0.17), g = c.createLinearGradient(x - w * 0.05, 0, x + w * 0.05, 0); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, 'rgba(0,0,0,0.07)'); g.addColorStop(1, 'rgba(0,0,0,0)'); c.fillStyle = g; c.fillRect(x - w * 0.05, 0, w * 0.1, h); }
+};
+G.bannerBda = (c, w, h) => {
+  G.sheet(c, w, h, '#f1efe9');
+  letters(c, 'B', w * 0.27, h * 0.42, h * 0.72, '#17171a'); letters(c, 'd', w * 0.52, h * 0.5, h * 0.42, '#17171a'); letters(c, 'A', w * 0.76, h * 0.4, h * 0.72, '#17171a');
+  c.fillStyle = '#c8202c'; c.beginPath(); c.arc(w * 0.5, h * 0.565, h * 0.075, 0, 7); c.fill();
+  c.strokeStyle = '#17171a'; c.lineWidth = h * 0.012; c.beginPath(); c.moveTo(w * 0.1, h * 0.86); for (const [x, y] of [[0.24, 0.86], [0.27, 0.8], [0.3, 0.92], [0.33, 0.86]]) c.lineTo(w * x, h * y); c.stroke();
+  letters(c, 'Supélec', w * 0.6, h * 0.86, h * 0.14, '#17171a', 'italic 700 SIZEpx Georgia, serif');
+};
+G.bannerJ2s = (c, w, h) => {
+  G.sheet(c, w, h, '#f4f3f0');
+  c.fillStyle = '#b3202f'; for (let i = 0; i < 4; i++) { c.save(); c.translate(w * 0.5, h * 0.27); c.rotate((i * Math.PI) / 2 + 0.2); c.beginPath(); c.moveTo(w * 0.05, -w * 0.05); c.lineTo(w * 0.12, -w * 0.31); c.lineTo(-w * 0.09, -w * 0.24); c.closePath(); c.fill(); c.restore(); }
+  letters(c, 'J2S', w * 0.5, h * 0.56, h * 0.18, '#b3202f', SANS); letters(c, 'Junior Supélec Stratégie', w * 0.5, h * 0.67, h * 0.036, '#4c4c50', SANS);
+  c.fillStyle = '#b3202f'; c.fillRect(0, h * 0.93, w, h * 0.07);
+};
+G.toss = (c, w, h, seed) => {
+  noiseFill(c, w, h, hex('#2c3f78'), 0.35, seed, 6, 3);
+  c.fillStyle = '#c9342f'; c.beginPath(); c.moveTo(0, 0); c.lineTo(w, 0); c.lineTo(w, h * 0.2); c.quadraticCurveTo(w * 0.5, h * 0.1, 0, h * 0.27); c.fill();
+  c.fillStyle = 'rgba(255,255,255,0.16)'; for (let i = 0; i < 9; i++) c.fillRect(0, h * (0.62 + i * 0.032), w * (0.45 + 0.5 * Math.abs(Math.sin(i * 2.1))), h * 0.012);
+  letters(c, 'TOSS', w * 0.5, h * 0.4, h * 0.2, '#f3f1ea', SANS); letters(c, '2010', w * 0.5, h * 0.54, h * 0.11, '#f3f1ea', SANS);
+  c.fillStyle = '#f3f1ea'; c.fillRect(0, h * 0.92, w, h * 0.08);
+};
+G.tennis = (c, w, h, seed) => { // player painted in black on the cork
+  noiseFill(c, w, h, hex('#a98350'), 0.16, seed, 40, 3);
+  c.strokeStyle = c.fillStyle = '#1b1a1a'; c.lineCap = c.lineJoin = 'round';
+  const line = (wd, ...p) => { c.lineWidth = h * wd; c.beginPath(); p.forEach(([x, y], i) => c[i ? 'lineTo' : 'moveTo'](w * x, h * y)); c.stroke(); };
+  line(0.1, [0.5, 0.33], [0.47, 0.55]); line(0.06, [0.47, 0.57], [0.57, 0.68], [0.53, 0.87], [0.57, 0.88]); line(0.06, [0.46, 0.57], [0.38, 0.7], [0.27, 0.8], [0.25, 0.77]);
+  line(0.035, [0.51, 0.3], [0.61, 0.24], [0.68, 0.12]); line(0.035, [0.49, 0.31], [0.39, 0.4], [0.32, 0.33]);
+  c.beginPath(); c.arc(w * 0.51, h * 0.19, h * 0.055, 0, 7); c.fill();
+  line(0.014, [0.68, 0.12], [0.735, 0.1]); c.lineWidth = h * 0.012; c.beginPath(); c.ellipse(w * 0.785, h * 0.085, w * 0.05, h * 0.055, -0.2, 0, 7); c.stroke();
+  c.beginPath(); c.arc(w * 0.86, h * 0.2, h * 0.02, 0, 7); c.fill();
+  c.fillStyle = '#eceae2'; c.fillRect(w * 0.06, h * 0.1, w * 0.13, h * 0.28); c.fillStyle = '#4c95a8'; c.fillRect(w * 0.06, h * 0.1, w * 0.13, h * 0.07);
+};
+G.flames = (c, w, h, seed) => { // fresco of the corridor, posters over it
+  const r = rng(seed);
+  c.fillStyle = '#c93a14'; c.fillRect(0, 0, w, h);
+  for (const [color, n, k] of [['#e2701a', 26, 1], ['#f0a81f', 22, 0.75], ['#f5d23c', 16, 0.5]]) { c.fillStyle = color; for (let i = 0; i < n; i++) { const x = r() * w, y = h * (0.3 + r() * 0.8), a = w * 0.06 * k * (0.6 + r()), b = h * 0.5 * k * (0.5 + r()); c.beginPath(); c.moveTo(x - a, y); c.bezierCurveTo(x - a, y - b * 0.5, x + a * 0.6, y - b * 0.4, x + a * (r() - 0.3), y - b); c.bezierCurveTo(x + a * 1.4, y - b * 0.5, x + a, y - b * 0.2, x + a, y); c.fill(); } }
+  for (const [x, y, color] of [[0.12, 0.12, '#20232a'], [0.42, 0.2, '#25331f'], [0.7, 0.1, '#1d1d22']]) { c.fillStyle = color; c.fillRect(w * x, h * y, w * 0.17, h * 0.42); c.fillStyle = 'rgba(240,235,220,0.8)'; c.fillRect(w * (x + 0.02), h * (y + 0.05), w * 0.13, h * 0.05); for (let i = 0; i < 6; i++) c.fillRect(w * (x + 0.02), h * (y + 0.16 + i * 0.035), w * (0.05 + r() * 0.08), h * 0.012); }
+};
+G.frontPage = (c, w, h, seed) => { // front page of the school paper
+  const r = rng(seed);
+  c.fillStyle = '#eeebe1'; c.fillRect(0, 0, w, h);
+  letters(c, 'COURT-CIRCUIT', w * 0.5, h * 0.085, w * 0.115, '#1c1c1f'); c.fillStyle = '#b3202f'; c.fillRect(w * 0.05, h * 0.135, w * 0.9, h * 0.012);
+  letters(c, "Le journal de l'école", w * 0.5, h * 0.17, w * 0.045, '#4a4a4d', 'italic 400 SIZEpx Georgia, serif');
+  c.fillStyle = '#5f7488'; c.fillRect(w * 0.05, h * 0.21, w * 0.56, h * 0.33); c.fillStyle = '#c9b27a'; c.beginPath(); c.moveTo(w * 0.3, h * 0.24); c.lineTo(w * 0.2, h * 0.4); c.lineTo(w * 0.31, h * 0.39); c.lineTo(w * 0.27, h * 0.52); c.lineTo(w * 0.45, h * 0.34); c.lineTo(w * 0.34, h * 0.35); c.lineTo(w * 0.41, h * 0.24); c.fill();
+  c.fillStyle = 'rgba(50,50,54,0.75)'; for (let col = 0; col < 3; col++) for (let i = 0; i < 34; i++) { const y = 0.21 + i * 0.022; if (y > 0.95 || (col < 2 && y < 0.57)) continue; c.fillRect(w * (0.05 + col * 0.31), h * y, w * 0.28 * (i % 7 === 6 ? 0.5 : 0.93 + r() * 0.07), h * 0.008); }
+};
+G.sitePlan = (c, w, h, seed) => { // plan of a site under glass, with numbered buildings
+  c.fillStyle = '#e9ebe4'; c.fillRect(0, 0, w, h); c.fillStyle = '#c9d8b4'; c.fillRect(w * 0.03, h * 0.16, w * 0.94, h * 0.78);
+  letters(c, 'CESAL : PLAN DES RÉSIDENCES', w * 0.5, h * 0.085, h * 0.085, '#1f3f5c', SANS);
+  c.strokeStyle = '#f4f2ea'; c.lineWidth = h * 0.05; c.beginPath(); c.moveTo(w * 0.03, h * 0.7); c.bezierCurveTo(w * 0.3, h * 0.5, w * 0.6, h * 0.9, w * 0.97, h * 0.55); c.stroke();
+  const r = rng(seed); c.lineWidth = 1; c.strokeStyle = '#2b3b48';
+  for (let i = 0; i < 9; i++) { const x = w * (0.08 + (i % 5) * 0.18), y = h * (i < 5 ? 0.24 : 0.74) + r() * h * 0.05, a = w * 0.12, b = h * 0.16; c.fillStyle = i % 4 ? '#b9c4cc' : '#c0503c'; c.fillRect(x, y, a, b); c.strokeRect(x, y, a, b); for (let k = 1; k < 6; k++) { c.beginPath(); c.moveTo(x + (a * k) / 6, y); c.lineTo(x + (a * k) / 6, y + b); c.stroke(); } }
+};
+G.greenBoard = (c, w, h, seed) => {
+  noiseFill(c, w, h, hex('#1f6b4b'), 0.1, seed, 4, 3);
+  const r = rng(seed);
+  for (const [x, y, a, b] of [[0.07, 0.12, 0.2, 0.5], [0.33, 0.08, 0.17, 0.42], [0.58, 0.16, 0.13, 0.3], [0.77, 0.1, 0.17, 0.45], [0.36, 0.6, 0.22, 0.3]]) { c.fillStyle = ['#efece2', '#22242c', '#e8d77a', '#dfe7ec'][Math.floor(r() * 4)]; c.fillRect(w * x, h * y, w * a, h * b); c.fillStyle = ['#c03a2b', '#3f77a0', '#d98a2b'][Math.floor(r() * 3)]; c.fillRect(w * x, h * y, w * a, h * b * 0.22); c.fillStyle = 'rgba(130,130,130,0.8)'; for (let i = 0; i < 5; i++) c.fillRect(w * (x + 0.015), h * (y + b * (0.36 + i * 0.12)), w * a * (0.4 + r() * 0.4), h * 0.012); }
+};
+G.popArt = (c, w, h) => {
+  G.sheet(c, w, h, '#f3f1ea');
+  c.fillStyle = '#e0a3a0'; for (let y = 0; y < 26; y++) for (let x = 0; x < 20; x++) { const p = w * (0.26 + (x + (y % 2) / 2) * 0.03), q = h * (0.24 + y * 0.022); if (((p - w * 0.54) / (w * 0.25)) ** 2 + ((q - h * 0.5) / (h * 0.3)) ** 2 < 1) { c.beginPath(); c.arc(p, q, w * 0.008, 0, 7); c.fill(); } }
+  c.fillStyle = '#f0cf2e'; c.strokeStyle = '#17171a'; c.lineWidth = w * 0.014;
+  c.beginPath(); c.moveTo(w * 0.8, h * 0.4); c.bezierCurveTo(w * 0.86, h * 0.06, w * 0.3, h * 0.02, w * 0.16, h * 0.3); c.bezierCurveTo(w * 0.06, h * 0.5, w * 0.2, h * 0.66, w * 0.1, h * 0.86); c.bezierCurveTo(w * 0.34, h * 0.84, w * 0.3, h * 0.62, w * 0.29, h * 0.5); c.bezierCurveTo(w * 0.3, h * 0.36, w * 0.5, h * 0.33, w * 0.58, h * 0.24); c.bezierCurveTo(w * 0.62, h * 0.32, w * 0.72, h * 0.34, w * 0.8, h * 0.4); c.fill(); c.stroke();
+  for (const x of [0.45, 0.66]) { c.beginPath(); c.moveTo(w * (x - 0.07), h * 0.45); c.quadraticCurveTo(w * x, h * 0.4, w * (x + 0.07), h * 0.46); c.quadraticCurveTo(w * x, h * 0.49, w * (x - 0.07), h * 0.45); c.stroke(); c.fillStyle = '#2f6da0'; c.beginPath(); c.arc(w * x, h * 0.448, w * 0.022, 0, 7); c.fill(); c.beginPath(); c.moveTo(w * (x - 0.08), h * 0.4); c.quadraticCurveTo(w * x, h * 0.35, w * (x + 0.08), h * 0.39); c.stroke(); }
+  c.beginPath(); c.moveTo(w * 0.57, h * 0.48); c.quadraticCurveTo(w * 0.6, h * 0.58, w * 0.55, h * 0.6); c.stroke();
+  c.fillStyle = '#c8202c'; c.beginPath(); c.moveTo(w * 0.46, h * 0.68); c.quadraticCurveTo(w * 0.52, h * 0.64, w * 0.56, h * 0.665); c.quadraticCurveTo(w * 0.6, h * 0.64, w * 0.65, h * 0.68); c.quadraticCurveTo(w * 0.56, h * 0.74, w * 0.46, h * 0.68); c.fill(); c.stroke();
+  c.beginPath(); c.moveTo(w * 0.31, h * 0.6); c.quadraticCurveTo(w * 0.42, h * 0.84, w * 0.58, h * 0.82); c.quadraticCurveTo(w * 0.74, h * 0.76, w * 0.79, h * 0.5); c.stroke();
+};
 // Room plate: the blue signs with white lettering of the campus.
 G.plate = (ctx, w, h, text) => {
   ctx.fillStyle = '#3f77a0'; ctx.fillRect(0, 0, w, h);
@@ -509,14 +583,21 @@ G.plate = (ctx, w, h, text) => {
   ctx.fillText(text, w / 2, h * 0.53);
   ctx.textAlign = 'left';
 };
+// Dishes and their prices, in two columns.
+function priced(ctx, w, h, list, left, column) {
+  const rows = Math.ceil(list.length / 2);
+  ctx.textBaseline = 'middle'; ctx.font = `600 ${h * 0.125}px "Segoe UI", Arial, sans-serif`;
+  list.forEach(([name, price], i) => {
+    const x = w * (left + Math.floor(i / rows) * (column + 0.02)), y = h * (0.22 + ((i % rows) * 0.56) / (rows - 1));
+    ctx.textAlign = 'left'; ctx.fillStyle = '#f2ede0'; ctx.fillText(name, x, y, w * column * 0.7);
+    ctx.textAlign = 'right'; ctx.fillStyle = '#e8b84a'; ctx.fillText(price, x + w * column * 0.94, y);
+  });
+  ctx.textAlign = 'left';
+}
 // Board above the pizza stand.
 G.menu = (ctx, w, h) => {
   ctx.fillStyle = '#26302c'; ctx.fillRect(0, 0, w, h);
-  ctx.textBaseline = 'middle'; ctx.fillStyle = '#f2ede0';
-  ['Margherita', 'Reine', 'Quatre fromages', 'Orientale', 'Chorizo', 'Végétarienne'].forEach((t, i) => {
-    const x = w * (i < 3 ? 0.06 : 0.42), y = h * (0.22 + (i % 3) * 0.28);
-    ctx.font = `600 ${h * 0.15}px "Segoe UI", Arial, sans-serif`; ctx.fillText(t, x, y);
-  });
+  priced(ctx, w, h, [['Margherita', '4,50'], ['Reine', '5,00'], ['Quatre fromages', '5,50'], ['Orientale', '5,50'], ['Chorizo', '5,00'], ['Végétarienne', '5,00']], 0.03, 0.36);
   drawPizza(ctx, w * 0.86, h * 0.5, h * 0.42, true);
 };
 // Dark floor tiles behind the counters.
@@ -988,6 +1069,19 @@ const MAP = {
   sign_mesny: (c, w, h) => G.plate(c, w, h, 'Amphi Mesny'),
   sign_boucherot: (c, w, h) => G.plate(c, w, h, 'Amphi Boucherot'),
   sign_ferrie: (c, w, h) => G.plate(c, w, h, 'Amphi Ferrié'),
+  sign_blondel: (c, w, h) => G.plate(c, w, h, 'Amphi Blondel'),
+  ...Object.fromEntries(['BDE', 'BDA', 'BDS', 'J2S', 'Forum'].map((n) => [`sign_${n.toLowerCase()}`, (c, w, h) => G.plate(c, w, h, n)])),
+  banner_bda: (c, w, h) => G.bannerBda(c, w, h),
+  banner_j2s: (c, w, h) => G.bannerJ2s(c, w, h),
+  sign_court_circuit: (c, w, h) => G.plate(c, w, h, 'Court-Circuit'),
+  une_journal: (c, w, h, s) => G.frontPage(c, w, h, s),
+  sign_cesal: (c, w, h) => G.plate(c, w, h, 'CESAL'),
+  plan_residence: (c, w, h, s) => G.sitePlan(c, w, h, s),
+  toss: (c, w, h, s) => G.toss(c, w, h, s),
+  fresque_tennis: (c, w, h, s) => G.tennis(c, w, h, s),
+  fresque_feu: (c, w, h, s) => G.flames(c, w, h, s),
+  tableau_vert: (c, w, h, s) => G.greenBoard(c, w, h, s),
+  pop_art: (c, w, h) => G.popArt(c, w, h),
   facade: (c, w, h, s) => G.facade(c, w, h, s),
   roof_gravel: (c, w, h, s) => G.ground(c, w, h, s, hex('#a39a88')),
   roof_slate: (c, w, h, s) => G.ground(c, w, h, s, hex('#4c566a')),

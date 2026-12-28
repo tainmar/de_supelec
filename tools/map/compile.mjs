@@ -66,10 +66,10 @@ export function build(sources, textures, { drop } = {}) {
   return map;
 }
 
-// The zones of one map, or all of them.
+// The zones of one map, or all of them, in the order of shared/maps.js: where two brushes share a surface, the first draws it.
 export function readSources(id = null, dir = path.join(ROOT, 'maps', 'src')) {
-  const files = id ? MAPS[id].zones.map((z) => `${z}.map`) : fs.readdirSync(dir).filter((f) => f.endsWith('.map'));
-  return files.sort().map((f) => ({ file: f, text: fs.readFileSync(path.join(dir, f), 'utf8') }));
+  const files = id ? MAPS[id].zones.map((z) => `${z}.map`) : fs.readdirSync(dir).filter((f) => f.endsWith('.map')).sort();
+  return files.map((f) => ({ file: f, text: fs.readFileSync(path.join(dir, f), 'utf8') }));
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

@@ -132,12 +132,22 @@ export function hangProps(map, { picture, box, disc, clear, taken, colors }) {
       else if (kind === 1 || kind === 5) { // extinguisher under its sign, evacuation plan beside it
         if (!bare(f, a, floor + 45, 34, 74)) continue;
         const up = [f.n, f.across, [0, 0, 1]], low = place(f, a, floor + 26, 4.2);
-        disc(f.fi, low, 3.1, 17, up, colors.red);
-        disc(f.fi, [low[0], low[1], low[2] + 17], 1.9, 1.6, up, colors.red);
-        disc(f.fi, [low[0], low[1], low[2] + 18.6], 1, 2.6, up, colors.black);
-        box(f.fi, place(f, a, floor + 47.4, 4.6), [0.7, 0.45, 2.6], axes(f), colors.black);
-        box(f.fi, place(f, a, floor + 36, 0.8), [1.6, 5, 0.8], axes(f), colors.steel);
-        box(f.fi, place(f, a + 3.6, floor + 37, 4.2), [0.5, 7, 0.5], axes(f), colors.black);
+        const turned = (z, r, h, color) => disc(f.fi, [low[0], low[1], low[2] + z], r, h, up, color);
+        const part = (x, y, z, size, color) => box(f.fi, place(f, a + x, floor + 26 + z, 4.2 + y), size, axes(f), color); // size: half width, height, depth
+        turned(-0.6, 2.9, 0.6, colors.black);
+        turned(0, 3.1, 16, colors.red);
+        for (const [z, r] of [[16, 3], [16.5, 2.7], [17, 2.2], [17.5, 1.6]]) turned(z, r, 0.5, colors.red); // rounded shoulder
+        turned(5, 3.16, 7, colors.cream); turned(10.4, 3.2, 1, colors.red); // label
+        turned(18, 1.1, 1.4, colors.steel); turned(19.4, 0.8, 1.2, colors.black);
+        part(0, 0.7, 20.6, [0.45, 0.3, 2.2], colors.black); part(0, 1, 22, [0.45, 0.22, 2.6], colors.red); // lever and handle
+        part(-1.3, 0, 18.8, [0.5, 0.5, 0.5], colors.white); // gauge
+        const hose = [[0.8, 19.6], [2.6, 19.4], [3.8, 17.6], [4.1, 14], [4, 9], [3.9, 5]];
+        for (let i = 1; i < hose.length; i++) {
+          const [x0, z0] = hose[i - 1], [x1, z1] = hose[i], l = Math.hypot(x1 - x0, z1 - z0), c = (x1 - x0) / l, v = (z1 - z0) / l;
+          box(f.fi, place(f, a + (x0 + x1) / 2, floor + 26 + (z0 + z1) / 2, 4.2), [0.38, l / 2 + 0.2, 0.38], [[f.across[0] * v, f.across[1] * v, -c], [f.across[0] * c, f.across[1] * c, v], f.n], colors.black);
+        }
+        part(3.9, 0, 3.4, [0.6, 1.8, 0.6], colors.black); // nozzle
+        part(0, -3.4, 10, [1.6, 5, 0.8], colors.steel); // wall bracket
         flat(f, 'fire', a, floor + 72, 9, 9);
         if (bare(f, a + 22, eye, 22, 18)) flat(f, 'plan', a + 22, eye, 20, 14.4, colors.white);
         taken.push([...c, 45]);

@@ -1,14 +1,19 @@
 // Tables and desks, laid with what their owners left there.
 import { C, STEEL } from './colors.js';
+import { work } from './school.js';
 import { books, cup, bottle, pizza, fruit, lamp, laptop } from './small.js';
 
-// look: length x depth.
+// look: length x depth; with "travail", papers and pads for those who sit on both sides instead of what is left of a meal.
 function table(m, r, look = '98x54') {
-  const [w, d] = look.split('x').map((x) => x / 2);
+  const [size, used] = look.split(' '), [w, d] = size.split('x').map((x) => x / 2);
   m.use('oak');
   m.block([-w, -d, 27.6], [w, d, 29.4], 0.7);
   for (const s of [-1, 1]) { m.block([-w + 7, s * (d - 6) - 0.5, 24.6], [w - 7, s * (d - 6) + 0.5, 27.6], 0.2); m.block([s * (w - 7) - 0.5, -d + 6, 24.6], [s * (w - 7) + 0.5, d - 6, 27.6], 0.2, { grain: 1 }); }
   for (const x of [-1, 1]) for (const y of [-1, 1]) m.block([x * (w - 6) - 1.5, y * (d - 5) - 1.5, 0], [x * (w - 6) + 1.5, y * (d - 5) + 1.5, 27.6], 0.8, { grain: 2, bend: (p) => { const k = 1 - 0.25 * (1 - p[2] / 27.6); return [x * (w - 6) + (p[0] - x * (w - 6)) * k + x * (1 - p[2] / 27.6) * 1.6, y * (d - 5) + (p[1] - y * (d - 5)) * k + y * (1 - p[2] / 27.6) * 1.6, p[2]]; } });
+  if (used) {
+    for (const s of [-1, 1]) for (const x of w > 40 ? [-0.62, 0, 0.62] : [-0.5, 0.5]) if (r() < 0.6) work(m, r, x * w, s * d * 0.45, 29.45);
+    return;
+  }
   // left over from breakfast
   if (r() < 0.6) pizza(m, r, (r() - 0.5) * w, (r() - 0.5) * d * 0.5, 29.4);
   for (let i = 0; i < 3; i++) if (r() < 0.75) bottle(m, r, (r() - 0.5) * w * 1.6, (r() - 0.5) * d * 1.4, 29.4);
@@ -47,7 +52,7 @@ function desk(m, r, look = '45x42') {
 }
 
 export default {
-  table: { name: 'Table à manger', on: 'floor', looks: ['98x54', '70x40'], draw: table },
+  table: { name: 'Table à manger', on: 'floor', looks: ['98x54', '70x40', '98x54 travail', '70x40 travail'], draw: table },
   coffee: { name: 'Table basse', on: 'floor', looks: [''], draw: coffee },
   desk: { name: "Bureau d'étudiant", on: 'wall', looks: ['36x25', '45x42'], draw: desk },
 };

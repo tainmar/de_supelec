@@ -4,7 +4,7 @@
 import { CONTENTS } from './mapdata.js';
 import { PLAYER_MINS, PLAYER_MAXS, RULES } from './constants.js';
 
-const DIST_EPSILON = 0.03125;
+export const DIST_EPSILON = 0.03125;
 
 export function newTrace(end) {
   return {

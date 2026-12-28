@@ -259,7 +259,7 @@ void main() {
 #endif
   vec3 h = normalize(V + sunDir);
   float a = max(rough * rough, 0.02), d = dot(N, h) * dot(N, h) * (a * a - 1.0) + 1.0;
-  spec += SUNLIGHT * 1.2 * sunny * min(a * a / (3.14 * d * d), 12.0) * (0.04 + 0.96 * pow(1.0 - max(dot(V, h), 0.0), 5.0)) * max(dot(N, sunDir), 0.0);
+  spec += SUNLIGHT * 1.2 * sunny * min(a * a / (3.14 * d * d), 12.0) * (0.04 + 0.96 * pow(1.0 - clamp(dot(V, h), 0.0, 1.0), 5.0)) * max(dot(N, sunDir), 0.0);
 
 #ifdef GLASS
   float fres = 0.04 + 0.96 * pow(1.0 - nv, 5.0);

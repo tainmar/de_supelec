@@ -1,7 +1,8 @@
 // The library of objects: furniture, belongings, cars. Everything is modelled in code, nothing is downloaded. Browse it at
 // /client/objets.html.
 //
-// The map only says "this object, here, turned like that" (env_prop entities: kind, origin, angles, look), over invisible
+// The map only says "this object, here, turned like that" (env_prop entities: kind, origin, angles, look, and height above
+// its origin for what stands on a counter: the origin stays on the floor, which gives its light), over invisible
 // blocks for the collisions. Redrawing an object changes it everywhere, without compiling the maps again.
 //
 // Each card:  name: shown in the catalogue;  looks: its variants (colour, size), the first one by default;
@@ -18,12 +19,18 @@ import belongings from './belongings.js';
 import cars from './car.js';
 import school from './school.js';
 import cafeteria from './cafeteria.js';
+import pizza from './pizza.js';
+import hall from './hall.js';
 
-export const FAMILIES = { 'Assises': seats, 'Tables': tables, 'Rangements et cuisine': storage, 'Textiles': textiles, 'Déco et lumières': decor, 'Affaires': belongings, 'École': school, 'Cafétéria': cafeteria, 'Dehors': cars };
-export const CATALOG = Object.assign({}, ...Object.values(FAMILIES));
+export const FAMILIES = { 'Assises': seats, 'Tables': tables, 'Rangements et cuisine': storage, 'Textiles': textiles, 'Déco et lumières': decor, 'Affaires': belongings, 'École': school, 'Cafétéria': cafeteria, 'Pizzeria et tables': pizza, 'Halls et gymnase': hall, 'Dehors': cars };
+export const CATALOG = {};
+for (const [kind, card] of Object.values(FAMILIES).flatMap(Object.entries)) {
+  if (CATALOG[kind]) throw new Error(`two objects are called ${kind}`);
+  CATALOG[kind] = card;
+}
 
 // How far around an object to look for the light that falls on it.
-const REACH = { car: 62, bed: 36, table: 60, rug: 70, sofa: 36, lecture: 30, reading: 66, stack: 40, counter: 45, bench: 30, bistro: 28, coffeeBar: 45 };
+const REACH = { car: 62, bed: 36, table: 60, rug: 70, sofa: 36, lecture: 30, reading: 66, stack: 40, counter: 45, bench: 30, bistro: 28, coffeeBar: 45, oven: 66, prep: 40, bar: 60, slices: 50, till: 40, board: 30, stall: 40, lecturer: 40, podium: 36, crate: 36, lockers: 30, gymbench: 30, balls: 30 };
 
 // The random draws of an object: the same few everywhere, so that each is modelled only once.
 const DRAWS = 4;
@@ -46,7 +53,7 @@ export function furnish(entities, lightAt, coarse) {
     const look = e.look || card.looks[0], seed = i % DRAWS, name = `${e.kind} ${look} ${seed}`, far = e.kind === 'car';
     if (!models.has(name)) models.set(name, drawObject(e.kind, look, seed, coarse));
     const o = e.origin.split(/\s+/).map(Number), a = (Number(e.angles?.split(/\s+/)[1] ?? 0) * Math.PI) / 180;
-    const place = { x: o[0], y: o[2], z: -o[1], c: Math.cos(a), s: Math.sin(a), light: lightAt(o[0], o[1], o[2], REACH[e.kind] ?? 24) };
+    const place = { x: o[0], y: o[2] + Number(e.height ?? 0), z: -o[1], c: Math.cos(a), s: Math.sin(a), light: lightAt(o[0], o[1], o[2], REACH[e.kind] ?? 24) };
     for (const part of models.get(name)) {
       const key = `${part.material} ${Math.floor(o[0] / 700)} ${Math.floor(o[1] / 700)} ${far}`;
       let b = batches.get(key);

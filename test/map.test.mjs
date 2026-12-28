@@ -101,6 +101,10 @@ test('the rooms of the student clubs, the offices south of the gym and the rooms
   near(stroll(school, [1537, 1520, 274], [1537, 1600, 274]), 237);
 });
 
+test('the doors at the foot of the east stairs of the RU are wide open', () => {
+  for (const x of [625, 656, 690]) near(stroll(school, [x, -600, 54], [x, -480, 54]), 17);
+});
+
 test('sliding along a wall never catches on the joint between two brushes', () => {
   const box = (x0, x1) => [1, 0, 0, x1, -1, 0, 0, -x0, 0, 1, 0, 0, 0, -1, 0, 32, 0, 0, 1, 100, 0, 0, -1, 0]; // wall behind y = 0
   const wall = new World({

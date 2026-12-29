@@ -39,9 +39,14 @@ export const VIEW_DUCK = 12;
 export const TEAM = { SPEC: 0, T: 1, CT: 2 };
 export const TEAM_NAME = ['Spectateurs', 'Terroristes', 'Anti-Terroristes'];
 
+export const CLOSE_IDLE = 4001; // WebSocket close code of a player removed for doing nothing
+
 export const RULES = {
   maxPlayers: 12,
   maxPerTeam: 6,
+  awayAfter: 60, // s without touching anything: shown as away to the others
+  idleKick: 300, // out of the campus or of the game
+  idleWarning: 30, // s before that
   startMoney: 800,
   maxMoney: 16000,
   warmupMoney: 16000,

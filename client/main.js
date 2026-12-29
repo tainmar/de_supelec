@@ -7,7 +7,7 @@ import { Cafeteria } from '/shared/cafeteria.js';
 import { PC_REACH, TALK_REACH, findPc } from '/shared/campus.js';
 import { World } from '/shared/collision.js';
 import {
-  TICK_DT, TICK_MS, INTERP_MS, BTN, TEAM, WEAPONS, WEAPON_IDS, EQUIPMENT_FLAGS, RULES, AWP_ZOOM, FOV_DEFAULT, PLAYER_MINS, VIEW_DUCK,
+  TICK_DT, TICK_MS, INTERP_MS, BTN, TEAM, WEAPONS, WEAPON_IDS, EQUIPMENT_FLAGS, RULES, AWP_ZOOM, FOV_DEFAULT, PLAYER_MINS, VIEW_DUCK, CLOSE_IDLE,
 } from '/shared/constants.js';
 import { UtilityEffects, poseEquipment } from './render/utility.js';
 import { simulateCmd, unpackSimState, currentItem, currentSpread, hasShield } from '/shared/sim.js';
@@ -399,7 +399,7 @@ async function connect(mode, button = $(mode + 'Btn'), at = undefined) {
     try { m = JSON.parse(e.data); } catch { return; }
     onMessage(m);
   };
-  ws.onclose = () => {
+  ws.onclose = (e) => {
     if (S.ws !== ws) return; // left on purpose
     const wasConnected = S.connected, { stroll, code: lost } = S;
     S.connected = false;
@@ -410,7 +410,9 @@ async function connect(mode, button = $(mode + 'Btn'), at = undefined) {
       resetGameState();
       showScreen(stroll ? 'lobby' : 'pcMenu');
       // phones drop the connection whenever the app goes to the background: make coming back one tap
-      lobbyMsg(stroll ? 'Déconnecté du serveur.' : 'Déconnecté du serveur. « Rejoindre » vous ramène dans la partie.');
+      const min = RULES.idleKick / 60;
+      if (e.code === CLOSE_IDLE) lobbyMsg(stroll ? `Tu as quitté le campus après ${min} minutes sans rien toucher.` : `Sorti de la partie après ${min} minutes sans rien toucher. « Rejoindre » vous y ramène.`);
+      else lobbyMsg(stroll ? 'Déconnecté du serveur.' : 'Déconnecté du serveur. « Rejoindre » vous ramène dans la partie.');
       if (!stroll) {
         suggestJoin(lost);
         // after a restart of the server, the game is gone: do not send the player back to it
@@ -1102,6 +1104,18 @@ function send(obj) {
   if (S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringify(obj));
 }
 
+// Tells the server that someone is there: it shows as away, then removes, those who touch nothing (RULES.awayAfter, idleKick).
+const INPUT_EVERY = 2000;
+let inputSent = 0;
+function reportInput(now = performance.now()) {
+  if (!S.connected || now - inputSent < INPUT_EVERY) return;
+  inputSent = now;
+  send({ t: 'input' });
+}
+for (const type of ['keydown', 'pointerdown', 'wheel', 'input']) window.addEventListener(type, () => reportInput(), { capture: true, passive: true });
+// browsers also send mouse moves when only the page moved under the pointer
+window.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || e.movementX || e.movementY) reportInput(); }, { capture: true, passive: true });
+
 function serverNow() { return performance.now() + (S.clockOffset ?? 0); }
 function renderTime() { return serverNow() - INTERP_MS; }
 
@@ -1132,6 +1146,8 @@ function onMessage(m) {
 
 function onWelcome(m) {
   S.connected = true;
+  inputSent = -Infinity; S.idleWarned = false;
+  reportInput();
   S.myId = m.id;
   S.seed = m.seed;
   S.code = m.code;
@@ -1156,11 +1172,12 @@ function onWelcome(m) {
 function onRoster(m) {
   const seen = new Set();
   for (const r of m.l) {
-    const [id, name, team, kills, deaths, alive, ping, bomb] = r;
+    const [id, name, team, kills, deaths, alive, ping, bomb, away] = r;
     seen.add(id);
-    S.roster.set(id, { id, name, team, kills, deaths, alive: !!alive, ping, bomb: !!bomb });
+    S.roster.set(id, { id, name, team, kills, deaths, alive: !!alive, ping, bomb: !!bomb, away: !!away });
   }
   for (const id of [...S.roster.keys()]) if (!seen.has(id)) S.roster.delete(id);
+  if (S.idleWarned && !S.roster.get(S.myId)?.away) { S.idleWarned = false; hud.center('', '', 0); }
   if (!$('scoreboard').classList.contains('hidden')) showScores();
   if (S.teamOpen) {
     let t = 0, ct = 0;
@@ -1343,15 +1360,20 @@ function bleed(pos, dir) {
 }
 
 // Names of the others on the campus, and what they write in the chat, above their heads.
+const awayNote = (id) => (S.roster.get(id)?.away ? 'absent' : '');
 function sayAloud(id, name, text) {
   // one's own only shows in third person, to see what the others see
   const mine = (v) => !S.firstPerson && !!S.renderOrigin && !!v.set(S.renderOrigin[0], S.renderOrigin[2] + 46, -S.renderOrigin[1]);
   const above = id === S.myId ? mine : (v) => { const b = S.bodies.get(id); return !!(b?.visible && b.pos && b.near) && !!v.set(b.pos[0], b.pos[2] + 46, -b.pos[1]); };
-  if (id !== S.myId || text) labels.set('j' + id, text ? 'speech' : 'name', name, text, above, text ? performance.now() + 4000 + text.length * 60 : Infinity);
+  if (id !== S.myId || text) labels.set('j' + id, text ? 'speech' : 'name', name, text || awayNote(id), above, text ? performance.now() + 4000 + text.length * 60 : Infinity);
 }
 
 function handleEvent(ev, priv = false) {
   switch (ev.e) {
+    case 'idle':
+      S.idleWarned = true;
+      hud.center(S.stroll ? 'Tu es toujours là ?' : 'Vous êtes toujours là ?', `${S.touch ? 'Touche' + (S.stroll ? '' : 'z') + ' l’écran' : 'Bouge' + (S.stroll ? '' : 'z') + ' la souris'} pour rester : sortie dans ${ev.s} s`, 10500);
+      break;
     case 'say': people.say(ev.n, ev.s); break;
     case 'blind':
       if (S.alive) utility.flash(ev);
@@ -1471,6 +1493,7 @@ function handleEvent(ev, priv = false) {
       const texts = {
         join: () => `${ev.n} ${S.stroll ? 'arrive sur le campus' : 'a rejoint la partie'}.`,
         leave: () => `${ev.n} ${S.stroll ? 'est parti ailleurs' : 'a quitté la partie'}.`,
+        idle: () => `${ev.n} ${S.stroll ? 'a quitté le campus' : 'est sorti de la partie'} : absent depuis trop longtemps.`,
         team: () => `${ev.n} rejoint ${ev.t === T ? 'les Terroristes' : ev.t === CT ? 'les Anti-Terroristes' : 'les spectateurs'}.`,
         teamfull: () => 'Cette équipe est pleine.',
       };
@@ -1733,7 +1756,8 @@ function updateBodies(dt) {
       if (b.model.stroll(b.ducked ? 1 : duck, st.vel, b.face, st.yaw, st.pitch * 0.6, dt, (st.flags & 2) !== 0) && speed > 80) audio.step(st.pos, speed > 180 ? 0.6 : 0.35);
       const d = Math.hypot(st.pos[0] - camera.position.x, st.pos[1] + camera.position.z);
       b.near = d < 1400 && (d < 200 || S.world.traceLine([camera.position.x, -camera.position.z, camera.position.y], [st.pos[0], st.pos[1], st.pos[2] + 30]).fraction > 0.99);
-      if (!labels.all.has('j' + id)) sayAloud(id, playerName(id), '');
+      const label = labels.all.get('j' + id);
+      if (!label || (label.kind === 'name' && label.text !== awayNote(id))) sayAloud(id, playerName(id), '');
     } else {
     b.model.setWeapon(st.weapon === 'c4' && !(st.flags & 8) ? 'c4' : st.weapon, (st.flags & 512) !== 0);
     b.model.bombPack.visible = (st.flags & 64) !== 0 && st.weapon !== 'c4';
@@ -2030,7 +2054,7 @@ function updateHud(now, dt) {
       if (h) { best = h.t; aim = utility.obscured(eye,b.pos) ? null : id; }
     }
   }
-  if (aim) hud.aimName(playerName(aim), playerTeam(aim), playerTeam(aim) === S.team);
+  if (aim) hud.aimName(playerName(aim) + (awayNote(aim) && ' (absent)'), playerTeam(aim), playerTeam(aim) === S.team);
   else hud.useHint(!S.touch && S.alive && st && inGame() && actionLabel(availableAction(st)));
   if (S.touch) updateTouchHud();
 }
@@ -2102,6 +2126,7 @@ function frame(now) {
     let n = 0;
     while (S.acc >= TICK_DT && n < 16) { tick(); S.acc -= TICK_DT; n++; }
     if (S.acc > TICK_DT * 4) S.acc = 0;
+    if (keys.size || mouseButtons || touch.fingers.size) reportInput(now); // held down: no new event
     if (now - S.lastPingSent > 2000) { S.lastPingSent = now; send({ t: 'ping', c: now, rtt: S.rtt }); }
   }
   const alpha = Math.min(1, S.acc / TICK_DT);

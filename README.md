@@ -26,6 +26,10 @@ Open [the website](https://supelec.procrastination.land), choose a nickname and 
 | V | first person or third person |
 | N / Tab / Y | large plan / who is there / say something: it shows in a bubble above your head |
 
+### Away players
+
+On the campus and in a match, someone who touches nothing (keyboard, mouse, screen) for 1 minute shows as **absent** to the others: above their head on the campus, next to their name on the Tab list and when aimed at in a match. After 5 minutes they are taken out, with a warning in the last 30 seconds. The delays are `awayAfter`, `idleKick` and `idleWarning` in `shared/constants.js`. The server keeps the time; the page only tells it, every 2 seconds at most, that something was touched, because movement commands arrive even when nobody is there.
+
 ### Counter-Supélec
 
 The match game is not in the menu: it is on the old computer in the BDE (student union) room. Sit down in front of it with **E**. When you leave the match, you are back in front of the computer. An invite link still opens the match directly, and so does `/?cs`.

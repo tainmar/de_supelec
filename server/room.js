@@ -4,7 +4,7 @@ import crypto from 'node:crypto';
 import { Cafeteria } from '../shared/cafeteria.js';
 import { World } from '../shared/collision.js';
 import {
-  TICK_MS, SNAPSHOT_EVERY, BTN, RULES, WEAPONS, EQUIP, EQUIPMENT_FLAGS, TEAM, HITGROUP, HITGROUP_MULT, MAX_UNLAG_MS, WEAPON_INDEX, equipPrice,
+  TICK_MS, SNAPSHOT_EVERY, BTN, RULES, WEAPONS, EQUIP, EQUIPMENT_FLAGS, TEAM, HITGROUP, HITGROUP_MULT, MAX_UNLAG_MS, WEAPON_INDEX, CLOSE_IDLE, equipPrice,
 } from '../shared/constants.js';
 import { newSimState, simulateCmd, giveWeapon, deploy, holster, bestWeapon, packSimState, currentItem, copySlots, hasShield, shieldActive } from '../shared/sim.js';
 import { GrenadeField, shieldHit } from './equipment.js';
@@ -76,6 +76,8 @@ export class Room {
       kills: 0, deaths: 0, seed: crypto.randomInt(0, 2 ** 31), lastSeq: 0, credit: MAX_CREDIT,
       history: [], ping: 0, respawnAt: 0, pitch: 0, yaw: 0, events: [], lastWorldVersion: 0,
       lastChat: 0, chatTokens: 5, msgTokens: 400, lastMsgRefill: Date.now(), joinedAt: this.time,
+      // last time a key, the mouse or the screen was touched, as told by the client. null: a page too old to tell it
+      lastInput: null, away: false, warned: 0,
     };
     this.players.set(id, p);
     this.rosterDirty = true;
@@ -84,16 +86,37 @@ export class Room {
     return p;
   }
 
-  removePlayer(id) {
+  // why: 'leave', or 'idle' when the room decided it
+  removePlayer(id, why = 'leave') {
     const p = this.players.get(id);
     if (!p) return;
     if (p.alive) this.dropOnDeath(p);
     if (this.bomb.state === 'planted' && this.bomb.defuser === id) this.abortDefuse();
     this.players.delete(id);
     this.rosterDirty = true;
-    this.broadcastEvent({ e: 'info', k: 'leave', n: p.name });
+    this.broadcastEvent({ e: 'info', k: why, n: p.name });
     if (this.players.size === 0) this.emptySince = Date.now();
     this.checkTeamsForWarmup();
+  }
+
+  // Commands arrive all the time, even with nobody at the keyboard: only what the client reports as input counts.
+  checkIdle() {
+    for (const p of this.players.values()) {
+      if (p.lastInput === null) continue;
+      const idle = (this.time - p.lastInput) / 1000, left = RULES.idleKick - idle;
+      if (left <= 0) {
+        this.removePlayer(p.id, 'idle');
+        try { p.ws.close(CLOSE_IDLE, 'idle'); } catch { /* already closed */ }
+        continue;
+      }
+      const away = idle >= RULES.awayAfter;
+      if (away !== p.away) { p.away = away; this.rosterDirty = true; }
+      const warned = left <= RULES.idleWarning ? Math.ceil(left / 10) : 0; // again every 10 s
+      if (warned !== p.warned) {
+        p.warned = warned;
+        if (warned) this.sendPrivate(p, { e: 'idle', s: warned * 10 });
+      }
+    }
   }
 
   teamCount(team) {
@@ -765,6 +788,7 @@ export class Room {
       }
     }
 
+    this.checkIdle();
     if (this.cafe.step(this.time, this.players)) this.worldVersion++;
     this.grenades.step();
     this.updatePhase();
@@ -901,7 +925,7 @@ export class Room {
   rosterMessage(showBomb) {
     const list = [];
     for (const p of this.players.values()) {
-      list.push([p.id, p.name, p.team, p.kills, p.deaths, p.alive ? 1 : 0, Math.round(p.ping), showBomb && p.sim.slots[5] && p.team === T ? 1 : 0]);
+      list.push([p.id, p.name, p.team, p.kills, p.deaths, p.alive ? 1 : 0, Math.round(p.ping), showBomb && p.sim.slots[5] && p.team === T ? 1 : 0, p.away ? 1 : 0]);
     }
     return JSON.stringify({ t: 'r', l: list });
   }
@@ -981,8 +1005,10 @@ export class Room {
   // ---------------------------------------------------------------- messages
 
   onMessage(p, msg) {
+    if (!this.players.has(p.id)) return; // removed, but the connection is not closed yet
     switch (msg.t) {
       case 'c': this.handleCmds(p, msg.c); break;
+      case 'input': p.lastInput = this.time; break;
       case 'team': this.setTeam(p, msg.team); break;
       case 'buy': if (typeof msg.i === 'string') this.buy(p, msg.i); break;
       case 'chat': this.chat(p, msg); break;

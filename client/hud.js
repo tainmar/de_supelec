@@ -272,7 +272,7 @@ export function renderPresent(roster, myId) {
   for (const p of [...roster.values()].sort((a, b) => a.name.localeCompare(b.name))) {
     const tr = document.createElement('tr');
     if (p.id === myId) tr.className = 'me';
-    for (const c of [p.name, '', p.ping + ' ms']) { const td = document.createElement('td'); td.textContent = c; tr.append(td); }
+    for (const c of [p.name, p.away ? 'Absent' : '', p.ping + ' ms']) { const td = document.createElement('td'); td.textContent = c; tr.append(td); }
     table.append(tr);
   }
   list.append(table);
@@ -301,7 +301,7 @@ export function renderScoreboard(roster, myId, scores) {
       const tr = document.createElement('tr');
       if (p.id === myId) tr.className = 'me';
       if (!p.alive && team !== TEAM.SPEC) tr.classList.add('dead');
-      const cells = [p.name, (p.bomb ? 'Bombe' : '') + (!p.alive && team !== TEAM.SPEC ? ' Mort' : ''), p.kills, p.deaths, p.ping];
+      const cells = [p.name, (p.bomb ? 'Bombe' : '') + (!p.alive && team !== TEAM.SPEC ? ' Mort' : '') + (p.away ? ' Absent' : ''), p.kills, p.deaths, p.ping];
       for (const c of cells) { const td = document.createElement('td'); td.textContent = String(c); tr.append(td); }
       table.append(tr);
     }
@@ -313,7 +313,7 @@ export function renderScoreboard(roster, myId, scores) {
     build(TEAM.CT, 'Anti-Terroristes', scores ? scores[1] : 0),
     build(TEAM.T, 'Terroristes', scores ? scores[0] : 0),
   );
-  const specs = teams[TEAM.SPEC].map((p) => p.name).join(', ');
+  const specs = teams[TEAM.SPEC].map((p) => p.name + (p.away ? ' (absent)' : '')).join(', ');
   $('scoreboardSpecs').textContent = specs ? 'Spectateurs : ' + specs : '';
 }
 

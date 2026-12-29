@@ -51,7 +51,7 @@ export class Campus extends Room {
   }
 
   onMessage(p, msg) {
-    if (msg.t === 'talk') this.people.talk(msg.n | 0, p);
+    if (msg.t === 'talk' && this.players.has(p.id)) this.people.talk(msg.n | 0, p);
     else super.onMessage(p, msg);
   }
 

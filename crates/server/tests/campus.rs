@@ -302,7 +302,7 @@ fn a_match_has_no_door_its_routes_do_not_depend_on_one() {
 #[test]
 fn every_door_starts_shut_opens_from_both_sides_and_shuts_again() {
     let (mut r, a, b) = alone();
-    assert_eq!(r.doors.all.len(), 14);
+    assert_eq!(r.doors.all.len(), 21);
     r.put(b, AWAY);
     for i in 0..r.doors.all.len() {
         let (min, max) = (r.doors.all[i].min, r.doors.all[i].max);

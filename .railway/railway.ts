@@ -21,6 +21,8 @@ export default defineRailway(() => {
     replicas: { "europe-west4-drams3a": 1 },
     // Railway gives server/tracing.js its OTEL_EXPORTER_OTLP_* variables.
     tracing: { enabled: true },
+    // Without this line, applying this file would turn the CDN off.
+    cdn: { enabled: true },
     // Railway only receives traces, and exporting metrics every minute would keep the
     // service from sleeping.
     env: { NODE_ENV: preserve(), OTEL_METRICS_EXPORTER: "none", OTEL_LOGS_EXPORTER: "none" },

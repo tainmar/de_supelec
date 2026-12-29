@@ -60,6 +60,15 @@ html:not(.touch) .touch-only, html.touch .mouse-only { display: none !important;
 #roomList .who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 #roomList .who span, #roomList .state { color: var(--muted); font-size: 13px; font-weight: 400; }
 #roomList .count { font-variant-numeric: tabular-nums; }
+#looks { flex: none; display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 0; padding: 0; border: 0; min-width: 0; }
+#looks legend { padding: 0; margin-bottom: 6px; color: var(--muted); font-size: 13px; }
+#looks label { display: block; position: relative; cursor: pointer; }
+#looks input { position: absolute; opacity: 0; inset: 0; margin: 0; }
+#looks img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; object-position: top; border: 2px solid transparent; border-radius: 8px; background: rgba(255, 255, 255, .06); transition: background .12s, border-color .12s; }
+#looks label:hover img { background: rgba(255, 255, 255, .14); }
+#looks input:checked + img { border-color: var(--accent); background: rgba(240, 185, 58, .2); }
+#looks input:focus-visible + img { outline: 2px solid var(--text); outline-offset: 1px; }
+#looks:disabled { opacity: .5; }
 #lobbyMsg { min-height: 20px; color: #ffb3ab; font-size: 14px; }
 .help { color: var(--muted); font-size: 13px; }
 .help summary { cursor: pointer; }
@@ -355,6 +364,11 @@ html.touch .screen button, html.touch .screen select { min-height: 42px; }
 html.touch .buyitem { grid-template-columns: 1fr auto; padding: 8px 10px; }
 html.touch .buyitem b { display: none; }
 @media (max-height: 500px) {
+  #lobby .panel { padding: 12px 16px; gap: 8px; width: min(640px, 100%); } /* the button stays in sight below the characters */
+  #lobby h1 { font-size: 30px; }
+  #lobby .tag { display: none; }
+  #looks { display: flex; overflow-x: auto; }
+  #looks label { flex: 0 0 64px; }
   html.touch .panel { padding: 12px 16px; gap: 8px; width: min(640px, 100%); }
   html.touch .panel.wide { width: min(980px, 100%); }
   html.touch .panel h1 { font-size: 30px; }

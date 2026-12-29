@@ -1,6 +1,14 @@
 // The open campus: what the server and the client both need to know about its people and its old computer.
 export const CAMPUS = { map: 'campus', maxPlayers: 24, walk: 80, speed: 190, sprint: 400 }; // speeds in units/s, that is inches
 
+// Whom one can be on the campus: the model, and what the menu calls it. Not the cook nor the manager: there is only one of each.
+export const LOOKS = [
+  ['etudiant1', 'T-shirt bleu'], ['etudiante', 'Sweat noir et vert'], ['etudiant2', 'Veste en jean'], ['eleve4', 'Chemisier rose'], ['eleve2', 'Coupe-vent bleu et blanc'],
+  ['eleve6', 'T-shirt gris'], ['eleve1', 'Sweat zippé noir'], ['eleve7', 'T-shirt vert'], ['eleve3', 'Haut rouge'], ['eleve5', 'Veste rose'],
+  ['prof1', 'Gilet à losanges'], ['prof3', 'Tailleur bordeaux'], ['prof2', 'Veste en tweed'], ['prof5', 'Long gilet brun'], ['prof4', 'Pull beige'],
+];
+export const isLook = (name) => LOOKS.some(([n]) => n === name);
+
 // What someone can be doing, by index in the snapshots.
 export const ACTS = ['idle', 'walk', 'run', 'talk', 'talk2', 'talk3', 'listen', 'laugh', 'phone', 'text', 'wait', 'sit', 'wave'];
 export const TALK_REACH = 100; // how far one can speak to somebody

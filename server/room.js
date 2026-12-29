@@ -977,7 +977,7 @@ export class Room {
   rosterMessage(showBomb) {
     const list = [];
     for (const p of this.players.values()) {
-      list.push([p.id, p.name, p.team, p.kills, p.deaths, p.alive ? 1 : 0, Math.round(p.ping), showBomb && p.sim.slots[5] && p.team === T ? 1 : 0, p.away ? 1 : 0]);
+      list.push([p.id, p.name, p.team, p.kills, p.deaths, p.alive ? 1 : 0, Math.round(p.ping), showBomb && p.sim.slots[5] && p.team === T ? 1 : 0, p.away ? 1 : 0, ...(p.look ? [p.look] : [])]); // look: on the campus only
     }
     return JSON.stringify({ t: 'r', l: list });
   }

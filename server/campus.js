@@ -1,6 +1,6 @@
 // The open campus: everyone walks around unarmed, among its people. A room without teams, rounds, weapons or damage.
 import { TEAM } from '../shared/constants.js';
-import { CAMPUS, findPc } from '../shared/campus.js';
+import { CAMPUS, LOOKS, findPc, isLook } from '../shared/campus.js';
 import { newSimState } from '../shared/sim.js';
 import { Room } from './room.js';
 import { People } from './people.js';
@@ -15,10 +15,11 @@ export class Campus extends Room {
     this.people = new People(map.entities, (p, text) => this.broadcastEvent({ e: 'say', n: p.id, s: text }));
   }
 
-  // at: 'pc' to come back in front of the computer that runs Counter-Strike
-  addPlayer(ws, name, at) {
+  // at: 'pc' to come back in front of the computer that runs Counter-Strike. look: the character they chose
+  addPlayer(ws, name, at, look) {
     const p = super.addPlayer(ws, name);
     if (!p) return null;
+    p.look = isLook(look) ? look : LOOKS[p.id % LOOKS.length][0];
     p.team = TEAM.T; // everyone is a student here
     this.spawnPlayer(p, at === 'pc' && this.pc);
     return p;

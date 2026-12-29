@@ -4,7 +4,7 @@ import * as THREE from '/vendor/three.module.js';
 import { parseMap } from '/shared/mapdata.js';
 import { MAPS, DEFAULT_MAP } from '/shared/maps.js';
 import { Cafeteria } from '/shared/cafeteria.js';
-import { PC_REACH, TALK_REACH, findPc } from '/shared/campus.js';
+import { LOOKS, PC_REACH, TALK_REACH, findPc, isLook } from '/shared/campus.js';
 import { World } from '/shared/collision.js';
 import {
   TICK_DT, TICK_MS, INTERP_MS, BTN, TEAM, WEAPONS, WEAPON_IDS, EQUIPMENT_FLAGS, RULES, AWP_ZOOM, FOV_DEFAULT, PLAYER_MINS, VIEW_DUCK, CLOSE_IDLE,
@@ -29,7 +29,7 @@ import { Radar } from './radar.js';
 import { StepSmoother, LandingDip, spreadPixels } from './feel.js';
 import { addRim, setRimView } from './render/rim.js';
 import { loadAssets, gunMesh } from './render/character.js';
-import { loadPlayers, playersReady, footShadow, CharacterModel } from './render/players.js';
+import { loadPlayers, playersReady, hasBody, footShadow, CharacterModel } from './render/players.js';
 import { Effects } from './render/effects.js';
 import { Audio } from './audio.js';
 import { ChaseCamera } from './chase.js';
@@ -215,6 +215,8 @@ const S = {
 
 let weaponsReady = false;
 
+const bodyNormals = () => !HANDHELD && settings.quality === 'high';
+
 // Loads a map in place of the current one, unless it is already there. Tells its progress to show(text).
 async function loadMap(id, show) {
   if (S.mapReady && S.mapId === id) return;
@@ -241,9 +243,9 @@ async function loadMap(id, show) {
     show('Carte…');
     buf = new Uint8Array(await res.arrayBuffer());
   }
-  const armed = !MAPS[id].stroll, normals = !HANDHELD && settings.quality === 'high';
+  const armed = !MAPS[id].stroll, normals = bodyNormals();
   if (armed) studioReady ??= loadStudio();
-  Promise.all([armed && studioReady.then(loadAssets), loadPlayers({ normals, phone: HANDHELD, teams: armed ? [1, 2] : [1], people: !armed })])
+  Promise.all([armed && studioReady.then(loadAssets), loadPlayers({ normals, phone: HANDHELD, teams: armed ? [1, 2] : [1], looks: armed ? [] : [look], people: !armed })])
     .then(() => { S.rebuildBodies = true; S.rebuildItems = true; }).catch((e) => console.warn('character/weapon models unavailable, using fallback', e));
   if (S.worldRenderer) { scene.remove(S.worldRenderer.group); S.worldRenderer.dispose(); S.worldRenderer = worldRenderer = null; }
   S.broken.clear();
@@ -306,6 +308,27 @@ const urlCode = (params.get('r') || location.hash.replace('#', '') || '').toUppe
 let savedName = '';
 try { savedName = localStorage.getItem('desupelec.name') || ''; } catch { /* ignore */ }
 $('nameInput').value = savedName || 'Joueur' + Math.floor(100 + Math.random() * 900);
+
+// Whom one is on the campus: kept from one visit to the next, and through the games of Counter-Strike.
+let look = null, lookChosen = false, arriveAt; // arriveAt: where the campus button leads, see connect
+try { look = localStorage.getItem('desupelec.look'); } catch { /* ignore */ }
+if (isLook(look)) lookChosen = true; else look = LOOKS[Math.floor(Math.random() * LOOKS.length)][0];
+function chooseLook(name) {
+  look = name;
+  lookChosen = true;
+  try { localStorage.setItem('desupelec.look', name); } catch { /* ignore */ }
+}
+$('looks').append(...LOOKS.map(([name, title]) => {
+  const label = document.createElement('label'), input = document.createElement('input'), img = document.createElement('img');
+  Object.assign(input, { type: 'radio', name: 'look', value: name, checked: name === look });
+  Object.assign(img, { src: `/client/assets/looks/${name}.webp`, alt: title, draggable: false });
+  label.title = title;
+  label.append(input, img);
+  input.addEventListener('change', () => chooseLook(name));
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('campusBtn').click(); });
+  return label;
+}));
+
 function suggestJoin(code) {
   $('codeInput').value = code;
   $('joinBtn').classList.add('primary');
@@ -325,6 +348,7 @@ function inviteUrl() {
 
 function lobbyBusy(busy) {
   for (const id of ['campusBtn', 'createBtn', 'joinBtn', 'mapInput', 'privateInput', 'pcClose']) $(id).disabled = busy;
+  $('looks').disabled = busy;
   for (const b of $('roomList').children) b.disabled = busy || 'full' in b.dataset;
 }
 
@@ -411,6 +435,7 @@ async function connect(mode, button = $(mode + 'Btn'), at = undefined) {
   try { localStorage.setItem('desupelec.name', name); } catch { /* ignore */ }
   const code = $('codeInput').value.trim().toUpperCase();
   if (mode === 'join' && !code) { lobbyMsg('Entrez un code de partie.'); return; }
+  if (mode === 'campus') { chooseLook(look); arriveAt = undefined; }
   lobbyMsg('Connexion…');
   lobbyBusy(true);
   // The map is only loaded now that it is known: the chosen one, or the one of the room.
@@ -432,7 +457,7 @@ async function connect(mode, button = $(mode + 'Btn'), at = undefined) {
   const ws = new WebSocket(`${proto}://${location.host}/ws`);
   S.ws = ws;
   ws.onopen = () => {
-    ws.send(JSON.stringify(mode === 'campus' ? { t: 'campus', name, at } : mode === 'create' ? { t: 'create', name, map: S.mapId, private: $('privateInput').checked } : { t: 'join', code, name }));
+    ws.send(JSON.stringify(mode === 'campus' ? { t: 'campus', name, at, look } : mode === 'create' ? { t: 'create', name, map: S.mapId, private: $('privateInput').checked } : { t: 'join', code, name }));
   };
   ws.onmessage = (e) => {
     let m;
@@ -484,15 +509,20 @@ function leaveRoom() {
 // Back on the campus, in front of the computer.
 function backToCampus() {
   showScreen('lobby');
-  connect('campus', $('campusBtn'), 'pc');
+  if (lookChosen) { connect('campus', $('campusBtn'), 'pc'); return; }
+  leaveRoom(); // came by an invitation: they have yet to choose a character
+  arriveAt = 'pc';
 }
 
-$('campusBtn').addEventListener('click', () => connect('campus'));
+$('campusBtn').addEventListener('click', () => connect('campus', $('campusBtn'), arriveAt));
 $('pcClose').addEventListener('click', () => { if (S.connected) closeMenus(); else backToCampus(); });
 $('createBtn').addEventListener('click', () => connect('create'));
 $('joinBtn').addEventListener('click', () => connect('join'));
 $('codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') connect('join'); });
-$('nameInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') connect(!$('lobby').classList.contains('hidden') ? 'campus' : $('codeInput').value.trim() ? 'join' : 'create'); });
+$('nameInput').addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  if (!$('lobby').classList.contains('hidden')) $('campusBtn').click(); else connect($('codeInput').value.trim() ? 'join' : 'create');
+});
 
 function resetGameState() {
   utility.clear();
@@ -1249,9 +1279,10 @@ function onWelcome(m) {
 function onRoster(m) {
   const seen = new Set();
   for (const r of m.l) {
-    const [id, name, team, kills, deaths, alive, ping, bomb, away] = r;
+    const [id, name, team, kills, deaths, alive, ping, bomb, away, look] = r;
     seen.add(id);
-    S.roster.set(id, { id, name, team, kills, deaths, alive: !!alive, ping, bomb: !!bomb, away: !!away });
+    S.roster.set(id, { id, name, team, kills, deaths, alive: !!alive, ping, bomb: !!bomb, away: !!away, look });
+    if (look && !hasBody(look)) loadPlayers({ normals: bodyNormals(), teams: [], looks: [look] }).catch(() => { /* asked again with the next list */ });
   }
   for (const id of [...S.roster.keys()]) if (!seen.has(id)) S.roster.delete(id);
   if (S.idleWarned && !S.roster.get(S.myId)?.away) { S.idleWarned = false; hud.center('', '', 0); }
@@ -1782,8 +1813,9 @@ function turnBody(face, vel, speed, dt, to = null) {
 // The player's own body, seen from behind.
 function updateSelf(o, dt) {
   if (!S.stroll || !playersReady(T)) return;
+  if (S.self?.standIn && hasBody(look)) { scene.remove(S.self.root); S.self = null; }
   if (!S.self) {
-    S.self = new CharacterModel(T, S.myId);
+    S.self = new CharacterModel(T, S.myId, look);
     S.self.setWeapon(null);
     S.self.root.add(footShadow());
     scene.add(S.self.root);
@@ -1813,10 +1845,10 @@ function updateBodies(dt) {
     const team = r ? r.team : T;
     seen.add(id);
     let b = S.bodies.get(id);
-    if (!b || b.team !== team || (S.rebuildBodies && !b.soldier && playersReady(team))) {
+    if (!b || b.team !== team || (S.rebuildBodies && !b.soldier && playersReady(team)) || (b.model.standIn && hasBody(r?.look))) {
       if (b) scene.remove(b.model.root);
       const soldier = playersReady(team);
-      b = { model: soldier ? new CharacterModel(team, id) : new PlayerModel(team), soldier, team, stepDist: 0, lastPos: null };
+      b = { model: soldier ? new CharacterModel(team, id, r?.look) : new PlayerModel(team), soldier, team, stepDist: 0, lastPos: null };
       scene.add(b.model.root);
       if (S.stroll) b.model.root.add(footShadow()); else if (soldier) addRim(b.model.root, team);
       b.face = st.yaw;

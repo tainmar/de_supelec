@@ -262,7 +262,7 @@ wss.on('connection', (ws, req) => {
       room = rooms.get(normalizeCode(msg.code));
       if (!room) return 'notfound';
     }
-    player = room.addPlayer(ws, msg.name, msg.at);
+    player = room.addPlayer(ws, msg.name, msg.at, msg.look);
     if (player) return null;
     room = null;
     return 'roomfull';

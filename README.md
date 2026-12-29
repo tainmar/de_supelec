@@ -16,7 +16,7 @@ Somewhere in there, an old computer still runs a Counter-Strike-like multiplayer
 
 The game's interface is in French; its labels are quoted below as they appear on screen.
 
-Open [the website](https://supelec.procrastination.land), choose a nickname and enter. Everyone arrives on the same campus, with no team and no weapon (a second campus opens when 24 players are on the first).
+Open [the website](https://supelec.procrastination.land), choose a nickname and one of the 15 characters, and enter. The others see you as that character, and you keep it when you come back from a match or on your next visit. In a match, the teams keep their own looks. Everyone arrives on the same campus, with no team and no weapon (a second campus opens when 24 players are on the first).
 
 | Key | Action |
 |---|---|
@@ -170,7 +170,7 @@ Furniture, belongings and cars are modelled in code in `client/objects/`, one fi
 - Photo textures, **CC0 1.0**:
   - [ambientCG](https://ambientcg.com): Tiles043, WoodFloor051, Concrete034, Metal032, Grass004 (`lawn`);
   - [Poly Haven](https://polyhaven.com): corrugated_iron, metal_plate, painted_plaster_wall (`plaster`), asphalt_02 (`asphalt`), gravel_floor (`gravel`), bark_brown_02 (`bark`), forrest_ground_01 (`undergrowth`), and the HDR sky `kloofendal_48d_partly_cloudy_puresky`.
-- Players, students and teachers: avatars and the walking, running, standing, sitting and talking animations of the [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox), **MIT**, Copyright (c) 2020 Microsoft (notice in `client/assets/models/players/LICENSE.md`). The files of the game are made from a copy of the library by `node tools/characters/build.mjs <copy>`, which needs ffmpeg.
+- Players, students and teachers: avatars and the walking, running, standing, sitting and talking animations of the [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox), **MIT**, Copyright (c) 2020 Microsoft (notice in `client/assets/models/players/LICENSE.md`). The files of the game are made from a copy of the library by `node tools/characters/build.mjs <copy>`, which needs ffmpeg, and the pictures of the menu (`client/assets/looks/`) by `node tools/characters/portraits.mjs`.
 - Crouching, jumping and dying animations: "Animated Base Character" by [Quaternius](https://quaternius.com), via [poly.pizza](https://poly.pizza/m/cwYvO5UauX), **CC-BY 3.0** (attribution: Quaternius), carried over to the skeleton of the avatars.
 - Weapon models, hands, textures and animations (`models/weapons.bin.gz`): converted from a Counter-Strike 1.6 Studio v10 library. They belong to **Valve** and are not under a free licence.
 - Fallback weapons: models by [Quaternius](https://quaternius.com) via poly.pizza, **CC0 1.0** (assault rifles, sniper rifle, submachine gun, pistols, knife).

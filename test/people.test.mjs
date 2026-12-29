@@ -6,7 +6,7 @@ import { openMap } from './map-tools.mjs';
 import { Campus } from '../server/campus.js';
 import { PATHS } from '../server/people.js';
 import { LINES } from '../server/lines.js';
-import { ACTS, CAMPUS, findPc } from '../shared/campus.js';
+import { ACTS, CAMPUS, LOOKS, findPc } from '../shared/campus.js';
 import { PLACES } from '../shared/places.js';
 import { BTN } from '../shared/constants.js';
 
@@ -146,4 +146,23 @@ test('each body of the cast has its files, and each act its clip', () => {
   const clips = new Set(['moves.glb', 'gestures.glb'].flatMap((f) => { const b = fs.readFileSync(new URL(f, dir)); return JSON.parse(b.subarray(20, 20 + b.readUInt32LE(12))).animations.map((a) => a.name); }));
   for (const a of ACTS) assert.ok(clips.has(a), a);
   assert.equal(CAMPUS.map, 'campus');
+});
+
+test('one is the character one chose, for everyone, also when coming back from a match; a wrong name gives one of the list', () => {
+  const r = room(), ws = socket(), look = LOOKS[7][0];
+  const seen = () => new Map(ws.got.filter((m) => m.t === 'r').at(-1).l.map((p) => [p[1], p[9]]));
+  r.addPlayer(ws, 'Alice', undefined, look);
+  const b = r.addPlayer(socket(), 'Bob', undefined, LOOKS[3][0]);
+  run(r, 4);
+  assert.deepEqual([...seen()], [['Alice', look], ['Bob', LOOKS[3][0]]]);
+  r.removePlayer(b.id);
+  r.addPlayer(socket(), 'Bob', 'pc', LOOKS[3][0]); // another number, the same character
+  for (const [name, wrong] of [['Eve', 'police1'], ['Mal', { a: 1 }], ['Old', undefined]]) r.addPlayer(socket(), name, undefined, wrong);
+  run(r, 4);
+  assert.equal(seen().get('Bob'), LOOKS[3][0]);
+  for (const name of ['Eve', 'Mal', 'Old']) assert.ok(LOOKS.some(([l]) => l === seen().get(name)), name);
+});
+
+test('every character one can choose has its files', () => {
+  for (const [name] of LOOKS) for (const file of [`models/players/${name}.glb`, `models/players/${name}.webp`, `models/players/${name}_n.webp`, `looks/${name}.webp`]) assert.ok(fs.existsSync(new URL('../client/assets/' + file, import.meta.url)), file);
 });

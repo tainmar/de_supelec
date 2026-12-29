@@ -48,8 +48,8 @@ const cast = { bodies: new Map(), clips: new Map() }, asked = new Map();
 
 export function playersReady(team = 2) { return cast.clips.has('walk') && CAST[team === 2 ? 2 : 1].every((n) => cast.bodies.has(n)) && CAST[1].every((n) => cast.bodies.has(n)); }
 
-// Each file is only loaded once. teams: whose bodies are needed; people: those of the campus as well
-export async function loadPlayers({ normals = true, teams = [1, 2], people = false, phone = false } = {}) {
+// Each file is only loaded once. teams: whose bodies are needed; looks: names of others; people: those of the campus as well
+export async function loadPlayers({ normals = true, teams = [1, 2], looks = [], people = false, phone = false } = {}) {
   const gltf = new GLTFLoader(), images = new THREE.TextureLoader();
   const dir = '/client/assets/models/players/';
   const texture = async (file, srgb) => {
@@ -67,7 +67,7 @@ export async function loadPlayers({ normals = true, teams = [1, 2], people = fal
     body.scene.traverse((o) => { if (o.isMesh) { o.material = material; o.frustumCulled = false; } });
     cast.bodies.set(name, body.scene);
   });
-  await Promise.all([clips('moves.glb'), ...teams.flatMap((t) => CAST[t]).map(load)]);
+  await Promise.all([clips('moves.glb'), ...[...teams.flatMap((t) => CAST[t]), ...looks].map(load)]);
   if (people) await Promise.all([clips('gestures.glb'), ...PEOPLE.slice(0, phone ? ON_PHONES : undefined).map(load)]);
 }
 
@@ -146,8 +146,10 @@ const packMat = new THREE.MeshStandardMaterial({ color: '#4a4f3a', roughness: 0.
 const kitMat = new THREE.MeshStandardMaterial({ color: '#2d3a55', roughness: 0.8 });
 
 export class CharacterModel {
-  constructor(team, id = 0) {
-    const names = CAST[team] || CAST[2];
+  // look: the character to be, on the campus; otherwise one of the team
+  constructor(team, id = 0, look = null) {
+    const names = look ? [bodyOf(look)] : CAST[team] || CAST[2];
+    this.standIn = !!look && names[0] !== look; // until theirs is loaded
     this.team = team;
     this.root = new THREE.Group();
     this.inner = SkeletonUtils.clone(cast.bodies.get(names[id % names.length]));

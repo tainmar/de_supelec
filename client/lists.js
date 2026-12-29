@@ -15,7 +15,7 @@ function button(text, action, className = '') {
   return b;
 }
 
-const ALIVE_FOR = 10 * 60000; // longer than any of the videos
+const ALIVE_FOR = 12 * 60000; // longer than any of the videos
 
 export class ListsMenu {
   // onSound(quiet): a video starts or stops; stillHere(): the player is watching, and touches nothing; close(): back to the game

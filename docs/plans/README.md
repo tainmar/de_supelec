@@ -35,5 +35,6 @@ v = 0.0079 x - 0.6278 y + 3580.7
 | BDS | F2-15 | | Amphi Boucherot | F2.07 |
 | BDA | F2-16 | | Bibliothèque | E2-14a |
 | CESAL | E2-06a | | Forum | E2-08b |
+| Salle de muscu | E1-27 | | | |
 
 Use around 2010 still unknown, so no plate: F2-11, the offices E2-09 to E2-13, and the rooms E2-07a, E2-07b and E2-08a.

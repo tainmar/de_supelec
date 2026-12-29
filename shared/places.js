@@ -43,3 +43,15 @@ export const PLACES = [
   ['Résidence I', -11672, -3238, -7272, 1722],
   ['Parvis', -900, -2900, 1100, -2063],
 ];
+
+// The place that contains a point, feet being its height; undefined outside of them all.
+export function placeAt(places, x, y, feet) {
+  return places.find(([, x0, y0, x1, y1, lo = -1e9, hi = 1e9]) => x >= x0 && x <= x1 && y >= y0 && y <= y1 && feet >= lo && feet < hi)?.[0];
+}
+
+// Whether a player sits in a lecture theatre. The places are rectangles that spill over the lawn: there must be a roof overhead.
+export function inAmphi(world, { origin: [x, y, z], usehull }) {
+  if (!placeAt(PLACES, x, y, z - (usehull ? 18 : 36))?.startsWith('Amphi')) return false;
+  const up = world.traceLine([x, y, z], [x, y, z + 1000]);
+  return up.fraction < 1 && !up.sky;
+}

@@ -3,6 +3,7 @@
 import crypto from 'node:crypto';
 import { Cafeteria } from '../shared/cafeteria.js';
 import { Doors } from '../shared/doors.js';
+import { countRound, deservesWin } from './quests.js';
 import { World } from '../shared/collision.js';
 import {
   TICK_MS, SNAPSHOT_EVERY, BTN, RULES, WEAPONS, EQUIP, EQUIPMENT_FLAGS, TEAM, HITGROUP, HITGROUP_MULT, MAX_UNLAG_MS, WEAPON_INDEX, CLOSE_IDLE, equipPrice,
@@ -85,6 +86,7 @@ export class Room {
       lastChat: 0, chatTokens: 5, msgTokens: 400, lastMsgRefill: Date.now(), joinedAt: this.time,
       // last time a key, the mouse or the screen was touched, as told by the client. null: a page too old to tell it
       lastInput: null, away: false, warned: 0,
+      rounds: 0, // played in this team against someone, see quests.js
       trail: [], unstuckAt: -Infinity, foughtAt: -Infinity,
     };
     this.players.set(id, p);
@@ -157,6 +159,7 @@ export class Room {
       this.broadcastEvent({ e: 'kill', k: 0, v: p.id, w: 'world', hs: 0 });
     }
     p.team = team;
+    p.rounds = 0;
     p.sim = newSimState();
     p.armor = 0; p.helmet = false; p.defuser = false;
     this.rosterDirty = true;
@@ -325,7 +328,7 @@ export class Room {
     this.round = 0;
     for (const p of this.players.values()) {
       p.money = RULES.startMoney;
-      p.kills = 0; p.deaths = 0;
+      p.kills = 0; p.deaths = 0; p.rounds = 0;
       p.alive = false;
       p.armor = 0; p.helmet = false; p.defuser = false;
       p.sim = newSimState();
@@ -381,10 +384,12 @@ export class Room {
     }
     this.broadcastEvent({ e: 'msg', k: reason, w: winner });
     this.rosterDirty = true;
+    countRound([...this.players.values()]);
     if (this.score[winner] >= RULES.winRounds) {
       this.phase = PHASE.MATCHOVER;
       this.phaseEnd = this.time + 10000;
       this.broadcastEvent({ e: 'msg', k: 'matchwin', w: winner });
+      for (const p of this.players.values()) if (deservesWin(p, winner)) this.sendPrivate(p, { e: 'quest', q: 'cs' });
     }
   }
 

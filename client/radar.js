@@ -2,7 +2,7 @@
 // the map, one picture per storey. Shows teammates, the sites and the bomb, never the enemies.
 
 import { FACE_INTS, FACE_FLOATS } from '/shared/mapdata.js';
-import { PLACES } from '/shared/places.js';
+import { PLACES, placeAt } from '/shared/places.js';
 
 const STOREY = 220, GROUND = 17; // the storeys of the school
 const SPAN = 2300; // units across the small plan
@@ -87,8 +87,7 @@ export class Radar {
   }
 
   place(x, y, feet) {
-    const p = this.places.find(([, x0, y0, x1, y1, lo = -1e9, hi = 1e9]) => x >= x0 && x <= x1 && y >= y0 && y <= y1 && feet >= lo && feet < hi);
-    return p ? p[0] : 'Extérieur';
+    return placeAt(this.places, x, y, feet) ?? 'Extérieur';
   }
 
   // me: { x, y, feet, yaw (rad), team, alive }; mates: [{ x, y, yaw, team, name }]; bomb: { x, y } or null

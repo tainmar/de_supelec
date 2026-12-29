@@ -24,7 +24,17 @@ Open [the website](https://supelec.procrastination.land), choose a nickname and 
 | Shift | sprint (on a phone: the runner button) |
 | E | talk to someone, write to the player in front of you, use a door, a machine or a computer |
 | V | first person or third person |
+| O | the quests, **Missions** (on a phone: the flag button; also in the Escape menu) |
 | N / Tab / Enter or Y | large plan / who is there / say something: it shows in a bubble above your head |
+
+### Quests
+
+- **Gagner un match de Counter-Supélec**: be in the team that wins a match (16 rounds) at the old computer, after at least 8 rounds in that team against someone who was not away.
+- **Valider le tronc commun**: get more than 10/20 in each of the 8 exams. Press **E** in a lecture theatre to sit one: 10 multiple-choice questions out of 15, 2 points each, nothing taken off for a mistake, as many attempts as needed. The correction comes with the grade.
+
+The server draws the questions, grades the sheets and decides who won (`server/quests.js`); the questions and their answers are in `server/exams.json`, which is never served. The first answer of each line is the right one; choices are shuffled. There are no accounts, so the browser keeps the progress: it does not follow the player to another device, and someone who wants to cheat can edit it.
+
+The 8 subjects are those the school's 2009-2010 brochure lists for the first two years. The questions are original, and what each exam covers within its subject is a guess, not the real syllabus. To add a quest, see `shared/quests.js`.
 
 ### Away players
 

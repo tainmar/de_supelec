@@ -35,6 +35,7 @@
     <div id="radar"><canvas id="radarMap"></canvas><span id="placeName"></span></div>
     <canvas id="plan" class="hidden"></canvas>
     <div id="roomBadge"></div>
+    <div id="questHint"><span id="questCount"></span><span class="mouse-only"> (O)</span></div>
     <div id="netinfo"></div>
 
     <div id="killfeed"></div>
@@ -73,6 +74,7 @@
       <g id="i-score"><path d="M5 20V11M12 20V4M19 20v-6"/></g>
       <g id="i-sprint"><circle cx="15.5" cy="4.5" r="1.8"/><path d="M4 9.5l4.5-2.5 5 1.5-3 5.5 4 2.5-1 5M10.5 14L8 18H3.5M13 9.5l2.5 3H19"/></g>
       <g id="i-chat"><path d="M4 5h16v11H11l-5 4v-4H4z"/></g>
+      <g id="i-quest"><path d="M6 21V4M6 5h12l-3 4 3 4H6"/></g>
       <g id="i-buy"><path d="M3 4h3l2.5 11h10L21 7H7"/><circle cx="10" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></g>
     </defs>
   </svg>
@@ -86,6 +88,7 @@
     <button class="tb t-score" data-t="score" aria-label="Scores"><svg viewBox="0 0 24 24"><use href="#i-score"/></svg></button>
     <button class="t-map" data-t="map" aria-label="Plan"></button>
     <button class="tb t-chat" data-t="chat" aria-label="Chat"><svg viewBox="0 0 24 24"><use href="#i-chat"/></svg></button>
+    <button class="tb t-quests" data-t="quests" aria-label="Missions"><svg viewBox="0 0 24 24"><use href="#i-quest"/></svg></button>
     <button class="tb t-buy hidden" data-t="buy" aria-label="Acheter"><svg viewBox="0 0 24 24"><use href="#i-buy"/></svg></button>
     <button class="tb t-fire play" data-t="fire" aria-label="Tirer"><svg viewBox="0 0 24 24"><use href="#i-fire"/></svg></button>
     <button class="tb t-jump play" data-t="jump" aria-label="Sauter"><svg viewBox="0 0 24 24"><use href="#i-jump"/></svg></button>
@@ -122,7 +125,7 @@
         <ul class="mouse-only">
           <li><b data-key="move">ZQSD</b> courir · <b>Maj</b> sprinter · <b>Espace</b> sauter · <b>Ctrl / C</b> s’accroupir</li>
           <li><b>E</b> parler, écrire à un joueur, ouvrir, se servir · <b>V</b> vue à la première personne</li>
-          <li><b>N</b> plan · <b>Entrée / Y</b> dire quelque chose · <b>Tab</b> qui est là · <b>Échap</b> menu</li>
+          <li><b>O</b> missions · <b>N</b> plan · <b>Entrée / Y</b> dire quelque chose · <b>Tab</b> qui est là · <b>Échap</b> menu</li>
         </ul>
         <ul><li class="credits">Crédits : personnages et gestes Microsoft Rocketbox (MIT) ; animations « Animated Base Character » par Quaternius (CC-BY 3.0) ; textures ambientCG et Poly Haven, sons OpenGameArt (CC0).</li></ul>
       </details>
@@ -202,6 +205,24 @@
     </div>
   </div>
 
+  <!-- ============================== Quests and exams -->
+  <div id="questMenu" class="screen hidden">
+    <div class="panel">
+      <h2>Missions</h2>
+      <div id="questList"></div>
+      <p class="hint">Ta progression est gardée dans ce navigateur, sur cet appareil.</p>
+      <button id="questClose" class="primary">Fermer</button>
+    </div>
+  </div>
+  <div id="examMenu" class="screen hidden">
+    <div class="panel exampanel">
+      <h2 id="examTitle"></h2>
+      <p id="examAbout" class="hint"></p>
+      <div id="examBody"></div>
+      <div id="examButtons" class="row"></div>
+    </div>
+  </div>
+
   <!-- ============================== Scoreboard -->
   <div id="scoreboard" class="hidden">
     <div class="panel wide">
@@ -217,6 +238,7 @@
       <h2>Pause</h2>
       <button id="resumeBtn" class="primary">Reprendre</button>
       <button id="unstuckBtn">Je suis coincé : me débloquer</button>
+      <button id="questBtn">Missions</button>
       <button id="pauseTeamBtn" class="cs-only">Changer d’équipe</button>
       <label class="mouse-only">Sensibilité souris <input id="sensInput" type="range" min="0.3" max="8" step="0.1"><span id="sensVal"></span></label>
       <label class="touch-only">Sensibilité tactile <input id="touchSensInput" type="range" min="0.3" max="3" step="0.1"><span id="touchSensVal"></span></label>
@@ -245,6 +267,7 @@
     <button id="noticeJoin"></button>
     <button id="noticeClose" aria-label="Fermer">✕</button>
   </div>
+  <div id="questDone" class="hidden" role="status"></div>
   <div id="toast"></div>
 
   <script type="module" src="/client/main.js"></script>

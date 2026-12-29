@@ -37,6 +37,8 @@ import { ChaseCamera } from './chase.js';
 import { Labels, PeopleView } from './people.js';
 import { Hud, renderPresent, renderScoreboard, renderBuyMenu, BUY_LIST, WEAPON_LABEL } from './hud.js';
 import { TouchControls, noDefault } from './touch.js';
+import { Quests } from './quests.js';
+import { inAmphi } from '/shared/places.js';
 import { limitTextureSize } from './render/materials.js';
 import { ContactPass } from './render/post.js';
 import { AirPass } from './render/air.js';
@@ -191,6 +193,7 @@ const utility = new UtilityEffects(scene, $('blind'));
 const labels = new Labels($('labels'));
 const people = new PeopleView(scene, labels, HANDHELD ? 9 : 24, HANDHELD ? 1500 : 2600);
 const chase = new ChaseCamera();
+const quests = new Quests({ send: (m) => send(m), onDone: () => audio.notice(), close: () => closeMenus() });
 
 // ------------------------------------------------------------------ state
 // stroll: on the open campus, unarmed and seen from behind. Otherwise in a game of Counter-Strike.
@@ -548,7 +551,7 @@ function resetGameState() {
 
 // ------------------------------------------------------------------ screens
 
-const MENUS = ['lobby', 'pcMenu', 'teamMenu', 'buyMenu', 'pauseMenu'];
+const MENUS = ['lobby', 'pcMenu', 'teamMenu', 'buyMenu', 'pauseMenu', 'questMenu', 'examMenu'];
 function showScreen(name) {
   if (name === 'lobby' || name === 'pcMenu') $(name).querySelector('.nameSlot').append($('nameLabel')); // the same field on both
   for (const id of MENUS) $(id).classList.toggle('hidden', id !== name);
@@ -611,6 +614,7 @@ $('unstuckBtn').addEventListener('click', () => {
   send({ t: 'unstuck' });
   closeMenus();
 });
+$('questBtn').addEventListener('click', () => showScreen('questMenu'));
 $('pauseTeamBtn').addEventListener('click', () => openTeamMenu());
 $('leaveBtn').addEventListener('click', () => {
   if (S.stroll) { leaveRoom(); location.href = '/'; } else backToCampus();
@@ -688,6 +692,12 @@ function openBuyMenu() {
   S.buyKey = S.team + ':' + S.priv.mn + ':' + S.priv.ar;
   renderBuyMenu(S.team, S.priv.mn, S.priv.ar, (id) => { send({ t: 'buy', i: id }); audio.ui(); }, S.pred?.slots);
   showScreen('buyMenu');
+}
+
+function openQuests() {
+  unlockPointer();
+  keys.clear();
+  showScreen('questMenu');
 }
 
 function closeMenus() {
@@ -840,6 +850,9 @@ document.addEventListener('keydown', (e) => {
     }
   }
   if (e.code === 'Escape' && !$('pcMenu').classList.contains('hidden')) { closeMenus(); return; }
+  if (!$('questMenu').classList.contains('hidden') && (e.code === 'Escape' || e.code === 'KeyO')) { closeMenus(); return; }
+  // not in the middle of an exam: the sheet would be lost
+  if (e.code === 'Escape' && !$('examMenu').classList.contains('hidden') && !quests.sheet) { closeMenus(); return; }
   if (S.teamOpen) {
     if (e.code === 'Escape' && S.team !== SPEC) { closeMenus(); }
     return;
@@ -867,6 +880,7 @@ document.addEventListener('keydown', (e) => {
       }
       break;
     case 'KeyB': if (!S.buyOpen && !S.stroll) openBuyMenu(); break;
+    case 'KeyO': if (S.stroll) { e.preventDefault(); openQuests(); } break;
     case 'KeyN': $('plan').classList.toggle('hidden'); break;
     case 'Enter': case 'NumpadEnter': if (S.buyOpen) break; // falls through
     case 'KeyY': openChat(false); e.preventDefault(); break;
@@ -894,6 +908,7 @@ const touch = new TouchControls({
     switch (name) {
       case 'action': if (S.pred && availableAction(S.pred) !== 'write' && !useCampus() && useLabels[availableAction(S.pred)]) useTap = true; break;
       case 'menu': pauseGame(); break;
+      case 'quests': openQuests(); break;
       case 'buy': openBuyMenu(); break;
       case 'auto': setAutoFire(!settings.autoFire); saveSettings(); break;
       case 'map': $('plan').classList.toggle('hidden'); break;
@@ -1003,7 +1018,7 @@ function updateAimAssist(dt) {
   if (touch.engaged && !st.zoom) turnView(a.dyaw, a.dpitch);
 }
 
-const useLabels = { open: 'Ouvrir la porte', close: 'Fermer la porte', espresso: 'Servir un expresso', filter: 'Servir un café', pc: 'S’asseoir devant le vieux PC' };
+const useLabels = { open: 'Ouvrir la porte', close: 'Fermer la porte', espresso: 'Servir un expresso', filter: 'Servir un café', pc: 'S’asseoir devant le vieux PC', exam: 'Passer un examen' };
 
 // The other player one faces, close enough for a word.
 function playerAhead(origin) {
@@ -1016,7 +1031,7 @@ function playerAhead(origin) {
   return best;
 }
 
-// On the campus: who or what is within reach. Returns 'pc', 'write' (to the player S.mate), 'talk' (to S.person), or null.
+// On the campus: who or what is within reach. Returns 'pc', 'write' (to the player S.mate), 'talk' (to S.person), 'exam', or null.
 function campusAction(st) {
   S.person = null;
   if (!S.stroll) return null;
@@ -1026,7 +1041,8 @@ function campusAction(st) {
   S.mate = playerAhead(origin);
   if (S.mate !== null) return 'write';
   S.person = people.nearest(origin, S.yaw);
-  return S.person && 'talk';
+  if (S.person) return 'talk';
+  return inAmphi(S.world, st) ? 'exam' : null;
 }
 function writeToMate() {
   S.faceTo = { pos: S.bodies.get(S.mate).pos, until: performance.now() + 1500 };
@@ -1044,6 +1060,12 @@ function useCampus() {
     lobbyMsg('');
     showScreen('pcMenu');
     useLobby(); refreshRooms();
+    audio.ui();
+  } else if (action === 'exam') {
+    unlockPointer();
+    keys.clear();
+    quests.chooseExam();
+    showScreen('examMenu');
     audio.ui();
   } else if (action === 'write') writeToMate();
   else if (action === 'talk') {
@@ -1248,6 +1270,8 @@ function onMessage(m) {
       break;
     }
     case 'newgame': onNewGame(m); break;
+    case 'exam': quests.onExam(m); break;
+    case 'grade': quests.onGrade(m); break;
     case 'pong': {
       if (Number.isFinite(m.c)) S.rtt = performance.now() - m.c;
       break;
@@ -1576,6 +1600,7 @@ function handleEvent(ev, priv = false) {
       break;
     }
     case 'round': break;
+    case 'quest': quests.achieved(ev.q); break;
     case 'bomb': {
       if (ev.s === 'exploded') {
         effects.explosion(ev.p);

@@ -388,7 +388,7 @@ html.touch #buyMenu #buyList .buyitem { min-height: 36px; }
 /* ------------------------------------------------ open campus */
 html.campus .cs-only, html.campus #topbar, html.campus #vitals, html.campus #moneyBox, html.campus #slots, html.campus #ammoBox, html.campus #killfeed, html.campus #roomBadge,
 html.campus:not(.eyes) #crosshair, html.campus .t-fire, html.campus .t-alt, html.campus .t-reload, html.campus .t-drop, html.campus .t-auto, html.campus .t-buy { display: none !important; }
-html.campus #netinfo { top: 224px; }
+html.campus #netinfo { top: 242px; }
 html.campus.touch #netinfo { top: calc(var(--Tp) + 48px); }
 html.campus.touch #chat:not(.open) { top: calc(var(--Tp) + 64px); }
 html.campus .t-action { right: calc(var(--R) + var(--s) * 1.5); bottom: calc(var(--B) + var(--s) * .9); }
@@ -403,6 +403,41 @@ html.campus .t-action { right: calc(var(--R) + var(--s) * 1.5); bottom: calc(var
 .label.name span:empty { display: none; }
 .label.name span { display: block; margin-bottom: 3px; }
 html.touch .label.speech span { font-size: 12px; }
+
+/* ------------------------------------------------ quests and exams */
+#questHint { position: absolute; top: 224px; left: 14px; color: var(--accent); font-size: 12px; font-weight: 600; }
+html:not(.campus) #questHint, html:not(.campus) .t-quests, html.touch #questHint { display: none; }
+.t-quests { left: calc(var(--L) + 150px); top: var(--Tp); width: 42px; height: 42px; border-radius: 10px; border-color: var(--accent); color: var(--accent); }
+#questDone { position: fixed; left: 50%; top: 42%; transform: translateX(-50%); z-index: 45; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 14px 32px; border-radius: 12px; background: var(--panel); border: 2px solid var(--accent); text-align: center; pointer-events: none; }
+#questDone b { color: var(--accent); font-size: 13px; text-transform: uppercase; letter-spacing: 1px; }
+#questDone span { font-size: 20px; font-weight: 700; }
+#questMenu .panel { width: min(540px, 100%); }
+#questList { display: flex; flex-direction: column; gap: 12px; }
+.quest { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
+.quest h3, .quest p { margin: 0; }
+.quest h3 { font-size: 16px; }
+.quest p { color: var(--muted); font-size: 13px; margin-top: 4px; }
+.quest ul { list-style: none; margin: 8px 0 0; padding: 0; font-size: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 20px; }
+.quest li { display: flex; justify-content: space-between; }
+.quest.done h3, .quest li.done { color: #8fd48f; }
+.exampanel { width: min(720px, 100%); }
+#examBody { display: flex; flex-direction: column; gap: 14px; }
+#examAbout { font-size: 14px; }
+.subjects { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 8px; }
+.subjects button { display: flex; flex-direction: column; align-items: flex-start; }
+.subjects span { font-size: 12px; color: var(--muted); }
+.subjects button.done { border-color: #8fd48f; }
+.question { margin: 0; border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
+.question legend { float: left; width: 100%; padding: 0; margin-bottom: 6px; font-weight: 600; }
+.question legend + label { clear: both; }
+.panel .question label { flex-direction: row; align-items: center; gap: 10px; padding: 6px 0; color: var(--text); font-size: 15px; cursor: pointer; }
+.question input { width: 18px; height: 18px; margin: 0; flex: none; accent-color: var(--accent); }
+.question p { margin: 4px 0 0; }
+.question.right { border-left: 3px solid #8fd48f; }
+.question.wrong { border-left: 3px solid var(--danger); }
+.question .yes { color: #8fd48f; }
+.question .no { color: #ff9a90; }
+.question .why { color: var(--muted); font-size: 13px; }
 
 /* The old computer: the windows of the time */
 #pcMenu { background: rgba(6, 9, 6, .78); }

@@ -4,6 +4,7 @@ import { CAMPUS, LOOKS, findPc, isLook } from '../shared/campus.js';
 import { newSimState } from '../shared/sim.js';
 import { Room } from './room.js';
 import { People } from './people.js';
+import { gradeExam, startExam } from './quests.js';
 
 const PEOPLE_EVERY = 8; // ticks between two positions of the people: 8 times a second
 
@@ -56,8 +57,12 @@ export class Campus extends Room {
   }
 
   onMessage(p, msg) {
-    if (msg.t === 'talk' && this.players.has(p.id)) this.people.talk(msg.n | 0, p);
-    else super.onMessage(p, msg);
+    if (!this.players.has(p.id)) return; // removed, but the connection is not closed yet
+    if (msg.t === 'talk') this.people.talk(msg.n | 0, p);
+    else if (msg.t === 'exam' || msg.t === 'answers') {
+      const out = msg.t === 'exam' ? startExam(p, msg.s, this.world) : gradeExam(p, msg.a);
+      if (out) try { p.ws.send(JSON.stringify(out)); } catch { /* socket closing */ }
+    } else super.onMessage(p, msg);
   }
 
   welcome(p) { return { ...super.welcome(p), people: this.people.roster() }; }

@@ -1,7 +1,7 @@
 // The maps of the game, all compiled from the same zones (maps/src/<zone>.map), so a fix to a building reaches them all.
 // zones: files used. drop: entity classes left out of some zones. stroll: open world without rounds, everyone can walk around.
 // portes-fixes, portes: the swing doors of the school stay as they are in a match, and open on the campus walk.
-const SCHOOL = ['salles', 'ailes-est', 'ailes-ouest', 'amphis', 'bibliotheque', 'cafeteria', 'gymnase', 'hall-bleu', 'hall-est', 'entree-nord', 'janet', 'ru', 'facades'];
+const SCHOOL = ['salles', 'ailes-est', 'ailes-ouest', 'amphis', 'bibliotheque', 'cafeteria', 'gymnase', 'hall-bleu', 'hall-est', 'entree-nord', 'janet', 'ru', 'muscu-td', 'facades'];
 
 export const MAPS = {
   ecole: { name: 'École', about: 'Match dans les couloirs, le gymnase et les amphis', file: 'de_supelec', zones: [...SCHOOL, 'exterieur', 'porte-fermee', 'portes-fixes'] },

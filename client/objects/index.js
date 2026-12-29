@@ -24,8 +24,9 @@ import hall from './hall.js';
 import canteen from './canteen.js';
 import outdoors from './outdoors.js';
 import oldPc from './old-pc.js';
+import weights from './weights.js';
 
-export const FAMILIES = { 'Assises': seats, 'Tables': tables, 'Rangements et cuisine': storage, 'Textiles': textiles, 'Déco et lumières': decor, 'Affaires': belongings, 'École': school, 'Vieux PC': oldPc, 'Extérieur': outdoors, 'Cafétéria': cafeteria, 'Pizzeria et tables': pizza, 'Restaurant universitaire': canteen, 'Halls et gymnase': hall, 'Dehors': cars };
+export const FAMILIES = { 'Assises': seats, 'Tables': tables, 'Rangements et cuisine': storage, 'Textiles': textiles, 'Déco et lumières': decor, 'Affaires': belongings, 'École': school, 'Vieux PC': oldPc, 'Extérieur': outdoors, 'Cafétéria': cafeteria, 'Pizzeria et tables': pizza, 'Restaurant universitaire': canteen, 'Halls et gymnase': hall, 'Musculation': weights, 'Dehors': cars };
 export const CATALOG = {};
 for (const [kind, card] of Object.values(FAMILIES).flatMap(Object.entries)) {
   if (CATALOG[kind]) throw new Error(`two objects are called ${kind}`);
@@ -33,7 +34,7 @@ for (const [kind, card] of Object.values(FAMILIES).flatMap(Object.entries)) {
 }
 
 // How far around an object to look for the light that falls on it.
-const REACH = { car: 62, bed: 36, table: 60, rug: 70, sofa: 36, lecture: 30, reading: 66, stack: 40, counter: 45, bench: 30, bistro: 28, coffeeBar: 45, oven: 66, prep: 40, bar: 60, slices: 50, till: 40, board: 30, stall: 40, lecturer: 40, podium: 36, crate: 36, lockers: 30, gymbench: 30, balls: 30, canteen: 66, selfCounter: 52, trayStand: 34, cashDesk: 26, trayReturn: 76, trolley: 20, range: 76 };
+const REACH = { car: 62, bed: 36, table: 60, rug: 70, sofa: 36, lecture: 30, reading: 66, stack: 40, counter: 45, bench: 30, bistro: 28, coffeeBar: 45, oven: 66, prep: 40, bar: 60, slices: 50, till: 40, board: 30, stall: 40, lecturer: 40, podium: 36, crate: 36, lockers: 30, gymbench: 30, balls: 30, canteen: 66, selfCounter: 52, trayStand: 34, cashDesk: 26, trayReturn: 76, trolley: 20, range: 76, benchPress: 40, legPress: 46, pecDeck: 44, chestPress: 44, legExtension: 44 };
 
 // The random draws of an object: the same few everywhere, so that each is modelled only once.
 const DRAWS = 4;

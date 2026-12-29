@@ -34,6 +34,22 @@ test('the library and the Janet theatre are open, from the blue hall and from th
   near(stroll(school, ...fromGallery.toReversed()), 237);
 });
 
+test('under the library: the weight room from the middle of the gym, the corridor to the five classrooms and back to the gym', () => {
+  const gym = [-500, 2424, 54];
+  near(stroll(school, gym, [-680, 2424, 55], [-800, 2424, 55], [-835, 2390, 55], [-680, 2380, 55]), 17);
+  near(stroll(school, [-680, 2380, 55], [-680, 2424, 55], gym), 16);
+  const corridor = [[-500, 2180, 54], [-690, 2255, 54], [-820, 2255, 54], [-950, 2300, 54], [-950, 3510, 54], [-700, 3510, 54], [-540, 3500, 54]];
+  near(stroll(school, ...corridor), 16);
+  near(stroll(school, ...corridor.toReversed()), 16);
+  // each door is beside the board, which hangs on the south wall of the even rooms and on the north wall of the odd ones
+  for (let k = 0; k < 5; k++) {
+    const y = (o) => 2336 + k * 327 + (k % 2 ? 311 - o : o);
+    const way = [[-950, y(52), 54], [-1110, y(52), 54], [-1110, y(286), 54], [-1455, y(286), 54]];
+    near(stroll(school, ...way), 16);
+    near(stroll(school, ...way.toReversed()), 16);
+  }
+});
+
 test('cafeteria: each display case has its own breakable glass and the service aisle stays open', () => {
   const { world, map } = school;
   const cases = map.entities.filter(e => e.kind === 'pastryCase');

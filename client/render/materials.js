@@ -58,6 +58,7 @@ Object.assign(PHOTO, {
   bib_yellow: { id: 'plaster', size: 128, tint: [0.951, 0.72, 0.152], normal: 0.2 },
   bib_table: { id: 'plaster', size: 128, tint: [0.951, 0.9, 0.703], normal: 0.05, wear: 0.12 },
   bib_wood: { id: 'paleWood', size: 64, tint: [1.0, 0.86, 0.68], normal: 0.4, wear: 0.12 },
+  muscu_mat: { id: 'plaster', size: 40, tint: [0.075, 0.078, 0.085], normal: 0.6, wear: 0.05, gloss: 0.5 },
   bib_frame: { id: 'woodPanel', size: 96, tint: [0.72, 0.62, 0.55], normal: 0.3 },
   janet_wood: { id: 'paleWood', size: 128, tint: [1, 1, 1], normal: 0.7 },
   janet_stage: { id: 'WoodFloor051', size: 85, tint: [1.35, 1.2, 0.95], normal: 0.6, wear: 0.12 },

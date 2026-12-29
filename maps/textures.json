@@ -85,6 +85,8 @@
   "bib_books": {"size": [320, 84]},
   "bib_books2": {"size": [320, 84]},
   "chalkboard": {"size": [512, 144]},
+  "mirror": {"size": [200, 116]},
+  "muscu_mat": {"size": [64, 64], "reflect": [0.08, 0.08, 0.09]},
   "janet_seat": {"size": [48, 48]},
   "sign_bib": {"size": [384, 72]},
   "sign_janet": {"size": [384, 72]},

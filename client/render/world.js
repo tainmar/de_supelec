@@ -2,6 +2,7 @@
 // grouped per material. Brush entities get their own meshes (breakable glass can disappear).
 
 import * as THREE from '/vendor/three.module.js';
+import { Reflector } from '/vendor/jsm/objects/Reflector.js';
 import { CafeView } from './cafeteria.js';
 import { cafeSheet } from '../objects/cafe-print.js';
 import { pcScreen } from '../objects/old-pc.js';
@@ -130,6 +131,10 @@ function inSquares(g, idx, material, side = 1600) {
     return new THREE.Mesh(part, material);
   });
 }
+
+// Mirror of the weight room: x and z ranges, plane y. room: x range, back wall. It is only seen from outside through the
+// door, a range of y in the wall on the +x side, from no further than reach.
+const MIRROR = { x: [-850, -650], z: [34, 150], y: 2338, room: [-869, -630, 2640], door: [2396, 2452], reach: 900 };
 
 // Procedural textures with painted windows: their dark parts reflect like glass.
 const GLOSSY_DARK = new Set(['facade', 'vitres_nord', 'rez2_win', 'rez2_bay', 'rez1_facade', 'car_glass']);
@@ -634,6 +639,7 @@ export class WorldRenderer {
       if (this.stroll) hangLists(this.group, Math.min(8, this.maxAniso), this.light);
       this.addPizzaOven();
       this.addCourtLines();
+      if (!this.light) this.addMirror();
     }
     this.trees = new Trees(this.map.entities, this.sun, this.sunDir, this.time, this.light);
     this.group.add(this.trees.group, this.occlusion.group);
@@ -747,6 +753,40 @@ export class WorldRenderer {
     this.group.add(new THREE.Mesh(g, mat));
   }
 
+  // A true reflection, drawn in high quality and only when the camera can see it: it costs a second pass over the scene.
+  addMirror() {
+    const w = MIRROR.x[1] - MIRROR.x[0], h = MIRROR.z[1] - MIRROR.z[0];
+    const shader = {
+      uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null } },
+      vertexShader: 'uniform mat4 textureMatrix; varying vec4 vUv; void main() { vUv = textureMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform sampler2D tDiffuse; varying vec4 vUv; void main() { gl_FragColor = vec4(texture2DProj(tDiffuse, vUv).rgb * vec3(0.86, 0.9, 0.89), 1.0); }',
+    };
+    const m = this.mirror = new Reflector(new THREE.PlaneGeometry(w, h), { textureWidth: 1024, textureHeight: 640, clipBias: 0.001, shader });
+    q2t([(MIRROR.x[0] + MIRROR.x[1]) / 2, MIRROR.y + 0.2, (MIRROR.z[0] + MIRROR.z[1]) / 2], m.position);
+    m.rotation.y = Math.PI; // a plane faces +z, i.e. the map's -y: turn it to the room
+    const reflect = m.onBeforeRender;
+    m.onBeforeRender = (...args) => {
+      const self = this.reflected, shown = self?.visible;
+      if (self) self.visible = true;
+      reflect(...args);
+      if (self) self.visible = shown;
+    };
+    m.visible = false;
+    m.userData.dispose = () => m.dispose();
+    this.reflected = null; // the player's own body, which the mirror shows even in first person
+    this.group.add(m);
+  }
+
+  seesMirror(camera) {
+    const x = camera.position.x, y = -camera.position.z, { room, door } = MIRROR;
+    if (y < MIRROR.y || x < room[0] || camera.position.y > 200) return false;
+    if (x <= room[1]) return y < room[2];
+    if (x > room[1] + MIRROR.reach || this.world.brushEnts.some((e) => e.keys.targetname === 'muscu' && !e.angle)) return false;
+    // from the gym: does a line to the mirror go through the door?
+    const at = MIRROR.x.map((mx) => MIRROR.y + ((y - MIRROR.y) * (room[1] - mx)) / (x - mx));
+    return Math.max(...at) > door[0] && Math.min(...at) < door[1];
+  }
+
   addMural() {
     const w = MURAL.x[1] - MURAL.x[0], h = MURAL.z[1] - MURAL.z[0];
     const cv = document.createElement('canvas');
@@ -830,6 +870,7 @@ export class WorldRenderer {
 
   update(camera, cafe, now) {
     const { high } = this;
+    if (this.mirror) this.mirror.visible = false; // not in the reflections and shadows drawn below
     this.cafeView?.update(camera, cafe, now);
     for (const [index, hinge] of this.leaves) hinge.rotation.y = THREE.MathUtils.degToRad(this.world.brushEnts[index].angle);
     showNextPhoto();
@@ -858,6 +899,7 @@ export class WorldRenderer {
       this.trees.placeSeen(frustum, this.occlusion);
     }
     this.showSeen(camera);
+    if (this.mirror) this.mirror.visible = high && this.seesMirror(camera);
     this.runOven(performance.now() / 1000);
   }
 

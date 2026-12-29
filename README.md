@@ -199,6 +199,7 @@ The lighting uses every core and takes nearly all the time: on 4 cores, the scho
 - Doors that open: one `func_door_rotating` entity per leaf, drawn shut, 3 units thick and flush with the wall on the side it opens to. `pivot` is its hinge (`x y`), `distance` the angle it opens by (degrees, counter-clockwise seen from above, a multiple of 90). The leaves of a double door share a `targetname`. They are in `portes.map`, for the campus walk only; `portes-fixes.map` has the leaves that never move, for the match in the school: a doorway of the school that gets a door goes in both.
 - Trees: `env_tree` entities (`kind`: oak, pine or poplar; `height`), whose foliage is drawn by the client. Outdoor surfaces: `luxel` in `textures.json` spaces out the light samples.
 - Furniture, cars, belongings: `env_prop` entities, see below. Their collisions are `func_detail` blocks in `NULL` texture.
+- The mirror of the weight room (`muscu-td.map`) is a drawn texture in the map. In high quality on a computer, `render/world.js` lays a real reflection over it, at the coordinates of `MIRROR`: move both together.
 - `test/map.test.mjs`, `campus.test.mjs` and `residences.test.mjs` check that the compiled maps are up to date, have no holes and can be walked through.
 
 ## Objects

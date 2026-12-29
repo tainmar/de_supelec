@@ -60,7 +60,7 @@ pub struct Place {
     pub feet: [f64; 2],
 }
 
-pub static PLACES: [Place; 43] = [
+pub static PLACES: [Place; 45] = [
     Place { name: "Entrée nord", min: [616.0, 3990.0], max: [1746.0, 4460.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
     Place { name: "Parvis nord", min: [0.0, 4000.0], max: [1960.0, 5680.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
     Place { name: "Self du RU", min: [-334.0, -545.0], max: [421.0, -224.0], feet: [-1000000000.0, 130.0] },
@@ -70,6 +70,8 @@ pub static PLACES: [Place; 43] = [
     Place { name: "Sous-sol", min: [421.0, -528.0], max: [897.0, 740.0], feet: [-1000000000.0, 130.0] },
     Place { name: "Amphi Janet", min: [-2010.0, 4100.0], max: [-236.0, 5262.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
     Place { name: "Gymnase", min: [-570.0, 1148.0], max: [670.0, 3240.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
+    Place { name: "Salle de muscu", min: [-869.0, 2336.0], max: [-630.0, 2640.0], feet: [-1000000000.0, 130.0] },
+    Place { name: "Salles de TD", min: [-1489.0, 2336.0], max: [-885.0, 3955.0], feet: [-1000000000.0, 130.0] },
     Place { name: "Bibliothèque", min: [-1521.0, 1344.0], max: [-576.0, 3650.0], feet: [130.0, f64::INFINITY] },
     Place { name: "BDE", min: [-1489.0, 257.0], max: [-1200.0, 481.0], feet: [130.0, f64::INFINITY] },
     Place { name: "J2S", min: [-1489.0, 17.0], max: [-1200.0, 241.0], feet: [130.0, f64::INFINITY] },

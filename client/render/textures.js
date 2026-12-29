@@ -470,6 +470,14 @@ G.books = (ctx, w, h, seed) => {
   }
   ctx.fillStyle = '#d9c39a'; ctx.fillRect(0, 0, w * 0.012, h); ctx.fillRect(w * 0.988, 0, w * 0.012, h);
 };
+// Mirror as low quality and phones show it; otherwise world.js lays a real reflection over it.
+G.mirror = (ctx, w, h) => {
+  const g = ctx.createLinearGradient(0, 0, w, h);
+  for (const [o, c] of [[0, '#8d9698'], [0.35, '#b3bbbc'], [0.5, '#9aa3a5'], [0.62, '#bcc4c4'], [1, '#868f92']]) g.addColorStop(o, c);
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = 'rgba(60,68,70,0.5)'; // joints between the panes
+  for (const x of [1 / 3, 2 / 3]) ctx.fillRect(w * x - w * 0.001, 0, w * 0.002, h);
+};
 // Green chalkboard, two sliding panels, wiped and written over.
 G.chalkboard = (ctx, w, h, seed) => {
   const r = rng(seed);
@@ -1167,6 +1175,7 @@ const MAP = {
   bib_books: (c, w, h, s) => G.books(c, w, h, s),
   bib_books2: (c, w, h, s) => G.books(c, w, h, s),
   chalkboard: (c, w, h, s) => G.chalkboard(c, w, h, s),
+  mirror: (c, w, h) => G.mirror(c, w, h),
   janet_seat: (c, w, h) => { c.fillStyle = '#2a2d33'; c.fillRect(0, 0, w, h); }, // the seats themselves: see interior.js
   janet_screen: (c, w, h) => G.slide(c, w, h),
   sign_bib: (c, w, h) => G.plate(c, w, h, 'Bibliothèque'),

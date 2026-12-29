@@ -564,6 +564,7 @@ function resetGameState() {
   S.items.clear();
   if (S.bombMesh) { scene.remove(S.bombMesh); S.bombMesh = null; }
   if (S.self) { scene.remove(S.self.root); S.self = null; }
+  if (S.ownBody) { scene.remove(S.ownBody.root); S.ownBody = null; }
   people.clear(); labels.clear(); S.person = null; S.stroll = false;
   document.documentElement.classList.remove('campus', 'eyes');
   S.pred = null; S.pending = []; S.snaps = []; S.roster.clear(); S.game = null;
@@ -1983,6 +1984,31 @@ function updateBodies(dt) {
   }
 }
 
+// The player's own body, for the mirror of the weight room. On the campus, it is the one the camera follows.
+function reflectSelf(dt) {
+  const w = S.worldRenderer, st = S.pred;
+  w.reflected = null;
+  if (S.ownBody) S.ownBody.root.visible = false;
+  if (!w.mirror?.visible || !S.alive || !st || !S.renderOrigin) return;
+  if (S.stroll) { w.reflected = S.self?.root ?? null; return; }
+  if (!playersReady(S.team)) return;
+  if (S.ownBody?.team !== S.team) {
+    if (S.ownBody) scene.remove(S.ownBody.root);
+    S.ownBody = new CharacterModel(S.team, S.myId);
+    S.ownBody.root.visible = false;
+    scene.add(S.ownBody.root);
+  }
+  const m = S.ownBody, flags = S.snaps.at(-1)?.bodies.get(S.myId)?.[6] ?? 0, o = S.renderOrigin, [vx, vy] = st.velocity;
+  const low = st.usehull === 1;
+  q2t([o[0], o[1], o[2] - (low ? 18 : 36)], m.root.position);
+  m.root.rotation.y = (S.yaw - 90) * DEG;
+  m.setWeapon(st.weapon, (flags & 512) !== 0);
+  m.bombPack.visible = (flags & 64) !== 0 && st.weapon !== 'c4';
+  m.kitPack.visible = (flags & 256) !== 0;
+  m.pose(low ? 1 : Math.max(0, Math.min(1, (28 - st.viewOfs) / 16)), Math.hypot(vx, vy), dt, S.pitch, st.onground !== -1, flags, Math.atan2(vy, vx) - S.yaw * DEG);
+  w.reflected = m.root;
+}
+
 function spawnCorpse(id) {
   const b = S.bodies.get(id);
   let pos = null, yaw = b ? b.yaw : 0;
@@ -2370,6 +2396,7 @@ function frame(now) {
     utility.update(serverNow(), camera, S.world);
     effects.update(dt);
     S.worldRenderer.update(camera, S.cafe, serverNow());
+    reflectSelf(dt);
     if (S.connected && !foot.playing) updateHud(now, dt);
 
     // view model

@@ -7,6 +7,7 @@ use serde_json::{Value, json};
 use server::account_routes::{identify, router};
 use server::accounts::{Accounts, Guest, No, fold};
 use server::mail::Mailer;
+use server::results::{Feat, Graduate, Line};
 use sqlx::postgres::{PgConnectOptions, PgPool};
 use sqlx::{Connection, PgConnection, query, query_scalar};
 use std::str::FromStr;
@@ -216,7 +217,7 @@ async fn call(app: &Router, method: &str, path: &str, cookie: &str, body: Value)
 async fn a_browser_signs_in_stays_signed_in_and_signs_out() {
     let d = desk!();
     let app = router(d.accounts.clone()).layer(from_fn_with_state(d.accounts.clone(), identify));
-    assert_eq!(call(&app, "GET", "/account", "", Value::Null).await.2, json!({ "on": true, "name": null }));
+    assert_eq!(call(&app, "GET", "/account", "", Value::Null).await.2, json!({ "on": true, "name": null, "done": null }));
     let zoe = json!({ "email": "zoe@example.org" });
     assert_eq!(call(&app, "POST", "/account/code", "", zoe.clone()).await.0, StatusCode::OK);
     let (status, _, body) = call(&app, "POST", "/account/code", "", zoe).await;
@@ -243,4 +244,42 @@ async fn without_a_database_the_game_goes_on_without_accounts() {
     assert!(!accounts.is_open());
     assert_eq!(accounts.name_for(&Guest::Unknown, "Zoé").unwrap(), "Zoé");
     assert_eq!(accounts.send_code("zoe@example.org", "test").await, Err(No::Closed));
+}
+
+#[tokio::test]
+async fn results_give_the_quests_and_the_leaderboards() {
+    let d = desk!();
+    let mut ids = vec![];
+    for name in ["Zoé", "Max", "Léa"] {
+        let token = d.sign(&format!("{}@example.org", fold(name)), name).await;
+        ids.push(d.accounts.who(Some(&token)).await.account().unwrap());
+    }
+    let [zoe, max, lea] = ids[..] else { panic!() };
+    let play = async |id, game, won, points| {
+        d.accounts.keep(id, &Feat::Match { game, won, points, against: 1 }).await.unwrap();
+    };
+    let sit = async |id, subject: &str, grade| {
+        d.accounts.keep(id, &Feat::Exam { subject: subject.into(), grade }).await.unwrap();
+    };
+    play(zoe, "cs", true, 10).await;
+    play(zoe, "cs", false, 30).await;
+    play(max, "cs", true, 50).await;
+    play(lea, "cs", false, 0).await; // nothing to be proud of
+    play(lea, "foot", false, 3).await;
+    sit(zoe, "maths", 14).await;
+    sit(zoe, "maths", 8).await; // the best one stays
+    sit(zoe, "signal", 10).await;
+    sit(max, "maths", 0).await;
+
+    assert_eq!(d.accounts.progress(zoe).await.unwrap(), json!({ "cs": true, "exams": { "maths": 14, "signal": 10 } }));
+    assert_eq!(d.accounts.progress(lea).await.unwrap(), json!({ "exams": {} }));
+    let line = |name: &str, won, played, points| Line { name: name.into(), won, played, points };
+    let boards = d.accounts.leaderboards().await.unwrap();
+    assert_eq!(boards.cs, [line("Max", 1, 1, 50), line("Zoé", 1, 2, 40)]);
+    assert_eq!(boards.foot, [line("Léa", 0, 1, 3)]);
+    assert_eq!(boards.exams, [Graduate { name: "Zoé".into(), average: 3.0, passed: 1 }]);
+
+    query("delete from accounts").execute(&d.db).await.unwrap();
+    play(zoe, "cs", true, 10).await; // deleted during the match
+    assert_eq!((d.count("results").await, d.count("grades").await), (0, 0));
 }

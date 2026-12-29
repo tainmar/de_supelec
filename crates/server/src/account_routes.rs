@@ -45,6 +45,7 @@ pub fn router(accounts: Accounts) -> Router {
         .route("/account/rename", post(rename))
         .route("/account/out", post(out))
         .route("/account/delete", post(delete))
+        .route("/leaderboards", get(leaderboards))
         .with_state(accounts)
 }
 
@@ -61,13 +62,17 @@ fn cookie(headers: &HeaderMap, token: &str, days: i32) -> [(header::HeaderName, 
 }
 
 async fn show(State(accounts): State<Accounts>, headers: HeaderMap) -> Response {
-    let about = |name: Option<&str>| Json(json!({ "on": accounts.is_open(), "name": name }));
+    let about = |name: Option<&str>, progress: Value| Json(json!({ "on": accounts.is_open(), "name": name, "done": progress }));
     match (token(&headers), accounts.who(token(&headers)).await) {
         (Some(token), Guest::Signed(account)) => {
             let _ = accounts.keep_session(token).await; // not kept: it will be next time
-            (cookie(&headers, token, SESSION_DAYS), about(Some(&account.name))).into_response()
+            (
+                cookie(&headers, token, SESSION_DAYS),
+                about(Some(&account.name), accounts.progress(account.id).await.unwrap_or_default()),
+            )
+                .into_response()
         }
-        _ => (NO_STORE, about(None)).into_response(),
+        _ => (NO_STORE, about(None, Value::Null)).into_response(),
     }
 }
 
@@ -100,6 +105,12 @@ async fn delete(State(accounts): State<Accounts>, headers: HeaderMap) -> Result<
     Ok((cookie(&headers, "", 0), Json(json!({ "ok": true }))).into_response())
 }
 
+/// The same for everyone, so a copy may serve many.
+async fn leaderboards(State(accounts): State<Accounts>) -> Result<Response, No> {
+    let boards = accounts.leaderboards().await?;
+    Ok(([(header::CACHE_CONTROL, "public, max-age=15")], Json(boards)).into_response())
+}
+
 /// Tells the two ways into a game who is there, from the cookie of the page.
 pub async fn identify(State(accounts): State<Accounts>, mut req: Request, next: Next) -> Response {
     let guest = match req.uri().path() {
@@ -109,6 +120,6 @@ pub async fn identify(State(accounts): State<Accounts>, mut req: Request, next: 
     let names = accounts.clone();
     let asked = guest.clone();
     let name = move |name: &str| names.name_for(&asked, name).map_err(|no| no.key());
-    req.extensions_mut().insert(football_server::NameRule::new(name));
+    req.extensions_mut().insert(football_server::Visitor::new(guest.account(), name));
     next.run(req).await
 }

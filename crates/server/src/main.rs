@@ -4,6 +4,7 @@ use football_server::Football;
 use server::accounts::Accounts;
 use server::files::Files;
 use server::hub::Hub;
+use server::results::{Diary, Feat, keep_all};
 use server::telemetry;
 use server::web::{Site, router};
 use std::error::Error;
@@ -18,9 +19,12 @@ use tokio::signal::unix::{SignalKind, signal};
 fn main() -> Result<(), Box<dyn Error>> {
     let traces = telemetry::start();
     let root = PathBuf::from(".");
-    let hub = Arc::new(Hub::new(&root)?);
+    let (diary, feats) = Diary::new();
+    let hub = Arc::new(Hub::new(&root, diary.clone())?);
     let told = hub.clone();
-    let football = Football::new(move |m| told.announce_football(&m.code, &m.host, m.from.as_ref()));
+    let football = Football::new(move |m| told.announce_football(&m.code, &m.host, m.from.as_ref())).keeping(move |p| {
+        diary.write(Some(p.account), Feat::Match { game: "foot", won: p.won, points: p.goals, against: p.against })
+    });
     let site = Arc::new(Site { hub, football, files: Arc::new(Files::new(root.clone())), root });
     let port = env::var("PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(3000);
     let (hub, files) = (site.hub.clone(), site.files.clone());
@@ -29,6 +33,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     runtime.block_on(async {
         let accounts = Accounts::from_env();
         tokio::spawn(accounts.clone().prepare_until_done());
+        tokio::spawn(keep_all(accounts.clone(), feats));
         let mut stop = signal(SignalKind::terminate())?;
         let listener = match TcpListener::bind(("::", port)).await {
             Ok(both) => both,

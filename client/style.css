@@ -430,6 +430,15 @@ html:not(.campus) #questHint, html:not(.campus) .t-quests, html.touch #questHint
 #questList small { color: var(--muted); font-size: 12px; }
 #questList b { margin-left: auto; }
 #questList .done span, #questList .done b { color: #8fd48f; }
+#ranksBody { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px 28px; }
+#ranksBody h3 { margin: 0 0 4px; font-size: 15px; color: var(--accent); }
+#ranksBody ol { margin: 0; padding-left: 24px; max-height: 46vh; overflow: auto; }
+#ranksBody li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+#ranksBody li::marker { color: var(--muted); }
+#ranksBody b { float: right; }
+#ranksBody small { display: block; color: var(--muted); }
+#ranksBody .me span { color: #8fd48f; }
+#lobby .ranksBtn { align-self: flex-start; }
 .exampanel { width: min(720px, 100%); }
 #examBody { display: flex; flex-direction: column; gap: 14px; }
 #examAbout { font-size: 14px; }

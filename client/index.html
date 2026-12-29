@@ -130,6 +130,7 @@
       <div class="row">
         <button id="campusBtn" class="primary">Entrer sur le campus</button>
       </div>
+      <button class="ranksBtn with-accounts link">Classements</button>
       <div id="lobbyMsg"></div>
       <details class="help">
         <summary>Commandes</summary>
@@ -228,8 +229,17 @@
     <div class="panel">
       <h2>Missions</h2>
       <ul id="questList"></ul>
-      <p class="hint">Ta progression est gardée dans ce navigateur, sur cet appareil.</p>
+      <p id="questKept" class="hint"></p>
+      <button class="ranksBtn with-accounts">Classements</button>
       <button id="questClose" class="primary">Fermer</button>
+    </div>
+  </div>
+  <div id="ranksMenu" class="screen hidden">
+    <div class="panel wide">
+      <h2>Classements</h2>
+      <div id="ranksBody"></div>
+      <p class="hint">Pour y entrer : réserver son pseudo. Au foot, les matchs contre l’ordinateur comptent.</p>
+      <button id="ranksClose" class="primary">Fermer</button>
     </div>
   </div>
   <div id="examMenu" class="screen hidden">
@@ -267,6 +277,7 @@
       <button id="resumeBtn" class="primary">Reprendre</button>
       <button id="unstuckBtn">Je suis coincé : me débloquer</button>
       <button id="questBtn">Missions</button>
+      <button class="ranksBtn with-accounts">Classements</button>
       <button id="pauseTeamBtn" class="cs-only">Changer d’équipe</button>
       <label class="mouse-only">Sensibilité souris <input id="sensInput" type="range" min="0.3" max="8" step="0.1"><span id="sensVal"></span></label>
       <label class="touch-only">Sensibilité tactile <input id="touchSensInput" type="range" min="0.3" max="3" step="0.1"><span id="touchSensVal"></span></label>

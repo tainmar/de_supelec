@@ -12,7 +12,7 @@ use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{any, get};
-use football_server::{Football, NameRule};
+use football_server::{Football, Visitor};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::net::SocketAddr;
@@ -55,7 +55,7 @@ async fn room(
 
 async fn enter(
     State(site): State<Arc<Site>>,
-    Extension(names): Extension<NameRule>,
+    Extension(visitor): Extension<Visitor>,
     headers: HeaderMap,
     upgrade: WebSocketUpgrade,
 ) -> Response {
@@ -63,7 +63,7 @@ async fn enter(
     upgrade
         .max_message_size(MAX_MESSAGE)
         .max_frame_size(MAX_MESSAGE)
-        .on_upgrade(move |socket| connection::serve(socket, hub, names, headers))
+        .on_upgrade(move |socket| connection::serve(socket, hub, visitor, headers))
 }
 
 async fn file(State(site): State<Arc<Site>>, req: Request) -> Response {

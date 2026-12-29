@@ -84,6 +84,12 @@ pub enum Guest {
     Unsure,
 }
 
+impl Guest {
+    pub fn account(&self) -> Option<i64> {
+        if let Self::Signed(account) = self { Some(account.id) } else { None }
+    }
+}
+
 struct Store {
     db: PgPool,
     key: Vec<u8>,
@@ -241,6 +247,10 @@ impl Accounts {
 
     fn inner(&self) -> Result<&Inner, No> {
         self.0.as_deref().filter(|i| i.open.load(Relaxed)).ok_or(No::Closed)
+    }
+
+    pub(crate) fn db(&self) -> Result<&PgPool, No> {
+        Ok(&self.inner()?.store.db)
     }
 
     /// Who holds this secret.

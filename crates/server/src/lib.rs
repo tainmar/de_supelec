@@ -11,6 +11,7 @@ pub mod mail;
 pub mod people;
 pub mod quests;
 pub mod random;
+pub mod results;
 pub mod room;
 pub mod telemetry;
 pub mod web;

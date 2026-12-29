@@ -4,7 +4,7 @@ use crate::link::Link;
 use crate::telemetry;
 use axum::extract::ws::{CloseFrame, Message, WebSocket};
 use axum::http::HeaderMap;
-use football_server::NameRule;
+use football_server::Visitor;
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
 use opentelemetry::KeyValue;
@@ -96,7 +96,7 @@ async fn read(
     outbox: &Outbox,
     alive: &AtomicBool,
     hub: &Hub,
-    names: &NameRule,
+    visitor: &Visitor,
     headers: &HeaderMap,
 ) {
     let mut player = Player(None);
@@ -121,7 +121,7 @@ async fn read(
         // One player's message must never stop the server, which holds everyone's games.
         let handled = catch_unwind(AssertUnwindSafe(|| match &player.0 {
             Some(seat) => lock(&seat.room).on_message(seat.id, &msg),
-            None => player.0 = enter(msg, outbox, hub, names, headers),
+            None => player.0 = enter(msg, outbox, hub, visitor, headers),
         }));
         if handled.is_err() {
             eprintln!("message handler failed");
@@ -130,13 +130,13 @@ async fn read(
     }
 }
 
-fn enter(mut msg: Value, outbox: &Outbox, hub: &Hub, names: &NameRule, headers: &HeaderMap) -> Option<Seat> {
+fn enter(mut msg: Value, outbox: &Outbox, hub: &Hub, visitor: &Visitor, headers: &HeaderMap) -> Option<Seat> {
     let kind = msg["t"].as_str().filter(|t| matches!(*t, "create" | "join" | "campus"))?.to_owned();
     // Continues the trace of the upgrade request. Nothing is traced after that, at up to 200 messages/s per player.
     let mut span = telemetry::span(format!("room {kind}"), headers);
-    let entered = names.check(msg["name"].as_str().unwrap_or("")).and_then(|name| {
+    let entered = visitor.name(msg["name"].as_str().unwrap_or("")).and_then(|name| {
         msg["name"] = name.into();
-        hub.enter(&msg, Box::new(outbox.clone()))
+        hub.enter(&msg, visitor.account, Box::new(outbox.clone()))
     });
     match entered {
         Ok(seat) => {
@@ -151,13 +151,13 @@ fn enter(mut msg: Value, outbox: &Outbox, hub: &Hub, names: &NameRule, headers: 
     }
 }
 
-pub async fn serve(socket: WebSocket, hub: Arc<Hub>, names: NameRule, headers: HeaderMap) {
+pub async fn serve(socket: WebSocket, hub: Arc<Hub>, visitor: Visitor, headers: HeaderMap) {
     let (to, from) = socket.split();
     let (sender, queue) = unbounded_channel();
     let outbox = Outbox { queue: sender, waiting: Arc::default() };
     let alive = AtomicBool::new(true);
     tokio::select! {
-        () = read(from, &outbox, &alive, &hub, &names, &headers) => {}
+        () = read(from, &outbox, &alive, &hub, &visitor, &headers) => {}
         () = write(to, queue, &outbox.waiting) => {}
         () = check_alive(&outbox, &alive) => {}
     }

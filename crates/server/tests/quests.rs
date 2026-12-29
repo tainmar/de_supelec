@@ -3,6 +3,7 @@ mod common;
 use common::{Drive, Ear, join, room};
 use serde_json::{Value, json};
 use server::quests::{EXAM_QUESTIONS, POOLS, ROUNDS_TO_WIN};
+use server::results::{Diary, Feat};
 use server::room::{Phase, Room};
 use sim::constants::{CT, T, Team, rules};
 use std::collections::HashSet;
@@ -179,4 +180,31 @@ fn rounds_against_nobody_but_absent_players_do_not_count() {
     room.steps(4);
     assert_eq!(room.phase, Phase::MatchOver);
     assert!(!won(&p[0].1));
+}
+
+#[test]
+fn matches_and_exams_are_written_down_for_those_who_are_signed_in() {
+    let (mut room, p) = match_of(&[("Alice", "T"), ("Bob", "CT"), ("Carl", "T"), ("Dan", "CT")]);
+    let (diary, mut feats) = Diary::new();
+    room.diary = diary;
+    for (i, account) in [(0, Some(7)), (1, Some(8)), (2, None)] {
+        room.p(p[i].0).account = account;
+    }
+    rounds(&mut room, rules::WIN_ROUNDS - 2, T);
+    room.p(p[0].0).kills = 5;
+    room.set_team(p[3].0, Some("SPEC"));
+    room.p(p[3].0).account = Some(9);
+    rounds(&mut room, 2, T);
+    let game = |won, points, against| Feat::Match { game: "cs", won, points, against };
+    assert_eq!(feats.try_recv(), Ok((7, game(true, 5, 1))));
+    assert_eq!(feats.try_recv(), Ok((8, game(false, 0, 2))));
+    assert!(feats.try_recv().is_err());
+
+    let mut c = Candidate::new();
+    let (diary, mut feats) = Diary::new();
+    c.room.diary = diary;
+    c.room.p(c.id).account = Some(7);
+    let answers = key("maths", &c.exam("maths"));
+    c.ask(json!({ "t": "answers", "a": answers })).unwrap();
+    assert_eq!(feats.try_recv(), Ok((7, Feat::Exam { subject: "maths".into(), grade: 20 })));
 }

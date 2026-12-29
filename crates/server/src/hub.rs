@@ -1,6 +1,7 @@
 //! All the rooms, how one enters them, and the clock that runs them.
 use crate::link::Link;
 use crate::random::{self, Random, whole};
+use crate::results::Diary;
 use crate::room::Room;
 use serde_json::{Value, json};
 use sim::collision::Map;
@@ -40,6 +41,7 @@ pub struct Hub {
     maps: Vec<Arc<Map>>,
     rooms: Mutex<Rooms>,
     random: Random,
+    diary: Diary,
 }
 
 /// Somebody in a room.
@@ -54,7 +56,7 @@ pub fn normalize_code(code: &str) -> String {
 }
 
 impl Hub {
-    pub fn new(root: &Path) -> Result<Self, String> {
+    pub fn new(root: &Path, diary: Diary) -> Result<Self, String> {
         let load = |file: &str| {
             let path = root.join(format!("maps/{file}.dsm"));
             let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -62,7 +64,7 @@ impl Hub {
         };
         let maps = MAPS.iter().map(|m| load(m.file)).collect::<Result<_, _>>()?;
         let rooms = Rooms { all: vec![], announcements: ANNOUNCE_BURST, announced: Instant::now() };
-        Ok(Self { maps, rooms: Mutex::new(rooms), random: random::secret() })
+        Ok(Self { maps, rooms: Mutex::new(rooms), random: random::secret(), diary })
     }
 
     fn new_code(&self, rooms: &Rooms) -> Option<String> {
@@ -77,14 +79,16 @@ impl Hub {
         }
         let code = self.new_code(rooms)?;
         let info = &MAPS[map];
-        let room = Room::new(code, self.maps[map].clone(), info.id, hidden, info.stroll, self.random.clone());
+        let mut room = Room::new(code, self.maps[map].clone(), info.id, hidden, info.stroll, self.random.clone());
+        room.diary = self.diary.clone();
         let room = Arc::new(Mutex::new(room));
         rooms.all.push(room.clone());
         Some(room)
     }
 
     /// The first message of a connection says where it wants to go. Otherwise, why it cannot.
-    pub fn enter(&self, msg: &Value, link: Box<dyn Link>) -> Result<Seat, &'static str> {
+    /// account: whose results are kept
+    pub fn enter(&self, msg: &Value, account: Option<i64>, link: Box<dyn Link>) -> Result<Seat, &'static str> {
         let text = |key: &str| msg[key].as_str();
         let mut rooms = lock(&self.rooms);
         let room = match text("t") {
@@ -107,6 +111,9 @@ impl Hub {
         let name = text("name");
         let id = if r.campus.is_some() { r.add_visitor(link, name, text("at"), text("look")) } else { r.add_player(link, name) };
         let id = id.ok_or("roomfull")?;
+        if let Some(p) = r.players.get_mut(&id) {
+            p.account = account;
+        }
         let players = r.players.len();
         let welcome = r.welcome(id).to_string();
         let p = &r.players[&id];

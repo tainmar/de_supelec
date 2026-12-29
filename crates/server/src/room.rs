@@ -4,6 +4,7 @@ use crate::grenades::{Grenades, Target, shield_hit};
 use crate::link::Link;
 use crate::quests::Sheet;
 use crate::random::{Random, shuffle, whole};
+use crate::results::Diary;
 use serde_json::{Value, json};
 use sim::cafeteria::{self, Cafeteria};
 use sim::campus;
@@ -145,6 +146,8 @@ pub struct Player {
     pub rounds: u32,
     /// the exam they are sitting
     pub sheet: Option<Sheet>,
+    /// none for someone who is not signed in
+    pub account: Option<i64>,
 }
 
 impl Player {
@@ -236,6 +239,7 @@ pub struct Room {
     pub random: Random,
     /// the open campus, instead of a match: no rounds, the warmup never ends
     pub campus: Option<Campus>,
+    pub diary: Diary,
 }
 
 /// Text from a player as JavaScript would cut it, in UTF-16 units, but never through the middle of a character.
@@ -298,6 +302,7 @@ impl Room {
             commencing: false,
             random,
             campus: None,
+            diary: Diary::default(),
         };
         room.cafe.slide(&mut room.world, 0.0);
         room.restore_breakables();
@@ -365,6 +370,7 @@ impl Room {
             look: None,
             rounds: 0,
             sheet: None,
+            account: None,
         };
         self.players.insert(id, p);
         self.roster_dirty = true;

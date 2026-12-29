@@ -13,9 +13,9 @@ const NO = {
 };
 
 export class Account {
-  // onChange(): signed in, out, or renamed
-  constructor(onChange) {
-    this.onChange = onChange;
+  // onChange(): signed in, out, or renamed; onDone(progress): what the server remembers of their quests
+  constructor({ onChange, onDone }) {
+    Object.assign(this, { onChange, onDone });
     this.name = null; // the reserved nickname
     this.step = 'idle'; // then 'email', 'code'; 'rename' once signed in
     $('accountForm').addEventListener('submit', (e) => { e.preventDefault(); this.submit(); });
@@ -32,9 +32,9 @@ export class Account {
 
   async load() {
     try {
-      const { on, name } = await (await fetch('/account', { cache: 'no-store' })).json();
+      const { on, name, done } = await (await fetch('/account', { cache: 'no-store' })).json();
       this.on = on;
-      if (name) this.signed(name);
+      if (name) { this.signed(name); this.onDone(done); }
     } catch { this.on = false; }
     this.render();
   }
@@ -73,6 +73,7 @@ export class Account {
     this.signed(m.name);
     this.go('idle', step === 'code' && m.name !== name.trim() ? `Cette adresse avait déjà réservé « ${m.name} » : te revoilà.` : '');
     $('emailInput').value = '';
+    if (step === 'code') this.load();
     this.onChange();
   }
 
@@ -91,6 +92,9 @@ export class Account {
   render(message = '') {
     const { step, name } = this, show = (id, on) => $(id).classList.toggle('hidden', !on);
     show('account', !!this.on);
+    for (const e of document.querySelectorAll('.with-accounts')) e.classList.toggle('hidden', !this.on);
+    $('questKept').textContent = name ? 'Ce que tu réussis est gardé avec ton pseudo, sur tous tes appareils.'
+      : 'Ta progression est gardée dans ce navigateur, sur cet appareil.' + (this.on ? ' Réserve ton pseudo à l’accueil pour la garder partout et entrer dans les classements.' : '');
     show('accountIdle', step === 'idle' && !name);
     show('accountMine', step === 'idle' && !!name);
     show('accountForm', step !== 'idle');

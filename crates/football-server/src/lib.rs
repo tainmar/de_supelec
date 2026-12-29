@@ -25,20 +25,34 @@ const MAX_ROOMS: usize = 100;
 const MAX_WATCHERS: usize = 40; // per match
 
 type Announce = Arc<dyn Fn(&Summary) + Send + Sync>;
+type Keep = Arc<dyn Fn(Played) + Send + Sync>;
 
-/// Under which name somebody plays when they ask for one, or why they cannot. Whoever knows the reserved nicknames puts it
-/// in the extensions of the request; without it, every name goes.
+/// Somebody signed in or not, and under which name they play when they ask for one, or why they cannot. Whoever knows the
+/// accounts puts it in the extensions of the request; without it, every name goes.
 #[derive(Clone)]
-pub struct NameRule(Arc<Rule>);
-type Rule = dyn Fn(&str) -> Result<String, &'static str> + Send + Sync;
+pub struct Visitor {
+    pub account: Option<i64>,
+    rule: Arc<NameRule>,
+}
+type NameRule = dyn Fn(&str) -> Result<String, &'static str> + Send + Sync;
 
-impl NameRule {
-    pub fn new(rule: impl Fn(&str) -> Result<String, &'static str> + Send + Sync + 'static) -> Self {
-        Self(Arc::new(rule))
+impl Visitor {
+    pub fn new(account: Option<i64>, rule: impl Fn(&str) -> Result<String, &'static str> + Send + Sync + 'static) -> Self {
+        Self { account, rule: Arc::new(rule) }
     }
-    pub fn check(&self, asked: &str) -> Result<String, &'static str> {
-        (self.0)(asked)
+    pub fn name(&self, asked: &str) -> Result<String, &'static str> {
+        (self.rule)(asked)
     }
+}
+
+/// The end of a match for somebody signed in who played at least a half of it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Played {
+    pub account: i64,
+    pub won: bool,
+    pub goals: u32,
+    /// people on the other side, computers apart
+    pub against: usize,
 }
 
 /// All the matches being played. Cloning it shares them.
@@ -46,6 +60,7 @@ impl NameRule {
 pub struct Football {
     rooms: Arc<Mutex<HashMap<String, Room>>>,
     announce: Announce,
+    keep: Keep,
 }
 
 /// A match as the campus shows it.
@@ -64,7 +79,12 @@ pub struct Summary {
 impl Football {
     /// announce: called when somebody starts a match, which begins half a minute later.
     pub fn new(announce: impl Fn(&Summary) + Send + Sync + 'static) -> Self {
-        Self { rooms: Arc::default(), announce: Arc::new(announce) }
+        Self { rooms: Arc::default(), announce: Arc::new(announce), keep: Arc::new(|_| {}) }
+    }
+
+    /// keep: called at the end of a match for each player who is signed in.
+    pub fn keeping(self, keep: impl Fn(Played) + Send + Sync + 'static) -> Self {
+        Self { keep: Arc::new(keep), ..self }
     }
 
     /// Matches with at least one person in them: what a deployment waits for.
@@ -107,7 +127,7 @@ impl Football {
             return Err("full");
         }
         let code = (0..50).map(|_| room::new_code()).find(|c| !rooms.contains_key(c)).ok_or("full")?;
-        let room = Room::open(code.clone(), self.announce.clone());
+        let room = Room::open(code.clone(), self.announce.clone(), self.keep.clone());
         rooms.insert(code, room.clone());
         Ok(room)
     }
@@ -141,20 +161,20 @@ async fn matches(State(football): State<Football>) -> Json<Vec<Summary>> {
     Json(football.summaries())
 }
 
-async fn connect(State(football): State<Football>, names: Option<Extension<NameRule>>, ws: WebSocketUpgrade) -> Response {
-    ws.max_message_size(4096).on_upgrade(move |socket| serve(socket, football, names.map(|n| n.0)))
+async fn connect(State(football): State<Football>, visitor: Option<Extension<Visitor>>, ws: WebSocketUpgrade) -> Response {
+    ws.max_message_size(4096).on_upgrade(move |socket| serve(socket, football, visitor.map(|v| v.0)))
 }
 
 fn clean(text: &str, max: usize) -> String {
     text.chars().filter(|c| !c.is_control()).take(max).collect::<String>().trim().to_string()
 }
 
-async fn serve(mut ws: WebSocket, football: Football, names: Option<NameRule>) {
+async fn serve(mut ws: WebSocket, football: Football, visitor: Option<Visitor>) {
     let hello = tokio::time::timeout(Duration::from_secs(10), ws.recv()).await;
     let Ok(Some(Ok(Message::Text(text)))) = hello else { return };
     let Ok(mut hello) = serde_json::from_str::<Hello>(&text) else { return };
-    if let Some(names) = names.filter(|_| hello.t == Kind::Play) {
-        match names.check(&hello.name) {
+    if let Some(visitor) = visitor.as_ref().filter(|_| hello.t == Kind::Play) {
+        match visitor.name(&hello.name) {
             Ok(name) => hello.name = name,
             Err(why) => {
                 let _ = ws.send(Message::Text(serde_json::json!({ "t": "error", "k": why }).to_string().into())).await;
@@ -180,6 +200,7 @@ async fn serve(mut ws: WebSocket, football: Football, names: Option<NameRule>) {
             look: clean(&hello.look, 20),
             team: hello.team,
             campus: hello.campus.as_ref().map(|(room, id)| (clean(room, 8), *id)),
+            account: visitor.as_ref().and_then(|v| v.account),
             out,
             answer,
         };

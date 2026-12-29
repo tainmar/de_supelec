@@ -1,5 +1,6 @@
 // The panels of the student lists in the corridor of the clubs, and the lipdub screen in the opposite one.
 import * as THREE from '/vendor/three.module.js';
+import { pictureSentOnce } from './memory.js';
 import { LISTS, PANELS, PANEL_HEAD, SCREEN, yearsOf } from '/shared/lists.js';
 
 const INK = '#1d2430', PAPER = '#f6f3ea', GOLD = '#e2a92b', GREY = '#8b9099', NAVY = '#16233f';
@@ -98,12 +99,14 @@ function drawScreen(c, w, h) {
 export function hangLists(group, anisotropy, light) {
   const scale = light ? 6 : 12, logos = new Map();
   const hang = ({ x, n, y: [y0, y1], z: [z0, z1] }, draw, glow) => {
-    const w = y1 - y0, h = z1 - z0, cv = document.createElement('canvas');
-    cv.width = Math.round(w * scale); cv.height = Math.round(h * scale);
-    const c = cv.getContext('2d');
-    c.scale(scale, scale);
-    draw(c, w, h);
-    const map = new THREE.CanvasTexture(cv);
+    const w = y1 - y0, h = z1 - z0, cv = document.createElement('canvas'), c = cv.getContext('2d');
+    const paint = () => {
+      cv.width = Math.round(w * scale); cv.height = Math.round(h * scale);
+      c.scale(scale, scale);
+      draw(c, w, h);
+    };
+    paint();
+    const map = pictureSentOnce(new THREE.CanvasTexture(cv));
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = anisotropy;
     const face = new THREE.MeshBasicMaterial({ map, color: new THREE.Color(...(glow ? [1, 1, 1] : [0.72, 0.7, 0.65])) });
@@ -112,7 +115,7 @@ export function hangLists(group, anisotropy, light) {
     mesh.position.set(x + n * 0.8, (z0 + z1) / 2, -(y0 + y1) / 2);
     mesh.rotation.y = n * Math.PI / 2;
     group.add(mesh);
-    return () => { draw(c, w, h); map.needsUpdate = true; };
+    return () => { paint(); map.needsUpdate = true; };
   };
   hang(SCREEN, drawScreen, true);
   for (const panel of PANELS) {

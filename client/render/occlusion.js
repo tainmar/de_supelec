@@ -1,4 +1,4 @@
-// What the walls hide is not drawn (low quality only). The graphics card tests the box around each object against the
+// What the walls hide is not drawn (medium and low quality only). The graphics card tests the box around each object against the
 // finished image; its answer, which comes a frame or two later, serves for the next ones. Only for the scenery: a wall or
 // a player shown too late would change the game.
 import * as THREE from '/vendor/three.module.js';

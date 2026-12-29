@@ -109,7 +109,7 @@ canvas.addEventListener('pointerdown', () => { controls.autoRotate = false; });
 renderer.setAnimationLoop(() => {
   const w = canvas.parentElement.clientWidth, h = canvas.parentElement.clientHeight, pr = Math.min(devicePixelRatio, 2);
   if (canvas.width !== Math.floor(w * pr) || canvas.height !== Math.floor(h * pr)) { renderer.setPixelRatio(pr); renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
-  showNextPhoto();
+  showNextPhoto(renderer);
   controls.update();
   renderer.render(scene, camera);
 });

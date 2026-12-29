@@ -1257,10 +1257,14 @@ const NO_DRAW = new Set(['sky', 'aaatrigger', 'clip', 'null', 'origin', 'bevel',
 export function isNoDraw(name) { return NO_DRAW.has(name.toLowerCase()); }
 export function isSky(name) { return name.toLowerCase() === 'sky'; }
 
+// Pixels drawn for each one of the size declared in the map, at most.
+let finest = 4;
+export function limitDrawing(k) { finest = k; }
+
 export function generateTexture(name, width, height) {
   const base = baseTextureName(name);
   const maxDim = Math.max(width, height);
-  const scale = Math.max(1, Math.min(4, Math.floor(1280 / maxDim)));
+  const scale = Math.max(1, Math.min(finest, Math.floor(1280 / maxDim)));
   const w = Math.max(8, Math.round(width * scale)), h = Math.max(8, Math.round(height * scale));
   const cv = canvas(w, h);
   const ctx = cv.getContext('2d', { willReadFrequently: true });

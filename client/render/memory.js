@@ -1,0 +1,48 @@
+// Phones close a page that takes too much memory ("un problème récurrent est survenu", says Safari). What the graphics
+// card has received is let go of here: otherwise the page keeps a second copy of every picture and every vertex, for
+// nothing. They cannot be sent again: when the browser takes the graphics card away, the page starts over (main.js).
+import * as THREE from '/vendor/three.module.js';
+
+function letGo() { this.array = new this.array.constructor(0); } // called by three.js, on what was just sent
+
+// The vertices of a geometry that will not change, to be read no more once it has been drawn.
+export function sentOnce(geometry) {
+  if (!geometry.boundingSphere) geometry.computeBoundingSphere(); // three.js would look for it later
+  for (const a of [geometry.index, ...Object.values(geometry.attributes)]) if (a && a.usage === THREE.StaticDrawUsage) a.onUpload(letGo);
+  return geometry;
+}
+
+// Sends them now, by drawing them on a single pixel (three.js has nothing else for that), rather than all at once in the
+// first frame: what is let go of here makes room for what is modelled next.
+let pixel = null;
+export function send(renderer, geometries) {
+  pixel ??= { target: new THREE.WebGLRenderTarget(1, 1), scene: new THREE.Scene(), camera: new THREE.Camera(), material: new THREE.MeshBasicMaterial() };
+  for (const g of geometries) { const mesh = new THREE.Mesh(g, pixel.material); mesh.frustumCulled = false; pixel.scene.add(mesh); }
+  const before = renderer.getRenderTarget();
+  renderer.setRenderTarget(pixel.target);
+  renderer.render(pixel.scene, pixel.camera);
+  renderer.setRenderTarget(before);
+  pixel.scene.clear();
+}
+
+// The canvas or the photo of a texture that will not change. With a renderer, sends it at once: a page that draws all its
+// pictures before it shows the first one needs room for all of them.
+export function pictureSentOnce(texture, renderer = null) {
+  texture.onUpdate = () => {
+    const { image } = texture;
+    if (image instanceof ImageBitmap) image.close();
+    else if (image instanceof HTMLCanvasElement) image.width = image.height = 0; // Safari counts canvases, and waits before it frees them
+    else texture.image = null;
+  };
+  if (renderer) renderer.initTexture(texture);
+  return texture;
+}
+
+const bytes = (list, n, stride, of, scale) => {
+  const out = new of(n * stride), size = list.length / n;
+  for (let i = 0; i < n; i++) for (let k = 0; k < size; k++) out[i * stride + k] = Math.round(list[i * size + k] * scale);
+  return out;
+};
+// Unit vectors on four bytes instead of twelve; places in the lightmap, from 0 to 1, on four instead of eight.
+export const directions = (list) => new THREE.BufferAttribute(bytes(list, list.length / 3, 4, Int8Array, 127), 4, true);
+export const places = (list) => new THREE.BufferAttribute(bytes(list, list.length / 2, 2, Uint16Array, 65535), 2, true);

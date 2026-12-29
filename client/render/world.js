@@ -24,6 +24,8 @@ import { SunMap } from './sun.js';
 import { Clouds } from './clouds.js';
 import { Occlusion } from './occlusion.js';
 import { lastFrame } from './post.js';
+import { sentOnce, pictureSentOnce, directions, places, send } from './memory.js';
+import { Numbers } from './numbers.js';
 
 // Quake (x fwd, y left, z up) -> three (x, y up, z = -y)
 export function q2t(v, out = new THREE.Vector3()) { return out.set(v[0], v[2], -v[1]); }
@@ -92,7 +94,7 @@ function buildLightmapAtlas(map) {
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.colorSpace = THREE.SRGBColorSpace; // lightmaps are gamma encoded
   tex.needsUpdate = true;
-  return { tex, pos, H };
+  return { tex: pictureSentOnce(tex), pos, H };
 }
 
 // Where the ground is dead leaves rather than lawn: under the trees. One texel per 100 units.
@@ -208,6 +210,7 @@ export class WorldRenderer {
       tex.magFilter = THREE.LinearFilter;
       tex.minFilter = THREE.LinearMipmapLinearFilter;
       tex.generateMipmaps = true;
+      pictureSentOnce(tex, this.renderer);
       t.grain = GRAIN[baseTextureName(mt.name)];
       if (t.grain) { const pm = photoMaterial(t.grain.id, Math.min(8, this.maxAniso)); t.grainTex = pm.color; t.relief = pm.relief; }
     }
@@ -342,7 +345,7 @@ export class WorldRenderer {
       const local = lookOf(baseTextureName(mt.name), lo, hi, [F[fo], F[fo + 1], F[fo + 2]]), look = local?.look ?? null;
       const key = `${mi} ${look}`;
       let batch = batches.get(key);
-      if (!batch) { batch = { mi, look, photo: PHOTO[look ?? baseTextureName(mt.name)], pos: [], uv: [], lm: [], idx: [], nrm: [], ts: [], tt: [] }; batches.set(key, batch); }
+      if (!batch) { batch = { mi, look, photo: PHOTO[look ?? baseTextureName(mt.name)], pos: new Numbers(), uv: new Numbers(), lm: new Numbers(), idx: new Numbers(Uint32Array), nrm: new Numbers(), ts: new Numbers(), tt: new Numbers() }; batches.set(key, batch); }
       const { photo } = batch, base = batch.pos.length / 3, lp = this.atlas.pos.get(fi);
       const axis = (o) => [F[fo + o], F[fo + o + 1], F[fo + o + 2], F[fo + o + 3]];
       const n = axis(0), s = local?.flat ? [1, 0, 0, 0] : local?.turned ? [0, 1, 0, 0] : axis(3), t = local?.flat ? [0, -1, 0, 0] : local?.turned ? [1, 0, 0, 0] : axis(7), lu = axis(11), lv = axis(15);
@@ -378,14 +381,15 @@ export class WorldRenderer {
     const group = new THREE.Group();
     for (const batch of batches.values()) {
       const g = new THREE.BufferGeometry();
-      g.setAttribute('position', new THREE.Float32BufferAttribute(batch.pos, 3));
-      g.setAttribute('uv', new THREE.Float32BufferAttribute(batch.uv, 2));
-      g.setAttribute('lmuv', new THREE.Float32BufferAttribute(batch.lm, 2));
-      g.setAttribute('normal', new THREE.Float32BufferAttribute(batch.nrm, 3));
-      g.setAttribute('tangentS', new THREE.Float32BufferAttribute(batch.ts, 3));
-      g.setAttribute('tangentT', new THREE.Float32BufferAttribute(batch.tt, 3));
+      g.setAttribute('position', new THREE.BufferAttribute(batch.pos.done(), 3));
+      g.setAttribute('uv', new THREE.BufferAttribute(batch.uv.done(), 2));
+      g.setAttribute('lmuv', places(batch.lm.done()));
+      g.setAttribute('normal', directions(batch.nrm.done()));
+      g.setAttribute('tangentS', directions(batch.ts.done()));
+      g.setAttribute('tangentT', directions(batch.tt.done()));
       const tex = this.texture(batch.mi, batch.look);
-      for (const mesh of inSquares(g, batch.idx, this.material(tex, mode))) {
+      for (const mesh of inSquares(g, batch.idx.done(), this.material(tex, mode))) {
+        sentOnce(mesh.geometry);
         mesh.userData.lamp = { slatCeiling: 'tray', checkCeiling: 'dome', tileCeiling: 'panel' }[tex.photo?.id];
         if (typeof mode === 'object') mesh.renderOrder = 2;
         else if (tex.transparent || mode === 'alphatest') mesh.renderOrder = 1;
@@ -396,7 +400,7 @@ export class WorldRenderer {
       const g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(skyBatch.pos, 3));
       g.setIndex(skyBatch.idx);
-      g.computeBoundingSphere();
+      sentOnce(g);
       const mat = new THREE.ShaderMaterial({ uniforms: this.skyUniforms, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG });
       const mesh = new THREE.Mesh(g, mat);
       mesh.userData.noShadow = true;
@@ -409,7 +413,7 @@ export class WorldRenderer {
   // leaf: the brush entity of a door that opens, to get its handles alone.
   buildDetails(leaf = null) {
     const { firstface, numfaces } = this.map.models[leaf ? leaf.model : 0], F = this.map.faceFloats, H = this.atlas.H;
-    const pos = [], nrm = [], uv = [], lm = [], idx = [], tan = [];
+    const [pos, nrm, uv, lm, tan] = Array.from({ length: 5 }, () => new Numbers()), idx = new Numbers(Uint32Array);
     const vertex = (fi, p, n, color) => {
       const lp = this.atlas.pos.get(fi), o = fi * FACE_FLOATS + 11, on = (k) => p[0] * F[o + k] + p[1] * F[o + k + 1] + p[2] * F[o + k + 2] + F[o + k + 3];
       const I = this.map.faceInts, w = I[fi * FACE_INTS + 4], h = I[fi * FACE_INTS + 5];
@@ -472,19 +476,24 @@ export class WorldRenderer {
     if (!idx.length) return [];
     const mat = this.palette ??= this.paletteMaterial();
     const g = new THREE.BufferGeometry();
-    for (const [name, a, n] of [['position', pos, 3], ['uv', uv, 2], ['lmuv', lm, 2], ['normal', nrm, 3], ['tangentS', tan, 3], ['tangentT', tan, 3]]) g.setAttribute(name, new THREE.Float32BufferAttribute(a, n));
-    const parts = [[idx, mat]];
+    for (const [name, a, n] of [['position', pos, 3], ['uv', uv, 2]]) g.setAttribute(name, new THREE.BufferAttribute(a.done(), n));
+    for (const [name, a] of Object.entries({ lmuv: places(lm.done()), normal: directions(nrm.done()), tangentS: directions(tan.done()), tangentT: directions(tan.done()) })) g.setAttribute(name, a);
+    const parts = [[idx.done(), mat]];
     if (flat.sheet.length) {
       const sheet = new THREE.CanvasTexture(propsSheet());
       sheet.colorSpace = THREE.SRGBColorSpace;
       sheet.anisotropy = Math.min(8, this.maxAniso);
-      this.sheet = sheet;
+      this.sheet = pictureSentOnce(sheet, this.renderer);
       parts.push([flat.sheet, this.material({ name: 'props', tex: sheet, photo: { size: 1, tint: [1, 1, 1], wear: 0, gloss: 1.6 }, width: 1, height: 1 }, 'opaque')], [flat.lit, new THREE.MeshBasicMaterial({ map: sheet, color: new THREE.Color(1.7, 1.7, 1.7) })]);
     }
     const meshes = parts.flatMap(([list, m]) => inSquares(g, list, m, 700));
-    meshes[0].userData.dispose = () => { mat.uniforms.map.value.dispose(); this.sheet?.dispose(); mat.uniforms.relief.value.dispose(); };
+    for (const { geometry } of meshes) sentOnce(geometry);
+    meshes[0].userData.dispose = () => this.disposeDetails();
     return meshes;
   }
+
+  // On its own: a function written in buildDetails would keep all its lists for as long as the map.
+  disposeDetails() { this.sheet?.dispose(); for (const t of ['map', 'relief']) this.palette.uniforms[t].value.dispose(); }
 
   // Colours of the small volumes, and their roughness and metal.
   paletteMaterial() {
@@ -529,12 +538,13 @@ export class WorldRenderer {
       if (!b) continue;
       const g = new THREE.BufferGeometry(), n = b.pos.length / 3, tan = new Float32Array(n * 3), bit = new Float32Array(n * 3), a = new THREE.Vector3(), t = new THREE.Vector3();
       for (let i = 0; i < n; i++) { a.fromArray(b.nrm, i * 3); t.set(0, 1, 0).cross(a); if (t.lengthSq() < 0.05) t.set(1, 0, 0); t.normalize(); t.toArray(tan, i * 3); a.cross(t).toArray(bit, i * 3); }
-      for (const [name, values, size] of [['position', b.pos, 3], ['normal', b.nrm, 3], ['uv', b.uv, 2], ['lmuv', b.lm, 2], ['tangentS', tan, 3], ['tangentT', bit, 3]]) g.setAttribute(name, new THREE.BufferAttribute(values, size));
+      for (const [name, values] of Object.entries({ position: new THREE.BufferAttribute(b.pos, 3), uv: new THREE.BufferAttribute(b.uv, 2), lmuv: places(b.lm), normal: directions(b.nrm), tangentS: directions(tan), tangentT: directions(bit) })) g.setAttribute(name, values);
       g.setIndex(new THREE.BufferAttribute(b.idx, 1));
-      g.computeBoundingSphere();
+      sentOnce(g);
       const mesh = new THREE.Mesh(g, materialOf(b.material));
       mesh.visible = false;
       if (coarse === 2) g.computeBoundingBox();
+      send(this.renderer, [g]);
       list.push({ mesh, far: b.far, test: coarse === 2 ? this.occlusion.add(g.boundingBox) : null });
       this.group.add(mesh);
     }
@@ -573,12 +583,14 @@ export class WorldRenderer {
       else if (name === 'pcScreen') {
         const map = new THREE.CanvasTexture(pcScreen());
         map.colorSpace = THREE.SRGBColorSpace;
+        pictureSentOnce(map);
         m = new THREE.MeshBasicMaterial({ map, color: new THREE.Color(1.5, 1.5, 1.6) });
       } else if (name === 'contact') m = contactShadow();
       else if (name === 'cafe') {
         const tex = new THREE.CanvasTexture(cafeSheet());
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.anisotropy = Math.min(8, this.maxAniso);
+        pictureSentOnce(tex, this.renderer);
         m = this.material({ name, tex }, 'opaque');
         m.uniforms.minLight.value = 0.9; // labels and pastries under the cabinet lights
       } else if (name === 'coolerGlass') {
@@ -601,6 +613,7 @@ export class WorldRenderer {
     const details = this.buildDetails();
     this.group.add(...details);
     this.details = details.map((mesh) => ({ mesh, test: this.occlusion.add(mesh.geometry.boundingBox) }));
+    send(this.renderer, details.map((mesh) => mesh.geometry));
     this.buildFurniture();
     for (const ent of this.world.brushEnts) {
       if (!ent.visible) continue;
@@ -677,6 +690,7 @@ export class WorldRenderer {
     const map = new THREE.CanvasTexture(cv);
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = Math.min(8, this.maxAniso);
+    pictureSentOnce(map);
     const mat = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, color: new THREE.Color(0.75, 0.73, 0.68) });
     for (const { at, n, w } of WALL_LOGOS) {
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, w * LOGO_ASPECT), mat);
@@ -755,6 +769,7 @@ export class WorldRenderer {
     const map = new THREE.CanvasTexture(cv);
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = Math.min(8, this.maxAniso);
+    pictureSentOnce(map);
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, color: new THREE.Color(0.6, 0.58, 0.53) }));
     q2t([(MURAL.x[0] + MURAL.x[1]) / 2, MURAL.y - 0.6, (MURAL.z[0] + MURAL.z[1]) / 2], mesh.position); // a plane faces +z, i.e. the map's -y
     this.group.add(mesh);
@@ -832,7 +847,7 @@ export class WorldRenderer {
     const { high } = this;
     this.cafeView?.update(camera, cafe, now);
     for (const [index, hinge] of this.leaves) hinge.rotation.y = THREE.MathUtils.degToRad(this.world.brushEnts[index].angle);
-    showNextPhoto();
+    showNextPhoto(this.renderer);
     if (high) this.clouds?.update(this.renderer, performance.now() / 1000);
     if (this.furniture.get(!high).work) this.buildFurniture(PAUSE);
     if (photosLoaded() && !this.sun.on) { // the leaves have to be there

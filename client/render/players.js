@@ -10,6 +10,7 @@ import * as SkeletonUtils from '/vendor/jsm/utils/SkeletonUtils.js';
 import { EQUIPMENT_FLAGS as F, WEAPONS } from '/shared/constants.js';
 import { studioHeld } from './studio.js';
 import { gunMesh } from './character.js';
+import { pictureSentOnce } from './memory.js';
 
 const CAST = {
   1: ['etudiant1', 'prof1', 'etudiante', 'prof2', 'etudiant2', 'prof3'],
@@ -57,7 +58,7 @@ export async function loadPlayers({ normals = true, teams = [1, 2], looks = [], 
     t.flipY = false;
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
-    return t;
+    return pictureSentOnce(t);
   };
   const once = (name, work) => { if (!asked.has(name)) asked.set(name, work().catch((e) => { asked.delete(name); throw e; })); return asked.get(name); };
   const clips = (file) => once(file, async () => { for (const c of (await gltf.loadAsync(dir + file + V)).animations) cast.clips.set(c.name, c); });

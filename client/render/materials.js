@@ -4,6 +4,7 @@
 // so tiling is right whatever the original texture's declared size and aspect.
 
 import * as THREE from '/vendor/three.module.js';
+import { pictureSentOnce } from './memory.js';
 import { isCampus, drawCampus, TONES, N as DRAWN } from './campus.js';
 
 const PLINTH = { band: [-2, 5], bandColor: [0.72, 0.69, 0.62] }; // white skirting board of the panelled walls
@@ -130,29 +131,51 @@ export function limitTextureSize(px) { maxSize = px; }
 let pending = 0;
 const ready = [];
 export function photosLoaded() { return pending === 0; }
-export function showNextPhoto() {
+export function showNextPhoto(renderer) {
   const next = ready.shift();
   if (!next) return;
   const [t, image] = next;
   t.dispose(); // the stand-in has another size
   t.image = image;
   t.needsUpdate = true;
+  pictureSentOnce(t, renderer);
   pending--;
+  decodeNext();
+}
+
+// A photo decoded takes twenty times its file: only a few of them at once wait for their turn.
+const AT_ONCE = 4, waiting = [];
+let decoding = 0;
+function decodeNext() {
+  while (waiting.length && decoding + ready.length < AT_ONCE) {
+    decoding++;
+    waiting.shift()().finally(() => { decoding--; decodeNext(); });
+  }
 }
 
 async function fetchPhoto(t, url) {
   try {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`${res.status} ${url}`);
-    const blob = await res.blob(), how = { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
-    let image = await createImageBitmap(blob, how);
-    const k = maxSize / Math.max(image.width, image.height);
-    if (k < 1) image = await createImageBitmap(blob, { ...how, resizeWidth: Math.round(image.width * k), resizeHeight: Math.round(image.height * k), resizeQuality: 'high' });
-    ready.push([t, image]);
+    const blob = await res.blob();
+    waiting.push(() => decode(t, blob).catch((e) => { pending--; console.warn('photo unavailable', url, e); }));
+    decodeNext();
   } catch (e) {
     pending--;
     console.warn('photo unavailable', e);
   }
+}
+
+async function decode(t, blob) {
+  const how = { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
+  let image = await createImageBitmap(blob, how);
+  const k = maxSize / Math.max(image.width, image.height);
+  if (k < 1) {
+    const { width, height } = image;
+    image.close();
+    image = await createImageBitmap(blob, { ...how, resizeWidth: Math.round(width * k), resizeHeight: Math.round(height * k), resizeQuality: 'high' });
+  }
+  ready.push([t, image]);
 }
 
 function blank(standIn, srgb, maxAniso) {
@@ -175,6 +198,16 @@ export function loadPhoto(url, srgb, maxAniso, standIn = srgb ? GREY : FLAT) {
   return t;
 }
 
+// A square picture n wide, at half its size.
+function half(data, n) {
+  const out = new Uint8ClampedArray(data.length / 4), w = n * 4;
+  for (let y = 0, o = 0; y < n; y += 2) for (let x = 0; x < w; x += 8) for (let k = 0; k < 4; k++, o++) {
+    const i = y * w + x + k;
+    out[o] = (data[i] + data[i + 4] + data[i + w] + data[i + w + 4]) / 4;
+  }
+  return out;
+}
+
 // Drawn by a worker, or here when the browser has none for modules.
 const drawing = new Map(); // id -> its two textures
 let worker = null;
@@ -182,7 +215,10 @@ function drawn({ id, color, relief }) {
   const m = drawing.get(id);
   if (!m) return;
   drawing.delete(id);
-  ready.push([m.color, new ImageData(color, DRAWN, DRAWN)], [m.relief, new ImageData(relief, DRAWN, DRAWN)]);
+  for (let [t, data, n] of [[m.color, color, DRAWN], [m.relief, relief, DRAWN]]) {
+    for (; n > maxSize; n /= 2) data = half(data, n);
+    ready.push([t, new ImageData(data, n, n)]);
+  }
 }
 function drawHere() {
   worker = false;

@@ -1,6 +1,7 @@
 // Tools that every object of the library is modelled with: rounded boxes and cushions (block), bent tubes (tube), turned
 // shapes (turn), free surfaces (sheet). An improvement here improves all the objects.
 import { PALETTE } from '../render/details.js';
+import { Numbers } from '../render/numbers.js';
 
 export const TAU = Math.PI * 2;
 export function rng(seed) {
@@ -25,7 +26,7 @@ export class Mesher {
   use(material) {
     const plain = typeof material === 'number', key = plain ? 'palette' : material;
     let b = this.batches.get(key);
-    if (!b) this.batches.set(key, b = { material: key, pos: [], nrm: [], uv: [], idx: [] });
+    if (!b) this.batches.set(key, b = { material: key, pos: new Numbers(), nrm: new Numbers(), uv: new Numbers(), idx: new Numbers(Uint32Array) });
     this.b = b;
     this.color = plain ? (material + 0.5) / PALETTE.length : null;
   }
@@ -55,7 +56,8 @@ export class Mesher {
   }
 
   // Box with rounded edges of radius r (0: sharp, 12 triangles). swell: how much its faces bulge, [x, y, z]; bend(p) moves each point.
-  block([x0, y0, z0], [x1, y1, z1], r = 0.6, { swell = null, bend = null, fine = 2, grain = 0 } = {}) {
+  // hidden: the faces nobody can see, left out: '-z' underneath, '+y' at the back...
+  block([x0, y0, z0], [x1, y1, z1], r = 0.6, { swell = null, bend = null, fine = 2, grain = 0, hidden = [] } = {}) {
     const mid = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], half = [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2], idx = this.b.idx;
     r = this.coarse > 1 ? 0 : Math.min(r, ...half);
     if (this.coarse) fine = 1;
@@ -75,6 +77,7 @@ export class Mesher {
       return bend ? bend(w) : w;
     };
     for (let k = 0; k < 3; k++) for (const s of [-1, 1]) {
+      if (hidden.includes((s < 0 ? '-' : '+') + 'xyz'[k])) continue;
       const a = (k + 1) % 3, b = (k + 2) % 3, A = cuts[a], B = cuts[b], first = this.b.pos.length / 3, e = 1e-3 * Math.max(...half);
       const at = (u, v) => { const q = [0, 0, 0]; q[k] = half[k] * s; q[a] = u; q[b] = v; return put(q); };
       for (let j = 0; j < B.length; j++) for (let i = 0; i < A.length; i++) {

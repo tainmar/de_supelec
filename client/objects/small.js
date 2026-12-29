@@ -11,7 +11,7 @@ export function books(m, r, x0, x1, y, z, tall) {
     if (r() < 0.06) { x += 2 + r() * 4; continue; }
     const w = Math.min(x1 - x, 0.8 + r() * 1.5), h = tall * (0.68 + r() * 0.3), d = 5 + r() * 2.5;
     m.use(C[BOOKS[Math.floor(r() * BOOKS.length)]]);
-    m.block([x, y - d, z], [x + w - 0.06, y, z + h], 0.18, { fine: 1 });
+    m.block([x, y - d, z], [x + w - 0.06, y, z + h], 0.18, { fine: 1, hidden: ['-z', '+y'] });
     x += w;
   }
 }

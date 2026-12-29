@@ -96,7 +96,7 @@ function stack(m, r, look = '82x36x94') {
       if (r() < 0.035) { x += 3 + r() * 9; continue; } // some are out on loan
       if (run-- <= 0) { color = pick(r, COVERS); run = r() < 0.3 ? 4 + Math.floor(r() * 7) : 0; } // volumes of a same series
       const t = 1.1 + r() * 1.7, k = tall * (0.68 + r() * 0.3), deep = 8 + r() * 2.5, y = -D + 1.6 + r() * 0.6, lean = r() < 0.05 ? 0.12 : 0;
-      const box = (a, b) => m.block([Math.min(a[0] * s, b[0] * s), Math.min(a[1] * s, b[1] * s), a[2]], [Math.max(a[0] * s, b[0] * s), Math.max(a[1] * s, b[1] * s), b[2]], 0, lean ? { bend: ([p, q, o]) => [p - s * (o - z) * lean, q, o] } : {});
+      const box = (a, b) => m.block([Math.min(a[0] * s, b[0] * s), Math.min(a[1] * s, b[1] * s), a[2]], [Math.max(a[0] * s, b[0] * s), Math.max(a[1] * s, b[1] * s), b[2]], 0, { hidden: ['-z', s > 0 ? '+y' : '-y'], bend: lean ? ([p, q, o]) => [p - s * (o - z) * lean, q, o] : null });
       m.use(C[color]); box([x, y, z], [x + t - 0.08, y + deep, z + k]);
       if (t > 1.5) { m.use(C[color === 'paper' || color === 'card' ? 'book2' : 'paper']); const o = z + k * 0.62; m.sheet((u, v) => { const p = x + 0.2 + (s > 0 ? u : 1 - u) * (t - 0.5); return [p * s, (y - 0.04) * s, o + v * k * 0.16]; }, 1, 1); }
       x += t;

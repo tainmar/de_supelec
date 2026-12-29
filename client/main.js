@@ -44,6 +44,8 @@ import { ListsMenu } from './lists.js';
 import { listsOf, LISTS, YEARS, watchable } from '/shared/lists.js';
 import { inAmphi } from '/shared/places.js';
 import { limitTextureSize } from './render/materials.js';
+import { limitDrawing } from './render/textures.js';
+import { Quality } from './quality.js';
 import { ContactPass } from './render/post.js';
 import { AirPass } from './render/air.js';
 import { Football } from './football/index.js';
@@ -56,7 +58,6 @@ const params = new URLSearchParams(location.search);
 // Phone or tablet: the main pointer is a finger. ?touch=1 / ?touch=0 forces it either way (testing).
 const HANDHELD = params.has('touch') ? params.get('touch') === '1'
   : navigator.maxTouchPoints > 0 && window.matchMedia('(pointer: coarse)').matches;
-if (HANDHELD) limitTextureSize(512); // a quarter of the video memory: mobile browsers kill heavy pages
 
 // ------------------------------------------------------------------ settings
 
@@ -67,9 +68,9 @@ const settings = {
   aimAssist: true,  // touch only
   volume: 0.7,
   fov: HANDHELD ? 80 : FOV_DEFAULT, // narrower on a small screen, so that players are not tiny
-  quality: HANDHELD ? 'low' : 'high',
   keyboard: null, // 'azerty' or 'qwerty' once chosen in the menu; until then, guessed
 };
+let qualityBefore;
 try {
   const saved = JSON.parse(localStorage.getItem('desupelec.settings') || '{}');
   if (Number.isFinite(saved.sens)) settings.sens = saved.sens;
@@ -78,12 +79,17 @@ try {
   if (typeof saved.aimAssist === 'boolean') settings.aimAssist = saved.aimAssist;
   if (Number.isFinite(saved.volume)) settings.volume = saved.volume;
   if (Number.isFinite(saved.fov)) settings.fov = saved.fov;
-  if (saved.quality === 'low' || saved.quality === 'high') settings.quality = saved.quality;
+  qualityBefore = saved.quality;
   if (saved.keyboard === 'azerty' || saved.keyboard === 'qwerty') settings.keyboard = saved.keyboard;
 } catch { /* storage unavailable */ }
 function saveSettings() {
   try { localStorage.setItem('desupelec.settings', JSON.stringify(settings)); } catch { /* ignore */ }
 }
+let store = null;
+try { store = localStorage; } catch { /* storage unavailable */ }
+const quality = new Quality({ store, phone: HANDHELD, memory: navigator.deviceMemory, before: qualityBefore });
+limitTextureSize(quality.photo);
+limitDrawing(quality.finest);
 
 // ------------------------------------------------------------------ renderer
 
@@ -133,6 +139,7 @@ viewScene.add(viewModel.root);
   viewScene.environment = env;
   scene.environmentIntensity = 0.6;
   viewScene.environmentIntensity = 0.72;
+  pmrem.dispose();
 }
 
 // Post-processing: MSAA render target -> world -> view model -> bloom -> ACES tone mapping + sRGB.
@@ -150,20 +157,20 @@ composer.addPass(contactPass);
 composer.addPass(airPass);
 composer.addPass(viewPass);
 composer.addPass(bloomPass);
-composer.addPass(new OutputPass());
+const outputPass = new OutputPass();
+outputPass.needsSwap = false; // the last one, on the screen: in low quality nothing then ever needs the second target, 35 MB on a phone
+composer.addPass(outputPass);
 let resolutionScale = 1; // lowered on phones that cannot keep up
 let worldRenderer = null; // of the current map
 let foot = { playing: false, away() {} }; // football, see the main loop
 function applyQuality() {
-  const high = settings.quality === 'high';
+  const high = quality.level === 'high';
   renderer.shadowMap.enabled = high;
   bloomPass.enabled = contactPass.enabled = high;
   airPass.enabled = high && !!worldRenderer;
   airPass.world = worldRenderer;
   worldRenderer?.setQuality(high);
-  const dpr = window.devicePixelRatio || 1;
-  // phones have small, very dense screens: rendering at 1 would look blurry there
-  const pr = HANDHELD ? Math.min(dpr, high ? 2 : 1.5) * resolutionScale : high ? Math.min(dpr, 1.5) : 1;
+  const pr = quality.sharpness(window.devicePixelRatio || 1) * resolutionScale;
   renderer.setPixelRatio(pr);
   composer.setPixelRatio(pr);
   composer.setSize($('game').clientWidth, $('game').clientHeight);
@@ -226,7 +233,7 @@ const S = {
 
 let weaponsReady = false;
 
-const bodyNormals = () => !HANDHELD && settings.quality === 'high';
+const bodyNormals = () => !HANDHELD && quality.level === 'high';
 
 // Loads a map in place of the current one, unless it is already there. Tells its progress to show(text).
 async function loadMap(id, show) {
@@ -269,7 +276,7 @@ async function loadMap(id, show) {
   S.glass = glassPanes(S.world);
   await new Promise((r) => setTimeout(r, 0));
   const wr = new WorldRenderer(S.map, S.world, renderer, HANDHELD, !armed);
-  wr.setQuality(settings.quality === 'high');
+  wr.setQuality(quality.level === 'high');
   await wr.load((k) => show(`Textures… ${Math.round(k * 100)} %`));
   S.worldRenderer = worldRenderer = wr;
   scene.add(S.worldRenderer.group);
@@ -475,9 +482,11 @@ async function connect(mode, button = $(mode + 'Btn'), at = undefined) {
     const id = mode === 'campus' ? 'campus' : mode === 'join' ? await mapOfRoom(code) : $('mapInput').value;
     if (!id) { lobbyMsg('Partie introuvable. Vérifiez le code.'); lobbyBusy(false); return; }
     leaveRoom();
+    quality.arrive();
     await loadMap(id, (text) => { button.textContent = text; });
   } catch (e) {
     console.error(e);
+    quality.leave();
     lobbyMsg('Erreur de chargement de la carte : ' + e.message);
     lobbyBusy(false);
     return;
@@ -525,6 +534,7 @@ async function connect(mode, button = $(mode + 'Btn'), at = undefined) {
 // Out of the campus or of a game, on the way to another one.
 function leaveRoom() {
   hideNotice();
+  quality.leave();
   const { ws } = S;
   S.ws = null;
   if (ws) ws.close();
@@ -685,13 +695,25 @@ autoFireInput.addEventListener('change', () => { setAutoFire(autoFireInput.check
 aimAssistInput.addEventListener('change', () => { settings.aimAssist = aimAssistInput.checked; saveSettings(); });
 volInput.addEventListener('input', () => { settings.volume = Number(volInput.value); audio.setVolume(settings.volume); syncSettingsLabels(); saveSettings(); });
 fovInput.addEventListener('input', () => { settings.fov = Number(fovInput.value); syncSettingsLabels(); saveSettings(); });
-const qualityInput = $('qualityInput');
-qualityInput.value = settings.quality;
+const qualityInput = $('qualityInput'), LEVEL_NAMES = { low: 'basse', medium: 'moyenne', high: 'haute' };
+const showQuality = () => { qualityInput.value = quality.chosen; $('qualityAuto').textContent = `Automatique (${LEVEL_NAMES[quality.automatic]})`; };
+showQuality();
 qualityInput.addEventListener('change', () => {
-  settings.quality = qualityInput.value === 'low' ? 'low' : 'high';
+  quality.choose(qualityInput.value);
   Object.assign(adapt, { slow: 0, wait: 0, sum: 0, done: false }); // measure again from here
   applyQuality();
-  saveSettings();
+  showQuality();
+  if ((quality.level === 'low') !== (quality.start === 'low')) toast('Les textures changeront à ta prochaine visite');
+});
+if (quality.ended) lobbyMsg('Ton téléphone a coupé la dernière visite : cette fois, le campus se charge en version légère.');
+document.addEventListener('visibilitychange', () => quality.show(!document.hidden));
+window.addEventListener('pagehide', () => quality.show(false));
+// Phones take the graphics card back, mostly from a page left in the background. What it held is gone (render/memory.js).
+renderer.domElement.addEventListener('webglcontextlost', () => {
+  const again = () => { if (!document.hidden) location.reload(); };
+  if (!document.hidden) quality.failed();
+  document.addEventListener('visibilitychange', again);
+  setTimeout(again, 500);
 });
 
 // Keys are read by their place on the keyboard, so moving works the same on both. The layout matters for the keys
@@ -2302,7 +2324,7 @@ let fpsCount = 0, fpsTime = last;
 
 // Phones: called once per second while playing. Renders fewer pixels when the frame rate is low, one step at a
 // time, and takes a step back if it did not help (iPhones cap pages at 30 fps in low power mode).
-// The quality setting is left alone: phones start on low, so high is always the player's choice.
+// The level of quality is left alone: phones start on medium, so high is always the player's choice.
 const adapt = { slow: 0, before: 0, wait: 0, sum: 0, done: false };
 function adaptResolution() {
   if (adapt.done) return;
@@ -2332,16 +2354,15 @@ function frame(now) {
   fpsCount++;
   if (now - fpsTime > 1000) {
     S.fps = fpsCount; fpsCount = 0; fpsTime = now;
+    if (S.connected && !document.hidden) quality.second();
     // One automatic downgrade if a high-quality session runs slowly (only while actually playing, tab visible).
     if (HANDHELD) {
       if (S.alive && (inGame() || foot.playing) && !document.hidden) adaptResolution();
-    } else if (S.alive && (inGame() || foot.playing) && !document.hidden && settings.quality === 'high' && !S.autoLowered) {
+    } else if (S.alive && (inGame() || foot.playing) && !document.hidden && quality.chosen === 'auto' && quality.level === 'high') {
       S.slowSeconds = S.fps < 40 ? (S.slowSeconds || 0) + 1 : 0;
-      if (S.slowSeconds >= 6) {
-        S.autoLowered = true;
-        settings.quality = 'low';
-        qualityInput.value = 'low';
+      if (S.slowSeconds >= 6 && quality.lower()) {
         applyQuality();
+        showQuality();
         toast('Qualité graphique réduite pour plus de fluidité (modifiable dans le menu Échap)');
       }
     }
@@ -2414,7 +2435,7 @@ function frame(now) {
     });
 
     viewPass.enabled = !!st && !S.stroll;
-    contactPass.enabled = airPass.enabled = settings.quality === 'high' && !foot.playing; // both read the depth of an ordinary camera
+    contactPass.enabled = airPass.enabled = quality.level === 'high' && !foot.playing; // both read the depth of an ordinary camera
     if (viewPass.enabled) lightWeapon(dt, camera, viewScene, vsun, viewFill, rim, S.worldRenderer);
     composer.render(dt);
   }
@@ -2422,4 +2443,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Debug hook for testing (state is client-side only; the server stays authoritative).
-if (params.get('debug') === '1') { window.__S = S; S.people = people; S.foot = foot; }
+if (params.get('debug') === '1') window.__S = Object.assign(S, { people, foot, renderer, composer, camera, setCameraFrom, settings, quality });

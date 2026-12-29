@@ -42,7 +42,7 @@ const DRAWS = 4;
 export function drawObject(kind, look, seed, coarse) {
   const m = new Mesher(coarse);
   CATALOG[kind].draw(m, rng(seed * 7919 + 13), look);
-  return [...m.batches.values()];
+  return Array.from(m.batches.values(), ({ material, pos, nrm, uv, idx }) => ({ material, pos: pos.done(), nrm: nrm.done(), uv: uv.done(), idx: idx.done() }));
 }
 
 // entities: those of the map; lightAt(x, y, z, reach): place in the lightmap of the light around an object.
@@ -72,7 +72,7 @@ export function* furnish(entities, lightAt, coarse) {
 
 // Copies the parts of a batch to their places.
 function gather({ material, far, parts, vertices, indices }) {
-  const out = { material, far, pos: new Float32Array(vertices * 3), nrm: new Float32Array(vertices * 3), uv: new Float32Array(vertices * 2), lm: new Float32Array(vertices * 2), idx: new Uint32Array(indices) };
+  const out = { material, far, pos: new Float32Array(vertices * 3), nrm: new Float32Array(vertices * 3), uv: new Float32Array(vertices * 2), lm: new Float32Array(vertices * 2), idx: new (vertices > 65535 ? Uint32Array : Uint16Array)(indices) };
   let v = 0, k = 0;
   for (const [{ pos, nrm, uv, idx }, { x, y, z, c, s, light }] of parts) {
     for (const i of idx) out.idx[k++] = i + v;

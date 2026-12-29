@@ -1,12 +1,14 @@
 # AGENTS.md
 
-de_supelec is a multiplayer CS-like in the browser: authoritative Node server, three.js client, simulation code shared by both. Architecture and controls are in `README.md`.
+de_supelec is the Supélec campus in the browser: a shared walk among students and staff, and a multiplayer CS-like opened from an old computer on it. Authoritative Node server, three.js client, simulation code shared by both. Architecture, controls and history are in `README.md`.
+
+Merging to `main` deploys the website and ends the games in progress.
 
 ## The rule: play the game before you say it works
 
 **A change to the game is not done until you have played it in real conditions, as defined below, and looked at the result.** This applies to every change in `client/`, `server/`, `shared/` or `maps/`, however small.
 
-`npm test` passing is not enough. No test loads anything from `client/`, so rendering, input, HUD, audio and prediction as the player experiences them have no automated coverage. This repo has already had to fix all of these, and none of them can make the suite fail:
+`npm test` passing is not enough. From `client/`, the tests only load `feel.js` (step and landing smoothing) and `render/studio.js` (the weapon pack), never the page itself, so rendering, input, HUD, audio and prediction as the player experiences them have no automated coverage. This repo has already had to fix all of these, and none of them can make the suite fail:
 
 | Bug | Commit |
 |---|---|
@@ -29,23 +31,25 @@ All of these at once:
 5. **Real network.** 40 ms each way plus 10 ms of jitter, through the proxy below. Localhost has no latency and hides prediction, interpolation and lag compensation bugs.
 6. **A real round.** Lobby, team, freeze time, buy, fight, end of round, start of the next one. State that is not reset between rounds only shows up in the second round.
 7. **Both screens checked.** What the player who acts sees, and what the other player sees. They run through different code (prediction on one side, snapshots and events on the other).
-8. **A playable frame rate.** 40 fps or more on both clients, shown at the top left of the HUD. Below that the client lowers its own quality after 6 s, and you cannot judge how the game feels.
+8. **A playable frame rate.** 40 fps or more on both clients, shown at the top left of the HUD. Below that, a computer in high quality switches itself to low after 6 s and a phone lowers its resolution, and you cannot judge how the game feels.
 
 ### Without a GPU (cloud containers)
 
-Chromium falls back to software rendering, so condition 8 cannot be met. Measured on 4 cores:
+Chromium falls back to software rendering, so condition 8 cannot be met. Measured on 4 cores on 29 December 2026, École map, low quality:
 
-| Window and quality | fps |
+| Window | fps |
 |---|---|
-| 1280x720, high, 2 players | 3-4 |
-| 640x360, low, 1 player | 11-12 |
-| 320x180, low, 1 player | 34 |
-| 320x180, low, 2 players | 9-31 |
+| 640x360, 1 player | 3-6 |
+| 320x180, 1 player | 2-10 |
+| 320x180, 2 players | 2-8 |
 
-- Play at 320x180 in low quality. The HUD overlaps at that size; that is not a bug.
-- Take the screenshots you judge visuals on at 1280x720 in high quality, standing still: `page.setViewportSize({ width: 1280, height: 720 })`, then `page.selectOption('#qualityInput', 'high', { force: true })`, then wait 1.5 s.
+At `e3b2eb2`, before the renderer was reworked on 27 December, the same machine ran 320x180 at about 50 fps, and a smaller window no longer helps. Below 4 fps the client also slows down: it never simulates more than 0.25 s per frame, so a player at 2 fps moves at half speed.
+
+- Play at 320x180 in low quality. The HUD and the small plan cover much of the picture at that size; that is not a bug.
+- Expect a round to take minutes. Wait for frames, not for milliseconds: a script that polls faster than the client draws believes the player is stuck.
+- Take the screenshots you judge visuals on at 1280x720 in high quality, standing still: `page.setViewportSize({ width: 1280, height: 720 })`, then `page.selectOption('#qualityInput', 'high', { force: true })`, then wait for several frames.
 - Smoothness, mouse feel, frame rate, sound and animation timing **cannot be verified there**. List them in your report for a human to check on a machine with a GPU.
-- The displayed ping includes frame time: expect 120-250 ms for an 80-100 ms connection.
+- The displayed ping includes frame time: at 2 fps, expect 600-1,500 ms for an 80-100 ms connection.
 
 ## Test strategy
 
@@ -53,8 +57,8 @@ Go through the levels in order. Each one catches what the previous one cannot.
 
 | Level | What | Catches | When |
 |---|---|---|---|
-| 1 | `npm test` (about 11 s) | Rules, economy, movement, hit registration, protocol, prediction matching the server | Every change |
-| 2 | A new test in `test/game.test.mjs` | The bug coming back | Every bug fix in `shared/` or `server/`. It must fail before the fix |
+| 1 | `npm test` (about 13 s) | Rules, economy, movement, hit registration, protocol, prediction matching the server, maps up to date and without holes, campus people, touch aids, weapon pack | Every change |
+| 2 | A new test in `test/`, in `game.test.mjs` for the rules and the weapons | The bug coming back | Every bug fix in `shared/` or `server/`. It must fail before the fix |
 | 3 | A round in real conditions | Everything between the code and the player | Every change to the game |
 | 4 | Screenshots, opened and looked at | Black rooms, holes, backwards or floating models, unreadable HUD | Every change to what is drawn |
 | 5 | Human playtest | Feel, sound, frame rate, 12 players, a real internet connection | Before a release, and whenever you had no GPU |
@@ -65,7 +69,7 @@ Do not skip or loosen a test to get a green run.
 
 1. Alice creates a game; Bob joins with the code. Alice picks T, Bob picks CT. Both see the round start.
 2. Alice buys a weapon during freeze time. Her money and weapon update; Bob sees the weapon in her hands.
-3. Alice crosses the map to Bob, breaking windows on the way. She does not get stuck or snap back.
+3. Alice crosses the map to Bob. She does not get stuck or snap back. The routes below no longer cross any glass: have her shoot a window on the way, or step 5 does not check them.
 4. Alice kills Bob. Both see the kill feed and the new score; Bob sees his death screen.
 5. The next round starts: Bob is alive, windows are repaired, corpses are gone, money is right.
 6. No page error, no failed request, nothing on the server's stderr.
@@ -77,10 +81,15 @@ Do not skip or loosen a test to get a green run.
 | `shared/sim.js`, weapons in `shared/constants.js` | Each weapon concerned: first shot after spawning, first shot after a weapon switch, spray, reload, right click, drop and pick up. Shoot at a standing and at a moving player |
 | `shared/pmove.js`, `shared/collision.js` | Walk, jump, crouch, stairs, ladders, glass, both routes to the sites. Compare with and without latency |
 | `server/room.js` | Every way to end a round: elimination, explosion, defuse, time. Then a player leaving mid-round while carrying the bomb |
+| `server/equipment.js` | Each grenade: thrower, enemy and teammate, in the open and behind a wall. The shield raised, lowered, crouched, and shot from behind |
 | `server/index.js` | Create, join, wrong code, reload the page mid-round, two rooms at once |
 | `client/main.js` | Create, join, every menu, chat, spectating after death, losing and recapturing the mouse |
+| `client/touch.js`, `shared/touch-assist.js` | A match with one player on `?touch=1` against one with a mouse: stick, aim, AUTO, buying and planting by touch |
 | `client/render/` | Screenshots in first person and from the other player's view, of both spawns, both sites and the courtyard, in high and low quality |
 | `server/campus.js`, `server/people.js`, `client/people.js`, `client/chase.js` | The walk, from the home page without `?cs`: arrive, talk to someone, bump into someone twice, find the computer of the BDE, create a match, leave it and come back in front of the computer. Then join with an invite link |
+| `client/objects/` | The object in the catalogue, `/client/objets.html`, then where it stands on the map |
+| `client/arsenal.*`, `models/`, `tools/import-models.mjs` | The armory, `/client/arsenal.html`, then the weapon in a match: in hand, held by the other player, on the ground |
+| `shared/cafeteria.js` | The staff door and a coffee machine, seen by both players, then the next round |
 | `client/audio.js` | No loading error in the console. A human has to listen |
 | `shared/mapdata.js`, `maps/`, `tools/map/` | Run `node tools/map/paths.mjs` if campus changed. Both spawns, both sites, all the routes below |
 
@@ -126,7 +135,7 @@ net.createServer({ allowHalfOpen: true }, (c) => {
 }).listen(listen);
 ```
 
-`real.cjs`, two players and the standard round, in about a minute. It checks phases, kill feed and errors, and prints money and scores for you to check. It does not judge what is on screen: open the screenshots it writes next to itself. Then adapt the end to what you changed.
+`real.cjs`, two players and the standard round, in a few minutes without a GPU. It checks phases, kill feed and errors, and prints money and scores for you to check. It does not judge what is on screen: open the screenshots it writes next to itself. Then adapt the end to what you changed.
 
 ```js
 const { chromium } = require('playwright');
@@ -153,7 +162,8 @@ const enter = async ({ page }, code) => {
   await page.waitForSelector('#teamMenu:not(.hidden)');
   return (await page.inputValue('#inviteLink')).split('r=')[1];
 };
-const state = ({ page }) => page.evaluate(() => {
+const state = ({ page }) => page.evaluate(async () => {
+  await new Promise(requestAnimationFrame); // a new frame each time: at 2 fps, polling faster than frames looks like being stuck
   const me = __S.pred, foe = [...__S.bodies.values()].find((b) => b.visible && b.pos)?.pos;
   const eye = me && [me.origin[0], me.origin[1], me.origin[2] + me.viewOfs];
   const text = (id) => document.getElementById(id).textContent;
@@ -176,7 +186,7 @@ const click = async (p) => { await p.page.mouse.down(); await p.page.mouse.up();
 // frame rate, running through corners ends in the furniture. When blocked: shoots (glass), then jumps.
 async function walk(p, route, until = () => false) {
   let last = null, blocked = 0;
-  const end = Date.now() + 60000, held = new Set();
+  const end = Date.now() + 110000, held = new Set();
   const hold = async (key, on) => { // only sends changes: every event costs a frame
     if (held.has(key) === on) return;
     held[on ? 'add' : 'delete'](key);
@@ -212,9 +222,9 @@ const report = async (label, players) => {
   }
 };
 
-// From any T spawn to the west and east CT spawns. Windows are in the way.
+// From any T spawn to the west and east CT spawns, on the École map.
 const START = [[896, 3488], [992, 3360], [1024, 2976]];
-const WEST = [...START, [736, 2688], [704, 1120], [480, 896], [128, 864], [-736, 800], [-800, 736], [-992, 512], [-1024, -704]];
+const WEST = [...START, [736, 2688], [704, 1120], [480, 864], [128, 832], [-736, 800], [-800, 736], [-1026, 560], [-1026, -300], [-1024, -704]];
 const EAST = [...START, [1152, -192], [1216, -256], [1088, -800]];
 
 (async () => {
@@ -264,11 +274,11 @@ const EAST = [...START, [1152, -192], [1216, -256], [1088, -800]];
 
 ### Routes
 
-Game coordinates, usable as they are with `walk()`, in this direction only: walked backwards, some corners block. The T routes work from every T spawn.
+Game coordinates on the École map, usable as they are with `walk()`, in this direction only: walked backwards, some corners block. The T routes work from every T spawn. All were replayed with the game's movement code on 29 December 2026; a change to the map can block them again.
 
 | Route | Points |
 |---|---|
-| T spawn to CT spawns | `WEST` and `EAST` above. Windows have to be broken |
+| T spawn to CT spawns | `WEST` and `EAST` above. No glass in the way |
 | T spawn to site A | `[896,3488] [-96,3456] [-96,3264] [175,3260] [175,3365] [-60,3365] [-128,3456] [-384,3456] [-384,2720] [32,2304]` |
 | West CT spawns to site B | `[-1024,-704] [-1010,-1175] [-1100,-1138] [-1220,-1130] [-1225,-1227] [-1400,-1227] [-1450,-1280] [-1450,-1420]`. Follows the aisle between the tables |
 

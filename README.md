@@ -1,15 +1,22 @@
 # de_supelec
 
 The Supélec campus at Gif, in the browser: walk around it with the other visitors, among students and teachers who go about their day.
-Somewhere in there, an old computer still runs a Counter-Strike-like multiplayer game on the **de_supelec** map (based on a CS 1.6 map from 2013). There is nothing to install.
+Somewhere in there, an old computer still runs a Counter-Strike-like multiplayer game on the **de_supelec** map, which began as a CS 1.6 map made by a student list in 2013. There is nothing to install.
 
 **Play now: [supelec.procrastination.land](https://supelec.procrastination.land)**
+
+## History
+
+- **2013: the map.** *Enjoy* was a *liste BDE*, one of the teams of students who campaign to run the student union (BDE) of Supélec. They made **de_supelec**, a Counter-Strike 1.6 map of their school, and hung their own signs in it (`enjoy`, `teamenjoy`), next to one for BearingPoint.
+- **3 December 2026: the browser game.** This repository starts with that map, played as it was: the first version read the original file directly. That file is no longer in the project, but it is still in the git history: [`maps/de_supelec.bsp`](https://github.com/tainmar/de_supelec/blob/cef6ff5d6b56764051ca16b42545393fe6644773/maps/de_supelec.bsp) ([download](https://github.com/tainmar/de_supelec/raw/cef6ff5d6b56764051ca16b42545393fe6644773/maps/de_supelec.bsp), 4.4 MB).
+- **27 December 2026: a map of our own.** The signs [came down](https://github.com/tainmar/de_supelec/commit/23f6928d68757ef18a177694645bafc48345c6e2), the file was [decompiled into editable sources](https://github.com/tainmar/de_supelec/commit/6878db6ebde33c0c64da331a31eb1c4eaa6826f3), then [removed](https://github.com/tainmar/de_supelec/commit/db2e5fcc8881725adfc45ba5c0c16ed6965564f3). The library, the lecture theatres, the grounds and the halls of residence were added from there.
+- **29 December 2026: the campus.** The site now [opens on a walk](https://github.com/tainmar/de_supelec/commit/db2a0215ddb7c84e7dc3918d404c20ed3ade49f6) among students and staff, and the Counter-Strike game moved to the old computer of the BDE.
 
 ## How to play
 
 The game's interface is in French; its labels are quoted below as they appear on screen.
 
-Open [the website](https://supelec.procrastination.land), choose a nickname and enter. Everyone arrives on the same campus, with no team and no weapon.
+Open [the website](https://supelec.procrastination.land), choose a nickname and enter. Everyone arrives on the same campus, with no team and no weapon (a second campus opens when 24 players are on the first).
 
 | Key | Action |
 |---|---|
@@ -23,9 +30,9 @@ Open [the website](https://supelec.procrastination.land), choose a nickname and 
 
 The match game is not in the menu: it is on the old computer in the BDE (student union) room. Sit down in front of it with **E**. When you leave the match, you are back in front of the computer. An invite link still opens the match directly, and so does `/?cs`.
 
-1. On the computer, choose **Créer une partie** (create a game).
+1. On the computer, choose a map under **Carte** (École or Résidences, see [Editing the map](#editing-the-map)), then **Créer une partie** (create a game).
 2. Copy the invite link (`/?r=CODE`) and send it. The others can also type the code, or pick the game under **Parties en cours** (games in progress) on the computer. Every game is listed there for all visitors, except those created with the **Partie privée** (private game) box.
-3. Choose a team. The match starts as soon as there is at least one player on each side (until then it is the warmup: players respawn and have $16,000).
+3. Choose a team: up to 6 players a side, 12 in a game. The match starts as soon as there is at least one player on each side (until then it is the warmup: players respawn and have $16,000).
 
 | Key | Action |
 |---|---|
@@ -42,7 +49,7 @@ The match game is not in the menu: it is on the old computer in the BDE (student
 
 ### Weapons and equipment
 
-Open **Explorer l’armurerie 3D** from the lobby or visit `/client/arsenal.html?arme=famas`. Drag to rotate and scroll to zoom. **Vue en jeu** shows first-person animations for the same models used in matches. All 30 items are playable, including 24 firearms, a knife, the C4, three types of grenade and the shield.
+Open **Explorer l’armurerie 3D** from the old computer's menu or visit `/client/arsenal.html?arme=famas`. Drag to rotate and scroll to zoom. **Vue en jeu** shows first-person animations for the same models used in matches. All 30 items are playable, including 24 firearms, a knife, the C4, three types of grenade and the shield.
 
 - Press **B** to open the buy menu. **V** buys an HE ($300), **Y** a flashbang ($200) and **O** a smoke grenade ($300). Carry up to one HE, two flashbangs and one smoke.
 - Press **4** to select a grenade, then press again to cycle. Hold the left mouse button to pull the pin and release to throw. The fuse starts on release.
@@ -64,7 +71,7 @@ The same link works on mobile: the touch controls appear by themselves (`?touch=
 | Small plan | tap it to open or close the large one |
 | **Poser** (plant) / **Désamorcer** (defuse) / cart | appear when they are useful; hold to plant or defuse |
 
-- Auto-fire has a reaction time of 0.13 s, shoots in bursts at long range, and never shoots at a teammate or through a wall. The AWP waits until you are scoped in and standing still.
+- Auto-fire has a reaction time of 0.13 s, shoots in bursts at long range, and never shoots at a teammate or through a wall. Sniper rifles wait until you are scoped in and standing still.
 - Aim assist slows the view down near a visible enemy and gently pulls it towards them, only while a finger is on the screen. Both can be turned off in the menu.
 - Android switches to landscape full screen. The iPhone does not allow a web page to do so: use Share → "Add to Home Screen" to play in full screen.
 - The resolution drops by itself if the phone cannot keep up.
@@ -76,12 +83,14 @@ The rules come from CS 1.6: freeze time, buying in the spawn zone, economy ($800
 ```bash
 npm install
 npm start          # http://localhost:3000
-npm test           # engine, rules, end-to-end networking
+npm test           # engine, rules, networking, maps, campus people, touch aids, weapon pack
 ```
 
 Node ≥ 22.15. Set the port with `PORT`. In production, set `NODE_ENV=production` (files are cached in memory).
 
-GitHub Actions runs `npm test` on pull requests that are ready for review, not on drafts.
+GitHub Actions runs `npm test` on pull requests that are ready for review, not on drafts. No test draws the game: [AGENTS.md](AGENTS.md) explains how to play a change before calling it done.
+
+The website runs on Railway, described in `.railway/railway.ts`, and every merge to `main` deploys it. Games live in the server's memory, so there is a single server and a deployment ends the games in progress. `npm start` also loads `server/tracing.js`, which sends OpenTelemetry traces only when Railway provides the `OTEL_*` variables. `/health` gives the number of rooms and players.
 
 ### Weapon models
 
@@ -99,15 +108,17 @@ For a local preview, omit `--public`, start the server with `npm start` and open
 ## Architecture
 
 - `shared/` runs identically on the server and in the browser:
-  - `mapdata.js`: reads the compiled map.
+  - `constants.js`: rules, weapons and prices; `maps.js`: the maps and their zones; `mapdata.js`: reads the compiled map.
   - `collision.js`: moves a player's box or a bullet through the map's convex brushes, objects, ladders, bomb sites.
   - `pmove.js`: player movement ported from `pm_shared` (HL/CS 1.6): friction, air-strafing, steps, crouching, ladders, jump stamina.
   - `touch-assist.js`: touch aids (virtual stick, auto-fire, aim assist), used by the client only; the server makes no difference between players.
   - `campus.js`: what the server and the client both need to know about the walk around the campus (speed, gestures, reach, the old computer); `places.js`: the names of the places.
+  - `hitzones.js`: where a bullet hits a body; `cafeteria.js`: the door and the coffee machines; `trees.js`: the shape of the trees.
   - `sim.js`: per-command simulation (movement and weapons) with the spread, recoil (`KickBack`) and accuracy of CS 1.6, on shared randomness.
 - `server/`: authoritative server at 64 ticks/s, rooms by code, snapshots at 32 Hz, **lag compensation** (rewinds up to 400 ms), anti-speedhack (command credit), round, bomb and economy rules.
+  - `index.js` serves the files and the rooms, `room.js` runs a match, `equipment.js` the grenades and the shield.
   - `campus.js` is the room of the walk: no team, no weapon, no damage. `people.js` moves the students and teachers and `lines.js` holds what they say. They exist on the server only, so all players see the same ones. The manager of the halls of residence waits in the CESAL office. They follow ways computed in advance (`maps/campus.paths.json`), which costs the server almost nothing.
-- `client/`: `people.js` for the students and teachers (only the nearest are drawn, fewer on a phone) and their bubbles, `chase.js` for the third-person camera, `touch.js` for the touch controls, three.js, client-side prediction with reconciliation, interpolation of the other players (100 ms), precomputed lightmaps, photo materials (normal and roughness maps), bloom, ACES tone mapping, MSAA, animated characters, real sounds (CC0 recordings) and synthesized ones (WebAudio).
+- `client/`: `main.js` for the game loop, input and prediction, `hud.js`, `radar.js` and `audio.js`, `render/` for everything drawn, `objects/` for the [furniture](#objects), `people.js` for the students and teachers (only the nearest are drawn, fewer on a phone) and their bubbles, `chase.js` for the third-person camera, `touch.js` for the touch controls, `arsenal.html` for the armory. It uses three.js, client-side prediction with reconciliation, interpolation of the other players (100 ms), precomputed lightmaps, photo materials (normal and roughness maps), bloom, ACES tone mapping, MSAA, animated characters, real sounds (CC0 recordings) and synthesized ones (WebAudio).
 
 ## Editing the map
 
@@ -116,16 +127,18 @@ The map is ours: its sources are in `maps/src/`, one `.map` file per zone (Valve
 | Map | File | Content |
 |---|---|---|
 | École (school) | `de_supelec.dsm` | The inside of the school, south door shut. Match |
-| Résidences (halls of residence) | `residences.dsm` | Residence I, residences A, B and C (one door each, on the side of the wood) and the wood between them. Match |
+| Résidences (halls of residence) | `residences.dsm` | Residence I, residences A, B and C (one door each, on the side of the wood), the wood between them and the sports grounds. Match |
 | Campus entier (whole campus) | `campus.dsm` | Everything, south door open. The one you arrive on |
 
 To add a zone, add a file and list it in `shared/maps.js`. Where two brushes share a surface, the zone listed first draws it: `salles` (student clubs, offices, rooms east of the gym) comes first, to lay its floors over the old ones.
 
 ```bash
-npm run map                          # recompiles the three maps (about 3 min, lighting included)
+npm run map                          # recompiles the three maps, lighting included
 node tools/map/compile.mjs ecole     # a single map; --fast: without indirect lighting
 node tools/map/paths.mjs             # the ways of the students and teachers, after compiling campus
 ```
+
+The lighting uses every core and takes nearly all the time: on 4 cores, the school alone took 2 minutes even with `--fast`.
 
 - Units: 1 ≈ 1 inch. Floors at z = 17 and z = 237. A new texture is declared in `maps/textures.json` (size) and drawn in `client/render/materials.js` or `textures.js`.
 - Sides that are never visible: `NULL` texture. Walls that are invisible and only block players: `clip`. Furniture: `func_detail` entity. With `"solid" "0"`, it is drawn but players pass through it: use it on anything that barely sticks out of a wall (a painted door), otherwise players catch on it when they walk along the wall. Lamps: `light` entities; sun and sky: `light_environment`.
@@ -144,16 +157,16 @@ Furniture, belongings and cars are modelled in code in `client/objects/`, one fi
 
 ## Credits and licences
 
-- **de_supelec** map: CS 1.6 map from 2013, provided by the owner of this repository. The original WAD textures (including `supelec.wad`) are not available: the signs (Cafet', RU, logo…) are redrawn procedurally.
+- **de_supelec** map: CS 1.6 map made in 2013 by the BDE list Enjoy (see [History](#history)), provided by the owner of this repository. The original WAD textures (including `supelec.wad`) are not available: the signs (Cafet', RU, logo…) are redrawn procedurally.
 - Campus materials (`client/render/campus.js`: stone floor, slatted ceiling, coloured panels, wood, floors) and the hall mural: redrawn procedurally, with the "Lipdub Supélec 2010" and the music video of "Computer Camp Love" by Datarock as visual references. No image from these videos is used.
 - Photo textures, **CC0 1.0**:
   - [ambientCG](https://ambientcg.com): Tiles043, WoodFloor051, Concrete034, Metal032, Grass004 (`lawn`);
   - [Poly Haven](https://polyhaven.com): corrugated_iron, metal_plate, painted_plaster_wall (`plaster`), asphalt_02 (`asphalt`), gravel_floor (`gravel`), bark_brown_02 (`bark`), forrest_ground_01 (`undergrowth`), and the HDR sky `kloofendal_48d_partly_cloudy_puresky`.
 - Players, students and teachers: avatars and the walking, running, standing, sitting and talking animations of the [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox), **MIT**, Copyright (c) 2020 Microsoft (notice in `client/assets/models/players/LICENSE.md`). The files of the game are made from a copy of the library by `node tools/characters/build.mjs <copy>`, which needs ffmpeg.
 - Crouching, jumping and dying animations: "Animated Base Character" by [Quaternius](https://quaternius.com), via [poly.pizza](https://poly.pizza/m/cwYvO5UauX), **CC-BY 3.0** (attribution: Quaternius), carried over to the skeleton of the avatars.
-- Weapon models, hands, textures and animations from the supplied Counter-Strike 1.6 Studio v10 library (Valve).
+- Weapon models, hands, textures and animations (`models/weapons.bin.gz`): converted from a Counter-Strike 1.6 Studio v10 library. They belong to **Valve** and are not under a free licence.
 - Fallback weapons: models by [Quaternius](https://quaternius.com) via poly.pizza, **CC0 1.0** (assault rifles, sniper rifle, submachine gun, pistols, knife).
 - Sounds, **CC0 1.0**, all from [OpenGameArt](https://opengameart.org): gunshots from "The Free Firearm Sound Library" (bart), reloads (SpringySpringo, zer0_sol, BMacZero), footsteps (qubodup, "Fantozzi's Footsteps"), glass (TinyWorlds), explosion (TinyWorlds), knife (remaxim). The other sounds are synthesized.
 - [three.js](https://threejs.org) (MIT), [ws](https://github.com/websockets/ws) (MIT).
 - The Supélec logo, redrawn, belongs to its owner (now CentraleSupélec); it is only used as decoration.
-- Counter-Strike is a trademark of Valve. This project is not affiliated with Valve and uses none of its assets.
+- Counter-Strike is a trademark of Valve. This project is not affiliated with Valve or endorsed by it. The weapon models listed above are Valve’s.

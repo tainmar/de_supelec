@@ -2,6 +2,7 @@
 // The light is that of a neutral studio, not of the game. #kind in the address opens an object.
 import * as THREE from '/vendor/three.module.js';
 import { cafeSheet } from './objects/cafe-print.js';
+import { pcScreen } from './objects/old-pc.js';
 import { OrbitControls } from '/vendor/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from '/vendor/jsm/environments/RoomEnvironment.js';
 import { FAMILIES, CATALOG, drawObject } from './objects/index.js';
@@ -38,6 +39,7 @@ function material(name) {
   let m;
   if (name === 'glow') m = new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 2.7, 2.1) });
   else if (name === 'screen') m = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.55, 0.75, 1.1) });
+  else if (name === 'pcScreen') { const map = new THREE.CanvasTexture(pcScreen()); map.colorSpace = THREE.SRGBColorSpace; m = new THREE.MeshBasicMaterial({ map }); }
   else if (name === 'contact') m = contactShadow();
   else if (name === 'cafe') {
     const map = new THREE.CanvasTexture(cafeSheet());

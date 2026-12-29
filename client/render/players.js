@@ -34,31 +34,94 @@ function holdOf(id) {
   return HOLD[kind] || HOLD[id] || HOLD.pistol;
 }
 
-const LOOPS = { idle: 1, walk: 140, run: 307, crouch: 1, crouchwalk: 95, jump: 1 }; // speed of the clip, cm/s
+const LOOPS = { idle: 1, walk: 140, run: 307, crouch: 1, crouchwalk: 95, jump: 1, brisk: 200, sprint: 584 }; // speed of the clip, cm/s
 
-let cast = null;
+// Those one only meets on the campus. Phones make do with the first ones, and the players' bodies.
+const PEOPLE = ['cesal', 'cuisine', 'eleve2', 'eleve6', 'prof4', 'eleve1', 'eleve4', 'eleve3', 'eleve5', 'eleve7', 'prof5'];
+const ON_PHONES = 5;
+const V = '?v=3'; // to change with the files: browsers keep them for an hour
 
-export function playersReady() { return !!cast; }
+// Strides one goes through when speeding up on the campus: clip, its speed (cm/s), and when its left foot is in front (0 to 1)
+const STRIDES = [['walk', 140, 0.2], ['brisk', 200, 0.22], ['run', 307, 0.25], ['sprint', 584, 0.72]];
 
-export async function loadPlayers({ normals = true } = {}) {
+const cast = { bodies: new Map(), clips: new Map() }, asked = new Map();
+
+export function playersReady(team = 2) { return cast.clips.has('walk') && CAST[team === 2 ? 2 : 1].every((n) => cast.bodies.has(n)) && CAST[1].every((n) => cast.bodies.has(n)); }
+
+// Each file is only loaded once. teams: whose bodies are needed; people: those of the campus as well
+export async function loadPlayers({ normals = true, teams = [1, 2], people = false, phone = false } = {}) {
   const gltf = new GLTFLoader(), images = new THREE.TextureLoader();
   const dir = '/client/assets/models/players/';
   const texture = async (file, srgb) => {
-    const t = await images.loadAsync(dir + file);
+    const t = await images.loadAsync(dir + file + V);
     t.flipY = false;
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
     return t;
   };
-  const moves = gltf.loadAsync(dir + 'moves.glb');
-  const load = async (name) => {
-    const [body, map, normalMap] = await Promise.all([gltf.loadAsync(dir + name + '.glb'), texture(name + '.webp', true), normals ? texture(name + '_n.webp', false) : null]);
+  const once = (name, work) => { if (!asked.has(name)) asked.set(name, work().catch((e) => { asked.delete(name); throw e; })); return asked.get(name); };
+  const clips = (file) => once(file, async () => { for (const c of (await gltf.loadAsync(dir + file + V)).animations) cast.clips.set(c.name, c); });
+  const load = (name) => once(name, async () => {
+    const [body, map, normalMap] = await Promise.all([gltf.loadAsync(dir + name + '.glb' + V), texture(name + '.webp', true), normals ? texture(name + '_n.webp', false) : null]);
     const material = new THREE.MeshStandardMaterial({ map, normalMap, alphaTest: 0.5, roughness: 0.78, metalness: 0, envMapIntensity: 0.7 });
     body.scene.traverse((o) => { if (o.isMesh) { o.material = material; o.frustumCulled = false; } });
-    return [name, body.scene];
-  };
-  const bodies = new Map(await Promise.all([...CAST[1], ...CAST[2]].map(load)));
-  cast = { bodies, clips: new Map((await moves).animations.map((c) => [c.name, c])) };
+    cast.bodies.set(name, body.scene);
+  });
+  await Promise.all([clips('moves.glb'), ...teams.flatMap((t) => CAST[t]).map(load)]);
+  if (people) await Promise.all([clips('gestures.glb'), ...PEOPLE.slice(0, phone ? ON_PHONES : undefined).map(load)]);
+}
+
+// The body for someone of the campus: theirs, or one that looks the same age when it is not there.
+function bodyOf(name) {
+  if (cast.bodies.has(name)) return name;
+  if (name === 'cesal' && cast.bodies.has('prof2')) return 'prof2'; // grey hair at least
+  const list = CAST[1].filter((n) => n.startsWith('prof') === name.startsWith('prof') && cast.bodies.has(n));
+  return list[Number(name.at(-1)) % list.length || 0];
+}
+export function hasBody(name) { return cast.bodies.has(name); }
+export function personReady(name) { return cast.clips.has('sit') && !!bodyOf(name); }
+
+const ONCE_BACK = new Set(['talk', 'talk2', 'talk3', 'listen', 'laugh', 'phone', 'text', 'wait', 'sit']); // pieces of clips, played back and forth
+
+// Soft shadow under the feet, or people seem to hover over a sunlit ground.
+let shadowMesh = null;
+export function footShadow() {
+  if (!shadowMesh) {
+    const c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }), x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 31);
+    g.addColorStop(0, 'rgba(0,0,0,.62)'); g.addColorStop(0.45, 'rgba(0,0,0,.34)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+    x.fillStyle = g; x.fillRect(0, 0, 64, 64);
+    const geo = new THREE.PlaneGeometry(38, 38).rotateX(-Math.PI / 2).translate(0, 0.7, 0);
+    shadowMesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+    shadowMesh.renderOrder = 1;
+  }
+  return shadowMesh.clone();
+}
+
+// Someone of the campus: only plays clips, holds nothing.
+export class Person {
+  constructor(name, id) {
+    this.root = new THREE.Group();
+    this.inner = SkeletonUtils.clone(cast.bodies.get(bodyOf(name)));
+    this.inner.scale.setScalar(SCALE * (0.96 + ((id * 37) % 9) / 100));
+    this.inner.rotation.y = Math.PI;
+    this.root.add(this.inner, footShadow());
+    this.mixer = new THREE.AnimationMixer(this.inner);
+    this.id = id;
+    this.standIn = bodyOf(name) !== name; // until theirs is loaded
+    this.move = null;
+  }
+
+  do(name, speed) {
+    if (name === 'run' && speed > 150 && cast.clips.has('sprint')) name = 'sprint';
+    const a = this.mixer.clipAction(cast.clips.get(name) ?? cast.clips.get('idle'));
+    if (name === 'walk' || name === 'run' || name === 'sprint') a.timeScale = Math.max(0.4, Math.min(2.2, speed / SCALE / LOOPS[name]));
+    if (this.move === a) return;
+    if (ONCE_BACK.has(name)) a.setLoop(THREE.LoopPingPong, Infinity);
+    a.reset().play();
+    a.time = (this.id * 1.7) % a.getClip().duration; // not all in step
+    if (this.move) this.move.crossFadeTo(a, 0.3, false);
+    this.move = a;
+  }
 }
 
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
@@ -109,7 +172,7 @@ export class CharacterModel {
     this.weapon = null;
     this.weaponKey = undefined;
     this.dead = false;
-    this.legYaw = 0; this.backwards = false;
+    this.legYaw = 0; this.backwards = false; this.quickest = 1.7; // how much faster than the clip the legs may go
     this.kick = 0; this.flinch = 0; this.flinchSide = 1; this.reload = 0; this.crouched = 0;
 
     const pack = (w, h, d, mat, bone, at) => {
@@ -198,7 +261,7 @@ export class CharacterModel {
     const move = !onground ? 'jump' : duck > 0.5 ? (moving ? 'crouchwalk' : 'crouch') : !moving ? 'idle' : speed > 130 ? 'run' : 'walk';
     this.play(move, move === 'jump' ? 0.1 : 0.18);
     const a = this.actions[move];
-    a.timeScale = LOOPS[move] === 1 ? 1 : Math.max(0.5, Math.min(1.7, speed / SCALE / LOOPS[move])) * (this.backwards ? -1 : 1);
+    a.timeScale = LOOPS[move] === 1 ? 1 : Math.max(0.5, Math.min(this.quickest, speed / SCALE / LOOPS[move])) * (this.backwards ? -1 : 1);
     this.mixer.update(dt);
     this.inner.rotation.y = Math.PI + this.legYaw;
 
@@ -209,6 +272,74 @@ export class CharacterModel {
     const windup = (flags & F.PIN) ? 1 : this.throwing ? -0.58 : 0;
     this.windup = THREE.MathUtils.damp(this.windup || 0, windup, this.throwing ? 20 : 10, dt);
     this.upper(pitch, holdOf(this.weaponId), !!this.weapon);
+  }
+
+  // Walks and runs with empty hands: the strides are blended by speed and kept in step, the whole body moves with them.
+  // vel: game units/s; face: where the body points (deg), look: where the eyes do (deg), pitch of the view. Returns true when a foot lands.
+  stroll(duck, vel, face, look, pitch, dt, onground) {
+    const act = (n) => (this.actions[n] ??= cast.clips.has(n) ? this.mixer.clipAction(cast.clips.get(n)) : null);
+    const s = (this.gait ??= { phase: 0, w: {}, speed: 0, face, lean: 0, bank: 0, turn: 0, air: 0 });
+    if (this.move) { this.mixer.stopAllAction(); this.move = null; }
+    const cm = Math.hypot(vel[0], vel[1]) / SCALE, ease = (k) => 1 - Math.exp(-dt * k), want = {};
+    const was = s.speed;
+    s.speed += (cm - s.speed) * ease(14);
+    s.air = onground ? 0 : s.air + dt;
+    let rate = 0;
+    if (s.air > 0.12) want.jump = 1; // not for a step
+    else {
+      const go = Math.min(1, s.speed / 70), low = duck > 0.5;
+      want[low ? 'crouch' : 'idle'] = 1 - go;
+      if (low) { want.crouchwalk = go; rate = s.speed / LOOPS.crouchwalk / (act('crouchwalk')?.getClip().duration || 1); } else {
+        const list = STRIDES.filter(([n]) => act(n));
+        let i = 0;
+        while (i < list.length - 2 && s.speed > list[i + 1][1]) i++;
+        const a = list[i], b = list[i + 1], f = Math.max(0, Math.min(1, (s.speed - a[1]) / (b[1] - a[1])));
+        want[a[0]] = (1 - f) * go; want[b[0]] = f * go;
+        const length = ([n, v]) => v * act(n).getClip().duration; // cm covered in one cycle
+        rate = s.speed / (length(a) * (1 - f) + length(b) * f);
+      }
+    }
+    rate = Math.min(rate, 2.45); // no legs spin faster than that: beyond, the strides get longer
+    const before = s.phase;
+    s.phase = (s.phase + rate * dt) % 1;
+    const front = Object.fromEntries(STRIDES.map(([n, , at]) => [n, at]));
+    let sum = 0;
+    for (const n of ['idle', 'crouch', 'jump', 'crouchwalk', 'walk', 'brisk', 'run', 'sprint']) {
+      s.w[n] = (s.w[n] ?? want[n] ?? 0) + ((want[n] ?? 0) - (s.w[n] ?? want[n] ?? 0)) * ease(n === 'jump' ? 16 : 13);
+      if (s.w[n] < 0.004) s.w[n] = 0;
+      sum += s.w[n];
+    }
+    for (const [n, w] of Object.entries(s.w)) {
+      const a = act(n);
+      if (!a) continue;
+      if (!w) { if (a.isRunning()) a.stop(); continue; }
+      if (!a.isRunning() && !a.phased) a.reset().play();
+      a.play();
+      a.setEffectiveWeight(w / (sum || 1));
+      if (n in front || n === 'crouchwalk') { a.phased = true; a.setEffectiveTimeScale(0); a.time = ((s.phase + (front[n] ?? 0)) % 1) * a.getClip().duration; }
+    }
+    this.mixer.update(dt);
+
+    // the weight goes forward when speeding up, back when stopping, and inside the turns
+    const gain = dt > 0 ? (s.speed - was) / dt : 0, spin = dt > 0 ? ((((face - s.face) % 360) + 540) % 360 - 180) / dt : 0;
+    s.face = face;
+    s.turn += (Math.max(-260, Math.min(260, spin)) - s.turn) * ease(9);
+    s.lean += (Math.max(-7, Math.min(9, gain * 0.006)) - s.lean) * ease(7);
+    s.bank += (Math.max(-13, Math.min(13, s.turn * s.speed * 0.00012)) - s.bank) * ease(8);
+    this.inner.quaternion.setFromAxisAngle(X, -s.lean * DEG).multiply(q1.setFromAxisAngle(v1.set(0, 0, 1), s.bank * DEG)).multiply(q2.setFromAxisAngle(Y, Math.PI));
+
+    // the head goes where one looks, as far as a neck can
+    const aside = (((look - face) % 360) + 540) % 360 - 180, yaw = Math.abs(aside) > 115 ? 0 : Math.max(-55, Math.min(55, aside));
+    s.head = (s.head ?? 0) + (yaw - (s.head ?? 0)) * ease(6);
+    s.nod = (s.nod ?? 0) + (Math.max(-25, Math.min(25, pitch)) - (s.nod ?? 0)) * ease(8);
+    for (const [bone, share] of [['Neck', 0.4], ['Head', 0.6]]) {
+      const turned = this.turnOf(this.bones[bone], new THREE.Quaternion());
+      q2.setFromAxisAngle(Y, s.head * share * DEG).multiply(q1.setFromAxisAngle(X, -s.nod * share * DEG));
+      this.setTurn(this.bones[bone], q2.clone().multiply(turned));
+    }
+    // each foot lands a little after it was the furthest in front, which is at phase 0 and one half
+    const passed = (at) => rate > 0 && (before <= at ? s.phase > at || s.phase < before : s.phase > at && s.phase < before);
+    return !s.air && s.speed > 60 && (passed(0.07) || passed(0.57));
   }
 
   // Rotation of a bone in the space of the model.

@@ -1,5 +1,5 @@
 // Builds the players from Microsoft Rocketbox (MIT, https://github.com/microsoft/Microsoft-Rocketbox):
-//   node tools/characters/build.mjs <copy of the library>
+//   node tools/characters/build.mjs <copy of the library> [ids of the only characters to build, or gestures]
 // For each character, in client/assets/models/players/: <id>.glb (one mesh, reduced skeleton), <id>.webp and
 // <id>_n.webp (its textures in one atlas, so that a player is a single draw call). Also moves.glb: the clips, shared
 // by all of them. Those the library lacks come from the former character (Quaternius, CC-BY), carried over to this
@@ -25,7 +25,14 @@ const CAST = {
   etudiant1: 'Adults/Male_Adult_16', etudiant2: 'Adults/Male_Adult_12', etudiante: 'Adults/Female_Adult_12',
   prof1: 'Adults/Male_Adult_13', prof2: 'Adults/Male_Adult_03', prof3: 'Professions/Business_Female_02',
   police1: 'Professions/Police_Male_02', police2: 'Professions/Police_Female_01',
+  // only met on the campus
+  eleve1: 'Adults/Male_Adult_04', eleve2: 'Adults/Male_Adult_17', eleve3: 'Adults/Male_Adult_06', eleve4: 'Adults/Female_Adult_01',
+  eleve5: 'Adults/Female_Adult_05', eleve6: 'Adults/Female_Adult_08', eleve7: 'Adults/Female_Adult_17',
+  prof4: 'Adults/Male_Adult_02', prof5: 'Adults/Female_Adult_09', cuisine: 'Professions/Chef_Female_01', cesal: 'Adults/Male_Adult_05',
 };
+const STOUT = { cesal: 1 }; // the library only has slim people: a belly, for those who need one
+const BALD = new Set(['cesal']); // loses the hair on top, keeps a crown of it
+const ONLY = process.argv.slice(3), wanted = (id) => !ONLY.length || ONLY.includes(id);
 const DROP = /pistol|shotgun|machinegun/; // guns they wear: the game draws its own
 
 const buffer = (f) => { const b = fs.readFileSync(f); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
@@ -38,7 +45,28 @@ const write = async (file, scene, animations = []) => {
 // The face does not move and fingers bend in two parts: their other bones pass their weight to the parent.
 const keep = (n) => /^Bip01(_(Pelvis|Spine\d?|Neck|Head|[LR]_(Thigh|Calf|Foot|Toe0|Clavicle|UpperArm|Forearm|Hand|Finger[0-4]1?)))?$/.test(n);
 
-function atlas(id, dir, names) {
+// How bald the head is at a point (0 to 1): the top, further down towards the forehead. In centimetres, from the floor.
+const baldAt = (v) => { const x = (v.y + 0.22 * v.z + 0.5 * Math.sin(v.x * 2.1) * Math.sin(v.z * 1.7) - 172.2) / 2.6; return x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x); };
+
+// The same for each pixel of the texture of the head: s x s, from the triangles that use it.
+function baldness(mesh, names, s) {
+  const out = new Float32Array(s * s), { position: P, uv: U } = mesh.geometry.attributes, v = new THREE.Vector3();
+  for (const g of mesh.geometry.groups) if (names[g.materialIndex] === 'head') for (let i = g.start; i < g.start + g.count; i += 3) {
+    const t = [0, 1, 2].map((k) => ({ x: U.getX(i + k) * s, y: (1 - U.getY(i + k)) * s, p: new THREE.Vector3().fromBufferAttribute(P, i + k).applyMatrix4(mesh.bindMatrix) }));
+    if (t.every(({ p }) => p.y < 169)) continue;
+    const [a, b, c] = t, area = (b.x - a.x) * (c.y - a.y) - (c.x - a.x) * (b.y - a.y);
+    if (!area) continue;
+    for (let y = Math.max(0, Math.floor(Math.min(a.y, b.y, c.y)) - 1); y <= Math.min(s - 1, Math.max(a.y, b.y, c.y) + 1); y++) for (let x = Math.max(0, Math.floor(Math.min(a.x, b.x, c.x)) - 1); x <= Math.min(s - 1, Math.max(a.x, b.x, c.x) + 1); x++) {
+      const wb = ((x + 0.5 - a.x) * (c.y - a.y) - (c.x - a.x) * (y + 0.5 - a.y)) / area, wc = ((b.x - a.x) * (y + 0.5 - a.y) - (x + 0.5 - a.x) * (b.y - a.y)) / area;
+      if (Math.min(wb, wc, 1 - wb - wc) < -0.35) continue; // a little over the edges
+      v.copy(a.p).multiplyScalar(1 - wb - wc).addScaledVector(b.p, wb).addScaledVector(c.p, wc);
+      out[y * s + x] = Math.max(out[y * s + x], baldAt(v));
+    }
+  }
+  return out;
+}
+
+function atlas(id, dir, names, mesh) {
   const cells = {}, small = names.filter((n) => n !== 'body');
   const W = small.length > 2 ? 2048 : 1536, H = 1024;
   if (small.length > 4) throw new Error(`${id}: too many textures (${small})`);
@@ -49,9 +77,33 @@ function atlas(id, dir, names) {
     const out = Buffer.alloc(W * H * 4, kind === 'color' ? Buffer.from([90, 90, 90, 255]) : Buffer.from([128, 128, 255, 255]));
     let seeThrough = false;
     for (const [name, [x0, y0, s]] of Object.entries(cells)) {
-      const f = tex.find((t) => new RegExp(`^[mf]\\d+_${name}(_opacity)?_${kind}\\.tga$`).test(t));
+      const variant = name.match(/^([A-Z])_(.+)$/); // the head A_head has its colours in head_color_a
+      const f = tex.find((t) => new RegExp(variant ? `^[mf]\\d+_${variant[2]}_${kind}_${variant[1].toLowerCase()}\\.tga$` : `^[mf]\\d+_${name}(_opacity)?_${kind}\\.tga$`).test(t));
       if (!f) { if (kind === 'normal') continue; throw new Error(`${id}: no texture for ${name}`); }
       const px = execFileSync('ffmpeg', ['-loglevel', 'error', '-i', path.join(dir, f), '-vf', `scale=${s}:${s}:flags=lanczos`, '-f', 'rawvideo', '-pix_fmt', 'rgba', '-'], { maxBuffer: 1 << 26 });
+      if (BALD.has(id) && name === 'head') {
+        const bald = baldness(mesh, names, s), skin = [0, 0, 0]; // the colour of the forehead
+        let n = 0;
+        for (let y = Math.round(s * 0.2); y < s * 0.235; y++) for (let x = Math.round(s * 0.46); x < s * 0.54; x++, n++) for (let k = 0; k < 3; k++) skin[k] += px[(y * s + x) * 4 + k];
+        // only where there was hair: darker than the skin once blurred, so that the real forehead stays
+        const light = (x, y) => { const i = (Math.min(s - 1, Math.max(0, y)) * s + Math.min(s - 1, Math.max(0, x))) * 4; return px[i] + px[i + 1] + px[i + 2]; };
+        const hair = new Float32Array(bald.length), full = (skin[0] + skin[1] + skin[2]) / n;
+        if (kind === 'color') for (let y = 0; y < s; y++) for (let x = 0; x < s; x++) if (bald[y * s + x]) {
+          let sum = 0;
+          for (let dy = -6; dy <= 6; dy += 3) for (let dx = -6; dx <= 6; dx += 3) sum += light(x + dx, y + dy);
+          hair[y * s + x] = Math.max(0, Math.min(1, (0.92 - sum / 25 / full) / 0.2));
+        }
+        const wave = (x, y, f) => Math.sin(x * f + Math.sin(y * f * 1.3) * 2) * Math.sin(y * f * 0.9 + Math.sin(x * f * 0.7) * 2);
+        for (let i = 0; i < bald.length; i++) if (bald[i]) {
+          const x = i % s, y = (i / s) | 0, h = Math.imul(i ^ (i >>> 7), 0x9e3779b1) >>> 0;
+          // tanned and uneven, with a shadow of shaved hair towards the crown that is left
+          const tone = 0.83 + 0.035 * wave(x, y, 0.05) + 0.02 * wave(x, y, 0.21) + ((h % 1000) / 1000 - 0.5) * 0.05, near = 1 - bald[i];
+          for (let k = 0; k < 3; k++) {
+            const to = kind === 'normal' ? [128, 128, 255][k] : (skin[k] / n) * tone * (1 - 0.35 * near) * [1, 0.97, 0.94][k];
+            px[i * 4 + k] = Math.max(0, Math.min(255, px[i * 4 + k] + (to - px[i * 4 + k]) * bald[i] * (kind === 'normal' ? 1 : hair[i])));
+          }
+        }
+      }
       // what is transparent takes the average colour, or its own would show on the edges
       const sum = [0, 0, 0]; let n = 0;
       for (let i = 0; i < px.length; i += 4) if (px[i + 3] > 200) { sum[0] += px[i]; sum[1] += px[i + 1]; sum[2] += px[i + 2]; n++; }
@@ -64,7 +116,7 @@ function atlas(id, dir, names) {
   return { cells, W, H };
 }
 
-function reduce(root, mesh, names, { cells, W, H }) {
+function reduce(root, mesh, names, { cells, W, H }, { stout = 0, bald = false } = {}) {
   root.updateMatrixWorld(true);
   const src = mesh.geometry;
   const bones = mesh.skeleton.bones;
@@ -73,14 +125,34 @@ function reduce(root, mesh, names, { cells, W, H }) {
   const to = bones.map((b) => { while (!keep(b.name)) b = b.parent; return kept.indexOf(b); });
   const pos = [], nor = [], uv = [], ji = [], jw = [];
   const P = src.attributes.position, N = src.attributes.normal, U = src.attributes.uv, SI = src.attributes.skinIndex, SW = src.attributes.skinWeight;
-  const v = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(mesh.bindMatrix);
+  let round = 0;
+  const dome = new THREE.Vector3(), v = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(mesh.bindMatrix);
   for (const g of src.groups) {
     const name = names[g.materialIndex];
     if (DROP.test(name)) continue;
     const [cx, cy, s] = cells[name];
     for (let i = g.start; i < g.start + g.count; i++) {
-      v.fromBufferAttribute(P, i).applyMatrix4(mesh.bindMatrix); pos.push(v.x, v.y, v.z);
-      v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); nor.push(v.x, v.y, v.z);
+      if (bald && name === 'opacity' && (i - g.start) % 3 === 0) { // the locks go, the eyelashes stay
+        const lash = [0, 1, 2].every((k) => { v.fromBufferAttribute(P, i + k).applyMatrix4(mesh.bindMatrix); return v.y < 170 && v.z > 7; });
+        if (!lash) { i += 2; continue; }
+      }
+      v.fromBufferAttribute(P, i).applyMatrix4(mesh.bindMatrix);
+      round = 0;
+      if (bald && name === 'head' && v.y > 170) { // the hair was thick and flat on top: down to a round skull
+        dome.set(v.x / 8, (v.y - 169) / 9.3, (v.z - 1.5) / 10.8);
+        const l = dome.length();
+        if (l > 1) { round = Math.min(1, (v.y - 170) / 4); v.lerp(new THREE.Vector3(v.x / l, 169 + (v.y - 169) / l, 1.5 + (v.z - 1.5) / l), round); }
+        dome.set(dome.x / 8, dome.y / 9.3, dome.z / 10.8).normalize();
+      }
+      pos.push(v.x, v.y, v.z);
+      if (stout) { // around the belt, and only what the trunk carries: not the arms
+        let trunk = 0;
+        for (let k = 0; k < 4; k++) if (/Pelvis|Spine|Thigh/.test(kept[to[SI.getComponent(i, k)]].name)) trunk += SW.getComponent(i, k);
+        const g = Math.exp(-(((v.y - 108) / 17) ** 2)) * trunk * stout;
+        pos[pos.length - 3] *= 1 + 0.2 * g;
+        pos[pos.length - 1] *= 1 + (v.z > 0 ? 0.62 : 0.12) * g;
+      }
+      v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); if (round) v.lerp(dome, round).normalize(); nor.push(v.x, v.y, v.z);
       const clamp = (x) => Math.max(1.5 / s, Math.min(1 - 1.5 / s, x));
       const tu = U.getX(i), tv = 1 - U.getY(i);
       if (Math.min(tu, tv) < -0.02 || Math.max(tu, tv) > 1.02) reduce.outside = (reduce.outside || 0) + 1;
@@ -130,9 +202,11 @@ function reduce(root, mesh, names, { cells, W, H }) {
 const RATE = 24;
 const BODY = /^Bip01(_(Pelvis|Spine\d?|Neck|Head|[LR]_(Thigh|Calf|Foot|Toe0|Clavicle|UpperArm|Forearm|Hand)))?$/;
 
-function ownClip(name, file) {
+// longest: seconds kept of a long clip, which the game then plays back and forth
+function ownClip(name, file, rate = RATE, longest = Infinity) {
   const src = fbx(file), clip = src.animations[0];
-  const n = Math.round(clip.duration * RATE), times = Array.from({ length: n + 1 }, (_, i) => (i * clip.duration) / n), tracks = [];
+  clip.duration = Math.min(clip.duration, longest);
+  const n = Math.round(clip.duration * rate), times = Array.from({ length: n + 1 }, (_, i) => (i * clip.duration) / n), tracks = [];
   for (const t of clip.tracks) {
     const [bone, prop] = t.name.split('.');
     if (!BODY.test(bone) || prop === 'scale' || (prop === 'position' && bone !== 'Bip01')) continue;
@@ -226,12 +300,13 @@ function carried(name, from, clip, target) {
 
 let skeleton = null;
 for (const [id, where] of Object.entries(CAST)) {
+  if (!wanted(id)) continue;
   const dir = path.join(LIB, 'Avatars', where), name = path.basename(where);
   const root = fbx(path.join(dir, 'Export', name + '.fbx'));
   let mesh = null; root.traverse((o) => { if (o.isSkinnedMesh) mesh = o; });
   const names = [].concat(mesh.material).map((m) => m.name.replace(/^[mf]\d+_/, ''));
-  const layout = atlas(id, path.join(dir, 'Textures'), names.filter((n) => !DROP.test(n)));
-  const scene = reduce(root, mesh, names, layout);
+  const layout = atlas(id, path.join(dir, 'Textures'), names.filter((n) => !DROP.test(n)), mesh);
+  const scene = reduce(root, mesh, names, layout, { stout: STOUT[id], bald: BALD.has(id) });
   if (id === 'etudiant1') skeleton = scene;
   await write(id + '.glb', scene);
   const geo = scene.getObjectByName('body').geometry;
@@ -241,6 +316,20 @@ for (const [id, where] of Object.entries(CAST)) {
 }
 
 const A = path.join(LIB, 'Animations');
+// What the people of the campus do when they are not walking.
+if (wanted('gestures')) {
+  const GESTURES = {
+    talk: 'm_gestic_talk_neutral_02', talk2: 'm_gestic_talk_relaxed_01', talk3: 'f_gestic_talk_excited_01', listen: 'm_gestic_listen_accept_01',
+    laugh: 'm_gestic_laugh_low', phone: 'm_cell_phone_talk_01', text: 'm_cell_phone_textmessage', wait: 'm_idle_waiting_01', sit: 'm_sit_chair_idle_neutral_01', wave: 'm_wave_01',
+  };
+  const clips = Object.entries(GESTURES).map(([name, file]) => ownClip(name, path.join(A, file + '.max.fbx'), 12, 11));
+  for (const [name, file] of [['brisk', 'm_walk_fast_02'], ['sprint', 'm_run_fast_01']]) clips.push(ownClip(name, path.join(A, file + '.max.fbx')));
+  const { scene } = await new GLTFLoader().parseAsync(buffer(path.join(OUT, 'moves.glb')), ''); // the same bare skeleton
+  await write('gestures.glb', scene, clips);
+  console.log('gestures.glb', (fs.statSync(path.join(OUT, 'gestures.glb')).size / 1024).toFixed(0), 'KB');
+}
+if (ONLY.length) process.exit();
+
 const old = await new GLTFLoader().parseAsync(buffer(path.join(ROOT, 'tools/characters/quaternius.glb')), '');
 const oldClip = (n) => old.animations.find((c) => c.name.endsWith('|' + n));
 const clips = [

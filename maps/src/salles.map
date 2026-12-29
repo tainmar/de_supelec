@@ -5856,7 +5856,15 @@
 "kind" "desk"
 "origin" "-1467.5 420 237"
 "angles" "0 90 0"
-"look" "45x42"
+"look" "45x42 vide"
+}
+// entity 49
+{
+"classname" "env_prop"
+"kind" "oldPc"
+"origin" "-1469 420 237"
+"angles" "0 90 0"
+"height" "29"
 }
 // entity 50
 {

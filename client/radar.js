@@ -2,6 +2,7 @@
 // the map, one picture per storey. Shows teammates, the sites and the bomb, never the enemies.
 
 import { FACE_INTS, FACE_FLOATS } from '/shared/mapdata.js';
+import { PLACES } from '/shared/places.js';
 
 const STOREY = 220, GROUND = 17; // the storeys of the school
 const SPAN = 2300; // units across the small plan
@@ -10,50 +11,6 @@ const paint = (canvas) => canvas.getContext('2d', { willReadFrequently: true });
 
 // Sites, in the order players know them. The nearest name is the one of a bomb target.
 const SITES = [['A', 167, 2166], ['B', -1603, -1557], ['A', -9288, -1190], ['B', -5420, -830]];
-
-// [name, x0, y0, x1, y1, lowest and highest feet]; the first that contains the player wins.
-const PLACES = [
-  ['Self du RU', -334, -545, 421, -224, -1e9, 130],
-  ['Restaurant U', -334, -1356, 421, -545, -1e9, 130],
-  ['Escalier du RU', -800, -1250, -334, -576, -1e9, 130],
-  ['Escalier du RU', 421, -1250, 897, -528, -1e9, 130],
-  ['Sous-sol', 421, -528, 897, 740, -1e9, 130],
-  ['Amphi Janet', -2010, 4100, -236, 5262],
-  ['Gymnase', -570, 1148, 670, 3240],
-  ['Bibliothèque', -1521, 1344, -576, 3650, 130],
-  ['BDE', -1489, 257, -1200, 481, 130],
-  ['J2S', -1489, 17, -1200, 241, 130],
-  ['BDA', -931, -219, -640, 1, 130],
-  ['BDS', -931, 17, -640, 241, 130],
-  ['Court-Circuit', -931, 257, -640, 481, 130],
-  ['Couloir des assos', -1489, -245, -640, 485, 130],
-  ['Forum', 1195, 1243, 1587, 1549, 130],
-  ['CESAL', 1195, 2853, 1587, 3158, 130],
-  ['Salles est', 1195, 1549, 1587, 3158, 130],
-  ['Bureaux', -427, 514, 554, 740, 130],
-  ['Hall bleu', -1521, 118, -132, 1344, 130],
-  ['Stand pizza', -330, -1070, 425, -795, 130],
-  ['Cafétéria', -976, -1375, 992, -245, 130],
-  ['Entrée sud', -127, -2063, 225, -1375, 130],
-  ['Amphi Ferrié', -1085, -2118, -320, -1375, 130],
-  ['Amphi Blondel', 418, -2118, 1180, -1375, 130],
-  ['Amphi Mesny', -1875, -2118, -1085, -1080, 130],
-  ['Amphi Boucherot', 1180, -2118, 1991, -1080, 130],
-  ['Aile ouest', -1856, -1249, -651, 715],
-  ['Aile est', 669, -1400, 1626, 490],
-  ['Grand hall', 671, 490, 1619, 3997],
-  ['Hall nord', -1521, 3240, 671, 4100],
-  ['Galerie du gymnase', -651, 740, 671, 1148, 130],
-  ['Cour intérieure', -651, -245, 671, 1148],
-  ['Court de tennis', -5560, -4400, -4500, -3450],
-  ['Terrain de basket', -6560, -4400, -5860, -3500],
-  ['Terrain de sport', -7253, -4929, -2622, -3300],
-  ['Résidence A', -7980, 866, -5604, 1870],
-  ['Résidence B', -5100, -490, -4196, 1886],
-  ['Résidence C', -6620, -2060, -4244, -1150],
-  ['Résidence I', -11672, -3238, -7272, 1722],
-  ['Parvis', -900, -2900, 1100, -2063],
-];
 
 const TEAM_COLOR = { 1: '#e6a53a', 2: '#6fa8ff' };
 

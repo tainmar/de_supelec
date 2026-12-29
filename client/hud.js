@@ -264,6 +264,22 @@ export class Hud {
 
 // ------------------------------------------------------------------ scoreboard
 
+// Who is on the open campus.
+export function renderPresent(roster, myId) {
+  const list = document.createElement('div');
+  list.className = 'sbteam';
+  const table = document.createElement('table');
+  for (const p of [...roster.values()].sort((a, b) => a.name.localeCompare(b.name))) {
+    const tr = document.createElement('tr');
+    if (p.id === myId) tr.className = 'me';
+    for (const c of [p.name, '', p.ping + ' ms']) { const td = document.createElement('td'); td.textContent = c; tr.append(td); }
+    table.append(tr);
+  }
+  list.append(table);
+  $('scoreboardBody').replaceChildren(list);
+  $('scoreboardSpecs').textContent = roster.size > 1 ? `${roster.size} personnes sur le campus` : 'Personne d’autre pour l’instant : envoie l’adresse du site à quelqu’un.';
+}
+
 export function renderScoreboard(roster, myId, scores) {
   const teams = { [TEAM.T]: [], [TEAM.CT]: [], [TEAM.SPEC]: [] };
   for (const p of roster.values()) (teams[p.team] || teams[TEAM.SPEC]).push(p);

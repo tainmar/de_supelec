@@ -10,7 +10,9 @@ import { propagation, ROOT_CONTEXT, SpanKind, trace } from '@opentelemetry/api';
 import { WebSocketServer } from 'ws';
 import { parseMap } from '../shared/mapdata.js';
 import { MAPS, DEFAULT_MAP } from '../shared/maps.js';
+import { CAMPUS } from '../shared/campus.js';
 import { Room } from './room.js';
+import { Campus } from './campus.js';
 import { TICK_MS } from '../shared/constants.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -97,7 +99,7 @@ const server = http.createServer((req, res) => {
     return;
   }
   if (url.pathname === '/rooms') { // games one can join from the lobby
-    const list = [...rooms.values()].filter((r) => r.playerCount > 0 && !r.hidden).slice(0, MAX_LISTED).map((r) => r.summary());
+    const list = [...rooms.values()].filter((r) => r.playerCount > 0 && !r.hidden && !r.stroll).slice(0, MAX_LISTED).map((r) => r.summary());
     res.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' });
     res.end(JSON.stringify(list));
     return;
@@ -163,6 +165,12 @@ function newCode() {
   return null;
 }
 
+function open(mapId, code, hidden) {
+  const { stroll } = MAPS[mapId], room = new (stroll ? Campus : Room)(code, maps[mapId], { mapId, hidden });
+  rooms.set(code, room);
+  return room;
+}
+
 function normalizeCode(c) {
   return (typeof c === 'string' ? c : '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
 }
@@ -222,13 +230,19 @@ wss.on('connection', (ws, req) => {
       const code = newCode();
       if (!code) return 'full';
       const mapId = typeof msg.map === 'string' && Object.hasOwn(MAPS, msg.map) ? msg.map : DEFAULT_MAP;
-      room = new Room(code, maps[mapId], { mapId, stroll: !!MAPS[mapId].stroll, hidden: msg.private === true });
-      rooms.set(code, room);
+      room = open(mapId, code, msg.private === true);
+    } else if (msg.t === 'campus') { // the open world: the same for everyone, another one when it is full
+      room = [...rooms.values()].find((r) => r.stroll && !r.hidden && r.playerCount < r.maxPlayers);
+      if (!room) {
+        const code = rooms.size < MAX_ROOMS && newCode();
+        if (!code) return 'full';
+        room = open(CAMPUS.map, code, false);
+      }
     } else {
       room = rooms.get(normalizeCode(msg.code));
       if (!room) return 'notfound';
     }
-    player = room.addPlayer(ws, msg.name);
+    player = room.addPlayer(ws, msg.name, msg.at);
     if (player) return null;
     room = null;
     return 'roomfull';
@@ -254,7 +268,7 @@ wss.on('connection', (ws, req) => {
     if (!msg || typeof msg !== 'object') return;
 
     if (!player) {
-      if (msg.t !== 'create' && msg.t !== 'join') return;
+      if (msg.t !== 'create' && msg.t !== 'join' && msg.t !== 'campus') return;
       // The HTTP instrumentation does not see WebSockets: continue the trace of the upgrade
       // request here. Nothing is traced after that, at up to 200 messages/s per player.
       const span = tracer.startSpan(`room ${msg.t}`, { kind: SpanKind.SERVER }, propagation.extract(ROOT_CONTEXT, req.headers));

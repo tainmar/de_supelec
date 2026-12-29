@@ -117,6 +117,40 @@ test('a room is created on the chosen map, and tells it before one joins', { tim
   }
 });
 
+test('everyone walks on the same campus, which is not listed among the games', { timeout: 20000 }, async () => {
+  const srv = await startServer();
+  try {
+    const [a, b] = [new Bot('Alice'), new Bot('Bob')];
+    await Promise.all([a.connect(), b.connect()]);
+    a.send({ t: 'campus', name: 'Alice' });
+    const first = await a.waitFor((m) => m.t === 'welcome');
+    b.send({ t: 'campus', name: 'Bob', at: 'pc' });
+    const second = await b.waitFor((m) => m.t === 'welcome');
+    assert.equal(second.code, first.code);
+    assert.equal(first.map, 'campus');
+    assert.ok(first.people.length > 20, 'the students and teachers are introduced');
+    assert.deepEqual(await (await fetch(`http://localhost:${PORT}/rooms`)).json(), []);
+    // to the match and back: the client opens a new connection each time
+    const visit = async (msg) => {
+      const bot = new Bot('Bob');
+      await bot.connect();
+      bot.send({ name: 'Bob', ...msg });
+      const w = await bot.waitFor((m) => m.t === 'welcome');
+      bot.ws.close();
+      return w;
+    };
+    b.ws.close();
+    assert.equal((await visit({ t: 'create' })).map, 'ecole');
+    assert.equal((await visit({ t: 'campus', at: 'pc' })).code, first.code, 'back on the same campus');
+    a.ws.close();
+    assert.equal(srv.stderr(), '');
+  } finally {
+    srv.proc.removeAllListeners('exit');
+    srv.proc.kill();
+    await new Promise((r) => srv.proc.on('close', r));
+  }
+});
+
 test('bots create, join by code, play rounds over WebSocket', { timeout: 60000 }, async () => {
   const srv = await startServer();
   try {

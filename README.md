@@ -1,7 +1,7 @@
 # de_supelec
 
-A Counter-Strike-like multiplayer game that runs in the browser, on the **de_supelec** map (based on a CS 1.6 map from 2013).
-Create a game, send the link (or the 5-character code), and the others join. There is nothing to install.
+The Supélec campus at Gif, in the browser: walk around it with the other visitors, among students and teachers who go about their day.
+Somewhere in there, an old computer still runs a Counter-Strike-like multiplayer game on the **de_supelec** map (based on a CS 1.6 map from 2013). There is nothing to install.
 
 **Play now: [supelec.procrastination.land](https://supelec.procrastination.land)**
 
@@ -9,8 +9,22 @@ Create a game, send the link (or the 5-character code), and the others join. The
 
 The game's interface is in French; its labels are quoted below as they appear on screen.
 
-1. Open [the website](https://supelec.procrastination.land), choose a nickname, then **Créer une partie** (create a game).
-2. Copy the invite link (`/?r=CODE`) and send it. The others can also type the code, or pick the game under **Parties en cours** (games in progress) on the home page. Every game is listed there for all visitors, except those created with the **Partie privée** (private game) box.
+Open [the website](https://supelec.procrastination.land), choose a nickname and enter. Everyone arrives on the same campus, with no team and no weapon.
+
+| Key | Action |
+|---|---|
+| WASD / ZQSD, Space, Ctrl or C | move, jump, crouch |
+| Shift | sprint (on a phone: the runner button) |
+| E | talk to someone, write to the player in front of you, use a door, a machine or a computer |
+| V | first person or third person |
+| N / Tab / Y | large plan / who is there / say something: it shows in a bubble above your head |
+
+### Counter-Supélec
+
+The match game is not in the menu: it is on the old computer in the BDE (student union) room. Sit down in front of it with **E**. When you leave the match, you are back in front of the computer. An invite link still opens the match directly, and so does `/?cs`.
+
+1. On the computer, choose **Créer une partie** (create a game).
+2. Copy the invite link (`/?r=CODE`) and send it. The others can also type the code, or pick the game under **Parties en cours** (games in progress) on the computer. Every game is listed there for all visitors, except those created with the **Partie privée** (private game) box.
 3. Choose a team. The match starts as soon as there is at least one player on each side (until then it is the warmup: players respawn and have $16,000).
 
 | Key | Action |
@@ -89,9 +103,11 @@ For a local preview, omit `--public`, start the server with `npm start` and open
   - `collision.js`: moves a player's box or a bullet through the map's convex brushes, objects, ladders, bomb sites.
   - `pmove.js`: player movement ported from `pm_shared` (HL/CS 1.6): friction, air-strafing, steps, crouching, ladders, jump stamina.
   - `touch-assist.js`: touch aids (virtual stick, auto-fire, aim assist), used by the client only; the server makes no difference between players.
+  - `campus.js`: what the server and the client both need to know about the walk around the campus (speed, gestures, reach, the old computer); `places.js`: the names of the places.
   - `sim.js`: per-command simulation (movement and weapons) with the spread, recoil (`KickBack`) and accuracy of CS 1.6, on shared randomness.
 - `server/`: authoritative server at 64 ticks/s, rooms by code, snapshots at 32 Hz, **lag compensation** (rewinds up to 400 ms), anti-speedhack (command credit), round, bomb and economy rules.
-- `client/`: `touch.js` for the touch controls, three.js, client-side prediction with reconciliation, interpolation of the other players (100 ms), precomputed lightmaps, photo materials (normal and roughness maps), bloom, ACES tone mapping, MSAA, animated characters, real sounds (CC0 recordings) and synthesized ones (WebAudio).
+  - `campus.js` is the room of the walk: no team, no weapon, no damage. `people.js` moves the students and teachers and `lines.js` holds what they say. They exist on the server only, so all players see the same ones. The manager of the halls of residence waits in the CESAL office. They follow ways computed in advance (`maps/campus.paths.json`), which costs the server almost nothing.
+- `client/`: `people.js` for the students and teachers (only the nearest are drawn, fewer on a phone) and their bubbles, `chase.js` for the third-person camera, `touch.js` for the touch controls, three.js, client-side prediction with reconciliation, interpolation of the other players (100 ms), precomputed lightmaps, photo materials (normal and roughness maps), bloom, ACES tone mapping, MSAA, animated characters, real sounds (CC0 recordings) and synthesized ones (WebAudio).
 
 ## Editing the map
 
@@ -101,13 +117,14 @@ The map is ours: its sources are in `maps/src/`, one `.map` file per zone (Valve
 |---|---|---|
 | École (school) | `de_supelec.dsm` | The inside of the school, south door shut. Match |
 | Résidences (halls of residence) | `residences.dsm` | Residence I, residences A, B and C (one door each, on the side of the wood) and the wood between them. Match |
-| Campus entier (whole campus) | `campus.dsm` | Everything, south door open. For walking around: no rounds, no bomb |
+| Campus entier (whole campus) | `campus.dsm` | Everything, south door open. The one you arrive on |
 
 To add a zone, add a file and list it in `shared/maps.js`. Where two brushes share a surface, the zone listed first draws it: `salles` (student clubs, offices, rooms east of the gym) comes first, to lay its floors over the old ones.
 
 ```bash
 npm run map                          # recompiles the three maps (about 3 min, lighting included)
 node tools/map/compile.mjs ecole     # a single map; --fast: without indirect lighting
+node tools/map/paths.mjs             # the ways of the students and teachers, after compiling campus
 ```
 
 - Units: 1 ≈ 1 inch. Floors at z = 17 and z = 237. A new texture is declared in `maps/textures.json` (size) and drawn in `client/render/materials.js` or `textures.js`.
@@ -132,7 +149,7 @@ Furniture, belongings and cars are modelled in code in `client/objects/`, one fi
 - Photo textures, **CC0 1.0**:
   - [ambientCG](https://ambientcg.com): Tiles043, WoodFloor051, Concrete034, Metal032, Grass004 (`lawn`);
   - [Poly Haven](https://polyhaven.com): corrugated_iron, metal_plate, painted_plaster_wall (`plaster`), asphalt_02 (`asphalt`), gravel_floor (`gravel`), bark_brown_02 (`bark`), forrest_ground_01 (`undergrowth`), and the HDR sky `kloofendal_48d_partly_cloudy_puresky`.
-- Players: eight avatars and the walking, running and standing animations of the [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox), **MIT**, Copyright (c) 2020 Microsoft (notice in `client/assets/models/players/LICENSE.md`). The files of the game are made from a copy of the library by `node tools/characters/build.mjs <copy>`, which needs ffmpeg.
+- Players, students and teachers: avatars and the walking, running, standing, sitting and talking animations of the [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox), **MIT**, Copyright (c) 2020 Microsoft (notice in `client/assets/models/players/LICENSE.md`). The files of the game are made from a copy of the library by `node tools/characters/build.mjs <copy>`, which needs ffmpeg.
 - Crouching, jumping and dying animations: "Animated Base Character" by [Quaternius](https://quaternius.com), via [poly.pizza](https://poly.pizza/m/cwYvO5UauX), **CC-BY 3.0** (attribution: Quaternius), carried over to the skeleton of the avatars.
 - Weapon models, hands, textures and animations from the supplied Counter-Strike 1.6 Studio v10 library (Valve).
 - Fallback weapons: models by [Quaternius](https://quaternius.com) via poly.pizza, **CC0 1.0** (assault rifles, sniper rifle, submachine gun, pistols, knife).

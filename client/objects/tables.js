@@ -35,15 +35,16 @@ function coffee(m, r) {
   m.use(C.paper); m.turn([11, 4, 14.4], [[0, 0.2], [2, 0], [3.6, 2], [3.4, 2.1], [2, 0.5], [0, 0.4]], 22);
 }
 
-// Against a wall at +y. A student's desk: lamp, laptop, books, mug.
+// Against a wall at +y. A student's desk: lamp, laptop, books, mug; or nothing on it ("vide").
 function desk(m, r, look = '45x42') {
-  const [w, d] = look.split('x').map((x) => x / 2);
+  const [size, bare] = look.split(' '), [w, d] = size.split('x').map((x) => x / 2);
   m.use('oak');
   m.block([-w, -d, 27.5], [w, d, 29], 0.5);
   m.block([w - 1.4, -d + 2, 0], [w, d, 27.5], 0.3, { grain: 2 }); m.block([-w + 1.4, d - 2, 12], [w - 1.4, d - 1, 27.5], 0.2);
   m.block([-w, -d + 2, 0], [-w + 1.4, d, 27.5], 0.3, { grain: 2 });
   m.block([w - 14, -d + 2, 9], [w - 1.4, d - 2, 27.5], 0.3);
   for (const z of [9.6, 15.6, 21.6]) { m.use('oak'); m.block([w - 13.7, -d + 1.2, z], [w - 1.7, -d + 2.2, z + 5.6], 0.3); m.use(STEEL); m.tube([[w - 9.6, -d + 1.2, z + 3.6], [w - 9.6, -d + 0.2, z + 3.6], [w - 5.8, -d + 0.2, z + 3.6], [w - 5.8, -d + 1.2, z + 3.6]], 0.2, 6, 0.6); }
+  if (bare) return;
   lamp(m, -w + 5, d - 6, 29, r);
   if (r() < 0.75) laptop(m, 2, -2, 29, r);
   else { m.use(C.paper); for (let i = 0; i < 3; i++) m.block([-4 + r() * 3, -8 + r() * 3, 29 + i * 0.12], [5 + r() * 3, 4 + r() * 3, 29.1 + i * 0.12], 0.05, { fine: 1 }); }
@@ -54,5 +55,5 @@ function desk(m, r, look = '45x42') {
 export default {
   table: { name: 'Table à manger', on: 'floor', looks: ['98x54', '70x40', '98x54 travail', '70x40 travail'], draw: table },
   coffee: { name: 'Table basse', on: 'floor', looks: [''], draw: coffee },
-  desk: { name: "Bureau d'étudiant", on: 'wall', looks: ['36x25', '45x42'], draw: desk },
+  desk: { name: "Bureau d'étudiant", on: 'wall', looks: ['36x25', '45x42', '45x42 vide'], draw: desk },
 };

@@ -4,6 +4,7 @@ import * as THREE from '/vendor/three.module.js';
 import { parseMap } from '/shared/mapdata.js';
 import { MAPS, DEFAULT_MAP } from '/shared/maps.js';
 import { Cafeteria } from '/shared/cafeteria.js';
+import { PC_REACH, TALK_REACH, findPc } from '/shared/campus.js';
 import { World } from '/shared/collision.js';
 import {
   TICK_DT, TICK_MS, INTERP_MS, BTN, TEAM, WEAPONS, WEAPON_IDS, EQUIPMENT_FLAGS, RULES, AWP_ZOOM, FOV_DEFAULT, PLAYER_MINS, VIEW_DUCK,
@@ -28,10 +29,12 @@ import { Radar } from './radar.js';
 import { StepSmoother, LandingDip, spreadPixels } from './feel.js';
 import { addRim, setRimView } from './render/rim.js';
 import { loadAssets, gunMesh } from './render/character.js';
-import { loadPlayers, playersReady, CharacterModel } from './render/players.js';
+import { loadPlayers, playersReady, footShadow, CharacterModel } from './render/players.js';
 import { Effects } from './render/effects.js';
 import { Audio } from './audio.js';
-import { Hud, renderScoreboard, renderBuyMenu, BUY_LIST, WEAPON_LABEL } from './hud.js';
+import { ChaseCamera } from './chase.js';
+import { Labels, PeopleView } from './people.js';
+import { Hud, renderPresent, renderScoreboard, renderBuyMenu, BUY_LIST, WEAPON_LABEL } from './hud.js';
 import { TouchControls, noDefault } from './touch.js';
 import { limitTextureSize } from './render/materials.js';
 import { ContactPass } from './render/post.js';
@@ -108,7 +111,7 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const rim = new THREE.DirectionalLight(0xfff3ce, 1.1);
 rim.position.set(1, 0.6, -1);
 viewScene.add(vsun, vsun.target, rim);
-const studioReady = loadStudio();
+let studioReady = null; // the weapons: loaded for the first game of Counter-Strike
 const viewModel = new ViewModel();
 viewScene.add(viewModel.root);
 
@@ -182,8 +185,12 @@ audio.setVolume(settings.volume);
 audio.loadSamples();
 const effects = new Effects(scene);
 const utility = new UtilityEffects(scene, $('blind'));
+const labels = new Labels($('labels'));
+const people = new PeopleView(scene, labels, HANDHELD ? 9 : 24, HANDHELD ? 1500 : 2600);
+const chase = new ChaseCamera();
 
 // ------------------------------------------------------------------ state
+// stroll: on the open campus, unarmed and seen from behind. Otherwise in a game of Counter-Strike.
 
 const S = {
   mapId: null, stroll: false, map: null, world: null, worldRenderer: null, mapReady: false,
@@ -199,12 +206,12 @@ const S = {
   bombMesh: null, lastBeep: 0, stepDist: 0, lastTickRealtime: 0,
   lastPhase: null, rtt: 0, lastPingSent: 0, buyOpen: false, teamOpen: false, chatOpen: false, chatTeam: false,
   freeCam: null, frameTime: 0, fps: 0, playingFree: false, lockPending: false, lockTimer: 0,
-  touch: false, glass: null, lookDrag: 1, action: null, wakeLock: null,
+  self: null, face: 0, firstPerson: false, rush: 0, person: null, mate: null, pc: null, touch: false, glass: null, lookDrag: 1, action: null, wakeLock: null,
 };
 
 // ------------------------------------------------------------------ map loading
 
-let assetsAsked = false, weaponsReady = false;
+let weaponsReady = false;
 
 // Loads a map in place of the current one, unless it is already there. Tells its progress to show(text).
 async function loadMap(id, show) {
@@ -232,13 +239,16 @@ async function loadMap(id, show) {
     show('Carte…');
     buf = new Uint8Array(await res.arrayBuffer());
   }
-  if (!assetsAsked) Promise.all([studioReady.then(loadAssets), loadPlayers({ normals: !HANDHELD && settings.quality === 'high' })]).then(() => { S.rebuildBodies = true; S.rebuildItems = true; }).catch((e) => console.warn('character/weapon models unavailable, using fallback', e));
-  assetsAsked = true;
+  const armed = !MAPS[id].stroll, normals = !HANDHELD && settings.quality === 'high';
+  if (armed) studioReady ??= loadStudio();
+  Promise.all([armed && studioReady.then(loadAssets), loadPlayers({ normals, phone: HANDHELD, teams: armed ? [1, 2] : [1], people: !armed })])
+    .then(() => { S.rebuildBodies = true; S.rebuildItems = true; }).catch((e) => console.warn('character/weapon models unavailable, using fallback', e));
   if (S.worldRenderer) { scene.remove(S.worldRenderer.group); S.worldRenderer.dispose(); S.worldRenderer = worldRenderer = null; }
   S.broken.clear();
   S.map = parseMap(buf);
   S.world = new World(S.map);
   S.cafe = new Cafeteria(S.world);
+  S.pc = armed ? null : findPc(S.map.entities);
   radar.setMap(S.map, S.world.bombTargets, id);
   S.glass = glassPanes(S.world);
   await new Promise((r) => setTimeout(r, 0));
@@ -247,8 +257,8 @@ async function loadMap(id, show) {
   await wr.load((k) => show(`Textures… ${Math.round(k * 100)} %`));
   S.worldRenderer = worldRenderer = wr;
   scene.add(S.worldRenderer.group);
-  await studioReady;
-  if (!weaponsReady) {
+  if (armed) await studioReady;
+  if (armed && !weaponsReady) {
     // Upload the first-person meshes and compile the HDR shaders before
     // joining a round. A tiny viewport keeps the warm-up cheap on dense screens.
     show('Préparation des armes…');
@@ -284,7 +294,7 @@ async function mapOfRoom(code) {
 
 // ------------------------------------------------------------------ lobby
 
-for (const [id, m] of Object.entries(MAPS)) $('mapInput').add(new Option(m.name, id));
+for (const [id, m] of Object.entries(MAPS)) if (!m.stroll) $('mapInput').add(new Option(m.name, id));
 const aboutMap = () => { $('mapAbout').textContent = MAPS[$('mapInput').value].about + '.'; };
 $('mapInput').value = DEFAULT_MAP;
 $('mapInput').addEventListener('change', aboutMap);
@@ -299,16 +309,14 @@ function suggestJoin(code) {
   $('joinBtn').classList.add('primary');
   $('createBtn').classList.remove('primary');
 }
-if (urlCode) suggestJoin(urlCode);
-
-function lobbyMsg(t) { $('lobbyMsg').textContent = t; }
+function lobbyMsg(t) { $('lobbyMsg').textContent = $('pcMsg').textContent = t; }
 
 function inviteUrl() {
   return `${location.origin}/?r=${S.code}`;
 }
 
 function lobbyBusy(busy) {
-  for (const id of ['createBtn', 'joinBtn', 'mapInput', 'privateInput']) $(id).disabled = busy;
+  for (const id of ['campusBtn', 'createBtn', 'joinBtn', 'mapInput', 'privateInput', 'pcClose']) $(id).disabled = busy;
   for (const b of $('roomList').children) b.disabled = busy || 'full' in b.dataset;
 }
 
@@ -316,10 +324,10 @@ function lobbyBusy(busy) {
 // the list is only refreshed while the page is visible and was used in the last few minutes.
 const ROOMS_EVERY = 5000, ROOMS_IDLE = 3 * 60 * 1000;
 let lobbyUsed = performance.now(), roomsShown = '';
-const roomState = (r) => (MAPS[r.map].stroll ? '' : r.phase === 'warmup' ? 'Échauffement' : r.phase === 'matchover' ? 'Fin du match' : `Manche ${r.round} · ${r.score[0]}-${r.score[1]}`);
+const roomState = (r) => (r.phase === 'warmup' ? 'Échauffement' : r.phase === 'matchover' ? 'Fin du match' : `Manche ${r.round} · ${r.score[0]}-${r.score[1]}`);
 
 async function refreshRooms() {
-  const lobbyOpen = () => !document.hidden && !$('lobby').classList.contains('hidden') && !$('createBtn').disabled;
+  const lobbyOpen = () => !document.hidden && !$('pcMenu').classList.contains('hidden') && !$('createBtn').disabled;
   if (!lobbyOpen() || performance.now() - lobbyUsed > ROOMS_IDLE) return;
   let list;
   try { list = await (await fetch('/rooms', { cache: 'no-store' })).json(); } catch { return; } // keep the last list
@@ -345,12 +353,12 @@ const useLobby = () => {
   lobbyUsed = performance.now();
   if (idle) refreshRooms();
 };
-for (const type of ['pointerdown', 'pointermove', 'keydown']) $('lobby').addEventListener(type, useLobby);
+for (const type of ['pointerdown', 'pointermove', 'keydown']) $('pcMenu').addEventListener(type, useLobby);
 document.addEventListener('visibilitychange', useLobby);
 refreshRooms();
 
-// button: where to show the loading progress
-async function connect(mode, button = $(mode + 'Btn')) {
+// mode: 'campus' (at: 'pc' to arrive in front of the old computer), 'create' or 'join'. button: where to show the loading progress
+async function connect(mode, button = $(mode + 'Btn'), at = undefined) {
   if ($('createBtn').disabled) return; // already on its way
   audio.init();
   const name = $('nameInput').value.trim().slice(0, 20) || 'Joueur';
@@ -362,8 +370,9 @@ async function connect(mode, button = $(mode + 'Btn')) {
   // The map is only loaded now that it is known: the chosen one, or the one of the room.
   const label = button.textContent;
   try {
-    const id = mode === 'join' ? await mapOfRoom(code) : $('mapInput').value;
+    const id = mode === 'campus' ? 'campus' : mode === 'join' ? await mapOfRoom(code) : $('mapInput').value;
     if (!id) { lobbyMsg('Partie introuvable. Vérifiez le code.'); lobbyBusy(false); return; }
+    leaveRoom();
     await loadMap(id, (text) => { button.textContent = text; });
   } catch (e) {
     console.error(e);
@@ -377,7 +386,7 @@ async function connect(mode, button = $(mode + 'Btn')) {
   const ws = new WebSocket(`${proto}://${location.host}/ws`);
   S.ws = ws;
   ws.onopen = () => {
-    ws.send(JSON.stringify(mode === 'create' ? { t: 'create', name, map: S.mapId, private: $('privateInput').checked } : { t: 'join', code, name }));
+    ws.send(JSON.stringify(mode === 'campus' ? { t: 'campus', name, at } : mode === 'create' ? { t: 'create', name, map: S.mapId, private: $('privateInput').checked } : { t: 'join', code, name }));
   };
   ws.onmessage = (e) => {
     let m;
@@ -385,17 +394,18 @@ async function connect(mode, button = $(mode + 'Btn')) {
     onMessage(m);
   };
   ws.onclose = () => {
-    const wasConnected = S.connected;
+    if (S.ws !== ws) return; // left on purpose
+    const wasConnected = S.connected, { stroll, code: lost } = S;
     S.connected = false;
     lobbyBusy(false);
     if (wasConnected) {
       unlockPointer();
-      showScreen('lobby');
       hud.show(false);
-      // phones drop the connection whenever the app goes to the background: make coming back one tap
-      lobbyMsg('Déconnecté du serveur. « Rejoindre » vous ramène dans la partie.');
-      suggestJoin(S.code);
       resetGameState();
+      showScreen(stroll ? 'lobby' : 'pcMenu');
+      // phones drop the connection whenever the app goes to the background: make coming back one tap
+      lobbyMsg(stroll ? 'Déconnecté du serveur.' : 'Déconnecté du serveur. « Rejoindre » vous ramène dans la partie.');
+      if (!stroll) suggestJoin(lost);
       useLobby();
     } else if (!$('lobbyMsg').textContent.startsWith('Partie')) {
       lobbyMsg('Impossible de se connecter au serveur.');
@@ -403,10 +413,32 @@ async function connect(mode, button = $(mode + 'Btn')) {
   };
 }
 
+// Out of the campus or of a game, on the way to another one.
+function leaveRoom() {
+  const { ws } = S;
+  S.ws = null;
+  if (ws) ws.close();
+  if (!S.connected) return;
+  S.connected = false;
+  unlockPointer();
+  hud.show(false);
+  resetGameState();
+  updateClickToPlay();
+  $('pcMenu').classList.add('alone');
+}
+
+// Back on the campus, in front of the computer.
+function backToCampus() {
+  showScreen('lobby');
+  connect('campus', $('campusBtn'), 'pc');
+}
+
+$('campusBtn').addEventListener('click', () => connect('campus'));
+$('pcClose').addEventListener('click', () => { if (S.connected) closeMenus(); else backToCampus(); });
 $('createBtn').addEventListener('click', () => connect('create'));
 $('joinBtn').addEventListener('click', () => connect('join'));
 $('codeInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') connect('join'); });
-$('nameInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') connect($('codeInput').value.trim() ? 'join' : 'create'); });
+$('nameInput').addEventListener('keydown', (e) => { if (e.key === 'Enter') connect(!$('lobby').classList.contains('hidden') ? 'campus' : $('codeInput').value.trim() ? 'join' : 'create'); });
 
 function resetGameState() {
   utility.clear();
@@ -417,6 +449,9 @@ function resetGameState() {
   for (const it of S.items.values()) scene.remove(it);
   S.items.clear();
   if (S.bombMesh) { scene.remove(S.bombMesh); S.bombMesh = null; }
+  if (S.self) { scene.remove(S.self.root); S.self = null; }
+  people.clear(); labels.clear(); S.person = null; S.stroll = false;
+  document.documentElement.classList.remove('campus', 'eyes');
   S.pred = null; S.pending = []; S.snaps = []; S.roster.clear(); S.game = null;
   // player ids and the clock start again in another game: a death left here would hide a player there
   S.killed.clear(); S.spectateId = 0; S.lastKiller = 0; S.deathPos = null;
@@ -427,15 +462,17 @@ function resetGameState() {
 
 // ------------------------------------------------------------------ screens
 
+const MENUS = ['lobby', 'pcMenu', 'teamMenu', 'buyMenu', 'pauseMenu'];
 function showScreen(name) {
-  for (const id of ['lobby', 'teamMenu', 'buyMenu', 'pauseMenu']) $(id).classList.toggle('hidden', id !== name);
+  if (name === 'lobby' || name === 'pcMenu') $(name).querySelector('.nameSlot').append($('nameLabel')); // the same field on both
+  for (const id of MENUS) $(id).classList.toggle('hidden', id !== name);
   S.teamOpen = name === 'teamMenu';
   S.buyOpen = name === 'buyMenu';
   updateClickToPlay();
 }
 
 function anyMenuOpen() {
-  return ['lobby', 'teamMenu', 'buyMenu', 'pauseMenu'].some((id) => !$(id).classList.contains('hidden'));
+  return MENUS.some((id) => !$(id).classList.contains('hidden'));
 }
 
 function updateClickToPlay() {
@@ -483,9 +520,12 @@ for (const btn of document.querySelectorAll('#teamMenu [data-team]')) {
 $('resumeBtn').addEventListener('click', () => { showScreen(null); lockPointer(); });
 $('pauseTeamBtn').addEventListener('click', () => openTeamMenu());
 $('leaveBtn').addEventListener('click', () => {
-  if (S.ws) S.ws.close();
-  location.href = '/';
+  if (S.stroll) { leaveRoom(); location.href = '/'; } else backToCampus();
 });
+
+// An invitation goes straight to the game; ?cs opens the computer without walking to it.
+$('pcMenu').classList.add('alone');
+if (urlCode || params.has('cs')) { showScreen('pcMenu'); if (urlCode) suggestJoin(urlCode); }
 
 $('buyClose').addEventListener('click', () => closeMenus());
 
@@ -541,6 +581,10 @@ function closeMenus() {
 
 // ------------------------------------------------------------------ pointer lock & input
 
+function showScores() {
+  if (S.stroll) renderPresent(S.roster, S.myId); else renderScoreboard(S.roster, S.myId, S.game ? S.game.sc : null);
+}
+
 const keys = new Set();
 let mouseButtons = 0;
 let useTap = false;
@@ -594,6 +638,7 @@ function pauseGame() {
   mouseClicks = 0;
   if (S.connected && !anyMenuOpen() && !S.chatOpen) {
     $('pauseCode').textContent = S.code;
+    $('leaveBtn').textContent = S.stroll ? 'Quitter le campus' : 'Quitter la partie et revenir sur le campus';
     showScreen('pauseMenu');
   }
 }
@@ -602,6 +647,7 @@ document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === renderer.domElement;
   if (locked) {
     S.playingFree = false;
+    S.lockPending = false; // or the next Escape would not open the pause menu
     clearTimeout(S.lockTimer);
   } else if (!S.lockPending && !S.touch) {
     pauseGame();
@@ -637,7 +683,7 @@ document.addEventListener('mouseup', (e) => {
 });
 document.addEventListener('contextmenu', (e) => { if (S.connected) e.preventDefault(); });
 document.addEventListener('wheel', (e) => {
-  if (!inGame() || !S.pred) return;
+  if (!inGame() || !S.pred || S.stroll) return;
   cycleWeapon(e.deltaY > 0 ? 1 : -1);
 }, { passive: true });
 
@@ -661,7 +707,7 @@ document.addEventListener('keydown', (e) => {
   if (e.code === 'Tab') {
     e.preventDefault();
     $('scoreboard').classList.remove('hidden');
-    renderScoreboard(S.roster, S.myId, S.game ? S.game.sc : null);
+    showScores();
     return;
   }
   if (S.buyOpen) {
@@ -675,6 +721,7 @@ document.addEventListener('keydown', (e) => {
       return;
     }
   }
+  if (e.code === 'Escape' && !$('pcMenu').classList.contains('hidden')) { closeMenus(); return; }
   if (S.teamOpen) {
     if (e.code === 'Escape' && S.team !== SPEC) { closeMenus(); }
     return;
@@ -687,7 +734,8 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.repeat) return;
   switch (e.code) {
-    case 'KeyE': useTap = true; break;
+    case 'KeyE': if (useCampus()) e.preventDefault(); else useTap = true; break; // or the chat would start with an E
+    case 'KeyV': if (S.stroll) { S.firstPerson = !S.firstPerson; document.documentElement.classList.toggle('eyes', S.firstPerson); } break;
     case 'Digit1': S.slotReq = 1; break;
     case 'Digit2': S.slotReq = 2; break;
     case 'Digit3': S.slotReq = 3; break;
@@ -699,11 +747,11 @@ document.addEventListener('keydown', (e) => {
         if (S.pred.slots[sl] && S.pred.slots[sl].id === S.pred.lastWeapon) S.slotReq = sl;
       }
       break;
-    case 'KeyB': if (!S.buyOpen) openBuyMenu(); break;
-    case 'KeyM': openTeamMenu(); break;
+    case 'KeyB': if (!S.buyOpen && !S.stroll) openBuyMenu(); break;
+    case 'KeyM': if (!S.stroll) openTeamMenu(); break;
     case 'KeyN': $('plan').classList.toggle('hidden'); break;
     case 'KeyY': openChat(false); e.preventDefault(); break;
-    case 'KeyU': openChat(true); e.preventDefault(); break;
+    case 'KeyU': openChat(!S.stroll); e.preventDefault(); break;
     default: break;
   }
 });
@@ -725,14 +773,14 @@ const touch = new TouchControls({
   },
   onPress(name) {
     switch (name) {
-      case 'action': if (S.pred && useLabels[availableAction(S.pred)]) useTap = true; break;
+      case 'action': if (S.pred && availableAction(S.pred) !== 'write' && !useCampus() && useLabels[availableAction(S.pred)]) useTap = true; break;
       case 'menu': pauseGame(); break;
       case 'buy': openBuyMenu(); break;
       case 'auto': setAutoFire(!settings.autoFire); saveSettings(); break;
       case 'map': $('plan').classList.toggle('hidden'); break;
       case 'score':
         $('scoreboard').classList.toggle('hidden');
-        renderScoreboard(S.roster, S.myId, S.game ? S.game.sc : null);
+        showScores();
         break;
       default: break;
     }
@@ -741,6 +789,7 @@ const touch = new TouchControls({
   onRelease(name, ms) {
     if (name === 'score' && ms > 350) $('scoreboard').classList.add('hidden');
     if (name === 'chat') openChat(false); // on release: iOS refuses to open its keyboard before that
+    if (name === 'action' && S.pred && availableAction(S.pred) === 'write') writeToMate();
   },
   onTap() { if (!S.alive) cycleSpectate(1); },
 });
@@ -826,7 +875,7 @@ function drawnPlayers(rt) {
 function updateAimAssist(dt) {
   S.lookDrag = 1;
   const st = S.pred;
-  if (!S.touch || !settings.aimAssist || !st || st.shieldUp || WEAPONS[st.weapon].slot === 4 || !inGame() || S.action || st.weapon === 'c4') return;
+  if (!S.touch || S.stroll || !settings.aimAssist || !st || st.shieldUp || WEAPONS[st.weapon].slot === 4 || !inGame() || S.action || st.weapon === 'c4') return;
   const eye = [st.origin[0], st.origin[1], st.origin[2] + st.viewOfs];
   const target = assistTarget(S.world, S.glass, eye, S.pitch, S.yaw, drawnPlayers(renderTime()));
   if (!target) return;
@@ -835,13 +884,61 @@ function updateAimAssist(dt) {
   if (touch.engaged && !st.zoom) turnView(a.dyaw, a.dpitch);
 }
 
-const useLabels = { open: 'Ouvrir la porte', close: 'Fermer la porte', espresso: 'Servir un expresso', filter: 'Servir un café' };
+const useLabels = { open: 'Ouvrir la porte', close: 'Fermer la porte', espresso: 'Servir un expresso', filter: 'Servir un café', pc: 'S’asseoir devant le vieux PC' };
+
+// The other player one faces, close enough for a word.
+function playerAhead(origin) {
+  let best = null, least = TALK_REACH;
+  for (const [id, b] of S.bodies) {
+    if (id === S.myId || !b.visible || !b.pos || Math.abs(b.pos[2] - origin[2]) > 60) continue;
+    const dx = b.pos[0] - origin[0], dy = b.pos[1] - origin[1], d = Math.hypot(dx, dy);
+    if (d < least && Math.cos(S.yaw * DEG) * dx + Math.sin(S.yaw * DEG) * dy > d * 0.5) { least = d; best = id; }
+  }
+  return best;
+}
+
+// On the campus: who or what is within reach. Returns 'pc', 'write' (to the player S.mate), 'talk' (to S.person), or null.
+function campusAction(st) {
+  S.person = null;
+  if (!S.stroll) return null;
+  const { origin } = st, { pc } = S;
+  if (pc && Math.hypot(pc.at[0] - origin[0], pc.at[1] - origin[1]) < PC_REACH && Math.abs(pc.at[2] - origin[2]) < 50
+    && Math.cos((S.yaw - pc.yaw) * DEG) > 0.35) return 'pc';
+  S.mate = playerAhead(origin);
+  if (S.mate !== null) return 'write';
+  S.person = people.nearest(origin, S.yaw);
+  return S.person && 'talk';
+}
+function writeToMate() {
+  S.faceTo = { pos: S.bodies.get(S.mate).pos, until: performance.now() + 1500 };
+  openChat(false);
+}
+function actionLabel(action) { return action === 'talk' ? 'Parler : ' + S.person.name : action === 'write' ? 'Écrire à ' + playerName(S.mate) : useLabels[action]; }
+
+// Does what the contextual button says when it is not the server's business. Returns whether it did.
+function useCampus() {
+  const st = S.pred, action = st && !anyMenuOpen() && availableAction(st);
+  if (action === 'pc') {
+    unlockPointer();
+    keys.clear();
+    $('pcMenu').classList.remove('alone');
+    lobbyMsg('');
+    showScreen('pcMenu');
+    useLobby(); refreshRooms();
+    audio.ui();
+  } else if (action === 'write') writeToMate();
+  else if (action === 'talk') {
+    send({ t: 'talk', n: S.person.id });
+    S.faceTo = { pos: S.person.pos, until: performance.now() + 1500 };
+  } else return false;
+  return true;
+}
 
 // What the contextual button does here, if anything.
 function availableAction(st) {
   const g = S.game;
   if (!g || (g.ph !== 'live' && g.ph !== 'warmup')) return null;
-  if (g.ph === 'warmup' || st.onground === -1) return S.cafe.action(st, S, serverNow());
+  if (g.ph === 'warmup' || st.onground === -1) return S.cafe.action(st, S, serverNow()) ?? campusAction(st);
   if (S.team === T && st.slots[5] && S.world.inBombTarget(st.origin)) return 'plant';
   if (S.team === CT && g.b.s === 'planted') {
     // within reach once crouched, which the button takes care of
@@ -857,6 +954,7 @@ function touchButtons() {
   let b = touch.take();
   const st = S.pred;
   if (!st) { S.action = null; return b; }
+  if (S.stroll) return (b | (touch.sprint && !(b & BTN.WALK) ? BTN.SPRINT : 0)) & ~BTN.ATTACK;
 
   // plant / defuse: one button held down does the whole sequence
   if (!touch.held('action')) {
@@ -902,10 +1000,10 @@ for (const w of Object.values(WEAPONS)) {
 function updateTouchHud() {
   const st = S.alive ? S.pred : null;
   document.documentElement.classList.toggle('alive', !!st);
-  touch.show('buy', !!st && canBuyHere(st));
+  touch.show('buy', !!st && !S.stroll && canBuyHere(st));
   const action = st && (S.action || availableAction(st));
   touch.show('action', !!action);
-  if (action) touch.el.action.textContent = useLabels[action] || (action === 'plant' ? 'Poser la bombe' : 'Désamorcer');
+  if (action) touch.el.action.textContent = actionLabel(action) || (action === 'plant' ? 'Poser la bombe' : 'Désamorcer');
   if (!st) return;
   const alt = hasShield(st) && st.weapon !== 'c4' ? 'i-shield' : ALT_ICON[st.weapon];
   touch.show('alt', !!alt);
@@ -937,7 +1035,7 @@ function openChat(team) {
   unlockPointer();
   const inp = $('chatInput');
   inp.classList.remove('hidden');
-  inp.placeholder = team ? 'Message à l’équipe…' : 'Message à tous…';
+  inp.placeholder = team ? 'Message à l’équipe…' : S.stroll ? 'Dis quelque chose…' : 'Message à tous…';
   inp.value = '';
   $('chat').classList.add('open');
   if (S.touch) inp.focus(); // within the touch event, or iOS keeps its keyboard closed
@@ -960,7 +1058,7 @@ $('chatInput').addEventListener('keydown', (e) => {
 });
 
 window.addEventListener('beforeunload', (e) => {
-  if (S.connected && S.team !== SPEC) { e.preventDefault(); e.returnValue = ''; }
+  if (S.connected && S.team !== SPEC && !S.stroll) { e.preventDefault(); e.returnValue = ''; }
 });
 
 function currentButtons() {
@@ -974,7 +1072,7 @@ function currentButtons() {
   if (keys.has('KeyD')) b |= BTN.RIGHT;
   if (keys.has('Space')) b |= BTN.JUMP;
   if (keys.has('ControlLeft') || keys.has('ControlRight') || keys.has('KeyC')) b |= BTN.DUCK;
-  if (keys.has('ShiftLeft') || keys.has('ShiftRight')) b |= BTN.WALK;
+  if (keys.has('ShiftLeft') || keys.has('ShiftRight')) b |= S.stroll ? BTN.SPRINT : BTN.WALK;
   if (tapped || keys.has('KeyE')) b |= BTN.USE;
   if (keys.has('KeyR')) b |= BTN.RELOAD;
   if (keys.has('KeyG')) b |= BTN.DROP;
@@ -1010,7 +1108,8 @@ function onMessage(m) {
     case 'r': onRoster(m); break;
     case 'chat': {
       const p = { name: m.n, team: m.tm };
-      hud.chat(p.name, p.team, m.m, { teamOnly: !!m.to, dead: !!m.d });
+      if (S.stroll) sayAloud(m.id, p.name, m.m);
+      hud.chat(p.name, S.stroll ? 0 : p.team, m.m, { teamOnly: !!m.to, dead: !!m.d });
       break;
     }
     case 'pong': {
@@ -1029,12 +1128,19 @@ function onWelcome(m) {
   S.name = m.name;
   S.stroll = !!m.stroll;
   S.clockOffset = m.tm - performance.now();
-  history.replaceState(null, '', '/?r=' + encodeURIComponent(m.code));
-  lobbyMsg('Partie ' + m.code);
+  history.replaceState(null, '', S.stroll ? '/' : '/?r=' + encodeURIComponent(m.code));
+  lobbyMsg('');
+  lobbyBusy(false);
+  document.documentElement.classList.toggle('campus', S.stroll);
   hud.show(true);
   hud.badge(m.code);
   $('pauseCode').textContent = m.code;
-  openTeamMenu();
+  if (!S.stroll) { openTeamMenu(); return; }
+  people.setRoster(m.people);
+  chase.reset();
+  showScreen(null);
+  lockPointer();
+  hud.center('Supélec, Gif-sur-Yvette', S.touch ? 'Promène-toi, parle aux gens' : 'Promène-toi, parle aux gens (E)', 5000);
 }
 
 function onRoster(m) {
@@ -1045,7 +1151,7 @@ function onRoster(m) {
     S.roster.set(id, { id, name, team, kills, deaths, alive: !!alive, ping, bomb: !!bomb });
   }
   for (const id of [...S.roster.keys()]) if (!seen.has(id)) S.roster.delete(id);
-  if (!$('scoreboard').classList.contains('hidden')) renderScoreboard(S.roster, S.myId, S.game ? S.game.sc : null);
+  if (!$('scoreboard').classList.contains('hidden')) showScores();
   if (S.teamOpen) {
     let t = 0, ct = 0;
     for (const p of S.roster.values()) { if (p.team === T) t++; else if (p.team === CT) ct++; }
@@ -1059,6 +1165,7 @@ function predictCtx() {
   return {
     world: S.world,
     boxes: latestBoxes(),
+    unarmed: S.stroll,
     frozen: phase === 'freeze' || phase === 'matchover',
     seed: S.seed,
     inBombTarget: S.team === T && phase === 'live' ? (o) => !!S.world.inBombTarget(o) : null,
@@ -1102,6 +1209,7 @@ function onSnapshot(m) {
   if (wasAlive && !S.alive) { S.deathTime = now; S.deathPos = S.pred ? [...S.pred.origin] : null; }
   if (!S.alive) S.pred = null;
 
+  if (m.np) people.news(m.tm, m.np);
   if (m.ws) applyWorldState(m.ws);
   // private events first: 'spawn' resets prediction before the new authoritative state is applied
   if (m.pev) for (const ev of m.pev) handleEvent(ev, true);
@@ -1224,8 +1332,17 @@ function bleed(pos, dir) {
   if (tr.fraction < 1 && !tr.sky) effects.bloodSplat(tr.endpos, tr.normal);
 }
 
+// Names of the others on the campus, and what they write in the chat, above their heads.
+function sayAloud(id, name, text) {
+  // one's own only shows in third person, to see what the others see
+  const mine = (v) => !S.firstPerson && !!S.renderOrigin && !!v.set(S.renderOrigin[0], S.renderOrigin[2] + 46, -S.renderOrigin[1]);
+  const above = id === S.myId ? mine : (v) => { const b = S.bodies.get(id); return !!(b?.visible && b.pos && b.near) && !!v.set(b.pos[0], b.pos[2] + 46, -b.pos[1]); };
+  if (id !== S.myId || text) labels.set('j' + id, text ? 'speech' : 'name', name, text, above, text ? performance.now() + 4000 + text.length * 60 : Infinity);
+}
+
 function handleEvent(ev, priv = false) {
   switch (ev.e) {
+    case 'say': people.say(ev.n, ev.s); break;
     case 'blind':
       if (S.alive) utility.flash(ev);
       break;
@@ -1342,8 +1459,8 @@ function handleEvent(ev, priv = false) {
     }
     case 'info': {
       const texts = {
-        join: () => `${ev.n} a rejoint la partie.`,
-        leave: () => `${ev.n} a quitté la partie.`,
+        join: () => `${ev.n} ${S.stroll ? 'arrive sur le campus' : 'a rejoint la partie'}.`,
+        leave: () => `${ev.n} ${S.stroll ? 'est parti ailleurs' : 'a quitté la partie'}.`,
         team: () => `${ev.n} rejoint ${ev.t === T ? 'les Terroristes' : ev.t === CT ? 'les Anti-Terroristes' : 'les spectateurs'}.`,
         teamfull: () => 'Cette équipe est pleine.',
       };
@@ -1352,7 +1469,7 @@ function handleEvent(ev, priv = false) {
     }
     case 'spawn': {
       utility.clearFlash();
-      if (Number.isFinite(ev.yaw)) { S.yaw = ev.yaw; S.pitch = 0; }
+      if (Number.isFinite(ev.yaw)) { S.yaw = S.face = ev.yaw; S.pitch = S.stroll ? 6 : 0; }
       S.pred = null;
       stairs.reset();
       landing.reset();
@@ -1466,9 +1583,9 @@ function tick() {
     const evs = simulateCmd(S.pred, cmd, predictCtx());
     stairs.tick(S.pred.origin[2] - z, onground !== -1 && S.pred.onground !== -1 && usehull === S.pred.usehull);
     handlePredicted(evs);
-    // footsteps
+    // footsteps; on the campus, when the feet land (updateSelf)
     const sp = Math.hypot(S.pred.velocity[0], S.pred.velocity[1]);
-    if (S.pred.onground !== -1 && sp > 150) {
+    if (S.pred.onground !== -1 && !(S.stroll && S.self) && sp > (S.stroll ? 90 : 150)) {
       S.stepDist += sp * TICK_DT;
       if (S.stepDist > 72) { S.stepDist = 0; audio.step(null, 0.35); }
     }
@@ -1535,6 +1652,32 @@ function muzzleOf(b) {
   return [eye[0] + f[0] * 30 + r[0] * 4, eye[1] + f[1] * 30 + r[1] * 4, eye[2] + f[2] * 30 - 6];
 }
 
+// On the campus a body faces where it goes, whatever its owner looks at. Angles in degrees.
+function turnBody(face, vel, speed, dt, to = null) {
+  if (to === null && speed < 20) return face;
+  const want = to ?? Math.atan2(vel[1], vel[0]) / DEG;
+  // quickly at a walk, in a curve at a run
+  return face + ((((want - face) % 360) + 540) % 360 - 180) * (1 - Math.exp(-dt * (speed > 180 ? 8 : 11)));
+}
+
+// The player's own body, seen from behind.
+function updateSelf(o, dt) {
+  if (!S.stroll || !playersReady(T)) return;
+  if (!S.self) {
+    S.self = new CharacterModel(T, S.myId);
+    S.self.setWeapon(null);
+    S.self.root.add(footShadow());
+    scene.add(S.self.root);
+  }
+  const st = S.pred, speed = Math.hypot(st.velocity[0], st.velocity[1]), { faceTo } = S;
+  const to = faceTo?.pos && speed < 20 && performance.now() < faceTo.until ? Math.atan2(faceTo.pos[1] - o[1], faceTo.pos[0] - o[0]) / DEG : null;
+  S.face = turnBody(S.face, st.velocity, speed, dt, to);
+  S.self.root.visible = !S.firstPerson && chase.far > 24;
+  q2t([o[0], o[1], o[2] - (st.usehull === 1 ? 18 : 36)], S.self.root.position);
+  S.self.root.rotation.y = (S.face - 90) * DEG;
+  if (S.self.stroll(st.usehull === 1 ? 1 : Math.max(0, Math.min(1, (28 - st.viewOfs) / 16)), st.velocity, S.face, S.yaw, S.pitch * 0.6, dt, st.onground !== -1)) audio.step(null, speed > 180 ? 0.35 : 0.2);
+}
+
 function updateBodies(dt) {
   const rt = renderTime();
   const interp = interpolatedBodies(rt);
@@ -1551,12 +1694,13 @@ function updateBodies(dt) {
     const team = r ? r.team : T;
     seen.add(id);
     let b = S.bodies.get(id);
-    if (!b || b.team !== team || (S.rebuildBodies && !b.soldier && playersReady())) {
+    if (!b || b.team !== team || (S.rebuildBodies && !b.soldier && playersReady(team))) {
       if (b) scene.remove(b.model.root);
-      const soldier = playersReady();
+      const soldier = playersReady(team);
       b = { model: soldier ? new CharacterModel(team, id) : new PlayerModel(team), soldier, team, stepDist: 0, lastPos: null };
       scene.add(b.model.root);
-      if (soldier) addRim(b.model.root, team);
+      if (S.stroll) b.model.root.add(footShadow()); else if (soldier) addRim(b.model.root, team);
+      b.face = st.yaw;
       S.bodies.set(id, b);
     }
     b.visible = true;
@@ -1572,14 +1716,24 @@ function updateBodies(dt) {
     q2t([st.pos[0], st.pos[1], feetZ], b.model.root.position);
     b.model.root.rotation.y = (st.yaw - 90) * DEG;
     const speed = Math.hypot(st.vel[0], st.vel[1]);
+    if (S.stroll) {
+      b.face = turnBody(b.face, st.vel, speed, dt);
+      b.model.root.rotation.y = (b.face - 90) * DEG;
+      if (b.soldier) b.model.setWeapon(null);
+      if (b.model.stroll(b.ducked ? 1 : duck, st.vel, b.face, st.yaw, st.pitch * 0.6, dt, (st.flags & 2) !== 0) && speed > 80) audio.step(st.pos, speed > 180 ? 0.6 : 0.35);
+      const d = Math.hypot(st.pos[0] - camera.position.x, st.pos[1] + camera.position.z);
+      b.near = d < 1400 && (d < 200 || S.world.traceLine([camera.position.x, -camera.position.z, camera.position.y], [st.pos[0], st.pos[1], st.pos[2] + 30]).fraction > 0.99);
+      if (!labels.all.has('j' + id)) sayAloud(id, playerName(id), '');
+    } else {
     b.model.setWeapon(st.weapon === 'c4' && !(st.flags & 8) ? 'c4' : st.weapon, (st.flags & 512) !== 0);
     b.model.bombPack.visible = (st.flags & 64) !== 0 && st.weapon !== 'c4';
     b.model.kitPack.visible = (st.flags & 256) !== 0;
     b.guarding = !!(st.flags & EQUIPMENT_FLAGS.GUARD);
     poseEquipment(b.model, st.flags, dt, duck);
     b.model.pose(b.ducked ? 1 : duck, speed, dt, st.pitch, (st.flags & 2) !== 0, st.flags, Math.atan2(st.vel[1], st.vel[0]) - st.yaw * DEG);
+    }
     // footsteps of others
-    if (b.lastPos && (st.flags & 2) && speed > 150) {
+    if (!S.stroll && b.lastPos && (st.flags & 2) && speed > 150) {
       b.stepDist += Math.hypot(st.pos[0] - b.lastPos[0], st.pos[1] - b.lastPos[1]);
       if (b.stepDist > 72) { b.stepDist = 0; audio.step(st.pos, 0.6); }
     }
@@ -1606,7 +1760,7 @@ function spawnCorpse(id) {
   const team = playerTeam(id) || (b ? b.team : T);
   if (id === S.myId && S.deathPos) { pos = S.deathPos; yaw = S.yaw; }
   if (!pos) return;
-  const soldier = playersReady();
+  const soldier = playersReady(team);
   const m = soldier ? new CharacterModel(team, id) : new PlayerModel(team);
   if (soldier) m.die();
   else { m.setWeapon(null); m.pose(0, 0, 0, 0, true); }
@@ -1716,7 +1870,14 @@ function updateCamera(now, alpha, dt) {
     const dip = landing.update(dt);
     o[2] += stairs.at(alpha) + (calmCamera.matches ? 0 : dip);
     const eye = [o[0], o[1], o[2] + vo];
-    setCameraFrom(eye, S.pitch + pu[0] + (Math.random() - 0.5) * shake * 3, S.yaw + pu[1] + (Math.random() - 0.5) * shake * 3);
+    updateSelf(o, dt);
+    if (S.stroll) { // the view opens up in a sprint
+      const fast = Math.max(0, Math.min(1, (Math.hypot(S.pred.velocity[0], S.pred.velocity[1]) - 230) / 150));
+      S.rush += (fast - S.rush) * (1 - Math.exp(-dt * 4));
+      if (!calmCamera.matches) fovH += 9 * S.rush;
+    }
+    if (S.stroll && !S.firstPerson) setCameraFrom(chase.place(S.world, eye, S.pitch, S.yaw, dt, S.rush), S.pitch, S.yaw);
+    else setCameraFrom(eye, S.pitch + pu[0] + (Math.random() - 0.5) * shake * 3, S.yaw + pu[1] + (Math.random() - 0.5) * shake * 3);
     if (S.pred.zoom) fovH = zoomFov(S.pred);
     S.renderOrigin = o;
   } else {
@@ -1787,7 +1948,8 @@ const radar = new Radar($('radarMap'), $('placeName'), $('plan'), HANDHELD ? 12 
 
 function updateRadar() {
   const f = camera.getWorldDirection(tmpF), b = S.game.b;
-  const me = { x: camera.position.x, y: -camera.position.z, feet: camera.position.y - (S.alive && S.pred && S.pred.usehull === 1 ? 30 : 64), yaw: Math.atan2(-f.z, f.x) };
+  const on = S.stroll && S.renderOrigin;
+  const me = on ? { x: on[0], y: on[1], feet: on[2] - 36, yaw: S.yaw * DEG } : { x: camera.position.x, y: -camera.position.z, feet: camera.position.y - (S.alive && S.pred && S.pred.usehull === 1 ? 30 : 64), yaw: Math.atan2(-f.z, f.x) };
   const mates = [];
   for (const [id, m] of S.bodies) if (m.visible && m.pos && (m.team === S.team || S.team === SPEC) && (S.alive || id !== S.spectateId)) mates.push({ x: m.pos[0], y: m.pos[1], yaw: m.yaw * DEG, team: m.team });
   // the counter-terrorists have to look for it
@@ -1847,7 +2009,7 @@ function updateHud(now, dt) {
 
   // name of the player under the crosshair
   let aim = null;
-  if (S.alive && st) {
+  if (S.alive && st && !S.stroll) {
     const eye = [st.origin[0], st.origin[1], st.origin[2] + st.viewOfs];
     const { forward } = angleVectors(S.pitch, S.yaw);
     const tr = S.world.traceLine(eye, [eye[0] + forward[0] * 4096, eye[1] + forward[1] * 4096, eye[2] + forward[2] * 4096]);
@@ -1859,7 +2021,7 @@ function updateHud(now, dt) {
     }
   }
   if (aim) hud.aimName(playerName(aim), playerTeam(aim), playerTeam(aim) === S.team);
-  else hud.useHint(!S.touch && S.alive && st && inGame() && useLabels[availableAction(st)]);
+  else hud.useHint(!S.touch && S.alive && st && inGame() && actionLabel(availableAction(st)));
   if (S.touch) updateTouchHud();
 }
 
@@ -1939,6 +2101,8 @@ function frame(now) {
     updateCorpses(dt);
     updateBomb(now);
     updateCamera(now, alpha, dt);
+    if (S.stroll) people.update(renderTime(), dt, camera, S.world);
+    labels.update(camera, now);
     utility.update(serverNow(), camera, S.world);
     effects.update(dt);
     S.worldRenderer.update(camera, S.cafe, serverNow());
@@ -1953,7 +2117,7 @@ function frame(now) {
     let silOn = !!(vit && vit.sil);
     const remaining = screwing ? (st.silEnd - st.time) / silDef.time : 0;
     if (st?.weapon === 'usp' && remaining > 0.5 && !hasStudio('usp')) silOn = !silOn;
-    viewModel.set(st?.weapon || null, S.team, silOn, !!st && hasShield(st) && st.weapon !== 'c4');
+    viewModel.set((!S.stroll && st?.weapon) || null, S.team, silOn, !!st && hasShield(st) && st.weapon !== 'c4');
     viewModel.update(dt, {
       bobSpeed: st && st.onground !== -1 ? Math.hypot(st.velocity[0], st.velocity[1]) : 0,
       time: now / 1000,
@@ -1971,12 +2135,12 @@ function frame(now) {
       scoped: !!(st && st.zoom && !WEAPONS[st.weapon].optic),
     });
 
-    viewPass.enabled = !!st;
-    if (st) lightWeapon(dt, camera, viewScene, vsun, viewFill, rim, S.worldRenderer);
+    viewPass.enabled = !!st && !S.stroll;
+    if (viewPass.enabled) lightWeapon(dt, camera, viewScene, vsun, viewFill, rim, S.worldRenderer);
     composer.render(dt);
   }
 }
 requestAnimationFrame(frame);
 
 // Debug hook for testing (state is client-side only; the server stays authoritative).
-if (params.get('debug') === '1') window.__S = S;
+if (params.get('debug') === '1') { window.__S = S; S.people = people; }

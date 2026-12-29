@@ -31,6 +31,7 @@ export class Room {
     this.world = new World(map);
     this.cafe = new Cafeteria(this.world);
     this.players = new Map();
+    this.maxPlayers = RULES.maxPlayers;
     this.nextId = 1;
     this.tick = 0;
     this.time = 0; // ms since room start (tick * TICK_MS)
@@ -62,11 +63,11 @@ export class Room {
   // What the lobby shows of a game in progress. The host is whoever has been there the longest.
   summary() {
     const [host] = this.players.values();
-    return { code: this.code, map: this.mapId, host: host?.name ?? '', players: this.players.size, max: RULES.maxPlayers, phase: this.phase, round: this.round, score: [this.score[CT], this.score[T]] };
+    return { code: this.code, map: this.mapId, host: host?.name ?? '', players: this.players.size, max: this.maxPlayers, phase: this.phase, round: this.round, score: [this.score[CT], this.score[T]] };
   }
 
   addPlayer(ws, name) {
-    if (this.players.size >= RULES.maxPlayers) return null;
+    if (this.players.size >= this.maxPlayers) return null;
     const id = this.nextId++;
     const p = {
       id, ws, name: sanitizeName(name), team: SPEC, alive: false,
@@ -457,6 +458,7 @@ export class Room {
       world: this.world,
       boxes: this.boxesFor(p),
       frozen,
+      unarmed: this.stroll,
       seed: p.seed,
       inBombTarget: p.team === T && this.phase === PHASE.LIVE ? (o) => !!this.world.inBombTarget(o) : null,
       bomb: p.team === CT && this.bomb.state === 'planted' && this.phase === PHASE.LIVE ? this.bomb.pos : null,
@@ -954,6 +956,7 @@ export class Room {
       if (p.ws.readyState !== 1) continue;
       const priv = { ack: p.lastSeq, hp: p.health, ar: p.armor, hm: p.helmet ? 1 : 0, mn: p.money, kit: p.defuser ? 1 : 0, al: p.alive ? 1 : 0, tm2: p.team };
       if (p.alive) priv.me = packSimState(p.sim);
+      this.addPrivate(p, priv);
       if (p.events.length) { priv.pev = p.events; p.events = []; }
       if (p.lastWorldVersion !== this.worldVersion) {
         if (!worldState) {
@@ -971,6 +974,9 @@ export class Room {
       } catch { /* socket closing */ }
     }
   }
+
+  // More for one player only, in a kind of room that has some.
+  addPrivate() {}
 
   // ---------------------------------------------------------------- messages
 

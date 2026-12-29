@@ -9,8 +9,8 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <link rel="manifest" href="/client/manifest.webmanifest">
   <link rel="apple-touch-icon" href="/client/assets/icon-180.png">
-  <title>de_supelec</title>
-  <meta name="description" content="Counter-Strike-like multijoueur dans le navigateur, sur la map de_supelec.">
+  <title>Supélec</title>
+  <meta name="description" content="Se promener en ligne sur le campus de Supélec à Gif-sur-Yvette, dans le navigateur.">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/client/style.css">
 </head>
@@ -20,6 +20,7 @@
   <div id="blind" aria-hidden="true"></div>
   <!-- ============================== HUD -->
   <div id="hud" class="hidden">
+    <div id="labels"></div>
     <div id="crosshair"><i class="ct"></i><i class="cb"></i><i class="cl"></i><i class="cr"></i></div>
     <div id="hitMarker"><i></i><i></i><i></i><i></i></div>
     <div id="scope" class="hidden"><div class="lens"></div><i class="sh"></i><i class="sv"></i></div>
@@ -70,6 +71,7 @@
       <g id="i-drop"><path d="M12 3v11M7 10l5 5 5-5M5 20h14"/></g>
       <g id="i-menu"><path d="M4 7h16M4 12h16M4 17h16"/></g>
       <g id="i-score"><path d="M5 20V11M12 20V4M19 20v-6"/></g>
+      <g id="i-sprint"><circle cx="15.5" cy="4.5" r="1.8"/><path d="M4 9.5l4.5-2.5 5 1.5-3 5.5 4 2.5-1 5M10.5 14L8 18H3.5M13 9.5l2.5 3H19"/></g>
       <g id="i-chat"><path d="M4 5h16v11H11l-5 4v-4H4z"/></g>
       <g id="i-buy"><path d="M3 4h3l2.5 11h10L21 7H7"/><circle cx="10" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></g>
     </defs>
@@ -92,16 +94,46 @@
     <button class="tb t-reload play" data-t="reload" aria-label="Recharger"><svg viewBox="0 0 24 24"><use href="#i-reload"/></svg></button>
     <button class="tb t-drop play" data-t="drop" aria-label="Lâcher l’arme"><svg viewBox="0 0 24 24"><use href="#i-drop"/></svg></button>
     <button class="tb t-auto play" data-t="auto" aria-label="Tir automatique">AUTO</button>
+    <button class="tb t-sprint play" data-t="sprint" aria-label="Sprinter"><svg viewBox="0 0 24 24"><use href="#i-sprint"/></svg></button>
     <button class="tb t-action hidden" data-t="action"></button>
   </div>
   <div id="rotate"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></svg><b>Tournez votre téléphone</b><span>Le jeu se joue à l’horizontale. Si l’écran ne pivote pas, désactivez le verrouillage de l’orientation.</span></div>
 
-  <!-- ============================== Lobby -->
+  <!-- ============================== Arrival on the campus -->
   <div id="lobby" class="screen">
     <div class="panel lobbypanel">
+      <h1>su<span>pélec</span></h1>
+      <p class="tag">Le campus de Gif, en ligne, avec ceux qui y sont</p>
+      <div class="nameSlot"><label id="nameLabel">Pseudo <input id="nameInput" maxlength="20" autocomplete="off" spellcheck="false"></label></div>
+      <div class="row">
+        <button id="campusBtn" class="primary">Entrer sur le campus</button>
+      </div>
+      <div id="lobbyMsg"></div>
+      <details class="help">
+        <summary>Commandes</summary>
+        <ul class="touch-only">
+          <li><b>Pouce gauche</b> se déplacer : pousser un peu pour marcher, à fond pour courir</li>
+          <li><b>Bouton coureur</b> sprinter, jusqu’à ce qu’on lâche le pouce gauche</li>
+          <li><b>Pouce droit</b> regarder autour de soi</li>
+          <li><b>Bouton jaune</b> parler à quelqu’un, ouvrir, se servir : il apparaît quand il sert</li>
+          <li class="ios-hint">Plein écran sur iPhone : Partager, puis « Sur l’écran d’accueil ».</li>
+        </ul>
+        <ul class="mouse-only">
+          <li><b>ZQSD / WASD</b> courir · <b>Maj</b> sprinter · <b>Espace</b> sauter · <b>Ctrl / C</b> s’accroupir</li>
+          <li><b>E</b> parler, écrire à un joueur, ouvrir, se servir · <b>V</b> vue à la première personne</li>
+          <li><b>N</b> plan · <b>Y</b> dire quelque chose · <b>Tab</b> qui est là · <b>Échap</b> menu</li>
+        </ul>
+        <ul><li class="credits">Crédits : personnages et gestes Microsoft Rocketbox (MIT) ; animations « Animated Base Character » par Quaternius (CC-BY 3.0) ; textures ambientCG et Poly Haven, sons OpenGameArt (CC0).</li></ul>
+      </details>
+    </div>
+  </div>
+
+  <!-- ============================== The old computer of the student union: Counter-Strike games -->
+  <div id="pcMenu" class="screen hidden">
+    <div class="panel pcpanel">
+      <div class="pcbar"><span>de_supelec.exe</span><button id="pcClose" aria-label="Se lever">✕</button></div>
       <h1>de_<span>supelec</span></h1>
-      <p class="tag">Counter-Strike-like multijoueur · dans le navigateur</p>
-      <label>Pseudo <input id="nameInput" maxlength="20" autocomplete="off" spellcheck="false"></label>
+      <div class="nameSlot"></div>
       <div id="rooms" class="hidden">
         <h2>Parties en cours</h2>
         <div id="roomList"></div>
@@ -116,8 +148,8 @@
         <input id="codeInput" maxlength="8" placeholder="CODE" autocomplete="off" spellcheck="false">
         <button id="joinBtn">Rejoindre</button>
       </div>
+      <div id="pcMsg"></div>
       <a class="arsenalLink" href="/client/arsenal.html">Explorer l’armurerie 3D ↗</a>
-      <div id="lobbyMsg"></div>
       <details class="help">
         <summary>Commandes</summary>
         <ul class="touch-only">
@@ -125,7 +157,6 @@
           <li><b>Pouce droit</b> viser en glissant, y compris depuis le bouton de tir</li>
           <li><b>AUTO</b> tire tout seul dès que le viseur est sur un ennemi. Les fusils de précision attendent la lunette et l’arrêt.</li>
           <li><b>Bas de l’écran</b> toucher une arme pour la prendre. Les boutons <b>Poser</b>, <b>Désamorcer</b> et <b>Acheter</b> apparaissent quand ils servent.</li>
-          <li class="ios-hint">Plein écran sur iPhone : Partager, puis « Sur l’écran d’accueil ».</li>
         </ul>
         <ul>
           <li class="mouse-only"><b>ZQSD / WASD</b> se déplacer · <b>Espace</b> sauter · <b>Ctrl / C</b> s’accroupir · <b>Maj</b> marcher</li>
@@ -184,7 +215,7 @@
     <div class="panel">
       <h2>Pause</h2>
       <button id="resumeBtn" class="primary">Reprendre</button>
-      <button id="pauseTeamBtn">Changer d’équipe</button>
+      <button id="pauseTeamBtn" class="cs-only">Changer d’équipe</button>
       <label class="mouse-only">Sensibilité souris <input id="sensInput" type="range" min="0.3" max="8" step="0.1"><span id="sensVal"></span></label>
       <label class="touch-only">Sensibilité tactile <input id="touchSensInput" type="range" min="0.3" max="3" step="0.1"><span id="touchSensVal"></span></label>
       <label class="touch-only check"><input id="autoFireInput" type="checkbox"> Tir automatique quand le viseur est sur un ennemi</label>
@@ -194,7 +225,7 @@
       <label>Qualité graphique
         <select id="qualityInput"><option value="high">Haute (bloom, haute définition)</option><option value="low">Basse (plus fluide)</option></select>
       </label>
-      <div class="invite">
+      <div class="invite cs-only">
         <span>Code de la partie : <b id="pauseCode"></b></span>
         <button id="copyInvite2">Copier le lien d’invitation</button>
       </div>

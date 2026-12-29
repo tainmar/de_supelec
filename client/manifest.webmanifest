@@ -1,7 +1,7 @@
 {
-  "name": "de_supelec",
-  "short_name": "de_supelec",
-  "description": "Counter-Strike-like multijoueur dans le navigateur, sur la map de_supelec.",
+  "name": "Supélec",
+  "short_name": "Supélec",
+  "description": "Se promener en ligne sur le campus de Supélec, dans le navigateur.",
   "lang": "fr",
   "start_url": "/",
   "scope": "/",

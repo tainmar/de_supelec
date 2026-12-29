@@ -22,8 +22,9 @@ import cafeteria from './cafeteria.js';
 import pizza from './pizza.js';
 import hall from './hall.js';
 import canteen from './canteen.js';
+import oldPc from './old-pc.js';
 
-export const FAMILIES = { 'Assises': seats, 'Tables': tables, 'Rangements et cuisine': storage, 'Textiles': textiles, 'Déco et lumières': decor, 'Affaires': belongings, 'École': school, 'Cafétéria': cafeteria, 'Pizzeria et tables': pizza, 'Restaurant universitaire': canteen, 'Halls et gymnase': hall, 'Dehors': cars };
+export const FAMILIES = { 'Assises': seats, 'Tables': tables, 'Rangements et cuisine': storage, 'Textiles': textiles, 'Déco et lumières': decor, 'Affaires': belongings, 'École': school, 'Vieux PC': oldPc, 'Cafétéria': cafeteria, 'Pizzeria et tables': pizza, 'Restaurant universitaire': canteen, 'Halls et gymnase': hall, 'Dehors': cars };
 export const CATALOG = {};
 for (const [kind, card] of Object.values(FAMILIES).flatMap(Object.entries)) {
   if (CATALOG[kind]) throw new Error(`two objects are called ${kind}`);

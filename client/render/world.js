@@ -4,6 +4,7 @@
 import * as THREE from '/vendor/three.module.js';
 import { CafeView } from './cafeteria.js';
 import { cafeSheet } from '../objects/cafe-print.js';
+import { pcScreen } from '../objects/old-pc.js';
 import { FACE_INTS, FACE_FLOATS } from '/shared/mapdata.js';
 import { generateTexture, isTransparentName, isLightName, isSky, baseTextureName, drawSupelecLogo, drawMural, drawPizza, LOGO_ASPECT } from './textures.js';
 import { Trees } from './trees.js';
@@ -497,7 +498,11 @@ export class WorldRenderer {
       if (m) return m;
       if (name === 'glow') m = new THREE.MeshBasicMaterial({ color: flat });
       else if (name === 'screen') m = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.55, 0.75, 1.1) });
-      else if (name === 'contact') m = contactShadow();
+      else if (name === 'pcScreen') {
+        const map = new THREE.CanvasTexture(pcScreen());
+        map.colorSpace = THREE.SRGBColorSpace;
+        m = new THREE.MeshBasicMaterial({ map, color: new THREE.Color(1.5, 1.5, 1.6) });
+      } else if (name === 'contact') m = contactShadow();
       else if (name === 'cafe') {
         const tex = new THREE.CanvasTexture(cafeSheet());
         tex.colorSpace = THREE.SRGBColorSpace;

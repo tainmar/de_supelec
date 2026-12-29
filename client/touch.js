@@ -5,7 +5,7 @@ import { BTN } from '/shared/constants.js';
 import { STICK, readStick } from '/shared/touch-assist.js';
 
 const HOLD = { fire: BTN.ATTACK, alt: BTN.ATTACK2, jump: BTN.JUMP, reload: BTN.RELOAD, drop: BTN.DROP };
-const LOOK_FROM = new Set(['fire', 'alt', 'jump', 'duck', 'reload']); // these buttons can be dragged to aim
+const LOOK_FROM = new Set(['fire', 'alt', 'jump', 'duck', 'reload', 'sprint']); // these buttons can be dragged to aim
 const BUTTON_SLOP = 8;           // px a finger may roll on a button before it starts turning the view
 const TAP_MS = 250, TAP_PX = 10;
 
@@ -23,6 +23,7 @@ export class TouchControls {
     for (const b of this.pad.querySelectorAll('[data-t]')) this.el[b.dataset.t] = b;
     this.fingers = new Map(); // pointerId -> { role, el, x, y, ... }
     this.ducked = false;
+    this.sprint = false; // a tap starts it, letting go of the stick ends it
     this.clicks = 0; // buttons pressed since the last command: a tap shorter than a tick still counts
     this.sector = -1;
     this.moveBits = 0;
@@ -55,6 +56,7 @@ export class TouchControls {
     if (role === 'look') return;
     el.classList.add('down');
     if (role === 'duck') this.setDuck(!this.ducked);
+    if (role === 'sprint') { this.setSprint(!this.sprint); if (this.sprint) this.setDuck(false); }
     if (HOLD[role]) this.clicks |= HOLD[role];
     this.cb.onPress(role);
   }
@@ -107,10 +109,16 @@ export class TouchControls {
   }
 
   resetStick() {
+    this.setSprint(false);
     this.sector = -1;
     this.moveBits = 0;
     this.stick.classList.remove('on', 'walk');
     this.stick.style.left = this.stick.style.top = this.knob.style.transform = '';
+  }
+
+  setSprint(on) {
+    this.sprint = on;
+    this.el.sprint.classList.toggle('active', on);
   }
 
   setDuck(on) {

@@ -9,7 +9,7 @@ export const MAX_UNLAG_MS = 400;
 
 export const BTN = {
   ATTACK: 1, ATTACK2: 2, JUMP: 4, DUCK: 8, USE: 16, RELOAD: 32, WALK: 64,
-  FORWARD: 128, BACK: 256, LEFT: 512, RIGHT: 1024, DROP: 2048,
+  FORWARD: 128, BACK: 256, LEFT: 512, RIGHT: 1024, DROP: 2048, SPRINT: 4096, // sprint: on the campus only
 };
 
 export const MOVE = {

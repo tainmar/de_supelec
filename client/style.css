@@ -265,6 +265,8 @@ html.touch.playing #touchZones, html.touch.playing #touchPad { display: block; }
 .t-jump { width: calc(var(--s) * 1.1); height: calc(var(--s) * 1.1); right: var(--R); bottom: calc(var(--B) + var(--s) * 1.25); }
 .t-duck { right: calc(var(--R) + var(--s) * .05); bottom: var(--B); }
 .t-alt { right: calc(var(--R) + var(--s) * 1.45); bottom: calc(var(--B) + var(--s) * 2.2); }
+.t-sprint { width: calc(var(--s) * 1.1); height: calc(var(--s) * 1.1); right: calc(var(--R) + var(--s) * 1.4); bottom: calc(var(--B) + var(--s) * 2.15); }
+html:not(.campus) .t-sprint { display: none; }
 .t-reload { width: calc(var(--s) * .9); height: calc(var(--s) * .9); right: calc(var(--R) + var(--s) * 3.05); bottom: calc(var(--B) + var(--s) * .3); }
 .t-auto { right: calc(var(--R) + var(--s) * .05); bottom: calc(var(--B) + var(--s) * 2.55); height: calc(var(--s) * .72); border-radius: 10px; font-size: 12px; letter-spacing: .5px; opacity: .6; }
 .t-auto.active { opacity: 1; }
@@ -361,3 +363,38 @@ html.touch .buyitem b { display: none; }
 #buyMenu .buycat + .buycat { margin-top: 10px; }
 #buyMenu .buycat h3 { margin-bottom: 5px; }
 html.touch #buyMenu #buyList .buyitem { min-height: 36px; }
+
+/* ------------------------------------------------ open campus */
+html.campus .cs-only, html.campus #topbar, html.campus #vitals, html.campus #moneyBox, html.campus #slots, html.campus #ammoBox, html.campus #killfeed, html.campus #roomBadge,
+html.campus:not(.eyes) #crosshair, html.campus .t-fire, html.campus .t-alt, html.campus .t-reload, html.campus .t-drop, html.campus .t-auto, html.campus .t-buy { display: none !important; }
+html.campus #netinfo { top: 224px; }
+html.campus.touch #netinfo { top: calc(var(--Tp) + 48px); }
+html.campus.touch #chat:not(.open) { top: calc(var(--Tp) + 64px); }
+html.campus .t-action { right: calc(var(--R) + var(--s) * 1.5); bottom: calc(var(--B) + var(--s) * .9); }
+#labels { position: absolute; inset: 0; overflow: hidden; }
+.label { position: absolute; left: 0; top: 0; transform-origin: 50% 100%; max-width: 250px; width: max-content; text-align: center; }
+.label b { font-size: 12px; font-weight: 600; }
+.label.speech { background: rgba(250, 247, 238, .95); color: #1d1b17; text-shadow: none; padding: 7px 12px 8px; border-radius: 12px; box-shadow: 0 2px 10px rgba(0, 0, 0, .35); }
+.label.speech::after { content: ''; position: absolute; left: 50%; bottom: -6px; margin-left: -6px; border: 6px solid transparent; border-top-color: rgba(250, 247, 238, .95); border-bottom: 0; }
+.label.speech b { display: block; color: #91102d; font-size: 11px; }
+.label.speech span { font-size: 14px; font-weight: 500; line-height: 1.3; overflow-wrap: anywhere; }
+.label.name b { background: rgba(0, 0, 0, .4); padding: 1px 8px; border-radius: 8px; }
+.label.name span:empty { display: none; }
+.label.name span { display: block; margin-bottom: 3px; }
+html.touch .label.speech span { font-size: 12px; }
+
+/* The old computer: the windows of the time */
+#pcMenu { background: rgba(6, 9, 6, .78); }
+#pcMenu.alone { background: radial-gradient(ellipse at 50% 30%, #2c3a2b 0%, #0a0d0a 70%); }
+.pcpanel { background: #4a5942; border: 2px solid; border-color: #8c9a80 #262e21 #262e21 #8c9a80; border-radius: 0; padding-top: 0; box-shadow: 0 0 70px rgba(150, 220, 140, .22), 0 20px 60px rgba(0, 0, 0, .6); font-family: Tahoma, Verdana, "Segoe UI", sans-serif; }
+.pcbar { display: flex; align-items: center; justify-content: space-between; margin: 0 -28px; padding: 4px 6px 4px 12px; background: #2f3a29; color: #d9e0cf; font-size: 13px; }
+.pcbar button { padding: 2px 9px; min-height: 0 !important; }
+.pcpanel h1 { font-size: 34px; }
+.pcpanel h1 span, .pcpanel #rooms h2 { color: #c4b550; }
+.pcpanel button, .pcpanel input, .pcpanel select { border-radius: 0; }
+.pcpanel input, .pcpanel select { background: #333d2d; border-color: #262e21 #8c9a80 #8c9a80 #262e21; }
+.pcpanel button { background: #4f5e47; border-color: #8c9a80 #262e21 #262e21 #8c9a80; }
+.pcpanel button.primary { background: #c4b550; border-color: #e6db8c #6f6627 #6f6627 #e6db8c; }
+.pcpanel label, .pcpanel .or, .pcpanel .help, .pcpanel #roomList .who span, .pcpanel #roomList .state { color: #c3cbb7; }
+#pcMsg { min-height: 20px; color: #ffd0a0; font-size: 14px; }
+@media (max-height: 500px) { html.touch .pcbar { margin: 0 -16px; } html.touch .pcpanel h1 { font-size: 24px; } }

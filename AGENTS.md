@@ -80,8 +80,9 @@ Do not skip or loosen a test to get a green run.
 | `server/index.js` | Create, join, wrong code, reload the page mid-round, two rooms at once |
 | `client/main.js` | Create, join, every menu, chat, spectating after death, losing and recapturing the mouse |
 | `client/render/` | Screenshots in first person and from the other player's view, of both spawns, both sites and the courtyard, in high and low quality |
+| `server/campus.js`, `server/people.js`, `client/people.js`, `client/chase.js` | The walk, from the home page without `?cs`: arrive, talk to someone, bump into someone twice, find the computer of the BDE, create a match, leave it and come back in front of the computer. Then join with an invite link |
 | `client/audio.js` | No loading error in the console. A human has to listen |
-| `shared/mapdata.js`, `maps/`, `tools/map/` | Both spawns, both sites, all the routes below |
+| `shared/mapdata.js`, `maps/`, `tools/map/` | Run `node tools/map/paths.mjs` if campus changed. Both spawns, both sites, all the routes below |
 
 A change in `shared/` runs on both sides. If the server and the client disagree, the player snaps back: play it with latency.
 
@@ -141,7 +142,7 @@ async function player(name, url) {
   page.on('console', (m) => m.type() === 'error' && problems.push(`${name}: ${m.text()}`));
   page.on('response', (r) => r.status() >= 400 && problems.push(`${name}: ${r.status()} ${r.url()}`));
   await page.addInitScript(() => localStorage.setItem('desupelec.settings', JSON.stringify({ quality: 'low' })));
-  await page.goto(url + '/?debug=1'); // exposes window.__S: read it, never write it
+  await page.goto(url + '/?cs&debug=1'); // cs: straight to the match menu. debug: exposes window.__S: read it, never write it
   await page.waitForSelector('#createBtn:not([disabled])');
   await page.fill('#nameInput', name);
   return { browser, page, x: 160, y: 90 };

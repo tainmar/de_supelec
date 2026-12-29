@@ -2,6 +2,7 @@
 // Everything here must be deterministic given (state, cmd, ctx).
 
 import { BTN, WEAPONS, TICK_DT, AWP_ZOOM, MOVE, RULES, GRENADES, THROW_WINDUP, THROW_RECOVERY, SHIELD_TIME } from './constants.js';
+import { CAMPUS } from './campus.js';
 import { newPlayerState, copyMoveState, playerMove, moveFromButtons, angleVectors } from './pmove.js';
 
 export function mulberry32(seed) {
@@ -340,16 +341,21 @@ export function simulateCmd(s, cmd, ctx) {
   // Movement restrictions
   const planting = s.weapon === 'c4' && (buttons & BTN.ATTACK) && s.onground !== -1 && !ctx.frozen && ctx.inBombTarget && ctx.inBombTarget(s.origin);
   s.defusing = !ctx.frozen && !!(ctx.bomb && canDefuseAt(s, cmd, ctx.bomb));
-  let maxspeed = maxSpeedFor(s);
-  let moveButtons = buttons;
+  let maxspeed = ctx.unarmed ? (buttons & BTN.WALK ? CAMPUS.walk : buttons & BTN.SPRINT ? CAMPUS.sprint : CAMPUS.speed) : maxSpeedFor(s);
+  let moveButtons = ctx.unarmed ? buttons & ~BTN.WALK : buttons; // already in the speed
   if (ctx.frozen || planting || s.defusing) {
     maxspeed = 0;
     moveButtons &= ~(BTN.JUMP | BTN.FORWARD | BTN.BACK | BTN.LEFT | BTN.RIGHT);
   }
   const mv = moveFromButtons(moveButtons, maxspeed);
-  const mres = playerMove(s, { buttons: moveButtons, fmove: mv.fmove, smove: mv.smove, pitch: cmd.pitch, yaw: cmd.yaw }, ctx.world, { maxspeed: Math.min(maxspeed, MOVE.maxspeed), boxes: ctx.boxes });
+  const mres = playerMove(s, { buttons: moveButtons, fmove: mv.fmove, smove: mv.smove, pitch: cmd.pitch, yaw: cmd.yaw }, ctx.world, { maxspeed: ctx.unarmed ? maxspeed : Math.min(maxspeed, MOVE.maxspeed), boxes: ctx.boxes });
   if (mres.jumped) events.push({ type: 'jump' });
   if (mres.landed) events.push({ type: 'land', vel: mres.landed });
+
+  if (ctx.unarmed) { // on the campus, hands are empty
+    s.prevButtons = buttons;
+    return events;
+  }
 
   // --- weapons ---
   const def = WEAPONS[s.weapon] || WEAPONS.knife;

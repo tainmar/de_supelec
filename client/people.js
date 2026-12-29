@@ -1,0 +1,160 @@
+// The people of the open campus as this player sees them: their bodies, what they are doing, what they say above their heads.
+// The server decides everything (server/people.js) and sends those around 8 times a second; here they move smoothly from one
+// position to the next. Only the nearest ones that can be seen are drawn, and those far away move at a lower rate.
+import * as THREE from '/vendor/three.module.js';
+import { ACTS, TALK_REACH } from '/shared/campus.js';
+import { Person, personReady, hasBody } from './render/players.js';
+
+const LATE = 160;      // ms behind the players: two positions are needed to move between them
+const GONE = 700;      // ms without news: they are out of range
+const DEG = Math.PI / 180;
+
+// Bubbles and names above heads, drawn by the page over the picture.
+export class Labels {
+  constructor(layer) { this.layer = layer; this.all = new Map(); this.v = new THREE.Vector3(); }
+
+  // at(out): three.js position above the head, or false when it cannot be seen. until: performance.now() of its end
+  set(key, kind, title, text, at, until = Infinity) {
+    let l = this.all.get(key);
+    if (!l) {
+      const el = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span');
+      el.append(b, s);
+      this.layer.append(el);
+      this.all.set(key, l = { el, b, s, on: true });
+    }
+    if (l.kind !== kind || l.title !== title || l.text !== text) l.w = 0; // to measure again
+    if (l.kind !== kind) l.el.className = 'label ' + kind;
+    if (l.title !== title) l.b.textContent = title;
+    if (l.text !== text) l.s.textContent = text;
+    Object.assign(l, { kind, title, text, at, until });
+  }
+
+  remove(key) { this.all.get(key)?.el.remove(); this.all.delete(key); }
+  clear() { for (const key of [...this.all.keys()]) this.remove(key); }
+
+  update(camera, now) {
+    const w = this.layer.clientWidth, h = this.layer.clientHeight, shown = [];
+    for (const [key, l] of this.all) {
+      if (now > l.until) { this.remove(key); continue; }
+      const { v } = this, seen = l.at(v), d = v.distanceTo(camera.position);
+      v.project(camera);
+      const on = seen && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.2;
+      if (l.on !== on) l.el.style.display = (l.on = on) ? '' : 'none';
+      if (on) shown.push(Object.assign(l, { d, x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h, k: Math.max(0.62, Math.min(1, 330 / d)) }));
+    }
+    for (const l of shown) if (!l.w) { l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; }
+    // two bubbles never cover each other: the higher one moves up
+    shown.sort((a, b) => b.y - a.y);
+    shown.forEach((l, i) => {
+      if (l.kind === 'speech') for (let k = 0; k < i; k++) {
+        const o = shown[k];
+        if (o.kind === 'speech' && Math.abs(o.x - l.x) < (o.w * o.k + l.w * l.k) / 2 && l.y > o.y - o.h * o.k - 9 && l.y - l.h * l.k < o.y) { l.y = o.y - o.h * o.k - 9; k = -1; }
+      }
+      l.el.style.transform = `translate(${l.x}px, ${l.y}px) translate(-50%, -100%) scale(${l.k.toFixed(3)})`;
+      l.el.style.zIndex = Math.round(10000 - l.d);
+    });
+  }
+}
+
+export class PeopleView {
+  // most: bodies drawn at once
+  constructor(scene, labels, most, far) {
+    Object.assign(this, { scene, labels, most, far });
+    this.all = new Map();
+    this.frustum = new THREE.Frustum(); this.m = new THREE.Matrix4(); this.sphere = new THREE.Sphere(new THREE.Vector3(), 46);
+    this.frame = 0;
+  }
+
+  // list: [id, model, name]
+  setRoster(list) {
+    this.clear();
+    for (const [id, model, name] of list) this.all.set(id, { id, model, name, news: [], body: null, pos: null, yaw: 0, seen: true, wait: 0 });
+  }
+
+  clear() {
+    for (const p of this.all.values()) if (p.body) this.scene.remove(p.body.root);
+    this.all.clear();
+  }
+
+  // Positions received: [id, x, y, z, yaw, act, speed]
+  news(time, list) {
+    for (const [id, x, y, z, yaw, act, speed] of list) {
+      const p = this.all.get(id);
+      if (!p) continue;
+      p.news.push({ time, x, y, z, yaw, act, speed });
+      if (p.news.length > 5) p.news.shift();
+    }
+  }
+
+  say(id, text) {
+    const p = this.all.get(id);
+    if (!p?.pos) return;
+    this.labels.set('p' + id, 'speech', p.name, text, (v) => p.shown && p.seen && !!v.set(p.pos[0], p.pos[2] + (ACTS[p.act] === 'sit' ? 58 : 80), -p.pos[1]), performance.now() + 3200 + text.length * 45);
+  }
+
+  // Whom a player at origin, looking towards yaw, would speak to.
+  nearest(origin, yaw) {
+    let best = null, least = TALK_REACH;
+    for (const p of this.all.values()) {
+      if (!p.pos || ACTS[p.act] === 'run' || Math.abs(p.pos[2] + 36 - origin[2]) > 60) continue;
+      const dx = p.pos[0] - origin[0], dy = p.pos[1] - origin[1], d = Math.hypot(dx, dy);
+      const ahead = (Math.cos(yaw * DEG) * dx + Math.sin(yaw * DEG) * dy) / (d || 1);
+      if (ahead < 0.35 && d > 45) continue;
+      const score = d * (1.5 - ahead * 0.5);
+      if (d < TALK_REACH && score < least) { least = score; best = p; }
+    }
+    return best;
+  }
+
+  // time: of the server, as the players are drawn
+  update(time, dt, camera, world) {
+    const t = time - LATE, eye = [camera.position.x, -camera.position.z, camera.position.y];
+    this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    const near = [];
+    for (const p of this.all.values()) {
+      const { news } = p, last = news.at(-1);
+      if (!last || time - last.time > GONE) { p.pos = null; this.hide(p); continue; }
+      let i = news.length - 1;
+      while (i > 0 && news[i - 1].time > t) i--;
+      const b = news[i], a = news[Math.max(0, i - 1)], f = b.time > a.time ? Math.max(0, Math.min(1, (t - a.time) / (b.time - a.time))) : 1;
+      p.pos = [a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f];
+      p.act = b.act; p.speed = a.speed + (b.speed - a.speed) * f; p.want = b.yaw;
+      p.d = Math.hypot(p.pos[0] - eye[0], p.pos[1] - eye[1], p.pos[2] - eye[2]);
+      if (p.d < this.far) near.push(p); else this.hide(p);
+    }
+    near.sort((a, b) => a.d - b.d);
+    this.frame++;
+    let built = false;
+    near.forEach((p, rank) => {
+      if (rank >= this.most) { this.hide(p); return; }
+      this.sphere.center.set(p.pos[0], p.pos[2] + 36, -p.pos[1]);
+      // behind a wall? looked at now and then
+      p.wait -= dt;
+      if (p.wait < 0) {
+        p.wait = 0.2 + Math.random() * 0.15;
+        const to = (h, s) => world.traceLine(eye, [p.pos[0] + s * (p.pos[1] - eye[1]) / p.d * 14, p.pos[1] - s * (p.pos[0] - eye[0]) / p.d * 14, p.pos[2] + h]).fraction > 0.995;
+        p.seen = p.d < 160 || to(62, 0) || to(40, 1) || to(40, -1);
+      }
+      if (!p.seen || !this.frustum.intersectsSphere(this.sphere)) { this.hide(p); return; }
+      if (p.body?.standIn && !built && hasBody(p.model)) { this.scene.remove(p.body.root); p.body = null; }
+      if (!p.body) {
+        if (built || !personReady(p.model)) return; // one at a time: a new body takes a few ms
+        built = true;
+        p.body = new Person(p.model, p.id);
+        p.yaw = p.want;
+        this.scene.add(p.body.root);
+      }
+      p.shown = p.body.root.visible = true;
+      let turn = ((p.want - p.yaw) % 360 + 540) % 360 - 180;
+      p.yaw += turn * (1 - Math.exp(-dt * 7));
+      p.body.root.position.set(p.pos[0], p.pos[2], -p.pos[1]);
+      p.body.root.rotation.y = (p.yaw - 90) * DEG;
+      p.body.do(ACTS[p.act], p.speed);
+      p.late = (p.late || 0) + dt;
+      const every = p.d < 700 ? 1 : p.d < 1500 ? 2 : 4;
+      if ((this.frame + p.id) % every === 0) { p.body.mixer.update(p.late); p.late = 0; }
+    });
+  }
+
+  hide(p) { p.shown = false; if (p.body) p.body.root.visible = false; }
+}

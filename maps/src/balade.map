@@ -10,119 +10,119 @@
 {
 "classname" "info_player_deathmatch"
 "origin" "-190 -2150 275"
-"angles" "0 270 0"
+"angles" "0 90 0"
 }
 // entity 2
 {
 "classname" "info_player_start"
 "origin" "-190 -2450 275"
-"angles" "0 270 0"
+"angles" "0 90 0"
 }
 // entity 3
 {
 "classname" "info_player_start"
 "origin" "-80 -2150 275"
-"angles" "0 270 0"
+"angles" "0 90 0"
 }
 // entity 4
 {
 "classname" "info_player_deathmatch"
 "origin" "-80 -2450 275"
-"angles" "0 270 0"
+"angles" "0 90 0"
 }
 // entity 5
 {
 "classname" "info_player_deathmatch"
 "origin" "30 -2150 275"
-"angles" "0 270 0"
+"angles" "0 90 0"
 }
 // entity 6
 {
 "classname" "info_player_start"
 "origin" "30 -2450 275"
-"angles" "0 270 0"
+"angles" "0 90 0"
 }
 // entity 7
 {
 "classname" "info_player_start"
 "origin" "140 -2150 275"
-"angles" "0 270 0"
+"angles" "0 90 0"
 }
 // entity 8
 {
 "classname" "info_player_deathmatch"
 "origin" "140 -2450 275"
-"angles" "0 270 0"
+"angles" "0 90 0"
 }
 // entity 9
 {
 "classname" "info_player_deathmatch"
 "origin" "250 -2150 275"
-"angles" "0 270 0"
+"angles" "0 90 0"
 }
 // entity 10
 {
 "classname" "info_player_start"
 "origin" "250 -2450 275"
-"angles" "0 270 0"
+"angles" "0 90 0"
 }
 // entity 11
 {
 "classname" "info_player_start"
 "origin" "-190 -2300 275"
-"angles" "0 270 0"
+"angles" "0 90 0"
 }
 // entity 12
 {
 "classname" "info_player_deathmatch"
 "origin" "-190 -2600 275"
-"angles" "0 270 0"
+"angles" "0 90 0"
 }
 // entity 13
 {
 "classname" "info_player_deathmatch"
 "origin" "-80 -2300 275"
-"angles" "0 270 0"
+"angles" "0 90 0"
 }
 // entity 14
 {
 "classname" "info_player_start"
 "origin" "-80 -2600 275"
-"angles" "0 270 0"
+"angles" "0 90 0"
 }
 // entity 15
 {
 "classname" "info_player_start"
 "origin" "30 -2300 275"
-"angles" "0 270 0"
+"angles" "0 90 0"
 }
 // entity 16
 {
 "classname" "info_player_deathmatch"
 "origin" "30 -2600 275"
-"angles" "0 270 0"
+"angles" "0 90 0"
 }
 // entity 17
 {
 "classname" "info_player_deathmatch"
 "origin" "140 -2300 275"
-"angles" "0 270 0"
+"angles" "0 90 0"
 }
 // entity 18
 {
 "classname" "info_player_start"
 "origin" "140 -2600 275"
-"angles" "0 270 0"
+"angles" "0 90 0"
 }
 // entity 19
 {
 "classname" "info_player_start"
 "origin" "250 -2300 275"
-"angles" "0 270 0"
+"angles" "0 90 0"
 }
 // entity 20
 {
 "classname" "info_player_deathmatch"
 "origin" "250 -2600 275"
-"angles" "0 270 0"
+"angles" "0 90 0"
 }

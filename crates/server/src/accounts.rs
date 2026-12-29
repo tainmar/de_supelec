@@ -114,47 +114,72 @@ impl fmt::Debug for Accounts {
     }
 }
 
-/// The nickname as rooms show it.
+/// The nickname as rooms show it. They cut at 20 UTF-16 units, as the page does: what is checked must not be cut again.
 pub fn clean_name(name: &str) -> String {
     let kept: String = name.chars().filter(|c| !c.is_control() && !matches!(c, '<' | '>')).collect();
-    kept.trim().chars().take(NAME_MOST).collect::<String>().trim_end().to_owned()
+    let mut units = 0;
+    let short = kept.trim().chars().take_while(|c| {
+        units += c.len_utf16();
+        units <= NAME_MOST
+    });
+    short.collect::<String>().trim_end().to_owned()
 }
 
-/// What is left of a nickname without what the eye may miss: capitals, accents, spaces, signs, and letters of other
-/// alphabets that look like ours.
+/// What is left of a nickname without what the eye may miss: capitals, accents, spaces, signs, letters of other
+/// alphabets that look like ours, and i, l and 1, which are the same stroke in many fonts.
 pub fn fold(name: &str) -> String {
-    const ALIKE: [(char, &str); 22] = [
+    const ALIKE: [(char, &str); 24] = [
         ('a', "àáâãäåāăąаα"),
-        ('c', "çćčс"),
-        ('d', "ďđ"),
-        ('e', "èéêëēėęěеε"),
+        ('b', "вβ"),
+        ('c', "çćčсϲ"),
+        ('d', "ďđԁ"),
+        ('e', "èéêëēėęěеεё"),
         ('g', "ğģ"),
-        ('h', "һ"),
-        ('i', "ìíîïīįıіι"),
+        ('h', "һн"),
+        ('i', "ìíîïīįıіιїl1łӏ"),
         ('j', "ј"),
         ('k', "кκ"),
-        ('l', "ł"),
-        ('m', "м"),
+        ('m', "мμµ"),
         ('n', "ñńňη"),
-        ('o', "òóôõöøōőоο0"),
+        ('o', "òóôõöøōőоοσ0"),
         ('p', "рρ"),
+        ('q', "ԛ"),
         ('r', "řŕ"),
         ('s', "śšşșѕ"),
         ('t', "ţťțтτ"),
         ('u', "ùúûüūůűųυ"),
-        ('v', "ν"),
+        ('v', "νѵ"),
+        ('w', "ԝ"),
         ('x', "хχ"),
-        ('y', "ýÿу"),
-        ('z', "źżž"),
+        ('y', "ýÿуγү"),
+        ('z', "źżžζ"),
     ];
-    let letters = name.chars().flat_map(char::to_lowercase).filter(|c| c.is_alphanumeric());
-    letters.map(|c| ALIKE.iter().find(|(_, others)| others.contains(c)).map_or(c, |(plain, _)| *plain)).collect()
+    let letters = name.chars().map(plain_form).flat_map(char::to_lowercase);
+    let seen = letters.filter(|c| c.is_alphanumeric() && !matches!(c, '\u{115f}' | '\u{1160}' | '\u{3164}' | '\u{ffa0}')); // blank letters
+    seen.map(|c| ALIKE.iter().find(|(_, others)| others.contains(c)).map_or(c, |(plain, _)| *plain)).collect()
+}
+
+/// Wide letters (Ａ), mathematical ones (𝐀) and the Greek capitals whose small letter looks like another of ours.
+fn plain_form(c: char) -> char {
+    let nth = |first: u8, n: u32| char::from(first + n as u8);
+    match u32::from(c) {
+        n @ 0xff01..=0xff5e => nth(b'!', n - 0xff01),
+        n @ 0x1d400..=0x1d6a3 => match (n - 0x1d400) % 52 {
+            k @ 0..26 => nth(b'A', k),
+            k => nth(b'a', k - 26),
+        },
+        n @ 0x1d7ce..=0x1d7ff => nth(b'0', (n - 0x1d7ce) % 10),
+        0x397 => 'h', // Η
+        0x3a5 => 'y', // Υ
+        _ => c,
+    }
 }
 
 /// A nickname one can keep, and its folded form. Not the names given to those who choose none.
 fn reservable(name: &str) -> Result<(String, String), No> {
     let (name, folded) = (clean_name(name), fold(name));
-    let given = folded.strip_prefix("joueur").is_some_and(|rest| rest.chars().all(|c| c.is_ascii_digit() || c == 'o'));
+    let given =
+        folded.strip_prefix("joueur").is_some_and(|rest| rest.chars().all(|c| c.is_ascii_digit() || matches!(c, 'o' | 'i')));
     if folded.chars().count() < 2 || given { Err(No::Name) } else { Ok((name, folded)) }
 }
 
@@ -273,7 +298,7 @@ impl Accounts {
         match (guest, self.inner()) {
             (Guest::Signed(account), _) => Ok(account.name.clone()),
             (Guest::Unknown, Ok(inner)) if inner.holder(&fold(&clean_name(asked))).is_some() => Err(No::Taken),
-            _ => Ok(asked.to_owned()),
+            _ => Ok(clean_name(asked)), // the very name that was checked
         }
     }
 

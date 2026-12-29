@@ -72,6 +72,37 @@ fn nicknames_that_look_the_same_are_the_same() {
         assert_eq!(fold(same), "zoe", "{same:?}");
     }
     assert_ne!(fold("Zoe2"), "zoe");
+    // capitals of other alphabets, wide and mathematical letters, letters that show nothing
+    for same in [
+        "Bob Hill",
+        "\u{412}ob \u{41d}ill",
+        "\u{392}ob \u{397}ill",
+        "\u{ff22}ob Hill",
+        "\u{1d401}ob \u{1d5db}ill",
+        "Bob Hill\u{3164}",
+    ] {
+        assert_eq!(fold(same), fold("bob hill"), "{same:?}");
+    }
+    assert_eq!(fold("PauI"), fold("Paul"));
+    assert_eq!(fold("Pau1"), fold("paul"));
+}
+
+#[tokio::test]
+async fn the_nickname_shown_is_the_one_that_was_checked() {
+    let d = desk!();
+    d.sign("zoe@example.org", "Zoé").await;
+    let shown = |asked: &str| d.accounts.name_for(&Guest::Unknown, asked);
+    // rooms cut what is too long: nothing may be left of these but the nickname of somebody else
+    let spaces = format!("{}Zoé{}xxxx", " ".repeat(10), " ".repeat(7));
+    let nothing_to_see = format!("Zoé{}xxxx", "\u{e0020}".repeat(9));
+    for asked in [&spaces, &nothing_to_see] {
+        if let Ok(name) = shown(asked) {
+            assert!(name.encode_utf16().count() <= 20 && !name.starts_with(' '), "{name:?} would be cut again");
+            assert_ne!(fold(&name), "zoe");
+        }
+    }
+    assert_eq!(shown(&nothing_to_see), Err(No::Taken));
+    assert_eq!(shown("  <Max> ").unwrap(), "Max");
 }
 
 #[tokio::test]

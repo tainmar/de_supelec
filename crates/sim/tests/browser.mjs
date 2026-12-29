@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import * as C from '../../../shared/constants.js';
 import { MAPS, DEFAULT_MAP } from '../../../shared/maps.js';
-import { ACTS, CAMPUS, LOOKS, TALK_REACH } from '../../../shared/campus.js';
+import { ACTS, CAMPUS, EAT_MS, LOOKS, PIZZA_REACH, TALK_REACH } from '../../../shared/campus.js';
 import { OUTLINES, PLACES } from '../../../shared/places.js';
 import { POUR_MS } from '../../../shared/cafeteria.js';
 import { DIST_EPSILON, World } from '../../../shared/collision.js';
@@ -22,7 +22,7 @@ const pick = (list) => list[int(list.length)];
 
 say({
   TICK_RATE: C.TICK_RATE, SNAPSHOT_EVERY: C.SNAPSHOT_EVERY, MAX_UNLAG_MS: C.MAX_UNLAG_MS, CLOSE_IDLE: C.CLOSE_IDLE, SMOKE_LIFE: C.SMOKE_LIFE,
-  VIEW: [C.VIEW_STAND, C.VIEW_DUCK], HULLS: [C.PLAYER_MINS, C.PLAYER_MAXS], HITGROUP_MULT: C.HITGROUP_MULT, DIST_EPSILON, POUR_MS, TALK_REACH,
+  VIEW: [C.VIEW_STAND, C.VIEW_DUCK], HULLS: [C.PLAYER_MINS, C.PLAYER_MAXS], HITGROUP_MULT: C.HITGROUP_MULT, DIST_EPSILON, POUR_MS, TALK_REACH, PIZZA_REACH, EAT_MS,
   BTN, MOVE: C.MOVE, RULES: C.RULES, EQUIPMENT_FLAGS: C.EQUIPMENT_FLAGS, SHIELD: C.SHIELD,
   THROW: [C.THROW_WINDUP, C.THROW_RECOVERY, C.SHIELD_TIME],
   PRICES: [C.EQUIP.vest.price, C.EQUIP.defuser.price, C.equipPrice('vesthelm', 99), C.equipPrice('vesthelm', 100)],

@@ -4,7 +4,7 @@ use common::{Drive, Ear, join, room};
 use serde_json::{Value, json};
 use server::people::{Job, LINES, PATHS, Person};
 use server::room::Room;
-use sim::campus::{LOOKS, PLACES, find_pc};
+use sim::campus::{EAT_MS, LOOKS, PLACES, find_pc, find_pizza};
 use sim::collision::PART;
 use sim::constants::btn;
 use sim::doors::Swing;
@@ -295,6 +295,33 @@ fn unarmed_no_weapon_no_shop_no_team_no_wound_walking_and_running() {
     place(&mut r, a, 30.0, -2300.0, 201.0);
     let sprint = go(&mut r, btn::FORWARD | btn::SPRINT);
     assert!(walk > 45.0 && walk < 90.0 && jog > 150.0 && jog < 200.0 && sprint > 290.0, "{walk}, {jog} and {sprint} in a second");
+}
+
+#[test]
+fn a_slice_of_pizza_at_the_stand_one_at_a_time_and_everybody_sees_it() {
+    let mut r = room("campus");
+    let ((a, _), (_, bob)) = (join(&mut r, "Alice"), join(&mut r, "Bob"));
+    let slices = |bob: &Ear| bob.events("ev", "pizza").len();
+    let ask = |r: &mut Room| {
+        r.say(a, json!({ "t": "pizza" }));
+        r.seconds(0.1);
+    };
+    ask(&mut r);
+    assert_eq!(slices(&bob), 0, "too far away");
+    let [x, y, _] = find_pizza(&r.world.map.data.entities).unwrap();
+    let front = [x, y - 44.0, 274.0];
+    assert!(!r.world.stuck(front, 0, &[]), "one can stand at the counter");
+    r.put(a, [x, y - 44.0, 54.0]);
+    ask(&mut r);
+    assert_eq!(slices(&bob), 0, "not from the university restaurant, one floor below");
+    r.put(a, front);
+    ask(&mut r);
+    ask(&mut r);
+    assert_eq!(slices(&bob), 1, "not two at once");
+    assert_eq!(bob.events("ev", "pizza")[0]["p"], a);
+    r.seconds(EAT_MS / 1000.0);
+    ask(&mut r);
+    assert_eq!(slices(&bob), 2, "another one");
 }
 
 #[test]

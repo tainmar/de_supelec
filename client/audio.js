@@ -178,6 +178,14 @@ export class Audio {
     }
   }
 
+  // Teeth through a crust, then some chewing. pos: none for the player's own.
+  bite(pos) {
+    if (!this.ready() || (pos && Math.hypot(...pos.map((v, i) => v - this.listenerPos[i])) > 400)) return;
+    const d = this.out(pos, pos ? 0.5 : 0.3);
+    for (let i = 0; i < 6; i++) this.noiseBurst(d, { t0: i * 0.022 + Math.random() * 0.012, type: 'bandpass', freq: 1500 + Math.random() * 1900, q: 1.4, dur: 0.035, gain: 0.5 });
+    for (let i = 0; i < 3; i++) this.noiseBurst(d, { t0: 0.34 + i * 0.27, dur: 0.12, attack: 0.03, freq: 620, freqEnd: 280, gain: 0.3 });
+  }
+
   // The latch, the hinges, then the leaf against its stop or back in its frame.
   door(open, pos) {
     if (!this.ready() || Math.hypot(...pos.map((v, i) => v - this.listenerPos[i])) > 900) return;

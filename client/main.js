@@ -5,7 +5,7 @@ import { parseMap } from '/shared/mapdata.js';
 import { MAPS, DEFAULT_MAP } from '/shared/maps.js';
 import { Cafeteria } from '/shared/cafeteria.js';
 import { Doors } from '/shared/doors.js';
-import { LOOKS, PC_REACH, TALK_REACH, findPc, isLook } from '/shared/campus.js';
+import { LOOKS, PC_REACH, PIZZA_REACH, TALK_REACH, findPc, findPizza, isLook } from '/shared/campus.js';
 import { World } from '/shared/collision.js';
 import {
   TICK_DT, TICK_MS, INTERP_MS, BTN, TEAM, WEAPONS, WEAPON_IDS, EQUIPMENT_FLAGS, RULES, AWP_ZOOM, FOV_DEFAULT, PLAYER_MINS, VIEW_DUCK, CLOSE_IDLE,
@@ -37,6 +37,7 @@ import { Effects } from './render/effects.js';
 import { Audio } from './audio.js';
 import { ChaseCamera, DeathCamera } from './chase.js';
 import { Labels, PeopleView, Room } from './people.js';
+import { SliceInView, meal } from './render/pizza.js';
 import { Hud, renderPresent, renderScoreboard, renderBuyMenu, BUY_LIST, WEAPON_LABEL } from './hud.js';
 import { TouchControls, noDefault } from './touch.js';
 import { Account } from './account.js';
@@ -253,7 +254,7 @@ const S = {
   pitch: 0, yaw: 0, slotReq: 0,
   snaps: [], clockOffset: null,
   roster: new Map(), game: null, priv: { hp: 100, ar: 0, hm: 0, mn: 0, kit: 0, al: 0, tm2: 0 },
-  bodies: new Map(), corpses: [], items: new Map(), broken: new Set(), killed: new Map(), bloodShown: new Set(), paneShots: [], gap: 4, lastSnapTm: 0, buyKey: '',
+  meals: new Map(), bodies: new Map(), corpses: [], items: new Map(), broken: new Set(), killed: new Map(), bloodShown: new Set(), paneShots: [], gap: 4, lastSnapTm: 0, buyKey: '',
   spectateId: 0, deathTime: 0, deathPos: null, lastKiller: 0,
   bombMesh: null, lastBeep: 0, stepDist: 0, lastTickRealtime: 0,
   lastPhase: null, rtt: 0, lastPingSent: 0, buyOpen: false, teamOpen: false, chatOpen: false, chatTeam: false,
@@ -312,6 +313,7 @@ async function loadMap(id, show) {
   S.cafe = new Cafeteria(S.world);
   S.doors = new Doors(S.world);
   S.pc = armed ? null : findPc(S.map.entities);
+  S.pizza = armed ? null : findPizza(S.map.entities);
   radar.setMap(S.map, S.world.bombTargets, id);
   S.glass = glassPanes(S.world);
   await new Promise((r) => setTimeout(r, 0));
@@ -666,7 +668,7 @@ function resetGameState() {
   if (S.bombMesh) { scene.remove(S.bombMesh); S.bombMesh = null; }
   if (S.self) { scene.remove(S.self.root); S.self = null; }
   if (S.ownBody) { scene.remove(S.ownBody.root); S.ownBody = null; }
-  guide.leave(); people.clear(); labels.clear(); S.person = null; S.stroll = false;
+  guide.leave(); people.clear(); labels.clear(); S.person = null; S.stroll = false; S.meals.clear(); mySlice?.update(camera, null);
   document.documentElement.classList.remove('campus', 'eyes');
   S.pred = null; S.pending = []; S.snaps = []; S.roster.clear(); S.game = null;
   // player ids and the clock start again in another game: a death left here would hide a player there
@@ -1214,7 +1216,7 @@ function updateAimAssist(dt) {
   if (touch.engaged && !st.zoom) turnView(a.dyaw, a.dpitch);
 }
 
-const useLabels = { open: 'Ouvrir la porte', close: 'Fermer la porte', espresso: 'Servir un expresso', filter: 'Servir un café', pc: 'S’asseoir devant le vieux PC', exam: 'Passer un examen', projection: 'Agrandir la projection', lipdub: 'Regarder le lipdub' };
+const useLabels = { open: 'Ouvrir la porte', close: 'Fermer la porte', espresso: 'Servir un expresso', filter: 'Servir un café', pc: 'S’asseoir devant le vieux PC', pizza: 'Prendre une part de pizza', exam: 'Passer un examen', projection: 'Agrandir la projection', lipdub: 'Regarder le lipdub' };
 
 // The other player one faces, close enough for a word.
 function playerAhead(origin, person) {
@@ -1235,13 +1237,17 @@ function playerAhead(origin, person) {
   return best;
 }
 
-// On the campus: who or what is within reach. Returns 'pc', 'game' (the mini-game S.mini), 'write' (to the player S.mate), 'talk' (to S.person), 'exam', 'projection', 'lists' and 'lipdub' (S.watch), or null.
+// On the campus: who or what is within reach. Returns 'pc', 'pizza', 'game' (the mini-game S.mini), 'write' (to the player S.mate), 'talk' (to S.person), 'exam', 'projection', 'lists' and 'lipdub' (S.watch), or null.
 function campusAction(st) {
   S.person = null;
   if (!S.stroll) return null;
   const { origin } = st, { pc } = S;
   if (pc && Math.hypot(pc.at[0] - origin[0], pc.at[1] - origin[1]) < PC_REACH && Math.abs(pc.at[2] - origin[2]) < 50
     && Math.cos((S.yaw - pc.yaw) * DEG) > 0.35) return 'pc';
+  if (S.pizza && !mealOf(S.myId)) {
+    const [dx, dy, dz] = S.pizza.map((v, i) => v - origin[i]), d = Math.hypot(dx, dy);
+    if (d < PIZZA_REACH && Math.abs(dz) < 50 && Math.cos(S.yaw * DEG) * dx + Math.sin(S.yaw * DEG) * dy > d * 0.5) return 'pizza';
+  }
   S.mini = games.near(origin);
   if (guide.arrived && S.mini) return 'game'; // they came to play: the one who brought them has nothing to add
   S.person = people.nearest(origin, S.yaw, serverNow());
@@ -1297,6 +1303,7 @@ function useCampus() {
     if (action === 'lipdub') listsMenu.showLipdub(); else listsMenu.showYears(S.watch.year);
     audio.ui();
   } else if (action === 'write') writeToMate();
+  else if (action === 'pizza') sendSurely({ t: 'pizza' });
   else if (action === 'talk') {
     sendSurely({ t: 'talk', n: S.person.id });
     S.faceTo = { pos: S.person.pos, until: performance.now() + 1500 };
@@ -1785,6 +1792,7 @@ function handleEvent(ev, priv = false) {
       hud.center(S.stroll ? 'Tu es toujours là ?' : 'Vous êtes toujours là ?', `${S.touch ? 'Touche' + (S.stroll ? '' : 'z') + ' l’écran' : 'Bouge' + (S.stroll ? '' : 'z') + ' la souris'} pour rester : sortie dans ${ev.s} s`, 10500);
       break;
     case 'say': people.say(ev.n, ev.s, ev.more); break;
+    case 'pizza': S.meals.set(ev.p, performance.now()); break;
     case 'blind':
       if (S.alive) utility.flash(ev);
       break;
@@ -2159,6 +2167,11 @@ function turnBody(face, vel, speed, dt, to = null) {
   return face + ((((want - face) % 360) + 540) % 360 - 180) * (1 - Math.exp(-dt * (speed > 180 ? 8 : 11)));
 }
 
+// The slice of pizza a player is eating: see render/pizza.js. null when they have none.
+function mealOf(id) { return S.meals.has(id) ? meal(performance.now() - S.meals.get(id)) : null; }
+const eaten = (model, id) => !!model.eat && (S.meals.has(id) || !!model.slice?.visible) && model.eat(performance.now() - (S.meals.get(id) ?? -Infinity));
+let mySlice = null;
+
 // The player's own body, seen from behind.
 function updateSelf(o, dt) {
   if (!S.stroll || !S.self && !visitorReady(look)) return;
@@ -2176,6 +2189,7 @@ function updateSelf(o, dt) {
   q2t([o[0], o[1], o[2] - (st.usehull === 1 ? 18 : 36)], S.self.root.position);
   S.self.root.rotation.y = (S.face - 90) * DEG;
   if (S.self.stroll(st.usehull === 1 ? 1 : Math.max(0, Math.min(1, (28 - st.viewOfs) / 16)), st.velocity, S.face, S.yaw, S.pitch * 0.6, dt, st.onground !== -1)) audio.step(null, speed > 180 ? 0.35 : 0.2);
+  if (eaten(S.self, S.myId)) audio.bite(null);
 }
 
 function updateBodies(dt) {
@@ -2222,6 +2236,7 @@ function updateBodies(dt) {
       b.model.root.rotation.y = (b.face - 90) * DEG;
       if (b.soldier) b.model.setWeapon(null);
       if (b.model.stroll(b.ducked ? 1 : duck, st.vel, b.face, st.yaw, st.pitch * 0.6, dt, (st.flags & 2) !== 0) && speed > 80) audio.step(st.pos, speed > 180 ? 0.6 : 0.35);
+      if (eaten(b.model, id) && b.visible) audio.bite(st.pos);
       const d = Math.hypot(st.pos[0] - camera.position.x, st.pos[1] + camera.position.z);
       b.near = d < 1400 && (d < 200 || S.world.traceLine([camera.position.x, -camera.position.z, camera.position.y], [st.pos[0], st.pos[1], st.pos[2] + 30]).fraction > 0.99);
       const label = labels.all.get('j' + id);
@@ -2406,6 +2421,7 @@ function updateCamera(now, alpha, dt) {
     }
     if (S.stroll && !S.firstPerson) setCameraFrom(chase.place(S.world, eye, S.pitch, S.yaw, dt, S.rush), S.pitch, S.yaw);
     else setCameraFrom(eye, S.pitch + pu[0] + (Math.random() - 0.5) * shake * 3, S.yaw + pu[1] + (Math.random() - 0.5) * shake * 3);
+    if (S.stroll && (mySlice || S.meals.has(S.myId))) (mySlice ??= new SliceInView(scene)).update(camera, S.firstPerson ? mealOf(S.myId) : null);
     if (S.pred.zoom) fovH = zoomFov(S.pred);
     S.renderOrigin = o;
   } else {

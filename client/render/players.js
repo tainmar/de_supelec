@@ -16,6 +16,7 @@ import { evening, dressBody, castShadow, otherColours } from './evening.js';
 import { outfit, build } from './looks.js';
 import { maxSize } from './materials.js';
 import { unfold, unfoldClips } from './folded.js';
+import { Slice, meal } from './pizza.js';
 
 const CAST = {
   1: ['etudiant1', 'prof1', 'etudiante', 'prof2', 'etudiant2', 'prof3'],
@@ -231,6 +232,7 @@ const HAND = {
   R: { side: -1, fingers: new THREE.Vector3(-0.12, -0.3, -1), thumb: new THREE.Vector3(-0.1, 1, -0.3) },
   L: { side: 1, fingers: new THREE.Vector3(0.62, 0.3, -0.75), thumb: new THREE.Vector3(-0.75, 0.25, -0.55) },
   Lpistol: { side: 1, fingers: new THREE.Vector3(0.5, -0.25, -0.8), thumb: new THREE.Vector3(0.1, 1, -0.4) },
+  slice: { side: -1, fingers: new THREE.Vector3(-0.62, 0.32, 0.3), thumb: new THREE.Vector3(-0.1, 0.7, 0.75) },
   Lfree: { side: 1, fingers: new THREE.Vector3(0.45, 0.35, -0.8), thumb: new THREE.Vector3(0.3, 0.9, 0.2) },
   Lunder: { side: 1, fingers: new THREE.Vector3(0.5, -0.45, -0.75), thumb: new THREE.Vector3(-0.35, 0.7, -0.6), elbow: new THREE.Vector3(-1, -0.1, 0.55) },
 };
@@ -576,6 +578,29 @@ export class CharacterModel extends Bones {
     // each foot lands a little after it was the furthest in front, which is at phase 0 and one half
     const passed = (at) => rate > 0 && (before <= at ? s.phase > at || s.phase < before : s.phase > at && s.phase < before);
     return !s.air && s.speed > 60 && (passed(0.07) || passed(0.57));
+  }
+
+  // Eats a slice of pizza taken age ms ago, over whatever the body is doing: after stroll(). Returns true when a bite is taken.
+  eat(age) {
+    const m = meal(age), { bones: b } = this, arm = this.rest.R;
+    if (!m) {
+      if (this.slice?.visible) { this.slice.show(null); for (const [bone, , open] of arm.fingers) bone.quaternion.copy(open); this.bites = 0; }
+      return false;
+    }
+    if (!this.slice) this.gun.add(this.slice = new Slice());
+    this.slice.show(m.bites);
+    // from in front of the chest to the mouth, the tip first
+    const head = this.placeOf(b.Head, v4).clone(), turn = this.turnOf(b.Head, new THREE.Quaternion()).multiply(q1.copy(this.rest.Head).invert());
+    const mouth = new THREE.Vector3(0, 2.6, -4.6 - m.left * 0.94).applyQuaternion(turn).add(head);
+    this.gun.position.set(4.5, -12, -12.5).add(head).lerp(mouth, m.near);
+    this.gun.quaternion.identity().slerp(turn, m.near).multiply(q1.setFromAxisAngle(X, 0.3 - 0.45 * m.near));
+    const before = [arm.upper, arm.fore, arm.hand].map((n) => b[n].quaternion.clone());
+    this.hand('R', HAND.slice, v1.set(0, -0.4, 0.6), this.gun.quaternion);
+    [arm.upper, arm.fore, arm.hand].forEach((n, i) => b[n].quaternion.slerp(before[i], 1 - m.arm));
+    for (const [bone, closed, open] of arm.fingers) bone.quaternion.slerpQuaternions(open, closed, 0.55 * m.arm);
+    const bitten = m.bites > (this.bites ?? 0);
+    this.bites = m.bites;
+    return bitten;
   }
 
   upper(pitch, hold, armed) {

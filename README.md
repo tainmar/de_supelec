@@ -1,13 +1,13 @@
 # de_supelec
 
 The Supélec campus at Gif, in the browser: walk around it with the other visitors, among students and teachers who go about their day.
-Somewhere in there, an old computer still runs a Counter-Strike-like multiplayer game on the **de_supelec** map, which began as a CS 1.6 map made by a student list in 2013. There is nothing to install.
+Somewhere in there, an old computer still runs a Counter-Strike-like multiplayer game on the **de_supelec** map, which began as a CS 1.6 map made by a student list in 2007. There is nothing to install.
 
 **Play now: [supelec.procrastination.land](https://supelec.procrastination.land)**
 
 ## History
 
-- **2013: the map.** *Enjoy* was a *liste BDE*, one of the teams of students who campaign to run the student union (BDE) of Supélec. They made **de_supelec**, a Counter-Strike 1.6 map of their school, and hung their own signs in it (`enjoy`, `teamenjoy`), next to one for BearingPoint.
+- **2007: the map.** *Enjoy* was a *liste BDE*, one of the teams of students who campaign to run the student union (BDE) of Supélec. They made **de_supelec**, a Counter-Strike 1.6 map of their school, and hung their own signs in it (`enjoy`, `teamenjoy`), next to one for BearingPoint.
 - **3 December 2026: the browser game.** This repository starts with that map, played as it was: the first version read the original file directly. That file is no longer in the project, but it is still in the git history: [`maps/de_supelec.bsp`](https://github.com/tainmar/de_supelec/blob/cef6ff5d6b56764051ca16b42545393fe6644773/maps/de_supelec.bsp) ([download](https://github.com/tainmar/de_supelec/raw/cef6ff5d6b56764051ca16b42545393fe6644773/maps/de_supelec.bsp), 4.4 MB).
 - **27 December 2026: a map of our own.** The signs [came down](https://github.com/tainmar/de_supelec/commit/23f6928d68757ef18a177694645bafc48345c6e2), the file was [decompiled into editable sources](https://github.com/tainmar/de_supelec/commit/6878db6ebde33c0c64da331a31eb1c4eaa6826f3), then [removed](https://github.com/tainmar/de_supelec/commit/db2e5fcc8881725adfc45ba5c0c16ed6965564f3). The library, the lecture theatres, the grounds and the halls of residence were added from there.
 - **29 December 2026: the campus.** The site now [opens on a walk](https://github.com/tainmar/de_supelec/commit/db2a0215ddb7c84e7dc3918d404c20ed3ade49f6) among students and staff, and the Counter-Strike game moved to the old computer of the BDE.
@@ -35,6 +35,12 @@ Open [the website](https://supelec.procrastination.land), choose a nickname and 
 The server draws the questions, grades the sheets and decides who won (`crates/server/src/quests.rs`); the questions and their answers are in `crates/server/data/exams.json`, which is never served. The first answer of each line is the right one; choices are shuffled. There are no accounts, so the browser keeps the progress: it does not follow the player to another device, and someone who wants to cheat can edit it.
 
 The 8 subjects are those the school's 2009-2010 brochure lists for the first two years. The questions are original, and what each exam covers within its subject is a guess, not the real syllabus. To add a quest, see `shared/quests.js`.
+
+### Student lists and lipdub
+
+In the corridor of the student clubs, panels show the *listes BDE* of every year from 1993 to 2017: the one that won and became the BDE, and the one that lost, the *BDL*. Face a year and press **E** (on a phone, the action button) to choose a list and watch its *chorée*. In the opposite corridor, in the east wing, a screen plays the Supélec lipdub of 2010.
+
+Names, years, results and video ids are in `shared/lists.js`. Up to 2013 they come from [a video of January 2014](https://www.youtube.com/watch?v=FHCrOXOQ3RQ) that presents every list. Who won in 2014, 2015 and 2017 was not found, and neither were the opponents of 2014 and 2015, nor some logos and videos: corrections are welcome. The videos stay on YouTube and play in its own player, which is only loaded once someone chooses to watch.
 
 ### Away players
 
@@ -185,8 +191,9 @@ Furniture, belongings and cars are modelled in code in `client/objects/`, one fi
 
 ## Credits and licences
 
-- **de_supelec** map: CS 1.6 map made in 2013 by the BDE list Enjoy (see [History](#history)), provided by the owner of this repository. The original WAD textures (including `supelec.wad`) are not available: the signs (Cafet', RU, logo…) are redrawn procedurally.
+- **de_supelec** map: CS 1.6 map made in 2007 by the BDE list Enjoy (see [History](#history)), provided by the owner of this repository. The original WAD textures (including `supelec.wad`) are not available: the signs (Cafet', RU, logo…) are redrawn procedurally.
 - Campus materials (`client/render/campus.js`: stone floor, slatted ceiling, coloured panels, wood, floors) and the hall mural: redrawn procedurally, with the "Lipdub Supélec 2010" and the music video of "Computer Camp Love" by Datarock as visual references. No image from these videos is used.
+- Logos of the student lists (`client/assets/listes/`): they belong to the lists that drew them, and are not under a free licence. Taken from the videos of these lists on YouTube and from their channels. The dances and the lipdub are played from YouTube, not copied.
 - Photo textures, **CC0 1.0**:
   - [ambientCG](https://ambientcg.com): Tiles043, WoodFloor051, Concrete034, Metal032, Grass004 (`lawn`);
   - [Poly Haven](https://polyhaven.com): corrugated_iron, metal_plate, painted_plaster_wall (`plaster`), asphalt_02 (`asphalt`), gravel_floor (`gravel`), bark_brown_02 (`bark`), forrest_ground_01 (`undergrowth`), and the HDR sky `kloofendal_48d_partly_cloudy_puresky`.

@@ -38,6 +38,8 @@ import { Labels, PeopleView } from './people.js';
 import { Hud, renderPresent, renderScoreboard, renderBuyMenu, BUY_LIST, WEAPON_LABEL } from './hud.js';
 import { TouchControls, noDefault } from './touch.js';
 import { Quests } from './quests.js';
+import { ListsMenu } from './lists.js';
+import { listsOf, LISTS, YEARS, watchable } from '/shared/lists.js';
 import { inAmphi } from '/shared/places.js';
 import { limitTextureSize } from './render/materials.js';
 import { ContactPass } from './render/post.js';
@@ -194,6 +196,7 @@ const labels = new Labels($('labels'));
 const people = new PeopleView(scene, labels, HANDHELD ? 9 : 24, HANDHELD ? 1500 : 2600);
 const chase = new ChaseCamera();
 const quests = new Quests({ send: (m) => send(m), onDone: () => audio.notice(), close: () => closeMenus() });
+const listsMenu = new ListsMenu({ onSound: (on) => audio.setVolume(on ? 0 : settings.volume), stillHere: () => reportInput(), close: () => closeMenus() });
 
 // ------------------------------------------------------------------ state
 // stroll: on the open campus, unarmed and seen from behind. Otherwise in a game of Counter-Strike.
@@ -261,7 +264,7 @@ async function loadMap(id, show) {
   radar.setMap(S.map, S.world.bombTargets, id);
   S.glass = glassPanes(S.world);
   await new Promise((r) => setTimeout(r, 0));
-  const wr = new WorldRenderer(S.map, S.world, renderer, HANDHELD);
+  const wr = new WorldRenderer(S.map, S.world, renderer, HANDHELD, !armed);
   wr.setQuality(settings.quality === 'high');
   await wr.load((k) => show(`Textures… ${Math.round(k * 100)} %`));
   S.worldRenderer = worldRenderer = wr;
@@ -551,9 +554,10 @@ function resetGameState() {
 
 // ------------------------------------------------------------------ screens
 
-const MENUS = ['lobby', 'pcMenu', 'teamMenu', 'buyMenu', 'pauseMenu', 'questMenu', 'examMenu'];
+const MENUS = ['lobby', 'pcMenu', 'teamMenu', 'buyMenu', 'pauseMenu', 'questMenu', 'examMenu', 'listsMenu'];
 function showScreen(name) {
   if (name === 'lobby' || name === 'pcMenu') $(name).querySelector('.nameSlot').append($('nameLabel')); // the same field on both
+  if (name !== 'listsMenu') listsMenu.closed();
   for (const id of MENUS) $(id).classList.toggle('hidden', id !== name);
   S.teamOpen = name === 'teamMenu';
   S.buyOpen = name === 'buyMenu';
@@ -853,6 +857,7 @@ document.addEventListener('keydown', (e) => {
   if (!$('questMenu').classList.contains('hidden') && (e.code === 'Escape' || e.code === 'KeyO')) { closeMenus(); return; }
   // not in the middle of an exam: the sheet would be lost
   if (e.code === 'Escape' && !$('examMenu').classList.contains('hidden') && !quests.sheet) { closeMenus(); return; }
+  if (e.code === 'Escape' && !$('listsMenu').classList.contains('hidden')) { closeMenus(); return; }
   if (S.teamOpen) {
     if (e.code === 'Escape' && S.team !== SPEC) { closeMenus(); }
     return;
@@ -1018,7 +1023,7 @@ function updateAimAssist(dt) {
   if (touch.engaged && !st.zoom) turnView(a.dyaw, a.dpitch);
 }
 
-const useLabels = { open: 'Ouvrir la porte', close: 'Fermer la porte', espresso: 'Servir un expresso', filter: 'Servir un café', pc: 'S’asseoir devant le vieux PC', exam: 'Passer un examen' };
+const useLabels = { open: 'Ouvrir la porte', close: 'Fermer la porte', espresso: 'Servir un expresso', filter: 'Servir un café', pc: 'S’asseoir devant le vieux PC', exam: 'Passer un examen', lipdub: 'Regarder le lipdub' };
 
 // The other player one faces, close enough for a word.
 function playerAhead(origin) {
@@ -1031,7 +1036,7 @@ function playerAhead(origin) {
   return best;
 }
 
-// On the campus: who or what is within reach. Returns 'pc', 'write' (to the player S.mate), 'talk' (to S.person), 'exam', or null.
+// On the campus: who or what is within reach. Returns 'pc', 'write' (to the player S.mate), 'talk' (to S.person), 'exam', 'lists' and 'lipdub' (S.watch), or null.
 function campusAction(st) {
   S.person = null;
   if (!S.stroll) return null;
@@ -1042,13 +1047,16 @@ function campusAction(st) {
   if (S.mate !== null) return 'write';
   S.person = people.nearest(origin, S.yaw);
   if (S.person) return 'talk';
+  S.watch = watchable([origin[0], origin[1], origin[2] + st.viewOfs], S.yaw, S.pitch);
+  if (S.watch) return S.watch.lipdub ? 'lipdub' : 'lists';
   return inAmphi(S.world, st) ? 'exam' : null;
 }
 function writeToMate() {
   S.faceTo = { pos: S.bodies.get(S.mate).pos, until: performance.now() + 1500 };
   openChat(false);
 }
-function actionLabel(action) { return action === 'talk' ? 'Parler : ' + S.person.name : action === 'write' ? 'Écrire à ' + playerName(S.mate) : useLabels[action]; }
+function actionLabel(action) { return action === 'talk' ? 'Parler : ' + S.person.name : action === 'write' ? 'Écrire à ' + playerName(S.mate) : action === 'lists' ? listsLabel(S.watch.year) : useLabels[action]; }
+function listsLabel(year) { return `Listes ${year} : ${listsOf(YEARS.find((y) => y.year === year)).map((id) => LISTS[id].name).join(' et ')}`; }
 
 // Does what the contextual button says when it is not the server's business. Returns whether it did.
 function useCampus() {
@@ -1066,6 +1074,12 @@ function useCampus() {
     keys.clear();
     quests.chooseExam();
     showScreen('examMenu');
+    audio.ui();
+  } else if (action === 'lists' || action === 'lipdub') {
+    unlockPointer();
+    keys.clear();
+    showScreen('listsMenu');
+    if (action === 'lipdub') listsMenu.showLipdub(); else listsMenu.showYears(S.watch.year);
     audio.ui();
   } else if (action === 'write') writeToMate();
   else if (action === 'talk') {

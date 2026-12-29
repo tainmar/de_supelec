@@ -11,6 +11,7 @@ import { Trees } from './trees.js';
 import { bevels } from './bevel.js';
 import { addDetails, PALETTE, COLORS } from './details.js';
 import { hangProps, propsSheet } from './props.js';
+import { hangLists, TAKEN } from './lists.js';
 import { lookOf, furnishJanet, growPlant } from './interior.js';
 import { hangLamps } from './lamps.js';
 import { furnish } from '../objects/index.js';
@@ -135,7 +136,9 @@ const GLOSSY_DARK = new Set(['facade', 'rez2_win', 'rez2_bay', 'rez1_facade', 'c
 
 export class WorldRenderer {
   // light: small screens and slow machines, with smaller reflections
-  constructor(map, world, renderer, light = false) {
+  // light: for phones. stroll: the open campus, where the student lists hang
+  constructor(map, world, renderer, light = false, stroll = false) {
+    this.stroll = stroll;
     this.renderer = renderer;
     this.map = map;
     this.world = world;
@@ -462,6 +465,7 @@ export class WorldRenderer {
     if (!leaf && this.map.textures.some((t) => t.name === 'pizzeria')) {
       const taken = WALL_LOGOS.map(({ at, w }) => [...at, w / 2]);
       for (let x = MURAL.x[0]; x <= MURAL.x[1]; x += 50) taken.push([x, MURAL.y, 300, 70]);
+      if (this.stroll) taken.push(...TAKEN);
       hangProps(this.map, { picture, box, disc, clear: (a, b) => !blocked(a, b), taken, colors: COLORS });
     }
     if (!idx.length) return [];
@@ -626,6 +630,7 @@ export class WorldRenderer {
     if (this.map.textures.some((t) => t.name === 'pizzeria')) { // the school is part of this map
       this.addWallLogos();
       this.addMural();
+      if (this.stroll) hangLists(this.group, Math.min(8, this.maxAniso), this.light);
       this.addPizzaOven();
       this.addCourtLines();
     }

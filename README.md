@@ -84,6 +84,7 @@ The rules come from CS 1.6: freeze time, buying in the spawn zone, economy ($800
 npm install
 npm start          # http://localhost:3000
 npm test           # engine, rules, networking, maps, campus people, touch aids, weapon pack
+npm run playtest   # two browsers play a round against each other (needs Playwright)
 ```
 
 Node ≥ 22.15. Set the port with `PORT`. In production, set `NODE_ENV=production` (files are cached in memory).

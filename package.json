@@ -11,7 +11,8 @@
     "start": "exec node --experimental-loader=@opentelemetry/instrumentation/hook.mjs --import ./server/tracing.js server/index.js",
     "dev": "node --watch server/index.js",
     "map": "node tools/map/compile.mjs",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "playtest": "node tools/playtest/play.cjs"
   },
   "dependencies": {
     "@opentelemetry/api": "1.10.0",

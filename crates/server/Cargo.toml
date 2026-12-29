@@ -14,7 +14,15 @@ serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["float_roundtrip"] } # both sides must read the same numbers
 rand = "0.10"
 flate2 = "1"
+# Accounts: see accounts.rs. Without a database, the game runs without them.
+sqlx = { version = "0.9", default-features = false, features = ["macros", "migrate", "postgres", "runtime-tokio"] }
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls"] }
+hmac = "0.13"
+sha2 = "0.11"
 # Traces, sent to Railway: see telemetry.rs.
 opentelemetry = { version = "0.33", default-features = false, features = ["trace"] }
 opentelemetry_sdk = { version = "0.33", default-features = false, features = ["trace"] }
 opentelemetry-otlp = { version = "0.33", default-features = false, features = ["trace", "http-proto", "http-json", "reqwest-blocking-client", "reqwest-rustls"] }
+
+[dev-dependencies]
+tower = { version = "0.5", features = ["util"] }

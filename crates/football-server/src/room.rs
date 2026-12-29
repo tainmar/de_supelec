@@ -1,5 +1,5 @@
 //! One match and the people in it.
-use crate::{Announce, MAX_WATCHERS, Summary};
+use crate::{Announce, Keep, MAX_WATCHERS, Played, Summary};
 use axum::extract::ws::Message;
 use football::{Event, HALF_TIME, HUMANS, Input, Match, PLAYERS, Phase, TICK_RATE, V2, is_keeper};
 use serde_json::{Value, json};
@@ -42,6 +42,7 @@ pub struct Join {
     pub look: String,
     pub team: Option<u8>,
     pub campus: Option<(String, u32)>,
+    pub account: Option<i64>,
     pub out: mpsc::Sender<Message>,
     /// Dropped without an answer when there is no place left.
     pub answer: oneshot::Sender<u32>,
@@ -62,11 +63,11 @@ pub struct Room {
 }
 
 impl Room {
-    pub fn open(code: String, announce: Announce) -> Room {
+    pub fn open(code: String, announce: Announce, keep: Keep) -> Room {
         let (to, inbox) = mpsc::channel(1024);
         let summary = Summary { code, host: String::new(), players: 0, max: HUMANS, score: [0, 0], from: None };
         let summary = Arc::new(Mutex::new(summary));
-        tokio::spawn(Live::new(summary.clone(), announce).run(inbox));
+        tokio::spawn(Live::new(summary.clone(), announce, keep).run(inbox));
         Room { to, summary }
     }
 
@@ -99,6 +100,7 @@ pub fn new_code() -> String {
 struct Person {
     name: String,
     campus: Option<(String, u32)>,
+    account: Option<i64>,
     slot: Option<usize>, // none for those who watch
     out: mpsc::Sender<Message>,
     inputs: VecDeque<(u32, Input)>,
@@ -116,11 +118,12 @@ struct Live {
     summary: Arc<Mutex<Summary>>,
     code: String,
     announce: Announce,
+    keep: Keep,
     dirty: bool, // who plays has changed
 }
 
 impl Live {
-    fn new(summary: Arc<Mutex<Summary>>, announce: Announce) -> Live {
+    fn new(summary: Arc<Mutex<Summary>>, announce: Announce, keep: Keep) -> Live {
         let seed = random();
         // everyone wears something else
         let mut looks: [usize; 15] = std::array::from_fn(|i| i);
@@ -135,6 +138,7 @@ impl Live {
             looks: std::array::from_fn(|i| looks[i]),
             summary,
             announce,
+            keep,
             code,
             dirty: true,
         }
@@ -233,6 +237,7 @@ impl Live {
         let person = Person {
             name: j.name,
             campus: j.campus,
+            account: j.account,
             slot,
             out: j.out,
             inputs: VecDeque::new(),
@@ -287,9 +292,14 @@ impl Live {
     /// The quest of shared/quests.js. Beating the computer counts: that is what someone alone plays against.
     fn reward_winners(&self) {
         let [a, b] = self.m.score;
+        let side = |p: &Person| p.slot.map(|slot| self.m.humans[slot].team);
         for (&id, p) in &self.people {
             let Some(slot) = p.slot.filter(|_| p.played >= PLAYED_TO_WIN) else { continue };
             let (ours, theirs) = if self.m.humans[slot].team == 0 { (a, b) } else { (b, a) };
+            if let Some(account) = p.account {
+                let against = self.people.values().filter(|q| side(q).is_some() && side(q) != side(p)).count();
+                (self.keep)(Played { account, won: ours > theirs, goals: p.goals, against });
+            }
             if ours > theirs {
                 self.tell(id, json!({ "t": "quest", "q": "foot" }));
             }
@@ -391,9 +401,12 @@ mod tests {
     use super::*;
 
     fn enter(live: &mut Live, team: Option<u8>) -> (u32, mpsc::Receiver<Message>) {
+        enter_as(live, team, None)
+    }
+    fn enter_as(live: &mut Live, team: Option<u8>, account: Option<i64>) -> (u32, mpsc::Receiver<Message>) {
         let (out, inbox) = mpsc::channel(100_000);
         let (answer, mut id) = oneshot::channel();
-        live.join(Join { watch: team.is_none(), name: "A".into(), look: String::new(), team, campus: None, out, answer });
+        live.join(Join { watch: team.is_none(), name: "A".into(), look: String::new(), team, campus: None, account, out, answer });
         (id.try_recv().unwrap(), inbox)
     }
 
@@ -420,7 +433,28 @@ mod tests {
 
     fn live() -> Live {
         let summary = Summary { code: "ABCDE".into(), host: String::new(), players: 0, max: HUMANS, score: [0, 0], from: None };
-        Live::new(Arc::new(Mutex::new(summary)), Arc::new(|_| {}))
+        Live::new(Arc::new(Mutex::new(summary)), Arc::new(|_| {}), Arc::new(|_| {}))
+    }
+
+    #[tokio::test]
+    async fn the_end_of_a_match_is_kept_for_whoever_is_signed_in_and_played() {
+        let kept = Arc::new(Mutex::new(vec![]));
+        let (mut live, book) = (live(), kept.clone());
+        live.keep = Arc::new(move |p| book.lock().unwrap().push(p));
+        let (a, _a) = enter_as(&mut live, Some(0), Some(7));
+        let (b, _b) = enter_as(&mut live, Some(1), Some(8));
+        let (c, _c) = enter_as(&mut live, Some(1), None);
+        let (_, _asleep) = enter_as(&mut live, Some(0), Some(9));
+        play(&mut live, [2, 1], &[a, b, c], |m| m.half == 1 && m.clock < 1.0);
+        live.people.get_mut(&a).unwrap().goals = 2;
+        play(&mut live, [2, 1], &[a, b, c], |m| m.phase == Phase::End);
+        let mut kept = kept.lock().unwrap().clone();
+        kept.sort_by_key(|p| p.account);
+        let goals = kept[1].goals;
+        assert_eq!(
+            kept,
+            [Played { account: 7, won: true, goals: 2, against: 2 }, Played { account: 8, won: false, goals, against: 2 }]
+        );
     }
 
     #[tokio::test]

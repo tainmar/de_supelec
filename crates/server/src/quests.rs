@@ -1,10 +1,11 @@
 //! What the server decides about the quests: the exams and their grades, and who deserves the victory of a match.
-//! Nothing is stored here: the browser remembers what was achieved. See shared/quests.js.
+//! The browser remembers what was achieved, and the server too for someone signed in: results.rs. See shared/quests.js.
 use crate::random::{Random, shuffle};
-use crate::room::{Player, Room};
+use crate::results::Feat;
+use crate::room::Room;
 use serde_json::{Value, json};
 use sim::campus::in_amphi;
-use sim::constants::{SPEC, Team};
+use sim::constants::{CT, SPEC, T, Team};
 use std::collections::BTreeMap;
 use std::sync::LazyLock;
 
@@ -64,6 +65,7 @@ impl Room {
         let out =
             json!({ "t": "grade", "s": sheet.subject, "g": grade, "ok": grade > PASS_ABOVE, "r": sheet.right, "w": sheet.why });
         p.link.send(out.to_string());
+        self.diary.write(p.account, Feat::Exam { subject: sheet.subject, grade });
     }
 
     /// At the end of each round: it counts for those who had someone in front of them, there and not away.
@@ -75,9 +77,15 @@ impl Room {
     }
 
     pub fn reward_winners(&mut self, winner: Team) {
-        let deserves = |p: &&mut Player| p.team == winner && p.rounds >= ROUNDS_TO_WIN;
-        for p in self.players.values_mut().filter(deserves) {
-            p.tell(json!({ "e": "quest", "q": "cs" }));
+        let count = |team: Team| self.players.values().filter(|p| p.team == team).count();
+        let sides = [T, CT].map(|team| (team, count(if team == T { CT } else { T })));
+        for p in self.players.values_mut().filter(|p| p.rounds >= ROUNDS_TO_WIN) {
+            let Some((_, against)) = sides.into_iter().find(|(team, _)| *team == p.team) else { continue };
+            let (won, points) = (p.team == winner, p.kills.max(0) as u32);
+            self.diary.write(p.account, Feat::Match { game: "cs", won, points, against });
+            if won {
+                p.tell(json!({ "e": "quest", "q": "cs" }));
+            }
         }
     }
 }

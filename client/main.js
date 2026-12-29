@@ -37,7 +37,9 @@ import { ChaseCamera } from './chase.js';
 import { Labels, PeopleView } from './people.js';
 import { Hud, renderPresent, renderScoreboard, renderBuyMenu, BUY_LIST, WEAPON_LABEL } from './hud.js';
 import { TouchControls, noDefault } from './touch.js';
+import { Account } from './account.js';
 import { Quests } from './quests.js';
+import { loadRanks } from './ranks.js';
 import { ListsMenu } from './lists.js';
 import { listsOf, LISTS, YEARS, watchable } from '/shared/lists.js';
 import { inAmphi } from '/shared/places.js';
@@ -514,7 +516,7 @@ async function connect(mode, button = $(mode + 'Btn'), at = undefined) {
         mapOfRoom(lost).then((map) => { if (!map && S.ws === ws) forgetRoom(); }).catch(() => { /* offline: it may still be there */ });
       }
       useLobby();
-    } else if (!$('lobbyMsg').textContent.startsWith('Partie')) {
+    } else if ($('lobbyMsg').textContent === 'Connexion…') { // otherwise it says why the server refused
       lobbyMsg('Impossible de se connecter au serveur.');
     }
   };
@@ -542,6 +544,12 @@ function backToCampus() {
   leaveRoom(); // came by an invitation: they have yet to choose a character
   arriveAt = 'pc';
 }
+
+// Signed in or out at the old computer: the campus must know who is there from now on.
+const account = new Account({
+  onChange: () => { if (S.connected && S.stroll) backToCampus(); },
+  onDone: (done) => quests.merge(done),
+});
 
 $('campusBtn').addEventListener('click', () => connect('campus', $('campusBtn'), arriveAt));
 $('pcClose').addEventListener('click', () => { if (S.connected) closeMenus(); else backToCampus(); });
@@ -577,9 +585,9 @@ function resetGameState() {
 
 // ------------------------------------------------------------------ screens
 
-const MENUS = ['lobby', 'pcMenu', 'teamMenu', 'buyMenu', 'pauseMenu', 'questMenu', 'examMenu', 'listsMenu'];
+const MENUS = ['lobby', 'pcMenu', 'teamMenu', 'buyMenu', 'pauseMenu', 'questMenu', 'ranksMenu', 'examMenu', 'listsMenu'];
 function showScreen(name) {
-  if (name === 'lobby' || name === 'pcMenu') $(name).querySelector('.nameSlot').append($('nameLabel')); // the same field on both
+  if (name === 'lobby' || name === 'pcMenu') $(name).querySelector('.nameSlot').append($('nameBox')); // the same field on both
   if (name !== 'listsMenu') listsMenu.closed();
   for (const id of MENUS) $(id).classList.toggle('hidden', id !== name);
   S.teamOpen = name === 'teamMenu';
@@ -641,6 +649,9 @@ $('unstuckBtn').addEventListener('click', () => {
   closeMenus();
 });
 $('questBtn').addEventListener('click', () => showScreen('questMenu'));
+for (const b of document.querySelectorAll('.ranksBtn')) b.addEventListener('click', () => { showScreen('ranksMenu'); loadRanks(account.name); });
+const closeRanks = () => { if (S.connected) closeMenus(); else showScreen('lobby'); };
+$('ranksClose').addEventListener('click', closeRanks);
 $('pauseTeamBtn').addEventListener('click', () => openTeamMenu());
 $('leaveBtn').addEventListener('click', () => {
   if (S.stroll) { leaveRoom(); location.href = '/'; } else backToCampus();
@@ -883,6 +894,7 @@ document.addEventListener('keydown', (e) => {
   if (!$('questMenu').classList.contains('hidden') && (e.code === 'Escape' || e.code === 'KeyO')) { closeMenus(); return; }
   // not in the middle of an exam: the sheet would be lost
   if (e.code === 'Escape' && !$('examMenu').classList.contains('hidden') && !quests.sheet) { closeMenus(); return; }
+  if (e.code === 'Escape' && !$('ranksMenu').classList.contains('hidden')) { closeRanks(); return; }
   if (e.code === 'Escape' && !$('listsMenu').classList.contains('hidden')) { closeMenus(); return; }
   if (S.teamOpen) {
     if (e.code === 'Escape' && S.team !== SPEC) { closeMenus(); }
@@ -1300,8 +1312,9 @@ function onMessage(m) {
   switch (m.t) {
     case 'welcome': onWelcome(m); break;
     case 'error': {
-      const msgs = { notfound: 'Partie introuvable. Vérifiez le code.', full: 'Le serveur est plein.', roomfull: 'La partie est pleine.' };
+      const msgs = { notfound: 'Partie introuvable. Vérifiez le code.', full: 'Le serveur est plein.', roomfull: 'La partie est pleine.', nametaken: 'Ce pseudo est réservé.' };
       lobbyMsg(msgs[m.k] || 'Erreur.');
+      if (m.k === 'nametaken') account.refused();
       if (S.ws) S.ws.close();
       break;
     }

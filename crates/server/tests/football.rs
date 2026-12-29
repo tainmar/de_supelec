@@ -3,14 +3,15 @@ mod common;
 use common::Ear;
 use serde_json::{Value, json};
 use server::hub::Hub;
+use server::results::Diary;
 use std::path::Path;
 
 #[test]
 fn a_football_match_is_announced_to_everybody_but_its_host() {
-    let hub = Hub::new(Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."))).unwrap();
+    let hub = Hub::new(Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../..")), Diary::default()).unwrap();
     let enter = |hello: Value| {
         let ear = Ear::default();
-        (hub.enter(&hello, Box::new(ear.clone())).ok().unwrap(), ear)
+        (hub.enter(&hello, None, Box::new(ear.clone())).ok().unwrap(), ear)
     };
     let (seat, host) = enter(json!({ "t": "campus", "name": "Host" }));
     let (_, walker) = enter(json!({ "t": "campus", "name": "Walker" }));

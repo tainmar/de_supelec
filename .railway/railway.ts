@@ -5,9 +5,15 @@
 //
 // PR environments are a project setting this file cannot express. They are
 // switched on in Railway: Project Settings > Environments > PR Environments.
-import { defineRailway, github, preserve, project, service } from "railway/iac";
+import { defineRailway, github, postgres, preserve, project, service } from "railway/iac";
 
 export default defineRailway(() => {
+  // Nicknames reserved with an email address. In the same place as the game, in Europe.
+  const db = postgres("postgres", {
+    region: "europe-west4-drams3a",
+    volume: { backupSchedules: ["DAILY", "WEEKLY"] },
+  });
+
   const game = service("game", {
     // checkSuites is "Wait for CI" in the dashboard. It makes a deployment wait for
     // .github/workflows/wait-for-matches.yml, which ends when nobody is in a match.
@@ -26,11 +32,22 @@ export default defineRailway(() => {
     cdn: { enabled: true },
     // Railway only receives traces, and exporting metrics every minute would keep the
     // service from sleeping.
-    env: { NODE_ENV: preserve(), OTEL_METRICS_EXPORTER: "none", OTEL_LOGS_EXPORTER: "none" },
+    env: {
+      NODE_ENV: preserve(),
+      OTEL_METRICS_EXPORTER: "none",
+      OTEL_LOGS_EXPORTER: "none",
+      DATABASE_URL: db.env.DATABASE_URL,
+      // Made by Railway the first time, then kept. It turns addresses into what the database holds of them:
+      // with another one, nobody could sign in again.
+      ACCOUNTS_KEY: { generator: "${{secret(64)}}", isSealed: true },
+      // Set once by hand, never here: this repository is public. Without it there are no accounts.
+      RESEND_API_KEY: preserve(),
+      EMAIL_FROM: "de_supelec <pseudo@supelec.procrastination.land>",
+    },
   });
 
   return project("de_supelec", {
     id: "c6cd6f32-5f43-46e1-bde3-ca7f23fb418c",
-    resources: [game],
+    resources: [db, game],
   });
 });

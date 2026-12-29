@@ -1,5 +1,6 @@
 // The quests on screen: the list, the exam and its correction, and the banner when one is achieved.
-// The server draws the questions and grades them (crates/server/src/quests.rs); the browser keeps the progress.
+// The server draws the questions and grades them (crates/server/src/quests.rs); the browser keeps the progress,
+// and so does the server for somebody signed in.
 import { EXAMS, QUESTS, cleanProgress, passed, questDone, questState } from '/shared/quests.js';
 
 const KEY = 'desupelec.quests';
@@ -38,6 +39,18 @@ export class Quests {
     try { localStorage.setItem(KEY, JSON.stringify(this.progress)); } catch { /* kept until the page closes */ }
     this.render();
     for (const q of QUESTS) if (!before.includes(q) && questDone(q, this.progress)) this.banner('Mission accomplie', q.title);
+  }
+
+  // What the server remembers of somebody who signs in, on top of what this browser does. No banner: it is not news.
+  merge(done) {
+    this.load();
+    const theirs = cleanProgress(done);
+    for (const { id, steps } of QUESTS) {
+      if (!steps) { if (theirs[id]) this.progress[id] = true; continue; }
+      for (const [s, g] of Object.entries(theirs[id])) this.progress[id][s] = Math.max(this.progress[id][s] ?? 0, g);
+    }
+    try { localStorage.setItem(KEY, JSON.stringify(this.progress)); } catch { /* kept until the page closes */ }
+    this.render();
   }
 
   // The server says that a quest without steps is achieved.

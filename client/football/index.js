@@ -82,7 +82,7 @@ export class Football {
     else if (m.t === 'idle') this.say('Tu es toujours là ?', `Touche quelque chose, ou tu sors du match dans ${m.s} s`, 9000);
     else if (m.t === 'error') {
       this.stop();
-      this.game.toast({ notfound: 'Ce match de foot est terminé.', roomfull: 'Ce match est complet : 4 joueurs de chaque côté.', full: 'Tous les terrains sont pris.' }[m.k] ?? 'Impossible de jouer.');
+      this.game.toast({ notfound: 'Ce match de foot est terminé.', roomfull: 'Ce match est complet : 4 joueurs de chaque côté.', full: 'Tous les terrains sont pris.', nametaken: 'Ce pseudo est réservé : change-le ou connecte-toi à l’accueil.' }[m.k] ?? 'Impossible de jouer.');
     }
   }
 

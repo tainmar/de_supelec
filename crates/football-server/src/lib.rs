@@ -8,8 +8,8 @@
 
 mod room;
 
-use axum::extract::State;
 use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
+use axum::extract::{Extension, State};
 use axum::response::Response;
 use axum::routing::get;
 use axum::{Json, Router};
@@ -25,6 +25,21 @@ const MAX_ROOMS: usize = 100;
 const MAX_WATCHERS: usize = 40; // per match
 
 type Announce = Arc<dyn Fn(&Summary) + Send + Sync>;
+
+/// Under which name somebody plays when they ask for one, or why they cannot. Whoever knows the reserved nicknames puts it
+/// in the extensions of the request; without it, every name goes.
+#[derive(Clone)]
+pub struct NameRule(Arc<Rule>);
+type Rule = dyn Fn(&str) -> Result<String, &'static str> + Send + Sync;
+
+impl NameRule {
+    pub fn new(rule: impl Fn(&str) -> Result<String, &'static str> + Send + Sync + 'static) -> Self {
+        Self(Arc::new(rule))
+    }
+    pub fn check(&self, asked: &str) -> Result<String, &'static str> {
+        (self.0)(asked)
+    }
+}
 
 /// All the matches being played. Cloning it shares them.
 #[derive(Clone)]
@@ -126,18 +141,27 @@ async fn matches(State(football): State<Football>) -> Json<Vec<Summary>> {
     Json(football.summaries())
 }
 
-async fn connect(State(football): State<Football>, ws: WebSocketUpgrade) -> Response {
-    ws.max_message_size(4096).on_upgrade(move |socket| serve(socket, football))
+async fn connect(State(football): State<Football>, names: Option<Extension<NameRule>>, ws: WebSocketUpgrade) -> Response {
+    ws.max_message_size(4096).on_upgrade(move |socket| serve(socket, football, names.map(|n| n.0)))
 }
 
 fn clean(text: &str, max: usize) -> String {
     text.chars().filter(|c| !c.is_control()).take(max).collect::<String>().trim().to_string()
 }
 
-async fn serve(mut ws: WebSocket, football: Football) {
+async fn serve(mut ws: WebSocket, football: Football, names: Option<NameRule>) {
     let hello = tokio::time::timeout(Duration::from_secs(10), ws.recv()).await;
     let Ok(Some(Ok(Message::Text(text)))) = hello else { return };
-    let Ok(hello) = serde_json::from_str::<Hello>(&text) else { return };
+    let Ok(mut hello) = serde_json::from_str::<Hello>(&text) else { return };
+    if let Some(names) = names.filter(|_| hello.t == Kind::Play) {
+        match names.check(&hello.name) {
+            Ok(name) => hello.name = name,
+            Err(why) => {
+                let _ = ws.send(Message::Text(serde_json::json!({ "t": "error", "k": why }).to_string().into())).await;
+                return;
+            }
+        }
+    }
     // the room may end, or its last place go, between the moment it is chosen and the moment it answers
     let mut entered = Err("full");
     for _ in 0..3 {

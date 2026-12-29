@@ -70,6 +70,18 @@ html:not(.touch) .touch-only, html.touch .mouse-only { display: none !important;
 #looks input:focus-visible + img { outline: 2px solid var(--text); outline-offset: 1px; }
 #looks:disabled { opacity: .5; }
 #lobbyMsg { min-height: 20px; color: #ffb3ab; font-size: 14px; }
+#nameBox { display: flex; flex-direction: column; gap: 8px; }
+#nameInput:disabled { opacity: .75; }
+#account { font-size: 13px; }
+#accountMine { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 14px; }
+#accountMine span { color: #8fd48f; }
+#accountForm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+#accountForm input { flex: 1 1 180px; min-width: 0; }
+#accountWhy { margin: 8px 0 0; }
+#accountMsg { color: #ffd0a0; }
+#accountMsg:not(:empty) { margin-top: 8px; }
+button.link, button.link:hover:not(:disabled) { background: none; border: 0; padding: 4px 0; color: var(--muted); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+button.link:hover:not(:disabled) { color: var(--text); }
 .help { color: var(--muted); font-size: 13px; }
 .help summary { cursor: pointer; }
 .help ul { padding-left: 18px; margin: 8px 0 0; }

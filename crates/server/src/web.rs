@@ -1,16 +1,18 @@
 //! Every address the server answers.
+use crate::account_routes::{self, identify};
+use crate::accounts::Accounts;
 use crate::connection::{self, MAX_MESSAGE};
 use crate::files::Files;
 use crate::hub::Hub;
 use crate::telemetry;
 use axum::Router;
 use axum::extract::ws::WebSocketUpgrade;
-use axum::extract::{ConnectInfo, Query, Request, State};
+use axum::extract::{ConnectInfo, Extension, Query, Request, State};
 use axum::http::{HeaderMap, Method, StatusCode, header};
-use axum::middleware::from_fn;
+use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{any, get};
-use football_server::Football;
+use football_server::{Football, NameRule};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::net::SocketAddr;
@@ -26,7 +28,7 @@ pub struct Site {
 
 const FRESH: [(header::HeaderName, &str); 1] = [(header::CACHE_CONTROL, "no-store")];
 
-pub fn router(site: Arc<Site>) -> Router {
+pub fn router(site: Arc<Site>, accounts: Accounts) -> Router {
     Router::new()
         .route("/health", any(async |State(s): State<Arc<Site>>| axum::Json(s.hub.health(s.football.matches()))))
         .route("/rooms", any(async |State(s): State<Arc<Site>>| (FRESH, axum::Json(s.hub.listed()))))
@@ -36,6 +38,8 @@ pub fn router(site: Arc<Site>) -> Router {
         .fallback(file)
         .with_state(site.clone())
         .merge(football_server::router(site.football.clone()))
+        .merge(account_routes::router(accounts.clone()))
+        .layer(from_fn_with_state(accounts, identify))
         .layer(from_fn(telemetry::trace))
 }
 
@@ -49,12 +53,17 @@ async fn room(
     (status, FRESH, axum::Json::<Value>(json!({ "map": map }))).into_response()
 }
 
-async fn enter(State(site): State<Arc<Site>>, headers: HeaderMap, upgrade: WebSocketUpgrade) -> Response {
+async fn enter(
+    State(site): State<Arc<Site>>,
+    Extension(names): Extension<NameRule>,
+    headers: HeaderMap,
+    upgrade: WebSocketUpgrade,
+) -> Response {
     let hub = site.hub.clone();
     upgrade
         .max_message_size(MAX_MESSAGE)
         .max_frame_size(MAX_MESSAGE)
-        .on_upgrade(move |socket| connection::serve(socket, hub, headers))
+        .on_upgrade(move |socket| connection::serve(socket, hub, names, headers))
 }
 
 async fn file(State(site): State<Arc<Site>>, req: Request) -> Response {

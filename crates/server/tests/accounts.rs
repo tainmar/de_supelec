@@ -1,0 +1,246 @@
+//! Reserved nicknames, on a real Postgres: TEST_DATABASE_URL says where. Each test has its own database.
+use axum::Router;
+use axum::body::Body;
+use axum::http::{Request, StatusCode, header};
+use axum::middleware::from_fn_with_state;
+use serde_json::{Value, json};
+use server::account_routes::{identify, router};
+use server::accounts::{Accounts, Guest, No, fold};
+use server::mail::Mailer;
+use sqlx::postgres::{PgConnectOptions, PgPool};
+use sqlx::{Connection, PgConnection, query, query_scalar};
+use std::str::FromStr;
+use std::sync::{Arc, Mutex};
+use tower::ServiceExt;
+
+struct Desk {
+    db: PgPool,
+    accounts: Accounts,
+    mail: Arc<Mutex<Vec<(String, String)>>>,
+}
+
+/// None where there is no Postgres to test with. GitHub Actions always has one.
+async fn desk() -> Option<Desk> {
+    let Ok(url) = std::env::var("TEST_DATABASE_URL") else {
+        assert!(std::env::var_os("CI").is_none(), "TEST_DATABASE_URL is missing");
+        eprintln!("NOT TESTED: set TEST_DATABASE_URL to a Postgres where databases can be created");
+        return None;
+    };
+    let name = format!("test_{:016x}", rand::random::<u64>());
+    let mut root = PgConnection::connect(&url).await.unwrap();
+    query(sqlx::AssertSqlSafe(format!("create database {name}"))).execute(&mut root).await.unwrap();
+    let db = PgPool::connect_with(PgConnectOptions::from_str(&url).unwrap().database(&name)).await.unwrap();
+    let mail = Arc::default();
+    let accounts = Accounts::new(db.clone(), "key", Mailer::Kept(Arc::clone(&mail)));
+    accounts.prepare().await.unwrap();
+    Some(Desk { db, accounts, mail })
+}
+
+impl Desk {
+    /// Asks for a code, and reads it.
+    async fn code(&self, email: &str) -> String {
+        self.accounts.send_code(email, "test").await.unwrap();
+        self.mail.lock().unwrap().last().unwrap().1.clone()
+    }
+    async fn sign(&self, email: &str, name: &str) -> String {
+        let code = self.code(email).await;
+        self.accounts.open_session(email, &code, name).await.unwrap().token
+    }
+    /// As if the last code had been sent that long ago.
+    async fn wait(&self, time: &str) {
+        let back = format!("update codes set sent_at = sent_at - interval '{time}', day = day - interval '{time}'");
+        query(sqlx::AssertSqlSafe(back)).execute(&self.db).await.unwrap();
+    }
+    async fn count(&self, table: &str) -> i64 {
+        query_scalar(sqlx::AssertSqlSafe(format!("select count(*) from {table}"))).fetch_one(&self.db).await.unwrap()
+    }
+}
+
+macro_rules! desk {
+    () => {
+        match desk().await {
+            Some(desk) => desk,
+            None => return,
+        }
+    };
+}
+
+#[test]
+fn nicknames_that_look_the_same_are_the_same() {
+    for same in ["Zoé", "ZOE", " zoe ", "Z.o.e", "Zоé", "zo\u{200b}e", "z0e", "Zoe\u{301}"] {
+        assert_eq!(fold(same), "zoe", "{same:?}");
+    }
+    assert_ne!(fold("Zoe2"), "zoe");
+}
+
+#[tokio::test]
+async fn a_reserved_nickname_is_only_for_whoever_reserved_it() {
+    let d = desk!();
+    let names = |guest: &Guest, asked: &str| d.accounts.name_for(guest, asked);
+    assert_eq!(names(&Guest::Unknown, "Zoé").unwrap(), "Zoé");
+    let token = d.sign("Zoe@Example.org", "Zoé").await;
+    let zoe = d.accounts.who(Some(&token)).await;
+    assert_eq!(names(&zoe, "Zoé").unwrap(), "Zoé");
+    assert_eq!(names(&zoe, "someone else").unwrap(), "Zoé");
+    for asked in ["Zoé", "zoe", "<Z O E>"] {
+        assert_eq!(names(&Guest::Unknown, asked), Err(No::Taken), "{asked}");
+    }
+    assert_eq!(names(&Guest::Unknown, "Zoe2").unwrap(), "Zoe2");
+    assert_eq!(names(&Guest::Unsure, "Zoé").unwrap(), "Zoé"); // the database is away: everyone plays
+    assert_eq!(d.accounts.who(Some("made up")).await, Guest::Unknown);
+
+    // the server restarts
+    let again = Accounts::new(d.db.clone(), "key", Mailer::Printed);
+    assert_eq!(again.name_for(&Guest::Unknown, "zoe").unwrap(), "zoe"); // not ready yet
+    again.prepare().await.unwrap();
+    assert_eq!(again.name_for(&Guest::Unknown, "zoe"), Err(No::Taken));
+    assert_eq!(again.who(Some(&token)).await, zoe);
+}
+
+#[tokio::test]
+async fn the_same_address_signs_in_elsewhere_and_keeps_its_nickname() {
+    let d = desk!();
+    let first = d.sign("zoe@example.org", "Zoé").await;
+    d.wait("2 minutes").await;
+    let second = d.sign(" ZOE@example.org", "Autre").await;
+    assert_eq!(d.accounts.who(Some(&second)).await, d.accounts.who(Some(&first)).await);
+    d.accounts.close_session(&second).await.unwrap();
+    assert_eq!(d.accounts.who(Some(&second)).await, Guest::Unknown);
+    assert!(matches!(d.accounts.who(Some(&first)).await, Guest::Signed(_)));
+}
+
+#[tokio::test]
+async fn a_nickname_already_taken_leaves_the_code_for_another_one() {
+    let d = desk!();
+    d.sign("zoe@example.org", "Zoé").await;
+    let code = d.code("max@example.org").await;
+    let open = async |name| d.accounts.open_session("max@example.org", &code, name).await.map(|o| o.account.name);
+    assert_eq!(open("zoe").await, Err(No::Taken));
+    assert_eq!(open("Joueur 100").await, Err(No::Name));
+    assert_eq!(open("Max").await, Ok("Max".into()));
+    assert_eq!(open("Max").await, Err(No::Code)); // used
+    assert_eq!((d.count("accounts").await, d.count("sessions").await), (2, 2));
+}
+
+#[tokio::test]
+async fn a_code_dies_after_five_tries_or_ten_minutes() {
+    let d = desk!();
+    let code = d.code("zoe@example.org").await;
+    let wrong = if code == "123456" { "654321" } else { "123456" };
+    for _ in 0..5 {
+        assert_eq!(d.accounts.open_session("zoe@example.org", wrong, "Zoé").await.unwrap_err(), No::Code);
+    }
+    assert_eq!(d.accounts.open_session("zoe@example.org", &code, "Zoé").await.unwrap_err(), No::Code);
+    let code = d.code("max@example.org").await;
+    assert_eq!(d.accounts.open_session("zoe@example.org", &code, "Max").await.unwrap_err(), No::Code); // somebody else's
+    d.wait("11 minutes").await;
+    assert_eq!(d.accounts.open_session("max@example.org", &code, "Max").await.unwrap_err(), No::Code);
+}
+
+#[tokio::test]
+async fn nobody_can_flood_a_mailbox() {
+    let d = desk!();
+    d.code("zoe@example.org").await;
+    let again = async || d.accounts.send_code("zoe@example.org", "elsewhere").await;
+    assert_eq!(again().await, Err(No::Wait));
+    for _ in 0..4 {
+        d.wait("2 minutes").await;
+        assert_eq!(again().await, Ok(()));
+    }
+    d.wait("2 minutes").await;
+    assert_eq!(again().await, Err(No::Wait)); // five a day
+    d.wait("1 day").await;
+    assert_eq!(again().await, Ok(()));
+    // from one place, to many addresses
+    let mut sent = 0;
+    for i in 0..20 {
+        sent += usize::from(d.accounts.send_code(&format!("a{i}@example.org"), "one place").await.is_ok());
+    }
+    assert_eq!(sent, 10);
+    // and all together
+    query("update codes set sends = 80").execute(&d.db).await.unwrap();
+    assert_eq!(d.accounts.send_code("max@example.org", "another place").await, Err(No::Wait));
+}
+
+#[tokio::test]
+async fn what_is_not_an_address_receives_nothing() {
+    let d = desk!();
+    for bad in ["", "zoe", "zoe@", "@example.org", "zoe@example", "a@b.c, d@e.f", "a b@example.org", "a@b..org", "a@b@c.org"] {
+        assert_eq!(d.accounts.send_code(bad, "test").await, Err(No::Email), "{bad}");
+    }
+    assert!(d.mail.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn the_database_never_holds_an_address_a_code_or_a_secret() {
+    let d = desk!();
+    let code = d.code("zoe@example.org").await;
+    let token = d.accounts.open_session("zoe@example.org", &code, "Zoé").await.unwrap().token;
+    let all = "select (select json_agg(a) from accounts a)::text || (select json_agg(c) from codes c)::text \
+               || (select json_agg(s) from sessions s)::text";
+    let all: String = query_scalar(all).fetch_one(&d.db).await.unwrap();
+    let hex = |text: &str| text.bytes().map(|b| format!("{b:02x}")).collect::<String>();
+    assert!(all.contains("Zoé"));
+    for secret in ["example", &hex("zoe@example.org"), &hex(&code), &token] {
+        assert!(!all.contains(secret), "{secret}");
+    }
+}
+
+#[tokio::test]
+async fn renaming_frees_the_old_nickname_and_deleting_erases_everything() {
+    let d = desk!();
+    let token = d.sign("zoe@example.org", "Zoé").await;
+    d.sign("max@example.org", "Max").await;
+    assert_eq!(d.accounts.rename(Some(&token), "MAX").await.unwrap_err(), No::Taken);
+    assert_eq!(d.accounts.rename(None, "Léa").await.unwrap_err(), No::SignedOut);
+    assert_eq!(d.accounts.rename(Some(&token), "zoé").await.unwrap().name, "zoé"); // their own, written otherwise
+    assert_eq!(d.accounts.rename(Some(&token), "Léa").await.unwrap().name, "Léa");
+    assert!(d.accounts.name_for(&Guest::Unknown, "Zoé").is_ok());
+    assert_eq!(d.accounts.name_for(&Guest::Unknown, "Lea"), Err(No::Taken));
+    d.accounts.delete(Some(&token)).await.unwrap();
+    assert!(d.accounts.name_for(&Guest::Unknown, "Léa").is_ok());
+    assert_eq!((d.count("accounts").await, d.count("sessions").await, d.count("codes").await), (1, 1, 1));
+}
+
+async fn call(app: &Router, method: &str, path: &str, cookie: &str, body: Value) -> (StatusCode, String, Value) {
+    let request = Request::builder().method(method).uri(path).header(header::COOKIE, cookie);
+    let request = request.header(header::CONTENT_TYPE, "application/json").header("x-forwarded-proto", "https");
+    let answer = app.clone().oneshot(request.body(Body::from(body.to_string())).unwrap()).await.unwrap();
+    let set = answer.headers().get(header::SET_COOKIE).map_or("", |v| v.to_str().unwrap()).to_owned();
+    let status = answer.status();
+    let body = axum::body::to_bytes(answer.into_body(), 1 << 20).await.unwrap();
+    (status, set, serde_json::from_slice(&body).unwrap())
+}
+
+#[tokio::test]
+async fn a_browser_signs_in_stays_signed_in_and_signs_out() {
+    let d = desk!();
+    let app = router(d.accounts.clone()).layer(from_fn_with_state(d.accounts.clone(), identify));
+    assert_eq!(call(&app, "GET", "/account", "", Value::Null).await.2, json!({ "on": true, "name": null }));
+    let zoe = json!({ "email": "zoe@example.org" });
+    assert_eq!(call(&app, "POST", "/account/code", "", zoe.clone()).await.0, StatusCode::OK);
+    let (status, _, body) = call(&app, "POST", "/account/code", "", zoe).await;
+    assert_eq!((status, body), (StatusCode::TOO_MANY_REQUESTS, json!({ "no": "wait" })));
+    let code = d.mail.lock().unwrap()[0].1.clone();
+    let spaced = format!("{} {}", &code[..3], &code[3..]); // as the email shows it
+    let open = json!({ "email": "zoe@example.org", "code": spaced, "name": "Zoé" });
+    let (_, set, body) = call(&app, "POST", "/account/open", "", open).await;
+    assert_eq!(body, json!({ "name": "Zoé" }));
+    for part in ["HttpOnly", "SameSite=Lax", "Secure", "Max-Age=31536000"] {
+        assert!(set.contains(part), "{set}");
+    }
+    let mine = format!("other=1; {}", set.split(';').next().unwrap());
+    assert_eq!(call(&app, "GET", "/account", &mine, Value::Null).await.2["name"], "Zoé");
+    let (_, set, _) = call(&app, "POST", "/account/out", &mine, Value::Null).await;
+    assert!(set.contains("Max-Age=0"));
+    assert_eq!(call(&app, "GET", "/account", &mine, Value::Null).await.2["name"], Value::Null);
+}
+
+#[tokio::test]
+async fn without_a_database_the_game_goes_on_without_accounts() {
+    let accounts = Accounts::default();
+    accounts.prepare().await.unwrap();
+    assert!(!accounts.is_open());
+    assert_eq!(accounts.name_for(&Guest::Unknown, "Zoé").unwrap(), "Zoé");
+    assert_eq!(accounts.send_code("zoe@example.org", "test").await, Err(No::Closed));
+}

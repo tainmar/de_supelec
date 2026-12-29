@@ -107,7 +107,25 @@
     <div class="panel lobbypanel">
       <h1>su<span>pélec</span></h1>
       <p class="tag">Le campus de Gif, en ligne, avec ceux qui y sont</p>
-      <div class="nameSlot"><label id="nameLabel">Pseudo <input id="nameInput" maxlength="20" autocomplete="off" spellcheck="false"></label></div>
+      <div class="nameSlot"><div id="nameBox">
+        <label>Pseudo <input id="nameInput" maxlength="20" autocomplete="off" spellcheck="false"></label>
+        <div id="account" class="hidden">
+          <button id="accountIdle" class="link" type="button">Réserver ce pseudo, ou me connecter</button>
+          <div id="accountMine"><span>Pseudo réservé ✓</span>
+            <button id="accountRename" class="link" type="button">Changer</button>
+            <button id="accountOut" class="link" type="button">Me déconnecter</button>
+            <button id="accountDelete" class="link" type="button">Supprimer</button>
+          </div>
+          <form id="accountForm">
+            <input id="emailInput" type="email" placeholder="Adresse e-mail" aria-label="Adresse e-mail" autocomplete="email" maxlength="254" required>
+            <input id="mailCodeInput" placeholder="Code à 6 chiffres" aria-label="Code reçu par e-mail" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required>
+            <button id="accountSubmit"></button>
+            <button id="accountCancel" class="link" type="button">Annuler</button>
+          </form>
+          <p id="accountWhy" class="hint">Un code t’est envoyé, pas de mot de passe. Ton adresse ne sert qu’à ça : le serveur n’en garde qu’une empreinte, qui ne permet pas de t’écrire.</p>
+          <div id="accountMsg" role="status"></div>
+        </div>
+      </div></div>
       <fieldset id="looks"><legend>Choisis ton personnage</legend></fieldset>
       <div class="row">
         <button id="campusBtn" class="primary">Entrer sur le campus</button>

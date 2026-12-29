@@ -1,6 +1,7 @@
 //! Real connections to a real server.
+use axum::Extension;
 use football::{Match, Phase};
-use football_server::{Football, router};
+use football_server::{Football, NameRule, router};
 use futures_util::{SinkExt, StreamExt};
 use serde_json::{Value, json};
 use std::sync::{Arc, Mutex};
@@ -172,4 +173,17 @@ async fn the_first_one_is_announced_and_only_them() {
     let told = told.lock().unwrap();
     assert_eq!(told.len(), 1);
     assert_eq!((json!(told[0].code), &*told[0].host, told[0].from.clone()), (code, "Alice", Some(("ABCDE".into(), 7))));
+}
+
+#[tokio::test]
+async fn a_reserved_nickname_does_not_get_on_the_pitch() {
+    let rule = NameRule::new(|asked| if asked == "Zoé" { Err("nametaken") } else { Ok(format!("{asked}!")) });
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}/foot", listener.local_addr().unwrap());
+    let app = router(Football::new(|_| {})).layer(Extension(rule));
+    tokio::spawn(async move { axum::serve(listener, app).await });
+    let mut thief = Client::new(&url, json!({ "t": "play", "name": "Zoé" })).await;
+    assert_eq!(thief.text("error").await["k"], "nametaken");
+    let mut max = Client::new(&url, json!({ "t": "play", "name": "Max" })).await;
+    assert_eq!(max.text("roster").await["humans"][0]["name"], "Max!");
 }

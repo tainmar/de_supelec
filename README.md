@@ -33,7 +33,7 @@ Open [the website](https://supelec.procrastination.land), choose a nickname and 
 - **Gagner un match de foot**: be in the team that wins a football match in the Cratère, after playing at least the length of a half (2 minutes) of it. Beating the computer counts.
 - **Valider le tronc commun**: get more than 10/20 in each of the 8 exams. Press **E** in a lecture theatre to sit one: 10 multiple-choice questions out of 15, 2 points each, nothing taken off for a mistake, as many attempts as needed. The correction comes with the grade.
 
-The server draws the questions, grades the sheets and decides who won (`crates/server/src/quests.rs`, and `crates/football-server/src/room.rs` for football); the questions and their answers are in `crates/server/data/exams.json`, which is never served. The first answer of each line is the right one; choices are shuffled. There are no accounts, so the browser keeps the progress: it does not follow the player to another device, and someone who wants to cheat can edit it.
+The server draws the questions, grades the sheets and decides who won (`crates/server/src/quests.rs`, and `crates/football-server/src/room.rs` for football); the questions and their answers are in `crates/server/data/exams.json`, which is never served. The first answer of each line is the right one; choices are shuffled. The browser keeps the progress: it does not follow the player to another device, and someone who wants to cheat can edit it.
 
 The 8 subjects are those the school's 2009-2010 brochure lists for the first two years. The questions are original, and what each exam covers within its subject is a guess, not the real syllabus. To add a quest, see `shared/quests.js`.
 
@@ -128,6 +128,19 @@ cargo run --release -p server   # http://localhost:3000
 ```
 
 That is all it takes to play: the server is in Rust, and the page needs no build. Set the port with `PORT`. Files changed in `client/` and `shared/` are served at the next reload.
+
+### Reserved nicknames
+
+Playing needs no account. Someone who wants a nickname for themselves reserves it under the **Pseudo** field with an email address: a 6-digit code arrives, there is no password, and the browser stays signed in for a year. Nobody else can then play under that nickname, nor under one that looks the same (capitals, accents, spaces, letters of other alphabets).
+
+This needs Postgres. Without `DATABASE_URL`, the game runs without accounts and the page does not mention them. With it, tables are created at startup, and codes are printed in the terminal unless `RESEND_API_KEY` and `EMAIL_FROM` are set:
+
+```bash
+DATABASE_URL=postgres://user:password@localhost/game cargo run -p server
+TEST_DATABASE_URL=postgres://user:password@localhost/game cargo test   # otherwise the tests of accounts do nothing
+```
+
+The database never holds an address, only a hash of it made with `ACCOUNTS_KEY`. Losing that key means that nobody can sign in on a new device.
 
 Node ≥ 22.15 is only for the tools: compiling the maps, importing models, and the tests of the code that runs in the browser.
 

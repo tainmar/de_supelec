@@ -4,6 +4,7 @@ use crate::link::Link;
 use crate::telemetry;
 use axum::extract::ws::{CloseFrame, Message, WebSocket};
 use axum::http::HeaderMap;
+use football_server::NameRule;
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
 use opentelemetry::KeyValue;
@@ -90,7 +91,14 @@ impl Drop for Player {
     }
 }
 
-async fn read(mut from: SplitStream<WebSocket>, outbox: &Outbox, alive: &AtomicBool, hub: &Hub, headers: &HeaderMap) {
+async fn read(
+    mut from: SplitStream<WebSocket>,
+    outbox: &Outbox,
+    alive: &AtomicBool,
+    hub: &Hub,
+    names: &NameRule,
+    headers: &HeaderMap,
+) {
     let mut player = Player(None);
     let (mut tokens, mut refilled) = (BURST, Instant::now());
     while let Some(Ok(message)) = from.next().await {
@@ -113,7 +121,7 @@ async fn read(mut from: SplitStream<WebSocket>, outbox: &Outbox, alive: &AtomicB
         // One player's message must never stop the server, which holds everyone's games.
         let handled = catch_unwind(AssertUnwindSafe(|| match &player.0 {
             Some(seat) => lock(&seat.room).on_message(seat.id, &msg),
-            None => player.0 = enter(&msg, outbox, hub, headers),
+            None => player.0 = enter(msg, outbox, hub, names, headers),
         }));
         if handled.is_err() {
             eprintln!("message handler failed");
@@ -122,11 +130,15 @@ async fn read(mut from: SplitStream<WebSocket>, outbox: &Outbox, alive: &AtomicB
     }
 }
 
-fn enter(msg: &Value, outbox: &Outbox, hub: &Hub, headers: &HeaderMap) -> Option<Seat> {
-    let kind = msg["t"].as_str().filter(|t| matches!(*t, "create" | "join" | "campus"))?;
+fn enter(mut msg: Value, outbox: &Outbox, hub: &Hub, names: &NameRule, headers: &HeaderMap) -> Option<Seat> {
+    let kind = msg["t"].as_str().filter(|t| matches!(*t, "create" | "join" | "campus"))?.to_owned();
     // Continues the trace of the upgrade request. Nothing is traced after that, at up to 200 messages/s per player.
     let mut span = telemetry::span(format!("room {kind}"), headers);
-    match hub.enter(msg, Box::new(outbox.clone())) {
+    let entered = names.check(msg["name"].as_str().unwrap_or("")).and_then(|name| {
+        msg["name"] = name.into();
+        hub.enter(&msg, Box::new(outbox.clone()))
+    });
+    match entered {
         Ok(seat) => {
             span.set_attribute(KeyValue::new("game.players", seat.players as i64));
             Some(seat)
@@ -139,13 +151,13 @@ fn enter(msg: &Value, outbox: &Outbox, hub: &Hub, headers: &HeaderMap) -> Option
     }
 }
 
-pub async fn serve(socket: WebSocket, hub: Arc<Hub>, headers: HeaderMap) {
+pub async fn serve(socket: WebSocket, hub: Arc<Hub>, names: NameRule, headers: HeaderMap) {
     let (to, from) = socket.split();
     let (sender, queue) = unbounded_channel();
     let outbox = Outbox { queue: sender, waiting: Arc::default() };
     let alive = AtomicBool::new(true);
     tokio::select! {
-        () = read(from, &outbox, &alive, &hub, &headers) => {}
+        () = read(from, &outbox, &alive, &hub, &names, &headers) => {}
         () = write(to, queue, &outbox.waiting) => {}
         () = check_alive(&outbox, &alive) => {}
     }

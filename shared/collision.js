@@ -78,7 +78,8 @@ class BrushSet {
     if (contents === CONTENTS.CLIP && !ext) return;
     const n = ext ? B[i * 4 + 1] : B[i * 4 + 2];
     const epsilon = ext ? DIST_EPSILON : 0;
-    let enter = -1, leave = 1, startOut = false, endOut = false, hit = -1;
+    // Not -1: a slow move that starts within the tolerance of a side enters it far below 0, and must still be stopped.
+    let enter = -Infinity, leave = 1, startOut = false, endOut = false, hit = -1;
     for (let j = 0; j < n; j++) {
       const o = (first + j) * 4, nx = P[o], ny = P[o + 1], nz = P[o + 2];
       const d = ext ? P[o + 3] + Math.abs(nx) * ext[0] + Math.abs(ny) * ext[1] + Math.abs(nz) * ext[2] : P[o + 3];

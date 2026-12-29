@@ -102,6 +102,25 @@ test('movement: walls block, max speed is respected, ducking lowers the hull', (
   assert.equal(ps.usehull, 0);
 });
 
+test('drifting slowly against a wall never slips into it', () => {
+  const w = new World(map);
+  const from = w.spawns[1][0].origin;
+  let tried = 0;
+  for (const dir of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const wall = w.playerTrace(from, [from[0] + dir[0] * 4000, from[1] + dir[1] * 4000, from[2]], 0);
+    if (wall.startsolid || Math.abs(wall.normal[0] * dir[0] + wall.normal[1] * dir[1]) < 0.99) continue;
+    // closer to the wall than the tolerance, moving by less than that per tick
+    for (const gap of [0.001, 0.01, 0.02]) {
+      tried++;
+      const o = wall.endpos.map((v, k) => v + (dir[k] ?? 0) * (0.03125 - gap));
+      const tr = w.playerTrace(o, [o[0] + dir[0] * gap * 1.5, o[1] + dir[1] * gap * 1.5, o[2]], 0);
+      assert.ok(!tr.startsolid, 'starts outside');
+      assert.equal(tr.fraction, 0, `stopped by the wall at ${gap}`);
+    }
+  }
+  assert.ok(tried >= 3);
+});
+
 test('jumping reaches ~45 units and lands', () => {
   const w = new World(map);
   const sp = w.spawns[1][0];
@@ -138,6 +157,35 @@ test('stroll: with a player in each team, no round starts and everyone stays fre
   assert.equal(room.phase, 'warmup');
   assert.ok(a.alive && b.alive);
   assert.equal(room.welcome(a).map, 'campus');
+});
+
+test('unstuck: back along the way one came, then to a spawn point; neither in a row nor in a fight', () => {
+  const { room, a, b } = liveRoom();
+  const answer = () => a.events.filter((e) => e.e === 'unstuck').at(-1);
+  const walked = [];
+  for (let i = 0; i < 160; i++) { cmd(room, a, { buttons: BTN.FORWARD, yaw: 270 }); walked.push([...a.sim.origin]); room.step(); }
+  const trap = [...a.sim.origin];
+  const wall = room.world.playerTrace(trap, [trap[0], trap[1], trap[2] - 60], 0);
+  a.sim.origin = [trap[0], trap[1], wall.endpos[2] - 30]; // in the floor
+  assert.ok(room.world.playerTrace(a.sim.origin, a.sim.origin, 0).startsolid);
+  room.unstuck(a);
+  assert.equal(answer().ok, 1);
+  const o = [...a.sim.origin];
+  assert.ok(!room.world.playerTrace(o, o, 0).startsolid, 'free');
+  assert.ok(Math.hypot(o[0] - trap[0], o[1] - trap[1]) >= 50, 'away from the trap');
+  assert.ok(walked.some((w) => Math.hypot(w[0] - o[0], w[1] - o[1], w[2] - o[2]) < 1), 'somewhere the player walked');
+
+  room.unstuck(a);
+  assert.deepEqual([answer().ok, answer().s], [0, 10], 'not twice in a row');
+  assert.deepEqual(a.sim.origin, o);
+  steps(room, Math.ceil(10000 / TICK_MS));
+  room.applyDamage(a, b, 10, 'usp', 0, null);
+  room.unstuck(a);
+  assert.deepEqual([answer().ok, answer().s], [0, 5], 'not in a fight');
+  steps(room, Math.ceil(5000 / TICK_MS));
+  room.unstuck(a);
+  assert.equal(answer().ok, 1);
+  assert.ok(room.world.spawns[TEAM.T].some((s) => Math.hypot(s.origin[0] - a.sim.origin[0], s.origin[1] - a.sim.origin[1]) < 100), 'the second time, at a spawn point');
 });
 
 test('freeze time blocks movement, live allows it', () => {

@@ -173,6 +173,24 @@ function open(mapId, code, hidden) {
   return room;
 }
 
+// Tells everyone connected, on the campus or in another match, that a game was just created.
+// One allowance for all creators: a script creating rooms in a loop cannot flood every screen.
+const ANNOUNCE_BURST = 5, ANNOUNCE_EVERY = 5000;
+let announceTokens = ANNOUNCE_BURST, announcedAt = Date.now();
+
+function announce(room, player) {
+  const now = Date.now();
+  announceTokens = Math.min(ANNOUNCE_BURST, announceTokens + (now - announcedAt) / ANNOUNCE_EVERY);
+  announcedAt = now;
+  if (announceTokens < 1) return;
+  announceTokens -= 1;
+  const out = JSON.stringify({ t: 'newgame', code: room.code, n: player.name, map: room.mapId });
+  for (const r of rooms.values()) {
+    if (r === room) continue;
+    for (const p of r.players.values()) try { p.ws.send(out); } catch { /* socket closing */ }
+  }
+}
+
 function normalizeCode(c) {
   return (typeof c === 'string' ? c : '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
 }
@@ -281,6 +299,7 @@ wss.on('connection', (ws, req) => {
       } else {
         span.setAttribute('game.players', room.playerCount);
         send(room.welcome(player));
+        if (msg.t === 'create' && !room.hidden && !room.stroll) announce(room, player);
       }
       span.end();
       return;

@@ -398,6 +398,14 @@ export class Audio {
     this.tone(d, { dur: 0.04, freq: 1200, gain: 0.3 });
   }
 
+  // Someone starts a game.
+  notice() {
+    if (!this.ready()) return;
+    const d = this.out(null, 0.3);
+    this.tone(d, { dur: 0.12, freq: 784, gain: 0.3, type: 'triangle' });
+    this.tone(d, { t0: 0.12, dur: 0.2, freq: 1175, gain: 0.3, type: 'triangle' });
+  }
+
   pickup() {
     if (!this.ready()) return;
     const d = this.out(null, 0.4);

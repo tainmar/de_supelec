@@ -6,6 +6,7 @@ import { World } from '../shared/collision.js';
 import {
   TICK_MS, SNAPSHOT_EVERY, BTN, RULES, WEAPONS, EQUIP, EQUIPMENT_FLAGS, TEAM, HITGROUP, HITGROUP_MULT, MAX_UNLAG_MS, WEAPON_INDEX, CLOSE_IDLE, equipPrice,
 } from '../shared/constants.js';
+import { copyMoveState, newPlayerState } from '../shared/pmove.js';
 import { newSimState, simulateCmd, giveWeapon, deploy, holster, bestWeapon, packSimState, currentItem, copySlots, hasShield, shieldActive } from '../shared/sim.js';
 import { GrenadeField, shieldHit } from './equipment.js';
 import { rayPlayer, playerBox } from '../shared/hitzones.js';
@@ -14,6 +15,10 @@ const PHASE = { WARMUP: 'warmup', FREEZE: 'freeze', LIVE: 'live', OVER: 'over', 
 const T = TEAM.T, CT = TEAM.CT, SPEC = TEAM.SPEC;
 const ITEM_PICKUP_RADIUS = 36;
 const MAX_CREDIT = 48;
+// "Me débloquer": puts a player back where they were walking a moment ago. Never anywhere they have not been,
+// so that it does not go through walls, and not in the middle of a fight.
+const TRAIL_STEP = 48, TRAIL_MAX = 40, UNSTUCK_AWAY = 64;
+const UNSTUCK_EVERY = 10000, UNSTUCK_AFTER_FIGHT = 5000, UNSTUCK_AGAIN = 60000;
 const r2 = (v) => Math.round(v * 100) / 100;
 
 function sanitizeName(raw) {
@@ -78,6 +83,7 @@ export class Room {
       lastChat: 0, chatTokens: 5, msgTokens: 400, lastMsgRefill: Date.now(), joinedAt: this.time,
       // last time a key, the mouse or the screen was touched, as told by the client. null: a page too old to tell it
       lastInput: null, away: false, warned: 0,
+      trail: [], unstuckAt: -Infinity, foughtAt: -Infinity,
     };
     this.players.set(id, p);
     this.rosterDirty = true;
@@ -212,6 +218,7 @@ export class Room {
     s.lastWeapon = s.slots[2] ? s.slots[2].id : 'knife';
     s.deployEnd = 0; // ready at once
     p.sim = s;
+    p.trail = [];
     if (!(keepWeapons && p.alive)) { p.armor = 0; p.helmet = false; p.defuser = false; }
     p.alive = true;
     p.health = 100;
@@ -220,6 +227,49 @@ export class Room {
     p.respawnAt = 0;
     this.sendPrivate(p, { e: 'spawn', yaw: spot.yaw });
     this.rosterDirty = true;
+  }
+
+  // ---------------------------------------------------------------- stuck players
+
+  // Remembers where the player walks, one point every few steps.
+  leaveTrail(p) {
+    const s = p.sim, last = p.trail.at(-1);
+    if (s.onground === -1 || s.usehull !== 0) return;
+    if (last && Math.hypot(s.origin[0] - last[0], s.origin[1] - last[1], s.origin[2] - last[2]) < TRAIL_STEP) return;
+    p.trail.push([...s.origin]);
+    if (p.trail.length > TRAIL_MAX) p.trail.shift();
+  }
+
+  // Back to the last free point of the trail that is far enough away, or to a spawn point when there is none, or
+  // when the player asks again soon after: the trail may be inside the same trap.
+  unstuck(p) {
+    if (!p.alive) return;
+    const ready = Math.max(p.unstuckAt + UNSTUCK_EVERY, p.foughtAt + UNSTUCK_AFTER_FIGHT);
+    if (this.time < ready) {
+      this.sendPrivate(p, { e: 'unstuck', ok: 0, s: Math.ceil((ready - this.time) / 1000) });
+      return;
+    }
+    const s = p.sim, boxes = this.boxesFor(p);
+    let to = null;
+    if (this.time - p.unstuckAt > UNSTUCK_AGAIN) {
+      while (!to && p.trail.length) {
+        const o = p.trail.pop();
+        const away = Math.hypot(o[0] - s.origin[0], o[1] - s.origin[1], o[2] - s.origin[2]);
+        if (away >= UNSTUCK_AWAY && !this.world.playerTrace(o, o, 0, boxes).startsolid) to = o;
+      }
+    }
+    if (!to) {
+      const others = [...this.players.values()].filter((q) => q !== p && q.alive).map((q) => q.sim.origin);
+      to = this.findSpawn(p, others).origin;
+      p.trail = [];
+    }
+    copyMoveState({ ...newPlayerState(), origin: to }, s); // standing, at rest
+    s.plantStart = 0;
+    s.defusing = false;
+    if (this.bomb.state === 'planted' && this.bomb.defuser === p.id) this.abortDefuse();
+    p.history = [];
+    p.unstuckAt = this.time;
+    this.sendPrivate(p, { e: 'unstuck', ok: 1 });
   }
 
   // ---------------------------------------------------------------- rounds
@@ -360,6 +410,7 @@ export class Room {
     victim.armor = Math.max(0, Math.round(victim.armor));
     const dealt = Math.max(1, Math.floor(health));
     victim.health -= dealt;
+    if (attacker) victim.foughtAt = this.time;
     this.sendPrivate(victim, { e: 'hurt', d: dealt, f: from ? [r2(from[0]), r2(from[1]), r2(from[2])] : null });
     if (attacker && attacker.team !== victim.team) this.sendPrivate(attacker, { e: 'dealt', v: victim.id, d: dealt, hs: group === HITGROUP.HEAD ? 1 : 0, k: victim.health <= 0 ? 1 : 0 });
     if (victim.health <= 0) {
@@ -488,6 +539,7 @@ export class Room {
     };
     const usePressed = (cmd.buttons & BTN.USE) && !(p.sim.prevButtons & BTN.USE);
     const evs = simulateCmd(p.sim, cmd, ctx);
+    this.leaveTrail(p);
     if (usePressed && !p.sim.defusing && !p.sim.plantStart && (this.phase === PHASE.LIVE || this.phase === PHASE.WARMUP)) {
       const action = this.cafe.action(p.sim, cmd, this.time);
       if (action && this.cafe.use(action, this.time, this.players)) this.worldVersion++;
@@ -496,8 +548,8 @@ export class Room {
       switch (ev.type) {
         case 'throw': this.grenades.launch(p, ev, cmd); break;
         case 'pin': case 'shield': this.broadcastEvent({ e: 'snd', p: p.id, s: ev.type }); break;
-        case 'fire': this.handleFire(p, ev, cmd.rt); break;
-        case 'knife': this.handleKnife(p, ev, cmd.rt); break;
+        case 'fire': p.foughtAt = this.time; this.handleFire(p, ev, cmd.rt); break;
+        case 'knife': p.foughtAt = this.time; this.handleKnife(p, ev, cmd.rt); break;
         case 'land':
           if (ev.vel > 500) {
             const dmg = (ev.vel - 500) * (100 / 600) * 1.25;
@@ -1012,6 +1064,7 @@ export class Room {
       case 'team': this.setTeam(p, msg.team); break;
       case 'buy': if (typeof msg.i === 'string') this.buy(p, msg.i); break;
       case 'chat': this.chat(p, msg); break;
+      case 'unstuck': this.unstuck(p); break;
       case 'ping':
         if (Number.isFinite(msg.rtt)) p.ping = Math.max(0, Math.min(9999, msg.rtt));
         try { p.ws.send(JSON.stringify({ t: 'pong', c: msg.c, tm: this.time })); } catch { /* ignore */ }

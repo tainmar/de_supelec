@@ -60,6 +60,7 @@ const settings = {
   volume: 0.7,
   fov: HANDHELD ? 80 : FOV_DEFAULT, // narrower on a small screen, so that players are not tiny
   quality: HANDHELD ? 'low' : 'high',
+  keyboard: null, // 'azerty' or 'qwerty' once chosen in the menu; until then, guessed
 };
 try {
   const saved = JSON.parse(localStorage.getItem('desupelec.settings') || '{}');
@@ -70,6 +71,7 @@ try {
   if (Number.isFinite(saved.volume)) settings.volume = saved.volume;
   if (Number.isFinite(saved.fov)) settings.fov = saved.fov;
   if (saved.quality === 'low' || saved.quality === 'high') settings.quality = saved.quality;
+  if (saved.keyboard === 'azerty' || saved.keyboard === 'qwerty') settings.keyboard = saved.keyboard;
 } catch { /* storage unavailable */ }
 function saveSettings() {
   try { localStorage.setItem('desupelec.settings', JSON.stringify(settings)); } catch { /* ignore */ }
@@ -363,7 +365,45 @@ for (const type of ['pointerdown', 'pointermove', 'keydown']) $('pcMenu').addEve
 document.addEventListener('visibilitychange', useLobby);
 refreshRooms();
 
+
 // mode: 'campus' (at: 'pc' to arrive in front of the old computer), 'create' or 'join'. button: where to show the loading progress
+// Someone starts a game: offers everyone else to join it. With the mouse captured, by pressing J.
+let notice = null, noticeTimer = 0; // { code, sure }
+
+function onNewGame(m) {
+  if (!Object.hasOwn(MAPS, m.map)) return;
+  notice = { code: m.code, sure: false };
+  $('noticeName').textContent = m.n;
+  $('noticeMap').textContent = `(${MAPS[m.map].name})`;
+  labelNotice();
+  $('gameNotice').classList.remove('hidden');
+  audio.notice();
+  clearTimeout(noticeTimer);
+  noticeTimer = setTimeout(hideNotice, 15000);
+}
+function labelNotice() { $('noticeJoin').textContent = (notice.sure ? 'Quitter mon match ?' : 'Rejoindre') + (S.touch ? '' : ' (J)'); }
+function hideNotice() {
+  notice = null;
+  clearTimeout(noticeTimer);
+  $('gameNotice').classList.add('hidden');
+}
+function joinNotice() {
+  if (!S.stroll && S.team !== SPEC && !notice.sure) { // leaving a match takes a second press
+    notice.sure = true;
+    labelNotice();
+    return;
+  }
+  $('codeInput').value = notice.code;
+  hideNotice();
+  if (S.chatOpen) closeChat(false);
+  unlockPointer();
+  keys.clear();
+  showScreen('pcMenu'); // shows the loading, or why one cannot enter
+  connect('join');
+}
+$('noticeJoin').addEventListener('click', joinNotice);
+$('noticeClose').addEventListener('click', hideNotice);
+
 async function connect(mode, button = $(mode + 'Btn'), at = undefined) {
   if ($('createBtn').disabled) return; // already on its way
   audio.init();
@@ -407,6 +447,7 @@ async function connect(mode, button = $(mode + 'Btn'), at = undefined) {
     if (wasConnected) {
       unlockPointer();
       hud.show(false);
+      hideNotice();
       resetGameState();
       showScreen(stroll ? 'lobby' : 'pcMenu');
       // phones drop the connection whenever the app goes to the background: make coming back one tap
@@ -427,6 +468,7 @@ async function connect(mode, button = $(mode + 'Btn'), at = undefined) {
 
 // Out of the campus or of a game, on the way to another one.
 function leaveRoom() {
+  hideNotice();
   const { ws } = S;
   S.ws = null;
   if (ws) ws.close();
@@ -530,6 +572,13 @@ for (const btn of document.querySelectorAll('#teamMenu [data-team]')) {
 }
 
 $('resumeBtn').addEventListener('click', () => { showScreen(null); lockPointer(); });
+$('unstuckBtn').addEventListener('click', () => {
+  // also lets go of anything the page believes is still held down
+  keys.clear(); touch.reset(); touch.setDuck(false);
+  mouseButtons = mouseClicks = 0;
+  send({ t: 'unstuck' });
+  closeMenus();
+});
 $('pauseTeamBtn').addEventListener('click', () => openTeamMenu());
 $('leaveBtn').addEventListener('click', () => {
   if (S.stroll) { leaveRoom(); location.href = '/'; } else backToCampus();
@@ -568,6 +617,29 @@ qualityInput.addEventListener('change', () => {
   applyQuality();
   saveSettings();
 });
+
+// Keys are read by their place on the keyboard, so moving works the same on both. The layout matters for the keys
+// that carry another letter: M is elsewhere, and the help must name what is printed on the keys.
+const LAYOUTS = {
+  azerty: { team: 'Semicolon', move: 'ZQSD', last: 'A' },
+  qwerty: { team: 'KeyM', move: 'WASD', last: 'Q' },
+};
+const LAYOUT_SIGNS = { KeyQ: { a: 'azerty', q: 'qwerty' }, KeyA: { q: 'azerty', a: 'qwerty' }, KeyW: { z: 'azerty', w: 'qwerty' }, KeyZ: { w: 'azerty', z: 'qwerty' } };
+let layout;
+function setLayout(name) {
+  if (layout === name) return;
+  layout = name;
+  for (const el of document.querySelectorAll('[data-key]')) el.textContent = LAYOUTS[name][el.dataset.key];
+  $('keyboardInput').value = name;
+  $('keyboardAbout').textContent = `${LAYOUTS[name].move} pour se déplacer, ${LAYOUTS[name].last} pour l’arme précédente`;
+}
+setLayout(settings.keyboard ?? (/^fr(?!-(CA|CH))/i.test(navigator.language) ? 'azerty' : 'qwerty'));
+$('keyboardInput').addEventListener('change', () => { settings.keyboard = $('keyboardInput').value; setLayout(settings.keyboard); saveSettings(); });
+// Until the player chooses, the letters they type tell which one it is.
+document.addEventListener('keydown', (e) => {
+  const seen = !settings.keyboard && LAYOUT_SIGNS[e.code]?.[e.key.toLowerCase()];
+  if (seen) setLayout(seen);
+}, true);
 
 function openTeamMenu() {
   unlockPointer();
@@ -650,6 +722,7 @@ function pauseGame() {
   mouseClicks = 0;
   if (S.connected && !anyMenuOpen() && !S.chatOpen) {
     $('pauseCode').textContent = S.code;
+    $('unstuckBtn').classList.toggle('hidden', !S.alive);
     $('leaveBtn').textContent = S.stroll ? 'Quitter le campus' : 'Quitter la partie et revenir sur le campus';
     showScreen('pauseMenu');
   }
@@ -716,6 +789,7 @@ document.addEventListener('keydown', (e) => {
     if (e.code === 'Escape') { closeChat(false); e.preventDefault(); }
     return;
   }
+  if (e.code === 'KeyJ' && notice && !S.buyOpen && !e.repeat && !e.target.closest?.('input, select')) { e.preventDefault(); joinNotice(); return; }
   if (e.code === 'Tab') {
     e.preventDefault();
     $('scoreboard').classList.remove('hidden');
@@ -745,6 +819,7 @@ document.addEventListener('keydown', (e) => {
     if (e.code.startsWith('Control') || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
   }
   if (e.repeat) return;
+  if (e.code === LAYOUTS[layout].team && !S.stroll) { openTeamMenu(); return; }
   switch (e.code) {
     case 'KeyE': if (useCampus()) e.preventDefault(); else useTap = true; break; // or the chat would start with an E
     case 'KeyV': if (S.stroll) { S.firstPerson = !S.firstPerson; document.documentElement.classList.toggle('eyes', S.firstPerson); } break;
@@ -760,8 +835,8 @@ document.addEventListener('keydown', (e) => {
       }
       break;
     case 'KeyB': if (!S.buyOpen && !S.stroll) openBuyMenu(); break;
-    case 'KeyM': if (!S.stroll) openTeamMenu(); break;
     case 'KeyN': $('plan').classList.toggle('hidden'); break;
+    case 'Enter': case 'NumpadEnter': if (S.buyOpen) break; // falls through
     case 'KeyY': openChat(false); e.preventDefault(); break;
     case 'KeyU': openChat(!S.stroll); e.preventDefault(); break;
     default: break;
@@ -1066,7 +1141,8 @@ function closeChat(sendIt) {
 }
 
 $('chatInput').addEventListener('keydown', (e) => {
-  if (e.key === 'Enter') { e.preventDefault(); closeChat(true); }
+  // stopPropagation: the game would see the same Enter once the chat is closed, and open it again
+  if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); closeChat(true); }
 });
 
 window.addEventListener('beforeunload', (e) => {
@@ -1136,6 +1212,7 @@ function onMessage(m) {
       hud.chat(p.name, S.stroll ? 0 : p.team, m.m, { teamOnly: !!m.to, dead: !!m.d });
       break;
     }
+    case 'newgame': onNewGame(m); break;
     case 'pong': {
       if (Number.isFinite(m.c)) S.rtt = performance.now() - m.c;
       break;
@@ -1510,6 +1587,15 @@ function handleEvent(ev, priv = false) {
       autoFire.reset();
       S.everSpawned = true;
       S.spectateId = 0;
+      break;
+    }
+    case 'unstuck': {
+      if (!ev.ok) { toast(`Pas tout de suite : réessayez dans ${ev.s} s.`); break; }
+      S.pred = null; // start again from what the server says
+      stairs.reset();
+      landing.reset();
+      chase.reset();
+      toast('Vous voilà débloqué.');
       break;
     }
     case 'hurt': {

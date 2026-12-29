@@ -119,9 +119,9 @@
           <li class="ios-hint">Plein écran sur iPhone : Partager, puis « Sur l’écran d’accueil ».</li>
         </ul>
         <ul class="mouse-only">
-          <li><b>ZQSD / WASD</b> courir · <b>Maj</b> sprinter · <b>Espace</b> sauter · <b>Ctrl / C</b> s’accroupir</li>
+          <li><b data-key="move">ZQSD</b> courir · <b>Maj</b> sprinter · <b>Espace</b> sauter · <b>Ctrl / C</b> s’accroupir</li>
           <li><b>E</b> parler, écrire à un joueur, ouvrir, se servir · <b>V</b> vue à la première personne</li>
-          <li><b>N</b> plan · <b>Y</b> dire quelque chose · <b>Tab</b> qui est là · <b>Échap</b> menu</li>
+          <li><b>N</b> plan · <b>Entrée / Y</b> dire quelque chose · <b>Tab</b> qui est là · <b>Échap</b> menu</li>
         </ul>
         <ul><li class="credits">Crédits : personnages et gestes Microsoft Rocketbox (MIT) ; animations « Animated Base Character » par Quaternius (CC-BY 3.0) ; textures ambientCG et Poly Haven, sons OpenGameArt (CC0).</li></ul>
       </details>
@@ -139,7 +139,7 @@
         <div id="roomList"></div>
       </div>
       <label>Carte <select id="mapInput"></select><span id="mapAbout"></span></label>
-      <label class="check"><input id="privateInput" type="checkbox"> Partie privée (sur invitation, absente de la liste)</label>
+      <label class="check"><input id="privateInput" type="checkbox"> Partie privée (sur invitation, ni annoncée ni listée)</label>
       <div class="row">
         <button id="createBtn" class="primary">Créer une partie</button>
       </div>
@@ -159,11 +159,11 @@
           <li><b>Bas de l’écran</b> toucher une arme pour la prendre. Les boutons <b>Poser</b>, <b>Désamorcer</b> et <b>Acheter</b> apparaissent quand ils servent.</li>
         </ul>
         <ul>
-          <li class="mouse-only"><b>ZQSD / WASD</b> se déplacer · <b>Espace</b> sauter · <b>Ctrl / C</b> s’accroupir · <b>Maj</b> marcher</li>
+          <li class="mouse-only"><b data-key="move">ZQSD</b> se déplacer · <b>Espace</b> sauter · <b>Ctrl / C</b> s’accroupir · <b>Maj</b> marcher</li>
           <li class="mouse-only"><b>Clic gauche</b> tirer · <b>Clic droit</b> zoom (précision, AUG, SG 552), silencieux (USP, M4A1), rafale (Glock, FAMAS), coup puissant (couteau) · <b>R</b> recharger</li>
-          <li class="mouse-only"><b>1-5</b> armes · <b>A / Q</b> arme précédente · <b>G</b> lâcher · <b>E</b> désamorcer</li>
+          <li class="mouse-only"><b>1-5</b> armes · <b data-key="last">A</b> arme précédente · <b>G</b> lâcher · <b>E</b> désamorcer</li>
           <li class="mouse-only"><b>4</b> choisir une grenade · Maintenir puis relâcher pour lancer · <b>5</b> C4 · Bouclier équipé, clic droit pour le lever ou le baisser</li>
-          <li class="mouse-only"><b>B</b> acheter · <b>M</b> équipe · <b>Tab</b> scores · <b>N</b> plan · <b>Y / U</b> chat (tous / équipe) · <b>Échap</b> menu</li>
+          <li class="mouse-only"><b>B</b> acheter · <b>M</b> équipe · <b>Tab</b> scores · <b>N</b> plan · <b>Entrée / Y</b> chat · <b>U</b> chat équipe · <b>Échap</b> menu</li>
           <li class="mouse-only"><b>Souris</b> viser (ou <b>flèches</b> si la souris n’est pas capturée)</li>
           <li class="credits">Crédits : joueurs Microsoft Rocketbox (MIT) ; animations « Animated Base Character » par Quaternius (CC-BY 3.0) ; armes Quaternius, textures ambientCG et Poly Haven, sons OpenGameArt (CC0).</li>
           <li>Terroristes : posez la bombe (C4<span class="mouse-only">, maintenir clic gauche</span>) sur un site. Anti-Terroristes : empêchez-le ou désamorcez<span class="mouse-only"> (E)</span>.</li>
@@ -215,11 +215,16 @@
     <div class="panel">
       <h2>Pause</h2>
       <button id="resumeBtn" class="primary">Reprendre</button>
+      <button id="unstuckBtn">Je suis coincé : me débloquer</button>
       <button id="pauseTeamBtn" class="cs-only">Changer d’équipe</button>
       <label class="mouse-only">Sensibilité souris <input id="sensInput" type="range" min="0.3" max="8" step="0.1"><span id="sensVal"></span></label>
       <label class="touch-only">Sensibilité tactile <input id="touchSensInput" type="range" min="0.3" max="3" step="0.1"><span id="touchSensVal"></span></label>
       <label class="touch-only check"><input id="autoFireInput" type="checkbox"> Tir automatique quand le viseur est sur un ennemi</label>
       <label class="touch-only check"><input id="aimAssistInput" type="checkbox"> Aide à la visée</label>
+      <label class="mouse-only">Clavier
+        <select id="keyboardInput"><option value="azerty">AZERTY</option><option value="qwerty">QWERTY</option></select>
+        <span id="keyboardAbout"></span>
+      </label>
       <label>Volume <input id="volInput" type="range" min="0" max="1" step="0.05"><span id="volVal"></span></label>
       <label>Champ de vision <input id="fovInput" type="range" min="80" max="110" step="1"><span id="fovVal"></span></label>
       <label>Qualité graphique
@@ -234,6 +239,11 @@
   </div>
 
   <div id="clickToPlay" class="hidden"><span>Cliquez pour jouer</span></div>
+  <div id="gameNotice" class="hidden" role="status">
+    <div><b id="noticeName"></b> lance une partie de Counter-Supélec <span id="noticeMap"></span></div>
+    <button id="noticeJoin"></button>
+    <button id="noticeClose" aria-label="Fermer">✕</button>
+  </div>
   <div id="toast"></div>
 
   <script type="module" src="/client/main.js"></script>

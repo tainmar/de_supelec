@@ -30,6 +30,7 @@ export class Campus extends Room {
     const spot = free ? { origin: pc.stand, yaw: pc.yaw } : this.findSpawn(p, taken);
     p.sim = newSimState();
     p.sim.origin = [...spot.origin];
+    p.trail = [];
     p.alive = true;
     p.health = 100;
     p.history = [];

@@ -24,7 +24,7 @@ Open [the website](https://supelec.procrastination.land), choose a nickname and 
 | Shift | sprint (on a phone: the runner button) |
 | E | talk to someone, write to the player in front of you, use a door, a machine or a computer |
 | V | first person or third person |
-| N / Tab / Y | large plan / who is there / say something: it shows in a bubble above your head |
+| N / Tab / Enter or Y | large plan / who is there / say something: it shows in a bubble above your head |
 
 ### Away players
 
@@ -35,12 +35,12 @@ On the campus and in a match, someone who touches nothing (keyboard, mouse, scre
 The match game is not in the menu: it is on the old computer in the BDE (student union) room. Sit down in front of it with **E**. When you leave the match, you are back in front of the computer. An invite link still opens the match directly, and so does `/?cs`.
 
 1. On the computer, choose a map under **Carte** (École or Résidences, see [Editing the map](#editing-the-map)), then **Créer une partie** (create a game).
-2. Copy the invite link (`/?r=CODE`) and send it. The others can also type the code, or pick the game under **Parties en cours** (games in progress) on the computer. Every game is listed there for all visitors, except those created with the **Partie privée** (private game) box.
+2. Copy the invite link (`/?r=CODE`) and send it. The others can also type the code, or pick the game under **Parties en cours** (games in progress) on the computer. Every game is listed there for all visitors, except those created with the **Partie privée** (private game) box. Everyone on the campus or in another match is also told when a game is created, private ones aside.
 3. Choose a team: up to 6 players a side, 12 in a game. The match starts as soon as there is at least one player on each side (until then it is the warmup: players respawn and have $16,000).
 
 | Key | Action |
 |---|---|
-| WASD / ZQSD | move (physical keys are used, whatever the keyboard layout) |
+| WASD / ZQSD | move (physical keys are used, whatever the keyboard layout; **Clavier** in the Escape menu sets the keys that differ, such as M) |
 | Space / Ctrl or C / Shift | jump / crouch / walk (silent) |
 | Left click / right click | shoot / sniper scope, rifle zoom, USP and M4A1 silencer, Glock and FAMAS burst modes, heavy knife attack |
 | R / G | reload / drop the weapon |
@@ -48,8 +48,11 @@ The match game is not in the menu: it is on the old computer in the BDE (student
 | 1-5, wheel, Q/A | switch weapon, previous weapon |
 | B / M / Tab | buy / team / scores |
 | N | large plan: you, your teammates and the sites (the small one, top left, is always there) |
-| Y / U | chat with everyone / with your team |
+| Enter or Y / U | chat with everyone / with your team |
+| J | join the game that was just announced (press twice to leave a match for it) |
 | Arrow keys | aim with the keyboard (useful if the mouse cannot be captured) |
+
+Stuck in the scenery? **Je suis coincé** in the Escape menu puts you back where you were walking a moment ago, and asking again within a minute takes you to a spawn point. Once every 10 seconds, and not within 5 seconds of shooting or being shot.
 
 ### Weapons and equipment
 

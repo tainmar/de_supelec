@@ -98,6 +98,36 @@ test('the lobby lists the games one can join, and only those with someone in the
   }
 });
 
+test('creating a game tells everyone in the other rooms, unless it is private', { timeout: 20000 }, async () => {
+  const srv = await startServer();
+  const all = [], isNew = (m) => m.t === 'newgame';
+  const enter = async (name, msg) => {
+    const bot = new Bot(name);
+    all.push(bot);
+    await bot.connect();
+    bot.send({ name, ...msg });
+    bot.code = (await bot.waitFor((m) => m.t === 'welcome')).code;
+    return bot;
+  };
+  try {
+    const walker = await enter('Walker', { t: 'campus' });
+    const secret = await enter('Secret', { t: 'create', private: true });
+    const alice = await enter('Alice<b>', { t: 'create', map: 'residences' });
+    for (const bot of [walker, secret]) assert.deepEqual(await bot.waitFor(isNew), { t: 'newgame', code: alice.code, n: 'Aliceb', map: 'residences' });
+    assert.ok(!alice.msgs.some(isNew), 'not the one who creates it');
+    for (let i = 0; i < 9; i++) await enter('x', { t: 'create' });
+    await new Promise((r) => setTimeout(r, 200));
+    const told = walker.msgs.filter(isNew).length;
+    assert.ok(told >= 5 && told <= 6, `a flood of games is not announced one by one (${told})`);
+    assert.equal(srv.stderr(), '');
+  } finally {
+    for (const bot of all) bot.ws.close();
+    srv.proc.removeAllListeners('exit');
+    srv.proc.kill();
+    await new Promise((r) => srv.proc.on('close', r));
+  }
+});
+
 test('a room is created on the chosen map, and tells it before one joins', { timeout: 20000 }, async () => {
   const srv = await startServer();
   try {

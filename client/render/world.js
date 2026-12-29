@@ -132,10 +132,9 @@ function inSquares(g, idx, material, side = 1600) {
   });
 }
 
-// Mirror of the weight room, on its west wall: plane x, y and z ranges. room: the x, y, x, y it stands in, entrance included;
-// it widens past side. From the gym it only shows through the large doors: their plane x, range of y and names; from no
-// further than reach.
-const MIRROR = { x: -867, y: [2310, 2550], z: [34, 150], room: [-869, 2049, -630, 2640], door: [2123, 2296], doorX: -743, doors: ['bibliotheque_1', 'bibliotheque_2'], reach: 900, side: 2336 };
+// Mirror of the weight room, on its west wall: plane x, y and z ranges. room: the x, y, x, y it stands in. From the gym it
+// only shows through the door in the south wall: its range of x and its name; from no further than reach.
+const MIRROR = { x: -867, y: [2745, 2945], z: [34, 150], room: [-869, 2336, -630, 3005], door: [-690, -634], name: 'muscu', reach: 900 };
 
 // Procedural textures with painted windows: their dark parts reflect like glass.
 const GLOSSY_DARK = new Set(['facade', 'vitres_nord', 'rez2_win', 'rez2_bay', 'rez1_facade', 'car_glass']);
@@ -779,14 +778,12 @@ export class WorldRenderer {
   }
 
   seesMirror(camera) {
-    const x = camera.position.x, y = -camera.position.z, { room, side, door, doorX } = MIRROR;
-    if (x < MIRROR.x || y < room[1] || camera.position.y > 200) return false;
-    if (x <= doorX || (x <= room[2] && y > side)) return y < room[3];
-    if (x > doorX + MIRROR.reach) return false;
-    // from the gym: is a door open, and does a line to the mirror go through the doorway?
-    const leaves = this.world.brushEnts.filter((e) => MIRROR.doors.includes(e.keys.targetname));
-    if (leaves.length && leaves.every((e) => !e.angle)) return false;
-    const at = MIRROR.y.map((my) => y + ((my - y) * (x - doorX)) / (x - MIRROR.x));
+    const x = camera.position.x, y = -camera.position.z, { room, door } = MIRROR;
+    if (x < MIRROR.x || y > room[3] || camera.position.y > 200) return false;
+    if (y >= room[1]) return x <= room[2];
+    if (y < room[1] - MIRROR.reach || this.world.brushEnts.some((e) => e.keys.targetname === MIRROR.name && !e.angle)) return false;
+    // from the gym: does a line to the mirror go through the door?
+    const at = MIRROR.y.map((my) => x - ((x - MIRROR.x) * (room[1] - y)) / (my - y));
     return Math.max(...at) > door[0] && Math.min(...at) < door[1];
   }
 

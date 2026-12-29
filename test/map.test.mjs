@@ -34,17 +34,17 @@ test('the library and the Janet theatre are open, from the blue hall and from th
   near(stroll(school, ...fromGallery.toReversed()), 237);
 });
 
-test('under the library: the weight room behind the large doors of the gym, the corridor to the five classrooms from its north-west door', () => {
-  const gym = [-500, 2180, 54], room = [gym, [-690, 2255, 54], [-820, 2255, 55], [-820, 2400, 55], [-680, 2400, 55]];
-  near(stroll(school, ...room), 17);
+test('under the library: the weight room from the gym and from the corridor, the three classrooms, the corridor round to the gym', () => {
+  const gym = [-500, 2255, 54], room = [gym, [-662, 2270, 54], [-660, 2470, 55], [-740, 2571, 55], [-840, 2571, 55], [-950, 2571, 54]];
+  near(stroll(school, ...room), 16);
   near(stroll(school, ...room.toReversed()), 16);
-  // a wall between the room and the corridor, and none of the gym's side doors any more
-  for (const [from, to] of [[[-820, 2255, 55], [-950, 2255, 55]], [[-680, 2420, 55], [-500, 2420, 55]]]) assert.ok(school.world.traceLine(from, to).fraction < 1);
-  const corridor = [[-950, 1800, 54], [-950, 3510, 54], [-700, 3510, 54], [-540, 3500, 54]];
+  near(stroll(school, [-660, 2470, 55], [-710, 2660, 55], [-660, 2720, 55], [-660, 2790, 55], [-830, 2790, 55], [-830, 2900, 55]), 17);
+  // the large doors still lead from the gym to the corridor, which comes back to the gym by its north-west door
+  const corridor = [gym, [-690, 2255, 54], [-820, 2255, 54], [-950, 2300, 54], [-950, 3510, 54], [-700, 3510, 54], [-540, 3500, 54]];
   near(stroll(school, ...corridor), 16);
   near(stroll(school, ...corridor.toReversed()), 16);
   // each door is beside the board, which hangs on the south wall of the even rooms and on the north wall of the odd ones
-  for (let k = 0; k < 5; k++) {
+  for (let k = 0; k < 3; k++) {
     const y = (o) => 2336 + k * 327 + (k % 2 ? 311 - o : o);
     const way = [[-950, y(52), 54], [-1110, y(52), 54], [-1110, y(286), 54], [-1455, y(286), 54]];
     near(stroll(school, ...way), 16);

@@ -142,7 +142,7 @@ fn run_into_somebody_they_protest_then_run_away() {
 fn they_open_the_doors_on_their_way_which_shut_again_a_door_opened_by_a_player_stays_open() {
     let mut r = room("campus");
     let (a, _) = join(&mut r, "Alice");
-    place(&mut r, a, 30.0, -2500.0, 237.0);
+    place(&mut r, a, 30.0, -2500.0, 201.0);
     let (mut opened, mut shut) = (0, 0);
     let mut was = vec![false; r.doors.all.len()];
     for i in 0..64 * 240 {
@@ -178,8 +178,8 @@ fn unarmed_no_weapon_no_shop_no_team_no_wound_walking_and_running() {
     r.say(a, json!({ "t": "team", "team": "CT" }));
     assert!(r.p(a).sim.slots[1].is_none() && r.p(a).sim.slots[2].is_none());
     assert_eq!(r.players[&a].team, r.players[&b].team);
-    place(&mut r, b, 30.0, -2500.0, 237.0);
-    place(&mut r, a, 30.0, -2460.0, 237.0);
+    place(&mut r, b, 30.0, -2500.0, 201.0);
+    place(&mut r, a, 30.0, -2460.0, 201.0);
     let go = |r: &mut Room, buttons: i32| {
         let y = r.p(a).sim.origin[1];
         for _ in 0..64 {
@@ -192,9 +192,9 @@ fn unarmed_no_weapon_no_shop_no_team_no_wound_walking_and_running() {
     go(&mut r, btn::ATTACK2);
     assert_eq!(r.p(b).health, 100);
     assert!(r.happened("snd").is_empty());
-    place(&mut r, b, 400.0, -2400.0, 237.0);
+    place(&mut r, b, 400.0, -2400.0, 201.0);
     let (walk, jog) = (go(&mut r, btn::FORWARD | btn::WALK), go(&mut r, btn::FORWARD));
-    place(&mut r, a, 30.0, -2300.0, 237.0);
+    place(&mut r, a, 30.0, -2300.0, 201.0);
     let sprint = go(&mut r, btn::FORWARD | btn::SPRINT);
     assert!(walk > 45.0 && walk < 90.0 && jog > 150.0 && jog < 200.0 && sprint > 290.0, "{walk}, {jog} and {sprint} in a second");
 }

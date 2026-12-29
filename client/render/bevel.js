@@ -4,7 +4,7 @@
 import { FACE_INTS, FACE_FLOATS } from '/shared/mapdata.js';
 import { baseTextureName, isTransparentName, isLightName, isSky } from './textures.js';
 
-const WIDTH = { rez_white: 3, rez1_facade: 3, rez1_end: 3, facade: 3, kerb: 2 };
+const WIDTH = { rez_white: 3, acrotere: 3, rez1_facade: 3, rez1_end: 3, facade: 3, kerb: 2 };
 const widest = (name) => (name.startsWith('car_') ? 5 : WIDTH[name] ?? 1.1);
 const key = (p) => `${Math.round(p[0] * 8)},${Math.round(p[1] * 8)},${Math.round(p[2] * 8)}`;
 

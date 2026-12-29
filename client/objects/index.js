@@ -22,9 +22,10 @@ import cafeteria from './cafeteria.js';
 import pizza from './pizza.js';
 import hall from './hall.js';
 import canteen from './canteen.js';
+import outdoors from './outdoors.js';
 import oldPc from './old-pc.js';
 
-export const FAMILIES = { 'Assises': seats, 'Tables': tables, 'Rangements et cuisine': storage, 'Textiles': textiles, 'Déco et lumières': decor, 'Affaires': belongings, 'École': school, 'Vieux PC': oldPc, 'Cafétéria': cafeteria, 'Pizzeria et tables': pizza, 'Restaurant universitaire': canteen, 'Halls et gymnase': hall, 'Dehors': cars };
+export const FAMILIES = { 'Assises': seats, 'Tables': tables, 'Rangements et cuisine': storage, 'Textiles': textiles, 'Déco et lumières': decor, 'Affaires': belongings, 'École': school, 'Vieux PC': oldPc, 'Extérieur': outdoors, 'Cafétéria': cafeteria, 'Pizzeria et tables': pizza, 'Restaurant universitaire': canteen, 'Halls et gymnase': hall, 'Dehors': cars };
 export const CATALOG = {};
 for (const [kind, card] of Object.values(FAMILIES).flatMap(Object.entries)) {
   if (CATALOG[kind]) throw new Error(`two objects are called ${kind}`);
@@ -53,7 +54,7 @@ export function* furnish(entities, lightAt, coarse) {
   for (const [i, e] of entities.entries()) {
     const card = e.classname === 'env_prop' && CATALOG[e.kind];
     if (!card) continue;
-    const look = e.look || card.looks[0], seed = i % DRAWS, name = `${e.kind} ${look} ${seed}`, far = e.kind === 'car';
+    const look = e.look || card.looks[0], seed = i % DRAWS, name = `${e.kind} ${look} ${seed}`, far = e.kind === 'car' || !!card.far;
     if (!models.has(name)) { models.set(name, drawObject(e.kind, look, seed, coarse)); yield null; }
     const o = e.origin.split(/\s+/).map(Number), a = (Number(e.angles?.split(/\s+/)[1] ?? 0) * Math.PI) / 180;
     const place = { x: o[0], y: o[2] + Number(e.height ?? 0), z: -o[1], c: Math.cos(a), s: Math.sin(a), light: lightAt(o[0], o[1], o[2], REACH[e.kind] ?? 24) };

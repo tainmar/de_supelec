@@ -155,7 +155,7 @@ const RECIPES = {
     const wear = noise(51, 3, 3, 4), speck = noise(53, 128, 128, 1);
     return (u, v) => {
       const t = 0.9 + (wear(u, v) - 0.5) * 0.24 + (speck(u, v) - 0.5) * 0.14;
-      return [186 * t, 113 * t, 92 * t, 0.5 + speck(u, v) * 0.03, 0.3 + (wear(u, v) - 0.5) * 0.25];
+      return [96 * t, 138 * t, 80 * t, 0.5 + speck(u, v) * 0.03, 0.3 + (wear(u, v) - 0.5) * 0.25];
     };
   },
 };
@@ -173,7 +173,7 @@ function panel(rgb, seed, n, rough, vary) {
 // Average colour of each one, shown until it is drawn.
 export const TONES = {
   stoneFloor: [196, 180, 151], slatCeiling: [205, 200, 188], redPanel: [176, 63, 29], olivePanel: [145, 133, 63], ochrePanel: [199, 114, 35],
-  creamPanel: [224, 216, 193], paleWood: [205, 168, 115], darkFloor: [68, 67, 64], woodPanel: [122, 75, 49], sportsFloor: [160, 97, 79],
+  creamPanel: [224, 216, 193], paleWood: [205, 168, 115], darkFloor: [68, 67, 64], woodPanel: [122, 75, 49], sportsFloor: [86, 124, 72],
   checkCeiling: [203, 189, 163], tileCeiling: [222, 220, 212], slatWood: [168, 126, 78], paint: [234, 232, 225], weave: [205, 203, 198],
 };
 

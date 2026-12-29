@@ -12,6 +12,8 @@ const NEAR = 1500; // within this distance the trees have all their leaves
 const KINDS = {
   oak: { variants: 3, limbs: 11, boughs: 7, sprays: 24, spray: 0.115, needles: 0 },
   pine: { variants: 1, limbs: 60, boughs: 5, sprays: 6, spray: 0.15, needles: 1 },
+  willow: { variants: 1, limbs: 26, boughs: 6, sprays: 14, spray: 0.24, needles: 0 }, // its sprays hang
+  bush: { variants: 2, limbs: 34, boughs: 7, sprays: 16, spray: 0.13, needles: 1 }, // clipped, thick from the foot up
   poplar: { variants: 1, limbs: 34, boughs: 3, sprays: 9, spray: 0.3, needles: 0 },
 };
 
@@ -68,17 +70,18 @@ function grow(kind, { limbs, boughs, sprays, spray, needles }, seed, thin) {
     for (const q of [0, 1, 3, 4]) { const b = base + q; leaf.idx.push(b, b + 1, b + 4, b, b + 4, b + 3); }
   };
   const lean = V((r() - 0.5) * 0.03, 0, (r() - 0.5) * 0.03), trunk = (t) => V(lean.x * t * t * 2, t, lean.z * t * t * 2);
-  const topOf = kind === 'oak' ? 0.62 : 0.97, thick = 0.03;
-  tube([trunk(0), trunk(topOf * 0.35), trunk(topOf * 0.7), trunk(topOf)], thick, kind === 'oak' ? 0.011 : 0.002, thin > 1 ? 7 : 12, 0.45);
+  const round = kind === 'oak' || kind === 'bush', topOf = round ? 0.62 : 0.97, thick = 0.03;
+  tube([trunk(0), trunk(topOf * 0.35), trunk(topOf * 0.7), trunk(topOf)], thick, round ? 0.011 : 0.002, thin > 1 ? 7 : 12, 0.45);
   for (let i = 0; i < limbs; i++) {
     const turn = i * 2.39996 + r() * 0.5, f = (i + 0.5) / limbs;
     const from = V(), to = V(), c = Math.cos(turn), s = Math.sin(turn);
     let reach, len;
-    if (kind === 'oak') {
+    if (round) {
       const y = 1 - 2 * f, w = Math.sqrt(1 - y * y), k = 0.6 + r() * 0.16;
       from.copy(trunk(0.27 + (y * 0.5 + 0.5) * 0.33));
       to.set(c * w * k * R, mid + y * k * half, s * w * k * R);
-      len = 0.34; reach = R * len;
+      if (kind === 'bush') { const q = (0.92 + r() * 0.06) * Math.min(1, 1.25 - 0.95 * (to.y / 1)); to.x = c * q * R * Math.min(1, w + 0.35) * 0.86; to.z = s * q * R * Math.min(1, w + 0.35) * 0.86; }
+      len = kind === 'bush' ? 0.3 : 0.34; reach = R * len;
     } else {
       const h = z0 + (z1 - z0) * (kind === 'pine' ? f ** 0.85 : f) * 0.96, w = kind === 'pine' ? (1 - f) * 0.82 + 0.06 : Math.sin(Math.min(1, f * 1.25 + 0.12) * 2.6) * 0.62 + 0.1;
       from.copy(trunk(h));
@@ -86,8 +89,8 @@ function grow(kind, { limbs, boughs, sprays, spray, needles }, seed, thin) {
       reach = R * (kind === 'pine' ? 0.12 + 0.17 * w : 0.3);
     }
     const bend = V().lerpVectors(from, to, 0.5);
-    bend.y += kind === 'oak' ? -0.02 + r() * 0.05 : 0.012;
-    tube([from, bend, to], kind === 'oak' ? 0.0105 : 0.004, 0.0028, thin > 1 ? 4 : 6);
+    bend.y += round ? -0.02 + r() * 0.05 : 0.012;
+    tube([from, bend, to], round ? 0.0105 : 0.004, 0.0028, thin > 1 ? 4 : 6);
     for (let b = 0; b < boughs; b++) {
       const y = 1 - 2 * ((b + 0.5) / boughs), w = Math.sqrt(1 - y * y), t = b * 2.39996 + r(), bough = V();
       if (kind === 'pine') bough.lerpVectors(from, to, (b + 1) / boughs).add(V(-s, 0, c).multiplyScalar((b % 2 ? 1 : -1) * reach * 0.35 * r()));
@@ -96,6 +99,7 @@ function grow(kind, { limbs, boughs, sprays, spray, needles }, seed, thin) {
       for (let q = 0; q < sprays; q++) {
         const yy = 1 - 2 * ((q + 0.5) / sprays), ww = Math.sqrt(1 - yy * yy), tt = q * 2.39996 + r() * 0.8, dir = V(Math.cos(tt) * ww, yy * 0.8, Math.sin(tt) * ww);
         if (kind === 'pine') dir.set(c * 0.9 + (r() - 0.5) * 1.5, -0.15 + (r() - 0.5) * 0.5, s * 0.9 + (r() - 0.5) * 1.5);
+        else if (kind === 'willow') dir.set(c * 0.3 + (r() - 0.5) * 0.7, -1.6 - r(), s * 0.3 + (r() - 0.5) * 0.7);
         dir.normalize();
         hang(V().copy(bough).addScaledVector(dir, reach * (kind === 'pine' ? 0.05 : 0.1 + r() * 0.2)), dir, bough);
       }
@@ -255,7 +259,7 @@ export class Trees {
       const list = trees.filter((e) => e.kind === kind);
       for (let v = 0; v < look.variants; v++) {
         const spots = list.filter((_, i) => i % look.variants === v).map((e) => {
-          const [x, y, z] = e.origin.split(/\s+/).map(Number), h = Number(e.height), k = 0.85 + r() * 0.3;
+          const [x, y, z] = e.origin.split(/\s+/).map(Number), h = Number(e.height), k = (0.85 + r() * 0.3) * (kind === 'bush' ? 0.72 : 1);
           return {
             m: new THREE.Matrix4().compose(new THREE.Vector3(x, z, -y), new THREE.Quaternion().setFromAxisAngle(up, (Number(e.angles.split(/\s+/)[1]) * Math.PI) / 180), new THREE.Vector3(h, h, h)),
             tone: new THREE.Color().setRGB(k * (0.86 + r() * 0.34), k, k * (0.75 + r() * 0.35)), x, z: -y,

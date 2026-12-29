@@ -1077,6 +1077,41 @@ G.siteLetter = (ctx, w, h, seed, letter) => {
   frame(ctx, w, h, w * 0.05, '#2a2722');
   text(ctx, letter, w / 2, h * 0.53, h * 0.74, '#2a2722');
 };
+// A storey of windows of the north front: smoked panes between two white rails, dark above and below.
+G.northWindows = (ctx, w, h, seed) => {
+  const r = rng(seed), k = h / 94;
+  ctx.fillStyle = '#1d1b1a'; ctx.fillRect(0, 0, w, h);
+  for (let i = 0; i < 4; i++) {
+    const x = (i * w) / 4, g = ctx.createLinearGradient(0, 21 * k, 0, 66 * k), warm = r();
+    g.addColorStop(0, css([52 + warm * 26, 58 + warm * 16, 58])); g.addColorStop(1, css([84 + warm * 40, 82 + warm * 24, 70]));
+    ctx.fillStyle = g; ctx.fillRect(x, 21 * k, w / 4, 45 * k);
+    ctx.fillStyle = 'rgba(255,240,210,0.07)'; ctx.fillRect(x, 0, w / 4, 14 * k); ctx.fillRect(x, 73 * k, w / 4, 21 * k);
+    ctx.fillStyle = '#12100f'; ctx.fillRect(x - w * 0.006, 0, w * 0.012, h);
+  }
+  ctx.fillStyle = '#d9d6cd'; ctx.fillRect(0, 14 * k, w, 7 * k); ctx.fillRect(0, 66 * k, w, 7 * k);
+  ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(0, 0, w, 3 * k); ctx.fillRect(0, 21 * k, w, 1.5 * k); ctx.fillRect(0, 73 * k, w, 1.5 * k);
+};
+// Top of the white walls, blackened by the rain that runs down from the roof.
+G.stainedTop = (ctx, w, h, seed) => {
+  noiseFill(ctx, w, h, hex('#e4dfd4'), 0.08, seed, 4, 4);
+  const r = rng(seed);
+  for (let i = 0; i < 150; i++) {
+    const l = h * (0.12 + r() ** 2 * 0.7), x = r() * w, m = ctx.createLinearGradient(0, 0, 0, l);
+    m.addColorStop(0, `rgba(72,62,58,${0.1 + r() * 0.2})`); m.addColorStop(1, 'rgba(72,62,58,0)');
+    ctx.fillStyle = m; ctx.fillRect(x, 0, 2 + r() * 14, l);
+  }
+  ctx.fillStyle = 'rgba(60,54,50,0.5)'; ctx.fillRect(0, 0, w, h * 0.04);
+};
+// Plate over the north doors.
+G.northSign = (ctx, w, h) => {
+  ctx.fillStyle = '#dcdad4'; ctx.fillRect(0, 0, w, h);
+  text(ctx, 'Supélec', w / 2, h * 0.54, h * 0.62, '#23262b', { weight: '700', font: 'Arial, Helvetica, sans-serif' });
+};
+// Star of the logo on its blue panel.
+G.logoFlag = (ctx, w, h) => {
+  ctx.fillStyle = '#01478d'; ctx.fillRect(0, 0, w, h);
+  ctx.save(); ctx.translate(w * 0.04, h * 0.02); drawSupelecLogo(ctx, 0, 0, w * 0.92, 'rgba(0,0,0,0)'); ctx.restore();
+};
 // Large letters of the school's name on the canopy.
 G.schoolName = (ctx, w, h, seed) => {
   noiseFill(ctx, w, h, hex('#e9e5da'), 0.06, seed, 4, 3);
@@ -1163,6 +1198,7 @@ const MAP = {
   rez2_bay: (c, w, h, s) => G.recess(c, w, h, s, 1),
   rez2_side: (c, w, h, s) => G.sideWindow(c, w, h, s),
   pave_rose: (c, w, h, s) => G.paving(c, w, h, s),
+  red_concrete: (c, w, h, s) => G.ground(c, w, h, s, hex('#84544d')),
   asphalt: (c, w, h, s) => G.ground(c, w, h, s, hex('#6b6a69')),
   path_dirt: (c, w, h, s) => G.ground(c, w, h, s, hex('#a58f70')),
   sand: (c, w, h, s) => G.ground(c, w, h, s, hex('#d8c394'), 0.6),
@@ -1180,7 +1216,11 @@ const MAP = {
   car_wheel: (c, w, h) => G.wheel(c, w, h),
   sign_rez1: (c, w, h) => G.plate(c, w, h, 'Résidence I'),
   sign_rez2: (c, w, h) => G.plate(c, w, h, 'Résidence II'),
-  ...Object.fromEntries(['A', 'B', 'C'].map((l) => [`sign_rez2${l.toLowerCase()}`, (c, w, h) => G.plate(c, w, h, `Résidence ${l}`)])),
+  ...Object.fromEntries(['A', 'B', 'C', 'D'].map((l) => [`sign_rez2${l.toLowerCase()}`, (c, w, h) => G.plate(c, w, h, `Résidence ${l}`)])),
+  sign_nord: (c, w, h) => G.northSign(c, w, h),
+  sign_drapeau: (c, w, h) => G.logoFlag(c, w, h),
+  vitres_nord: (c, w, h, s) => G.northWindows(c, w, h, s),
+  acrotere: (c, w, h, s) => G.stainedTop(c, w, h, s),
   sign_supelec: (c, w, h, s) => G.schoolName(c, w, h, s),
   site_a: (c, w, h, s) => G.siteLetter(c, w, h, s, 'A'),
   site_b: (c, w, h, s) => G.siteLetter(c, w, h, s, 'B'),

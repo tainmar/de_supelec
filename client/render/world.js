@@ -132,7 +132,7 @@ function inSquares(g, idx, material, side = 1600) {
 }
 
 // Procedural textures with painted windows: their dark parts reflect like glass.
-const GLOSSY_DARK = new Set(['facade', 'rez2_win', 'rez2_bay', 'rez1_facade', 'car_glass']);
+const GLOSSY_DARK = new Set(['facade', 'vitres_nord', 'rez2_win', 'rez2_bay', 'rez1_facade', 'car_glass']);
 
 export class WorldRenderer {
   // light: small screens and slow machines, with smaller reflections
@@ -686,7 +686,7 @@ export class WorldRenderer {
     }
   }
 
-  // Painted lines of the gym floor: handball (white, red, yellow), basketball (red), volleyball (blue).
+  // Painted lines of the gym floor: handball (yellow), basketball (red), volleyball (blue), tennis (white), badminton (black).
   addCourtLines() {
     const cx = 36, cy = (GYM.courtY0 + GYM.courtY1) / 2, M = 48; // units per metre: the gym fits a 40 x 20 m court
     const pos = [], col = [];
@@ -708,30 +708,41 @@ export class WorldRenderer {
         line(hex, x + Math.cos(a) * r, y + Math.sin(a) * r, x + Math.cos(b) * r, y + Math.sin(b) * r, w);
       }
     };
-    const WHITE = '#f2ece6', RED = '#e0432a', BLUE = '#5f6f9c', YELLOW = '#e8a03a', H = Math.PI / 2;
-    rect(WHITE, 10, 20);
-    line(WHITE, -10, 0, 10, 0);
-    rect(WHITE, 9.2, 19.2, 0.04);
-    line(WHITE, 0, -4, 0, 4, 0.08);
-    rect(BLUE, 4.5, 9);
-    line(BLUE, -4.5, 3, 4.5, 3); line(BLUE, -4.5, -3, 4.5, -3);
-    arc(RED, 0, 0, 1.8, 0, Math.PI * 2);
+    const WHITE = '#f2efe8', RED = '#e2402f', BLUE = '#1c7fd6', YELLOW = '#f2cf1c', BLACK = '#17191b', H = Math.PI / 2;
+    // badminton (black), three courts side by side across the hall: first, under the other lines
+    for (const y of [-12, 0, 12]) {
+      const L = 6.7, W = 3.05, h = (v) => line(BLACK, -L, y + v, L, y + v), v = (u, w0 = -W, w1 = W) => line(BLACK, u, y + w0, u, y + w1);
+      for (const s of [-1, 1]) { h(W * s); h(2.59 * s); v(L * s); v(5.94 * s); v(1.98 * s); line(BLACK, 1.98 * s, y, L * s, y); }
+    }
+    // tennis (white), along the hall
+    rect(WHITE, 5.485, 11.885);
+    for (const s of [-1, 1]) { line(WHITE, 4.115 * s, -11.885, 4.115 * s, 11.885); line(WHITE, -4.115, 6.4 * s, 4.115, 6.4 * s); }
+    line(WHITE, 0, -6.4, 0, 6.4);
+    // volleyball (blue)
+    rect(BLUE, 4.5, 9, 0.07);
+    line(BLUE, -4.5, 3, 4.5, 3, 0.07); line(BLUE, -4.5, -3, 4.5, -3, 0.07); line(BLUE, -4.5, 0, 4.5, 0, 0.07);
+    // handball (yellow) and basketball (red)
+    rect(YELLOW, 10, 20, 0.06); line(YELLOW, -10, 0, 10, 0, 0.06);
+    rect(RED, 7.5, 14, 0.06); line(RED, -7.5, 0, 7.5, 0, 0.06); arc(RED, 0, 0, 1.8, 0, Math.PI * 2, false, 0.06);
     for (const s of [-1, 1]) {
       const g = 20 * s, d = -s; // goal line, direction of the centre
-      line(RED, -1.5, g + 6 * d, 1.5, g + 6 * d); // handball 6 m area
-      arc(RED, -1.5, g, 6, H * d, H * d + H * d); arc(RED, 1.5, g, 6, H * d, 0);
+      line(YELLOW, -1.5, g + 6 * d, 1.5, g + 6 * d, 0.08); // 6 m area
+      arc(YELLOW, -1.5, g, 6, H * d, H * d + H * d, false, 0.08); arc(YELLOW, 1.5, g, 6, H * d, 0, false, 0.08);
       for (let x = -1.5; x < 1.5; x += 0.6) line(YELLOW, x, g + 9 * d, x + 0.3, g + 9 * d); // 9 m dashes
+      line(YELLOW, -0.5, g + 7 * d, 0.5, g + 7 * d);
       const e = Math.acos(8.5 / 9); // where the 9 m arcs meet the side lines
       arc(YELLOW, -1.5, g, 9, H * d, (Math.PI - e) * d, true); arc(YELLOW, 1.5, g, 9, H * d, e * d, true);
-      const b = 14 * s; // basketball end line
-      line(RED, -7.5, b, 7.5, b); line(RED, -7.5, b, -7.5, 0); line(RED, 7.5, b, 7.5, 0);
-      line(RED, -3, b, -1.8, b + 5.8 * d); line(RED, 3, b, 1.8, b + 5.8 * d); line(RED, -1.8, b + 5.8 * d, 1.8, b + 5.8 * d);
-      arc(RED, 0, b + 5.8 * d, 1.8, 0, Math.PI * d);
+      const b = 14 * s, hoop = b + 1.575 * d; // basketball end line, foot of the hoop
+      line(RED, -3, b, -1.8, b + 5.8 * d, 0.06); line(RED, 3, b, 1.8, b + 5.8 * d, 0.06); line(RED, -1.8, b + 5.8 * d, 1.8, b + 5.8 * d, 0.06);
+      arc(RED, 0, b + 5.8 * d, 1.8, 0, Math.PI * d, false, 0.06);
+      arc(RED, 0, hoop, 6.25, 0, Math.PI * d, false, 0.06); // three points, as before 2010
+      for (const k of [-1, 1]) line(RED, 6.25 * k, b, 6.25 * k, hoop, 0.06);
+      for (const u of [1.75, 2.95, 3.8, 4.65]) for (const k of [-1, 1]) { const x = (3 - 1.2 * u / 5.8) * k; line(RED, x, b + u * d, x + 0.12 * k, b + u * d, 0.05); } // places of the players at a free throw
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    const mat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+    const mat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -40 });
     this.group.add(new THREE.Mesh(g, mat));
   }
 

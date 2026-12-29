@@ -159,9 +159,9 @@ The map is ours: its sources are in `maps/src/`, one `.map` file per zone (Valve
 
 | Map | File | Content |
 |---|---|---|
-| École (school) | `de_supelec.dsm` | The inside of the school, south door shut. Match |
+| École (school) | `de_supelec.dsm` | The inside of the school, south and north doors shut. Match |
 | Résidences (halls of residence) | `residences.dsm` | Residence I, residences A, B and C (one door each, on the side of the wood), the wood between them and the sports grounds. Match |
-| Campus entier (whole campus) | `campus.dsm` | Everything, south door open. The one you arrive on |
+| Campus entier (whole campus) | `campus.dsm` | Everything, both doors open. The one you arrive on |
 
 To add a zone, add a file and list it in `shared/maps.js`. Where two brushes share a surface, the zone listed first draws it: `salles` (student clubs, offices, rooms east of the gym) comes first, to lay its floors over the old ones.
 

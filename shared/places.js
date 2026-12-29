@@ -2,6 +2,8 @@
 
 // [name, x0, y0, x1, y1, lowest and highest feet]; the first that contains the player wins.
 export const PLACES = [
+  ['Entrée nord', 616, 3990, 1746, 4460],
+  ['Parvis nord', 0, 4000, 1960, 5680],
   ['Self du RU', -334, -545, 421, -224, -1e9, 130],
   ['Restaurant U', -334, -1356, 421, -545, -1e9, 130],
   ['Escalier du RU', -800, -1250, -334, -576, -1e9, 130],
@@ -40,6 +42,7 @@ export const PLACES = [
   ['Résidence A', -7980, 866, -5604, 1870],
   ['Résidence B', -5100, -490, -4196, 1886],
   ['Résidence C', -6620, -2060, -4244, -1150],
+  ['Résidence D', -8620, -4750, -7590, -3400], // closed: the ground around it
   ['Résidence I', -11672, -3238, -7272, 1722],
   ['Parvis', -900, -2900, 1100, -2063],
 ];

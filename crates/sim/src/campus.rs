@@ -60,7 +60,9 @@ pub struct Place {
     pub feet: [f64; 2],
 }
 
-pub static PLACES: [Place; 40] = [
+pub static PLACES: [Place; 43] = [
+    Place { name: "Entrée nord", min: [616.0, 3990.0], max: [1746.0, 4460.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
+    Place { name: "Parvis nord", min: [0.0, 4000.0], max: [1960.0, 5680.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
     Place { name: "Self du RU", min: [-334.0, -545.0], max: [421.0, -224.0], feet: [-1000000000.0, 130.0] },
     Place { name: "Restaurant U", min: [-334.0, -1356.0], max: [421.0, -545.0], feet: [-1000000000.0, 130.0] },
     Place { name: "Escalier du RU", min: [-800.0, -1250.0], max: [-334.0, -576.0], feet: [-1000000000.0, 130.0] },
@@ -99,6 +101,7 @@ pub static PLACES: [Place; 40] = [
     Place { name: "Résidence A", min: [-7980.0, 866.0], max: [-5604.0, 1870.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
     Place { name: "Résidence B", min: [-5100.0, -490.0], max: [-4196.0, 1886.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
     Place { name: "Résidence C", min: [-6620.0, -2060.0], max: [-4244.0, -1150.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
+    Place { name: "Résidence D", min: [-8620.0, -4750.0], max: [-7590.0, -3400.0], feet: [f64::NEG_INFINITY, f64::INFINITY] }, // closed: the ground around it
     Place { name: "Résidence I", min: [-11672.0, -3238.0], max: [-7272.0, 1722.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
     Place { name: "Parvis", min: [-900.0, -2900.0], max: [1100.0, -2063.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
 ];

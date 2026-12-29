@@ -42,7 +42,7 @@ export const PHOTO = {
 export const FLOOR_Z = 17, STOREY = 220;
 Object.assign(PHOTO.c3a2a_tnk1b, { band: [35, 42], bandColor: [0.5, 0.47, 0.38] }); // pale handrail of the blue walls
 
-// Colours of the real gym: brick-red floor, pale walls, ochre goal panels and gallery fronts.
+// Colours of the real gym: green floor, pale walls, ochre goal panels and gallery fronts.
 const gallery = { band: [140, STOREY], bandColor: [0.6, 0.33, 0.035] };
 Object.assign(PHOTO, {
   gym_side: { id: 'plaster', size: 128, tint: [0.951, 0.86, 0.703], normal: 0.2, ...gallery },
@@ -114,7 +114,7 @@ Object.assign(PHOTO, {
 const plastered = { id: 'plaster', size: 110, amount: 0.7 }, concrete = { id: 'Concrete034', size: 120, amount: 1 }, tarmac = { id: 'asphalt', size: 90, amount: 0.8 };
 export const GRAIN = {
   track_red: tarmac, court_green: tarmac, court_tennis: tarmac, court_basket: tarmac, white_line: tarmac,
-  kerb: concrete, facade: concrete, rez1_facade: concrete, rez1_end: concrete, pave_rose: { ...concrete, size: 90 },
+  kerb: concrete, facade: concrete, rez1_facade: concrete, rez1_end: concrete, red_concrete: { ...tarmac, amount: 0.6 }, acrotere: { ...plastered, amount: 0.35, wear: 0.07 },
   rez_white: { ...plastered, amount: 0.35, wear: 0.07 }, rez2_win: plastered, rez2_bay: plastered, rez2_side: plastered,
   sand: { id: 'gravel', size: 60, amount: 0.35 }, tk_fabric: concrete, carrelage: { ...concrete, amount: 0.4 },
 };

@@ -134,7 +134,7 @@ test('sliding along a wall never catches on the joint between two brushes', () =
 
 test('no hole: whatever a player looks at is drawn', () => assertNoHole(school, walk));
 
-test('the south door is shut: a match stays inside the school', () => {
-  const out = walk.filter(([x, y]) => y < -2120 || (y < -1790 && x > -320 && x < 420) || (x < -1530 && y > -1000 && y < 3900));
+test('the south and north doors are shut: a match stays inside the school', () => {
+  const out = walk.filter(([x, y]) => (y > 3990 && x > -200) || y < -2120 || (y < -1790 && x > -320 && x < 420) || (x < -1530 && y > -1000 && y < 3900));
   assert.deepEqual(out.slice(0, 5), []);
 });

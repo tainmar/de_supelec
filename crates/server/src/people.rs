@@ -76,7 +76,7 @@ fn taste(job: Job, place: &str) -> f64 {
             "Restaurant U" => 8.0,
             "Hall bleu" => 7.0,
             "Grand hall" | "Entrée sud" | "Parvis" => 6.0,
-            "Cour intérieure" | "Couloir des assos" => 5.0,
+            "Parvis nord" | "Cour intérieure" | "Couloir des assos" => 5.0,
             "BDE" | "Bibliothèque" => 4.0,
             "Résidence A" | "Résidence B" | "Résidence C" | "Gymnase" | "Terrain de basket" => 3.0,
             "Résidence I" | "Court de tennis" => 2.0,
@@ -84,7 +84,7 @@ fn taste(job: Job, place: &str) -> f64 {
         },
         Job::Teacher => match place {
             "Cafétéria" | "Grand hall" => 5.0,
-            "Amphi Janet" | "Amphi Mesny" | "Amphi Boucherot" | "Entrée sud" | "Hall bleu" => 4.0,
+            "Amphi Janet" | "Amphi Mesny" | "Amphi Boucherot" | "Entrée sud" | "Parvis nord" | "Hall bleu" => 4.0,
             "Amphi Ferrié" | "Amphi Blondel" | "Bibliothèque" => 3.0,
             "Parvis" => 2.0,
             _ => 0.0,

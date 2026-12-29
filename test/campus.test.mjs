@@ -8,8 +8,14 @@ const campus = openMap('campus');
 test('the campus map is up to date with maps/src', () => assertUpToDate(campus));
 
 test('from the hall, through the south door, to the halls of residence and back', () => {
-  const way = [[49, -1300, 274], [130, -1492, 274], [49, -1640, 274], [49, -2300, 275], [-900, -2450, 275], [-1640, -2420, 275], [-2700, -2480, 270], [-4100, -2440, 100], [-7000, -2380, 98], [-7180, -1510, 98], [-7400, -1510, 98], [-9000, -1510, 98]];
+  const way = [[49, -1300, 274], [130, -1492, 274], [49, -1640, 274], [49, -2300, 240], [49, -3870, 240], [-1200, -3230, 240], [-1590, -2420, 240], [-2350, -2010, 260], [-3120, -1230, 180], [-3500, -980, 180], [-4000, -915, 110], [-4650, -900, 98], [-5450, -890, 98], [-6950, -880, 98], [-6950, -1510, 98], [-7400, -1510, 98], [-9000, -1510, 98]];
   near(stroll(campus, ...way), 62);
+  near(stroll(campus, ...way.toReversed()), 237);
+});
+
+test('north entrance: out of the hall, down both flights of stairs, along the Janet theatre to the car park, and back', () => {
+  const way = [[1181, 3800, 274], [1181, 4060, 274], [1000, 4330, 274], [1181, 4500, 270], [1181, 4650, 225], [1181, 4850, 190], [1181, 5080, 134], [1181, 5390, 120], [0, 5390, 98], [-2590, 5391, 98], [-3200, 5020, 98], [-3420, 4640, 98]];
+  near(stroll(campus, ...way), 61);
   near(stroll(campus, ...way.toReversed()), 237);
 });
 

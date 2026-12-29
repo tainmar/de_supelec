@@ -38,6 +38,7 @@ const WINDOWS = {
   rez2_bay: { panes: [[0, 0.16, 1, 0.56]], color: DARK, frame: 3, out: 3.5, sill: 5 },
   rez2_side: { panes: [[0.16, 0.16, 0.68, 0.56]], color: DARK, frame: 3, out: 3.5, sill: 5 },
   facade: { panes: [0, 1, 2, 3].map((i) => [i / 4, 0.01, 0.25, 0.42]), color: DARK, frame: 2.5, out: 3, sill: 7 },
+  vitres_nord: { panes: [0, 1, 2, 3].map((i) => [i / 4, 0.23, 0.25, 0.47]), color: DARK, frame: 2, out: 2.5, sill: 3 },
 };
 const DOORS = new Set(['c1a1_dr1b', 'c1a3firedr01', 'core_urban_090']);
 

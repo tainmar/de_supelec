@@ -1,15 +1,17 @@
-// The match in the picture: lines and goals over the real floor of the courtyard, the ball, the players in their bibs, the camera.
+// The match in the picture: goals on the court of the gym, the ball, the players in their bibs, the camera.
 import * as THREE from '/vendor/three.module.js';
 import { CharacterModel, footShadow, hasBody, loadPlayers, playersReady } from '../render/players.js';
 import { ACT, PHASE } from './match.js';
 
-// The courtyard on the map (units of the game, inches): its centre, its floor, and metres to units.
-export const PITCH = { x: -27, y: 139, z: 237, unit: 39.37, wall: [14.7, 8.9], goal: [13.6, 1.5, 2] };
+// The court on the map (units of the game): its centre, its floor, and metres to units, as in addCourtLines of world.js, which
+// paints it. The pitch runs from the north goal to the south one, seen from the library.
+export const PITCH = { x: 36, y: 2174, z: 16, unit: 48, wall: [21.3, 11.6], goal: [20, 1.6, 2.1] };
+export const toMap = (x, y, z = 0) => [PITCH.x + y * PITCH.unit, PITCH.y - x * PITCH.unit, PITCH.z + z];
 const { unit: U } = PITCH, DEG = Math.PI / 180;
 export const TEAMS = [{ name: 'Bleus', color: '#2f74ff' }, { name: 'Rouges', color: '#f0402f' }];
 const KEEPERS = ['#19c3b1', '#f5b81f'];
-// Along the south wall, leaning over the pitch just enough to take away the railing of the roof.
-const SOUTH = new THREE.Plane().setFromNormalAndCoplanarPoint(new THREE.Vector3(0, -0.1, -1).normalize(), new THREE.Vector3(0, PITCH.z, -PITCH.y + PITCH.wall[1] * U + 3)), cut = new THREE.Plane();
+// Along the west wall, leaning over the pitch enough to take away the gallery and the ceiling in front of the camera.
+const WEST = new THREE.Plane().setFromNormalAndCoplanarPoint(new THREE.Vector3(0, -0.62, -1).normalize(), new THREE.Vector3(0, 0, 12.4 * U)), cut = new THREE.Plane();
 const BALL_LOOKS = 1.3; // drawn a little larger than it is, or it gets lost on a phone
 
 // The centre of the pitch is the origin of the group: x along it, y up, z towards the camera.
@@ -22,36 +24,6 @@ function canvas(w, h, draw) {
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
   return t;
-}
-
-function lines() {
-  const [wx, wy] = PITCH.wall, [gx, gy] = PITCH.goal, k = 68; // pixels per metre
-  const map = canvas(2048, 1288, (c, w, h) => {
-    c.translate(w / 2, h / 2);
-    c.scale(k, k);
-    // a darker edge: the ground is nearly white in the sun
-    for (const [color, wide] of [['rgba(40,30,20,.45)', 0.2], ['#ffffff', 0.1]]) {
-      c.strokeStyle = c.fillStyle = color;
-      c.lineWidth = wide;
-      const y = wy - 0.35;
-      c.strokeRect(-gx, -y, 2 * gx, 2 * y);
-      c.beginPath(); c.moveTo(0, -y); c.lineTo(0, y); c.stroke();
-      c.beginPath(); c.arc(0, 0, 2.6, 0, 7); c.stroke();
-      c.beginPath(); c.arc(0, 0, wide + 0.03, 0, 7); c.fill();
-      for (const s of [-1, 1]) {
-        c.beginPath(); c.arc(s * gx, s * gy, 3.6, s > 0 ? Math.PI / 2 : -Math.PI / 2, s > 0 ? Math.PI : 0);
-        c.arc(s * gx, -s * gy, 3.6, s > 0 ? Math.PI : 0, s > 0 ? 1.5 * Math.PI : Math.PI / 2); c.stroke();
-        c.beginPath(); c.arc(s * (gx - 5.5), 0, wide, 0, 7); c.fill();
-      }
-    }
-    // paint on old stone: worn in places
-    c.globalCompositeOperation = 'destination-out';
-    for (let i = 0; i < 5000; i++) { c.globalAlpha = Math.random() * 0.5; c.fillRect((Math.random() - 0.5) * 2 * wx, (Math.random() - 0.5) * 2 * wy, Math.random() * 0.12, Math.random() * 0.12); }
-  });
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(2048 / k * U, 1288 / k * U).rotateX(-Math.PI / 2),
-    new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0.85, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, toneMapped: false }));
-  m.position.y = 0.4;
-  return m;
 }
 
 function goal(s) {
@@ -202,11 +174,14 @@ class Body {
   }
 }
 
-// The painted lines and the goals: there even when nobody plays.
+const settle = (g) => { g.position.set(PITCH.x, PITCH.z, -PITCH.y); g.rotation.y = -Math.PI / 2; g.updateMatrixWorld(); };
+
+// The goals, with their nets, there even when nobody plays. They stand for the bare ones of the map, which are a little off the
+// middle of the court (see buildModel in world.js).
 export function ground() {
   const g = new THREE.Group();
-  g.position.set(PITCH.x, PITCH.z, -PITCH.y);
-  g.add(lines(), goal(-1), goal(1));
+  settle(g);
+  g.add(goal(-1), goal(1));
   return g;
 }
 
@@ -214,7 +189,7 @@ export class Stage {
   constructor(scene, phone) {
     Object.assign(this, { scene, phone, bodies: [], tags: new Map(), names: new Map(), looks: [], eye: null });
     const g = this.group = new THREE.Group();
-    g.position.set(PITCH.x, PITCH.z, -PITCH.y);
+    settle(g);
     this.ball = ball();
     this.shadow = footShadow();
     this.shadow.scale.setScalar(0.42);
@@ -224,9 +199,9 @@ export class Stage {
     this.arrow = arrow;
     this.mine.add(ring(0.42, 0.55, '#ffd23e', 0.95), arrow);
     this.next = ring(0.45, 0.53, '#ffffff', 0.7);
-    // below the edge where the picture is cut (see `look`): a plain front instead of the rooms under the courtyard
+    // below the edge where the picture is cut (see `look`): a plain front instead of the rooms on this side
     this.apron = new THREE.Mesh(new THREE.PlaneGeometry(6000, 3000), new THREE.MeshBasicMaterial({ color: '#15181d' }));
-    this.apron.position.set(0, -1500, PITCH.wall[1] * U + 1);
+    this.apron.position.set(0, -1500, 12.4 * U - 2);
     this.apron.visible = false;
     g.add(this.ball, this.shadow, this.mine, this.next, this.apron);
     scene.add(g);
@@ -289,27 +264,27 @@ export class Stage {
     for (const [slot, t] of this.tags) t.visible = playing && s.players.some((p, i) => p.human === slot && i !== s.me);
   }
 
-  // From the south side, above the roofs, as on television. It follows the ball and stays off the ends of the pitch.
+  // From the west side, above the gallery, as on television. It follows the ball and stays off the ends of the pitch.
   look(camera, s, dt) {
     const wide = Math.min(1, Math.max(0, (camera.aspect - 1.3) / 0.9)); // 0 on a square screen, 1 on a phone
     const me = s.me >= 0 ? s.players[s.me] : null;
-    const x = me ? s.ball.x * 0.75 + me.x * 0.25 : s.ball.x, reach = 8.5 - 2 * wide;
+    const x = me ? s.ball.x * 0.75 + me.x * 0.25 : s.ball.x, reach = 14.5 - 2 * wide;
     const calm = s.phase === PHASE.HALF_TIME || s.phase === PHASE.END;
     const right = reach + (this.phone ? 2.5 : 0), follow = this.phone && x > 0 ? 1 : 0.85; // the right thumb hides that corner
-    const want = { x: calm ? 0 : Math.max(-reach, Math.min(right, x * follow)), y: calm ? 0 : s.ball.y * (0.3 + 0.15 * wide) };
+    const want = { x: calm ? 0 : Math.max(-reach, Math.min(right, x * follow)), y: calm ? 0 : s.ball.y * (0.35 + 0.15 * wide) };
     const e = this.eye ??= { ...want }, k = 1 - Math.exp(-dt * 3.2);
     e.x += (want.x - e.x) * k; e.y += (want.y - e.y) * k;
-    const back = 17 + (calm ? 3 : 0), high = 11.5 + (calm ? 2 : 0);
-    camera.position.copy(place(e.x * 0.9, e.y - back, high)).add(this.group.position);
+    const back = 17.5 + (calm ? 3 : 0), high = 11.5 + (calm ? 2 : 0);
+    camera.position.copy(this.group.localToWorld(place(e.x * 0.9, e.y - back, high)));
     camera.up.set(0, 1, 0);
-    camera.lookAt(place(e.x, e.y - 0.6, 0).add(this.group.position));
-    const fov = 35 - 7 * wide;
+    camera.lookAt(this.group.localToWorld(place(e.x, e.y - 0.6, 0)));
+    const fov = 34 - 7 * wide;
     camera.fov = fov;
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    // The camera is inside the south wing: its near plane is laid along the south wall, so that nothing on this side is drawn
+    // The camera is beyond the ceiling and the west wall: its near plane is laid along them, so that nothing on this side is drawn
     // (Lengyel, Oblique View Frustum Depth Projection and Clipping).
-    const { normal: n, constant: w } = cut.copy(SOUTH).applyMatrix4(camera.matrixWorldInverse), m = camera.projectionMatrix.elements;
+    const { normal: n, constant: w } = cut.copy(WEST).applyMatrix4(this.group.matrixWorld).applyMatrix4(camera.matrixWorldInverse), m = camera.projectionMatrix.elements;
     const k2 = 2 / (n.x * (Math.sign(n.x) + m[8]) / m[0] + n.y * (Math.sign(n.y) + m[9]) / m[5] - n.z + w * (1 + m[10]) / m[14]);
     m[2] = n.x * k2; m[6] = n.y * k2; m[10] = n.z * k2 + 1; m[14] = w * k2;
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();

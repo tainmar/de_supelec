@@ -44,12 +44,12 @@ Names, years, results and video ids are in `shared/lists.js`. Up to 2013 they co
 
 ### Football in the Cratère
 
-Walk into the courtyard in the middle of the main building and press **E** (**Jouer au foot**). It is five a side: up to 4 people in each team, and the computer plays the goalkeepers and the empty places.
+The Cratère is the sunken gym in the middle of the main building. Walk onto its court and press **E** (**Jouer au foot**). It is five a side: up to 4 people in each team, and the computer plays the goalkeepers and the empty places.
 
-- Everybody connected is told, on the campus and in the matches of Counter-Supélec, and kick-off comes 30 seconds later. Until then, it is a warm-up that does not count. One can also join later, with **J**, with **E** in the courtyard, or with the link of the pause menu (`/?foot=CODE`). `/?foot` goes straight to the pitch.
+- Everybody connected is told, on the campus and in the matches of Counter-Supélec, and kick-off comes 30 seconds later. Until then, it is a warm-up that does not count. One can also join later, with **J**, with **E** in the gym, or with the link of the pause menu (`/?foot=CODE`). `/?foot` goes straight to the court.
 - Two halves of 2 minutes, then another match starts. The ball bounces off the walls: no throw-in, no corner, no foul.
 - Alone in a team, you control whoever is near the ball. With friends, each keeps their player until they press the button to change.
-- Whoever walks near the courtyard sees the match being played.
+- Whoever is in the gym or at the railings above it sees the match being played.
 
 | Phone | Keyboard and mouse | Gamepad | With the ball | Without it |
 |---|---|---|---|---|

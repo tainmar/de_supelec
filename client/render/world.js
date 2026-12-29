@@ -331,6 +331,7 @@ export class WorldRenderer {
       pts.push(c);
 
       if (mt.name === 'bark') continue; // the trunks: see trees.js
+      if (this.stroll && mt.name === 'but') continue; // the goals of the gym have nets there: see football/stage.js
       if (isSky(mt.name)) {
         const base = skyBatch.pos.length / 3;
         for (const p of pts) skyBatch.pos.push(p[0] + offset[0], p[2] + offset[2], -(p[1] + offset[1]));

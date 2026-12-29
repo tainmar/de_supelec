@@ -168,7 +168,7 @@ impl Hub {
     }
 
     /// matches: what a deployment waits for (.github/workflows/wait-for-matches.yml). The campus walk does not count.
-    /// football: the matches in the courtyard, which run apart from the rooms.
+    /// football: the matches in the gym, which run apart from the rooms.
     pub fn health(&self, football: usize) -> Value {
         let rooms = lock(&self.rooms);
         let (mut players, mut matches) = (0, football);

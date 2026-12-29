@@ -177,10 +177,10 @@ fn a_shot_with_nobody_in_front_scores_most_of_the_time() {
     for seed in 0..60 {
         let mut m = live(seed * 13 + 1);
         let me = m.join(Some(0)).unwrap();
-        scene(&mut m, &[(4, V2(6.5, 1.5)), (5, V2(13.0, 0.2))]);
+        scene(&mut m, &[(4, V2(12.9, 1.5)), (5, V2(19.4, 0.2))]);
         m.humans[me].player = 4;
         m.humans[me].was = 0;
-        m.ball.pos = V2(6.8, 1.5);
+        m.ball.pos = V2(13.2, 1.5);
         m.take_ball(4);
         press(&mut m, me, V2(0.8, if seed % 2 == 0 { 0.6 } else { -0.6 }), button::SHOOT, 0.25);
         assert!(m.ball.shot);

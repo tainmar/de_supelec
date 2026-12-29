@@ -439,7 +439,7 @@ export class Audio {
     else if (kind === 'whistle') {
       const all = this.out(null, 0.3);
       for (let i = 0; i < v; i++) for (const f of [2350, 2420]) this.tone(all, { t0: i * 0.32, dur: i === v - 1 ? 0.5 : 0.2, freq: f, gain: 0.3, type: 'square' });
-    } else if (kind === 'crowd') { // the windows of the courtyard
+    } else if (kind === 'crowd') { // people at the railings
       const all = this.out(null, 0.5);
       this.noiseBurst(all, { dur: 2.6, type: 'bandpass', freq: 900, freqEnd: 600, q: 0.7, gain: 0.9 });
       this.noiseBurst(all, { dur: 1.7, type: 'bandpass', freq: 1700, freqEnd: 1100, q: 1.2, gain: 0.4 });

@@ -43,7 +43,7 @@ impl Match {
                 b.vz = 0.0;
             }
         }
-        // the walls of the courtyard
+        // the walls of the gym
         for (pos, vel, wall) in [(&mut b.pos.0, &mut b.vel.0, WALL_X - BALL_R), (&mut b.pos.1, &mut b.vel.1, WALL_Y - BALL_R)] {
             if pos.abs() > wall {
                 *pos = wall.copysign(*pos);

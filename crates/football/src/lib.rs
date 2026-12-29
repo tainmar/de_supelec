@@ -23,13 +23,13 @@ pub use math::V2;
 pub const TICK_RATE: u32 = 60;
 pub const DT: f32 = 1.0 / TICK_RATE as f32;
 
-// The courtyard, measured on the map: 29.5 m by 17.8 m between its walls and the block in its south-west corner. The ball
-// bounces off them.
-pub const WALL_X: f32 = 14.7;
-pub const WALL_Y: f32 = 8.9;
-pub const GOAL_X: f32 = 13.6; // the goal line; there is a metre of ground behind it
-pub const GOAL_Y: f32 = 1.5; // half the width of a goal
-pub const GOAL_Z: f32 = 2.0;
+// The gym: a court of 40 m by 20 m, and around it what the map leaves before the walls, the benches and the wall bars. The
+// ball bounces off them.
+pub const WALL_X: f32 = 21.3;
+pub const WALL_Y: f32 = 11.6;
+pub const GOAL_X: f32 = 20.0; // the goal line; there is a metre of ground behind it
+pub const GOAL_Y: f32 = 1.6; // half the width of a goal
+pub const GOAL_Z: f32 = 2.1;
 pub const BALL_R: f32 = 0.11;
 pub const BODY_R: f32 = 0.32;
 
@@ -308,7 +308,7 @@ impl Match {
         let taker = self.kicking as usize * 5 + 4;
         for p in 0..PLAYERS {
             let team = team_of(p);
-            let home = [V2(-13.0, 0.0), V2(-8.0, 0.0), V2(-3.5, 4.5), V2(-3.5, -4.5), V2(-3.2, 0.0)][p % 5];
+            let home = [V2(-19.4, 0.0), V2(-11.5, 0.0), V2(-4.5, 6.0), V2(-4.5, -6.0), V2(-3.2, 0.0)][p % 5];
             let pl = &mut self.players[p];
             pl.pos = home * side(team);
             if p == taker {

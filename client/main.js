@@ -1068,11 +1068,11 @@ function campusAction(st) {
   const { origin } = st, { pc } = S;
   if (pc && Math.hypot(pc.at[0] - origin[0], pc.at[1] - origin[1]) < PC_REACH && Math.abs(pc.at[2] - origin[2]) < 50
     && Math.cos((S.yaw - pc.yaw) * DEG) > 0.35) return 'pc';
-  if (foot.onPitch(origin)) return 'foot';
   S.mate = playerAhead(origin);
   if (S.mate !== null) return 'write';
   S.person = people.nearest(origin, S.yaw);
   if (S.person) return 'talk';
+  if (foot.onPitch(origin)) return 'foot';
   S.watch = watchable([origin[0], origin[1], origin[2] + st.viewOfs], S.yaw, S.pitch);
   if (S.watch) return S.watch.lipdub ? 'lipdub' : 'lists';
   return inAmphi(S.world, st) ? 'exam' : null;

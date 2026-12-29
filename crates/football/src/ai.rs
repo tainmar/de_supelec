@@ -5,7 +5,7 @@ use crate::*;
 /// Places in the team, attacking towards +x: goalkeeper, defender, left, right, forward.
 const REACTION: f32 = 0.18; // of a goalkeeper, seconds: at least that, often a little more
 
-const HOME: [V2; 5] = [V2(-13.0, 0.0), V2(-6.5, 0.0), V2(-0.5, 5.2), V2(-0.5, -5.2), V2(5.0, 0.0)];
+const HOME: [V2; 5] = [V2(-19.4, 0.0), V2(-9.5, 0.0), V2(-0.5, 6.8), V2(-0.5, -6.8), V2(7.5, 0.0)];
 
 impl Match {
     pub(crate) fn bot(&mut self, p: usize, live: bool) -> Input {
@@ -116,8 +116,8 @@ impl Match {
         let d = pl.pos.dist(goal);
         let angle = ((goal - pl.pos).unit().0 * s).max(0.0); // 1 in front of the goal, 0 beside it
         let open = [-0.9, 0.0, 0.9].iter().map(|&y| self.lane(p, V2(goal.0, y))).fold(0.0, f32::max);
-        if d < 11.0 && angle > 0.45 && open > 0.45 {
-            let eager = (1.15 - d / 12.0) * angle * if near < 1.3 { 0.75 } else { 0.5 };
+        if d < 14.0 && angle > 0.45 && open > 0.45 {
+            let eager = (1.15 - d / 15.0) * angle * if near < 1.3 { 0.75 } else { 0.5 };
             if self.random() < eager {
                 let power = 0.25 + 0.5 * self.random();
                 self.kick(p, Kick::Shoot, power, V2::ZERO);
@@ -173,7 +173,7 @@ impl Match {
                 let to = self.players[q].pos;
                 let d = from.dist(to);
                 let way = self.clearance(p, from, to);
-                if !(1.8..17.0).contains(&d) || (way < 0.55 && !is_keeper(p)) {
+                if !(1.8..22.0).contains(&d) || (way < 0.55 && !is_keeper(p)) {
                     return None;
                 }
                 let gain = (from.dist(goal) - to.dist(goal)) * 0.11;
@@ -246,7 +246,7 @@ impl Match {
         let role = p % 5;
         let ball = self.ball.pos;
         let base = HOME[role] * s;
-        let shift = V2(ball.0 * 0.5 + (if attack { 2.6 } else { -2.4 }) * s, ball.1 * if role == 1 { 0.3 } else { 0.22 });
+        let shift = V2(ball.0 * 0.6 + (if attack { 5.0 } else { -3.5 }) * s, ball.1 * if role == 1 { 0.3 } else { 0.22 });
         let inside = |v: V2| V2(v.0.clamp(-GOAL_X + 1.2, GOAL_X - 1.2), v.1.clamp(-WALL_Y + 1.0, WALL_Y - 1.0));
         let home = inside(base + shift);
         let pl = self.players[p];
@@ -254,7 +254,7 @@ impl Match {
             let mut best = (f32::MIN, home);
             for k in 0..6 {
                 // the place they are going to is kept unless another one is clearly better
-                let at = if k == 0 { pl.goal } else { inside(home + V2(self.wobble() * 3.2, self.wobble() * 3.2)) };
+                let at = if k == 0 { pl.goal } else { inside(home + V2(self.wobble() * 4.2, self.wobble() * 4.2)) };
                 let room = self.clearance(p, ball, at).min(1.6) + self.players_near(p, at).min(2.5) * 0.7;
                 let score = room - 0.28 * at.dist(home) + if k == 0 { 0.35 } else { 0.0 };
                 if score > best.0 {

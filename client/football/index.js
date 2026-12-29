@@ -1,13 +1,13 @@
-// Five-a-side football in the courtyard of the school, the "Cratère". One walks in, presses E and plays; those who stay on the
-// campus see the match from the edge of the pitch or from the windows.
+// Five-a-side football in the gym of the school, the "Cratère". One walks in, presses E and plays; those who stay on the
+// campus see the match from the edge of the court or from the railings of the first floor.
 import * as THREE from '/vendor/three.module.js';
 import { FootballMatch, PHASE } from './match.js';
-import { PITCH, Stage, TEAMS, ground } from './stage.js';
+import { PITCH, Stage, TEAMS, ground, toMap } from './stage.js';
 import { Controls } from './controls.js';
 import { CLOSE_IDLE } from '/shared/constants.js';
 
 const $ = (id) => document.getElementById(id);
-const NEAR = 1500;       // units from the pitch: closer, one watches the match
+const NEAR = 1900;       // units from the pitch: closer, one watches the match
 const POLL = 10000;      // ms between two looks at the list of matches
 const DOZE = 10000;      // as in crates/football-server/src/room.rs
 
@@ -30,7 +30,7 @@ export class Football {
 
   // Is this place of the map on the pitch?
   onPitch([x, y, z]) {
-    return Math.abs(x - PITCH.x) < PITCH.wall[0] * PITCH.unit && Math.abs(y - PITCH.y) < PITCH.wall[1] * PITCH.unit && z > PITCH.z && z < PITCH.z + 120;
+    return Math.abs(y - PITCH.y) < PITCH.wall[0] * PITCH.unit && Math.abs(x - PITCH.x) < PITCH.wall[1] * PITCH.unit && z > PITCH.z && z < PITCH.z + 120;
   }
 
   label() { return this.list.length ? 'Rejoindre le match de foot' : 'Jouer au foot'; }
@@ -86,7 +86,7 @@ export class Football {
   }
 
   happen(kind, player, v) {
-    const { audio } = this.game, s = this.match.scene(), at = (p) => [PITCH.x + p.x * PITCH.unit, PITCH.y + p.y * PITCH.unit, PITCH.z + 20];
+    const { audio } = this.game, s = this.match.scene(), at = (p) => toMap(p.x, p.y, 20);
     if (kind === 'kick') audio.football('kick', at(s.ball), v);
     else if (kind === 'bounce' && v > 1.5) audio.football('bounce', at(s.ball), Math.min(1, v / 9));
     else if (kind === 'post') { audio.football('post', at(s.ball), Math.min(1, v / 14)); }
@@ -154,7 +154,7 @@ export class Football {
   // Every frame on the campus. at: where one is, in units
   update(now, dt, at) {
     this.poll(now);
-    if (!this.ground && at && Math.hypot(at[0] - PITCH.x, at[1] - PITCH.y) < NEAR * 2) this.game.scene.add(this.ground = ground());
+    if (!this.ground && at) this.game.scene.add(this.ground = ground());
     if (this.ground) this.ground.visible = true;
     if (!this.playing && !this.opening && at) {
       const d = Math.hypot(at[0] - PITCH.x, at[1] - PITCH.y);
@@ -169,7 +169,7 @@ export class Football {
     if (!match.ready) return;
     const s = this.last = match.scene();
     stage.draw(s, dt, this.playing, (p) => {
-      if (this.playing || Math.hypot(p.vx, p.vy) > 2) this.game.audio.step([PITCH.x + p.x * PITCH.unit, PITCH.y + p.y * PITCH.unit, PITCH.z], 0.25);
+      if (this.playing || Math.hypot(p.vx, p.vy) > 2) this.game.audio.step(toMap(p.x, p.y), 0.25);
     });
     if (this.playing) this.hud(now, s);
   }

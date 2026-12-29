@@ -3,9 +3,9 @@ use crate::link::Link;
 use crate::people::People;
 use crate::room::Room;
 use serde_json::json;
-use sim::campus::{LOOKS, Pc, find_pc};
+use sim::campus::{EAT_MS, LOOKS, PIZZA_REACH, Pc, find_pc, find_pizza};
 use sim::constants::T;
-use sim::math::hypot;
+use sim::math::{V3, hypot};
 use sim::player::Body;
 use sim::sim::{Sim, num};
 
@@ -14,12 +14,13 @@ pub const PEOPLE_EVERY: u64 = 8; // ticks between two positions of the people: 8
 pub struct Campus {
     pub people: People,
     pc: Option<Pc>,
+    pizza: Option<V3>,
 }
 
 impl Campus {
     pub fn new(room: &Room) -> Self {
         let entities = &room.world.map.data.entities;
-        Self { people: People::new(entities, room.random.clone()), pc: find_pc(entities) }
+        Self { people: People::new(entities, room.random.clone()), pc: find_pc(entities), pizza: find_pizza(entities) }
     }
 }
 
@@ -112,6 +113,18 @@ impl Room {
         } else if let Some(who) = campus.people.meet(id, p.sim.origin, &others, &doors) {
             p.tell(json!({ "e": "guide", "s": "come", "n": who }));
         }
+    }
+
+    /// A slice from the pizza stand, one at a time. Everybody sees it being eaten.
+    pub fn take_slice(&mut self, id: u32) {
+        let Some([x, y, z]) = self.campus.as_ref().and_then(|c| c.pizza) else { return };
+        let Some(p) = self.players.get_mut(&id).filter(|p| p.alive && self.time >= p.full_until) else { return };
+        let o = p.sim.origin;
+        if hypot(&[x - o[0], y - o[1]]) > PIZZA_REACH || (z - o[2]).abs() > 50.0 {
+            return;
+        }
+        p.full_until = self.time + EAT_MS;
+        self.tell_all(json!({ "e": "pizza", "p": id }));
     }
 
     fn pass_on_words(&mut self) {

@@ -10,6 +10,8 @@ pub const WALK: f64 = 80.0; // speeds in units/s, that is inches
 pub const SPEED: f64 = 190.0;
 pub const SPRINT: f64 = 400.0;
 pub const TALK_REACH: f64 = 100.0; // how far one can speak to somebody
+pub const PIZZA_REACH: f64 = 95.0;
+pub const EAT_MS: f64 = 10000.0; // for one slice
 
 /// Whom one can be on the campus, and what someone can be doing (by index in the snapshots).
 pub const LOOKS: [&str; 15] = [
@@ -31,6 +33,14 @@ pub const LOOKS: [&str; 15] = [
 ];
 pub const ACTS: [&str; 13] =
     ["idle", "walk", "run", "talk", "talk2", "talk3", "listen", "laugh", "phone", "text", "wait", "sit", "wave"];
+
+/// Where the pizzas are sold by the slice, at the stand of the cafeteria: the middle of the boards on the counter.
+pub fn find_pizza(entities: &[Entity]) -> Option<V3> {
+    let e = entities.iter().find(|e| e.get("classname") == Some("env_prop") && e.get("kind") == Some("slices"))?;
+    let [x, y, z] = *numbers(e.get("origin")?).first_chunk::<3>()?;
+    let height = e.get("height").and_then(|h| numbers(h).first().copied()).unwrap_or(0.0);
+    Some([x, y, z + height])
+}
 
 /// The computer of the student union office that still runs Counter-Strike: where one stands in front of it.
 pub struct Pc {

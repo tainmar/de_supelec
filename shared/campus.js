@@ -13,6 +13,16 @@ export const isLook = (name) => LOOKS.some(([n]) => n === name);
 export const ACTS = ['idle', 'walk', 'run', 'talk', 'talk2', 'talk3', 'listen', 'laugh', 'phone', 'text', 'wait', 'sit', 'wave'];
 export const TALK_REACH = 100; // how far one can speak to somebody
 export const PC_REACH = 95;
+export const PIZZA_REACH = 95;
+export const EAT_MS = 10000; // for one slice
+
+// Where the pizzas are sold by the slice, at the stand of the cafeteria: the middle of the boards on the counter.
+export function findPizza(entities) {
+  const e = entities.find((x) => x.classname === 'env_prop' && x.kind === 'slices');
+  if (!e) return null;
+  const [x, y, z] = e.origin.split(/\s+/).map(Number);
+  return [x, y, z + Number(e.height ?? 0)];
+}
 
 // The computer of the student union office that still runs Counter-Strike: where it is, and where one stands in front of it.
 export function findPc(entities) {

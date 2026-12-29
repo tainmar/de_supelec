@@ -24,7 +24,7 @@ Whoever has never been here is met by a student with a football, who shows them 
 |---|---|
 | WASD / ZQSD, Space, Ctrl or C | move, jump, crouch |
 | Shift | sprint (on a phone: the runner button) |
-| E | talk to someone, write to the player in front of you, use a door, a machine or a computer |
+| E | talk to someone, write to the player in front of you, use a door, a machine or a computer, take a slice of pizza at the stand of the cafeteria |
 | V | first person or third person |
 | O | the quests, **Missions** (on a phone: the flag button; also in the Escape menu) |
 | N / Tab / Enter or Y | large plan / who is there / say something: it shows in a bubble above your head |

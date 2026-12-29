@@ -84,6 +84,7 @@ fn constants() -> Value {
         "TICK_RATE": TICK_RATE, "SNAPSHOT_EVERY": SNAPSHOT_EVERY, "MAX_UNLAG_MS": MAX_UNLAG_MS, "CLOSE_IDLE": CLOSE_IDLE, "CLOSE_AGAIN": CLOSE_AGAIN, "SMOKE_LIFE": SMOKE_LIFE,
         "VIEW": [VIEW_STAND, VIEW_DUCK], "HULLS": [PLAYER_MINS, PLAYER_MAXS], "HITGROUP_MULT": groups.map(HitGroup::multiplier),
         "DIST_EPSILON": DIST_EPSILON, "POUR_MS": sim::cafeteria::POUR_MS, "TALK_REACH": campus::TALK_REACH,
+        "PIZZA_REACH": campus::PIZZA_REACH, "EAT_MS": campus::EAT_MS,
         "THROW": [THROW_WINDUP, THROW_RECOVERY, SHIELD_TIME],
         "PRICES": [VEST_PRICE, DEFUSER_PRICE, vesthelm_price(99), vesthelm_price(100)],
         "WEAPONS": WEAPONS.iter().map(weapon).collect::<Vec<_>>(),

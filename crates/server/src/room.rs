@@ -2,7 +2,7 @@
 use crate::campus::Campus;
 use crate::grenades::{Grenades, Target, shield_hit};
 use crate::link::Link;
-use crate::quests::Sheet;
+use crate::quests::{EXAM_BURST, Sheet};
 use crate::random::{Random, shuffle, whole};
 use crate::results::Diary;
 use serde_json::{Value, json};
@@ -133,6 +133,8 @@ pub struct Player {
     last_world_version: u64,
     last_chat: Option<f64>,
     chat_tokens: f64,
+    /// sheets of an exam they may still ask for, and when that was counted
+    pub exam_tokens: (f64, f64),
     /// last time a key, the mouse or the screen was touched, as told by the client. None: a page too old to tell it
     pub last_input: Option<f64>,
     pub away: bool,
@@ -361,6 +363,7 @@ impl Room {
             last_world_version: 0,
             last_chat: None,
             chat_tokens: 5.0,
+            exam_tokens: (EXAM_BURST, self.time),
             last_input: None,
             away: false,
             warned: 0,
@@ -1573,7 +1576,7 @@ impl Room {
                     p.ping = rtt.clamp(0.0, 9999.0);
                 }
                 let mut pong = json!({ "t": "pong", "tm": num(time) });
-                if let Some(c) = msg.get("c") {
+                if let Some(c) = msg.get("c").filter(|c| c.is_number()) {
                     pong["c"] = c.clone();
                 }
                 p.link.send(pong.to_string());

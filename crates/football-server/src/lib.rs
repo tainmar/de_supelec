@@ -16,6 +16,7 @@ use axum::{Json, Router};
 use room::{Join, Room, ToRoom};
 use serde::{Deserialize, Serialize};
 use sim::constants::CLOSE_IDLE;
+use std::any::Any;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -23,6 +24,10 @@ use tokio::sync::{mpsc, oneshot};
 
 const MAX_ROOMS: usize = 100;
 const MAX_WATCHERS: usize = 40; // per match
+const MAX_MESSAGE: usize = 4096;
+const MAX_WRITTEN: usize = 1 << 20; // bytes, for one browser and not gone yet
+const BURST: f64 = 300.0; // messages, then 200/s sustained: a player sends 60
+const PER_SECOND: f64 = 200.0;
 
 type Announce = Arc<dyn Fn(&Summary) + Send + Sync>;
 type Keep = Arc<dyn Fn(Played) + Send + Sync>;
@@ -54,6 +59,9 @@ pub struct Played {
     /// people on the other side, computers apart
     pub against: usize,
 }
+
+/// What the server puts in the extensions of a request to know when its connection is over: it is dropped then.
+pub type Held = Arc<dyn Any + Send + Sync>;
 
 /// All the matches being played. Cloning it shares them.
 #[derive(Clone)]
@@ -161,8 +169,18 @@ async fn matches(State(football): State<Football>) -> Json<Vec<Summary>> {
     Json(football.summaries())
 }
 
-async fn connect(State(football): State<Football>, visitor: Option<Extension<Visitor>>, ws: WebSocketUpgrade) -> Response {
-    ws.max_message_size(4096).on_upgrade(move |socket| serve(socket, football, visitor.map(|v| v.0)))
+async fn connect(
+    State(football): State<Football>,
+    visitor: Option<Extension<Visitor>>,
+    held: Option<Extension<Held>>,
+    ws: WebSocketUpgrade,
+) -> Response {
+    ws.max_message_size(MAX_MESSAGE).max_frame_size(MAX_MESSAGE).max_write_buffer_size(MAX_WRITTEN).on_upgrade(
+        async move |socket| {
+            serve(socket, football, visitor.map(|v| v.0)).await;
+            drop(held);
+        },
+    )
 }
 
 fn clean(text: &str, max: usize) -> String {
@@ -224,6 +242,7 @@ async fn serve(mut ws: WebSocket, football: Football, visitor: Option<Visitor>) 
     };
     let mut ping = tokio::time::interval(Duration::from_secs(10));
     let mut heard = tokio::time::Instant::now();
+    let mut tokens = BURST;
     loop {
         tokio::select! {
             out = inbox.recv() => {
@@ -239,8 +258,14 @@ async fn serve(mut ws: WebSocket, football: Football, visitor: Option<Visitor>) 
                 }
             }
             message = ws.recv() => {
+                tokens = (tokens + heard.elapsed().as_secs_f64() * PER_SECOND).min(BURST);
                 heard = tokio::time::Instant::now();
+                let heeded = tokens >= 1.0;
+                if heeded {
+                    tokens -= 1.0;
+                }
                 let sent = match message {
+                    Some(Ok(Message::Binary(_) | Message::Text(_))) if !heeded => Ok(()),
                     Some(Ok(Message::Binary(b))) => match b[..] {
                         [a, b, c, d, x, y, buttons] => room.send(ToRoom::Input { id, number: u32::from_le_bytes([a, b, c, d]), x: x as i8, y: y as i8, buttons }).await,
                         _ => Ok(()),

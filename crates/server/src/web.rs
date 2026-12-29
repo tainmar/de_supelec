@@ -1,7 +1,8 @@
 //! Every address the server answers.
 use crate::account_routes::{self, identify};
 use crate::accounts::Accounts;
-use crate::connection::{self, MAX_MESSAGE};
+use crate::connection::{self, MAX_MESSAGE, MAX_WRITTEN};
+use crate::crowd::{Crowd, admit};
 use crate::files::Files;
 use crate::hub::Hub;
 use crate::telemetry;
@@ -12,7 +13,7 @@ use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{any, get};
-use football_server::{Football, Visitor};
+use football_server::{Football, Held, Visitor};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::net::SocketAddr;
@@ -29,8 +30,9 @@ pub struct Site {
 const FRESH: [(header::HeaderName, &str); 1] = [(header::CACHE_CONTROL, "no-store")];
 
 pub fn router(site: Arc<Site>, accounts: Accounts) -> Router {
+    let crowd = Crowd::default();
     Router::new()
-        .route("/health", any(async |State(s): State<Arc<Site>>| axum::Json(s.hub.health(s.football.matches()))))
+        .route("/health", any(health))
         .route("/rooms", any(async |State(s): State<Arc<Site>>| (FRESH, axum::Json(s.hub.listed()))))
         .route("/room", any(room))
         .route("/ws", get(enter))
@@ -40,7 +42,16 @@ pub fn router(site: Arc<Site>, accounts: Accounts) -> Router {
         .merge(football_server::router(site.football.clone()))
         .merge(account_routes::router(accounts.clone()))
         .layer(from_fn_with_state(accounts, identify))
+        .layer(Extension(crowd.clone()))
+        .layer(from_fn_with_state(crowd, admit))
         .layer(from_fn(telemetry::trace))
+}
+
+async fn health(State(site): State<Arc<Site>>, Extension(crowd): Extension<Crowd>) -> axum::Json<Value> {
+    let mut all = site.hub.health(site.football.matches());
+    all["connections"] = crowd.len().into();
+    all["addresses"] = crowd.addresses().into();
+    axum::Json(all)
 }
 
 /// Which map to load before joining.
@@ -56,14 +67,17 @@ async fn room(
 async fn enter(
     State(site): State<Arc<Site>>,
     Extension(visitor): Extension<Visitor>,
+    Extension(place): Extension<Held>,
     headers: HeaderMap,
     upgrade: WebSocketUpgrade,
 ) -> Response {
     let hub = site.hub.clone();
-    upgrade
-        .max_message_size(MAX_MESSAGE)
-        .max_frame_size(MAX_MESSAGE)
-        .on_upgrade(move |socket| connection::serve(socket, hub, visitor, headers))
+    upgrade.max_message_size(MAX_MESSAGE).max_frame_size(MAX_MESSAGE).max_write_buffer_size(MAX_WRITTEN).on_upgrade(
+        async move |socket| {
+            connection::serve(socket, hub, visitor, headers).await;
+            drop(place);
+        },
+    )
 }
 
 async fn file(State(site): State<Arc<Site>>, req: Request) -> Response {

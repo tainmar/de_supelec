@@ -15,6 +15,7 @@ use std::thread;
 use std::time::{Duration, Instant};
 
 const MAX_ROOMS: usize = 300;
+const MAX_CAMPUSES: usize = 50; // besides: the games never take the place of the campus
 const MAX_LISTED: usize = 50; // rooms shown in the lobby
 const ROOM_IDLE: Duration = Duration::from_secs(2 * 60);
 const CODE_ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -73,9 +74,13 @@ impl Hub {
             .find(|code| rooms.all.iter().all(|r| lock(r).code != *code))
     }
 
-    fn open(&self, rooms: &mut Rooms, map: usize, hidden: bool) -> Option<SharedRoom> {
-        if rooms.all.len() >= MAX_ROOMS {
-            return None;
+    /// most: how many rooms there may already be, this one included.
+    fn open(&self, rooms: &mut Rooms, map: usize, hidden: bool, most: usize) -> Option<SharedRoom> {
+        if rooms.all.len() >= most {
+            // the one left empty for longest gives its place
+            let empty = rooms.all.iter().enumerate().filter_map(|(i, r)| Some((lock(r).empty_since?, i)));
+            let (_, oldest) = empty.min()?;
+            rooms.all.remove(oldest);
         }
         let code = self.new_code(rooms)?;
         let info = &MAPS[map];
@@ -94,7 +99,7 @@ impl Hub {
         let room = match text("t") {
             Some("create") => {
                 let map = text("map").and_then(map_named).unwrap_or(0);
-                self.open(&mut rooms, map, msg["private"] == true).ok_or("full")?
+                self.open(&mut rooms, map, msg["private"] == true, MAX_ROOMS).ok_or("full")?
             }
             // the open world: the same for everyone, another one when it is full
             Some("campus") => {
@@ -103,7 +108,7 @@ impl Hub {
                     r.campus.is_some() && !r.hidden && r.players.len() < r.max_players
                 };
                 let found = rooms.all.iter().find(space).cloned();
-                found.or_else(|| self.open(&mut rooms, CAMPUS, false)).ok_or("full")?
+                found.or_else(|| self.open(&mut rooms, CAMPUS, false, MAX_ROOMS + MAX_CAMPUSES)).ok_or("full")?
             }
             _ => self.find_in(&rooms, text("code").unwrap_or("")).ok_or("notfound")?,
         };

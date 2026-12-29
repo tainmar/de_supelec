@@ -16,6 +16,9 @@ pub static POOLS: LazyLock<BTreeMap<String, Vec<[String; 6]>>> =
 pub const EXAM_QUESTIONS: usize = 10;
 const EXAM_POINTS: usize = 2; // out of 20
 const PASS_ABOVE: usize = 10;
+// A sheet is a hundred times longer than the message asking for it.
+pub const EXAM_BURST: f64 = 20.0;
+const EXAM_EVERY: f64 = 2.0; // s
 pub const ROUNDS_TO_WIN: u32 = 8; // rounds to have played in the winning team
 
 /// What a player has to answer, with the answers.
@@ -44,6 +47,13 @@ impl Room {
     /// Hands a sheet to the player, in place of the one they had.
     pub fn start_exam(&mut self, id: u32, subject: Option<&str>) {
         let Some(p) = self.players.get_mut(&id).filter(|_| self.campus.is_some()) else { return };
+        let (left, counted) = p.exam_tokens;
+        let left = (left + (self.time - counted) / 1000.0 / EXAM_EVERY).min(EXAM_BURST);
+        p.exam_tokens = (left, self.time);
+        if left < 1.0 {
+            return;
+        }
+        p.exam_tokens.0 -= 1.0;
         let out = match subject.and_then(|s| Some((s, POOLS.get(s)?))) {
             None => json!({ "t": "exam", "no": "unknown" }),
             Some((s, _)) if !in_amphi(&self.world, p.sim.origin, p.sim.usehull) => json!({ "t": "exam", "s": s, "no": "place" }),

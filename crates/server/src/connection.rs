@@ -14,25 +14,35 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
 use std::time::{Duration, Instant};
+use tokio::sync::Notify;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
-use tokio::time::sleep;
+use tokio::time::{sleep, timeout};
 
 pub const MAX_MESSAGE: usize = 32 * 1024;
+/// Bytes written for one browser and not gone yet. Past it, the answers to its own pings are no longer piled up.
+pub const MAX_WRITTEN: usize = 1 << 20;
 const PING_EVERY: Duration = Duration::from_secs(15);
 const CLOSING: Duration = Duration::from_secs(5); // left to the browser to answer that it closes too
 const BURST: f64 = 300.0; // messages, then 200/s sustained
 const PER_SECOND: f64 = 200.0;
+const STALLED: Duration = Duration::from_secs(30); // to take one message: longer, nobody reads any more
+/// Bytes one browser may leave waiting, twice what already stops its snapshots. Past it, the connection ends: the memory is everyone's.
+const TOO_MUCH: usize = 2 << 20;
 
 /// Never waits: the game goes on whatever the network of one player does.
 #[derive(Clone)]
 struct Outbox {
     queue: UnboundedSender<Message>,
     waiting: Arc<AtomicUsize>,
+    overflow: Arc<Notify>,
 }
 
 impl Outbox {
     fn push(&self, message: Message) {
         let size = size(&message);
+        if self.waiting() + size > TOO_MUCH {
+            return self.overflow.notify_one();
+        }
         self.waiting.fetch_add(size, Relaxed);
         drop(self.queue.send(message)); // refused once the connection is over
     }
@@ -60,7 +70,7 @@ fn size(message: &Message) -> usize {
 async fn write(mut to: SplitSink<WebSocket, Message>, mut queue: UnboundedReceiver<Message>, waiting: &AtomicUsize) {
     while let Some(message) = queue.recv().await {
         let (size, last) = (size(&message), matches!(message, Message::Close(_)));
-        if to.send(message).await.is_err() {
+        if !matches!(timeout(STALLED, to.send(message)).await, Ok(Ok(()))) {
             return;
         }
         waiting.fetch_sub(size, Relaxed);
@@ -154,11 +164,33 @@ fn enter(mut msg: Value, outbox: &Outbox, hub: &Hub, visitor: &Visitor, headers:
 pub async fn serve(socket: WebSocket, hub: Arc<Hub>, visitor: Visitor, headers: HeaderMap) {
     let (to, from) = socket.split();
     let (sender, queue) = unbounded_channel();
-    let outbox = Outbox { queue: sender, waiting: Arc::default() };
+    let outbox = Outbox { queue: sender, waiting: Arc::default(), overflow: Arc::default() };
     let alive = AtomicBool::new(true);
     tokio::select! {
         () = read(from, &outbox, &alive, &hub, &visitor, &headers) => {}
         () = write(to, queue, &outbox.waiting) => {}
         () = check_alive(&outbox, &alive) => {}
+        () = outbox.overflow.notified() => {}
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn what_waits_for_a_browser_which_does_not_read_is_bounded_and_ends_its_connection() {
+        let (sender, mut queue) = unbounded_channel();
+        let outbox = Outbox { queue: sender, waiting: Arc::default(), overflow: Arc::default() };
+        for _ in 0..1000 {
+            outbox.send("x".repeat(30_000));
+        }
+        assert!(outbox.waiting() <= TOO_MUCH);
+        assert!(timeout(Duration::from_secs(1), outbox.overflow.notified()).await.is_ok());
+        let mut kept = 0;
+        while let Ok(message) = queue.try_recv() {
+            kept += size(&message);
+        }
+        assert_eq!(kept, outbox.waiting());
     }
 }

@@ -3,6 +3,7 @@ pub mod account_routes;
 pub mod accounts;
 pub mod campus;
 pub mod connection;
+pub mod crowd;
 pub mod files;
 pub mod grenades;
 pub mod hub;

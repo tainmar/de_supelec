@@ -1,0 +1,32 @@
+name: Wait for matches
+
+# A deployment restarts the server and ends every game. Railway waits for this workflow before it
+# deploys a push to main ("Wait for CI", checkSuites in .railway/railway.ts), so it lasts as long as a match.
+on:
+  push:
+    branches: [main]
+    # the changes that do not deploy, as in watchPatterns in .railway/railway.ts
+    paths-ignore: ["**/*.md", "test/**", ".github/**"]
+
+permissions: {}
+
+jobs:
+  wait:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - name: Wait until nobody is in a match, for an hour at most
+        env:
+          HEALTH: https://supelec.procrastination.land/health
+        run: |
+          # Railway gives up on a deployment after two hours, and a player who left the game open must not
+          # hold it back forever. A server that does not answer has no match to protect.
+          end=$((SECONDS + 3600))
+          while [ $SECONDS -lt $end ]; do
+            health=$(curl -fsS --max-time 30 --retry 3 --retry-all-errors "$HEALTH") || { echo "No answer: deploying."; exit 0; }
+            matches=$(jq -r '.matches // .players' <<< "$health") || { echo "Unexpected answer: deploying."; exit 0; }
+            [ "$matches" = 0 ] && { echo "Nobody is playing: deploying."; exit 0; }
+            echo "$health"
+            sleep 20
+          done
+          echo "Still playing after an hour: deploying anyway."

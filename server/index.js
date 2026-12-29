@@ -95,7 +95,9 @@ const server = http.createServer((req, res) => {
   if (!url) { res.writeHead(400, { 'content-type': 'text/plain' }); res.end('Bad request'); return; }
   if (url.pathname === '/health') {
     res.writeHead(200, { 'content-type': 'application/json' });
-    res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: [...rooms.values()].reduce((n, r) => n + r.playerCount, 0) }));
+    res.end(JSON.stringify({ ok: true, rooms: rooms.size, players: [...rooms.values()].reduce((n, r) => n + r.playerCount, 0),
+      // what a deployment waits for (.github/workflows/wait-for-matches.yml): the campus walk does not count
+      matches: [...rooms.values()].filter((r) => r.playerCount > 0 && !r.stroll).length }));
     return;
   }
   if (url.pathname === '/rooms') { // games one can join from the lobby

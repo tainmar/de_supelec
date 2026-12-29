@@ -62,6 +62,7 @@ class Bot {
 test('the lobby lists the games one can join, and only those with someone in them', { timeout: 20000 }, async () => {
   const srv = await startServer();
   const rooms = async () => (await fetch(`http://localhost:${PORT}/rooms`)).json();
+  const matches = async () => (await (await fetch(`http://localhost:${PORT}/health`)).json()).matches;
   try {
     assert.deepEqual(await rooms(), []);
     const [a, b] = [new Bot('Alice'), new Bot('Bob')];
@@ -73,6 +74,7 @@ test('the lobby lists the games one can join, and only those with someone in the
     b.send({ t: 'join', name: 'Bob', code });
     await b.waitFor((m) => m.t === 'welcome');
     assert.deepEqual(await rooms(), [{ ...alone, players: 2 }]);
+    assert.equal(await matches(), 1, 'a deployment waits for them');
     a.ws.close();
     await new Promise((r) => setTimeout(r, 200));
     assert.deepEqual(await rooms(), [{ ...alone, host: 'Bob' }]);
@@ -84,6 +86,7 @@ test('the lobby lists the games one can join, and only those with someone in the
     c.send({ t: 'create', name: 'Carol', private: true });
     const secret = await c.waitFor((m) => m.t === 'welcome');
     assert.deepEqual(await rooms(), [], 'a private game is not listed');
+    assert.equal(await matches(), 1, 'but a deployment waits for it too');
     d.send({ t: 'join', name: 'Dan', code: secret.code });
     assert.equal((await d.waitFor((m) => m.t === 'welcome')).code, secret.code, 'but its code still works');
     c.ws.close(); d.ws.close();
@@ -127,6 +130,8 @@ test('everyone walks on the same campus, which is not listed among the games', {
     b.send({ t: 'campus', name: 'Bob', at: 'pc' });
     const second = await b.waitFor((m) => m.t === 'welcome');
     assert.equal(second.code, first.code);
+    const { players, matches } = await (await fetch(`http://localhost:${PORT}/health`)).json();
+    assert.deepEqual([players, matches], [2, 0], 'a deployment does not wait for people walking');
     assert.equal(first.map, 'campus');
     assert.ok(first.people.length > 20, 'the students and teachers are introduced');
     assert.deepEqual(await (await fetch(`http://localhost:${PORT}/rooms`)).json(), []);

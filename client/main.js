@@ -309,6 +309,12 @@ function suggestJoin(code) {
   $('joinBtn').classList.add('primary');
   $('createBtn').classList.remove('primary');
 }
+function forgetRoom() {
+  $('codeInput').value = '';
+  $('joinBtn').classList.remove('primary');
+  $('createBtn').classList.add('primary');
+  lobbyMsg('Déconnecté du serveur. La partie n’existe plus : créez-en une nouvelle.');
+}
 function lobbyMsg(t) { $('lobbyMsg').textContent = $('pcMsg').textContent = t; }
 
 function inviteUrl() {
@@ -405,7 +411,11 @@ async function connect(mode, button = $(mode + 'Btn'), at = undefined) {
       showScreen(stroll ? 'lobby' : 'pcMenu');
       // phones drop the connection whenever the app goes to the background: make coming back one tap
       lobbyMsg(stroll ? 'Déconnecté du serveur.' : 'Déconnecté du serveur. « Rejoindre » vous ramène dans la partie.');
-      if (!stroll) suggestJoin(lost);
+      if (!stroll) {
+        suggestJoin(lost);
+        // after a restart of the server, the game is gone: do not send the player back to it
+        mapOfRoom(lost).then((map) => { if (!map && S.ws === ws) forgetRoom(); }).catch(() => { /* offline: it may still be there */ });
+      }
       useLobby();
     } else if (!$('lobbyMsg').textContent.startsWith('Partie')) {
       lobbyMsg('Impossible de se connecter au serveur.');

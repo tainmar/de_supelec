@@ -90,7 +90,7 @@ Node ≥ 22.15. Set the port with `PORT`. In production, set `NODE_ENV=productio
 
 GitHub Actions runs `npm test` on pull requests that are ready for review, not on drafts. No test draws the game: [AGENTS.md](AGENTS.md) explains how to play a change before calling it done.
 
-The website runs on Railway, described in `.railway/railway.ts`, and every merge to `main` deploys it. Games live in the server's memory, so there is a single server and a deployment ends the games in progress. `npm start` also loads `server/tracing.js`, which sends OpenTelemetry traces only when Railway provides the `OTEL_*` variables. `/health` gives the number of rooms and players.
+The website runs on Railway, described in `.railway/railway.ts`, and every merge to `main` deploys it. Games live in the server's memory, so there is a single server and a deployment ends the games in progress. A deployment therefore waits until nobody is in a match, for an hour at most (`.github/workflows/wait-for-matches.yml`), and changes to documentation, tests or workflows alone do not deploy. `npm start` also loads `server/tracing.js`, which sends OpenTelemetry traces only when Railway provides the `OTEL_*` variables. `/health` gives the number of rooms, players and matches being played.
 
 ### Weapon models
 

@@ -9,9 +9,11 @@ import { defineRailway, github, preserve, project, service } from "railway/iac";
 
 export default defineRailway(() => {
   const game = service("game", {
-    // checkSuites is "Wait for CI" in the dashboard.
+    // checkSuites is "Wait for CI" in the dashboard. It makes a deployment wait for
+    // .github/workflows/wait-for-matches.yml, which ends when nobody is in a match.
     source: github("tainmar/de_supelec", { branch: "main", checkSuites: true }),
-    build: { builder: "RAILPACK" },
+    // Every deployment ends the games in progress: none for what players never see.
+    build: { builder: "RAILPACK", watchPatterns: ["**", "!**/*.md", "!/test/**", "!/.github/**"] },
     // sleepApplication is "Serverless" in the dashboard.
     deploy: { sleepApplication: true },
     // Rooms live in the server's memory: with a second replica, players who

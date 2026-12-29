@@ -2,7 +2,7 @@
 
 de_supelec is the Supélec campus in the browser: a shared walk among students and staff, and a multiplayer CS-like opened from an old computer on it. Authoritative Node server, three.js client, simulation code shared by both. Architecture, controls and history are in `README.md`.
 
-Merging to `main` deploys the website and ends the games in progress.
+Merging to `main` deploys the website and ends the games in progress. The deployment waits for matches to end, for an hour at most, but not for people walking on the campus. Look at `/health` before merging.
 
 ## The rule: play the game before you say it works
 

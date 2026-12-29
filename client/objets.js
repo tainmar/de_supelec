@@ -70,7 +70,7 @@ function show(kind, look = CATALOG[kind].looks[0]) {
   for (const b of drawObject(kind, look, seed)) {
     const g = new THREE.BufferGeometry(), m = material(b.material), k = m.userData.size;
     for (const [name, list, size] of [['position', b.pos, 3], ['normal', b.nrm, 3], ['uv', k ? b.uv.map((x) => x / k) : b.uv, 2]]) g.setAttribute(name, new THREE.Float32BufferAttribute(list, size));
-    g.setIndex(b.idx);
+    g.setIndex(new THREE.BufferAttribute(b.idx, 1));
     triangles += b.idx.length / 3;
     const mesh = new THREE.Mesh(g, m);
     mesh.castShadow = mesh.receiveShadow = !m.isMeshBasicMaterial;

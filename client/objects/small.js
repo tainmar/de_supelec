@@ -5,13 +5,14 @@ import { C, STEEL, LEAF, LEAF2 } from './colors.js';
 
 const BOOKS = ['book1', 'book2', 'book3', 'book4', 'book5', 'paper'];
 
-// A row of books standing between x0 and x1, their backs towards the front (-y).
-export function books(m, r, x0, x1, y, z, tall) {
+// A row of books standing between x0 and x1, their backs towards the front (-y). against: they stand against a panel,
+// which hides their other side.
+export function books(m, r, x0, x1, y, z, tall, { against = false } = {}) {
   for (let x = x0; x < x1 - 1;) {
     if (r() < 0.06) { x += 2 + r() * 4; continue; }
     const w = Math.min(x1 - x, 0.8 + r() * 1.5), h = tall * (0.68 + r() * 0.3), d = 5 + r() * 2.5;
     m.use(C[BOOKS[Math.floor(r() * BOOKS.length)]]);
-    m.block([x, y - d, z], [x + w - 0.06, y, z + h], 0.18, { fine: 1, hidden: ['-z', '+y'] });
+    m.block([x, y - d, z], [x + w - 0.06, y, z + h], 0.18, { fine: 1, hidden: against ? ['-z', '+y'] : ['-z'] });
     x += w;
   }
 }

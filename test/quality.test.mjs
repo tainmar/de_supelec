@@ -42,12 +42,29 @@ test('a visit that goes well, that one leaves, or that is out of sight leaves no
   assert.ok(new Quality({ store, phone: true }).ended, 'back in sight, it counts again');
 });
 
-test('a graphics card taken back from a page on show makes the next visit lighter', () => {
-  const store = storage(), q = new Quality({ store, phone: true });
-  q.arrive(); q.failed(); q.show(false); // the page starts over by itself
-  const next = new Quality({ store, phone: true });
+test('a graphics card taken back from a page on show, on a phone, counts as a visit closed', () => {
+  const store = storage(), now = 1e12;
+  const q = new Quality({ store, phone: true, now });
+  q.choose('high');
+  q.arrive();
+  q.failed(now);
+  q.show(false); // the page reloads
+  const next = new Quality({ store, phone: true, now });
+  assert.ok(next.ended);
   assert.equal(next.level, 'low');
-  assert.equal(next.automatic, 'low');
+});
+
+test('a graphics card lost while the page was away, or on a computer, changes nothing', () => {
+  for (const [phone, level] of [[true, 'medium'], [false, 'high']]) {
+    const store = storage(), now = 1e12, q = new Quality({ store, phone, now });
+    q.arrive();
+    for (let i = 0; i < 30; i++) q.second();
+    if (phone) { q.show(false, now); q.show(true, now + 60_000); }
+    q.failed(now + 60_100); // a page that was frozen only hears of it once back
+    const next = new Quality({ store, phone, now: now + 61_000 });
+    assert.ok(!next.ended);
+    assert.equal(next.level, level);
+  }
 });
 
 test('the choice of the player is kept, except the one that closed the page', () => {
@@ -80,4 +97,20 @@ test('a slow computer goes one step down, once, and only when nothing was chosen
   const chosen = new Quality({ store: storage() });
   chosen.choose('high');
   assert.ok(!chosen.lower());
+});
+
+test('the setting of before is translated once: neither a crash nor a choice brings it back', () => {
+  const store = storage(), open = () => new Quality({ store, phone: true, before: 'high' });
+  open().arrive(); // closed
+  for (let visit = 0; visit < 4; visit++) {
+    const q = open();
+    assert.equal(q.level, 'low', `visit ${visit}`);
+    q.arrive(); // closed again
+  }
+  const other = storage();
+  new Quality({ store: other, phone: true, before: 'high' }).choose('auto');
+  assert.equal(new Quality({ store: other, phone: true, before: 'high' }).level, 'medium');
+  const computer = storage();
+  new Quality({ store: computer, before: 'low' }).choose('auto');
+  assert.equal(new Quality({ store: computer, before: 'low' }).level, 'high');
 });

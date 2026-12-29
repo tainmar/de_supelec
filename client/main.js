@@ -705,12 +705,21 @@ qualityInput.addEventListener('change', () => {
   showQuality();
   if ((quality.level === 'low') !== (quality.start === 'low')) toast('Les textures changeront à ta prochaine visite');
 });
+let lostBefore = false;
+try { lostBefore = sessionStorage.getItem('desupelec.lost') !== null; sessionStorage.removeItem('desupelec.lost'); } catch { /* storage unavailable */ }
 if (quality.ended) lobbyMsg('Ton téléphone a coupé la dernière visite : cette fois, le campus se charge en version légère.');
+else if (lostBefore) lobbyMsg('L’affichage 3D s’est coupé et la page s’est rechargée. Tu peux revenir.');
 document.addEventListener('visibilitychange', () => quality.show(!document.hidden));
 window.addEventListener('pagehide', () => quality.show(false));
 // Phones take the graphics card back, mostly from a page left in the background. What it held is gone (render/memory.js).
+let drawingLost = false;
 renderer.domElement.addEventListener('webglcontextlost', () => {
-  const again = () => { if (!document.hidden) location.reload(); };
+  drawingLost = true;
+  const again = () => {
+    if (document.hidden) return;
+    try { sessionStorage.setItem('desupelec.lost', '1'); } catch { /* storage unavailable */ }
+    location.reload();
+  };
   if (!document.hidden) quality.failed();
   document.addEventListener('visibilitychange', again);
   setTimeout(again, 500);
@@ -1280,7 +1289,7 @@ $('chatInput').addEventListener('keydown', (e) => {
 });
 
 window.addEventListener('beforeunload', (e) => {
-  if (S.connected && S.team !== SPEC && !S.stroll) { e.preventDefault(); e.returnValue = ''; }
+  if (S.connected && S.team !== SPEC && !S.stroll && !drawingLost) { e.preventDefault(); e.returnValue = ''; }
 });
 
 function currentButtons() {

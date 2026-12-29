@@ -14,7 +14,7 @@ function shelf(m, r, look = '40x76') {
     if (i === n) continue;
     const room = (h - 3) / n - 1.5;
     const a = -w + 2, b = w - 2, cut = a + (b - a) * (0.45 + r() * 0.5);
-    books(m, r, a, cut, -1.4, z + 1, Math.min(room, 11.5));
+    books(m, r, a, cut, -1.4, z + 1, Math.min(room, 11.5), { against: true });
     if (b - cut > 9) {
       if (r() < 0.45) { m.use(C[['shellOrange', 'card', 'fabricGreen'][Math.floor(r() * 3)]]); m.block([cut + 1, -9.6, z + 1], [Math.min(b, cut + 12), -1.5, z + 1 + Math.min(room, 7.5)], 0.6); }
       else if (r() < 0.6) pot(m, r, (cut + b) / 2, -5.5, z + 1, 0.55);

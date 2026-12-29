@@ -34,4 +34,4 @@ The tests do not see the picture, the controls or the sound. Black rooms, missin
 2. Use two players when it concerns more than one, and look at both screens: they do not run the same code.
 3. Play into the next round, with the network delay of `npm run playtest`. Many bugs only show there.
 4. Open your screenshots and look at them.
-5. Say what you played, what you saw and what you could not check. Cloud containers have no graphics card: smoothness, feel and sound need a human.
+5. Say what you played, what you saw and what you could not check. Cloud containers have no graphics card: smoothness, feel and sound need a human. In low quality at 320x180, they draw about 30 fps at the T spawn and 7-17 fps crossing the map (4 cores, December 2026). Much less means that low quality has become heavier.

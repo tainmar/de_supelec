@@ -21,12 +21,15 @@ import { VERT, FRAG, SKY_VERT, SKY_FRAG, grainTexture } from './surface.js';
 import { ProbeField } from './probes.js';
 import { SunMap } from './sun.js';
 import { Clouds } from './clouds.js';
+import { Occlusion } from './occlusion.js';
 import { lastFrame } from './post.js';
 
 // Quake (x fwd, y left, z up) -> three (x, y up, z = -y)
 export function q2t(v, out = new THREE.Vector3()) { return out.set(v[0], v[2], -v[1]); }
 
 const ATLAS_W = 2048;
+const PAUSE = 10; // milliseconds of modelling per frame
+const frustum = new THREE.Frustum(), toClip = new THREE.Matrix4();
 
 // Large school logos on blank walls: centre (game units), outward normal (x, y), width.
 const WALL_LOGOS = [
@@ -107,6 +110,26 @@ function soilMap(map) {
   return { tex, w: W, data: tex.image.data, area: new THREE.Vector4(lo[0], lo[1], W * 100, H * 100) };
 }
 
+// Meshes that draw the triangles idx of a geometry, one per square of the map: those out of view are skipped. They
+// share their vertices. Few triangles stay in one mesh, which costs less, and so do panes, which have to be sorted.
+function inSquares(g, idx, material, side = 1600) {
+  const P = g.attributes.position.array, squares = new Map(), whole = idx.length < 1500 || material.transparent;
+  for (let i = 0; i < idx.length; i += 3) {
+    const at = (a) => Math.floor((P[idx[i] * 3 + a] + P[idx[i + 1] * 3 + a] + P[idx[i + 2] * 3 + a]) / 3 / side), key = whole || `${at(0)} ${at(2)}`;
+    if (!squares.has(key)) squares.set(key, []);
+    squares.get(key).push(idx[i], idx[i + 1], idx[i + 2]);
+  }
+  const p = new THREE.Vector3();
+  return [...squares.values()].map((list) => {
+    const part = new THREE.BufferGeometry(), box = part.boundingBox = new THREE.Box3();
+    for (const [name, values] of Object.entries(g.attributes)) part.setAttribute(name, values);
+    part.setIndex(list);
+    for (const k of list) box.expandByPoint(p.fromArray(P, k * 3));
+    part.boundingSphere = box.getBoundingSphere(new THREE.Sphere());
+    return new THREE.Mesh(part, material);
+  });
+}
+
 // Procedural textures with painted windows: their dark parts reflect like glass.
 const GLOSSY_DARK = new Set(['facade', 'rez2_win', 'rez2_bay', 'rez1_facade', 'car_glass']);
 
@@ -121,7 +144,9 @@ export class WorldRenderer {
     this.exposure = { value: 1.05 };
     this.light = light;
     this.time = { value: 0 }; // seconds, for the wind
-    this.indoors = []; // furniture of the rooms, not drawn from afar
+    this.furniture = new Map(); // low quality or not -> its meshes (list), and what is left to model (work)
+    this.shown = []; // the list on show. What stands in a room is not drawn from afar
+    this.occlusion = new Occlusion(renderer);
     this.surfaces = []; // materials whose detail follows the quality setting
     this.probes = new ProbeField(map, world.sets[0], light ? 64 : 128);
     const env = map.entities.find((e) => e.classname === 'light_environment');
@@ -139,6 +164,7 @@ export class WorldRenderer {
     this.maxAniso = renderer.capabilities.getMaxAnisotropy();
     this.atlas = buildLightmapAtlas(map);
     this.lightFloors = [];
+    this.details = [];
   }
 
   // Drawing the textures takes seconds on a phone: pause regularly so the page shows its progress and does not freeze.
@@ -251,6 +277,11 @@ export class WorldRenderer {
       if (high) m.defines.HIGH = 1; else delete m.defines.HIGH;
       m.needsUpdate = true;
     }
+    if (!this.trees) return; // not built yet
+    this.buildFurniture(PAUSE);
+    this.occlusion.reset();
+    for (const d of this.details) d.mesh.visible = true;
+    if (high) this.trees.place(null); // all of them back, for the probes still to be taken
   }
 
   // Collect faces for one model into geometry batches keyed by texture.
@@ -348,15 +379,13 @@ export class WorldRenderer {
       g.setAttribute('normal', new THREE.Float32BufferAttribute(batch.nrm, 3));
       g.setAttribute('tangentS', new THREE.Float32BufferAttribute(batch.ts, 3));
       g.setAttribute('tangentT', new THREE.Float32BufferAttribute(batch.tt, 3));
-      g.setIndex(batch.idx);
-      g.computeBoundingSphere();
-      g.computeBoundingBox();
       const tex = this.texture(batch.mi, batch.look);
-      const mesh = new THREE.Mesh(g, this.material(tex, mode));
-      mesh.userData.lamp = { slatCeiling: 'tray', checkCeiling: 'dome', tileCeiling: 'panel' }[tex.photo?.id];
-      if (typeof mode === 'object') mesh.renderOrder = 2;
-      else if (tex.transparent || mode === 'alphatest') mesh.renderOrder = 1;
-      group.add(mesh);
+      for (const mesh of inSquares(g, batch.idx, this.material(tex, mode))) {
+        mesh.userData.lamp = { slatCeiling: 'tray', checkCeiling: 'dome', tileCeiling: 'panel' }[tex.photo?.id];
+        if (typeof mode === 'object') mesh.renderOrder = 2;
+        else if (tex.transparent || mode === 'alphatest') mesh.renderOrder = 1;
+        group.add(mesh);
+      }
     }
     if (skyBatch.idx.length) {
       const g = new THREE.BufferGeometry();
@@ -444,12 +473,10 @@ export class WorldRenderer {
       this.sheet = sheet;
       parts.push([flat.sheet, this.material({ name: 'props', tex: sheet, photo: { size: 1, tint: [1, 1, 1], wear: 0, gloss: 1.6 }, width: 1, height: 1 }, 'opaque')], [flat.lit, new THREE.MeshBasicMaterial({ map: sheet, color: new THREE.Color(1.7, 1.7, 1.7) })]);
     }
-    const all = [];
-    parts.forEach(([list], i) => { g.addGroup(all.length, list.length, i); for (const k of list) all.push(k); });
-    g.setIndex(all);
-    const mesh = new THREE.Mesh(g, parts.map(([, m]) => m));
-    mesh.userData.dispose = () => { mat.uniforms.map.value.dispose(); this.sheet?.dispose(); mat.uniforms.relief.value.dispose(); };
-    this.group.add(mesh);
+    const meshes = parts.flatMap(([list, m]) => inSquares(g, list, m, 700));
+    meshes[0].userData.dispose = () => { mat.uniforms.map.value.dispose(); this.sheet?.dispose(); mat.uniforms.relief.value.dispose(); };
+    this.group.add(...meshes);
+    this.details = meshes.map((mesh) => ({ mesh, test: this.occlusion.add(mesh.geometry.boundingBox) }));
   }
 
   // Colours of the small volumes, and their roughness and metal.
@@ -466,9 +493,47 @@ export class WorldRenderer {
     return mat;
   }
 
-  // Furniture and cars: see ../objects. Each one takes the light of the floor around it.
-  buildFurniture() {
+  // Furniture and cars, modelled with fewer triangles in low quality. Both versions stay once they have been needed.
+  // Changing quality in a match must not freeze it: stops after ms milliseconds, to be called again on the next frame.
+  // The other version stays on show until then.
+  buildFurniture(ms = Infinity) {
+    const plain = !this.high, end = performance.now() + ms;
+    if (!this.furniture.has(plain)) {
+      const list = [];
+      this.furniture.set(plain, { list, work: this.modelFurniture(plain ? 2 : this.light, list) });
+    }
+    const version = this.furniture.get(plain);
+    while (version.work) {
+      if (version.work.next().done) version.work = null;
+      else if (performance.now() > end) return;
+    }
+    this.shown = version.list;
+    for (const { list } of this.furniture.values()) for (const { mesh } of list) mesh.visible = list === this.shown;
+    if (this.high) this.sun.on = false; // the shadows of low quality are those of its furniture: draw them again
+  }
+
+  // See ../objects. Each one takes the light of the floor around it.
+  * modelFurniture(coarse, list) {
     if (!this.map.entities.some((e) => e.classname === 'env_prop')) return;
+    this.furnitureTools ??= this.furnitureLight();
+    const { lightAt, materialOf } = this.furnitureTools;
+    for (const b of furnish(this.map.entities, lightAt, coarse)) {
+      yield;
+      if (!b) continue;
+      const g = new THREE.BufferGeometry(), n = b.pos.length / 3, tan = new Float32Array(n * 3), bit = new Float32Array(n * 3), a = new THREE.Vector3(), t = new THREE.Vector3();
+      for (let i = 0; i < n; i++) { a.fromArray(b.nrm, i * 3); t.set(0, 1, 0).cross(a); if (t.lengthSq() < 0.05) t.set(1, 0, 0); t.normalize(); t.toArray(tan, i * 3); a.cross(t).toArray(bit, i * 3); }
+      for (const [name, values, size] of [['position', b.pos, 3], ['normal', b.nrm, 3], ['uv', b.uv, 2], ['lmuv', b.lm, 2], ['tangentS', tan, 3], ['tangentT', bit, 3]]) g.setAttribute(name, new THREE.BufferAttribute(values, size));
+      g.setIndex(new THREE.BufferAttribute(b.idx, 1));
+      g.computeBoundingSphere();
+      const mesh = new THREE.Mesh(g, materialOf(b.material));
+      mesh.visible = false;
+      if (coarse === 2) g.computeBoundingBox();
+      list.push({ mesh, far: b.far, test: coarse === 2 ? this.occlusion.add(g.boundingBox) : null });
+      this.group.add(mesh);
+    }
+  }
+
+  furnitureLight() {
     const { faceInts: I, faceFloats: F, verts, lighting } = this.map, { firstface, numfaces } = this.map.models[0], floors = [];
     for (let fi = firstface; fi < firstface + numfaces; fi++) {
       const o = fi * FACE_INTS;
@@ -517,16 +582,11 @@ export class WorldRenderer {
       materials.set(name, m);
       return m;
     };
-    for (const b of furnish(this.map.entities, lightAt, this.light)) {
-      const g = new THREE.BufferGeometry(), n = b.pos.length / 3, tan = new Float32Array(n * 3), bit = new Float32Array(n * 3), a = new THREE.Vector3(), t = new THREE.Vector3();
-      for (let i = 0; i < n; i++) { a.fromArray(b.nrm, i * 3); t.set(0, 1, 0).cross(a); if (t.lengthSq() < 0.05) t.set(1, 0, 0); t.normalize(); t.toArray(tan, i * 3); a.cross(t).toArray(bit, i * 3); }
-      for (const [name, list, size] of [['position', b.pos, 3], ['normal', b.nrm, 3], ['uv', b.uv, 2], ['lmuv', b.lm, 2], ['tangentS', tan, 3], ['tangentT', bit, 3]]) g.setAttribute(name, new THREE.BufferAttribute(list, size));
-      g.setIndex(new THREE.BufferAttribute(b.idx, 1));
-      g.computeBoundingSphere();
-      const mesh = new THREE.Mesh(g, materialOf(b.material));
-      if (!b.far) this.indoors.push(mesh);
-      this.group.add(mesh);
-    }
+    const lights = new Map(); // the same for the two versions
+    return {
+      materialOf,
+      lightAt: (...at) => { const key = at.join(' '); if (!lights.has(key)) lights.set(key, lightAt(...at)); return lights.get(key); },
+    };
   }
 
   build() {
@@ -556,7 +616,7 @@ export class WorldRenderer {
       this.addCourtLines();
     }
     this.trees = new Trees(this.map.entities, this.sun, this.sunDir, this.time, this.light);
-    this.group.add(this.trees.group);
+    this.group.add(this.trees.group, this.occlusion.group);
   }
 
   // The map lights its rooms with point lights but has no visible fixtures: see lamps.js.
@@ -717,6 +777,7 @@ export class WorldRenderer {
     this.probes.dispose();
     this.sun.dispose();
     this.trees?.dispose();
+    this.occlusion.dispose();
     this.clouds?.dispose();
     const seen = new Set([this.atlas.tex, this.soil.tex, this.skyUniforms.skyMap.value]);
     this.group.traverse((o) => {
@@ -734,19 +795,43 @@ export class WorldRenderer {
   }
 
   update(camera, cafe, now) {
+    const { high } = this;
     this.cafeView?.update(camera, cafe, now);
     showNextPhoto();
-    if (this.high) this.clouds?.update(this.renderer, performance.now() / 1000);
-    if (photosLoaded() && !this.sun.on) { this.sun.on = true; this.trees.place(null); this.sun.render(this.renderer, this.group); } // the leaves have to be there
-    if (photosLoaded()) this.probes.capture(this.renderer, this.group, camera); // not before: the reflections would keep the blanks
+    if (high) this.clouds?.update(this.renderer, performance.now() / 1000);
+    if (this.furniture.get(!high).work) this.buildFurniture(PAUSE);
+    if (photosLoaded() && !this.sun.on) { // the leaves have to be there
+      this.sun.on = true;
+      this.occlusion.reset();
+      if (!high) this.showSeen(camera); // what was hidden casts its shadow too
+      this.trees.place(null);
+      this.sun.render(this.renderer, this.group);
+    }
+    // not before: the reflections would keep the blanks. Each one draws the map six times: high quality only
+    if (high && photosLoaded() && !this.furniture.get(false).work) this.probes.capture(this.renderer, this.group, camera);
     this.time.value = performance.now() / 1000 % 3600;
-    if (this.high && !this.light && !this.grass && photosLoaded()) {
+    if (high && !this.light && !this.grass && photosLoaded()) {
       this.grass = new Grass(this.map, this.atlas, ATLAS_W, this.soil, this.sun, this.sunDir, this.time);
       this.group.add(this.grass.mesh);
     }
-    if (this.sun.on) this.trees.update(camera);
-    this.grass?.update(camera, this.high);
-    for (const m of this.indoors) m.visible = m.geometry.boundingSphere.center.distanceTo(camera.position) < 1500 + m.geometry.boundingSphere.radius;
+    if (high && this.sun.on) this.trees.update(camera);
+    this.grass?.update(camera, high);
+    if (!high) {
+      camera.updateWorldMatrix(true, false);
+      frustum.setFromProjectionMatrix(toClip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      this.occlusion.update(camera, frustum);
+      this.trees.placeSeen(frustum, this.occlusion);
+    }
+    this.showSeen(camera);
     this.runOven(performance.now() / 1000);
+  }
+
+  // The furniture of the rooms from close enough, and in low quality only what no wall hides.
+  showSeen(camera) {
+    for (const { mesh, far, test } of this.shown) {
+      const { center, radius } = mesh.geometry.boundingSphere;
+      mesh.visible = !test?.hidden && (far || center.distanceTo(camera.position) < 1500 + radius);
+    }
+    if (!this.high) for (const { mesh, test } of this.details) mesh.visible = !test.hidden;
   }
 }

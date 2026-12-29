@@ -84,10 +84,25 @@ varying vec3 vN;
 varying vec3 vT;
 varying vec3 vB;
 varying vec3 vWorld;
+#ifdef HIGH
 ${PROBES_GLSL}
+#else
+struct Probes { vec3 specular; vec3 flat_; vec3 bumped; float ready; };
+#endif
 ${SUN_GLSL}
 ${HAZE}
 float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+#ifdef HIGH
+#define photo(s, uv) texture2D(s, uv)
+#else
+// A single sample, where the anisotropic filter takes up to eight on what is seen at an angle. Up to one level sharper
+// than usual, for the floors.
+vec4 photo(sampler2D s, vec2 uv) {
+  vec2 size = vec2(textureSize(s, 0)), x = dFdx(uv) * size, y = dFdy(uv) * size;
+  float a = log2(max(dot(x, x), 1e-8)) * 0.5, b = log2(max(dot(y, y), 1e-8)) * 0.5;
+  return textureLod(s, uv, max(max(a, b) - 1.0, (a + b) * 0.5));
+}
+#endif
 #if defined(HIGH) && defined(GLOSSY_DARK)
 // A room behind each painted window: the ray d enters it at p (on the front) and meets a wall, the floor or the ceiling.
 vec3 room(vec2 p, vec3 d) {
@@ -141,7 +156,7 @@ vec4 mirror(vec3 p, vec3 r, float rough) {
 #endif
 void main() {
   vec2 uv = vUv * uvScale;
-  vec4 t = texture2D(map, uv);
+  vec4 t = photo(map, uv);
   if (t.a < alphaTest) discard;
   vec3 albedo = t.rgb * tint;
   vec3 Nf = normalize(vN), Va = cameraPosition - vWorld;
@@ -156,21 +171,21 @@ void main() {
   // coordinates on the plane of the surface, in game units: what follows does not repeat with the texture
   vec3 an = abs(Nf);
   vec2 wp = an.y > 0.7 ? vWorld.xz : an.x > an.z ? vWorld.zy : vWorld.xy;
-  vec4 large = texture2D(grain, wp / 830.0), middle = texture2D(grain, wp / 190.0 + 0.37);
+  vec4 large = photo(grain, wp / 830.0), middle = photo(grain, wp / 190.0 + 0.37);
   float near = smoothstep(420.0, 60.0, dist);
 
   vec3 nm = vec3(0.0, 0.0, 1.0);
   float rough = 0.8;
   vec3 T = normalize(vT), B = normalize(vB);
 #ifdef RELIEF
-  vec3 rl = texture2D(relief, uv).rgb;
+  vec3 rl = photo(relief, uv).rgb;
 #ifdef SOIL
   {
     float under = texture2D(soilWhere, (vec2(vWorld.x, -vWorld.z) - soilArea.xy) / soilArea.zw).r;
     float k = smoothstep(0.38, 0.62, under + (middle.r - 0.5) * 0.7 + (lum(t.rgb) - 0.12) * -0.6);
     vec2 su = wp / 128.0;
-    albedo = mix(albedo * (0.86 + large.r * 0.3) * mix(vec3(1.0), vec3(1.16, 1.04, 0.8), smoothstep(0.45, 0.8, large.g)), texture2D(soilMap, su).rgb * 0.62, k);
-    rl = mix(rl, texture2D(soilRelief, su).rgb, k);
+    albedo = mix(albedo * (0.86 + large.r * 0.3) * mix(vec3(1.0), vec3(1.16, 1.04, 0.8), smoothstep(0.45, 0.8, large.g)), photo(soilMap, su).rgb * 0.62, k);
+    rl = mix(rl, photo(soilRelief, su).rgb, k);
   }
 #endif
 #ifdef PALETTE
@@ -186,19 +201,19 @@ void main() {
 #elif defined(GRAIN)
   {
     vec2 gu = wp / grainSize;
-    vec3 rl = texture2D(relief, gu).rgb;
+    vec3 rl = photo(relief, gu).rgb;
     T = an.y <= 0.7 && an.x > an.z ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
     B = an.y > 0.7 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
     nm.xy = (rl.xy * 2.0 - 1.0) * grainAmount;
     nm.z = sqrt(max(1.0 - dot(nm.xy, nm.xy), 0.05));
     rough = mix(0.8, rl.b, grainAmount);
-    albedo *= mix(1.0, lum(texture2D(grainMap, gu).rgb) / max(lum(textureLod(grainMap, gu, 12.0).rgb), 0.02), grainAmount);
+    albedo *= mix(1.0, lum(photo(grainMap, gu).rgb) / max(lum(textureLod(grainMap, gu, 12.0).rgb), 0.02), grainAmount);
   }
 #elif defined(HIGH) && !defined(GLASS)
   { // no relief map: read some in the texture itself, its dark lines being hollows
     vec2 px = 1.0 / vec2(textureSize(map, 0));
     float h = lum(t.rgb);
-    nm.xy = clamp(vec2(h - lum(texture2D(map, uv + vec2(px.x, 0.0)).rgb), h - lum(texture2D(map, uv + vec2(0.0, px.y)).rgb)) * 1.6, -0.6, 0.6) * smoothstep(900.0, 200.0, dist);
+    nm.xy = clamp(vec2(h - lum(photo(map, uv + vec2(px.x, 0.0)).rgb), h - lum(photo(map, uv + vec2(0.0, px.y)).rgb)) * 1.6, -0.6, 0.6) * smoothstep(900.0, 200.0, dist);
   }
 #endif
 #ifdef GLOSSY_DARK
@@ -216,7 +231,7 @@ void main() {
   if (an.y < 0.5) albedo *= 1.0 - wear * 0.75 * smoothstep(26.0 + middle.g * 26.0, 0.0, storey) * step(-1.0, storey);
   rough = clamp(rough + (middle.g - 0.5) * wear * 0.45 + (large.g - 0.5) * wear * 0.3, 0.03, 1.0);
 #ifdef HIGH
-  vec4 fine = texture2D(grain, wp / 23.0);
+  vec4 fine = photo(grain, wp / 23.0);
   albedo *= 1.0 + (fine.r - 0.5) * min(0.22, wear) * near * (1.0 - metal);
   nm.xy += (fine.ba - 0.5) * 0.16 * near * rough;
 #endif
@@ -224,10 +239,18 @@ void main() {
   if (dot(V, Nf) < 0.0) { N = -N; Nf = -Nf; }
   float nv = clamp(dot(N, V), 0.02, 1.0);
 
+#ifdef HIGH
   Probes pr = probeLight(vWorld, Nf, N, reflect(-V, N), rough);
 #ifdef PROP
   // its lightmap is the one of the floor around: turn it towards the light the room really sends on this side
   if (pr.ready > 0.5) lm *= clamp(lum(pr.flat_) / max(lum(probeLight(vWorld, vec3(0.0, 1.0, 0.0), vec3(0.0, 1.0, 0.0), V, 1.0).flat_), 0.004), 0.3, 1.7);
+#endif
+#else
+  // no probes in low quality: the light comes from above, and what shines returns the light that falls here
+  Probes pr = Probes(lm * 0.5, vec3(0.0), vec3(0.0), 0.0);
+#ifdef PROP
+  lm *= 0.76 + 0.24 * Nf.y + 0.06 * Nf.x;
+#endif
 #endif
   float shade;
   if (pr.ready > 0.5) shade = clamp(lum(pr.bumped) / max(lum(pr.flat_), 0.004), 0.4, 1.9);

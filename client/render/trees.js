@@ -259,6 +259,7 @@ export class Trees {
           return {
             m: new THREE.Matrix4().compose(new THREE.Vector3(x, z, -y), new THREE.Quaternion().setFromAxisAngle(up, (Number(e.angles.split(/\s+/)[1]) * Math.PI) / 180), new THREE.Vector3(h, h, h)),
             tone: new THREE.Color().setRGB(k * (0.86 + r() * 0.34), k, k * (0.75 + r() * 0.35)), x, z: -y,
+            ball: new THREE.Sphere(new THREE.Vector3(x, z + h / 2, -y), h * Math.hypot(0.5, crown(kind, 1).r) * 1.15 + 10), // with its leaves in the wind
           };
         });
         if (!spots.length) continue;
@@ -288,6 +289,25 @@ export class Trees {
       meshes.forEach((pair, k) => { for (const mesh of pair) { mesh.count = count[k]; mesh.visible = count[k] > 0; mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true; } });
     }
     this.eye = eye?.clone();
+    this.seen = null;
+  }
+
+  // Low quality: the simple version everywhere, and only the trees in view.
+  placeSeen(frustum, occlusion) {
+    for (const { spots } of this.near) for (const s of spots) s.test ??= occlusion.add(s.ball.getBoundingBox(new THREE.Box3()));
+    const seen = this.near.map(({ spots }) => spots.filter((s) => !s.test.hidden && frustum.intersectsSphere(s.ball)));
+    if (this.seen?.every((list, i) => list.length === seen[i].length && list.every((s, k) => s === seen[i][k]))) return;
+    this.near.forEach(({ meshes }, i) => meshes.forEach((pair, k) => {
+      const list = k === meshes.length - 1 ? seen[i] : [];
+      for (const mesh of pair) {
+        list.forEach((s, j) => { mesh.setMatrixAt(j, s.m); mesh.setColorAt(j, s.tone); });
+        mesh.count = list.length;
+        mesh.visible = list.length > 0;
+        mesh.instanceMatrix.needsUpdate = mesh.instanceColor.needsUpdate = true;
+      }
+    }));
+    this.seen = seen;
+    this.eye = null;
   }
 
   update(camera) { if (!this.eye || this.eye.distanceTo(camera.position) > 120) this.place(camera.position); }

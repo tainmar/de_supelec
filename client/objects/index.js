@@ -45,15 +45,16 @@ export function drawObject(kind, look, seed, coarse) {
 }
 
 // entities: those of the map; lightAt(x, y, z, reach): place in the lightmap of the light around an object.
-// Returns the triangles of all of them, by material and by part of the map. Those marked far can be seen from afar, unlike
-// what stands in a room. coarse: fewer triangles, for phones.
-export function furnish(entities, lightAt, coarse) {
+// Gives the triangles of all of them, by material and by part of the map. Those marked far can be seen from afar, unlike
+// what stands in a room. Gives null after each object modelled: this takes time, and the caller can pause there.
+// coarse: see shape.js.
+export function* furnish(entities, lightAt, coarse) {
   const models = new Map(), batches = new Map();
   for (const [i, e] of entities.entries()) {
     const card = e.classname === 'env_prop' && CATALOG[e.kind];
     if (!card) continue;
     const look = e.look || card.looks[0], seed = i % DRAWS, name = `${e.kind} ${look} ${seed}`, far = e.kind === 'car';
-    if (!models.has(name)) models.set(name, drawObject(e.kind, look, seed, coarse));
+    if (!models.has(name)) { models.set(name, drawObject(e.kind, look, seed, coarse)); yield null; }
     const o = e.origin.split(/\s+/).map(Number), a = (Number(e.angles?.split(/\s+/)[1] ?? 0) * Math.PI) / 180;
     const place = { x: o[0], y: o[2] + Number(e.height ?? 0), z: -o[1], c: Math.cos(a), s: Math.sin(a), light: lightAt(o[0], o[1], o[2], REACH[e.kind] ?? 24) };
     for (const part of models.get(name)) {
@@ -65,7 +66,7 @@ export function furnish(entities, lightAt, coarse) {
       b.indices += part.idx.length;
     }
   }
-  return [...batches.values()].map(gather);
+  for (const b of batches.values()) yield gather(b);
 }
 
 // Copies the parts of a batch to their places.

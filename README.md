@@ -127,6 +127,7 @@ For a local preview, omit `--public`, start the server with `npm start` and open
   - `index.js` serves the files and the rooms, `room.js` runs a match, `equipment.js` the grenades and the shield.
   - `campus.js` is the room of the walk: no team, no weapon, no damage. `people.js` moves the students and teachers and `lines.js` holds what they say. They exist on the server only, so all players see the same ones. The manager of the halls of residence waits in the CESAL office. They follow ways computed in advance (`maps/campus.paths.json`), which costs the server almost nothing.
 - `client/`: `main.js` for the game loop, input and prediction, `hud.js`, `radar.js` and `audio.js`, `render/` for everything drawn, `objects/` for the [furniture](#objects), `people.js` for the students and teachers (only the nearest are drawn, fewer on a phone) and their bubbles, `chase.js` for the third-person camera, `touch.js` for the touch controls, `arsenal.html` for the armory. It uses three.js, client-side prediction with reconciliation, interpolation of the other players (100 ms), precomputed lightmaps, photo materials (normal and roughness maps), bloom, ACES tone mapping, MSAA, animated characters, real sounds (CC0 recordings) and synthesized ones (WebAudio).
+  - Low quality, for computers without a graphics card and slow phones, draws the same places without reflections, grass or moving clouds. Its furniture and trees have fewer triangles, and those behind a wall are skipped (`render/occlusion.js`). Walls and players are never skipped that way: the answer comes a few frames late, and would show an enemy through a wall.
 
 ## Editing the map
 
@@ -159,7 +160,7 @@ The lighting uses every core and takes nearly all the time: on 4 cores, the scho
 Furniture, belongings and cars are modelled in code in `client/objects/`, one file per family. Browse them at `/client/objets.html` on a running server: each object turns around, with its variants, its size and its number of triangles.
 
 - `index.js` lists the families and explains what a card holds (name, variants, drawing function).
-- `shape.js` has the modelling tools (rounded boxes, tubes, turned shapes, free surfaces), `colors.js` the plain colours, `small.js` what stands on tables and shelves. Textured materials are in `FURNITURE`, in `client/render/materials.js`.
+- `shape.js` has the modelling tools (rounded boxes, tubes, turned shapes, free surfaces; fewer triangles on phones, fewer still in low quality), `colors.js` the plain colours, `small.js` what stands on tables and shelves. Textured materials are in `FURNITURE`, in `client/render/materials.js`.
 - To improve an object, edit its function and reload the catalogue: it changes everywhere in the maps, which need no recompiling.
 - To add one, write its function and its card, then place it in a zone with an `env_prop` entity: `kind` (name of the card), `origin`, `angles` (`0 yaw 0`), `look` (variant). For what stands on a counter, keep the origin on the floor and give the counter's top as `height`. Add the `NULL` block if players should bump into it.
 

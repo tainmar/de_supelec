@@ -1,8 +1,8 @@
 // Plays a round like two real players, in two browsers with a slow network:  npm run playtest [-- --gpu]
 //   Alice creates a game, buys, crosses the map and kills Bob; then the next round starts.
 // It checks the phases, the kill feed and the errors. It does not judge the picture: open the screenshots it writes.
-// --gpu: real windows, 1280x720, high quality. Without it, 320x180 in low quality, for machines that draw in software;
-// at the 2-9 fps of a cloud container the 115 s round usually ends before Alice reaches Bob, and only the start is tested.
+// --gpu: real windows, 1280x720, high quality. Without it, 320x180 in low quality, for machines that draw in software:
+// 10-30 fps in a cloud container with 4 cores, and about a minute for the whole script.
 // To test something else, change the end of the script. Needs Playwright, which is not a dependency of the game.
 const { chromium } = require('playwright');
 const { spawn } = require('node:child_process');

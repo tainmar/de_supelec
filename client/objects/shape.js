@@ -15,8 +15,8 @@ export const at = (x, y, a) => ([p, q, z]) => [x + p * Math.cos(a) - q * Math.si
 
 // One object being modelled, around the origin: one list of triangles per material.
 export class Mesher {
-  // coarse: fewer triangles, for phones
-  constructor(coarse) { this.batches = new Map(); this.coarse = coarse; this.z = 0; }
+  // coarse: 0 all the triangles, 1 fewer, for phones, 2 as few as possible (sharp edges), for low quality
+  constructor(coarse) { this.batches = new Map(); this.coarse = Number(coarse) || 0; this.z = 0; }
 
   // What follows is modelled from this height.
   raise(z) { this.z += z; }
@@ -42,7 +42,7 @@ export class Mesher {
   // Smooth surface through at(u, v), u and v from 0 to 1. Its front is on the side of du x dv.
   sheet(at, nu, nv, { both = false, uv = null } = {}) {
     const e = 1e-3, idx = this.b.idx;
-    if (this.coarse) { nu = Math.max(1, Math.round(nu * 0.6)); nv = Math.max(1, Math.round(nv * 0.5)); }
+    if (this.coarse) { nu = Math.max(1, Math.round(nu * (this.coarse > 1 ? 0.4 : 0.6))); nv = Math.max(1, Math.round(nv * (this.coarse > 1 ? 0.35 : 0.5))); }
     for (const back of both ? [1, -1] : [1]) {
       const first = this.b.pos.length / 3;
       for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
@@ -57,12 +57,12 @@ export class Mesher {
   // Box with rounded edges of radius r (0: sharp, 12 triangles). swell: how much its faces bulge, [x, y, z]; bend(p) moves each point.
   block([x0, y0, z0], [x1, y1, z1], r = 0.6, { swell = null, bend = null, fine = 2, grain = 0 } = {}) {
     const mid = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], half = [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2], idx = this.b.idx;
-    r = Math.min(r, ...half);
+    r = this.coarse > 1 ? 0 : Math.min(r, ...half);
     if (this.coarse) fine = 1;
     const cuts = half.map((h) => {
       const list = [];
       for (let i = 0; i <= fine; i++) list.push(-h + r * (1 - Math.tan((Math.PI / 4) * (1 - i / fine))));
-      const inner = h - r, n = swell || bend ? Math.max(2, Math.min(9, Math.round(inner / 4))) : 1;
+      const inner = h - r, n = swell || bend ? Math.max(2, Math.min(9, Math.round(inner / (this.coarse > 1 ? 8 : 4)))) : 1;
       for (let i = 1; i < n; i++) list.push(-inner + (2 * inner * i) / n);
       for (let i = fine; i >= 0; i--) list.push(h - r * (1 - Math.tan((Math.PI / 4) * (1 - i / fine))));
       return list.filter((x, i) => !i || x - list[i - 1] > 1e-4);
@@ -100,12 +100,12 @@ export class Mesher {
 
   // Round tube through points, its corners rounded off.
   tube(points, r, sides = 8, corner = 2.5) {
-    if (this.coarse) sides = 5;
-    const path = [points[0]];
+    if (this.coarse) sides = this.coarse > 1 ? 4 : 5;
+    const steps = this.coarse > 1 ? 1 : 4, path = [points[0]];
     for (let i = 1; i + 1 < points.length; i++) {
       const [a, b, c] = [points[i - 1], points[i], points[i + 1]], la = Math.hypot(...a.map((x, k) => x - b[k])), lc = Math.hypot(...c.map((x, k) => x - b[k])), q = Math.min(corner, la / 2, lc / 2);
       const from = b.map((x, k) => x + ((a[k] - x) / la) * q), to = b.map((x, k) => x + ((c[k] - x) / lc) * q);
-      for (let t = 0; t <= 4; t++) { const w = t / 4; path.push(b.map((x, k) => from[k] * (1 - w) ** 2 + x * 2 * w * (1 - w) + to[k] * w * w)); }
+      for (let t = 0; t <= steps; t++) { const w = t / steps; path.push(b.map((x, k) => from[k] * (1 - w) ** 2 + x * 2 * w * (1 - w) + to[k] * w * w)); }
     }
     path.push(points.at(-1));
     const first = this.b.pos.length / 3, idx = this.b.idx, unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
@@ -124,7 +124,7 @@ export class Mesher {
 
   // Turned shape: profile of [radius, height] around an axis through c. axis: 2 upright, 1 lying along y.
   turn(c, profile, sides = 20, axis = 2) {
-    if (this.coarse) sides = Math.ceil(sides * 0.6);
+    if (this.coarse) sides = Math.max(5, Math.ceil(sides * (this.coarse > 1 ? 0.4 : 0.6)));
     const first = this.b.pos.length / 3, idx = this.b.idx, N = profile.length;
     profile.forEach(([r, h], i) => {
       const [r0, h0] = profile[Math.max(0, i - 1)], [r1, h1] = profile[Math.min(N - 1, i + 1)], l = Math.hypot(r1 - r0, h1 - h0) || 1, nr = (h1 - h0) / l, nh = -(r1 - r0) / l;

@@ -411,12 +411,16 @@ mod tests {
     }
 
     /// Up to the end of the match, whatever happens on the pitch. busy: those who touch their keys.
+    /// The others doze but stay: a match lasts about as long as it takes to be sent away, a little more or less with the goals.
     fn play(live: &mut Live, score: [u8; 2], busy: &[u32], until: impl Fn(&Match) -> bool) {
         for n in 1.. {
             live.m.score = score;
             for &id in busy {
                 let number = live.people[&id].used + 1;
                 live.hear(ToRoom::Input { id, number, x: if n / 60 % 2 == 0 { 100 } else { -100 }, y: 0, buttons: 0 });
+            }
+            for p in live.people.values_mut() {
+                p.still = p.still.min(WARN - 1);
             }
             live.tick();
             if until(&live.m) {

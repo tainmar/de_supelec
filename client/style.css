@@ -412,14 +412,12 @@ html:not(.campus) #questHint, html:not(.campus) .t-quests, html.touch #questHint
 #questDone b { color: var(--accent); font-size: 13px; text-transform: uppercase; letter-spacing: 1px; }
 #questDone span { font-size: 20px; font-weight: 700; }
 #questMenu .panel { width: min(540px, 100%); }
-#questList { display: flex; flex-direction: column; gap: 12px; }
-.quest { border: 1px solid var(--line); border-radius: 8px; padding: 12px 14px; }
-.quest h3, .quest p { margin: 0; }
-.quest h3 { font-size: 16px; }
-.quest p { color: var(--muted); font-size: 13px; margin-top: 4px; }
-.quest ul { list-style: none; margin: 8px 0 0; padding: 0; font-size: 14px; display: grid; grid-template-columns: 1fr 1fr; gap: 2px 20px; }
-.quest li { display: flex; justify-content: space-between; }
-.quest.done h3, .quest li.done { color: #8fd48f; }
+#questList { list-style: none; margin: 0; padding: 0; }
+#questList li { display: flex; align-items: baseline; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
+#questList span { overflow: hidden; text-overflow: ellipsis; }
+#questList small { color: var(--muted); font-size: 12px; }
+#questList b { margin-left: auto; }
+#questList .done span, #questList .done b { color: #8fd48f; }
 .exampanel { width: min(720px, 100%); }
 #examBody { display: flex; flex-direction: column; gap: 14px; }
 #examAbout { font-size: 14px; }

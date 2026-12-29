@@ -30,9 +30,10 @@ Open [the website](https://supelec.procrastination.land), choose a nickname and 
 ### Quests
 
 - **Gagner un match de Counter-Supélec**: be in the team that wins a match (16 rounds) at the old computer, after at least 8 rounds in that team against someone who was not away.
+- **Gagner un match de foot**: be in the team that wins a football match in the Cratère, after playing at least the length of a half (2 minutes) of it. Beating the computer counts.
 - **Valider le tronc commun**: get more than 10/20 in each of the 8 exams. Press **E** in a lecture theatre to sit one: 10 multiple-choice questions out of 15, 2 points each, nothing taken off for a mistake, as many attempts as needed. The correction comes with the grade.
 
-The server draws the questions, grades the sheets and decides who won (`crates/server/src/quests.rs`); the questions and their answers are in `crates/server/data/exams.json`, which is never served. The first answer of each line is the right one; choices are shuffled. There are no accounts, so the browser keeps the progress: it does not follow the player to another device, and someone who wants to cheat can edit it.
+The server draws the questions, grades the sheets and decides who won (`crates/server/src/quests.rs`, and `crates/football-server/src/room.rs` for football); the questions and their answers are in `crates/server/data/exams.json`, which is never served. The first answer of each line is the right one; choices are shuffled. There are no accounts, so the browser keeps the progress: it does not follow the player to another device, and someone who wants to cheat can edit it.
 
 The 8 subjects are those the school's 2009-2010 brochure lists for the first two years. The questions are original, and what each exam covers within its subject is a guess, not the real syllabus. To add a quest, see `shared/quests.js`.
 

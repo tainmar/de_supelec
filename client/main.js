@@ -2303,6 +2303,7 @@ foot = new Football({
     if (message) toast(message);
     if (S.connected) lockPointer();
   },
+  quest: (id) => quests.achieved(id),
   toast,
   invite: (url) => copyInvite(url, 'Rejoins mon match de foot dans le Cratère'),
   touched: reportInput,

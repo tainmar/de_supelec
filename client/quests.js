@@ -1,6 +1,6 @@
 // The quests on screen: the list, the exam and its correction, and the banner when one is achieved.
 // The server draws the questions and grades them (crates/server/src/quests.rs); the browser keeps the progress.
-import { EXAMS, QUESTS, cleanProgress, passed, questDone } from '/shared/quests.js';
+import { EXAMS, QUESTS, cleanProgress, passed, questDone, questState } from '/shared/quests.js';
 
 const KEY = 'desupelec.quests';
 const $ = (id) => document.getElementById(id);
@@ -56,14 +56,8 @@ export class Quests {
   render() {
     const done = QUESTS.filter((q) => questDone(q, this.progress)).length;
     $('questCount').textContent = `Missions ${done}/${QUESTS.length}`;
-    $('questList').replaceChildren(...QUESTS.map((q) => {
-      const ok = questDone(q, this.progress), box = el('section', ok ? 'quest done' : 'quest', '', el('h3', '', (ok ? '✓ ' : '') + q.title), el('p', '', q.about));
-      if (q.steps) box.append(el('ul', '', '', ...Object.entries(q.steps).map(([id, title]) => {
-        const g = this.progress[q.id][id], good = g !== undefined && passed(g);
-        return el('li', good ? 'done' : '', '', el('span', '', (good ? '✓ ' : '') + title), el('b', '', g === undefined ? '–' : `${g}/20`));
-      })));
-      return box;
-    }));
+    $('questList').replaceChildren(...QUESTS.map((q) => el('li', questDone(q, this.progress) ? 'done' : '', '',
+      el('span', '', q.title), el('small', '', q.where), el('b', '', questState(q, this.progress)))));
   }
 
   // ---------------------------------------------------------------- exams

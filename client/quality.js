@@ -10,7 +10,8 @@ const FORGET = 7 * 24 * 3600 * 1000; // a phone may have been short of memory fo
 
 export class Quality {
   // store: localStorage, or what stands for it in the tests. memory: what the browser says of it, in GB, if it does.
-  constructor({ store = null, phone = false, memory = undefined, before = undefined, now = Date.now() } = {}) {
+  // asked: a level for this visit alone, whatever was chosen. If the phone does not stand it, the next visits do not care.
+  constructor({ store = null, phone = false, memory = undefined, before = undefined, now = Date.now(), asked = undefined } = {}) {
     Object.assign(this, { store, phone, on: 0, arriving: false });
     this.ended = this.read(MARK) !== null; // the last visit ended while it arrived
     if (this.ended) { this.write(MARK, null); this.write(LIGHT, now); }
@@ -24,6 +25,7 @@ export class Quality {
     else this.chosen = 'auto';
     // a choice that has just closed the page would close it again
     if (this.ended && this.chosen !== 'low') this.choose('auto');
+    if (LEVELS.includes(asked)) this.chosen = this.asked = asked;
     this.start = this.level; // the pictures are drawn once, at this level
   }
 
@@ -53,7 +55,7 @@ export class Quality {
 
   // The campus starts loading; a second goes by there, seen or not. The browser may close a page that is not on show: that says nothing.
   // Computers have the memory, and their tabs are closed at once, without a word either.
-  arrive() { this.arriving = this.phone; this.on = 0; this.show(true); }
+  arrive() { this.arriving = this.phone && !this.asked; this.on = 0; this.show(true); }
   show(visible) { if (this.arriving) this.write(MARK, visible ? 1 : null); }
   second() { if (this.arriving && ++this.on >= SAFE) this.leave(); }
   leave() { this.arriving = false; this.write(MARK, null); }

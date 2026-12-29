@@ -87,7 +87,7 @@ function saveSettings() {
 }
 let store = null;
 try { store = localStorage; } catch { /* storage unavailable */ }
-const quality = new Quality({ store, phone: HANDHELD, memory: navigator.deviceMemory, before: qualityBefore });
+const quality = new Quality({ store, phone: HANDHELD, memory: navigator.deviceMemory, before: qualityBefore, asked: params.get('bench') });
 limitTextureSize(quality.photo);
 limitDrawing(quality.finest);
 
@@ -2319,6 +2319,13 @@ foot = new Football({
 });
 people.skip = (pos) => !!foot.match?.ready && foot.onPitch(pos);
 
+let bench = null; // see bench.js
+if (params.has('bench')) {
+  import('./bench.js').then(({ Bench }) => {
+    bench = new Bench({ renderer, quality, ready: () => S.connected && S.worldRenderer.complete, enter: () => connect('campus') });
+  });
+}
+
 let last = performance.now();
 let fpsCount = 0, fpsTime = last;
 
@@ -2356,7 +2363,7 @@ function frame(now) {
     S.fps = fpsCount; fpsCount = 0; fpsTime = now;
     if (S.connected && !document.hidden) quality.second();
     // One automatic downgrade if a high-quality session runs slowly (only while actually playing, tab visible).
-    if (HANDHELD) {
+    if (bench) { /* measures the level it started with */ } else if (HANDHELD) {
       if (S.alive && (inGame() || foot.playing) && !document.hidden) adaptResolution();
     } else if (S.alive && (inGame() || foot.playing) && !document.hidden && quality.chosen === 'auto' && quality.level === 'high') {
       S.slowSeconds = S.fps < 40 ? (S.slowSeconds || 0) + 1 : 0;
@@ -2400,6 +2407,10 @@ function frame(now) {
       camera.getWorldDirection(tmpF);
       audio.setListener(foot.ear, tmpF, camera.up);
     } else updateCamera(now, alpha, dt);
+    if (bench) {
+      const { eye, pitch, yaw } = bench.frame(now);
+      setCameraFrom(eye, pitch, yaw);
+    }
     if (S.stroll) people.update(renderTime(), dt, camera, S.world);
     labels.update(camera, now);
     utility.update(serverNow(), camera, S.world);

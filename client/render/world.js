@@ -843,6 +843,9 @@ export class WorldRenderer {
     if (m) m.visible = !broken;
   }
 
+  // The photos are there, and the furniture
+  get complete() { return this.sun.on && !this.furniture.get(!this.high).work; }
+
   update(camera, cafe, now) {
     const { high } = this;
     this.cafeView?.update(camera, cafe, now);

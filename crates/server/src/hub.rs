@@ -114,15 +114,23 @@ impl Hub {
         if text("t") == Some("create") && !r.hidden && r.campus.is_none() {
             let news = json!({ "t": "newgame", "code": r.code, "n": p.name, "map": r.map_id }).to_string();
             drop(r);
-            Self::announce(&mut rooms, &room, &news);
+            let code = lock(&room).code.clone();
+            Self::announce(&mut rooms, &news, |other, _| other == code);
         } else {
             drop(r);
         }
         Ok(Seat { room, id, players })
     }
 
-    // Tells everyone connected, on the campus or in another match, that a game was just created.
-    fn announce(rooms: &mut Rooms, room: &SharedRoom, news: &str) {
+    /// A football match starts in half a minute. from: the room and the number of who starts it.
+    pub fn announce_football(&self, code: &str, name: &str, from: Option<&(String, u32)>) {
+        let news = json!({ "t": "newfoot", "code": code, "n": name }).to_string();
+        let host = |room: &str, id: u32| from.is_some_and(|f| f.0 == room && f.1 == id);
+        Self::announce(&mut lock(&self.rooms), &news, host);
+    }
+
+    // Tells everyone connected, on the campus or in a match, that a game was just created. but: except those, by room and number.
+    fn announce(rooms: &mut Rooms, news: &str, but: impl Fn(&str, u32) -> bool) {
         let since = rooms.announced.elapsed().as_secs_f64();
         rooms.announced = Instant::now();
         rooms.announcements = (rooms.announcements + since / ANNOUNCE_EVERY).min(ANNOUNCE_BURST);
@@ -130,8 +138,9 @@ impl Hub {
             return;
         }
         rooms.announcements -= 1.0;
-        for other in rooms.all.iter().filter(|r| !Arc::ptr_eq(r, room)) {
-            for p in lock(other).players.values() {
+        for room in &rooms.all {
+            let room = lock(room);
+            for (_, p) in room.players.iter().filter(|(id, _)| !but(&room.code, **id)) {
                 p.link.send(news.to_owned());
             }
         }
@@ -159,9 +168,10 @@ impl Hub {
     }
 
     /// matches: what a deployment waits for (.github/workflows/wait-for-matches.yml). The campus walk does not count.
-    pub fn health(&self) -> Value {
+    /// football: the matches in the courtyard, which run apart from the rooms.
+    pub fn health(&self, football: usize) -> Value {
         let rooms = lock(&self.rooms);
-        let (mut players, mut matches) = (0, 0);
+        let (mut players, mut matches) = (0, football);
         for r in &rooms.all {
             let r = lock(r);
             players += r.players.len();

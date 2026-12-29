@@ -1,0 +1,374 @@
+//! One match and the people in it.
+use crate::{Announce, MAX_WATCHERS, Summary};
+use axum::extract::ws::Message;
+use football::{Event, HUMANS, Input, Match, PLAYERS, Phase, TICK_RATE, V2, is_keeper};
+use serde_json::{Value, json};
+use std::collections::{HashMap, VecDeque};
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use tokio::sync::{mpsc, oneshot};
+use tokio::time::MissedTickBehavior;
+
+const SEND_EVERY: u32 = 2; // ticks between two states
+const QUEUE: usize = 8; // inputs kept ahead: more would only be delay
+const DOZE: u32 = 10 * TICK_RATE; // nothing touched: the computer plays for them until they come back
+const WARN: u32 = (5 * 60 - 30) * TICK_RATE;
+const KICK: u32 = 5 * 60 * TICK_RATE; // as IDLE_KICK in crates/sim
+const LETTERS: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+// Same list as LOOKS in shared/campus.js: it dresses the computer's players, who are called by what they wear.
+pub const LOOKS: [(&str, &str); 15] = [
+    ("etudiant1", "T-shirt bleu"),
+    ("etudiante", "Sweat noir et vert"),
+    ("etudiant2", "Veste en jean"),
+    ("eleve4", "Chemisier rose"),
+    ("eleve2", "Coupe-vent"),
+    ("eleve6", "T-shirt gris"),
+    ("eleve1", "Sweat zippé"),
+    ("eleve7", "T-shirt vert"),
+    ("eleve3", "Haut rouge"),
+    ("eleve5", "Veste rose"),
+    ("prof1", "Gilet à losanges"),
+    ("prof3", "Tailleur bordeaux"),
+    ("prof2", "Veste en tweed"),
+    ("prof5", "Long gilet brun"),
+    ("prof4", "Pull beige"),
+];
+
+pub struct Join {
+    pub watch: bool,
+    pub name: String,
+    pub look: String,
+    pub team: Option<u8>,
+    pub campus: Option<(String, u32)>,
+    pub out: mpsc::Sender<Message>,
+    /// Dropped without an answer when there is no place left.
+    pub answer: oneshot::Sender<u32>,
+}
+
+pub enum ToRoom {
+    Join(Join),
+    Leave(u32),
+    Input { id: u32, number: u32, x: i8, y: i8, buttons: u8 },
+    Text { id: u32, text: String },
+}
+
+/// The way to a match, held by every connection.
+#[derive(Clone)]
+pub struct Room {
+    to: mpsc::Sender<ToRoom>,
+    summary: Arc<Mutex<Summary>>,
+}
+
+impl Room {
+    pub fn open(code: String, announce: Announce) -> Room {
+        let (to, inbox) = mpsc::channel(1024);
+        let summary = Summary { code, host: String::new(), players: 0, max: HUMANS, score: [0, 0], from: None };
+        let summary = Arc::new(Mutex::new(summary));
+        tokio::spawn(Live::new(summary.clone(), announce).run(inbox));
+        Room { to, summary }
+    }
+
+    pub async fn send(&self, m: ToRoom) -> Result<(), ()> {
+        self.to.send(m).await.map_err(|_| ())
+    }
+
+    pub fn is_over(&self) -> bool {
+        self.to.is_closed()
+    }
+
+    pub fn summary(&self) -> Summary {
+        self.summary.lock().unwrap_or_else(|e| e.into_inner()).clone()
+    }
+}
+
+/// Neither secret nor guessed on purpose: a code only avoids a menu.
+fn random() -> u64 {
+    use std::hash::{BuildHasher, Hasher};
+    let mut h = std::hash::RandomState::new().build_hasher(); // seeded by the system
+    h.write_u128(SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_nanos()));
+    h.finish()
+}
+
+pub fn new_code() -> String {
+    let n = random();
+    (0..5).map(|i| LETTERS[(n >> (i * 8)) as usize % LETTERS.len()] as char).collect()
+}
+
+struct Person {
+    name: String,
+    campus: Option<(String, u32)>,
+    slot: Option<usize>, // none for those who watch
+    out: mpsc::Sender<Message>,
+    inputs: VecDeque<(u32, Input)>,
+    used: u32,  // number of the last input
+    still: u32, // ticks since they touched something
+    goals: u32,
+}
+
+struct Live {
+    m: Match,
+    people: HashMap<u32, Person>,
+    last_id: u32,
+    looks: [usize; PLAYERS],
+    summary: Arc<Mutex<Summary>>,
+    code: String,
+    announce: Announce,
+    dirty: bool, // who plays has changed
+}
+
+impl Live {
+    fn new(summary: Arc<Mutex<Summary>>, announce: Announce) -> Live {
+        let seed = random();
+        // everyone wears something else
+        let mut looks: [usize; 15] = std::array::from_fn(|i| i);
+        for i in (1..15).rev() {
+            looks.swap(i, (seed >> (i * 3)) as usize % (i + 1));
+        }
+        let code = summary.lock().unwrap_or_else(|e| e.into_inner()).code.clone();
+        Live {
+            m: Match::new(seed as u32),
+            people: HashMap::new(),
+            last_id: 0,
+            looks: std::array::from_fn(|i| looks[i]),
+            summary,
+            announce,
+            code,
+            dirty: true,
+        }
+    }
+
+    async fn run(mut self, mut inbox: mpsc::Receiver<ToRoom>) {
+        let mut clock = tokio::time::interval(Duration::from_nanos(1_000_000_000 / TICK_RATE as u64));
+        // after a hiccup, catch up a little and forget the rest
+        clock.set_missed_tick_behavior(MissedTickBehavior::Burst);
+        let mut empty = 0;
+        loop {
+            tokio::select! {
+                biased;
+                m = inbox.recv() => match m {
+                    Some(m) => self.hear(m),
+                    None => return,
+                },
+                late = clock.tick() => {
+                    if late.elapsed() > Duration::from_millis(250) {
+                        clock.reset();
+                    }
+                    self.tick();
+                    // nobody plays: the match ends, and those who watch go back to an empty pitch
+                    empty = if self.players() == 0 { empty + 1 } else { 0 };
+                    if empty > 5 * TICK_RATE {
+                        return;
+                    }
+                }
+            }
+        }
+    }
+
+    fn players(&self) -> usize {
+        self.people.values().filter(|p| p.slot.is_some()).count()
+    }
+
+    fn hear(&mut self, m: ToRoom) {
+        match m {
+            ToRoom::Join(j) => self.join(j),
+            ToRoom::Leave(id) => self.remove(id),
+            ToRoom::Input { id, number, x, y, buttons } => {
+                let Some(p) = self.people.get_mut(&id).filter(|p| p.slot.is_some()) else { return };
+                // in order, whatever happens
+                if number <= p.inputs.back().map_or(p.used, |i| i.0) {
+                    return;
+                }
+                if p.inputs.len() >= QUEUE {
+                    p.inputs.pop_front();
+                }
+                p.inputs.push_back((number, Input { dir: V2(x as f32 / 127.0, y as f32 / 127.0), buttons }));
+            }
+            ToRoom::Text { id, text } => {
+                let Ok(v) = serde_json::from_str::<Value>(&text) else { return };
+                match v["t"].as_str() {
+                    Some("ping") => self.tell(id, json!({ "t": "pong", "c": v["c"] })),
+                    Some("input") => {
+                        if let Some(p) = self.people.get_mut(&id) {
+                            p.still = 0;
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        }
+    }
+
+    fn join(&mut self, j: Join) {
+        let mut fresh = false;
+        let slot = if j.watch {
+            if self.people.values().filter(|p| p.slot.is_none()).count() >= MAX_WATCHERS {
+                return;
+            }
+            None
+        } else {
+            fresh = self.players() == 0;
+            if fresh {
+                self.m = Match::new(random() as u32);
+            }
+            let Some(slot) = self.m.join(j.team) else { return };
+            // they keep the clothes they wear on the campus; whoever wore them takes theirs
+            let player = self.m.humans[slot].player as usize;
+            if let Some(look) = LOOKS.iter().position(|l| l.0 == j.look) {
+                if let Some(other) = self.looks.iter().position(|&l| l == look) {
+                    self.looks[other] = self.looks[player];
+                }
+                self.looks[player] = look;
+            }
+            Some(slot)
+        };
+        self.last_id += 1;
+        let id = self.last_id;
+        if fresh {
+            let mut s = self.summary.lock().unwrap_or_else(|e| e.into_inner());
+            (s.host, s.from) = (j.name.clone(), j.campus.clone());
+        }
+        let person =
+            Person { name: j.name, campus: j.campus, slot, out: j.out, inputs: VecDeque::new(), used: 0, still: 0, goals: 0 };
+        self.people.insert(id, person);
+        self.publish(); // before the answer reaches them: the next one to come must see the place taken
+        if j.answer.send(id).is_err() {
+            self.remove(id);
+            return;
+        }
+        self.tell(id, json!({ "t": "welcome", "slot": slot, "code": self.code }));
+        self.dirty = true;
+        if fresh {
+            let news = self.summary.lock().unwrap_or_else(|e| e.into_inner()).clone();
+            (self.announce)(&news);
+        }
+    }
+
+    fn remove(&mut self, id: u32) {
+        if let Some(slot) = self.people.remove(&id).and_then(|p| p.slot) {
+            self.m.leave(slot);
+        }
+        self.publish();
+        self.dirty = true;
+    }
+
+    fn tell(&self, id: u32, v: Value) {
+        if let Some(p) = self.people.get(&id) {
+            let _ = p.out.try_send(Message::Text(v.to_string().into()));
+        }
+    }
+
+    fn tell_all(&self, v: Value) {
+        let text = Message::Text(v.to_string().into());
+        for p in self.people.values() {
+            let _ = p.out.try_send(text.clone());
+        }
+    }
+
+    fn name_of(&self, player: usize) -> &str {
+        let slot = self.m.human_of(player);
+        match self.people.values().find(|p| slot.is_some() && p.slot == slot) {
+            Some(p) => &p.name,
+            None => LOOKS[self.looks[player]].1,
+        }
+    }
+
+    /// What the others see of this match.
+    fn publish(&self) {
+        let mut s = self.summary.lock().unwrap_or_else(|e| e.into_inner());
+        (s.players, s.score) = (self.players(), self.m.score);
+    }
+
+    fn tick(&mut self) {
+        let mut gone = Vec::new();
+        let mut warned = Vec::new();
+        for (&id, p) in &mut self.people {
+            if p.out.is_closed() {
+                gone.push(id);
+                continue;
+            }
+            let Some(slot) = p.slot else { continue };
+            let before = self.m.humans[slot].input;
+            if let Some((number, input)) = p.inputs.pop_front() {
+                p.used = number;
+                self.m.set_input(slot, input);
+            }
+            // a second one when they pile up, unless it would swallow a button
+            if p.inputs.len() > 3 && p.inputs[0].1.buttons == self.m.humans[slot].input.buttons {
+                let (number, input) = p.inputs.pop_front().unwrap();
+                p.used = number;
+                self.m.set_input(slot, input);
+            }
+            p.still = if self.m.humans[slot].input == before { p.still + 1 } else { 0 };
+            self.m.humans[slot].away = p.still > DOZE;
+            if p.still == WARN {
+                warned.push(id);
+            }
+            if p.still > KICK {
+                gone.push(id);
+            }
+        }
+        for id in warned {
+            self.tell(id, json!({ "t": "idle", "s": 30 }));
+        }
+        for id in gone {
+            self.remove(id);
+        }
+
+        self.m.step();
+        for e in self.m.events.clone() {
+            match e {
+                Event::Goal { team, scorer, assist, own } => {
+                    let by = self.m.human_of(scorer as usize);
+                    if let Some(p) = self.people.values_mut().find(|p| by.is_some() && p.slot == by && !own) {
+                        p.goals += 1;
+                    }
+                    let assist = assist.filter(|&a| a != scorer && !is_keeper(a as usize)).map(|a| self.name_of(a as usize));
+                    self.tell_all(json!({ "t": "goal", "team": team, "who": self.name_of(scorer as usize), "assist": assist, "own": own, "score": self.m.score }));
+                }
+                Event::End => {
+                    let mut best: Vec<_> = self.people.values().filter(|p| p.goals > 0).map(|p| (&p.name, p.goals)).collect();
+                    best.sort_by_key(|b| std::cmp::Reverse(b.1));
+                    self.tell_all(json!({ "t": "end", "score": self.m.score, "scorers": best }));
+                    self.people.values_mut().for_each(|p| p.goals = 0);
+                }
+                _ => {}
+            }
+        }
+        if self.dirty {
+            self.dirty = false;
+            let humans: Vec<_> = self
+                .people
+                .values()
+                .filter_map(|p| {
+                    Some(json!({ "slot": p.slot?, "name": p.name, "team": self.m.humans[p.slot?].team, "campus": p.campus }))
+                })
+                .collect();
+            let looks: Vec<_> = self.looks.iter().map(|&l| LOOKS[l].0).collect();
+            let names: Vec<_> = self.looks.iter().map(|&l| LOOKS[l].1).collect();
+            self.tell_all(json!({ "t": "roster", "humans": humans, "looks": looks, "names": names, "watching": self.people.len() - self.players() }));
+        }
+        self.publish();
+        if self.m.tick.is_multiple_of(SEND_EVERY) || self.m.phase == Phase::Kickoff && self.m.phase_t > 2.95 {
+            let mut state = vec![0; 4];
+            self.m.write(&mut state);
+            for p in self.people.values() {
+                state[..4].copy_from_slice(&p.used.to_le_bytes());
+                // full: they are too slow to follow, the next state replaces this one anyway
+                let _ = p.out.try_send(Message::Binary(state.clone().into()));
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn everyone_can_play_in_their_own_clothes() {
+        let mut ours = super::LOOKS.map(|l| l.0);
+        let mut campus = sim::campus::LOOKS;
+        ours.sort();
+        campus.sort();
+        assert_eq!(ours, campus);
+    }
+}

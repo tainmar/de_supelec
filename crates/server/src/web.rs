@@ -10,6 +10,7 @@ use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::middleware::from_fn;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{any, get};
+use football_server::Football;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::net::SocketAddr;
@@ -18,6 +19,7 @@ use std::sync::Arc;
 
 pub struct Site {
     pub hub: Arc<Hub>,
+    pub football: Football,
     pub files: Arc<Files>,
     pub root: PathBuf,
 }
@@ -26,14 +28,15 @@ const FRESH: [(header::HeaderName, &str); 1] = [(header::CACHE_CONTROL, "no-stor
 
 pub fn router(site: Arc<Site>) -> Router {
     Router::new()
-        .route("/health", any(async |State(s): State<Arc<Site>>| axum::Json(s.hub.health())))
+        .route("/health", any(async |State(s): State<Arc<Site>>| axum::Json(s.hub.health(s.football.matches()))))
         .route("/rooms", any(async |State(s): State<Arc<Site>>| (FRESH, axum::Json(s.hub.listed()))))
         .route("/room", any(room))
         .route("/ws", get(enter))
         .route("/local-models.bin", get(local_models))
         .fallback(file)
+        .with_state(site.clone())
+        .merge(football_server::router(site.football.clone()))
         .layer(from_fn(telemetry::trace))
-        .with_state(site)
 }
 
 /// Which map to load before joining.

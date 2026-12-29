@@ -42,6 +42,25 @@ In the corridor of the student clubs, panels show the *listes BDE* of every year
 
 Names, years, results and video ids are in `shared/lists.js`. Up to 2013 they come from [a video of January 2014](https://www.youtube.com/watch?v=FHCrOXOQ3RQ) that presents every list. Who won in 2014, 2015 and 2017 was not found, and neither were the opponents of 2014 and 2015, nor some logos and videos: corrections are welcome. The videos stay on YouTube and play in its own player, which is only loaded once someone chooses to watch.
 
+### Football in the Cratère
+
+Walk into the courtyard in the middle of the main building and press **E** (**Jouer au foot**). It is five a side: up to 4 people in each team, and the computer plays the goalkeepers and the empty places.
+
+- Everybody connected is told, on the campus and in the matches of Counter-Supélec, and kick-off comes 30 seconds later. Until then, it is a warm-up that does not count. One can also join later, with **J**, with **E** in the courtyard, or with the link of the pause menu (`/?foot=CODE`). `/?foot` goes straight to the pitch.
+- Two halves of 2 minutes, then another match starts. The ball bounces off the walls: no throw-in, no corner, no foul.
+- Alone in a team, you control whoever is near the ball. With friends, each keeps their player until they press the button to change.
+- Whoever walks near the courtyard sees the match being played.
+
+| Phone | Keyboard and mouse | Gamepad | With the ball | Without it |
+|---|---|---|---|---|
+| left thumb | WASD / ZQSD or arrows | left stick | run | run |
+| green button | J, Space or left click | A | pass, to whom the stick shows; hold to lob | change player, or ask a teammate for the ball |
+| red button | K or right click | B or X | shoot; hold for more power | tackle; slide in a sprint |
+| yellow button | L or E | Y | through ball | hold to close the carrier down |
+| **Sprint**, or push the stick past its rim | Shift | RB or RT | sprint | sprint |
+
+Someone who touches nothing for 10 seconds is played by the computer until they come back, and leaves the match after 5 minutes.
+
 ### Away players
 
 On the campus and in a match, someone who touches nothing (keyboard, mouse, screen) for 1 minute shows as **absent** to the others: above their head on the campus, next to their name on the Tab list and when aimed at in a match. After 5 minutes they are taken out, with a warning in the last 30 seconds. The delays are `awayAfter`, `idleKick` and `idleWarning` in `shared/constants.js`. The server keeps the time; the page only tells it, every 2 seconds at most, that something was touched, because movement commands arrive even when nobody is there.
@@ -141,6 +160,8 @@ For a local preview, omit `--public`, start the server and open [the AK-47 in fi
 - `crates/`, in Rust, is the server. It decides everything:
   - `sim/`: the rules both sides must agree on: map, collisions, movement, weapons, doors. It is the twin of `shared/`, which the browser runs to predict its own player without waiting for the network. `crates/sim/tests/parity.rs` runs both on the same random inputs and compares every result, constants included: change them together.
   - `server/`: 64 ticks/s, rooms by code, snapshots at 32 Hz, **lag compensation** (rewinds up to 400 ms), anti-speedhack (command credit), round, bomb and economy rules. `web.rs` answers requests and `files.rs` serves the files, `hub.rs` holds the rooms and `connection.rs` a player's WebSocket, `room.rs` runs a match, `grenades.rs` the grenades and the shield, `quests.rs` the exams.
+  - `football/` is the match in the Cratère: ball, players, goalkeepers, bots, rules. No dependency and no clock, so the browser runs the very same code to be ahead of the network: `npm run football` compiles it to `client/football/match.wasm`, which is committed. **Run it after any change to `crates/football/`**; the tests on GitHub check it.
+  - `football-server/`: the matches, 60 ticks/s, and their WebSocket `/foot`, apart from the rooms of the server. Its first lines describe what travels.
   - `campus.rs` is the room of the walk: no team, no weapon, no damage. `people.rs` moves the students and teachers and `data/lines.json` holds what they say. They exist on the server only, so all players see the same ones. The manager of the halls of residence waits in the CESAL office. They follow ways computed in advance (`maps/campus.paths.json`), which costs the server almost nothing.
 - `shared/`, in JavaScript, is used by the browser, the map tools and the tests:
   - `constants.js`: rules, weapons and prices; `maps.js`: the maps and their zones; `mapdata.js`: reads the compiled map.
@@ -150,7 +171,7 @@ For a local preview, omit `--public`, start the server and open [the AK-47 in fi
   - `campus.js`: what both sides need to know about the walk around the campus (speed, gestures, reach, the old computer); `places.js`: the names of the places.
   - `hitzones.js`: where a bullet hits a body; `doors.js`: the swing doors, on the campus walk only; `cafeteria.js`: the staff door, which slides, and the coffee machines; `trees.js`: the shape of the trees.
   - `sim.js`: per-command simulation (movement and weapons) with the spread, recoil (`KickBack`) and accuracy of CS 1.6, on shared randomness.
-- `client/`: `main.js` for the game loop, input and prediction, `hud.js`, `radar.js` and `audio.js`, `render/` for everything drawn, `objects/` for the [furniture](#objects), `people.js` for the students and teachers (only the nearest are drawn, fewer on a phone) and their bubbles, `chase.js` for the third-person camera, `touch.js` for the touch controls, `arsenal.html` for the armory. It uses three.js, client-side prediction with reconciliation, interpolation of the other players (100 ms), precomputed lightmaps, photo materials (normal and roughness maps), bloom, ACES tone mapping, MSAA, animated characters, real sounds (CC0 recordings) and synthesized ones (WebAudio).
+- `client/`: `main.js` for the game loop, input and prediction, `hud.js`, `radar.js` and `audio.js`, `render/` for everything drawn, `objects/` for the [furniture](#objects), `people.js` for the students and teachers (only the nearest are drawn, fewer on a phone) and their bubbles, `chase.js` for the third-person camera, `touch.js` for the touch controls, `football/` for the match in the Cratère (`match.js` the network, `stage.js` the picture, `controls.js` the hands), `arsenal.html` for the armory. It uses three.js, client-side prediction with reconciliation, interpolation of the other players (100 ms), precomputed lightmaps, photo materials (normal and roughness maps), bloom, ACES tone mapping, MSAA, animated characters, real sounds (CC0 recordings) and synthesized ones (WebAudio).
   - Low quality, for computers without a graphics card and slow phones, draws the same places without reflections, grass or moving clouds. Its furniture and trees have fewer triangles, and those behind a wall are skipped (`render/occlusion.js`). Walls and players are never skipped that way: the answer comes a few frames late, and would show an enemy through a wall.
 
 ## Editing the map

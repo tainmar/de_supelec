@@ -21,6 +21,7 @@ npm run playtest   # two browsers play a round; add -- --gpu on a machine with a
 
 - **The server decides.** Never trust what a client sends.
 - **The rules exist twice**: in Rust in `crates/sim/` for the server, in JavaScript in `shared/` for the prediction in the browser. If they disagree, the player snaps back. Change both together; `crates/sim/tests/parity.rs` compares them.
+- **Football is the exception**: its rules exist once, in `crates/football/`, and the browser runs them as WebAssembly. After a change there, run `npm run football` and commit `client/football/match.wasm`.
 - **Keep it plain.** The server is in Rust, with axum and tokio. The page is JavaScript without a build step or a framework, and three.js. Node is for tools and tests, never for the server. Ask before adding a dependency.
 - **Edit sources, not results.** Maps are compiled from `maps/src/` with `npm run map`, then `node tools/map/paths.mjs` if the campus changed. Objects are drawn in code in `client/objects/`.
 - **Use free assets** (CC0, CC-BY, MIT) and credit them in the README. The weapon models are the exception: they belong to Valve, do not add others.

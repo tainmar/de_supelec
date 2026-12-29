@@ -44,6 +44,7 @@ import { inAmphi } from '/shared/places.js';
 import { limitTextureSize } from './render/materials.js';
 import { ContactPass } from './render/post.js';
 import { AirPass } from './render/air.js';
+import { Football } from './football/index.js';
 
 const $ = (id) => document.getElementById(id);
 const T = TEAM.T, CT = TEAM.CT, SPEC = TEAM.SPEC;
@@ -150,6 +151,7 @@ composer.addPass(bloomPass);
 composer.addPass(new OutputPass());
 let resolutionScale = 1; // lowered on phones that cannot keep up
 let worldRenderer = null; // of the current map
+let foot = { playing: false, away() {} }; // football, see the main loop
 function applyQuality() {
   const high = settings.quality === 'high';
   renderer.shadowMap.enabled = high;
@@ -406,7 +408,16 @@ function onNewGame(m) {
   if (!Object.hasOwn(MAPS, m.map)) return;
   notice = { code: m.code, sure: false };
   $('noticeName').textContent = m.n;
-  $('noticeMap').textContent = `(${MAPS[m.map].name})`;
+  showNotice(`lance une partie de Counter-Supélec (${MAPS[m.map].name})`);
+}
+function onNewMatch(m) {
+  if (foot.playing || foot.opening) return;
+  notice = { foot: m.code, sure: false };
+  $('noticeName').textContent = m.n;
+  showNotice('lance un match de foot dans le Cratère, coup d’envoi dans 30 s');
+}
+function showNotice(what) {
+  $('noticeWhat').textContent = what;
   labelNotice();
   $('gameNotice').classList.remove('hidden');
   audio.notice();
@@ -425,9 +436,19 @@ function joinNotice() {
     labelNotice();
     return;
   }
-  $('codeInput').value = notice.code;
+  const { code, foot: match } = notice;
   hideNotice();
   if (S.chatOpen) closeChat(false);
+  if (match && S.stroll) { foot.play(match); return; }
+  if (match) { // the pitch is on the campus
+    footLink = match;
+    unlockPointer();
+    keys.clear();
+    showScreen('lobby');
+    connect('campus');
+    return;
+  }
+  $('codeInput').value = code;
   unlockPointer();
   keys.clear();
   showScreen('pcMenu'); // shows the loading, or why one cannot enter
@@ -533,6 +554,7 @@ $('nameInput').addEventListener('keydown', (e) => {
 });
 
 function resetGameState() {
+  foot.away();
   utility.clear();
   for (const b of S.bodies.values()) scene.remove(b.model.root);
   S.bodies.clear();
@@ -569,7 +591,7 @@ function anyMenuOpen() {
 }
 
 function updateClickToPlay() {
-  const show = S.connected && !anyMenuOpen() && !inGame() && !S.chatOpen;
+  const show = S.connected && !anyMenuOpen() && !inGame() && !S.chatOpen && !foot.playing;
   $('clickToPlay').classList.toggle('hidden', !show);
   document.documentElement.classList.toggle('playing', S.connected && inGame());
 }
@@ -582,10 +604,9 @@ function toast(text) {
   toast._t = setTimeout(() => t.classList.remove('show'), 1800);
 }
 
-async function copyInvite() {
-  const url = inviteUrl();
+async function copyInvite(url = inviteUrl(), text = 'Rejoins ma partie de_supelec') {
   if (S.touch && navigator.share) {
-    try { await navigator.share({ title: 'de_supelec', text: 'Rejoins ma partie de_supelec', url }); return; } catch (e) {
+    try { await navigator.share({ title: 'de_supelec', text, url }); return; } catch (e) {
       if (e.name === 'AbortError') return; // the player closed the share sheet
     }
   }
@@ -593,12 +614,12 @@ async function copyInvite() {
     await navigator.clipboard.writeText(url);
     toast('Lien copié : ' + url);
   } catch {
-    $('inviteLink').select();
+    if (!foot.playing) $('inviteLink').select();
     toast('Copiez le lien : ' + url);
   }
 }
-$('copyInvite').addEventListener('click', copyInvite);
-$('copyInvite2').addEventListener('click', copyInvite);
+$('copyInvite').addEventListener('click', () => copyInvite());
+$('copyInvite2').addEventListener('click', () => copyInvite());
 $('inviteLink').addEventListener('focus', (e) => e.target.select());
 
 for (const btn of document.querySelectorAll('#teamMenu [data-team]')) {
@@ -623,6 +644,10 @@ $('pauseTeamBtn').addEventListener('click', () => openTeamMenu());
 $('leaveBtn').addEventListener('click', () => {
   if (S.stroll) { leaveRoom(); location.href = '/'; } else backToCampus();
 });
+
+// ?foot=CODE joins a friend's football match, once on the campus; ?foot alone goes to the pitch.
+let footLink = params.has('foot') ? params.get('foot').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) : null;
+if (footLink !== null) lobbyMsg('Choisis ton personnage, le match de foot t’attend dans le Cratère.');
 
 // An invitation goes straight to the game; ?cs opens the computer without walking to it.
 $('pcMenu').classList.add('alone');
@@ -766,7 +791,7 @@ function pauseGame() {
   unlockPointer();
   mouseButtons = 0;
   mouseClicks = 0;
-  if (S.connected && !anyMenuOpen() && !S.chatOpen) {
+  if (S.connected && !anyMenuOpen() && !S.chatOpen && !foot.playing) {
     $('pauseCode').textContent = S.code;
     $('unstuckBtn').classList.toggle('hidden', !S.alive);
     $('leaveBtn').textContent = S.stroll ? 'Quitter le campus' : 'Quitter la partie et revenir sur le campus';
@@ -830,7 +855,7 @@ function cycleWeapon(dir) {
 const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ControlLeft', 'ControlRight', 'KeyC', 'ShiftLeft', 'ShiftRight', 'KeyE', 'KeyR', 'KeyG', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
 
 document.addEventListener('keydown', (e) => {
-  if (!S.connected) return;
+  if (!S.connected || foot.playing) return;
   if (S.chatOpen) {
     if (e.code === 'Escape') { closeChat(false); e.preventDefault(); }
     return;
@@ -1043,6 +1068,7 @@ function campusAction(st) {
   const { origin } = st, { pc } = S;
   if (pc && Math.hypot(pc.at[0] - origin[0], pc.at[1] - origin[1]) < PC_REACH && Math.abs(pc.at[2] - origin[2]) < 50
     && Math.cos((S.yaw - pc.yaw) * DEG) > 0.35) return 'pc';
+  if (foot.onPitch(origin)) return 'foot';
   S.mate = playerAhead(origin);
   if (S.mate !== null) return 'write';
   S.person = people.nearest(origin, S.yaw);
@@ -1055,7 +1081,7 @@ function writeToMate() {
   S.faceTo = { pos: S.bodies.get(S.mate).pos, until: performance.now() + 1500 };
   openChat(false);
 }
-function actionLabel(action) { return action === 'talk' ? 'Parler : ' + S.person.name : action === 'write' ? 'Écrire à ' + playerName(S.mate) : action === 'lists' ? listsLabel(S.watch.year) : useLabels[action]; }
+function actionLabel(action) { return action === 'foot' ? foot.label() : action === 'talk' ? 'Parler : ' + S.person.name : action === 'write' ? 'Écrire à ' + playerName(S.mate) : action === 'lists' ? listsLabel(S.watch.year) : useLabels[action]; }
 function listsLabel(year) { return `Listes ${year} : ${listsOf(YEARS.find((y) => y.year === year)).map((id) => LISTS[id].name).join(' et ')}`; }
 
 // Does what the contextual button says when it is not the server's business. Returns whether it did.
@@ -1069,6 +1095,9 @@ function useCampus() {
     showScreen('pcMenu');
     useLobby(); refreshRooms();
     audio.ui();
+  } else if (action === 'foot') {
+    audio.init();
+    foot.play();
   } else if (action === 'exam') {
     unlockPointer();
     keys.clear();
@@ -1223,7 +1252,7 @@ window.addEventListener('beforeunload', (e) => {
 function currentButtons() {
   const tapped = useTap;
   useTap = false;
-  if (S.chatOpen || (anyMenuOpen() && !S.buyOpen)) return 0;
+  if (S.chatOpen || foot.playing || (anyMenuOpen() && !S.buyOpen)) return 0;
   let b = 0;
   if (keys.has('KeyW')) b |= BTN.FORWARD;
   if (keys.has('KeyS')) b |= BTN.BACK;
@@ -1284,6 +1313,7 @@ function onMessage(m) {
       break;
     }
     case 'newgame': onNewGame(m); break;
+    case 'newfoot': onNewMatch(m); break;
     case 'exam': quests.onExam(m); break;
     case 'grade': quests.onGrade(m); break;
     case 'pong': {
@@ -1316,6 +1346,7 @@ function onWelcome(m) {
   chase.reset();
   showScreen(null);
   lockPointer();
+  if (footLink !== null) { foot.play(footLink); footLink = null; return; }
   hud.center('Supélec, Gif-sur-Yvette', S.touch ? 'Promène-toi, parle aux gens' : 'Promène-toi, parle aux gens (E)', 5000);
 }
 
@@ -1905,8 +1936,8 @@ function updateBodies(dt) {
       b.face = st.yaw;
       S.bodies.set(id, b);
     }
-    b.visible = true;
-    b.model.root.visible = true;
+    b.visible = !foot.hides(S.code, id); // on the pitch, not here
+    b.model.root.visible = b.visible;
     b.pos = st.pos;
     b.yaw = st.yaw;
     b.pitch = st.pitch;
@@ -2230,6 +2261,28 @@ function updateHud(now, dt) {
 
 // ------------------------------------------------------------------ main loop
 
+foot = new Football({
+  scene, camera, audio, phone: HANDHELD,
+  hello: () => ({ name: S.name, look, campus: [S.code, S.myId] }),
+  enter() {
+    hideNotice();
+    keys.clear();
+    mouseButtons = mouseClicks = 0;
+    showScreen(null);
+    unlockPointer();
+    $('plan').classList.add('hidden');
+    $('scoreboard').classList.add('hidden');
+  },
+  left(message) {
+    if (message) toast(message);
+    if (S.connected) lockPointer();
+  },
+  toast,
+  invite: (url) => copyInvite(url, 'Rejoins mon match de foot dans le Cratère'),
+  touched: reportInput,
+});
+people.skip = (pos) => !!foot.match?.ready && foot.onPitch(pos);
+
 let last = performance.now();
 let fpsCount = 0, fpsTime = last;
 
@@ -2267,8 +2320,8 @@ function frame(now) {
     S.fps = fpsCount; fpsCount = 0; fpsTime = now;
     // One automatic downgrade if a high-quality session runs slowly (only while actually playing, tab visible).
     if (HANDHELD) {
-      if (S.alive && inGame() && !document.hidden) adaptResolution();
-    } else if (S.alive && inGame() && !document.hidden && settings.quality === 'high' && !S.autoLowered) {
+      if (S.alive && (inGame() || foot.playing) && !document.hidden) adaptResolution();
+    } else if (S.alive && (inGame() || foot.playing) && !document.hidden && settings.quality === 'high' && !S.autoLowered) {
       S.slowSeconds = S.fps < 40 ? (S.slowSeconds || 0) + 1 : 0;
       if (S.slowSeconds >= 6) {
         S.autoLowered = true;
@@ -2280,7 +2333,7 @@ function frame(now) {
     }
   }
 
-  if (S.connected && !S.chatOpen && !(anyMenuOpen() && !S.buyOpen)) {
+  if (S.connected && !S.chatOpen && !foot.playing && !(anyMenuOpen() && !S.buyOpen)) {
     // keyboard look (CS +left/+right/+lookup/+lookdown)
     const yawSpeed = 210 * (keys.has('ShiftLeft') ? 0.5 : 1), pitchSpeed = 150;
     if (keys.has('ArrowLeft')) S.yaw = (S.yaw + yawSpeed * dt) % 360;
@@ -2305,13 +2358,19 @@ function frame(now) {
     updateBodies(dt);
     updateCorpses(dt);
     updateBomb(now);
-    updateCamera(now, alpha, dt);
+    if (S.stroll) foot.update(now, dt, S.pred?.origin);
+    if (foot.playing) {
+      if (S.self) S.self.root.visible = false;
+      foot.film(camera, dt);
+      camera.getWorldDirection(tmpF);
+      audio.setListener(foot.ear, tmpF, camera.up);
+    } else updateCamera(now, alpha, dt);
     if (S.stroll) people.update(renderTime(), dt, camera, S.world);
     labels.update(camera, now);
     utility.update(serverNow(), camera, S.world);
     effects.update(dt);
     S.worldRenderer.update(camera, S.cafe, serverNow());
-    if (S.connected) updateHud(now, dt);
+    if (S.connected && !foot.playing) updateHud(now, dt);
 
     // view model
     const st = S.alive ? S.pred : null;
@@ -2341,6 +2400,7 @@ function frame(now) {
     });
 
     viewPass.enabled = !!st && !S.stroll;
+    contactPass.enabled = airPass.enabled = settings.quality === 'high' && !foot.playing; // both read the depth of an ordinary camera
     if (viewPass.enabled) lightWeapon(dt, camera, viewScene, vsun, viewFill, rim, S.worldRenderer);
     composer.render(dt);
   }
@@ -2348,4 +2408,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Debug hook for testing (state is client-side only; the server stays authoritative).
-if (params.get('debug') === '1') { window.__S = S; S.people = people; }
+if (params.get('debug') === '1') { window.__S = S; S.people = people; S.foot = foot; }

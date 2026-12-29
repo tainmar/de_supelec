@@ -49,7 +49,7 @@ pub fn span(name: String, headers: &HeaderMap) -> BoxedSpan {
 
 /// One span for each HTTP request. Nothing for the WebSocket itself: see `connection.rs`.
 pub async fn trace(req: Request, next: Next) -> Response {
-    if req.uri().path() == "/ws" {
+    if matches!(req.uri().path(), "/ws" | "/foot") {
         return next.run(req).await;
     }
     let mut span = span(req.method().to_string(), req.headers());

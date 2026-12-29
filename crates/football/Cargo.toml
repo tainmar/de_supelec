@@ -1,0 +1,9 @@
+[package]
+name = "football"
+description = "The five-a-side match of the Cratère: ball, players, goalkeepers, bots and rules. No dependency."
+edition.workspace = true
+version.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["rlib", "cdylib"]

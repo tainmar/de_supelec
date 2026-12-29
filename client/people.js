@@ -120,7 +120,7 @@ export class PeopleView {
       p.pos = [a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f];
       p.act = b.act; p.speed = a.speed + (b.speed - a.speed) * f; p.want = b.yaw;
       p.d = Math.hypot(p.pos[0] - eye[0], p.pos[1] - eye[1], p.pos[2] - eye[2]);
-      if (p.d < this.far) near.push(p); else this.hide(p);
+      if (p.d < this.far && !this.skip?.(p.pos)) near.push(p); else this.hide(p);
     }
     near.sort((a, b) => a.d - b.d);
     this.frame++;

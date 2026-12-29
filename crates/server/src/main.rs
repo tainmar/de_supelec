@@ -1,5 +1,6 @@
 //! Run from the root of the repository: `cargo run --release -p server`. PORT is 3000 unless set.
 use axum::serve::ListenerExt;
+use football_server::Football;
 use server::files::Files;
 use server::hub::Hub;
 use server::telemetry;
@@ -16,7 +17,10 @@ use tokio::signal::unix::{SignalKind, signal};
 fn main() -> Result<(), Box<dyn Error>> {
     let traces = telemetry::start();
     let root = PathBuf::from(".");
-    let site = Arc::new(Site { hub: Arc::new(Hub::new(&root)?), files: Arc::new(Files::new(root.clone())), root });
+    let hub = Arc::new(Hub::new(&root)?);
+    let told = hub.clone();
+    let football = Football::new(move |m| told.announce_football(&m.code, &m.host, m.from.as_ref()));
+    let site = Arc::new(Site { hub, football, files: Arc::new(Files::new(root.clone())), root });
     let port = env::var("PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(3000);
     let (hub, files) = (site.hub.clone(), site.files.clone());
 

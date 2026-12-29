@@ -15,7 +15,7 @@ use std::time::SystemTime;
 /// Folders open to everyone, and nothing else is.
 const OPEN: [&str; 3] = ["client", "shared", "vendor"];
 const POLICY: &str = "default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data: blob:; \
-                      style-src 'self' 'unsafe-inline'; script-src 'self'; \
+                      style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; \
                       frame-src https://www.youtube-nocookie.com";
 
 struct File {
@@ -47,6 +47,7 @@ fn kind(extension: &str) -> &'static str {
         "jpg" => "image/jpeg",
         "webp" => "image/webp",
         "glb" => "model/gltf-binary",
+        "wasm" => "application/wasm",
         "wav" => "audio/wav",
         _ => "application/octet-stream",
     }

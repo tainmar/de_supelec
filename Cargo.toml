@@ -12,6 +12,13 @@ lto = true
 codegen-units = 1
 panic = "unwind" # a bug in one match must not stop the others
 
+# The football for the browser: small.
+[profile.wasm]
+inherits = "release"
+opt-level = "s"
+panic = "abort"
+strip = true
+
 # Tests play whole matches.
 [profile.dev]
 opt-level = 1

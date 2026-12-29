@@ -423,4 +423,26 @@ export class Audio {
     this.noiseBurst(d, { dur: 0.06, type: 'bandpass', freq: 1500, q: 2, gain: 0.8 });
     this.tone(d, { t0: 0.04, dur: 0.06, freq: 900, gain: 0.2 });
   }
+
+  // Football: what the match says happened. v: strength, from 0 to 1
+  football(kind, pos, v = 1) {
+    if (!this.ready()) return;
+    const d = this.out(pos, 1.1);
+    if (kind === 'kick') {
+      this.tone(d, { dur: 0.09 + 0.05 * v, freq: 190 + 60 * v, freqEnd: 62, gain: 0.5 + 0.5 * v, type: 'sine' });
+      this.noiseBurst(d, { dur: 0.035, freq: 1500 + 1800 * v, gain: 0.25 + 0.5 * v });
+    } else if (kind === 'bounce') this.tone(d, { dur: 0.07, freq: 170, freqEnd: 85, gain: 0.45 * v, type: 'sine' });
+    else if (kind === 'post') for (const f of [523, 1187, 1911]) this.tone(d, { dur: 0.5, freq: f, freqEnd: f * 0.99, gain: 0.22 * v, type: 'sine' });
+    else if (kind === 'net') this.noiseBurst(d, { dur: 0.3, freq: 4200, freqEnd: 900, gain: 0.45 });
+    else if (kind === 'save') this.noiseBurst(d, { dur: 0.09, freq: 1300, freqEnd: 420, gain: 0.9 });
+    else if (kind === 'tackle') this.noiseBurst(d, { dur: 0.16, freq: 1700, freqEnd: 350, gain: 0.5 });
+    else if (kind === 'whistle') {
+      const all = this.out(null, 0.3);
+      for (let i = 0; i < v; i++) for (const f of [2350, 2420]) this.tone(all, { t0: i * 0.32, dur: i === v - 1 ? 0.5 : 0.2, freq: f, gain: 0.3, type: 'square' });
+    } else if (kind === 'crowd') { // the windows of the courtyard
+      const all = this.out(null, 0.5);
+      this.noiseBurst(all, { dur: 2.6, type: 'bandpass', freq: 900, freqEnd: 600, q: 0.7, gain: 0.9 });
+      this.noiseBurst(all, { dur: 1.7, type: 'bandpass', freq: 1700, freqEnd: 1100, q: 1.2, gain: 0.4 });
+    }
+  }
 }

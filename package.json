@@ -10,6 +10,7 @@
   "scripts": {
     "start": "cargo run --release -p server",
     "dev": "cargo run -p server",
+    "football": "node tools/football/build.mjs",
     "map": "node tools/map/compile.mjs",
     "test": "cargo test && node --test test/*.test.mjs",
     "playtest": "cargo build --release -p server && node tools/playtest/play.cjs"

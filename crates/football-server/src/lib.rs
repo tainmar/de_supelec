@@ -1,0 +1,219 @@
+//! Football matches over WebSocket. `router` can be merged into any axum server: it holds no global state and opens no port.
+//!
+//! A match lives in its own task, which steps it 60 times a second and is alone to touch it. Connections only send it
+//! messages. What travels:
+//!   to the server    first a JSON `Hello`; then binary inputs [number u32, x i8, y i8, buttons u8], one per tick
+//!   to the browser   JSON for what is rare (who plays, goals); binary states 30 times a second:
+//!                    [number of the last input used u32, the match as written by football::Match::write]
+
+mod room;
+
+use axum::extract::State;
+use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
+use axum::response::Response;
+use axum::routing::get;
+use axum::{Json, Router};
+use room::{Join, Room, ToRoom};
+use serde::{Deserialize, Serialize};
+use sim::constants::CLOSE_IDLE;
+use std::collections::HashMap;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tokio::sync::{mpsc, oneshot};
+
+const MAX_ROOMS: usize = 100;
+const MAX_WATCHERS: usize = 40; // per match
+
+type Announce = Arc<dyn Fn(&Summary) + Send + Sync>;
+
+/// All the matches being played. Cloning it shares them.
+#[derive(Clone)]
+pub struct Football {
+    rooms: Arc<Mutex<HashMap<String, Room>>>,
+    announce: Announce,
+}
+
+/// A match as the campus shows it.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Summary {
+    pub code: String,
+    pub host: String,
+    pub players: usize,
+    pub max: usize,
+    pub score: [u8; 2],
+    /// Who the host is on the campus: they need no announcement.
+    #[serde(skip)]
+    pub from: Option<(String, u32)>,
+}
+
+impl Football {
+    /// announce: called when somebody starts a match, which begins half a minute later.
+    pub fn new(announce: impl Fn(&Summary) + Send + Sync + 'static) -> Self {
+        Self { rooms: Arc::default(), announce: Arc::new(announce) }
+    }
+
+    /// Matches with at least one person in them: what a deployment waits for.
+    pub fn matches(&self) -> usize {
+        self.summaries().len()
+    }
+
+    pub fn players(&self) -> usize {
+        self.summaries().iter().map(|s| s.players).sum()
+    }
+
+    pub fn summaries(&self) -> Vec<Summary> {
+        self.rooms().values().map(|r| r.summary()).filter(|s| s.players > 0).collect()
+    }
+
+    fn rooms(&self) -> std::sync::MutexGuard<'_, HashMap<String, Room>> {
+        self.rooms.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// The room to enter: the one of the code; else the fullest one with a place left; else a new one.
+    fn find(&self, hello: &Hello) -> Result<Room, &'static str> {
+        let mut rooms = self.rooms();
+        rooms.retain(|_, r| !r.is_over());
+        if let Some(code) = hello.code.as_deref().map(str::to_uppercase) {
+            return rooms.get(&code).cloned().ok_or("notfound");
+        }
+        if hello.t == Kind::Watch {
+            return rooms
+                .values()
+                .filter(|r| r.summary().players > 0)
+                .max_by_key(|r| r.summary().players)
+                .cloned()
+                .ok_or("notfound");
+        }
+        let open = rooms.values().filter(|r| r.summary().players < football::HUMANS).max_by_key(|r| r.summary().players);
+        if let Some(room) = open {
+            return Ok(room.clone());
+        }
+        if rooms.len() >= MAX_ROOMS {
+            return Err("full");
+        }
+        let code = (0..50).map(|_| room::new_code()).find(|c| !rooms.contains_key(c)).ok_or("full")?;
+        let room = Room::open(code.clone(), self.announce.clone());
+        rooms.insert(code, room.clone());
+        Ok(room)
+    }
+}
+
+#[derive(Deserialize, PartialEq, Clone, Copy)]
+#[serde(rename_all = "lowercase")]
+enum Kind {
+    Play,
+    Watch,
+}
+
+#[derive(Deserialize)]
+struct Hello {
+    t: Kind,
+    #[serde(default)]
+    name: String,
+    #[serde(default)]
+    look: String,
+    code: Option<String>,
+    team: Option<u8>,
+    /// Who they are on the campus: [room code, player id]. The others hide that body while its owner plays.
+    campus: Option<(String, u32)>,
+}
+
+pub fn router(football: Football) -> Router {
+    Router::new().route("/foot", get(connect)).route("/foot/matches", get(matches)).with_state(football)
+}
+
+async fn matches(State(football): State<Football>) -> Json<Vec<Summary>> {
+    Json(football.summaries())
+}
+
+async fn connect(State(football): State<Football>, ws: WebSocketUpgrade) -> Response {
+    ws.max_message_size(4096).on_upgrade(move |socket| serve(socket, football))
+}
+
+fn clean(text: &str, max: usize) -> String {
+    text.chars().filter(|c| !c.is_control()).take(max).collect::<String>().trim().to_string()
+}
+
+async fn serve(mut ws: WebSocket, football: Football) {
+    let hello = tokio::time::timeout(Duration::from_secs(10), ws.recv()).await;
+    let Ok(Some(Ok(Message::Text(text)))) = hello else { return };
+    let Ok(hello) = serde_json::from_str::<Hello>(&text) else { return };
+    // the room may end, or its last place go, between the moment it is chosen and the moment it answers
+    let mut entered = Err("full");
+    for _ in 0..3 {
+        let room = match football.find(&hello) {
+            Ok(room) => room,
+            Err(why) => {
+                entered = Err(why);
+                break;
+            }
+        };
+        let (out, inbox) = mpsc::channel(120);
+        let (answer, accepted) = oneshot::channel();
+        let join = Join {
+            watch: hello.t == Kind::Watch,
+            name: Some(clean(&hello.name, 20)).filter(|n| !n.is_empty()).unwrap_or("Joueur".into()),
+            look: clean(&hello.look, 20),
+            team: hello.team,
+            campus: hello.campus.as_ref().map(|(room, id)| (clean(room, 8), *id)),
+            out,
+            answer,
+        };
+        if room.send(ToRoom::Join(join)).await.is_ok()
+            && let Ok(id) = accepted.await
+        {
+            entered = Ok((room, id, inbox));
+            break;
+        }
+        if hello.code.is_some() {
+            entered = Err("roomfull");
+            break;
+        }
+    }
+    let (room, id, mut inbox) = match entered {
+        Ok(all) => all,
+        Err(why) => {
+            let _ = ws.send(Message::Text(serde_json::json!({ "t": "error", "k": why }).to_string().into())).await;
+            return;
+        }
+    };
+    let mut ping = tokio::time::interval(Duration::from_secs(10));
+    let mut heard = tokio::time::Instant::now();
+    loop {
+        tokio::select! {
+            out = inbox.recv() => {
+                let Some(out) = out else {
+                    // the room let go of them: they touched nothing for too long
+                    let _ = ws.send(Message::Close(Some(CloseFrame { code: CLOSE_IDLE, reason: "idle".into() }))).await;
+                    break;
+                };
+                // a phone that fell off the network must not hold the task for ever
+                match tokio::time::timeout(Duration::from_secs(10), ws.send(out)).await {
+                    Ok(Ok(())) => {}
+                    _ => break,
+                }
+            }
+            message = ws.recv() => {
+                heard = tokio::time::Instant::now();
+                let sent = match message {
+                    Some(Ok(Message::Binary(b))) => match b[..] {
+                        [a, b, c, d, x, y, buttons] => room.send(ToRoom::Input { id, number: u32::from_le_bytes([a, b, c, d]), x: x as i8, y: y as i8, buttons }).await,
+                        _ => Ok(()),
+                    },
+                    Some(Ok(Message::Text(t))) if t.len() < 200 => room.send(ToRoom::Text { id, text: t.to_string() }).await,
+                    Some(Ok(Message::Close(_))) | None | Some(Err(_)) => break,
+                    _ => Ok(()),
+                };
+                if sent.is_err() {
+                    break;
+                }
+            }
+            _ = ping.tick() => {
+                if heard.elapsed() > Duration::from_secs(30) || ws.send(Message::Ping(Default::default())).await.is_err() {
+                    break;
+                }
+            }
+        }
+    }
+    let _ = room.send(ToRoom::Leave(id)).await;
+}

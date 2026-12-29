@@ -29,3 +29,5 @@ jobs:
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: npm test
+      # what browsers run must be what the sources give
+      - run: npm run football && git diff --exit-code client/football/match.wasm

@@ -351,6 +351,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "football"
+version = "0.1.0"
+
+[[package]]
+name = "football-server"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "football",
+ "futures-util",
+ "serde",
+ "serde_json",
+ "sim",
+ "tokio",
+ "tokio-tungstenite",
+]
+
+[[package]]
 name = "form_urlencoded"
 version = "1.2.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1442,6 +1460,7 @@ version = "0.1.0"
 dependencies = [
  "axum",
  "flate2",
+ "football-server",
  "futures-util",
  "opentelemetry",
  "opentelemetry-otlp",

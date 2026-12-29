@@ -132,9 +132,10 @@ function inSquares(g, idx, material, side = 1600) {
   });
 }
 
-// Mirror of the weight room: x and z ranges, plane y. room: its x range and back wall; y1: where it widens to the right of the
-// entrance. From the gym it only shows through the large doors: their plane x, range of y and names; from no further than reach.
-const MIRROR = { x: [-865, -769], z: [34, 150], y: 2053, room: [-869, -630, 2640], y1: 2336, door: [2123, 2296], doorX: -743, doors: ['bibliotheque_1', 'bibliotheque_2'], reach: 900 };
+// Mirror of the weight room, on its west wall: plane x, y and z ranges. room: the x, y, x, y it stands in, entrance included;
+// it widens past side. From the gym it only shows through the large doors: their plane x, range of y and names; from no
+// further than reach.
+const MIRROR = { x: -867, y: [2310, 2550], z: [34, 150], room: [-869, 2049, -630, 2640], door: [2123, 2296], doorX: -743, doors: ['bibliotheque_1', 'bibliotheque_2'], reach: 900, side: 2336 };
 
 // Procedural textures with painted windows: their dark parts reflect like glass.
 const GLOSSY_DARK = new Set(['facade', 'vitres_nord', 'rez2_win', 'rez2_bay', 'rez1_facade', 'car_glass']);
@@ -755,15 +756,15 @@ export class WorldRenderer {
 
   // A true reflection, drawn in high quality and only when the camera can see it: it costs a second pass over the scene.
   addMirror() {
-    const w = MIRROR.x[1] - MIRROR.x[0], h = MIRROR.z[1] - MIRROR.z[0];
+    const w = MIRROR.y[1] - MIRROR.y[0], h = MIRROR.z[1] - MIRROR.z[0];
     const shader = {
       uniforms: { color: { value: null }, tDiffuse: { value: null }, textureMatrix: { value: null } },
       vertexShader: 'uniform mat4 textureMatrix; varying vec4 vUv; void main() { vUv = textureMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: 'uniform sampler2D tDiffuse; varying vec4 vUv; void main() { gl_FragColor = vec4(texture2DProj(tDiffuse, vUv).rgb * vec3(0.86, 0.9, 0.89), 1.0); }',
     };
     const m = this.mirror = new Reflector(new THREE.PlaneGeometry(w, h), { textureWidth: 1024, textureHeight: 640, clipBias: 0.001, shader });
-    q2t([(MIRROR.x[0] + MIRROR.x[1]) / 2, MIRROR.y + 0.2, (MIRROR.z[0] + MIRROR.z[1]) / 2], m.position);
-    m.rotation.y = Math.PI; // a plane faces +z, i.e. the map's -y: turn it to the room
+    q2t([MIRROR.x + 0.2, (MIRROR.y[0] + MIRROR.y[1]) / 2, (MIRROR.z[0] + MIRROR.z[1]) / 2], m.position);
+    m.rotation.y = Math.PI / 2; // a plane faces +z, i.e. the map's -y: turn it to the room, to +x
     const reflect = m.onBeforeRender;
     m.onBeforeRender = (...args) => {
       const self = this.reflected, shown = self?.visible;
@@ -778,14 +779,14 @@ export class WorldRenderer {
   }
 
   seesMirror(camera) {
-    const x = camera.position.x, y = -camera.position.z, { room, y1, door, doorX } = MIRROR;
-    if (y < MIRROR.y || x < room[0] || camera.position.y > 200) return false;
-    if (x <= doorX || (y > y1 && x <= room[1])) return y < room[2];
+    const x = camera.position.x, y = -camera.position.z, { room, side, door, doorX } = MIRROR;
+    if (x < MIRROR.x || y < room[1] || camera.position.y > 200) return false;
+    if (x <= doorX || (x <= room[2] && y > side)) return y < room[3];
     if (x > doorX + MIRROR.reach) return false;
     // from the gym: is a door open, and does a line to the mirror go through the doorway?
     const leaves = this.world.brushEnts.filter((e) => MIRROR.doors.includes(e.keys.targetname));
     if (leaves.length && leaves.every((e) => !e.angle)) return false;
-    const at = MIRROR.x.map((mx) => MIRROR.y + ((y - MIRROR.y) * (doorX - mx)) / (x - mx));
+    const at = MIRROR.y.map((my) => y + ((my - y) * (x - doorX)) / (x - MIRROR.x));
     return Math.max(...at) > door[0] && Math.min(...at) < door[1];
   }
 

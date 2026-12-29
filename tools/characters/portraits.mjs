@@ -1,5 +1,5 @@
 // Draws the pictures of the characters one chooses from when entering the campus, from the models of the game.
-// node tools/characters/portraits.mjs   (needs Playwright, see AGENTS.md; writes client/assets/looks/)
+// node tools/characters/portraits.mjs   (needs Playwright and cargo build --release, see AGENTS.md; writes client/assets/looks/)
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
@@ -10,7 +10,7 @@ import { LOOKS } from '../../shared/campus.js';
 const { chromium } = createRequire(import.meta.url)('playwright');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..'), out = path.join(root, 'client/assets/looks');
 const port = 20000 + Math.floor(Math.random() * 20000), url = `http://localhost:${port}`;
-const server = spawn('node', ['server/index.js'], { cwd: root, env: { ...process.env, PORT: port } });
+const server = spawn('target/release/server', { cwd: root, env: { ...process.env, PORT: port } });
 await new Promise((resolve) => server.stdout.once('data', resolve));
 const browser = await chromium.launch();
 try {

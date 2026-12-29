@@ -1,29 +1,22 @@
 {
   "name": "de_supelec",
   "version": "1.0.0",
-  "description": "Counter-Strike-like multiplayer browser FPS on the de_supelec map",
+  "description": "Tools and tests of the browser side. The server is in crates/, the game in client/ and shared/.",
   "type": "module",
   "private": true,
   "engines": {
     "node": ">=22.15.0"
   },
   "scripts": {
-    "start": "exec node --experimental-loader=@opentelemetry/instrumentation/hook.mjs --import ./server/tracing.js server/index.js",
-    "dev": "node --watch server/index.js",
+    "start": "cargo run --release -p server",
+    "dev": "cargo run -p server",
     "map": "node tools/map/compile.mjs",
-    "test": "node --test test/*.test.mjs",
-    "playtest": "node tools/playtest/play.cjs"
-  },
-  "dependencies": {
-    "@opentelemetry/api": "1.10.0",
-    "@opentelemetry/instrumentation": "0.303.0",
-    "@opentelemetry/instrumentation-http": "0.303.0",
-    "@opentelemetry/resources": "3.2.0",
-    "@opentelemetry/sdk-node": "0.303.0",
-    "three": "0.170.0",
-    "ws": "8.23.4"
+    "test": "cargo test && node --test test/*.test.mjs",
+    "playtest": "cargo build --release -p server && node tools/playtest/play.cjs"
   },
   "devDependencies": {
-    "railway": "3.26.0"
+    "railway": "3.26.0",
+    "three": "0.170.0",
+    "ws": "8.23.4"
   }
 }

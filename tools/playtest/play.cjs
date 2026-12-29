@@ -3,7 +3,8 @@
 // It checks the phases, the kill feed and the errors. It does not judge the picture: open the screenshots it writes.
 // --gpu: real windows, 1280x720, high quality. Without it, 320x180 in low quality, for machines that draw in software:
 // 10-30 fps in a cloud container with 4 cores, and about a minute for the whole script.
-// To test something else, change the end of the script. Needs Playwright, which is not a dependency of the game.
+// To test something else, change the end of the script. Needs Playwright, which is not a dependency of the game, and
+// the server: npm run playtest builds it first.
 const { chromium } = require('playwright');
 const { spawn } = require('node:child_process');
 const fs = require('node:fs');
@@ -107,7 +108,7 @@ const EAST = [...START, [1152, -192], [1216, -256], [1088, -800]];
 (async () => {
   // A new port each time: a server left over from an interrupted run would serve old code.
   const port = 20000 + Math.floor(Math.random() * 20000);
-  const server = spawn('node', ['server/index.js'], { cwd: path.join(__dirname, '..', '..'), env: { ...process.env, PORT: port, NODE_ENV: 'production' } });
+  const server = spawn('target/release/server', { cwd: path.join(__dirname, '..', '..'), env: { ...process.env, PORT: port, NODE_ENV: 'production' } });
   server.stderr.on('data', (d) => problems.push('server: ' + d));
   const lag = spawn('node', [path.join(__dirname, 'lag.mjs'), port + 1, port, 40, 10], { stdio: 'inherit' });
   process.on('exit', () => { server.kill(); lag.kill(); });

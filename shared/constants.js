@@ -1,4 +1,4 @@
-// Shared game constants (server + client). Units are Quake/GoldSrc units, angles in degrees.
+// Shared game constants. The server has its own copy, crates/sim/src/constants.rs, and a test compares the two. Units are Quake/GoldSrc units, angles in degrees.
 
 export const TICK_RATE = 64;
 export const TICK_DT = 1 / TICK_RATE; // exactly representable (power of two)

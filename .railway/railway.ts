@@ -12,6 +12,7 @@ export default defineRailway(() => {
     // checkSuites is "Wait for CI" in the dashboard. It makes a deployment wait for
     // .github/workflows/wait-for-matches.yml, which ends when nobody is in a match.
     source: github("tainmar/de_supelec", { branch: "main", checkSuites: true }),
+    // railpack.json says how the server is built.
     // Every deployment ends the games in progress: none for what players never see.
     build: { builder: "RAILPACK", watchPatterns: ["**", "!**/*.md", "!/test/**", "!/.github/**"] },
     // sleepApplication is "Serverless" in the dashboard.
@@ -19,7 +20,7 @@ export default defineRailway(() => {
     // Rooms live in the server's memory: with a second replica, players who
     // join the same code could land on different servers.
     replicas: { "europe-west4-drams3a": 1 },
-    // Railway gives server/tracing.js its OTEL_EXPORTER_OTLP_* variables.
+    // Railway gives the server its OTEL_EXPORTER_OTLP_* variables.
     tracing: { enabled: true },
     // Without this line, applying this file would turn the CDN off.
     cdn: { enabled: true },

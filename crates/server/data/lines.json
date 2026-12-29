@@ -1,0 +1,178 @@
+{
+  "student": [
+    "J’ai rien compris au cours d’automatique. Le prof non plus, je crois.",
+    "Le TD, c’est obligatoire ? Non mais… obligatoire obligatoire ?",
+    "J’ai fait la transformée de Laplace de ma vie sociale : ça converge vers zéro.",
+    "Si tu cherches quelqu’un qui a les annales, tu cherches la même personne que moi.",
+    "Je suis en avance. Enfin, en avance pour le cours de demain.",
+    "Un RER toutes les quinze minutes, qu’ils disaient.",
+    "Gif-sur-Yvette, son plateau, ses champs, son absence totale de bars.",
+    "J’ai signé pour l’élite de la nation, je mange des pâtes au beurre depuis lundi.",
+    "Tu fais quoi comme option ? Moi je fais « on verra ».",
+    "J’ai codé toute la nuit. Il manquait un point-virgule.",
+    "Mon binôme de TP est introuvable depuis septembre.",
+    "Je révise. Là, en marchant. C’est une technique.",
+    "Paraît qu’il y a un vieux PC au BDE qui tourne encore. Personne n’ose l’éteindre.",
+    "Au BDE ils ont un ordi à tube avec un jeu dessus. Productivité du campus : moins quarante pour cent.",
+    "On m’a dit que l’ingénieur sait tout faire. J’ai pas réussi à ouvrir la fenêtre.",
+    "Le campus est grand, mais je l’ai surtout traversé en courant."
+  ],
+  "teacher": [
+    "C’est trivial. Je vous laisse le démontrer.",
+    "Vous n’étiez pas à mon cours. Personne n’y était, remarquez.",
+    "La moyenne était de six. Je suis assez content.",
+    "De mon temps, on résolvait ça à la règle à calcul.",
+    "Le sujet d’examen est simple. Enfin, je le trouve simple.",
+    "Je cherche un vidéoprojecteur qui fonctionne. Depuis 1998.",
+    "Le polycopié est en ligne. Il y a juste une erreur de signe. Je ne dirai pas où.",
+    "Un système stable, c’est un système que les étudiants n’ont pas touché.",
+    "Vous avez une question ? Non ? Parfait, alors c’est compris."
+  ],
+  "cook": [
+    "Steak ou poisson ? Le poisson, c’est aussi du steak.",
+    "Un féculent, un légume. Les frites, c’est un légume.",
+    "Avancez, avancez, y a du monde derrière !",
+    "On ne se ressert pas. Bon, allez, une fois.",
+    "La badgeuse est en panne. Comme hier."
+  ],
+  "welcome": [
+    "Ah. Vous voilà. J’allais justement vous écrire.",
+    "Entrez, entrez. Le coupable revient toujours au bureau.",
+    "Encore vous ! Votre dossier commence à fermer difficilement."
+  ],
+  "manager": [
+    "Ce ballon d’eau, monsieur, est une pièce à conviction. Il est au frais.",
+    "« C’est pas nous. » Quel lyrisme ! J’en aurais presque versé une larme.",
+    "Votre mégaphone porte loin. Votre repentir, nettement moins.",
+    "Vous niez avec le talent d’un ténor et l’alibi d’un pigeon.",
+    "Des bouteilles qui tombent toutes seules du troisième ? Newton appréciera.",
+    "Vous avez le courage du lapin : tout dans les pattes arrière.",
+    "Une soirée « interne », dites-vous ? On l’a entendue jusqu’à Orsay.",
+    "Je ne crie pas, monsieur. Je consigne.",
+    "Prises une à une, des broutilles. Reliées, un très beau volume.",
+    "Vos sottises ne sont même pas grandes. Elles sont seulement nombreuses.",
+    "Projectile inoffensif ? Mon imperméable n’est pas de cet avis.",
+    "J’ai transmis vos exploits à la Direction. Elle manquait de lecture.",
+    "On devient bien téméraire, à trois jours de son départ en stage.",
+    "Goguenard de loin, angélique de près : vous êtes un trompe-l’œil."
+  ],
+  "places": {
+    "BDE": [
+      "Touche pas au vieux PC, il est là depuis plus longtemps que nous.",
+      "Le PC du fond ? Assieds-toi, il y a sûrement une partie en cours.",
+      "La compta du BDE ? Quelle compta ?"
+    ],
+    "BDA": [
+      "On cherche un batteur. Et une batterie.",
+      "La pièce de cette année dure quatre heures. C’est une comédie."
+    ],
+    "BDS": [
+      "On a perdu le ballon. Et le match.",
+      "Le tournoi, c’est jeudi. Il manque dix joueurs sur onze."
+    ],
+    "J2S": [
+      "On n’a pas dormi, mais regarde ce que ça donne !"
+    ],
+    "Forum": [
+      "Bonjour ! Vous connaissez notre cabinet de conseil ?",
+      "Prends un stylo. Prends-en douze, on a commandé large."
+    ],
+    "CESAL": [
+      "Pour la caution, il faut le formulaire du formulaire.",
+      "La fuite est signalée depuis mars. On est dessus."
+    ],
+    "Court-Circuit": [
+      "Le prochain numéro sort bientôt. On dit ça depuis deux numéros."
+    ],
+    "Restaurant U": [
+      "C’est quoi, ça ? Non, sérieusement, c’est quoi ?",
+      "Le secret du RU, c’est d’arriver à 11 h 28.",
+      "J’ai pris le plat végétarien. Il y avait du jambon."
+    ],
+    "Self du RU": [
+      "Y a la queue jusqu’à l’escalier, tous les midis."
+    ],
+    "Cafétéria": [
+      "Un café et je retourne travailler. C’est mon sixième.",
+      "Le café est mauvais, mais il est chaud. Enfin, il l’était."
+    ],
+    "Stand pizza": [
+      "Quatre fromages, dont trois identiques."
+    ],
+    "Bibliothèque": [
+      "Chut.",
+      "Je viens pour le chauffage.",
+      "Ce livre a été emprunté une fois. En 1987."
+    ],
+    "Amphi Janet": [
+      "Au premier rang, on voit tout. Surtout le prof qui te voit."
+    ],
+    "Amphi Boucherot": [
+      "Je dors mieux ici que dans ma chambre."
+    ],
+    "Amphi Mesny": [
+      "Tu me gardes une place au fond ? Tout au fond."
+    ],
+    "Amphi Ferrié": [
+      "C’est bien ici, le cours de signal ? Ah. Tant pis, je reste."
+    ],
+    "Amphi Blondel": [
+      "Il a dit que ça tomberait pas. Donc ça tombera."
+    ],
+    "Gymnase": [
+      "L’escalade, c’est comme les partiels : faut pas regarder en bas.",
+      "Je suis pas essoufflé. Je respire fort."
+    ],
+    "Grand hall": [
+      "Tu savais que c’était une sculpture ? Moi j’ai failli grimper dessus."
+    ],
+    "Cour intérieure": [
+      "Le soleil ! Vite, personne ne bouge."
+    ],
+    "Court de tennis": [
+      "Out. Elle était out."
+    ],
+    "Terrain de basket": [
+      "Le panier est trop haut. Ou alors c’est moi."
+    ],
+    "Résidence A": [
+      "Mon voisin joue de la guitare. Une chanson. Toujours la même."
+    ],
+    "Résidence B": [
+      "La machine à laver a mangé ma deuxième chaussette."
+    ],
+    "Résidence C": [
+      "La cuisine commune a développé sa propre culture."
+    ],
+    "Résidence I": [
+      "Dix minutes à pied jusqu’aux cours. Donc j’y vais pas."
+    ],
+    "Parvis": [
+      "La navette passe quand ? Personne ne sait. C’est une légende."
+    ]
+  },
+  "chatter": [
+    "Attends, t’as eu combien, toi ?",
+    "Non mais je te jure !",
+    "Et là, le prof se retourne…",
+    "On avait dit pas de maths à midi.",
+    "T’as rendu le projet ? Quel projet ?",
+    "Sérieux ? Encore repoussé ?",
+    "Je dis juste que ça compilait chez moi.",
+    "Ce soir, soirée. Demain, regrets."
+  ],
+  "bump": [
+    "Hé, doucement !",
+    "Oh ! On court pas dans les couloirs !",
+    "Pardon, hein, surtout !",
+    "Mon café !",
+    "T’es en retard à ce point ?",
+    "Ça va pas, non ?"
+  ],
+  "flee": [
+    "Mais il est fou !",
+    "Au secours, un deuxième année !",
+    "Je préviens la scolarité !",
+    "Laissez-moi, j’ai un partiel !"
+  ]
+}

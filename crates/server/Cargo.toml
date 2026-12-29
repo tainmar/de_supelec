@@ -1,0 +1,19 @@
+[package]
+name = "server"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+sim = { path = "../sim" }
+axum = { version = "0.8", features = ["ws"] }
+tokio = { version = "1", features = ["fs", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip"] } # both sides must read the same numbers
+rand = "0.10"
+flate2 = "1"
+# Traces, sent to Railway: see telemetry.rs.
+opentelemetry = { version = "0.33", default-features = false, features = ["trace"] }
+opentelemetry_sdk = { version = "0.33", default-features = false, features = ["trace"] }
+opentelemetry-otlp = { version = "0.33", default-features = false, features = ["trace", "http-proto", "http-json", "reqwest-blocking-client", "reqwest-rustls"] }

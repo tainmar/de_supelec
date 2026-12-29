@@ -13,24 +13,25 @@ de_supelec is the Supélec campus at Gif, in the browser. You walk around it wit
 ## How to develop
 
 ```bash
-npm install
-npm run dev        # http://localhost:3000, /?cs goes straight to the match
-npm test           # about 13 s
+npm install        # tools and tests only: the server needs none of it
+npm run dev        # cargo run: http://localhost:3000, /?cs goes straight to the match
+npm test           # cargo test, then the browser side. About 20 s once compiled
 npm run playtest   # two browsers play a round; add -- --gpu on a machine with a graphics card
 ```
 
-- **The server decides.** `shared/` runs on both sides: if they disagree, the player snaps back. Never trust what a client sends.
-- **Keep it plain.** JavaScript without a build step or a framework, three.js and `ws`. Ask before adding a dependency.
+- **The server decides.** Never trust what a client sends.
+- **The rules exist twice**: in Rust in `crates/sim/` for the server, in JavaScript in `shared/` for the prediction in the browser. If they disagree, the player snaps back. Change both together; `crates/sim/tests/parity.rs` compares them.
+- **Keep it plain.** The server is in Rust, with axum and tokio. The page is JavaScript without a build step or a framework, and three.js. Node is for tools and tests, never for the server. Ask before adding a dependency.
 - **Edit sources, not results.** Maps are compiled from `maps/src/` with `npm run map`, then `node tools/map/paths.mjs` if the campus changed. Objects are drawn in code in `client/objects/`.
 - **Use free assets** (CC0, CC-BY, MIT) and credit them in the README. The weapon models are the exception: they belong to Valve, do not add others.
-- **A bug fixed in `shared/` or `server/` gets a test** that failed before. Never skip or loosen one.
+- **A bug fixed in `shared/` or `crates/` gets a test** that failed before. Never skip or loosen one.
 - **Merging to `main` deploys the website** and ends the games in progress. It waits for matches to end, for an hour at most, but not for people walking on the campus: look at `/health` first. Documentation and tests alone do not deploy.
 
 ## Play it before you say it works
 
 The tests do not see the picture, the controls or the sound. Black rooms, missing floors and guns held backwards all passed them. So for any change to the game:
 
-1. Play what you changed, in a real browser with real keyboard and mouse, against `NODE_ENV=production node server/index.js` restarted after your last edit.
+1. Play what you changed, in a real browser with real keyboard and mouse, against `cargo run --release -p server` restarted after your last edit.
 2. Use two players when it concerns more than one, and look at both screens: they do not run the same code.
 3. Play into the next round, with the network delay of `npm run playtest`. Many bugs only show there.
 4. Open your screenshots and look at them.

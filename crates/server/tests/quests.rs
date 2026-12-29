@@ -1,0 +1,182 @@
+//! Exams, and who wins a match.
+mod common;
+use common::{Drive, Ear, join, room};
+use serde_json::{Value, json};
+use server::quests::{EXAM_QUESTIONS, POOLS, ROUNDS_TO_WIN};
+use server::room::{Phase, Room};
+use sim::constants::{CT, T, Team, rules};
+use std::collections::HashSet;
+
+#[test]
+fn every_subject_has_more_questions_than_an_exam_each_with_four_different_answers_and_an_explanation() {
+    assert_eq!(POOLS.len(), 8);
+    for (subject, pool) in POOLS.iter() {
+        assert!(pool.len() > EXAM_QUESTIONS, "{subject}");
+        assert_eq!(pool.iter().map(|row| &row[0]).collect::<HashSet<_>>().len(), pool.len(), "{subject}");
+        for row in pool {
+            assert!(row.iter().all(|text| !text.is_empty()), "{}", row[0]);
+            assert_eq!(row[1..5].iter().collect::<HashSet<_>>().len(), 4, "{}", row[0]);
+        }
+    }
+}
+
+struct Candidate {
+    room: Room,
+    id: u32,
+    ear: Ear,
+}
+impl Candidate {
+    fn new() -> Self {
+        let mut room = room("campus");
+        let (id, ear) = join(&mut room, "Alice");
+        room.put(id, [-700.0, -1700.0, 274.0]); // Amphi Ferrié
+        Self { room, id, ear }
+    }
+    fn ask(&mut self, msg: Value) -> Option<Value> {
+        self.ear.forget();
+        self.room.say(self.id, msg);
+        self.ear.messages().into_iter().find(|m| m["t"] == "exam" || m["t"] == "grade")
+    }
+    fn exam(&mut self, subject: &str) -> Value {
+        self.ask(json!({ "t": "exam", "s": subject })).unwrap()
+    }
+}
+
+/// The position of the right answers on a sheet.
+fn key(subject: &str, sheet: &Value) -> Vec<usize> {
+    let right = |q: &Value| {
+        let row = POOLS[subject].iter().find(|row| q["q"] == row[0]).unwrap();
+        q["c"].as_array().unwrap().iter().position(|c| *c == row[1]).unwrap()
+    };
+    sheet["q"].as_array().unwrap().iter().map(right).collect()
+}
+
+#[test]
+fn an_exam_ten_questions_drawn_from_the_subject_without_the_answers() {
+    let m = Candidate::new().exam("signal");
+    assert_eq!(m.as_object().unwrap().keys().collect::<Vec<_>>(), ["q", "s", "t"]);
+    let q = m["q"].as_array().unwrap();
+    assert_eq!(q.iter().map(|q| q["q"].as_str().unwrap()).collect::<HashSet<_>>().len(), EXAM_QUESTIONS);
+    for q in q {
+        assert_eq!(q.as_object().unwrap().keys().collect::<Vec<_>>(), ["c", "q"]);
+        let row = POOLS["signal"].iter().find(|row| q["q"] == row[0]).unwrap();
+        let choices: HashSet<&str> = q["c"].as_array().unwrap().iter().map(|c| c.as_str().unwrap()).collect();
+        assert_eq!(choices, row[1..5].iter().map(|s| &**s).collect());
+    }
+}
+
+#[test]
+fn the_right_answer_is_not_always_in_the_same_position() {
+    let mut c = Candidate::new();
+    let seen: HashSet<usize> = (0..20).flat_map(|_| key("maths", &c.exam("maths"))).collect();
+    assert_eq!(seen.len(), 4);
+}
+
+#[test]
+fn an_exam_is_passed_above_ten_and_graded_once() {
+    let mut c = Candidate::new();
+    for (right, grade, ok) in [(10, 20, true), (6, 12, true), (5, 10, false), (0, 0, false)] {
+        let key = key("automatique", &c.exam("automatique"));
+        let wrong = |i: usize, k: usize| if i % 2 == 1 { json!(-1) } else { json!((k + 1) % 4) };
+        let answers: Vec<Value> = key.iter().enumerate().map(|(i, k)| if i < right { json!(k) } else { wrong(i, *k) }).collect();
+        let m = c.ask(json!({ "t": "answers", "a": answers })).unwrap();
+        assert_eq!((&m["s"], &m["g"], &m["ok"], &m["r"]), (&json!("automatique"), &json!(grade), &json!(ok), &json!(key)));
+        assert_eq!(m["w"].as_array().unwrap().len(), EXAM_QUESTIONS);
+        // the correction is known now: the same sheet cannot be handed in again
+        assert_eq!(c.ask(json!({ "t": "answers", "a": key })), None);
+    }
+}
+
+#[test]
+fn exams_are_sat_in_the_five_lecture_theatres_not_on_the_lawn_along_their_windows() {
+    let mut c = Candidate::new();
+    for o in [
+        [-1392.0, -1088.0, 302.0],
+        [-768.0, -1568.0, 302.0],
+        [672.0, -1808.0, 302.0],
+        [1696.0, -1536.0, 302.0],
+        [-976.0, 5056.0, 129.0],
+    ] {
+        c.room.put(c.id, o);
+        assert_eq!(c.exam("physique").get("no"), None, "{o:?}");
+    }
+    c.room.put(c.id, [1366.0, -1984.0, 271.0]); // the plan says Amphi Boucherot there
+    assert_eq!(c.exam("physique")["no"], "place");
+}
+
+#[test]
+fn nonsense_does_no_harm() {
+    let mut c = Candidate::new();
+    for s in [json!("poterie"), json!("__proto__"), Value::Null, json!(3), json!(["maths"])] {
+        assert_eq!(c.ask(json!({ "t": "exam", "s": s })).unwrap()["no"], "unknown");
+    }
+    c.exam("maths");
+    for a in [Value::Null, json!("abc"), json!({ "length": 10 })] {
+        assert_eq!(c.ask(json!({ "t": "answers", "a": a })), None);
+    }
+    assert_eq!(c.ask(json!({ "t": "answers", "a": [null, "0", {}, 99, -5] })).unwrap()["g"], 0);
+    c.room.put(c.id, [30.0, -2150.0, 280.0]);
+    assert_eq!(c.exam("maths")["no"], "place");
+}
+
+// ---------------------------------------------------------------- winning a match
+
+fn match_of(names: &[(&str, &str)]) -> (Room, Vec<(u32, Ear)>) {
+    let mut room = room("ecole");
+    let players = names.iter().map(|(name, team)| {
+        let (id, ear) = join(&mut room, name);
+        room.set_team(id, Some(team));
+        (id, ear)
+    });
+    let players = players.collect();
+    (room, players)
+}
+fn rounds(room: &mut Room, n: u32, winner: Team) {
+    for _ in 0..n {
+        for _ in 0..64 * 60 {
+            if room.phase == Phase::Freeze {
+                break;
+            }
+            room.step();
+        }
+        assert_eq!(room.phase, Phase::Freeze);
+        room.end_round(winner, "elim");
+    }
+}
+fn won(ear: &Ear) -> bool {
+    ear.events("pev", "quest").iter().any(|e| e["q"] == "cs")
+}
+
+#[test]
+fn the_winners_of_a_match_are_told_the_losers_and_the_spectators_are_not() {
+    let (mut room, p) = match_of(&[("Alice", "T"), ("Bob", "CT"), ("Carl", "SPEC")]);
+    rounds(&mut room, 3, CT);
+    rounds(&mut room, rules::WIN_ROUNDS - 1, T);
+    room.steps(4);
+    assert!(!won(&p[0].1)); // one round is not a match
+    rounds(&mut room, 1, T);
+    room.steps(4);
+    assert_eq!(room.phase, Phase::MatchOver);
+    assert_eq!([won(&p[0].1), won(&p[1].1), won(&p[2].1)], [true, false, false]);
+}
+
+#[test]
+fn joining_the_winners_at_the_end_is_not_winning() {
+    let (mut room, p) = match_of(&[("Alice", "T"), ("Bob", "CT"), ("Carl", "CT")]);
+    rounds(&mut room, rules::WIN_ROUNDS - ROUNDS_TO_WIN + 1, T);
+    room.set_team(p[2].0, Some("T"));
+    rounds(&mut room, ROUNDS_TO_WIN - 1, T);
+    room.steps(4);
+    assert_eq!(room.phase, Phase::MatchOver);
+    assert_eq!([won(&p[0].1), won(&p[1].1), won(&p[2].1)], [true, false, false]);
+}
+
+#[test]
+fn rounds_against_nobody_but_absent_players_do_not_count() {
+    let (mut room, p) = match_of(&[("Alice", "T"), ("Bob", "CT")]);
+    room.p(p[1].0).away = true;
+    rounds(&mut room, rules::WIN_ROUNDS, T);
+    room.steps(4);
+    assert_eq!(room.phase, Phase::MatchOver);
+    assert!(!won(&p[0].1));
+}

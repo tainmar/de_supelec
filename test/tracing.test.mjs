@@ -1,15 +1,14 @@
-// The start command of production, exporting to a local OpenTelemetry collector.
+// The server, exporting its traces to a local OpenTelemetry collector.
 
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import http from 'node:http';
 import { once } from 'node:events';
 import { spawn } from 'node:child_process';
 import WebSocket from 'ws';
+import { ROOT, SERVER } from './server.mjs';
 
 const PORT = 34000 + Math.floor(Math.random() * 2000);
-const START = JSON.parse(fs.readFileSync('package.json', 'utf8')).scripts.start;
 const TRACE = '4bf92f3577b34da6a3ce929d0e0e4736';
 const EDGE_SPAN = '00f067aa0ba902b7';
 const headers = { traceparent: `00-${TRACE}-${EDGE_SPAN}-01` };
@@ -33,11 +32,10 @@ test('HTTP requests and room entries continue the trace of the edge, and SIGTERM
   await once(collector, 'listening');
   t.after(() => collector.close());
 
-  const server = spawn(START, {
-    shell: true, // like npm
-    detached: true, // its own process group, to clean up the shell and the server together
+  const server = spawn(SERVER, {
+    cwd: ROOT,
     env: {
-      ...process.env, PORT: String(PORT), NODE_ENV: 'production',
+      ...process.env, PORT: String(PORT),
       OTEL_EXPORTER_OTLP_ENDPOINT: `http://localhost:${collector.address().port}`,
       OTEL_EXPORTER_OTLP_PROTOCOL: 'http/json',
       OTEL_SERVICE_NAME: 'game', OTEL_SERVICE_VERSION: 'abc123',
@@ -45,7 +43,7 @@ test('HTTP requests and room entries continue the trace of the edge, and SIGTERM
     },
     stdio: ['ignore', 'pipe', 'inherit'],
   });
-  t.after(() => { try { process.kill(-server.pid, 'SIGKILL'); } catch { /* already stopped */ } });
+  t.after(() => server.kill('SIGKILL'));
   await once(server.stdout, 'data');
 
   assert.equal((await fetch(`http://localhost:${PORT}/`, { headers })).status, 200);
@@ -57,7 +55,7 @@ test('HTTP requests and room entries continue the trace of the edge, and SIGTERM
   }
 
   // Alice is still connected and the last spans are not exported yet.
-  // The signal comes twice, from Railway and from npm: here the second one comes during the export.
+  // The signal may come twice: here the second one comes during the export.
   const exited = once(server, 'exit');
   onExport = () => server.kill('SIGTERM');
   server.kill('SIGTERM');
@@ -70,7 +68,7 @@ test('HTTP requests and room entries continue the trace of the edge, and SIGTERM
     assert.equal(s.parentSpanId, EDGE_SPAN, s.name);
     assert.equal(s.kind, 2, `${s.name} is a server span`);
   }
-  assert.equal(attribute(spans.find((s) => s.name === 'room create').attributes, 'game.players'), 1);
+  assert.equal(Number(attribute(spans.find((s) => s.name === 'room create').attributes, 'game.players')), 1);
   assert.equal(attribute(spans.find((s) => s.name === 'room join').attributes, 'game.refused'), 'notfound');
   assert.equal(attribute(resource.attributes, 'service.name'), 'game');
   assert.equal(attribute(resource.attributes, 'service.version'), 'abc123');

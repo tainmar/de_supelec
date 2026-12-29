@@ -5,15 +5,14 @@ import { spawn } from 'node:child_process';
 import net from 'node:net';
 import { existsSync } from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import WebSocket from 'ws';
 import { BTN } from '../shared/constants.js';
+import { ROOT, SERVER } from './server.mjs';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const PORT = 7000 + Math.floor(Math.random() * 2000); // fetch refuses some ports between 5000 and 6999
 
 function startServer() {
-  const proc = spawn(process.execPath, [path.join(ROOT, 'server/index.js')], { env: { ...process.env, PORT: String(PORT), NODE_ENV: 'production' }, stdio: ['ignore', 'pipe', 'pipe'] });
+  const proc = spawn(SERVER, { cwd: ROOT, env: { ...process.env, PORT: String(PORT) }, stdio: ['ignore', 'pipe', 'pipe'] });
   let stderr = '';
   proc.stderr.on('data', (d) => { stderr += d; });
   return new Promise((resolve, reject) => {

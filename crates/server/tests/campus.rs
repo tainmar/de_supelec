@@ -1,0 +1,368 @@
+//! The open campus: its people, its doors, the computer that starts Counter-Strike, and the fact that nobody is armed.
+mod common;
+use common::{Drive, Ear, join, room};
+use serde_json::{Value, json};
+use server::people::{Job, LINES, PATHS, Person};
+use server::room::Room;
+use sim::campus::{LOOKS, PLACES, find_pc};
+use sim::collision::PART;
+use sim::constants::btn;
+use sim::doors::Swing;
+use sim::math::{aim, hypot};
+use std::collections::HashSet;
+
+fn people(room: &mut Room) -> &mut Vec<Person> {
+    &mut room.campus.as_mut().unwrap().people.all
+}
+fn find(room: &mut Room, wanted: impl Fn(&Person) -> bool) -> usize {
+    people(room).iter().position(wanted).unwrap()
+}
+/// Feet on the floor at z.
+fn place(room: &mut Room, id: u32, x: f64, y: f64, z: f64) {
+    room.put(id, [x, y, z + 36.0]);
+}
+fn spoken(ear: &Ear, id: usize) -> Vec<String> {
+    let of = ear.events("ev", "say").into_iter().filter(|e| e["n"] == id);
+    of.map(|e| e["s"].as_str().unwrap().to_owned()).collect()
+}
+
+#[test]
+fn the_ways_of_the_people_fit_the_map() {
+    let room = room("campus");
+    let mut wrong = vec![];
+    let mut look = |name: &str, way: &[[f64; 4]]| {
+        for (i, [x, y, z, _]) in way.iter().enumerate() {
+            let [px, py, pz, _] = way[i.saturating_sub(1)];
+            let n = (hypot(&[x - px, y - py]) / 64.0).ceil().max(1.0);
+            for k in 1..=n as i32 {
+                let k = f64::from(k) / n;
+                let q = [px + (x - px) * k, py + (y - py) * k, pz + (z - pz) * k + 36.0];
+                // up to a step above or below the straight line between two points; lifted less under a low lintel
+                let stands = [19.0, 9.0, 1.0].into_iter().any(|up| {
+                    let t = room.world.player_trace([q[0], q[1], q[2] + up], [q[0], q[1], q[2] - 22.0], 0, &[]);
+                    !t.startsolid && t.fraction < 1.0
+                });
+                if !stands {
+                    wrong.push(format!("{name}: {q:?}"));
+                }
+            }
+        }
+    };
+    for p in &PATHS.places {
+        p.spots.iter().for_each(|w| look(&p.name, w));
+    }
+    PATHS.routes.iter().for_each(|(k, w)| look(k, w));
+    assert!(wrong.is_empty(), "run node tools/map/paths.mjs: {:?}", &wrong[..wrong.len().min(10)]);
+}
+
+#[test]
+fn everyone_is_somewhere_walks_smoothly_and_stays_out_of_the_walls() {
+    let mut r = room("campus");
+    join(&mut r, "Alice");
+    let at = |r: &mut Room| people(r).iter().map(|p| [p.x, p.y]).collect::<Vec<_>>();
+    let from = at(&mut r);
+    assert!(from.len() >= 40);
+    let far = |a: &[f64; 2], b: &[f64; 2]| hypot(&[a[0] - b[0], a[1] - b[1]]);
+    let air = r.world.point_contents([30.0, -2150.0, 280.0]);
+    let (mut inside, mut looked) = (0, 0);
+    let mut before = from.clone();
+    for i in 0..64 * 120 {
+        r.step();
+        let now = at(&mut r);
+        assert!(now.iter().zip(&before).all(|(a, b)| far(a, b) < 16.0), "somebody jumps");
+        before = now;
+        if i % 32 == 0 {
+            let standing: Vec<_> = people(&mut r).iter().filter(|p| !p.seated).map(|p| [p.x, p.y, p.z + 40.0]).collect();
+            looked += standing.len();
+            inside += standing.iter().filter(|q| r.world.point_contents(**q) != air).count();
+        }
+    }
+    assert!((inside as f64) < 0.002 * looked as f64, "{inside} of {looked} positions are inside a wall");
+    assert!(before.iter().zip(&from).filter(|(a, b)| far(a, b) > 300.0).count() > 15, "most went somewhere");
+}
+
+#[test]
+fn one_speaks_to_somebody_close_who_stops_turns_round_and_answers_not_to_somebody_far_away() {
+    let mut r = room("campus");
+    let (a, ear) = join(&mut r, "Alice");
+    let i = find(&mut r, |p| p.job == Job::Student && p.walking());
+    let (x, y, z, id) = {
+        let p = &people(&mut r)[i];
+        (p.x, p.y, p.z, p.id)
+    };
+    place(&mut r, a, x + 60.0, y, z);
+    r.say(a, json!({ "t": "talk", "n": id }));
+    r.steps(32);
+    assert_eq!(spoken(&ear, id).len(), 1);
+    assert_eq!(people(&mut r)[i].act, "talk");
+    let (x, y) = (people(&mut r)[i].x, people(&mut r)[i].y);
+    r.steps(64);
+    let p = &people(&mut r)[i];
+    assert!(hypot(&[p.x - x, p.y - y]) < 30.0, "they stay to answer");
+    let (x, y, z) = (p.x, p.y, p.z);
+    place(&mut r, a, x + 900.0, y, z);
+    r.steps(64);
+    for n in [json!(id), json!(0), json!(-1), json!(9999), json!("x"), Value::Null, json!(1e99)] {
+        r.say(a, json!({ "t": "talk", "n": n }));
+    }
+    r.steps(4);
+    assert_eq!(spoken(&ear, id).len(), 1);
+}
+
+#[test]
+fn run_into_somebody_they_protest_then_run_away() {
+    let mut r = room("campus");
+    let (a, _) = join(&mut r, "Alice");
+    let i = find(&mut r, |p| !p.walking() && !p.seated && p.job == Job::Student);
+    people(&mut r)[i].until = 1e9;
+    let charge = |r: &mut Room| {
+        for _ in 0..8 {
+            let (x, y, z) = {
+                let p = &people(r)[i];
+                (p.x, p.y, p.z)
+            };
+            place(r, a, x + 40.0, y, z);
+            r.p(a).sim.velocity = [-280.0, 0.0, 0.0];
+            r.step();
+        }
+        people(r)[i].said.last().unwrap().clone()
+    };
+    assert!(LINES.bump.contains(&charge(&mut r)));
+    r.p(a).sim.origin[0] += 3000.0;
+    r.seconds(3.0);
+    assert!(LINES.flee.contains(&charge(&mut r)));
+    r.p(a).sim.origin[0] += 3000.0;
+    r.steps(64);
+    assert_eq!(people(&mut r)[i].act, "run");
+    r.seconds(9.0);
+    assert_ne!(people(&mut r)[i].act, "run", "and calm down");
+}
+
+#[test]
+fn they_open_the_doors_on_their_way_which_shut_again_a_door_opened_by_a_player_stays_open() {
+    let mut r = room("campus");
+    let (a, _) = join(&mut r, "Alice");
+    place(&mut r, a, 30.0, -2500.0, 237.0);
+    let (mut opened, mut shut) = (0, 0);
+    let mut was = vec![false; r.doors.all.len()];
+    for i in 0..64 * 240 {
+        r.step();
+        let walkers: Vec<_> = people(&mut r).iter().filter(|p| p.walking()).map(|p| [p.x, p.y, p.z]).collect();
+        for (door, was) in r.doors.all.iter().zip(&mut was) {
+            let hinge = r.world.parts[door.leaves[0]].hinge.as_ref().unwrap();
+            let still = !hinge.moving && hinge.angle == 0.0;
+            let across = |p: &[f64; 3]| {
+                (0..2).all(|k| p[k] > door.min[k] - 4.0 && p[k] < door.max[k] + 4.0)
+                    && p[2] + 60.0 > door.min[2]
+                    && p[2] < door.max[2]
+            };
+            assert!(i <= 64 || !still || !walkers.iter().any(across), "somebody walks through {} while it is shut", door.name);
+            opened += i32::from(door.is_open() && !*was);
+            shut += i32::from(!door.is_open() && *was);
+            *was = door.is_open();
+        }
+    }
+    assert!(opened > 0 && shut > 0, "{opened} opened, {shut} shut");
+    let time = r.time;
+    r.doors.all.iter_mut().for_each(|d| d.last = None);
+    r.doors.all.iter_mut().find(|d| d.name == "amphi_4").unwrap().last = Some(Swing { open: true, at: time, held: None });
+    r.seconds(20.0);
+    assert!(r.doors.all.iter().any(|d| d.name == "amphi_4" && d.is_open()));
+}
+
+#[test]
+fn unarmed_no_weapon_no_shop_no_team_no_wound_walking_and_running() {
+    let mut r = room("campus");
+    let ((a, _), (b, _)) = (join(&mut r, "Alice"), join(&mut r, "Bob"));
+    r.say(a, json!({ "t": "buy", "i": "ak47" }));
+    r.say(a, json!({ "t": "team", "team": "CT" }));
+    assert!(r.p(a).sim.slots[1].is_none() && r.p(a).sim.slots[2].is_none());
+    assert_eq!(r.players[&a].team, r.players[&b].team);
+    place(&mut r, b, 30.0, -2500.0, 237.0);
+    place(&mut r, a, 30.0, -2460.0, 237.0);
+    let go = |r: &mut Room, buttons: i32| {
+        let y = r.p(a).sim.origin[1];
+        for _ in 0..64 {
+            r.press(a, buttons, 0.0, 270.0);
+            r.step();
+        }
+        (r.p(a).sim.origin[1] - y).abs()
+    };
+    go(&mut r, btn::ATTACK);
+    go(&mut r, btn::ATTACK2);
+    assert_eq!(r.p(b).health, 100);
+    assert!(r.happened("snd").is_empty());
+    place(&mut r, b, 400.0, -2400.0, 237.0);
+    let (walk, jog) = (go(&mut r, btn::FORWARD | btn::WALK), go(&mut r, btn::FORWARD));
+    place(&mut r, a, 30.0, -2300.0, 237.0);
+    let sprint = go(&mut r, btn::FORWARD | btn::SPRINT);
+    assert!(walk > 45.0 && walk < 90.0 && jog > 150.0 && jog < 200.0 && sprint > 290.0, "{walk}, {jog} and {sprint} in a second");
+}
+
+#[test]
+fn the_old_computer_is_within_reach_of_the_place_where_one_comes_back_from_a_game() {
+    let mut r = room("campus");
+    let pc = find_pc(&r.world.map.data.entities).unwrap();
+    let mut back = |name| {
+        let id = r.add_visitor(Box::new(Ear::default()), Some(name), Some("pc"), None).unwrap();
+        r.p(id).sim.origin
+    };
+    assert_eq!(back("Alice"), pc.stand);
+    let bob = back("Bob");
+    assert!(hypot(&[bob[0] - pc.stand[0], bob[1] - pc.stand[1]]) > 32.0, "not inside one another");
+    assert!(!r.world.stuck(pc.stand, 0, &[]));
+    assert!(hypot(&[pc.at[0] - pc.stand[0], pc.at[1] - pc.stand[1]]) < 80.0);
+}
+
+#[test]
+fn the_manager_of_the_halls_of_residence_stays_in_his_office_and_lectures_those_who_come_in() {
+    let mut r = room("campus");
+    let (a, ear) = join(&mut r, "Alice");
+    let i = find(&mut r, |p| p.job == Job::Manager);
+    let (x, y, z, id) = {
+        let p = &people(&mut r)[i];
+        (p.x, p.y, p.z, p.id)
+    };
+    let t = r.world.player_trace([x, y, z + 40.0], [x, y, z + 30.0], 0, &[]);
+    assert!(!t.startsolid && t.fraction < 1.0, "he stands on the floor");
+    r.steps(64);
+    assert!(spoken(&ear, id).is_empty(), "silent when alone");
+    place(&mut r, a, x - 90.0, y - 60.0, z);
+    r.steps(64);
+    assert!(LINES.welcome.contains(&spoken(&ear, id)[0]));
+    let facing = (people(&mut r)[i].yaw - f64::atan2(-60.0, -90.0).to_degrees()).to_radians().cos();
+    assert!(facing > 0.95, "he faces the visitor");
+    r.seconds(13.0);
+    assert!(LINES.manager.contains(&spoken(&ear, id)[1]));
+    assert_eq!([people(&mut r)[i].x, people(&mut r)[i].y], [x, y]);
+}
+
+#[test]
+fn what_is_said_fits_in_a_bubble_and_is_said_in_places_that_exist() {
+    let l = &*LINES;
+    for name in l.places.keys() {
+        assert!(PLACES.iter().any(|p| p.name == name), "{name}");
+    }
+    let lists = [&l.student, &l.teacher, &l.cook, &l.welcome, &l.manager, &l.chatter, &l.bump, &l.flee];
+    let all: Vec<&String> = lists.into_iter().chain(l.places.values()).flatten().collect();
+    assert!(all.iter().all(|t| t.chars().count() < 110));
+    assert_eq!(all.iter().collect::<HashSet<_>>().len(), all.len());
+}
+
+#[test]
+fn each_body_of_the_cast_has_its_files() {
+    let r = room("campus");
+    for row in r.campus.as_ref().unwrap().people.roster().as_array().unwrap() {
+        for end in [".glb", ".webp", "_n.webp"] {
+            let file = format!("../../client/assets/models/players/{}{end}", row[1].as_str().unwrap());
+            assert!(std::fs::exists(&file).unwrap(), "{file}");
+        }
+    }
+}
+
+#[test]
+fn one_is_the_character_one_chose_for_everyone_and_a_wrong_name_gives_one_of_the_list() {
+    let mut r = room("campus");
+    let ear = Ear::default();
+    let enter = |r: &mut Room, ear: &Ear, name, at, look| r.add_visitor(Box::new(ear.clone()), Some(name), at, look).unwrap();
+    enter(&mut r, &ear, "Alice", None, Some(LOOKS[7]));
+    let b = enter(&mut r, &Ear::default(), "Bob", None, Some(LOOKS[3]));
+    r.remove_player(b, "leave");
+    enter(&mut r, &Ear::default(), "Bob", Some("pc"), Some(LOOKS[3])); // another number, the same character
+    enter(&mut r, &Ear::default(), "Eve", None, Some("police1"));
+    enter(&mut r, &Ear::default(), "Old", None, None);
+    r.steps(4);
+    let list = ear.of_type("r").pop().unwrap()["l"].clone();
+    let look = |name: &str| list.as_array().unwrap().iter().find(|p| p[1] == name).unwrap()[9].as_str().unwrap().to_owned();
+    assert_eq!([look("Alice"), look("Bob")], [LOOKS[7], LOOKS[3]]);
+    assert!(LOOKS.contains(&&*look("Eve")) && LOOKS.contains(&&*look("Old")));
+}
+
+// ---------------------------------------------------------------- doors
+
+/// Two players on the campus, and nobody else to open doors.
+fn alone() -> (Room, u32, u32) {
+    let mut r = room("campus");
+    people(&mut r).clear();
+    let ((a, _), (b, _)) = (join(&mut r, "Alice"), join(&mut r, "Bob"));
+    (r, a, b)
+}
+const AWAY: [f64; 3] = [0.0, 0.0, 5000.0];
+
+fn use_door(r: &mut Room, id: u32, pitch: f64, yaw: f64) {
+    r.press(id, 0, 0.0, 0.0);
+    r.press(id, btn::USE, pitch, yaw);
+}
+
+#[test]
+fn a_match_has_no_door_its_routes_do_not_depend_on_one() {
+    assert!(room("ecole").doors.all.is_empty());
+}
+
+#[test]
+fn every_door_starts_shut_opens_from_both_sides_and_shuts_again() {
+    let (mut r, a, b) = alone();
+    assert_eq!(r.doors.all.len(), 14);
+    r.put(b, AWAY);
+    for i in 0..r.doors.all.len() {
+        let (min, max) = (r.doors.all[i].min, r.doors.all[i].max);
+        let thin = usize::from(max[0] - min[0] >= max[1] - min[1]);
+        let mid = [0, 1].map(|k| (min[k] + max[k]) / 2.0);
+        // facing the middle of a leaf, on each side
+        let spot = |d: f64, along: f64| {
+            let mut o = [mid[0], mid[1], min[2] + 37.0];
+            o[thin] += d;
+            o[1 - thin] = along;
+            o
+        };
+        let (leaf, middle) = (min[1 - thin] + 24.0, mid[1 - thin] + 1.0);
+        let crossed = |r: &Room| r.world.player_trace(spot(-45.0, leaf), spot(45.0, leaf), 0, &[]).fraction == 1.0;
+        let seen = |r: &Room| r.world.trace_line(spot(-45.0, middle), spot(45.0, middle)).fraction == 1.0;
+        for d in [-45.0, 45.0] {
+            let yaw = if thin == 1 { 90.0 } else { 0.0 } + if d > 0.0 { 180.0 } else { 0.0 };
+            r.put(a, spot(d, leaf));
+            assert!(!crossed(&r) && !seen(&r), "{i} is shut");
+            use_door(&mut r, a, 0.0, yaw + 180.0);
+            r.steps(40);
+            assert!(!crossed(&r), "{i}: looking away");
+            use_door(&mut r, a, 0.0, yaw);
+            r.steps(40);
+            assert!(crossed(&r) && seen(&r), "{i} opens from {d}");
+            r.doors.all.iter_mut().for_each(|d| d.last = None);
+            r.steps(1);
+        }
+    }
+}
+
+#[test]
+fn the_open_leaf_shuts_the_door_not_on_somebody_and_bullets_stop_on_it() {
+    let (mut r, a, b) = alone();
+    let leaf = PART + r.doors.all.iter().find(|d| d.name == "amphi_4").unwrap().leaves[0] as i64;
+    let (south, north, inside) = ([-455.0, -1420.0, 274.0], [-455.0, -1330.0, 274.0], [-455.0, -1370.0, 274.0]);
+    let blocked = |r: &Room| r.world.player_trace(south, north, 0, &[]).fraction < 1.0;
+    r.put(a, south);
+    r.put(b, AWAY);
+    assert_eq!(r.world.trace_line(south, north).ent, leaf);
+    use_door(&mut r, a, 0.0, 90.0);
+    use_door(&mut r, a, 0.0, 90.0); // pressed again while it swings
+    r.steps(40);
+    assert!(!blocked(&r));
+    assert_eq!(r.world.trace_line([-440.0, -1340.0, 290.0], [-420.0, -1340.0, 290.0]).ent, leaf, "the leaf stands along the wall");
+    r.put(a, north);
+    let (pitch, yaw) = aim([north[0], north[1], north[2] + 17.0], [-429.0, -1345.0, 290.0]);
+    r.put(b, inside);
+    use_door(&mut r, a, pitch, yaw);
+    r.steps(40);
+    assert!(!blocked(&r), "somebody stands in the doorway");
+    r.put(b, AWAY);
+    use_door(&mut r, a, pitch, yaw);
+    r.steps(10);
+    r.put(b, inside); // steps in while it shuts
+    r.steps(40);
+    assert!(!blocked(&r), "it opened again");
+    r.put(b, AWAY);
+    use_door(&mut r, a, pitch, yaw);
+    r.steps(40);
+    assert!(blocked(&r));
+    assert_eq!(r.world.player_trace(inside, north, 0, &[]).fraction, 1.0, "whoever is in the leaf walks out");
+}

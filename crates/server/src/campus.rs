@@ -1,0 +1,97 @@
+//! The open campus: everyone walks around unarmed, among its people. A room without teams, rounds, weapons or damage.
+use crate::link::Link;
+use crate::people::People;
+use crate::room::Room;
+use serde_json::json;
+use sim::campus::{LOOKS, Pc, find_pc};
+use sim::constants::T;
+use sim::math::hypot;
+use sim::player::Body;
+use sim::sim::{Sim, num};
+
+const PEOPLE_EVERY: u64 = 8; // ticks between two positions of the people: 8 times a second
+
+pub struct Campus {
+    pub people: People,
+    pc: Option<Pc>,
+}
+
+impl Campus {
+    pub fn new(room: &Room) -> Self {
+        let entities = &room.world.map.data.entities;
+        Self { people: People::new(entities, room.random.clone()), pc: find_pc(entities) }
+    }
+}
+
+impl Room {
+    /// at: "pc" to come back in front of the computer that runs Counter-Strike. look: the character they chose.
+    pub fn add_visitor(&mut self, link: Box<dyn Link>, name: Option<&str>, at: Option<&str>, look: Option<&str>) -> Option<u32> {
+        let id = self.add_player(link, name)?;
+        let chosen = LOOKS.into_iter().find(|l| Some(*l) == look);
+        if let Some(p) = self.players.get_mut(&id) {
+            p.look = Some(chosen.unwrap_or(LOOKS[id as usize % LOOKS.len()]));
+            p.team = T; // everyone is a student here
+        }
+        self.place_visitor(id, at == Some("pc"));
+        Some(id)
+    }
+
+    fn place_visitor(&mut self, id: u32, at_pc: bool) {
+        let taken: Vec<_> = self.players.values().filter(|q| q.id != id && q.alive).map(|q| q.sim.origin).collect();
+        let pc = self.campus.as_ref().and_then(|c| c.pc.as_ref()).filter(|_| at_pc);
+        let free = pc.filter(|pc| taken.iter().all(|o| hypot(&[o[0] - pc.stand[0], o[1] - pc.stand[1]]) > 33.0));
+        let (origin, yaw) = match free {
+            Some(pc) => (pc.stand, pc.yaw),
+            None => self.find_spawn(T, &taken),
+        };
+        let Some(p) = self.players.get_mut(&id) else { return };
+        p.sim = Sim::default();
+        p.sim.origin = origin;
+        p.trail.clear();
+        p.alive = true;
+        p.health = 100;
+        p.history.clear();
+        p.tell(json!({ "e": "spawn", "yaw": num(yaw) }));
+        self.roster_dirty = true;
+    }
+
+    /// Everybody in the way of a door: the players, and the people of the campus.
+    pub fn bodies(&self) -> Vec<Body> {
+        let people = self.campus.iter().flat_map(|c| c.people.bodies());
+        self.player_bodies().into_iter().chain(people).collect()
+    }
+
+    pub fn step_people(&mut self) {
+        if self.players.is_empty() || self.campus.is_none() {
+            return;
+        }
+        let mut bodies = self.player_bodies();
+        let due = self.people_due();
+        let Some(campus) = &mut self.campus else { return };
+        let players: Vec<_> = self.players.values().filter(|p| p.alive).map(|p| (p.sim.origin, p.sim.velocity)).collect();
+        campus.people.step(&players, self.time);
+        bodies.extend(campus.people.bodies());
+        if due && self.doors.serve(&mut campus.people.all, self.time, &bodies) {
+            self.world_version += 1;
+        }
+        self.pass_on_words();
+    }
+
+    pub fn people_due(&self) -> bool {
+        self.tick.is_multiple_of(PEOPLE_EVERY)
+    }
+
+    pub fn talk(&mut self, id: u32, to: i32) {
+        if let (Some(campus), Some(p)) = (&mut self.campus, self.players.get(&id)) {
+            campus.people.talk(to, p.sim.origin);
+            self.pass_on_words();
+        }
+    }
+
+    fn pass_on_words(&mut self) {
+        let words = self.campus.as_mut().map(|c| std::mem::take(&mut c.people.words)).unwrap_or_default();
+        for (who, text) in words {
+            self.tell_all(json!({ "e": "say", "n": who, "s": text }));
+        }
+    }
+}

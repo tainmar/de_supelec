@@ -1,5 +1,5 @@
 // The people of the open campus as this player sees them: their bodies, what they are doing, what they say above their heads.
-// The server decides everything (server/people.js) and sends those around 8 times a second; here they move smoothly from one
+// The server decides everything (crates/server/src/people.rs) and sends those around 8 times a second; here they move smoothly from one
 // position to the next. Only the nearest ones that can be seen are drawn, and those far away move at a lower rate.
 import * as THREE from '/vendor/three.module.js';
 import { ACTS, TALK_REACH } from '/shared/campus.js';

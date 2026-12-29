@@ -1,5 +1,5 @@
 // The quests on screen: the list, the exam and its correction, and the banner when one is achieved.
-// The server draws the questions and grades them (server/quests.js); the browser keeps the progress.
+// The server draws the questions and grades them (crates/server/src/quests.rs); the browser keeps the progress.
 import { EXAMS, QUESTS, cleanProgress, passed, questDone } from '/shared/quests.js';
 
 const KEY = 'desupelec.quests';

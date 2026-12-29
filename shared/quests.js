@@ -1,9 +1,9 @@
-// The quests: what there is to do, and what the page keeps of it. The server says what was achieved (server/quests.js);
+// The quests: what there is to do, and what the page keeps of it. The server says what was achieved (crates/server/src/quests.rs);
 // there are no accounts, so the browser remembers it, and clearing its data starts everything again.
 //
 // To add one: a line in QUESTS, then the private event { e: 'quest', q: id } from the server when it is achieved.
 
-// The subjects one can sit an exam in, taught to everyone in the first two years around 2010. Questions: server/exams.json.
+// The subjects one can sit an exam in, taught to everyone in the first two years around 2010. Questions: crates/server/data/exams.json.
 export const EXAMS = {
   maths: 'Mathématiques',
   physique: 'Physique',

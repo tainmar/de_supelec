@@ -1,0 +1,87 @@
+//! Every address the server answers.
+use crate::connection::{self, MAX_MESSAGE};
+use crate::files::Files;
+use crate::hub::Hub;
+use crate::telemetry;
+use axum::Router;
+use axum::extract::ws::WebSocketUpgrade;
+use axum::extract::{ConnectInfo, Query, Request, State};
+use axum::http::{HeaderMap, Method, StatusCode, header};
+use axum::middleware::from_fn;
+use axum::response::{IntoResponse, Response};
+use axum::routing::{any, get};
+use serde_json::{Value, json};
+use std::collections::HashMap;
+use std::net::SocketAddr;
+use std::path::PathBuf;
+use std::sync::Arc;
+
+pub struct Site {
+    pub hub: Arc<Hub>,
+    pub files: Arc<Files>,
+    pub root: PathBuf,
+}
+
+const FRESH: [(header::HeaderName, &str); 1] = [(header::CACHE_CONTROL, "no-store")];
+
+pub fn router(site: Arc<Site>) -> Router {
+    Router::new()
+        .route("/health", any(async |State(s): State<Arc<Site>>| axum::Json(s.hub.health())))
+        .route("/rooms", any(async |State(s): State<Arc<Site>>| (FRESH, axum::Json(s.hub.listed()))))
+        .route("/room", any(room))
+        .route("/ws", get(enter))
+        .route("/local-models.bin", get(local_models))
+        .fallback(file)
+        .layer(from_fn(telemetry::trace))
+        .with_state(site)
+}
+
+/// Which map to load before joining.
+async fn room(
+    State(site): State<Arc<Site>>,
+    query: Result<Query<HashMap<String, String>>, axum::extract::rejection::QueryRejection>,
+) -> Response {
+    let map = query.ok().and_then(|q| site.hub.map_of(q.get("code")?));
+    let status = if map.is_some() { StatusCode::OK } else { StatusCode::NOT_FOUND };
+    (status, FRESH, axum::Json::<Value>(json!({ "map": map }))).into_response()
+}
+
+async fn enter(State(site): State<Arc<Site>>, headers: HeaderMap, upgrade: WebSocketUpgrade) -> Response {
+    let hub = site.hub.clone();
+    upgrade
+        .max_message_size(MAX_MESSAGE)
+        .max_frame_size(MAX_MESSAGE)
+        .on_upgrade(move |socket| connection::serve(socket, hub, headers))
+}
+
+async fn file(State(site): State<Arc<Site>>, req: Request) -> Response {
+    // The request line comes from anyone. This is not a path, but the start of another host.
+    if req.uri().path().starts_with("//") {
+        return (StatusCode::BAD_REQUEST, [(header::CONNECTION, "close")], "Bad request").into_response();
+    }
+    if !matches!(*req.method(), Method::GET | Method::HEAD) {
+        return StatusCode::METHOD_NOT_ALLOWED.into_response();
+    }
+    site.files.clone().serve(req.uri().path(), req.method(), req.headers()).await
+}
+
+/// Optional personal models stay outside the public files. Only for a direct, same-origin request from this very
+/// computer, never a proxied or deployed client.
+async fn local_models(State(site): State<Arc<Site>>, ConnectInfo(from): ConnectInfo<SocketAddr>, headers: HeaderMap) -> Response {
+    let text = |name: &str| headers.get(name).and_then(|v| v.to_str().ok()).unwrap_or("");
+    let host = text("host").to_lowercase();
+    let host = host.rsplit_once(':').filter(|(_, port)| port.parse::<u16>().is_ok()).map_or(&*host, |(name, _)| name);
+    let direct = !headers.contains_key(header::FORWARDED) && !headers.contains_key("x-forwarded-for");
+    let allowed = from.ip().to_canonical().is_loopback()
+        && matches!(host, "localhost" | "127.0.0.1" | "[::1]")
+        && direct
+        && text("sec-fetch-site") == "same-origin";
+    let file = if allowed { tokio::fs::read(site.root.join(".local/models.bin")).await.ok() } else { None };
+    let Some(file) = file else { return StatusCode::NO_CONTENT.into_response() };
+    let headers = [
+        (header::CONTENT_TYPE, "application/octet-stream"),
+        (header::CACHE_CONTROL, "private, no-store"),
+        (header::HeaderName::from_static("cross-origin-resource-policy"), "same-origin"),
+    ];
+    (headers, file).into_response()
+}

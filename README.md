@@ -32,7 +32,7 @@ Open [the website](https://supelec.procrastination.land), choose a nickname and 
 - **Gagner un match de Counter-Supélec**: be in the team that wins a match (16 rounds) at the old computer, after at least 8 rounds in that team against someone who was not away.
 - **Valider le tronc commun**: get more than 10/20 in each of the 8 exams. Press **E** in a lecture theatre to sit one: 10 multiple-choice questions out of 15, 2 points each, nothing taken off for a mistake, as many attempts as needed. The correction comes with the grade.
 
-The server draws the questions, grades the sheets and decides who won (`server/quests.js`); the questions and their answers are in `server/exams.json`, which is never served. The first answer of each line is the right one; choices are shuffled. There are no accounts, so the browser keeps the progress: it does not follow the player to another device, and someone who wants to cheat can edit it.
+The server draws the questions, grades the sheets and decides who won (`crates/server/src/quests.rs`); the questions and their answers are in `crates/server/data/exams.json`, which is never served. The first answer of each line is the right one; choices are shuffled. There are no accounts, so the browser keeps the progress: it does not follow the player to another device, and someone who wants to cheat can edit it.
 
 The 8 subjects are those the school's 2009-2010 brochure lists for the first two years. The questions are original, and what each exam covers within its subject is a guess, not the real syllabus. To add a quest, see `shared/quests.js`.
 
@@ -98,17 +98,24 @@ The rules come from CS 1.6: freeze time, buying in the spawn zone, economy ($800
 ## Running it locally
 
 ```bash
+cargo run --release -p server   # http://localhost:3000
+```
+
+That is all it takes to play: the server is in Rust, and the page needs no build. Set the port with `PORT`. Files changed in `client/` and `shared/` are served at the next reload.
+
+Node ≥ 22.15 is only for the tools: compiling the maps, importing models, and the tests of the code that runs in the browser.
+
+```bash
 npm install
-npm start          # http://localhost:3000
-npm test           # engine, rules, networking, maps, campus people, touch aids, weapon pack
+npm test           # the server, the rules on both sides, networking, maps, touch aids, weapon pack
 npm run playtest   # two browsers play a round against each other (needs Playwright)
 ```
 
-Node ≥ 22.15. Set the port with `PORT`. In production, set `NODE_ENV=production` (files are cached in memory).
+GitHub Actions runs the tests on pull requests that are ready for review, not on drafts. No test draws the game: [AGENTS.md](AGENTS.md) explains how to play a change before calling it done.
 
-GitHub Actions runs `npm test` on pull requests that are ready for review, not on drafts. No test draws the game: [AGENTS.md](AGENTS.md) explains how to play a change before calling it done.
+The website runs on Railway, described in `.railway/railway.ts` and built as `railpack.json` says, and every merge to `main` deploys it. Games live in the server's memory, so there is a single server and a deployment ends the games in progress. A deployment therefore waits until nobody is in a match, for an hour at most (`.github/workflows/wait-for-matches.yml`), and changes to documentation, tests or workflows alone do not deploy. The server sends OpenTelemetry traces only when Railway provides the `OTEL_*` variables. `/health` gives the number of rooms, players and matches being played.
 
-The website runs on Railway, described in `.railway/railway.ts`, and every merge to `main` deploys it. Games live in the server's memory, so there is a single server and a deployment ends the games in progress. A deployment therefore waits until nobody is in a match, for an hour at most (`.github/workflows/wait-for-matches.yml`), and changes to documentation, tests or workflows alone do not deploy. `npm start` also loads `server/tracing.js`, which sends OpenTelemetry traces only when Railway provides the `OTEL_*` variables. `/health` gives the number of rooms, players and matches being played.
+To take back a bad deployment: **Rollback** on an earlier deployment in Railway, which takes a minute and needs no build, then revert the commit on `main`.
 
 ### Weapon models
 
@@ -121,21 +128,22 @@ node tools/import-models.mjs "/path/to/library" --public
 npm test
 ```
 
-For a local preview, omit `--public`, start the server with `npm start` and open [the AK-47 in first person](http://localhost:3000/client/arsenal.html?arme=ak47&vue=jeu). The optional `.local/models.bin` override is ignored by Git and served only to direct same-origin browser requests on loopback. Move that file out of `.local` and refresh to use the shared pack again.
+For a local preview, omit `--public`, start the server and open [the AK-47 in first person](http://localhost:3000/client/arsenal.html?arme=ak47&vue=jeu). The optional `.local/models.bin` override is ignored by Git and served only to direct same-origin browser requests on loopback. Move that file out of `.local` and refresh to use the shared pack again.
 
 ## Architecture
 
-- `shared/` runs identically on the server and in the browser:
+- `crates/`, in Rust, is the server. It decides everything:
+  - `sim/`: the rules both sides must agree on: map, collisions, movement, weapons, doors. It is the twin of `shared/`, which the browser runs to predict its own player without waiting for the network. `crates/sim/tests/parity.rs` runs both on the same random inputs and compares every result, constants included: change them together.
+  - `server/`: 64 ticks/s, rooms by code, snapshots at 32 Hz, **lag compensation** (rewinds up to 400 ms), anti-speedhack (command credit), round, bomb and economy rules. `web.rs` answers requests and `files.rs` serves the files, `hub.rs` holds the rooms and `connection.rs` a player's WebSocket, `room.rs` runs a match, `grenades.rs` the grenades and the shield, `quests.rs` the exams.
+  - `campus.rs` is the room of the walk: no team, no weapon, no damage. `people.rs` moves the students and teachers and `data/lines.json` holds what they say. They exist on the server only, so all players see the same ones. The manager of the halls of residence waits in the CESAL office. They follow ways computed in advance (`maps/campus.paths.json`), which costs the server almost nothing.
+- `shared/`, in JavaScript, is used by the browser, the map tools and the tests:
   - `constants.js`: rules, weapons and prices; `maps.js`: the maps and their zones; `mapdata.js`: reads the compiled map.
   - `collision.js`: moves a player's box or a bullet through the map's convex brushes, objects, ladders, bomb sites.
   - `pmove.js`: player movement ported from `pm_shared` (HL/CS 1.6): friction, air-strafing, steps, crouching, ladders, jump stamina.
-  - `touch-assist.js`: touch aids (virtual stick, auto-fire, aim assist), used by the client only; the server makes no difference between players.
-  - `campus.js`: what the server and the client both need to know about the walk around the campus (speed, gestures, reach, the old computer); `places.js`: the names of the places.
+  - `touch-assist.js`: touch aids (virtual stick, auto-fire, aim assist), the server makes no difference between players.
+  - `campus.js`: what both sides need to know about the walk around the campus (speed, gestures, reach, the old computer); `places.js`: the names of the places.
   - `hitzones.js`: where a bullet hits a body; `doors.js`: the swing doors, on the campus walk only; `cafeteria.js`: the staff door, which slides, and the coffee machines; `trees.js`: the shape of the trees.
   - `sim.js`: per-command simulation (movement and weapons) with the spread, recoil (`KickBack`) and accuracy of CS 1.6, on shared randomness.
-- `server/`: authoritative server at 64 ticks/s, rooms by code, snapshots at 32 Hz, **lag compensation** (rewinds up to 400 ms), anti-speedhack (command credit), round, bomb and economy rules.
-  - `index.js` serves the files and the rooms, `room.js` runs a match, `equipment.js` the grenades and the shield.
-  - `campus.js` is the room of the walk: no team, no weapon, no damage. `people.js` moves the students and teachers and `lines.js` holds what they say. They exist on the server only, so all players see the same ones. The manager of the halls of residence waits in the CESAL office. They follow ways computed in advance (`maps/campus.paths.json`), which costs the server almost nothing.
 - `client/`: `main.js` for the game loop, input and prediction, `hud.js`, `radar.js` and `audio.js`, `render/` for everything drawn, `objects/` for the [furniture](#objects), `people.js` for the students and teachers (only the nearest are drawn, fewer on a phone) and their bubbles, `chase.js` for the third-person camera, `touch.js` for the touch controls, `arsenal.html` for the armory. It uses three.js, client-side prediction with reconciliation, interpolation of the other players (100 ms), precomputed lightmaps, photo materials (normal and roughness maps), bloom, ACES tone mapping, MSAA, animated characters, real sounds (CC0 recordings) and synthesized ones (WebAudio).
   - Low quality, for computers without a graphics card and slow phones, draws the same places without reflections, grass or moving clouds. Its furniture and trees have fewer triangles, and those behind a wall are skipped (`render/occlusion.js`). Walls and players are never skipped that way: the answer comes a few frames late, and would show an enemy through a wall.
 
@@ -187,6 +195,6 @@ Furniture, belongings and cars are modelled in code in `client/objects/`, one fi
 - Weapon models, hands, textures and animations (`models/weapons.bin.gz`): converted from a Counter-Strike 1.6 Studio v10 library. They belong to **Valve** and are not under a free licence.
 - Fallback weapons: models by [Quaternius](https://quaternius.com) via poly.pizza, **CC0 1.0** (assault rifles, sniper rifle, submachine gun, pistols, knife).
 - Sounds, **CC0 1.0**, all from [OpenGameArt](https://opengameart.org): gunshots from "The Free Firearm Sound Library" (bart), reloads (SpringySpringo, zer0_sol, BMacZero), footsteps (qubodup, "Fantozzi's Footsteps"), glass (TinyWorlds), explosion (TinyWorlds), knife (remaxim). The other sounds are synthesized.
-- [three.js](https://threejs.org) (MIT), [ws](https://github.com/websockets/ws) (MIT).
+- [three.js](https://threejs.org) (MIT), copied into `vendor/` by `node tools/vendor-three.mjs`.
 - The Supélec logo, redrawn, belongs to its owner (now CentraleSupélec); it is only used as decoration.
 - Counter-Strike is a trademark of Valve. This project is not affiliated with Valve or endorsed by it. The weapon models listed above are Valve’s.

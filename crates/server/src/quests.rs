@@ -1,0 +1,83 @@
+//! What the server decides about the quests: the exams and their grades, and who deserves the victory of a match.
+//! Nothing is stored here: the browser remembers what was achieved. See shared/quests.js.
+use crate::random::{Random, shuffle};
+use crate::room::{Player, Room};
+use serde_json::{Value, json};
+use sim::campus::in_amphi;
+use sim::constants::{SPEC, Team};
+use std::collections::BTreeMap;
+use std::sync::LazyLock;
+
+/// Of each subject: [question, right answer, three wrong ones, explanation]. Never sent as is.
+pub static POOLS: LazyLock<BTreeMap<String, Vec<[String; 6]>>> =
+    LazyLock::new(|| serde_json::from_str(include_str!("../data/exams.json")).expect("data/exams.json"));
+
+pub const EXAM_QUESTIONS: usize = 10;
+const EXAM_POINTS: usize = 2; // out of 20
+const PASS_ABOVE: usize = 10;
+pub const ROUNDS_TO_WIN: u32 = 8; // rounds to have played in the winning team
+
+/// What a player has to answer, with the answers.
+pub struct Sheet {
+    subject: String,
+    right: Vec<usize>,
+    why: Vec<&'static str>,
+}
+
+fn sheet(random: &Random, subject: &str, pool: &'static [[String; 6]]) -> (Sheet, Vec<Value>) {
+    let mut drawn: Vec<_> = pool.iter().collect();
+    shuffle(random, &mut drawn);
+    let mut out = Sheet { subject: subject.to_owned(), right: vec![], why: vec![] };
+    let mut questions = vec![];
+    for [question, answers @ .., reason] in drawn.into_iter().take(EXAM_QUESTIONS) {
+        let mut order = [0, 1, 2, 3];
+        shuffle(random, &mut order);
+        out.right.push(order.iter().position(|i| *i == 0).unwrap_or(0));
+        out.why.push(reason);
+        questions.push(json!({ "q": question, "c": order.map(|i| &answers[i]) }));
+    }
+    (out, questions)
+}
+
+impl Room {
+    /// Hands a sheet to the player, in place of the one they had.
+    pub fn start_exam(&mut self, id: u32, subject: Option<&str>) {
+        let Some(p) = self.players.get_mut(&id).filter(|_| self.campus.is_some()) else { return };
+        let out = match subject.and_then(|s| Some((s, POOLS.get(s)?))) {
+            None => json!({ "t": "exam", "no": "unknown" }),
+            Some((s, _)) if !in_amphi(&self.world, p.sim.origin, p.sim.usehull) => json!({ "t": "exam", "s": s, "no": "place" }),
+            Some((s, pool)) => {
+                let (sheet, questions) = sheet(&self.random, s, pool);
+                p.sheet = Some(sheet);
+                json!({ "t": "exam", "s": s, "q": questions })
+            }
+        };
+        p.link.send(out.to_string());
+    }
+
+    /// answers: the index of a choice for each question, anything else for a blank. A sheet is graded once.
+    pub fn grade_exam(&mut self, id: u32, answers: &Value) {
+        let (Some(p), Some(answers)) = (self.players.get_mut(&id), answers.as_array()) else { return };
+        let Some(sheet) = p.sheet.take() else { return };
+        let answered = |i: usize| answers.get(i).and_then(Value::as_f64);
+        let grade = sheet.right.iter().enumerate().filter(|(i, r)| answered(*i) == Some(**r as f64)).count() * EXAM_POINTS;
+        let out =
+            json!({ "t": "grade", "s": sheet.subject, "g": grade, "ok": grade > PASS_ABOVE, "r": sheet.right, "w": sheet.why });
+        p.link.send(out.to_string());
+    }
+
+    /// At the end of each round: it counts for those who had someone in front of them, there and not away.
+    pub fn count_round(&mut self) {
+        let there: Vec<Team> = self.players.values().filter(|p| p.team != SPEC && !p.away).map(|p| p.team).collect();
+        for p in self.players.values_mut().filter(|p| p.team != SPEC) {
+            p.rounds += u32::from(there.iter().any(|t| *t != p.team));
+        }
+    }
+
+    pub fn reward_winners(&mut self, winner: Team) {
+        let deserves = |p: &&mut Player| p.team == winner && p.rounds >= ROUNDS_TO_WIN;
+        for p in self.players.values_mut().filter(deserves) {
+            p.tell(json!({ "e": "quest", "q": "cs" }));
+        }
+    }
+}

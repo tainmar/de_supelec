@@ -1,7 +1,9 @@
-// The quests: what there is to do, and what the page keeps of it. The server says what was achieved (crates/server/src/quests.rs);
-// there are no accounts, so the browser remembers it, and clearing its data starts everything again.
+// The quests: what there is to do, and what the page keeps of it. The server says what was achieved (crates/server/src/quests.rs,
+// and crates/football-server/src/room.rs for football); there are no accounts, so the browser remembers it, and clearing its data
+// starts everything again.
 //
-// To add one: a line in QUESTS, then the private event { e: 'quest', q: id } from the server when it is achieved.
+// To add one: a line in QUESTS, then the private event { e: 'quest', q: id } from the server when it is achieved
+// (from football, which has its own connection: { t: 'quest', q: id }).
 
 // The subjects one can sit an exam in, taught to everyone in the first two years around 2010. Questions: crates/server/data/exams.json.
 export const EXAMS = {
@@ -17,16 +19,26 @@ export const EXAMS = {
 export const EXAM_QUESTIONS = 10, EXAM_POINTS = 2; // out of 20
 export const passed = (grade) => grade > 10;
 
+// The panel gives one line to each: title, where, and how far one is.
 // steps: { id: title }, each with a grade, for a quest that takes several exams
 export const QUESTS = [
-  { id: 'cs', title: 'Gagner un match de Counter-Supélec', about: 'Premier à 16 manches, sur le vieux PC du BDE. Il faut avoir joué au moins 8 manches avec les vainqueurs, contre de vrais adversaires.' },
-  { id: 'exams', title: 'Valider le tronc commun', about: 'Plus de 10/20 dans chaque matière. Les examens se passent dans les amphis.', steps: EXAMS },
+  { id: 'cs', title: 'Gagner un match de Counter-Supélec', where: 'PC du BDE' },
+  { id: 'foot', title: 'Gagner un match de foot', where: 'Cratère' },
+  { id: 'exams', title: 'Valider le tronc commun', where: 'amphis', steps: EXAMS },
 ];
 
 // progress: { cs: true, exams: { maths: 14 } }, the best grade of each exam
 export function questDone(quest, progress) {
   const got = progress[quest.id];
   return quest.steps ? Object.keys(quest.steps).every((s) => passed(got?.[s] ?? 0)) : got === true;
+}
+
+// What is left to say at the end of its line: ✓, or 3/8.
+export function questState(quest, progress) {
+  if (questDone(quest, progress)) return '✓';
+  if (!quest.steps) return '–';
+  const steps = Object.keys(quest.steps);
+  return `${steps.filter((s) => passed(progress[quest.id]?.[s] ?? 0)).length}/${steps.length}`;
 }
 
 // Progress read back from the browser, which may hold anything.

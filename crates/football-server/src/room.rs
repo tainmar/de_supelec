@@ -1,7 +1,7 @@
 //! One match and the people in it.
 use crate::{Announce, MAX_WATCHERS, Summary};
 use axum::extract::ws::Message;
-use football::{Event, HUMANS, Input, Match, PLAYERS, Phase, TICK_RATE, V2, is_keeper};
+use football::{Event, HALF_TIME, HUMANS, Input, Match, PLAYERS, Phase, TICK_RATE, V2, is_keeper};
 use serde_json::{Value, json};
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
@@ -14,6 +14,7 @@ const QUEUE: usize = 8; // inputs kept ahead: more would only be delay
 const DOZE: u32 = 10 * TICK_RATE; // nothing touched: the computer plays for them until they come back
 const WARN: u32 = (5 * 60 - 30) * TICK_RATE;
 const KICK: u32 = 5 * 60 * TICK_RATE; // as IDLE_KICK in crates/sim
+const PLAYED_TO_WIN: u32 = HALF_TIME as u32 * TICK_RATE; // hands on the match for as long as a half: the win is theirs
 const LETTERS: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 // Same list as LOOKS in shared/campus.js: it dresses the computer's players, who are called by what they wear.
@@ -104,6 +105,7 @@ struct Person {
     used: u32,  // number of the last input
     still: u32, // ticks since they touched something
     goals: u32,
+    played: u32, // ticks of this match with the ball in play and hands on it
 }
 
 struct Live {
@@ -228,8 +230,17 @@ impl Live {
             let mut s = self.summary.lock().unwrap_or_else(|e| e.into_inner());
             (s.host, s.from) = (j.name.clone(), j.campus.clone());
         }
-        let person =
-            Person { name: j.name, campus: j.campus, slot, out: j.out, inputs: VecDeque::new(), used: 0, still: 0, goals: 0 };
+        let person = Person {
+            name: j.name,
+            campus: j.campus,
+            slot,
+            out: j.out,
+            inputs: VecDeque::new(),
+            used: 0,
+            still: 0,
+            goals: 0,
+            played: 0,
+        };
         self.people.insert(id, person);
         self.publish(); // before the answer reaches them: the next one to come must see the place taken
         if j.answer.send(id).is_err() {
@@ -273,6 +284,18 @@ impl Live {
         }
     }
 
+    /// The quest of shared/quests.js. Beating the computer counts: that is what someone alone plays against.
+    fn reward_winners(&self) {
+        let [a, b] = self.m.score;
+        for (&id, p) in &self.people {
+            let Some(slot) = p.slot.filter(|_| p.played >= PLAYED_TO_WIN) else { continue };
+            let (ours, theirs) = if self.m.humans[slot].team == 0 { (a, b) } else { (b, a) };
+            if ours > theirs {
+                self.tell(id, json!({ "t": "quest", "q": "foot" }));
+            }
+        }
+    }
+
     /// What the others see of this match.
     fn publish(&self) {
         let mut s = self.summary.lock().unwrap_or_else(|e| e.into_inner());
@@ -301,6 +324,7 @@ impl Live {
             }
             p.still = if self.m.humans[slot].input == before { p.still + 1 } else { 0 };
             self.m.humans[slot].away = p.still > DOZE;
+            p.played += u32::from(self.m.phase == Phase::Play && !self.m.humans[slot].away);
             if p.still == WARN {
                 warned.push(id);
             }
@@ -330,7 +354,8 @@ impl Live {
                     let mut best: Vec<_> = self.people.values().filter(|p| p.goals > 0).map(|p| (&p.name, p.goals)).collect();
                     best.sort_by_key(|b| std::cmp::Reverse(b.1));
                     self.tell_all(json!({ "t": "end", "score": self.m.score, "scorers": best }));
-                    self.people.values_mut().for_each(|p| p.goals = 0);
+                    self.reward_winners();
+                    self.people.values_mut().for_each(|p| (p.goals, p.played) = (0, 0));
                 }
                 _ => {}
             }
@@ -363,6 +388,65 @@ impl Live {
 
 #[cfg(test)]
 mod tests {
+    use super::*;
+
+    fn enter(live: &mut Live, team: Option<u8>) -> (u32, mpsc::Receiver<Message>) {
+        let (out, inbox) = mpsc::channel(100_000);
+        let (answer, mut id) = oneshot::channel();
+        live.join(Join { watch: team.is_none(), name: "A".into(), look: String::new(), team, campus: None, out, answer });
+        (id.try_recv().unwrap(), inbox)
+    }
+
+    /// Up to the end of the match, whatever happens on the pitch. busy: those who touch their keys.
+    fn play(live: &mut Live, score: [u8; 2], busy: &[u32], until: impl Fn(&Match) -> bool) {
+        for n in 1.. {
+            live.m.score = score;
+            for &id in busy {
+                let number = live.people[&id].used + 1;
+                live.hear(ToRoom::Input { id, number, x: if n / 60 % 2 == 0 { 100 } else { -100 }, y: 0, buttons: 0 });
+            }
+            live.tick();
+            if until(&live.m) {
+                return;
+            }
+        }
+    }
+
+    fn quests(inbox: &mut mpsc::Receiver<Message>) -> usize {
+        std::iter::from_fn(|| inbox.try_recv().ok())
+            .filter(|m| matches!(m, Message::Text(t) if t.as_str() == r#"{"q":"foot","t":"quest"}"#))
+            .count()
+    }
+
+    fn live() -> Live {
+        let summary = Summary { code: "ABCDE".into(), host: String::new(), players: 0, max: HUMANS, score: [0, 0], from: None };
+        Live::new(Arc::new(Mutex::new(summary)), Arc::new(|_| {}))
+    }
+
+    #[tokio::test]
+    async fn the_quest_goes_to_the_winners_who_played_at_least_a_half() {
+        let over = |m: &Match| m.phase == Phase::End;
+        let mut live = live();
+        let (a, mut winner) = enter(&mut live, Some(0));
+        let (b, mut loser) = enter(&mut live, Some(1));
+        let (_, mut asleep) = enter(&mut live, Some(0));
+        let (_, mut watching) = enter(&mut live, None);
+        play(&mut live, [2, 1], &[a, b], |m| m.half == 1 && m.clock < 100.0);
+        let (c, mut late) = enter(&mut live, Some(0));
+        play(&mut live, [2, 1], &[a, b, c], over);
+        let got = [&mut winner, &mut loser, &mut asleep, &mut watching, &mut late].map(quests);
+        assert_eq!(got, [1, 0, 0, 0, 0]);
+
+        // the next one starts from nothing, and a draw is not a win
+        play(&mut live, [0, 0], &[a, b, c], |m| m.phase == Phase::Play);
+        play(&mut live, [1, 1], &[a, b, c], over);
+        assert_eq!([&mut winner, &mut loser, &mut late].map(quests), [0, 0, 0]);
+        // the other team this time, and whoever came late has now played a whole match
+        play(&mut live, [0, 0], &[a, b, c], |m| m.phase == Phase::Play);
+        play(&mut live, [0, 3], &[a, b, c], over);
+        assert_eq!([&mut winner, &mut loser, &mut late].map(quests), [0, 1, 0]);
+    }
+
     #[test]
     fn everyone_can_play_in_their_own_clothes() {
         let mut ours = super::LOOKS.map(|l| l.0);

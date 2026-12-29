@@ -12,7 +12,7 @@ const POLL = 10000;      // ms between two looks at the list of matches
 const DOZE = 10000;      // as in crates/football-server/src/room.rs
 
 export class Football {
-  // game: { scene, camera, audio, phone, hello(): who one is, enter(), left(message), toast(text), invite(url), touched() }
+  // game: { scene, camera, audio, phone, hello(): who one is, enter(), left(message), quest(id), toast(text), invite(url), touched() }
   constructor(game) {
     Object.assign(this, { game, match: null, stage: null, playing: false, opening: false, list: [], polled: 0, humans: [], names: [], sayTimer: 0 });
     this.controls = new Controls($('foot'));
@@ -78,7 +78,8 @@ export class Football {
     } else if (m.t === 'end') {
       const [a, b] = m.score, best = m.scorers.map(([n, g]) => n + (g > 1 ? ` (${g})` : '')).join(', ');
       this.say(a === b ? 'Match nul' : `Victoire des ${TEAMS[a > b ? 0 : 1].name}`, `${a} – ${b}${best ? '  ·  ' + best : ''}  ·  revanche dans 12 s`, 10500, a === b ? '#fff' : TEAMS[a > b ? 0 : 1].color);
-    } else if (m.t === 'idle') this.say('Tu es toujours là ?', `Touche quelque chose, ou tu sors du match dans ${m.s} s`, 9000);
+    } else if (m.t === 'quest') this.game.quest(m.q);
+    else if (m.t === 'idle') this.say('Tu es toujours là ?', `Touche quelque chose, ou tu sors du match dans ${m.s} s`, 9000);
     else if (m.t === 'error') {
       this.stop();
       this.game.toast({ notfound: 'Ce match de foot est terminé.', roomfull: 'Ce match est complet : 4 joueurs de chaque côté.', full: 'Tous les terrains sont pris.' }[m.k] ?? 'Impossible de jouer.');

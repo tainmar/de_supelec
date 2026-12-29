@@ -2,6 +2,7 @@
 
 import crypto from 'node:crypto';
 import { Cafeteria } from '../shared/cafeteria.js';
+import { Doors } from '../shared/doors.js';
 import { World } from '../shared/collision.js';
 import {
   TICK_MS, SNAPSHOT_EVERY, BTN, RULES, WEAPONS, EQUIP, EQUIPMENT_FLAGS, TEAM, HITGROUP, HITGROUP_MULT, MAX_UNLAG_MS, WEAPON_INDEX, CLOSE_IDLE, equipPrice,
@@ -35,6 +36,7 @@ export class Room {
     this.hidden = hidden; // private: joined by link or code only, never listed
     this.world = new World(map);
     this.cafe = new Cafeteria(this.world);
+    this.doors = new Doors(this.world);
     this.players = new Map();
     this.maxPlayers = RULES.maxPlayers;
     this.nextId = 1;
@@ -542,7 +544,7 @@ export class Room {
     this.leaveTrail(p);
     if (usePressed && !p.sim.defusing && !p.sim.plantStart && (this.phase === PHASE.LIVE || this.phase === PHASE.WARMUP)) {
       const action = this.cafe.action(p.sim, cmd, this.time);
-      if (action && this.cafe.use(action, this.time, this.players)) this.worldVersion++;
+      if (action ? this.cafe.use(action, this.time, this.players) : this.doors.use(p.sim, cmd, this.time, this.players, this.people?.all)) this.worldVersion++;
     }
     for (const ev of evs) {
       switch (ev.type) {
@@ -842,6 +844,7 @@ export class Room {
 
     this.checkIdle();
     if (this.cafe.step(this.time, this.players)) this.worldVersion++;
+    if (this.doors.step(this.time, this.players, this.people?.all)) this.worldVersion++;
     this.grenades.step();
     this.updatePhase();
     this.updateItems();
@@ -1038,7 +1041,7 @@ export class Room {
         if (!worldState) {
           const broken = this.world.brushEnts.filter((x) => x.broken).map((x) => x.index);
           const items = [...this.items.values()].map((it) => [it.id, it.item.id, r2(it.pos[0]), r2(it.pos[1]), r2(it.pos[2]), it.item.sil ? 1 : 0]);
-          worldState = { broken, items, cafe: this.cafe.state };
+          worldState = { broken, items, cafe: this.cafe.state, doors: this.doors.state };
         }
         priv.ws = worldState;
         p.lastWorldVersion = this.worldVersion;

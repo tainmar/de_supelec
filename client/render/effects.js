@@ -97,7 +97,8 @@ export class Effects {
     s.material.rotation = Math.random() * Math.PI;
   }
 
-  decal(posQ, normalQ, blood = false) {
+  // onto: the object that carries the mark, when it moves (the leaf of a door)
+  decal(posQ, normalQ, blood = false, onto = null) {
     const m = new THREE.Mesh(this.decalGeo, blood ? this.bloodDecalMat : this.decalMat);
     const n = q2t(normalQ).normalize();
     q2t(posQ, m.position).addScaledVector(n, 0.08);
@@ -105,13 +106,14 @@ export class Effects {
     m.rotateZ(Math.random() * Math.PI);
     if (blood) m.scale.setScalar(3 + Math.random() * 3);
     this.scene.add(m);
+    if (onto) onto.attach(m);
     this.decals.push(m);
-    if (this.decals.length > this.maxDecals) this.scene.remove(this.decals.shift());
+    if (this.decals.length > this.maxDecals) this.decals.shift().removeFromParent();
   }
 
-  impact(posQ, normalQ, sky = false) {
+  impact(posQ, normalQ, sky = false, onto = null) {
     if (sky) return;
-    if (normalQ) this.decal(posQ, normalQ);
+    if (normalQ) this.decal(posQ, normalQ, false, onto);
     const n = normalQ || [0, 0, 1];
     for (let i = 0; i < 4; i++) {
       const v = [n[0] * 60 + (Math.random() - 0.5) * 120, n[1] * 60 + (Math.random() - 0.5) * 120, n[2] * 60 + Math.random() * 80];
@@ -128,7 +130,7 @@ export class Effects {
     this.sprite(this.bloodMat, posQ, 7, 0.25, null, 0, 1.2);
   }
 
-  bloodSplat(posQ, normalQ) { this.decal(posQ, normalQ, true); }
+  bloodSplat(posQ, normalQ, onto = null) { this.decal(posQ, normalQ, true, onto); }
 
   glass(mins, maxs) {
     const n = 26;
@@ -178,7 +180,7 @@ export class Effects {
   }
 
   clearDecals() {
-    for (const d of this.decals) this.scene.remove(d);
+    for (const d of this.decals) d.removeFromParent();
     this.decals = [];
   }
 

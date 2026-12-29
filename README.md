@@ -44,7 +44,7 @@ The match game is not in the menu: it is on the old computer in the BDE (student
 | Space / Ctrl or C / Shift | jump / crouch / walk (silent) |
 | Left click / right click | shoot / sniper scope, rifle zoom, USP and M4A1 silencer, Glock and FAMAS burst modes, heavy knife attack |
 | R / G | reload / drop the weapon |
-| E | hold to defuse, or tap while facing the cafeteria side door or a coffee machine to use it |
+| E | hold to defuse, or tap while facing the cafeteria side door or a coffee machine to use it. On the campus walk, also opens and shuts the doors of the school |
 | 1-5, wheel, Q/A | switch weapon, previous weapon |
 | B / M / Tab | buy / team / scores |
 | N | large plan: you, your teammates and the sites (the small one, top left, is always there) |
@@ -121,7 +121,7 @@ For a local preview, omit `--public`, start the server with `npm start` and open
   - `pmove.js`: player movement ported from `pm_shared` (HL/CS 1.6): friction, air-strafing, steps, crouching, ladders, jump stamina.
   - `touch-assist.js`: touch aids (virtual stick, auto-fire, aim assist), used by the client only; the server makes no difference between players.
   - `campus.js`: what the server and the client both need to know about the walk around the campus (speed, gestures, reach, the old computer); `places.js`: the names of the places.
-  - `hitzones.js`: where a bullet hits a body; `cafeteria.js`: the door and the coffee machines; `trees.js`: the shape of the trees.
+  - `hitzones.js`: where a bullet hits a body; `doors.js`: the swing doors, on the campus walk only; `cafeteria.js`: the staff door, which slides, and the coffee machines; `trees.js`: the shape of the trees.
   - `sim.js`: per-command simulation (movement and weapons) with the spread, recoil (`KickBack`) and accuracy of CS 1.6, on shared randomness.
 - `server/`: authoritative server at 64 ticks/s, rooms by code, snapshots at 32 Hz, **lag compensation** (rewinds up to 400 ms), anti-speedhack (command credit), round, bomb and economy rules.
   - `index.js` serves the files and the rooms, `room.js` runs a match, `equipment.js` the grenades and the shield.
@@ -151,6 +151,7 @@ The lighting uses every core and takes nearly all the time: on 4 cores, the scho
 
 - Units: 1 ≈ 1 inch. Floors at z = 17 and z = 237. A new texture is declared in `maps/textures.json` (size) and drawn in `client/render/materials.js` or `textures.js`.
 - Sides that are never visible: `NULL` texture. Walls that are invisible and only block players: `clip`. Furniture: `func_detail` entity. With `"solid" "0"`, it is drawn but players pass through it: use it on anything that barely sticks out of a wall (a painted door), otherwise players catch on it when they walk along the wall. Lamps: `light` entities; sun and sky: `light_environment`.
+- Doors that open: one `func_door_rotating` entity per leaf, drawn shut, 3 units thick and flush with the wall on the side it opens to. `pivot` is its hinge (`x y`), `distance` the angle it opens by (degrees, counter-clockwise seen from above, a multiple of 90). The leaves of a double door share a `targetname`. They are in `portes.map`, for the campus walk only; `portes-fixes.map` has the leaves that never move, for the match in the school: a doorway of the school that gets a door goes in both.
 - Trees: `env_tree` entities (`kind`: oak, pine or poplar; `height`), whose foliage is drawn by the client. Outdoor surfaces: `luxel` in `textures.json` spaces out the light samples.
 - Furniture, cars, belongings: `env_prop` entities, see below. Their collisions are `func_detail` blocks in `NULL` texture.
 - `test/map.test.mjs`, `campus.test.mjs` and `residences.test.mjs` check that the compiled maps are up to date, have no holes and can be walked through.

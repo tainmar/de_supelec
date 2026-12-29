@@ -88,6 +88,23 @@ test('run into somebody: they protest, then run away', () => {
   assert.notEqual(p.act, 'run', 'and calm down');
 });
 
+test('they open the doors on their way, which shut again behind them; a door opened by a player stays open', () => {
+  const r = room(), a = r.addPlayer(socket(), 'Alice'), { doors } = r;
+  const crossing = (p) => [...doors.all.values()].find((d) => !d.leaves[0].moving && d.leaves[0].angle === 0 && [0, 1].every((k) => [p.x, p.y][k] > d.min[k] - 4 && [p.x, p.y][k] < d.max[k] + 4) && p.z + 60 > d.min[2] && p.z < d.max[2]);
+  let opened = 0, shut = 0;
+  const was = new Map();
+  place(a, 30, -2500, 237);
+  for (let i = 0; i < 64 * 240; i++) {
+    r.step();
+    if (i > 64) for (const p of r.people.all) if (p.way) assert.equal(crossing(p)?.name, undefined, `${p.name} walks through a shut door`);
+    for (const { name } of doors.all.values()) { const open = !!doors.state[name]?.open; if (open && !was.get(name)) opened++; if (!open && was.get(name)) shut++; was.set(name, open); }
+  }
+  assert.ok(opened > 0 && shut > 0, `${opened} opened, ${shut} shut`);
+  doors.state = { amphi_4: { open: true, at: r.time } };
+  run(r, 64 * 20);
+  assert.ok(doors.state.amphi_4.open);
+});
+
 test('unarmed: no weapon, no shop, no team, no wound; walking and running', () => {
   const r = room(), a = r.addPlayer(socket(), 'Alice'), b = r.addPlayer(socket(), 'Bob');
   assert.deepEqual([a.sim.slots[1], a.sim.slots[2]], [null, null]);

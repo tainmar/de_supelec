@@ -27,9 +27,9 @@ varying vec3 vWorld;
 void main() {
   vUv = uv;
   vLm = lmuv;
-  vN = normal;
-  vT = tangentS;
-  vB = tangentT;
+  vN = mat3(modelMatrix) * normal; // doors turn; nothing is scaled
+  vT = mat3(modelMatrix) * tangentS;
+  vB = mat3(modelMatrix) * tangentT;
   vec4 w = modelMatrix * vec4(position, 1.0);
   vWorld = w.xyz;
   gl_Position = projectionMatrix * viewMatrix * w;

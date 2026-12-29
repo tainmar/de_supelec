@@ -90,7 +90,9 @@ export function propsSheet() {
 export function hangProps(map, { picture, box, disc, clear, taken, colors }) {
   const { faceInts: I, faceFloats: F, verts, textures } = map, { firstface, numfaces } = map.models[0];
   const walls = [], small = [];
-  for (let fi = firstface; fi < firstface + numfaces; fi++) {
+  const faces = Array.from({ length: numfaces }, (_, i) => firstface + i), leaves = new Map(); // face of a door that opens -> name of the door
+  for (const e of map.entities) if (e.pivot) { const m = map.models[Number(e.model.slice(1))]; for (let i = 0; i < m.numfaces; i++) { faces.push(m.firstface + i); leaves.set(m.firstface + i, e.targetname); } }
+  for (const fi of faces) {
     const fo = fi * FACE_FLOATS, o = fi * FACE_INTS, n = [F[fo], F[fo + 1], F[fo + 2]];
     if (Math.abs(n[2]) > 0.01) continue;
     const across = [-n[1], n[0], 0], name = baseTextureName(textures[I[o + 2]].name);
@@ -168,8 +170,12 @@ export function hangProps(map, { picture, box, disc, clear, taken, colors }) {
   for (const f of small) {
     const w = f.a1 - f.a0;
     if (!DOORS.has(f.name) || w < 30 || w > 100 || f.z1 - f.z0 < 85 || f.z1 - f.z0 > 130) continue;
-    const a = (f.a0 + f.a1) / 2, z = f.z1 + 11, on = [0.5, 1.5, 3, 5].find((d) => !clear(place(f, a, z, 6), place(f, a, z, -d)));
-    if (on === undefined || !clear(place(f, a, z, 6), place(f, a, z, 30)) || clear(place(f, a, f.z0 + 40, 0.2), place(f, a, f.z0 + 40, -9))) continue;
+    // one sign for the two leaves of a door
+    const pair = leaves.has(f.fi) ? small.filter((o) => leaves.get(o.fi) === leaves.get(f.fi) && side(o.n) === side(f.n) && o.a1 - o.a0 > 30) : [f];
+    if (pair[0] !== f) continue;
+    const a = (Math.min(...pair.map((o) => o.a0)) + Math.max(...pair.map((o) => o.a1))) / 2, z = f.z1 + 11, on = [0.5, 1.5, 3, 5].find((d) => !clear(place(f, a, z, 6), place(f, a, z, -d)));
+    const at = pair[1] ? f.a0 + 8 : a; // on the leaf, not in the gap between two
+    if (on === undefined || !clear(place(f, a, z, 6), place(f, a, z, 30)) || clear(place(f, at, f.z0 + 40, 0.2), place(f, at, f.z0 + 40, -9))) continue;
     box(f.fi, place(f, a, z, -on + 1.3), [8.6, 4.6, 1.3], axes(f), colors.white);
     picture(f.fi, place(f, a, z, -on + 2.75), 16, 8, axes(f), uv('exit'), true);
   }

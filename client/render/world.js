@@ -144,6 +144,7 @@ export class WorldRenderer {
     this.exposure = { value: 1.05 };
     this.light = light;
     this.time = { value: 0 }; // seconds, for the wind
+    this.leaves = new Map(); // index of a door's leaf -> group that turns around its hinge
     this.furniture = new Map(); // low quality or not -> its meshes (list), and what is left to model (work)
     this.shown = []; // the list on show. What stands in a room is not drawn from afar
     this.occlusion = new Occlusion(renderer);
@@ -401,8 +402,9 @@ export class WorldRenderer {
   }
 
   // Frames, sills, door handles, wheels: see details.js. They take the light of the face that carries them.
-  buildDetails() {
-    const { firstface, numfaces } = this.map.models[0], F = this.map.faceFloats, H = this.atlas.H;
+  // leaf: the brush entity of a door that opens, to get its handles alone.
+  buildDetails(leaf = null) {
+    const { firstface, numfaces } = this.map.models[leaf ? leaf.model : 0], F = this.map.faceFloats, H = this.atlas.H;
     const pos = [], nrm = [], uv = [], lm = [], idx = [], tan = [];
     const vertex = (fi, p, n, color) => {
       const lp = this.atlas.pos.get(fi), o = fi * FACE_FLOATS + 11, on = (k) => p[0] * F[o + k] + p[1] * F[o + k + 1] + p[2] * F[o + k + 2] + F[o + k + 3];
@@ -442,7 +444,8 @@ export class WorldRenderer {
     };
     const blocked = (a, b) => this.world.traceLine(a, b).fraction < 1;
     for (let fi = firstface; fi < firstface + numfaces; fi++) {
-      addDetails(this.map, fi, box, disc, blocked);
+      addDetails(this.map, fi, box, disc, blocked, leaf?.pivot);
+      if (leaf) continue;
       const I = this.map.faceInts, o = fi * FACE_INTS, name = baseTextureName(this.map.textures[I[o + 2]].name);
       if (name !== 'janet_seat' && name !== 'janet_wood' && name !== 'planter') continue;
       const n = [...F.subarray(fi * FACE_FLOATS, fi * FACE_FLOATS + 3)], pts = Array.from({ length: I[o + 1] }, (_, k) => [...this.map.verts.subarray((I[o] + k) * 3, (I[o] + k) * 3 + 3)]);
@@ -456,13 +459,13 @@ export class WorldRenderer {
       for (const [x, y, u, v] of [[-1, -1, u0, v0], [1, -1, u1, v0], [1, 1, u1, v1], [-1, 1, u0, v1]]) vertex(fi, c.map((q, k) => q + axes[0][k] * x * w / 2 + axes[1][k] * y * h / 2), axes[2], [u, v]);
       flat[glows ? 'lit' : 'sheet'].push(b, b + 1, b + 2, b, b + 2, b + 3);
     };
-    if (this.map.textures.some((t) => t.name === 'pizzeria')) {
+    if (!leaf && this.map.textures.some((t) => t.name === 'pizzeria')) {
       const taken = WALL_LOGOS.map(({ at, w }) => [...at, w / 2]);
       for (let x = MURAL.x[0]; x <= MURAL.x[1]; x += 50) taken.push([x, MURAL.y, 300, 70]);
       hangProps(this.map, { picture, box, disc, clear: (a, b) => !blocked(a, b), taken, colors: COLORS });
     }
-    if (!idx.length) return;
-    const mat = this.paletteMaterial();
+    if (!idx.length) return [];
+    const mat = this.palette ??= this.paletteMaterial();
     const g = new THREE.BufferGeometry();
     for (const [name, a, n] of [['position', pos, 3], ['uv', uv, 2], ['lmuv', lm, 2], ['normal', nrm, 3], ['tangentS', tan, 3], ['tangentT', tan, 3]]) g.setAttribute(name, new THREE.Float32BufferAttribute(a, n));
     const parts = [[idx, mat]];
@@ -475,8 +478,7 @@ export class WorldRenderer {
     }
     const meshes = parts.flatMap(([list, m]) => inSquares(g, list, m, 700));
     meshes[0].userData.dispose = () => { mat.uniforms.map.value.dispose(); this.sheet?.dispose(); mat.uniforms.relief.value.dispose(); };
-    this.group.add(...meshes);
-    this.details = meshes.map((mesh) => ({ mesh, test: this.occlusion.add(mesh.geometry.boundingBox) }));
+    return meshes;
   }
 
   // Colours of the small volumes, and their roughness and metal.
@@ -591,7 +593,9 @@ export class WorldRenderer {
 
   build() {
     this.group.add(this.buildModel(0, 'opaque', [0, 0, 0]));
-    this.buildDetails();
+    const details = this.buildDetails();
+    this.group.add(...details);
+    this.details = details.map((mesh) => ({ mesh, test: this.occlusion.add(mesh.geometry.boundingBox) }));
     this.buildFurniture();
     for (const ent of this.world.brushEnts) {
       if (!ent.visible) continue;
@@ -606,6 +610,16 @@ export class WorldRenderer {
       const obj = this.buildModel(ent.model, mode, ent.origin);
       if (ent.breakable) this.breakableMeshes.set(ent.index, obj);
       if (ent.keys.targetname === 'cafe_service') this.cafeView = new CafeView(this.group, obj, ent, this.map.entities);
+      if (ent.pivot) {
+        const handles = this.buildDetails(ent), hinge = new THREE.Group();
+        if (handles.length) obj.add(...handles);
+        q2t([...ent.pivot, 0], hinge.position);
+        obj.position.copy(hinge.position).negate();
+        hinge.add(obj);
+        this.leaves.set(ent.index, hinge);
+        this.group.add(hinge);
+        continue;
+      }
       this.group.add(obj);
     }
     this.addCeilingLights();
@@ -789,6 +803,9 @@ export class WorldRenderer {
     for (const t of seen) t.dispose();
   }
 
+  // What the brush hit by a trace moves with, if it is a door.
+  leafOf(hit) { return this.leaves.get(hit - 100000) ?? null; }
+
   setBroken(index, broken) {
     const m = this.breakableMeshes.get(index);
     if (m) m.visible = !broken;
@@ -797,6 +814,7 @@ export class WorldRenderer {
   update(camera, cafe, now) {
     const { high } = this;
     this.cafeView?.update(camera, cafe, now);
+    for (const [index, hinge] of this.leaves) hinge.rotation.y = THREE.MathUtils.degToRad(this.world.brushEnts[index].angle);
     showNextPhoto();
     if (high) this.clouds?.update(this.renderer, performance.now() / 1000);
     if (this.furniture.get(!high).work) this.buildFurniture(PAUSE);

@@ -4,6 +4,7 @@ import * as THREE from '/vendor/three.module.js';
 import { parseMap } from '/shared/mapdata.js';
 import { MAPS, DEFAULT_MAP } from '/shared/maps.js';
 import { Cafeteria } from '/shared/cafeteria.js';
+import { Doors } from '/shared/doors.js';
 import { LOOKS, PC_REACH, TALK_REACH, findPc, isLook } from '/shared/campus.js';
 import { World } from '/shared/collision.js';
 import {
@@ -252,6 +253,7 @@ async function loadMap(id, show) {
   S.map = parseMap(buf);
   S.world = new World(S.map);
   S.cafe = new Cafeteria(S.world);
+  S.doors = new Doors(S.world);
   S.pc = armed ? null : findPc(S.map.entities);
   radar.setMap(S.map, S.world.bombTargets, id);
   S.glass = glassPanes(S.world);
@@ -1051,11 +1053,14 @@ function useCampus() {
   return true;
 }
 
+// A door or a coffee machine.
+function serviceAction(st) { return S.cafe.action(st, S, serverNow()) ?? S.doors.action(st, S, serverNow()); }
+
 // What the contextual button does here, if anything.
 function availableAction(st) {
   const g = S.game;
   if (!g || (g.ph !== 'live' && g.ph !== 'warmup')) return null;
-  if (g.ph === 'warmup' || st.onground === -1) return S.cafe.action(st, S, serverNow()) ?? campusAction(st);
+  if (g.ph === 'warmup' || st.onground === -1) return serviceAction(st) ?? campusAction(st);
   if (S.team === T && st.slots[5] && S.world.inBombTarget(st.origin)) return 'plant';
   if (S.team === CT && g.b.s === 'planted') {
     // within reach once crouched, which the button takes care of
@@ -1063,7 +1068,7 @@ function availableAction(st) {
     const eye = feet - PLAYER_MINS[1][2] + VIEW_DUCK;
     if (Math.hypot(g.b.p[0] - st.origin[0], g.b.p[1] - st.origin[1], g.b.p[2] - eye) < RULES.defuseRange - 2) return 'defuse';
   }
-  return S.cafe.action(st, S, serverNow());
+  return serviceAction(st);
 }
 
 // Buttons for the next command, from the fingers and the helpers.
@@ -1398,6 +1403,13 @@ function applyWorldState(ws) {
   }
   cafe.state = next;
   cafe.move(now);
+  const { doors } = S, moved = ws.doors || {};
+  for (const { name, min, max } of doors.all.values()) {
+    const s = moved[name];
+    if (s && s.at !== doors.state[name]?.at && now - s.at < 200) audio.door(s.open, min.map((v, i) => (v + max[i]) / 2));
+  }
+  doors.state = moved;
+  doors.move(now);
   const broken = new Set(ws.broken);
   for (const b of S.world.brushEnts) {
     if (!b.breakable) continue;
@@ -1464,7 +1476,7 @@ function bleed(pos, dir) {
   // splat on a wall behind the victim
   const end = [pos[0] + dir[0] * 96, pos[1] + dir[1] * 96, pos[2] + dir[2] * 96 - 20];
   const tr = S.world.traceLine(pos, end);
-  if (tr.fraction < 1 && !tr.sky) effects.bloodSplat(tr.endpos, tr.normal);
+  if (tr.fraction < 1 && !tr.sky) effects.bloodSplat(tr.endpos, tr.normal, S.worldRenderer.leafOf(tr.ent));
 }
 
 // Names of the others on the campus, and what they write in the chat, above their heads.
@@ -1511,7 +1523,7 @@ function handleEvent(ev, priv = false) {
       if (ev.h === 1) {
         const dir = norm3([ev.d[0] - ev.s[0], ev.d[1] - ev.s[1], ev.d[2] - ev.s[2]]);
         const tr = S.world.traceLine(ev.s, [ev.d[0] + dir[0] * 4, ev.d[1] + dir[1] * 4, ev.d[2] + dir[2] * 4]);
-        effects.impact(ev.d, tr.fraction < 1 ? tr.normal : [-dir[0], -dir[1], -dir[2]], tr.sky);
+        effects.impact(ev.d, tr.fraction < 1 ? tr.normal : [-dir[0], -dir[1], -dir[2]], tr.sky, S.worldRenderer.leafOf(tr.ent));
         if (!ev.pellet) audio.impact(ev.d);
       }
       break;
@@ -1681,7 +1693,7 @@ function handlePredicted(evs) {
           if (dist >= tr.fraction * 8192 - 0.01 && tr.fraction < 1) {
             const brush = tr.ent >= 100000 ? S.world.brushEnts[tr.ent - 100000] : null;
             if (!brush || !brush.breakable) {
-              effects.impact(tr.endpos, tr.normal, tr.sky);
+              effects.impact(tr.endpos, tr.normal, tr.sky, S.worldRenderer.leafOf(tr.ent));
               if (!tr.sky && dir === ev.dir) audio.impact(tr.endpos);
             }
           }
@@ -2239,6 +2251,7 @@ function frame(now) {
   }
   if (S.connected && S.mapReady) {
     S.cafe.move(serverNow());
+    S.doors.move(serverNow());
     updateAimAssist(dt);
     S.acc += dt;
     let n = 0;

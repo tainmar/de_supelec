@@ -218,6 +218,11 @@ export class World {
         broken: false,
         keys: e,
       };
+      if (e.pivot) { // the leaf of a swing door, drawn shut in the map and left open here: see doors.js
+        ent.pivot = e.pivot.trim().split(/\s+/).map(Number);
+        ent.shut = { mins: ent.mins, maxs: ent.maxs };
+        this.turn(ent, Number(e.distance));
+      }
       // Breakables with health 0 are unbreakable in GoldSrc.
       if (ent.breakable && ent.health <= 0) ent.breakable = false;
       if (e.spawnflags && (parseInt(e.spawnflags, 10) & 1) && e.classname === 'func_breakable') ent.breakable = false; // "only trigger"
@@ -237,7 +242,33 @@ export class World {
     return this.sets[ent.model].contents([p[0] - o[0], p[1] - o[1], p[2] - o[2]], usehull === null ? null : PLAYER_MAXS[usehull]) !== CONTENTS.EMPTY;
   }
 
+  // Turns the leaf of a door around its hinge, by an angle in degrees from where the map draws it.
+  // It lets players through while it moves, and is solid at both ends of its course, multiples of a right angle.
+  turn(ent, angle) {
+    const a = (angle * Math.PI) / 180, [px, py] = ent.pivot, { mins, maxs } = ent.shut;
+    ent.angle = angle;
+    ent.moving = angle % 90 !== 0;
+    ent.cos = ent.moving ? Math.cos(a) : Math.round(Math.cos(a));
+    ent.sin = ent.moving ? Math.sin(a) : Math.round(Math.sin(a));
+    const xs = [], ys = [];
+    for (const x of [mins[0] - px, maxs[0] - px]) for (const y of [mins[1] - py, maxs[1] - py]) { xs.push(px + x * ent.cos - y * ent.sin); ys.push(py + x * ent.sin + y * ent.cos); }
+    ent.mins = [Math.min(...xs), Math.min(...ys), mins[2]];
+    ent.maxs = [Math.max(...xs), Math.max(...ys), maxs[2]];
+  }
+
+  // The leaf stays where it is: the trace turns the other way.
+  traceTurned(ent, start, end, ext) {
+    const [px, py] = ent.pivot, { cos, sin } = ent;
+    const back = ([x, y, z]) => [px + (x - px) * cos + (y - py) * sin, py - (x - px) * sin + (y - py) * cos, z];
+    const tr = this.sets[ent.model].trace(back(start), back(end), ext && (cos === 0 ? [ext[1], ext[0], ext[2]] : ext));
+    const [nx, ny] = tr.normal;
+    tr.normal[0] = nx * cos - ny * sin; tr.normal[1] = nx * sin + ny * cos;
+    for (let k = 0; k < 3; k++) tr.endpos[k] = start[k] + tr.fraction * (end[k] - start[k]);
+    return tr;
+  }
+
   traceEnt(ent, start, end, ext) {
+    if (ent.angle) return this.traceTurned(ent, start, end, ext);
     const o = ent.origin;
     if (o[0] === 0 && o[1] === 0 && o[2] === 0) return this.sets[ent.model].trace(start, end, ext);
     const tr = this.sets[ent.model].trace([start[0] - o[0], start[1] - o[1], start[2] - o[2]], [end[0] - o[0], end[1] - o[1], end[2] - o[2]], ext);
@@ -259,7 +290,9 @@ export class World {
     for (const ent of this.solidEnts) {
       if (ent.broken) continue;
       if (ent.maxs[0] < lo0 || ent.mins[0] > hi0 || ent.maxs[1] < lo1 || ent.mins[1] > hi1 || ent.maxs[2] < lo2 || ent.mins[2] > hi2) continue;
+      if (ent.moving) continue;
       const tr = this.traceEnt(ent, start, end, ext);
+      if (ent.pivot && tr.startsolid) continue; // the leaf came to rest on somebody: they walk out of it
       if (tr.fraction < total.fraction) { tr.ent = 100000 + ent.index; total = tr; }
     }
     if (boxes) {

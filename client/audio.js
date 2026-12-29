@@ -175,6 +175,17 @@ export class Audio {
     }
   }
 
+  // The latch, the hinges, then the leaf against its stop or back in its frame.
+  door(open, pos) {
+    if (!this.ready() || Math.hypot(...pos.map((v, i) => v - this.listenerPos[i])) > 900) return;
+    const d = this.out(pos, 0.5);
+    if (open) this.tone(d, { type: 'square', freq: 1250, freqEnd: 420, dur: 0.05, gain: 0.12 });
+    this.noiseBurst(d, { dur: 0.5, attack: 0.16, freq: 420, freqEnd: 240, gain: 0.35 });
+    this.tone(d, { t0: 0.06, type: 'triangle', freq: open ? 310 : 260, freqEnd: open ? 390 : 210, attack: 0.12, dur: 0.36, gain: 0.05 });
+    this.tone(d, { t0: 0.48, freq: open ? 96 : 132, freqEnd: 46, dur: 0.16, gain: open ? 0.25 : 0.6 });
+    if (!open) this.noiseBurst(d, { t0: 0.48, dur: 0.09, attack: 0.004, freq: 900, freqEnd: 300, gain: 0.6 });
+  }
+
   shot(weapon, pos, silenced = false) {
     if (!this.ready()) return;
     weapon = WEAPONS[weapon]?.profile || weapon;

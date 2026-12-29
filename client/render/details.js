@@ -43,7 +43,8 @@ const DOORS = new Set(['c1a1_dr1b', 'c1a3firedr01', 'core_urban_090']);
 
 // Calls box(face, centre, half sizes along [across the face, up, outwards], axes, colour) and
 // disc(face, centre, radius, thickness, axes, colour). blocked(a, b): whether something solid stands between two points.
-export function addDetails(map, fi, box, disc, blocked) {
+// hinge: [x, y], for the leaf of a door that opens.
+export function addDetails(map, fi, box, disc, blocked, hinge = null) {
   const { faceInts: I, faceFloats: F, verts } = map, o = fi * FACE_INTS, fo = fi * FACE_FLOATS;
   const n = [F[fo], F[fo + 1], F[fo + 2]];
   if (Math.abs(n[2]) > 0.1) return;
@@ -95,12 +96,12 @@ export function addDetails(map, fi, box, disc, blocked) {
   const free = (a, d) => !blocked(at(a < 0 ? a0 + 3 : a1 - 3, z0 + 40, 4), at(a < 0 ? a0 - d : a1 + d, z0 + 40, 4));
   const leaf = !blocked(at((a0 + a1) / 2, z0 + 40, 2), at((a0 + a1) / 2, z0 + 40, -9)) || !blocked(at((a0 + a1) / 2, z0 + 40, -9), at((a0 + a1) / 2, z0 + 40, -11));
   const flat = [a0 - 2, a1 + 2].every((a) => !blocked(at(a, z0 + 40, 2), at(a, z0 + 40, -2))); // opened flat against a wall
-  const hang = free(1, 14) ? 1 : -1, x = hang > 0 ? a1 - 5 : a0 + 5; // handle on the free side
+  const hang = hinge ? (side(hinge) < (a0 + a1) / 2 ? 1 : -1) : free(1, 14) ? 1 : -1, x = hang > 0 ? a1 - 5 : a0 + 5; // handle on the free side
   bar(x - 1.1, x + 1.1, z0 + 35, z0 + 45, 0.5, STEEL);
   box(fi, at(x, z0 + 41, 1.4), [0.45, 0.45, 1.2], axes, STEEL);
   box(fi, at(x - hang * 2.2, z0 + 41, 2.4), [2.7, 0.5, 0.4], axes, STEEL);
   bar(a0 + 2, a1 - 2, z0 + 1, z0 + 9, 0.25, STEEL);
-  if (leaf || flat) return;
+  if (hinge || leaf || flat) return;
   const c = 3.2; // casing, on the wall around the door
   for (const [xa, xb, ya, yb] of [[a0 - c, a0, z0, z1 + c], [a1, a1 + c, z0, z1 + c], [a0, a1, z1, z1 + c]]) {
     box(fi, at((xa + xb) / 2, (ya + yb) / 2, 0), [(xb - xa) / 2, (yb - ya) / 2, 1.4], axes, CASING);

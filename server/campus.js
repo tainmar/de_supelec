@@ -44,7 +44,10 @@ export class Campus extends Room {
   applyDamage() { /* nobody gets hurt */ }
 
   step() {
-    if (this.players.size) this.people.step(this.players, this.time);
+    if (this.players.size) {
+      this.people.step(this.players, this.time);
+      if (this.tick % PEOPLE_EVERY === 0 && this.doors.serve(this.people.all, (p, d) => this.people.on(p, p.s + d), this.time, this.players)) this.worldVersion++;
+    }
     super.step();
   }
 

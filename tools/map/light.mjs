@@ -54,7 +54,22 @@ export async function bake(map, textures, { bounces = 4, threads = Math.min(20, 
   await Promise.all(workers.map((w) => w.terminate()));
   if (linear) return total;
   for (let i = 0; i < n; i++) map.lighting[i] = tone(total[i]);
+  lightLeaves(map);
   return total;
+}
+
+// The edges of a door that opens are buried in its frame where the map draws it: they take the light of its two sides.
+export function lightLeaves(map) {
+  const { faceInts: I, faceFloats: F, lighting: L } = map;
+  for (const e of map.entities) if (e.pivot) {
+    const m = map.models[Number(e.model.slice(1))], faces = Array.from({ length: m.numfaces }, (_, i) => m.firstface + i);
+    const thin = m.maxs[0] - m.mins[0] < m.maxs[1] - m.mins[1] ? 0 : 1, sum = [0, 0, 0];
+    const luxels = (f) => { const o = f * FACE_INTS; return [I[o + 3], I[o + 4] * I[o + 5]]; };
+    const isSide = (f) => Math.abs(F[f * FACE_FLOATS + thin]) > 0.9;
+    let count = 0;
+    for (const f of faces.filter(isSide)) { const [at, k] = luxels(f); for (let i = 0; i < k * 3; i++) sum[i % 3] += L[at + i]; count += k; }
+    for (const f of faces.filter((x) => !isSide(x))) { const [at, k] = luxels(f); for (let i = 0; i < k * 3; i++) L[at + i] = Math.round(sum[i % 3] / count); }
+  }
 }
 
 export const tone = (x) => Math.max(0, Math.min(255, Math.round(255 * Math.pow(TONE.scale * x, TONE.gamma))));

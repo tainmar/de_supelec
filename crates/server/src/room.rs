@@ -176,6 +176,8 @@ pub struct Player {
     pub sheet: Option<Sheet>,
     /// how many they were given
     pub sheets: u32,
+    /// until when they are eating a slice of pizza
+    pub full_until: f64,
     /// none for someone who is not signed in
     pub account: Option<i64>,
 }
@@ -432,6 +434,7 @@ impl Room {
             sheet: None,
             sheets: 0,
             account: None,
+            full_until: 0.0,
         };
         self.players.insert(id, p);
         self.roster_dirty = true;
@@ -1727,6 +1730,7 @@ impl Room {
             "answers" => self.grade_exam(id, &msg["a"]),
             "guide" => self.guide(id, truthy(&msg["no"])),
             "talk" => self.talk(id, msg["n"].as_f64().map_or(0, int32)),
+            "pizza" => self.take_slice(id),
             "ping" => {
                 if let Some(rtt) = msg["rtt"].as_f64() {
                     p.ping = rtt.clamp(0.0, 9999.0);

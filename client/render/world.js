@@ -132,9 +132,9 @@ function inSquares(g, idx, material, side = 1600) {
   });
 }
 
-// Mirror of the weight room: x and z ranges, plane y. room: x range, back wall. It is only seen from outside through the
-// door, a range of y in the wall on the +x side, from no further than reach.
-const MIRROR = { x: [-850, -650], z: [34, 150], y: 2338, room: [-869, -630, 2640], door: [2396, 2452], reach: 900 };
+// Mirror of the weight room: x and z ranges, plane y. room: its x range and back wall; y1: where it widens to the right of the
+// entrance. From the gym it only shows through the large doors: their plane x, range of y and names; from no further than reach.
+const MIRROR = { x: [-865, -769], z: [34, 150], y: 2053, room: [-869, -630, 2640], y1: 2336, door: [2123, 2296], doorX: -743, doors: ['bibliotheque_1', 'bibliotheque_2'], reach: 900 };
 
 // Procedural textures with painted windows: their dark parts reflect like glass.
 const GLOSSY_DARK = new Set(['facade', 'vitres_nord', 'rez2_win', 'rez2_bay', 'rez1_facade', 'car_glass']);
@@ -778,12 +778,14 @@ export class WorldRenderer {
   }
 
   seesMirror(camera) {
-    const x = camera.position.x, y = -camera.position.z, { room, door } = MIRROR;
+    const x = camera.position.x, y = -camera.position.z, { room, y1, door, doorX } = MIRROR;
     if (y < MIRROR.y || x < room[0] || camera.position.y > 200) return false;
-    if (x <= room[1]) return y < room[2];
-    if (x > room[1] + MIRROR.reach || this.world.brushEnts.some((e) => e.keys.targetname === 'muscu' && !e.angle)) return false;
-    // from the gym: does a line to the mirror go through the door?
-    const at = MIRROR.x.map((mx) => MIRROR.y + ((y - MIRROR.y) * (room[1] - mx)) / (x - mx));
+    if (x <= doorX || (y > y1 && x <= room[1])) return y < room[2];
+    if (x > doorX + MIRROR.reach) return false;
+    // from the gym: is a door open, and does a line to the mirror go through the doorway?
+    const leaves = this.world.brushEnts.filter((e) => MIRROR.doors.includes(e.keys.targetname));
+    if (leaves.length && leaves.every((e) => !e.angle)) return false;
+    const at = MIRROR.x.map((mx) => MIRROR.y + ((y - MIRROR.y) * (doorX - mx)) / (x - mx));
     return Math.max(...at) > door[0] && Math.min(...at) < door[1];
   }
 

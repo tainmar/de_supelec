@@ -10,6 +10,16 @@ de_supelec is the Supélec campus at Gif, in the browser. You walk around it wit
 - **The match plays like CS 1.6**: its rules, economy, movement and recoil. When in doubt, do what 1.6 does.
 - **The players read French.** Text on screen is in French and has the humour of the campus. Code, comments and docs are in English.
 
+## Before you touch the map
+
+The plans of the real building are in `docs/plans/`. Read its `README.md` first: which file is which floor, how to go from the plan to the game, which rooms are known.
+
+- **Look at the plan before you add or change a room**, and say in the pull request which room it is (`F2-13`).
+- **Who is right:** a former student who remembers, then a photo or video of the time, then the plan, then nobody. The plans date from 2023.
+- **Do not redraw what exists to fit the plan.** The game is not to scale, and the matches are played on it. If something looks wrong, ask before moving it.
+- **Do only the zone you were asked for.** No new building, floor or room on the side: suggest it instead.
+- **No other plan, photo or video in the repository** unless its licence allows it: the repository is public.
+
 ## How to develop
 
 ```bash

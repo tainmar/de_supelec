@@ -195,6 +195,7 @@ node tools/map/paths.mjs             # the ways of the students and teachers, af
 
 The lighting uses every core and takes nearly all the time: on 4 cores, the school alone took 2 minutes even with `--fast`.
 
+- The plans of the real building are in [`docs/plans/`](docs/plans/README.md), with the position of each room in the game.
 - Units: 1 ≈ 1 inch. Floors at z = 17 and z = 237. A new texture is declared in `maps/textures.json` (size) and drawn in `client/render/materials.js` or `textures.js`.
 - Sides that are never visible: `NULL` texture. Walls that are invisible and only block players: `clip`. Furniture: `func_detail` entity. With `"solid" "0"`, it is drawn but players pass through it: use it on anything that barely sticks out of a wall (a painted door), otherwise players catch on it when they walk along the wall. Lamps: `light` entities; sun and sky: `light_environment`.
 - Doors that open: one `func_door_rotating` entity per leaf, drawn shut, 3 units thick and flush with the wall on the side it opens to. `pivot` is its hinge (`x y`), `distance` the angle it opens by (degrees, counter-clockwise seen from above, a multiple of 90). The leaves of a double door share a `targetname`. They are in `portes.map`, for the campus walk only; `portes-fixes.map` has the leaves that never move, for the match in the school: a doorway of the school that gets a door goes in both.
@@ -216,6 +217,7 @@ Furniture, belongings and cars are modelled in code in `client/objects/`, one fi
 - **de_supelec** map: CS 1.6 map made in 2007 by the BDE list Enjoy (see [History](#history)), provided by the owner of this repository. The original WAD textures (including `supelec.wad`) are not available: the signs (Cafet', RU, logo…) are redrawn procedurally.
 - Campus materials (`client/render/campus.js`: stone floor, slatted ceiling, coloured panels, wood, floors) and the hall mural: redrawn procedurally, with the "Lipdub Supélec 2010" and the music video of "Computer Camp Love" by Datarock as visual references. No image from these videos is used.
 - Logos of the student lists (`client/assets/listes/`): they belong to the lists that drew them, and are not under a free licence. Taken from the videos of these lists on YouTube and from their channels. The dances and the lipdub are played from YouTube, not copied.
+- Plans in `docs/plans/`: [CentraleSupelec/maps](https://github.com/CentraleSupelec/maps), **MIT**. Not served with the game.
 - Photo textures, **CC0 1.0**:
   - [ambientCG](https://ambientcg.com): Tiles043, WoodFloor051, Concrete034, Metal032, Grass004 (`lawn`);
   - [Poly Haven](https://polyhaven.com): corrugated_iron, metal_plate, painted_plaster_wall (`plaster`), asphalt_02 (`asphalt`), gravel_floor (`gravel`), bark_brown_02 (`bark`), forrest_ground_01 (`undergrowth`), and the HDR sky `kloofendal_48d_partly_cloudy_puresky`.

@@ -1,6 +1,6 @@
 // The light of the campus, computed by Blender (Cycles) on what the browser draws:
 //   npm run light, for this and what the floors reflect (probes.mjs)
-//   node tools/scene/bake.mjs [folder of a scene already exported]   → client/assets/light/, client/render/fine-print.js
+//   node tools/scene/bake.mjs [folder to keep the scene in]   → client/assets/light/, client/render/fine-print.js
 // BLENDER: where it is, if it is not in the PATH. SAMPLES: rays per sample of light, 2048 by default.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -105,7 +105,7 @@ if (!isMainThread) {
   parentPort.postMessage(squares(workerData.share, workerData.of));
 } else {
   const folder = process.argv[2] ?? fs.mkdtempSync(path.join(os.tmpdir(), 'scene-'));
-  if (!fs.existsSync(path.join(folder, 'scene.json'))) execFileSync(process.execPath, [path.join(HERE, 'export.mjs'), folder], { stdio: 'inherit' });
+  execFileSync(process.execPath, [path.join(HERE, 'export.mjs'), folder], { stdio: 'inherit' });
   const of = Math.max(1, Math.min(16, os.availableParallelism() - 2)), rows = height + Math.ceil((nx * ny * nz * 6) / WIDTH);
   const parts = await Promise.all(Array.from({ length: of }, (_, share) => new Promise((ok, ko) => { const w = new Worker(new URL(import.meta.url), { workerData: { share, of } }); w.once('message', ok); w.once('error', ko); })));
   for (const name of ['pixels', 'corners', 'open']) { const file = fs.openSync(path.join(folder, `${name}.bin`), 'w'); for (const p of parts) fs.writeSync(file, Buffer.from(p[name].buffer)); fs.closeSync(file); }

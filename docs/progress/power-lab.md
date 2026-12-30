@@ -27,7 +27,18 @@ A new place at the end of the north-east wing, from the main hall: a gallery tha
 
 ## Where it stands
 
-The map, the objects, the light and their tests are written, and played. The QA judges it now.
+The map, the objects, the light and their tests are written, and played. A first review refused it on 30 December 2026: what it found is repaired, and the QA judges it again.
+
+What the first review found, and what became of it:
+
+- **The corridor was torn open** where the wings cross: one saw the garden through 13 units of missing wall. Closed; a test looks to the sides and up from the whole corridor, and another checks that everything one looks at on the stairs is drawn: the edge of the floor upstairs was not.
+- **The guide and the newcomer waited for each other** behind a corner. That is told in `guide-round-corners`: 100 visits out of 100 arrive now.
+- **The bots no longer saw a pit whose wall leans.** Their smaller steps climbed it. Nobody climbs what is too steep to stand on: tested at 40, 55 and 75 degrees.
+- **One could not pass anybody between the benches**: the lane from one side of the lab to the other is 94 wide instead of 48, tested.
+- **Seen from above, the benches were a drawing repeated four times.** Each group now stands a little its own way, with all that is on it.
+- **Bands of light on the walls of the stairs, and a line along the yellow partitions**: each step, and each block one bumps into, cut the wall behind it into pieces with their own light. They no longer do.
+- **The gallery was pink and its floor brown**, dyed by the orange beams under the skylights. Blender now sends back less of their colour (`bounce` in `client/render/materials.js`), and the gallery has lamps.
+- **A dark rectangle in the main hall, in the matches**: the block that fills a hollow at the foot of the sculpture was cut out of its face. It is not drawn, and bullets go through it.
 
 Found on the way, and repaired here:
 
@@ -35,7 +46,7 @@ Found on the way, and repaired here:
 - **The plan got 40 % smaller**, because the lab is far to the east. A place at the end of a wing now counts only for whoever is there; the others drag the plan to see it.
 - **The light in the air stopped before the room**: its furniture took the light of the corridor.
 - **Thin railings broke up from afar**: they are smoothed by the samples of each pixel (`VEIL` in `client/render/surface.js`). The other railings of the campus could have the same.
-- **A newcomer stayed behind a railing**: whoever only held the stick towards the guide was stopped at the top of the stairs of the north hall, 27 times out of 56 before this branch. The ways go through the middle of narrow passages, and the guide waits past a corner. The rest is in `guide-round-corners`.
+- **A newcomer stayed behind a railing**: whoever only held the stick towards the guide was stopped at the top of the stairs of the north hall, 27 times out of 56 before this branch. The ways go through the middle of narrow passages. The rest is in `guide-round-corners`.
 - **The bots called the lab a trap**: their steps of 48 units missed its stairs, 48 wide. They look closer before they say so.
 - **Trees 180 metres away** took a thousand triangles each: a third of that now, past a hundred metres, on a phone.
 

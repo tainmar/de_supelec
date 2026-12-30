@@ -157,7 +157,14 @@ export const SCENARIOS = {
     await see('7-there');
     for (let i = 0; await text(phone, '.t-action').catch(() => '') !== 'Jouer au foot'; i++) { assert.ok(i < 80, 'no football'); await face([36, 2174]); await phone.stick(0, 1); await phone.frames(8); }
     await phone.stick();
+    // even right in front of the student: they have come to play, not to talk
+    const beside = await guide();
+    await phone.stand([beside[0] + 34, beside[1], beside[2] + 1], 180);
+    await phone.frames(8);
+    assert.equal(await stage(), 'there');
+    assert.equal(await text(phone, '.t-action'), 'Jouer au foot');
     await shown('jouer', 3);
+    await see('8-play');
     await phone.tap('.t-action');
     await phone.until(() => window.__S.foot.playing, { seconds: 60 });
     await mark('playing');

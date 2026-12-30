@@ -122,13 +122,18 @@ function line(back, to) {
     const a = way[i], b = way[j], k = Math.ceil(Math.hypot(X[b] - X[a], Y[b] - Y[a]) / 8), floor = [Z[a]];
     for (let m = 1; m < k; m++) floor.push(Z[at(X[a] + ((X[b] - X[a]) * m) / k, Y[a] + ((Y[b] - Y[a]) * m) / k, floor[m - 1])]);
     floor[k] = Z[b];
-    const bend = (from, to) => { // the point furthest from a straight slope, then the same on each side of it
-      let most = 9, worst = -1;
-      for (let m = from + 1; m < to; m++) { const off = Math.abs(floor[m] - floor[from] - ((floor[to] - floor[from]) * (m - from)) / (to - from)); if (off > most) { most = off; worst = m; } }
+    const room = floor.map((z, m) => wide(at(X[a] + ((X[b] - X[a]) * m) / k, Y[a] + ((Y[b] - Y[a]) * m) / k, z)));
+    const bend = (from, to) => { // a point where the slope changes most, or else where there is much less room than its two ends tell, then the same on each side of it
+      const furthest = (of, far, size) => {
+        let which = -1;
+        for (let m = from + 1; m < to; m++) { const d = size(of[from] + ((of[to] - of[from]) * (m - from)) / (to - from) - of[m]); if (d > far) { far = d; which = m; } }
+        return which;
+      };
+      let worst = furthest(floor, 9, Math.abs);
+      if (worst < 0) worst = furthest(room, G / 2, Number);
       if (worst < 0) return;
       bend(from, worst);
-      const x = X[a] + ((X[b] - X[a]) * worst) / k, y = Y[a] + ((Y[b] - Y[a]) * worst) / k;
-      out.push([Math.round(x), Math.round(y), floor[worst], wide(at(x, y, floor[worst]))]);
+      out.push([Math.round(X[a] + ((X[b] - X[a]) * worst) / k), Math.round(Y[a] + ((Y[b] - Y[a]) * worst) / k), floor[worst], room[worst]]);
       bend(worst, to);
     };
     bend(0, k);

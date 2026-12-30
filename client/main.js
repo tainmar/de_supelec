@@ -2449,7 +2449,7 @@ function updateHud(now, dt) {
 }
 
 // The first minute of a newcomer, see guide.js.
-const guide = new Guide({ store, send: (m) => send(m), people, labels, keys: () => LAYOUTS[layout].move, touch: () => S.touch });
+const guide = new Guide({ store, send: (m) => S.link?.keep(m, S.seq), people, labels, keys: () => LAYOUTS[layout].move, touch: () => S.touch });
 
 // ------------------------------------------------------------------ main loop
 

@@ -184,6 +184,28 @@ fn one_can_say_no_go_elsewhere_or_leave_and_the_guide_goes_back_to_their_life() 
 }
 
 #[test]
+fn whoever_was_cut_off_learns_what_the_guide_did_meanwhile() {
+    let mut r = room("campus");
+    let (a, _) = newcomer(&mut r, "Alice");
+    let key = r.welcome(a)["key"].as_str().unwrap().to_owned();
+    let who = person(&r, a).id;
+    for (until, name) in [(Stage::Lead, "lead"), (Stage::Over, "over")] {
+        // the network breaks, and the one who guides them goes on without a word
+        let visit = r.p(a).visit;
+        r.part(a, visit, false, None);
+        while stage(&r, a) != Some(until) {
+            r.seconds(1.0);
+            assert!(r.p(a).away);
+        }
+        let ear = Ear::default();
+        r.come_back(&key, &mut Some(Box::new(ear.clone()))).unwrap();
+        r.steps(4);
+        let told = &ear.events("pev", "guide")[0];
+        assert_eq!((told["s"].as_str(), told["n"].as_u64()), (Some(name), Some(who as u64)));
+    }
+}
+
+#[test]
 fn one_waits_for_somebody_who_lags_and_calls_them() {
     let mut r = room("campus");
     let (a, ear) = newcomer(&mut r, "Alice");

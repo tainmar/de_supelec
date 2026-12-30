@@ -3,9 +3,10 @@
 //! A match lives in its own task, which steps it 60 times a second and is alone to touch it. Connections only send it
 //! messages. What travels:
 //!   to the server    first a JSON `Hello`; then binary inputs [number u32, x i8, y i8, buttons u8], one per tick
-//!   to the browser   JSON for what is rare (who plays, goals); binary states 30 times a second:
+//!   to the browser   JSON for what is rare (who plays, goals); binary states 30 times a second, fewer when it reads slowly:
 //!                    [number of the last input used u32, the match as written by football::Match::write]
 
+mod pace;
 mod room;
 
 use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
@@ -13,6 +14,7 @@ use axum::extract::{Extension, State};
 use axum::response::Response;
 use axum::routing::get;
 use axum::{Json, Router};
+pub use pace::{GONE, Pace};
 use room::{Join, Room, ToRoom};
 use serde::{Deserialize, Serialize};
 use sim::constants::CLOSE_IDLE;
@@ -20,7 +22,7 @@ use std::any::Any;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{mpsc, oneshot, watch};
 
 const MAX_ROOMS: usize = 100;
 const MAX_WATCHERS: usize = 40; // per match
@@ -28,6 +30,7 @@ const MAX_MESSAGE: usize = 4096;
 const MAX_WRITTEN: usize = 1 << 20; // bytes, for one browser and not gone yet
 const BURST: f64 = 300.0; // messages, then 200/s sustained: a player sends 60
 const PER_SECOND: f64 = 200.0;
+const CLOSING: Duration = Duration::from_secs(5); // left to the browser to answer that it closes too
 
 type Announce = Arc<dyn Fn(&Summary) + Send + Sync>;
 type Keep = Arc<dyn Fn(Played) + Send + Sync>;
@@ -217,6 +220,7 @@ async fn serve(mut ws: WebSocket, football: Football, visitor: Option<Visitor>) 
             }
         };
         let (out, inbox) = mpsc::channel(120);
+        let (state, last) = watch::channel(vec![]);
         let (answer, accepted) = oneshot::channel();
         let join = Join {
             watch: hello.t == Kind::Watch,
@@ -226,12 +230,13 @@ async fn serve(mut ws: WebSocket, football: Football, visitor: Option<Visitor>) 
             campus: hello.campus.as_ref().map(|(room, id)| (clean(room, 8), *id)),
             account: visitor.as_ref().and_then(|v| v.account),
             out,
+            state,
             answer,
         };
         if room.send(ToRoom::Join(join)).await.is_ok()
             && let Ok(id) = accepted.await
         {
-            entered = Ok((room, id, inbox));
+            entered = Ok((room, id, inbox, last));
             break;
         }
         if hello.code.is_some() {
@@ -239,7 +244,7 @@ async fn serve(mut ws: WebSocket, football: Football, visitor: Option<Visitor>) 
             break;
         }
     }
-    let (room, id, mut inbox) = match entered {
+    let (room, id, mut inbox, mut last) = match entered {
         Ok(all) => all,
         Err(why) => {
             let _ = ws.send(Message::Text(serde_json::json!({ "t": "error", "k": why }).to_string().into())).await;
@@ -247,20 +252,27 @@ async fn serve(mut ws: WebSocket, football: Football, visitor: Option<Visitor>) 
         }
     };
     let mut ping = tokio::time::interval(Duration::from_secs(10));
+    let mut pace = Pace::default();
     let mut heard = tokio::time::Instant::now();
     let mut tokens = BURST;
     loop {
         tokio::select! {
+            biased; // what is rare goes first, and what they answer before one more state
             out = inbox.recv() => {
                 let Some(out) = out else {
                     // the room let go of them: they touched nothing for too long
                     let _ = ws.send(Message::Close(Some(CloseFrame { code: CLOSE_IDLE, reason: "idle".into() }))).await;
+                    // they may still be answering a ping: without waiting for their own goodbye, they would miss ours
+                    let _ = tokio::time::timeout(CLOSING, async { while let Some(Ok(_)) = ws.recv().await {} }).await;
                     break;
                 };
-                // a phone that fell off the network must not hold the task for ever
-                match tokio::time::timeout(Duration::from_secs(10), ws.send(out)).await {
-                    Ok(Ok(())) => {}
-                    _ => break,
+                if !send(&mut ws, out).await {
+                    break;
+                }
+            }
+            _ = ping.tick() => {
+                if pace.is_gone() || !send(&mut ws, pace.ping()).await {
+                    break;
                 }
             }
             message = ws.recv() => {
@@ -277,6 +289,10 @@ async fn serve(mut ws: WebSocket, football: Football, visitor: Option<Visitor>) 
                         _ => Ok(()),
                     },
                     Some(Ok(Message::Text(t))) if t.len() < 200 => room.send(ToRoom::Text { id, text: t.to_string() }).await,
+                    Some(Ok(Message::Pong(ping))) => {
+                        pace.answered(&ping);
+                        Ok(())
+                    }
                     Some(Ok(Message::Close(_))) | None | Some(Err(_)) => break,
                     _ => Ok(()),
                 };
@@ -284,12 +300,22 @@ async fn serve(mut ws: WebSocket, football: Football, visitor: Option<Visitor>) 
                     break;
                 }
             }
-            _ = ping.tick() => {
-                if heard.elapsed() > Duration::from_secs(30) || ws.send(Message::Ping(Default::default())).await.is_err() {
+            // only the last state: those they were too slow to read are of no use any more
+            Ok(()) = last.changed(), if !pace.is_late() => {
+                let state = last.borrow_and_update().clone();
+                if !send(&mut ws, Message::Binary(state.into())).await {
+                    break;
+                }
+                if let Some(ping) = pace.mark() && !send(&mut ws, ping).await {
                     break;
                 }
             }
         }
     }
     let _ = room.send(ToRoom::Leave(id)).await;
+}
+
+/// Whether it left. A phone that fell off the network must not hold the task for ever.
+async fn send(ws: &mut WebSocket, message: Message) -> bool {
+    matches!(tokio::time::timeout(GONE, ws.send(message)).await, Ok(Ok(())))
 }

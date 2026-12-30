@@ -4,15 +4,15 @@ use crate::link::Link;
 use crate::telemetry;
 use axum::extract::ws::{CloseFrame, Message, WebSocket};
 use axum::http::HeaderMap;
-use football_server::Visitor;
+use football_server::{GONE, Pace, Visitor};
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
 use opentelemetry::KeyValue;
 use opentelemetry::trace::Span;
 use serde_json::{Value, json};
 use std::panic::{AssertUnwindSafe, catch_unwind};
-use std::sync::Arc;
-use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering::Relaxed};
+use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 use tokio::sync::Notify;
 use tokio::sync::mpsc::{UnboundedReceiver, UnboundedSender, unbounded_channel};
@@ -25,7 +25,6 @@ const PING_EVERY: Duration = Duration::from_secs(15);
 const CLOSING: Duration = Duration::from_secs(5); // left to the browser to answer that it closes too
 const BURST: f64 = 300.0; // messages, then 200/s sustained
 const PER_SECOND: f64 = 200.0;
-const STALLED: Duration = Duration::from_secs(30); // to take one message: longer, nobody reads any more
 /// Bytes one browser may leave waiting, twice what already stops its snapshots. Past it, the connection ends: the memory is everyone's.
 const TOO_MUCH: usize = 2 << 20;
 
@@ -33,8 +32,17 @@ const TOO_MUCH: usize = 2 << 20;
 #[derive(Clone)]
 struct Outbox {
     queue: UnboundedSender<Message>,
-    waiting: Arc<AtomicUsize>,
+    waiting: Arc<Waiting>,
     overflow: Arc<Notify>,
+}
+
+/// What was sent to a browser and is still on its way.
+#[derive(Default)]
+struct Waiting {
+    /// here, in the queue
+    bytes: AtomicUsize,
+    /// farther, in the network
+    pace: Mutex<Pace>,
 }
 
 impl Outbox {
@@ -43,7 +51,7 @@ impl Outbox {
         if self.waiting() + size > TOO_MUCH {
             return self.overflow.notify_one();
         }
-        self.waiting.fetch_add(size, Relaxed);
+        self.waiting.bytes.fetch_add(size, Relaxed);
         drop(self.queue.send(message)); // refused once the connection is over
     }
 }
@@ -53,10 +61,17 @@ impl Link for Outbox {
         !self.queue.is_closed()
     }
     fn waiting(&self) -> usize {
-        self.waiting.load(Relaxed)
+        self.waiting.bytes.load(Relaxed)
+    }
+    fn is_late(&self) -> bool {
+        lock(&self.waiting.pace).is_late()
     }
     fn send(&self, text: String) {
         self.push(Message::Text(text.into()));
+        let ping = lock(&self.waiting.pace).mark();
+        if let Some(ping) = ping {
+            self.push(ping);
+        }
     }
     fn close(&self, code: u16, reason: &'static str) {
         self.push(Message::Close(Some(CloseFrame { code, reason: reason.into() })));
@@ -67,27 +82,25 @@ fn size(message: &Message) -> usize {
     if let Message::Text(text) = message { text.len() } else { 0 }
 }
 
-async fn write(mut to: SplitSink<WebSocket, Message>, mut queue: UnboundedReceiver<Message>, waiting: &AtomicUsize) {
+async fn write(mut to: SplitSink<WebSocket, Message>, mut queue: UnboundedReceiver<Message>, waiting: &Waiting) {
     while let Some(message) = queue.recv().await {
         let (size, last) = (size(&message), matches!(message, Message::Close(_)));
-        if !matches!(timeout(STALLED, to.send(message)).await, Ok(Ok(()))) {
+        if !matches!(timeout(GONE, to.send(message)).await, Ok(Ok(()))) {
             return;
         }
-        waiting.fetch_sub(size, Relaxed);
+        waiting.bytes.fetch_sub(size, Relaxed);
         if last {
             return sleep(CLOSING).await;
         }
     }
 }
 
-/// Ends when the browser no longer answers.
-async fn check_alive(outbox: &Outbox, alive: &AtomicBool) {
-    loop {
+/// Ends when the browser no longer reads.
+async fn check_alive(outbox: &Outbox) {
+    while !lock(&outbox.waiting.pace).is_gone() {
+        let ping = lock(&outbox.waiting.pace).ping();
+        outbox.push(ping);
         sleep(PING_EVERY).await;
-        if !alive.swap(false, Relaxed) {
-            return;
-        }
-        outbox.push(Message::Ping(Default::default()));
     }
 }
 
@@ -101,21 +114,14 @@ impl Drop for Player {
     }
 }
 
-async fn read(
-    mut from: SplitStream<WebSocket>,
-    outbox: &Outbox,
-    alive: &AtomicBool,
-    hub: &Hub,
-    visitor: &Visitor,
-    headers: &HeaderMap,
-) {
+async fn read(mut from: SplitStream<WebSocket>, outbox: &Outbox, hub: &Hub, visitor: &Visitor, headers: &HeaderMap) {
     let mut player = Player(None);
     let (mut tokens, mut refilled) = (BURST, Instant::now());
     while let Some(Ok(message)) = from.next().await {
         let text = match message {
             Message::Text(text) => text,
-            Message::Pong(_) => {
-                alive.store(true, Relaxed);
+            Message::Pong(ping) => {
+                lock(&outbox.waiting.pace).answered(&ping);
                 continue;
             }
             Message::Close(_) => return,
@@ -171,11 +177,10 @@ pub async fn serve(socket: WebSocket, hub: Arc<Hub>, visitor: Visitor, headers: 
     let (to, from) = socket.split();
     let (sender, queue) = unbounded_channel();
     let outbox = Outbox { queue: sender, waiting: Arc::default(), overflow: Arc::default() };
-    let alive = AtomicBool::new(true);
     tokio::select! {
-        () = read(from, &outbox, &alive, &hub, &visitor, &headers) => {}
+        () = read(from, &outbox, &hub, &visitor, &headers) => {}
         () = write(to, queue, &outbox.waiting) => {}
-        () = check_alive(&outbox, &alive) => {}
+        () = check_alive(&outbox) => {}
         () = outbox.overflow.notified() => {}
     }
 }

@@ -1,5 +1,5 @@
 //! One game room: authoritative simulation of players, rounds, bomb and economy.
-use crate::campus::Campus;
+use crate::campus::{Campus, PEOPLE_EVERY};
 use crate::grenades::{Grenades, Target, shield_hit};
 use crate::link::Link;
 use crate::quests::{EXAM_BURST, Sheet};
@@ -53,6 +53,7 @@ const UNSTUCK_AFTER_FIGHT: f64 = 5000.0;
 const UNSTUCK_AGAIN: f64 = 60000.0;
 /// Bytes waiting for a browser too slow to read them, above which snapshots are skipped.
 const TOO_SLOW: usize = 1 << 20;
+const MOST_EVENTS: usize = 500; // that wait for the next snapshot of one player
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Planted {
@@ -131,6 +132,10 @@ pub struct Player {
     pub yaw: f64,
     pub events: Vec<Value>,
     last_world_version: u64,
+    /// ticks of their last snapshot, and of the last one with the people of the campus
+    last_snapshot: u64,
+    last_people: u64,
+    roster_due: bool,
     last_chat: Option<f64>,
     chat_tokens: f64,
     /// sheets of an exam they may still ask for, and when that was counted
@@ -155,10 +160,16 @@ pub struct Player {
 impl Player {
     /// Something for them only, in the next snapshot.
     pub fn tell(&mut self, event: Value) {
-        self.events.push(event);
+        if self.events.len() < MOST_EVENTS {
+            self.events.push(event);
+        }
     }
     fn add_money(&mut self, amount: i32) {
         self.money = (self.money + amount).clamp(0, rules::MAX_MONEY);
+    }
+    /// Not when the last snapshots are still on their way to a slow browser: the next one replaces them.
+    fn is_ready(&self) -> bool {
+        self.link.is_open() && !self.link.is_late() && self.link.waiting() < TOO_SLOW
     }
     fn undress(&mut self) {
         (self.armor, self.helmet, self.defuser) = (0, false, false);
@@ -233,6 +244,8 @@ pub struct Room {
     pub grenades: Grenades,
     pub world_version: u64,
     pub events: Vec<Value>,
+    /// those of the last snapshots, with their tick, for whoever skipped one
+    past_events: Vec<(u64, Value)>,
     pub roster_dirty: bool,
     last_roster_sent: f64,
     pub empty_since: Option<Instant>,
@@ -263,6 +276,12 @@ fn clean(text: &str, unwanted: &[char]) -> String {
 /// A number as JavaScript's `v | 0` sees it.
 pub fn int32(v: f64) -> i32 {
     if v.is_finite() { (v.trunc() % 4_294_967_296.0) as i64 as i32 } else { 0 }
+}
+
+/// For how many ticks. Words can come late, but not the noise of a shot.
+fn still_worth_telling(event: &Value) -> u64 {
+    let words = matches!(event["e"].as_str(), Some("bomb" | "info" | "kill" | "msg" | "say"));
+    (if words { 5.0 } else { 0.5 } * TICK_RATE) as u64
 }
 
 fn heading(yaw: f64) -> [f64; 2] {
@@ -297,6 +316,7 @@ impl Room {
             grenades: Grenades::default(),
             world_version: 1,
             events: vec![],
+            past_events: vec![],
             roster_dirty: true,
             last_roster_sent: f64::NEG_INFINITY,
             empty_since: Some(Instant::now()),
@@ -361,6 +381,9 @@ impl Room {
             yaw: 0.0,
             events: vec![],
             last_world_version: 0,
+            last_snapshot: self.tick,
+            last_people: 0,
+            roster_due: true,
             last_chat: None,
             chat_tokens: 5.0,
             exam_tokens: (EXAM_BURST, self.time),
@@ -1498,23 +1521,24 @@ impl Room {
             "ph": self.phase.name(), "pe": num(self.phase_end), "rn": self.round, "sc": [self.score[T], self.score[CT]],
             "be": num(self.buy_end), "b": self.bomb.json(), "wv": self.world_version,
         });
+        let events = std::mem::take(&mut self.events);
         let shared = json!({
             "t": "s", "tk": self.tick, "tm": num(self.time), "pl": bodies, "gr": self.grenades.snapshot(), "g": game,
-            "ev": std::mem::take(&mut self.events),
+            "ev": events,
         })
         .to_string();
         let shared = &shared[..shared.len() - 1];
 
-        let roster = (self.roster_dirty || self.time - self.last_roster_sent > 1000.0)
-            .then(|| (self.roster_message(true), self.roster_message(false)));
-        if roster.is_some() {
+        if self.roster_dirty || self.time - self.last_roster_sent > 1000.0 {
             self.roster_dirty = false;
             self.last_roster_sent = self.time;
+            self.players.values_mut().for_each(|p| p.roster_due = true);
         }
-        let around = self.campus.as_ref().filter(|_| self.people_due());
+        let roster_due = self.players.values().any(|p| p.roster_due && p.is_ready());
+        let roster = roster_due.then(|| (self.roster_message(true), self.roster_message(false)));
         let changed = |p: &Player| p.last_world_version != self.world_version;
-        let world = self.players.values().any(changed).then(|| self.world_state());
-        for p in self.players.values_mut().filter(|p| p.link.is_open()) {
+        let world = self.players.values().any(|p| changed(p) && p.is_ready()).then(|| self.world_state());
+        for p in self.players.values_mut().filter(|p| p.is_ready()) {
             let mut own = json!({
                 "ack": p.last_seq, "hp": p.health, "ar": p.armor, "hm": i32::from(p.helmet), "mn": p.money,
                 "kit": i32::from(p.defuser), "al": i32::from(p.alive), "tm2": p.team,
@@ -1522,23 +1546,28 @@ impl Room {
             if p.alive {
                 own["me"] = p.sim.pack();
             }
-            if let Some(campus) = around {
+            if let Some(campus) = self.campus.as_ref().filter(|_| self.tick - p.last_people >= PEOPLE_EVERY) {
                 own["np"] = campus.people.around(p.sim.origin);
+                p.last_people = self.tick;
             }
-            if !p.events.is_empty() {
-                own["pev"] = std::mem::take(&mut p.events).into();
+            let skipped = self.past_events.iter().filter(|(tick, _)| *tick > p.last_snapshot).map(|(_, event)| event.clone());
+            let events: Vec<_> = skipped.chain(std::mem::take(&mut p.events)).collect();
+            if !events.is_empty() {
+                own["pev"] = events.into();
             }
-            if p.last_world_version != self.world_version {
-                own["ws"] = world.clone().unwrap_or_default();
+            if let Some(world) = world.as_ref().filter(|_| changed(p)) {
+                own["ws"] = world.clone();
                 p.last_world_version = self.world_version;
             }
-            if p.link.waiting() < TOO_SLOW {
-                p.link.send(format!("{shared},{}", &own.to_string()[1..]));
-            }
-            if let Some((full, ct)) = &roster {
+            p.last_snapshot = self.tick;
+            p.link.send(format!("{shared},{}", &own.to_string()[1..]));
+            if let Some((full, ct)) = roster.as_ref().filter(|_| p.roster_due) {
                 p.link.send(if p.team == CT { ct.clone() } else { full.clone() });
+                p.roster_due = false;
             }
         }
+        self.past_events.extend(events.into_iter().map(|event| (self.tick, event)));
+        self.past_events.retain(|(tick, event)| self.tick - tick < still_worth_telling(event));
     }
 
     /// What does not change often: broken windows, weapons on the ground, doors.

@@ -6,7 +6,7 @@ use serde_json::{Value, json};
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use tokio::sync::{mpsc, oneshot};
+use tokio::sync::{mpsc, oneshot, watch};
 use tokio::time::MissedTickBehavior;
 
 const SEND_EVERY: u32 = 2; // ticks between two states
@@ -44,7 +44,10 @@ pub struct Join {
     pub team: Option<u8>,
     pub campus: Option<(String, u32)>,
     pub account: Option<i64>,
+    /// What is rare: who plays, goals.
     pub out: mpsc::Sender<Message>,
+    /// The last state, which replaces the one before.
+    pub state: watch::Sender<Vec<u8>>,
     /// Dropped without an answer when there is no place left.
     pub answer: oneshot::Sender<u32>,
 }
@@ -105,6 +108,7 @@ struct Person {
     account: Option<i64>,
     slot: Option<usize>, // none for those who watch
     out: mpsc::Sender<Message>,
+    state: watch::Sender<Vec<u8>>,
     inputs: VecDeque<(u32, Input)>,
     used: u32,  // number of the last input
     still: u32, // ticks since they touched something
@@ -250,6 +254,7 @@ impl Live {
             account: j.account,
             slot,
             out: j.out,
+            state: j.state,
             inputs: VecDeque::new(),
             used: 0,
             still: 0,
@@ -406,8 +411,7 @@ impl Live {
             self.m.write(&mut state);
             for p in self.people.values() {
                 state[..4].copy_from_slice(&p.used.to_le_bytes());
-                // full: they are too slow to follow, the next state replaces this one anyway
-                let _ = p.out.try_send(Message::Binary(state.clone().into()));
+                p.state.send_replace(state.clone());
             }
         }
     }
@@ -423,7 +427,18 @@ mod tests {
     fn enter_as(live: &mut Live, team: Option<u8>, account: Option<i64>) -> (u32, mpsc::Receiver<Message>) {
         let (out, inbox) = mpsc::channel(100_000);
         let (answer, mut id) = oneshot::channel();
-        live.join(Join { watch: team.is_none(), name: "A".into(), look: String::new(), team, campus: None, account, out, answer });
+        let state = watch::channel(vec![]).0;
+        live.join(Join {
+            watch: team.is_none(),
+            name: "A".into(),
+            look: String::new(),
+            team,
+            campus: None,
+            account,
+            out,
+            state,
+            answer,
+        });
         (id.try_recv().unwrap(), inbox)
     }
 

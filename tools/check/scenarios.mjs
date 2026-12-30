@@ -321,7 +321,7 @@ export const SCENARIOS = {
     let last = null, goals = 0, shooting = false, half = false, moves = 0;
     for (let i = 0; i < 2400; i++) {
       await phone.frames(9, step);
-      const now = await phone.page.evaluate(() => { const { last: s } = window.__S.foot, m = window.__check.match; return s && m && { server: m, me: s.players[s.me], team: s.me < 5 ? 0 : 1, mine: s.owner === s.me, ball: s.ball, style: s.style, near: Math.min(...s.players.filter((p, i) => i % 5 && (i < 5) !== (s.me < 5)).map((p) => Math.hypot(p.x - s.players[s.me].x, p.y - s.players[s.me].y))) }; });
+      const now = await phone.page.evaluate(() => { const { last: s } = window.__S.foot, m = window.__check.match; return s && m && { server: m, me: s.players[s.me], team: s.me < 5 ? 0 : 1, mine: s.owner === s.me, ball: s.ball, style: s.style, rest: s.rest, near: Math.min(...s.players.filter((p, i) => i % 5 && (i < 5) !== (s.me < 5)).map((p) => Math.hypot(p.x - s.players[s.me].x, p.y - s.players[s.me].y))) }; });
       if (!now) break;
       last = now;
       const { me, ball, team, mine, server } = now, goal = [team ? -20 : 20, 0];
@@ -332,7 +332,7 @@ export const SCENARIOS = {
       await phone.stick((to[0] - me.x) / d, (to[1] - me.y) / d);
       // Chrome takes the other finger away with the one that leaves: the stick is let go of, and pushed again at the next turn
       if (shooting) { await phone.up(4); await phone.stick(); shooting = false; } else if (mine && d < 11) { await phone.down(4, ...await phone.middle('#foot .b-shoot')); shooting = true; }
-      else if (mine && now.near < 1.8) {
+      else if (mine && now.near < 1.8 && !now.rest) {
         await phone.tap('#foot .b-trick');
         await phone.stick();
         const beaten = await phone.page.evaluate(() => { const { classList: c } = document.getElementById('footFlair'), on = c.contains('on'); c.remove('on'); return on; });
@@ -341,6 +341,7 @@ export const SCENARIOS = {
     }
     await phone.stick();
     assert.equal(last?.server.phase, 'End', 'the match goes to its end');
+    assert.ok(goals > 0, 'somebody scores');
     assert.ok(moves > 0 && last.style[0] + last.style[1] > 0, 'the moves work, and give style');
     const unlit = await phone.page.evaluate(() => window.__S.foot.stage.bodies.filter((b) => { let lit = false; b?.root.traverse((o) => { lit ||= o.isSkinnedMesh && /bib evening/.test(o.material.customProgramCacheKey()); }); return !lit; }).length);
     assert.equal(unlit, 0, 'players in bibs have the light of the evening');

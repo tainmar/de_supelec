@@ -361,3 +361,35 @@ fn one_sees_whom_the_pass_is_for_and_where_the_shot_goes() {
     play(&mut m, 0.3, |_| {});
     assert!(m.shot_mark(me).unwrap().1 > low, "held longer, it goes higher");
 }
+
+#[test]
+fn a_move_that_is_not_possible_yet_does_not_cancel_a_shot() {
+    let (mut m, me) = duel(2, V2(-12.0, 8.0));
+    m.players[4].rest = 1.0;
+    m.set_input(me, Input { dir: V2(1.0, 0.0), buttons: button::SHOOT });
+    play(&mut m, 0.2, |_| {});
+    m.set_input(me, Input { dir: V2(1.0, 0.0), buttons: button::SHOOT | button::TRICK });
+    play(&mut m, 0.1, |_| {});
+    m.set_input(me, Input { dir: V2(1.0, 0.0), buttons: 0 });
+    m.step();
+    assert!(m.ball.shot);
+}
+
+/// Protecting the ball gains a moment, not the match.
+#[test]
+fn someone_who_stands_still_with_the_ball_ends_up_losing_it() {
+    let mut kept = Vec::new();
+    for seed in 0..60 {
+        let (mut m, me) = duel(seed * 29 + 3, V2(3.0, 0.0));
+        m.set_input(me, Input::default());
+        let mut time = 0.0;
+        while m.ball.owner == Some(4) && time < 60.0 {
+            m.step();
+            time += DT;
+        }
+        kept.push(time);
+    }
+    kept.sort_by(f32::total_cmp);
+    println!("kept standing still: {:.1} s half of the time, {:.1} s at most", kept[30], kept[59]);
+    assert!(kept[30] < 5.0 && kept[59] < 20.0, "{kept:?}");
+}

@@ -47,9 +47,8 @@ impl Match {
                 }
                 continue;
             }
-            if down & button::TRICK != 0 && owner == Some(p) {
+            if down & button::TRICK != 0 && owner == Some(p) && self.trick(p, h.input.dir, now & button::SPRINT != 0) {
                 self.humans[slot].charge = Kick::None; // a shot held then let go of: a feint
-                self.trick(p, h.input.dir, now & button::SPRINT != 0);
             }
             for (bit, kick) in [(button::PASS, Kick::Pass), (button::THROUGH, Kick::Through), (button::SHOOT, Kick::Shoot)] {
                 let h = &mut self.humans[slot];
@@ -306,7 +305,7 @@ impl Match {
                         continue;
                     }
                     // a body in between: one has to go round it, or to slide
-                    if pl.act == Act::Tackle && (self.ball.pos - owner.pos).unit().dot((pl.pos - owner.pos).unit()) < -0.6 {
+                    if pl.act == Act::Tackle && self.shielded_from(q, p) {
                         continue;
                     }
                     self.add_style(p, 0.1);
@@ -590,6 +589,12 @@ impl Match {
             return None;
         }
         self.shot_goal(h.player as usize, self.charge(slot), h.input.dir)
+    }
+
+    /// Is the body of the owner of the ball between it and `p`?
+    pub(crate) fn shielded_from(&self, owner: usize, p: usize) -> bool {
+        let body = self.players[owner].pos;
+        (self.ball.pos - body).unit().dot((self.players[p].pos - body).unit()) < -0.6
     }
 
     /// The closest opponent, goalkeeper aside, when they are that near.

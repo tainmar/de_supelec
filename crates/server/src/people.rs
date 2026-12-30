@@ -3,7 +3,7 @@
 //! collision test, and they are not obstacles. Positions are on the floor, in game units; everything is decided here.
 use crate::guide::{Stage, Tour};
 use crate::random::Random;
-use crate::ways::{ASIDE, length, nearest};
+use crate::ways::{ASIDE, Near, length, nearest};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sim::campus::{ACTS, TALK_REACH, place_at};
@@ -345,6 +345,20 @@ impl Person {
         self.s = (self.s + speed * DT).min(self.length);
         self.speed = Some(if self.arrived() { 0.0 } else { speed });
         self.follow(1.0 - exp(-DT * 9.0));
+        self.keep_to_the_way();
+    }
+
+    // The body is a little behind on the way, and would cut its corners: not by more than the room there is.
+    fn keep_to_the_way(&mut self) {
+        self.on(self.s - 60.0);
+        let from = self.leg;
+        self.on(self.s);
+        let Some(Way { points, .. }) = &self.way else { return };
+        let Near { at, far, .. } = nearest(&points[from..=self.leg + 1], [self.x, self.y, self.z + 36.0]);
+        // little by little: they may come from aside
+        let back = (far - at[3].max(1.0)).clamp(0.0, 4.0) / far.max(1.0);
+        self.x += (at[0] - self.x) * back;
+        self.y += (at[1] - self.y) * back;
     }
 
     /// How far behind them on the way somebody is (negative: ahead), and how far aside.

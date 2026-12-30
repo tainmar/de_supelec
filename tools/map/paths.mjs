@@ -92,17 +92,37 @@ function straight(a, b, least) {
   }
   return Math.abs(z - Z[b]) < 8;
 }
-// Room for a body on the floor, up to a step above or below z. Lifted less under a low lintel.
-const stands = (x, y, z) => [19, 9, 1].some((up) => { const t = world.playerTrace([x, y, z + up], [x, y, z - 22], 0); return !t.startsolid && t.fraction < 1; });
-// The grid is coarse: the same with the body itself, close to the walls.
+// Where a body stands on the floor, up to a step above or below z; null where there is no room. Lifted less under a low lintel.
+function ground(x, y, z) {
+  for (const up of [19, 9, 1]) { const t = world.playerTrace([x, y, z + up], [x, y, z - 22], 0); if (!t.startsolid && t.fraction < 1) return t.endpos[2]; }
+  return null;
+}
+// The grid is coarse, and does not see a thin post: the same with the body itself. Many ways share a leg.
+const fits = new Map();
 function bodyFits(a, b) {
-  const k = Math.ceil(Math.hypot(X[b] - X[a], Y[b] - Y[a]) / 8);
+  const leg = a * N + b;
+  if (!fits.has(leg)) fits.set(leg, alongside(a, b));
+  return fits.get(leg);
+}
+function alongside(a, b) {
+  const k = Math.ceil(Math.hypot(X[b] - X[a], Y[b] - Y[a]) / 2);
   for (let i = 1, h = Z[a]; i < k; i++) {
-    const x = X[a] + ((X[b] - X[a]) * i) / k, y = Y[a] + ((Y[b] - Y[a]) * i) / k, n = at(x, y, h);
-    h = Z[n];
-    if (space[n] < 4 && !stands(x, y, h)) return false;
+    const x = X[a] + ((X[b] - X[a]) * i) / k, y = Y[a] + ((Y[b] - Y[a]) * i) / k;
+    h = Z[at(x, y, h)];
+    if (ground(x, y, h) === null) return false;
   }
   return true;
+}
+// A place as it is written: to a tenth, and still where a body fits.
+function written(x, y, z) {
+  const near = [0, 1, -1, 2, -2, 4, -4].flatMap((i) => [0, 1, -1, 2, -2, 4, -4].map((j) => [i, j])).sort((p, q) => Math.hypot(...p) - Math.hypot(...q));
+  const all = near.map((d) => [x, y].map((v, c) => Math.round(v * 10 + d[c]) / 10));
+  return all.find((q) => ground(...q, z) !== null) ?? all[0];
+}
+// How far a body can step aside, on the worst side of a line that goes towards dx, dy.
+function beside(x, y, z, dx, dy) {
+  const far = 8 * G, k = far / Math.hypot(dx, dy);
+  return Math.min(...[k, -k].map((s) => Math.max(...[19, 9, 1].map((up) => { const t = world.playerTrace([x, y, z + up], [x - dy * s, y + dx * s, z + up], 0); return t.startsolid ? 0 : t.fraction * far; }))));
 }
 const wide = (n) => Math.max(0, space[n]) * G; // free on each side, beyond the body
 function line(back, to) {
@@ -120,20 +140,24 @@ function line(back, to) {
     const j = far.at(-1);
     // the floor under the straight line: a point where the slope changes
     const a = way[i], b = way[j], k = Math.ceil(Math.hypot(X[b] - X[a], Y[b] - Y[a]) / 8), floor = [Z[a]];
-    for (let m = 1; m < k; m++) floor.push(Z[at(X[a] + ((X[b] - X[a]) * m) / k, Y[a] + ((Y[b] - Y[a]) * m) / k, floor[m - 1])]);
+    const spot = (m) => [X[a] + ((X[b] - X[a]) * m) / k, Y[a] + ((Y[b] - Y[a]) * m) / k];
+    for (let m = 1; m < k; m++) { const z = Z[at(...spot(m), floor[m - 1])]; floor.push(ground(...spot(m), z) ?? z); }
     floor[k] = Z[b];
-    const room = floor.map((z, m) => wide(at(X[a] + ((X[b] - X[a]) * m) / k, Y[a] + ((Y[b] - Y[a]) * m) / k, z)));
+    const room = floor.map((z, m) => {
+      const [x, y] = spot(m);
+      return Math.min(wide(at(x, y, z)), Math.floor(beside(x, y, z, X[b] - X[a], Y[b] - Y[a])));
+    });
     const bend = (from, to) => { // a point where the slope changes most, or else where there is much less room than its two ends tell, then the same on each side of it
       const furthest = (of, far, size) => {
         let which = -1;
         for (let m = from + 1; m < to; m++) { const d = size(of[from] + ((of[to] - of[from]) * (m - from)) / (to - from) - of[m]); if (d > far) { far = d; which = m; } }
         return which;
       };
-      let worst = furthest(floor, 9, Math.abs);
+      let worst = furthest(floor, 4, Math.abs);
       if (worst < 0) worst = furthest(room, G / 2, Number);
       if (worst < 0) return;
       bend(from, worst);
-      out.push([Math.round(X[a] + ((X[b] - X[a]) * worst) / k), Math.round(Y[a] + ((Y[b] - Y[a]) * worst) / k), floor[worst], room[worst]]);
+      out.push([...written(...spot(worst), floor[worst]), floor[worst], room[worst]]);
       bend(worst, to);
     };
     bend(0, k);

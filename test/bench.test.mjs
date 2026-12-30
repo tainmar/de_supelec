@@ -65,8 +65,12 @@ test('the details leave out each part of high quality in turn, wait until it is 
   assert.match(first, /^Parvis.*tout 40 ; .*sans halo 20 ; .*rien de tout ça 20$/);
   assert.match(second, /^Cafétéria/);
   assert.ok(details.seconds < 60);
-  const phone = new Details(() => {}, () => true, 'medium');
-  for (const part of PHONE_PARTS) assert.equal(phone.steps.filter(({ without }) => without.length === 1 && without[0] === part).length, 2, `${part}, in the two places`);
+  const phone = new Details(() => {}, () => true, 'medium'), at = (name) => phone.steps.filter(({ spot }) => phone.lines[spot][0] === name);
+  for (const place of ['Grand hall', 'Cafétéria']) for (const part of PHONE_PARTS) assert.equal(at(place).filter(({ without }) => without.length === 1 && without[0] === part).length, 1, `${part}, ${place}`);
+  assert.deepEqual(at('Parvis').map(({ name }) => name), ['tout', 'sans arbres']);
+  const [end] = at('Grand hall à la fin');
+  assert.deepEqual([phone.steps.at(-1), end.pose, end.without], [end, phone.steps[0].pose, []], 'the same as at the start: is the phone hot?');
+  assert.ok(phone.seconds < 60);
 });
 
 test('one jolt does not change what a part costs', () => {
@@ -88,7 +92,7 @@ test('both measures go to their result, whatever comes from the address of the p
   for (const [k, value] of Object.entries(page)) Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
   try {
     const renderer = { getContext: () => ({ getExtension: () => null, getParameter: () => 'a graphics card', drawingBufferWidth: 1266, drawingBufferHeight: 585 }) };
-    for (const [details, result] of [[false, /^60 images\/s en moyenne, 60 pour/], [undefined, /^60 images/], [() => {}, /^Parvis, en ms par image : tout 4,2 ;/]]) {
+    for (const [details, result] of [[false, /^60 images\/s en moyenne, 60 pour/], [undefined, /^60 images/], [() => {}, /^Grand hall, en ms par image : tout 4,2 ;/]]) {
       elements.clear();
       const bench = new Bench({ renderer, quality: new Quality({ phone: true }), ready: () => true, enter() {}, details });
       let now = 1000;

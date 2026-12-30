@@ -1,11 +1,11 @@
 ---
 title: The main hall is the last place where an iPhone cannot keep up
-status: ready
+status: in-progress
 priority: P1
 domain: performance
 gpu: no
-assignee: none
-files: client/bench.js, client/render/surface.js, client/render/sight.js, client/objects/hall.js
+assignee: JustinPar
+files: client/bench.js, client/render/surface.js, client/render/materials.js, client/render/world.js
 ---
 
 ## What the player will see
@@ -23,3 +23,14 @@ A sharp picture in the main hall, as everywhere else: today the phone draws it a
 Measured on 2026-12-30, medium quality, https, picture of 1398 x 549. From 30 to 42 s of the walk, a picture stays 22 ms at 65 % of the size, 5 of which are spent by the page itself; everywhere else, 17 ms at the full size. So it is the graphics card, and more than the number of pixels: at 65 % there are less than half of them. On a computer that place is one of the lightest (120 draws, 110,000 triangles). To look at first: what is drawn several times over the same pixel (glass, boards, the sculpture), and what is far behind the walls of the hall. The phone is also warmer at the end of the walk: a walk that starts there would tell.
 
 The old look, online until that day: 59.9 and 48.1 on the same phone, a picture of 1398 x 480.
+
+**What was found.** Neither the number of objects, nor what is drawn over something else (1.35 times each pixel, there as elsewhere, whatever the order), nor a hidden pass. In the north of the hall, 90 % of the picture worked out a reflection: the floor, but also the slats of the ceiling (29 %) and the raw concrete of the sculpture (26 %), where nobody sees one. Elsewhere in the building, 25 to 50 %.
+
+**What changes.** On phones, ceilings and raw concrete (`MATTE` in `client/render/materials.js`) reflect nothing any more. Share of the picture that works out a reflection, along the walk of `/?bench`:
+
+| Second of the walk | 8 | 16 | 20 | 28 | 33 | 37 | 38 | 39 |
+|---|---|---|---|---|---|---|---|---|
+| before | 28 % | 40 % | 39 % | 53 % | 40 % | 82 % | 90 % | 88 % |
+| after | 23 % | 27 % | 23 % | 31 % | 27 % | 30 % | 32 % | 26 % |
+
+**Still to be known.** In another measure of the same day, the slow passages were at 18, 21 and 33 seconds: a phone that gets hot is slower everywhere. `/?bench=details` now begins and ends in the main hall, which tells one from the other.

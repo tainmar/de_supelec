@@ -1,6 +1,7 @@
 // /?bench: the same walk through the campus on every phone, then how smoothly it was drawn. Only the numbers of real
 // phones say whether the game is smooth. /?bench=low (or medium, high) measures one level of quality. /?bench=details
-// stands still in two places and leaves out, one by one, the parts of high quality: what each of them costs there.
+// stands still in a few places and leaves out, one by one, the parts of that quality: what each of them costs there. On a phone it
+// begins and ends in the main hall: slower at the end, the phone is hot, and the place has nothing to do with it.
 // Nothing is sent.
 import { PARTS, PHONE_PARTS } from './quality.js';
 
@@ -41,11 +42,16 @@ export class Walk {
 }
 
 // Each step: a place, and what is left out there. sharp: pixels drawn per point of the screen, at most.
-const SPOTS = [['Parvis', { eye: [96, -2480, 265], pitch: 0, yaw: 90 }], ['Cafétéria', { eye: [480, -1232, 301], pitch: 0, yaw: 150 }]];
+const FORECOURT = ['Parvis', { eye: [96, -2480, 265], pitch: 0, yaw: 90 }], CAFETERIA = ['Cafétéria', { eye: [480, -1232, 301], pitch: 0, yaw: 150 }];
+const HALL = { eye: [1141, 3546, 301], pitch: 0, yaw: 82 };
 const NAMES = { surfaces: 'surfaces', floors: 'reflets au sol', models: 'objets et arbres', grass: 'herbe', sky: 'nuages', air: 'ombres et brume', glow: 'halo',
   shine: 'reflets', wear: 'grain et usure', sun: 'soleil', corners: 'coins sombres', trees: 'arbres', smooth: 'bords lissés' };
 const triesOf = (parts, sizes) => [['tout', []], ...parts.map((part) => [`sans ${NAMES[part]}`, [part]]), ...sizes.map((s) => [`image à ${String(s).replace('.', ',')}`, [], s]), ['rien de tout ça', parts]];
-const TRIES = { high: triesOf(PARTS, [1.5, 1]), medium: triesOf(PHONE_PARTS, [1]) };
+const PHONE = triesOf(PHONE_PARTS, [1]), only = (...parts) => triesOf(parts, []).slice(0, 1 + parts.length);
+const STOPS = {
+  high: [FORECOURT, CAFETERIA].map((spot) => [...spot, triesOf(PARTS, [1.5, 1])]),
+  medium: [['Grand hall', HALL, PHONE], [...CAFETERIA, PHONE], [...FORECOURT, only('trees')], ['Grand hall à la fin', HALL, only()]],
+};
 const SETTLE = 900, MEASURE = 1700; // milliseconds
 // Screens show a picture every 16.7 ms: one that takes 18 stays for 33, like one that takes 30. Drawn that many times in
 // a row, the difference shows.
@@ -54,8 +60,8 @@ export const TIMES = 4;
 export class Details {
   // apply(without, sharp): draws the next pictures that way. ready(): it is so
   constructor(apply, ready, level = 'high') {
-    Object.assign(this, { apply, ready, step: -1, times: [], lines: SPOTS.map(([name]) => [name]) });
-    this.steps = SPOTS.flatMap(([, pose], spot) => TRIES[level].map(([name, without, sharp]) => ({ spot, pose, name, without, sharp })));
+    Object.assign(this, { apply, ready, step: -1, times: [], lines: STOPS[level].map(([name]) => [name]) });
+    this.steps = STOPS[level].flatMap(([, pose, tries], spot) => tries.map(([name, without, sharp]) => ({ spot, pose, name, without, sharp })));
     this.seconds = this.steps.length * (SETTLE + MEASURE) / 1000;
   }
   get left() { return Math.ceil((this.steps.length - Math.max(0, this.step)) * (SETTLE + MEASURE) / 1000); }

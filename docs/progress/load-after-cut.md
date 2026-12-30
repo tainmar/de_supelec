@@ -1,0 +1,22 @@
+---
+title: A body that was loading during a network cut
+status: ready
+priority: P2
+domain: bugs
+gpu: no
+assignee: none
+files: client/render/players.js, tools/check/scenarios.mjs
+---
+
+## What the player will see
+
+Someone whose model was downloading when the network went away has their own clothes again when it comes back.
+
+## Done when
+
+- Interrupt a model and its texture on purpose. Check that the download resumes, the person can be seen and nobody changes in full view.
+- The reconnection check distinguishes a recovered transfer from a permanently missing file. A broken asset still fails.
+
+## Where it stands
+
+On `651e303` gameplay resumed but `reconnection` failed on warnings for the body and texture of eleve14. The same scenario passed again. In a separate browser test the first model request was cut and the next returned 200. The clothes loaded.

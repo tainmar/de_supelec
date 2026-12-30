@@ -26,4 +26,4 @@ Browsers only have these locks on a safe address (https, or this computer). Else
 
 The page asks for the locks before anything else: it waits for the answer 300 ms at most, and does as before without one.
 
-Next: the scenario `quality`, which opens a second window while the first one arrives, then the QA.
+The scenario `quality` opens a second window while the first one arrives. With the code of before it fails: the second one says « Automatique (basse) ».

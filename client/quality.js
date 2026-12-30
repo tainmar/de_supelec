@@ -98,7 +98,7 @@ const SETTLE = 4; // pictures already on their way when it changes
 export class Sharpness {
   constructor() { this.again(); }
   // From the start: another level of quality, or a page that comes back.
-  again() { Object.assign(this, { part: 1, start: 0, rest: 0, wait: SETTLE, calm: 0, patience: CALM, tried: false, times: [] }); }
+  again() { Object.assign(this, { part: 1, small: 0, sure: false, rest: 0, wait: SETTLE, calm: 0, patience: CALM, tried: false, times: [] }); }
   change(part) { Object.assign(this, { part, wait: SETTLE, calm: 0, times: [] }); return true; }
 
   // A picture stayed that long on the screen. True when the next ones have another size: this.part of the full width.
@@ -110,23 +110,31 @@ export class Sharpness {
     if (times.push(ms) > LATELY) times.shift();
     const late = times.filter((t) => t > LATE).length, jam = times.slice(-LOOK).filter((t) => t > LATE).length, mean = times.reduce((a, b) => a + b, 0) / times.length;
     this.calm += ms;
+    if (this.small) { // back at the full size for a moment, to compare
+      if (times.length < LOOK) return false;
+      this.sure = mean > this.small * 1.1;
+      this.small = 0;
+      if (this.sure) return this.change(SMALLEST);
+      this.rest = REST; // something else is slow: iPhones cap pages at 30 in low power mode
+      return false;
+    }
     if (jam >= MANY || late > (this.tried ? 1 : MANY)) {
       this.calm = 0;
       if (part > SMALLEST + 0.001) {
-        if (part === 1) this.start = mean;
         if (this.tried) this.patience = Math.min(LONG, this.patience * 3); // it had just drawn more: too soon
         this.tried = false;
         return this.change(Math.max(SMALLEST, part * STEP));
       }
-      // As small as it gets. If that did not help, something else is slow (iPhones cap pages at 30 in low power mode): back to
-      // the full size, and nothing for a while
-      if (times.length < LOOK || mean < this.start * 0.9) return false;
-      this.rest = REST;
+      // As small as it gets, and still late. Does it help at all? Only the same place at the full size can tell: the
+      // pictures before were those of a lighter one
+      if (times.length < LOOK || this.sure) return false;
+      this.small = mean;
       return this.change(1);
     }
     if (this.tried && this.calm > CALM) { this.tried = false; this.patience = Math.max(CALM, this.patience / 2); } // that was right
     if (part === 1 || this.calm < this.patience) return false;
     this.tried = true;
+    this.sure = false;
     return this.change(part / STEP > 0.99 ? 1 : part / STEP);
   }
 }

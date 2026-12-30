@@ -195,3 +195,11 @@ test('a phone that is slow for another reason keeps the full size', () => {
   walk(back, 5, (part) => 40 * part ** 2);
   assert.ok(back.part < 0.7, 'one that it helps keeps the small one');
 });
+
+test('after a smooth place, one so heavy that the smallest size is still late keeps it: the full size is worse', () => {
+  const s = new Sharpness(), cost = (part, at) => (at < 6 ? 9 : 10 + 32 * part ** 2); // 42 ms at full size, 21.5 at the smallest
+  const all = walk(s, 40, cost), there = all.filter((p) => p.at > 12);
+  assert.ok(there.filter((p) => p.part < 0.7).length > there.length * 0.9, `${there.filter((p) => p.part < 0.7).length} of ${there.length} at the smallest size`);
+  walk(s, 30, () => 9);
+  assert.equal(s.part, 1, 'and the full size comes back afterwards');
+});

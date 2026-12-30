@@ -2,11 +2,18 @@
 // started. The world's materials use them for reflections, blurred according to the roughness, and to shade the relief.
 // Each panorama is stored unfolded (octahedral mapping) in one atlas, so all the materials share the same textures.
 import * as THREE from '/vendor/three.module.js';
+import { FACE_LIGHT } from '/shared/mapdata.js';
 
 export const LEVELS = 5; // sharp to very blurred; the last one is the diffuse light around the probe
+export const SHINE_TILE = 96; // pixels of a panorama, for those kept in a picture
 const COLS = 8, MAX_PROBES = 144;
-const CELL = [96, 96, 110], GRID_TOP = 660; // game units covered by one cell of the lookup grid
+export const CELL = [96, 96, 55], GRID_TOP = 660; // game units covered by one cell of the lookup grid
+export const LEAST = 60, REACH = 0.3; // how much farther than the nearest one a panorama still counts a little
 const ROUGH = [0, 0.18, 0.38, 0.65, 1];
+
+// Reflections computed ahead (tools/scene/probes.mjs) are kept in a picture: brightness up to 16, on a logarithmic scale.
+const unpack = (c) => `(exp2(${c} * 7.0112273) - 1.0) / 8.0`;
+export const PACK = 'log2(1.0 + 8.0 * c) / 7.0112273';
 
 // GLSL shared by the materials: PROBES_GLSL gives probeLight(position, normal, reflected direction, roughness).
 export const PROBES_GLSL = /* glsl */`
@@ -35,34 +42,93 @@ vec3 probeSample(float id, vec3 d, float level) {
   return level > l + 0.01 ? mix(a, probeLevel(id, o, min(l + 1.0, ${LEVELS - 1}.0)), level - l) : a;
 }
 // Direction that points, from the middle of the probe, at what the ray leaving p hits on the walls of the room.
-vec3 boxed(vec3 p, vec3 d, vec3 at, vec3 lo, vec3 hi) {
+vec3 boxed(vec3 p, vec3 d, vec3 at, vec3 lo, vec3 hi) { // p: in the room
+  d = mix(d, vec3(1e-4), lessThan(abs(d), vec3(1e-4)));
   vec3 t = max((lo - p) / d, (hi - p) / d);
-  float k = min(min(t.x, t.y), t.z);
-  return k > 0.0 ? p + d * k - at : d;
+  return p + d * max(min(min(t.x, t.y), t.z), 0.0) - at;
 }
+// The panoramas to use at p, four at most, and how much of each. What it gives slides from one to the other without a step:
+// the share of each depends only on how far it is next to the nearest, and those that a cell leaves out are too far to count.
+struct Spot { vec3 at; vec3 lo; vec3 hi; float far; float ready; float out_; }; // out_: how far p is out of its room
+Spot probeSpot(float id, vec3 p) {
+  int i = int(id * 255.0 + 0.5);
+  vec4 at = texelFetch(probeData, ivec2(0, i), 0), lo = texelFetch(probeData, ivec2(1, i), 0), hi = texelFetch(probeData, ivec2(2, i), 0);
+  vec3 off = max(max(lo.xyz - p, p - hi.xyz) - vec3(0.0, 40.0, 0.0), 0.0);
+  return Spot(at.xyz, lo.xyz, hi.xyz, length((p - at.xyz) * vec3(1.0, 2.0, 1.0)) + 4.0 * dot(off, vec3(1.0, 2.0, 1.0)) + lo.w, at.w, off.x + off.y + off.z); // as in makeGrid
+}
+vec4 probeCell(vec3 p) { return texelFetch(probeGrid, ivec3(clamp((p - gridMin) / vec3(${CELL[0]}.0, ${CELL[2]}.0, ${CELL[1]}.0), vec3(0.0), gridSize - 1.0)), 0); }
+vec4 probeShares(vec4 cell, vec3 p, out Spot s[4]) {
+  vec4 far = vec4(1e6);
+  for (int i = 0; i < 4; i++) {
+    if (cell[i] > 0.998) break;
+    s[i] = probeSpot(cell[i], p);
+    far[i] = s[i].far;
+  }
+  vec4 w = max(1.0 - ((far + ${LEAST}.0) / (min(min(far.x, far.y), min(far.z, far.w)) + ${LEAST}.0) - 1.0) / ${REACH}, 0.0);
+  return w * w;
+}
+float probeBlur(float rough) { return rough < ${ROUGH[1]} ? rough / ${ROUGH[1]} : rough < ${ROUGH[2]} ? 1.0 + (rough - ${ROUGH[1]}) / ${(ROUGH[2] - ROUGH[1]).toFixed(3)} : 2.0 + min(1.0, (rough - ${ROUGH[2]}) / ${(ROUGH[3] - ROUGH[2]).toFixed(3)}); }
 struct Probes { vec3 specular; vec3 flat_; vec3 bumped; float ready; };
 Probes probeLight(vec3 p, vec3 Nf, vec3 N, vec3 R, float rough) {
   Probes s = Probes(vec3(0.0), vec3(0.0), vec3(0.0), 0.0);
   if (probesOn < 0.5) return s;
-  vec4 two = texelFetch(probeGrid, ivec3(clamp((p + Nf * 14.0 - gridMin) / vec3(${CELL[0]}.0, ${CELL[2]}.0, ${CELL[1]}.0), vec3(0.0), gridSize - 1.0)), 0);
-  float level = rough < ${ROUGH[1]} ? rough / ${ROUGH[1]} : rough < ${ROUGH[2]} ? 1.0 + (rough - ${ROUGH[1]}) / ${(ROUGH[2] - ROUGH[1]).toFixed(3)} : 2.0 + min(1.0, (rough - ${ROUGH[2]}) / ${(ROUGH[3] - ROUGH[2]).toFixed(3)});
-  float wa = 0.0;
-  for (int i = 0; i < 2; i++) {
-    int id = int((i == 0 ? two.r : two.g) * 255.0 + 0.5);
-    if (id == 255) break;
-    vec4 at = texelFetch(probeData, ivec2(0, id), 0);
-    if (at.w < 0.5) continue;
-    vec3 lo = texelFetch(probeData, ivec2(1, id), 0).xyz, hi = texelFetch(probeData, ivec2(2, id), 0).xyz;
-    // the second one only counts near the border between the two
-    float w = 1.0 / (pow(distance(p, at.xyz), 4.0) + 1.0);
-    vec3 b = clamp(p, lo, hi);
-    s.specular += probeSample(float(id), boxed(b, R, at.xyz, lo, hi), level) * w;
-    s.flat_ += probeSample(float(id), Nf, ${LEVELS - 1}.0) * w;
-    s.bumped += probeSample(float(id), N, ${LEVELS - 1}.0) * w;
-    wa += w;
+  vec3 q = p + Nf * 14.0;
+  vec4 cell = probeCell(q);
+  if (cell.r > 0.998) return s;
+  Spot spots[4];
+  vec4 w = probeShares(cell, q, spots);
+  float level = probeBlur(rough), sum = 0.0;
+  for (int i = 0; i < 4; i++) {
+    if (w[i] < 0.001) continue;
+    float id = floor(cell[i] * 255.0 + 0.5);
+    Spot o = spots[i];
+    if (o.ready < 0.5) continue;
+    s.specular += probeSample(id, boxed(clamp(p, o.lo, o.hi), R, o.at, o.lo, o.hi), level) * w[i];
+    s.flat_ += probeSample(id, Nf, ${LEVELS - 1}.0) * w[i];
+    s.bumped += probeSample(id, N, ${LEVELS - 1}.0) * w[i];
+    sum += w[i];
   }
-  if (wa > 0.0) { s.specular /= wa; s.flat_ /= wa; s.bumped /= wa; s.ready = 1.0; }
+  if (sum > 0.0) { s.specular /= sum; s.flat_ /= sum; s.bumped /= sum; s.ready = 1.0; }
   return s;
+}`;
+
+// probeShine(position, normal, reflected direction, roughness, outdoors): the reflection alone, from a picture. a: 0 where no
+// probe is. Outdoors, 1, the lamps of a room behind a window are not seen on the wall next to it.
+// Phones are slow at lists read at a computed place: there is none here, unlike in probeLight.
+export const SHINE_GLSL = PROBES_GLSL.slice(0, PROBES_GLSL.indexOf('// The panoramas to use at p')) + PROBES_GLSL.match(/vec4 probeCell.*\n/)[0] + PROBES_GLSL.match(/float probeBlur.*\n/)[0] + /* glsl */`
+// how far, as in probeSpot; w: how far p is out of its room
+float shineFar(float id, vec3 p) {
+  int i = int(id * 255.0 + 0.5);
+  vec4 lo = texelFetch(probeData, ivec2(1, i), 0);
+  vec3 off = max(max(lo.xyz - p, p - texelFetch(probeData, ivec2(2, i), 0).xyz) - vec3(0.0, 40.0, 0.0), 0.0);
+  return length((p - texelFetch(probeData, ivec2(0, i), 0).xyz) * vec3(1.0, 2.0, 1.0)) + 4.0 * dot(off, vec3(1.0, 2.0, 1.0)) + lo.w;
+}
+vec4 probeShine(vec3 p, vec3 Nf, vec3 R, float rough, float outdoors) {
+  vec3 q = p + Nf * 14.0;
+  vec4 cell = probeCell(q);
+  if (cell.r > 0.998) return vec4(0.0);
+  vec4 far = vec4(0.0, vec3(1e6));
+  if (cell.y < 0.998) { // alone, it counts wherever it is
+    far.x = shineFar(cell.x, q);
+    far.y = shineFar(cell.y, q);
+    if (cell.z < 0.998) far.z = shineFar(cell.z, q);
+    if (cell.w < 0.998) far.w = shineFar(cell.w, q);
+  }
+  vec4 w = max(1.0 - ((far + ${LEAST}.0) / (min(min(far.x, far.y), min(far.z, far.w)) + ${LEAST}.0) - 1.0) / ${REACH}, 0.0);
+  w *= w;
+  float level = probeBlur(rough), all = dot(w, vec4(1.0));
+  vec4 c = vec4(0.0);
+  for (int k = 0; k < 4; k++, w = w.yzwx, cell = cell.yzwx) { // turned rather than read at a computed place
+    if (w.x < 0.001) continue;
+    int i = int(cell.x * 255.0 + 0.5);
+    vec4 at = texelFetch(probeData, ivec2(0, i), 0);
+    vec3 lo = texelFetch(probeData, ivec2(1, i), 0).xyz, hi = texelFetch(probeData, ivec2(2, i), 0).xyz;
+    vec3 off = max(max(lo - q, q - hi) - vec3(0.0, 40.0, 0.0), 0.0);
+    float s = w.x * mix(1.0, step(5000.0, hi.x - lo.x), outdoors) * smoothstep(150.0, 20.0, off.x + off.y + off.z) * at.w;
+    if (s < 0.001) continue;
+    c += vec4(${unpack('probeSample(float(i), boxed(clamp(p, lo, hi), R, at.xyz, lo, hi), level)')}, 1.0) * s;
+  }
+  return vec4(c.rgb / max(c.a, 1e-4), c.a / max(all, 1e-4));
 }`;
 
 const FILTER = /* glsl */`
@@ -77,13 +143,15 @@ vec3 octDecode(vec2 o) {
   if (d.y < 0.0) d.xz = (1.0 - abs(d.zx)) * vec2(d.x >= 0.0 ? 1.0 : -1.0, d.z >= 0.0 ? 1.0 : -1.0);
   return normalize(d);
 }
+// a lamp gives off far more light than its picture says: a polished floor shows it
+vec3 glare(vec3 c) { return min(c * (1.0 + 4.0 * smoothstep(0.75, 1.3, max(c.r, max(c.g, c.b)))), vec3(24.0)); }
 void main() {
   vec2 o = (gl_FragCoord.xy - origin - 1.0) / (tile - 2.0);
   // the border of a tile repeats what lies across the fold of the octahedron, so that filtering has no seam
   if (o.x < 0.0 || o.x > 1.0) { o.x = clamp(o.x, 0.0, 1.0); o.y = 1.0 - o.y; }
   if (o.y < 0.0 || o.y > 1.0) { o.y = clamp(o.y, 0.0, 1.0); o.x = 1.0 - o.x; }
   vec3 n = octDecode(o);
-  if (rough == 0.0) { gl_FragColor = vec4(min(textureLod(env, n, 0.0).rgb, vec3(24.0)), 1.0); return; }
+  if (rough == 0.0) { gl_FragColor = vec4(glare(textureLod(env, n, 0.0).rgb), 1.0); return; }
   vec3 a = abs(n.y) < 0.9 ? vec3(0.0, 1.0, 0.0) : vec3(1.0, 0.0, 0.0), u = normalize(cross(a, n)), v = cross(n, u);
   vec3 sum = vec3(0.0);
   float tot = 0.0, a2 = pow(rough, 4.0);
@@ -97,11 +165,13 @@ void main() {
       l = reflect(-n, u * cos(f) * s + v * sin(f) * s + n * c);
       w = max(dot(l, n), 0.0);
     }
-    sum += min(textureLod(env, l, log2(faceSize) - 3.6 + rough * 1.2).rgb, vec3(24.0)) * w;
+    vec3 seen = textureLod(env, l, log2(faceSize) - 3.6 + rough * 1.2).rgb;
+    sum += (rough > 0.99 ? min(seen, vec3(24.0)) : glare(seen)) * w;
     tot += w;
   }
   gl_FragColor = vec4(sum / tot, 1.0);
 }`;
+
 
 export class ProbeField {
   // solid: the world's collision set; tile: size in pixels of a panorama
@@ -115,9 +185,9 @@ export class ProbeField {
     this.cube = new THREE.WebGLCubeRenderTarget(tile, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     this.cam = new THREE.CubeCamera(4, 24000, this.cube);
     const data = this.data = new THREE.DataTexture(new Float32Array(Math.max(1, n) * 12), 3, Math.max(1, n), THREE.RGBAFormat, THREE.FloatType);
-    this.probes.forEach((p, i) => data.image.data.set([p.at[0], p.at[2], -p.at[1], 0, p.lo[0], p.lo[2], -p.hi[1], 0, p.hi[0], p.hi[2], -p.lo[1], 0], i * 12));
+    this.probes.forEach((p, i) => data.image.data.set([p.at[0], p.at[2], -p.at[1], 0, p.lo[0], p.lo[2], -p.hi[1], p.open ? 500 : 0, p.hi[0], p.hi[2], -p.lo[1], 0], i * 12));
     data.needsUpdate = true;
-    this.filling = this.makeGrid(map);
+    this.filling = this.makeGrid(map.models[0]);
     const grid = this.filling.next().value; // empty for now: capture() fills it
     this.uniforms = {
       probeAtlas: { value: this.atlas.texture }, probeData: { value: data }, probeGrid: { value: grid.tex },
@@ -137,6 +207,7 @@ export class ProbeField {
     const I = map.faceInts, F = map.faceFloats, m = map.models[0], spots = [];
     for (let f = m.firstface; f < m.firstface + m.numfaces; f++) {
       if (F[f * 19 + 2] < 0.95 || /^roof/.test(map.textures[I[f * 6 + 2]].name)) continue;
+      if (I[f * 6 + 3] < 0 || map.faceLight[f] & FACE_LIGHT.NONE) continue; // a void between two walls
       const v = I[f * 6], c = I[f * 6 + 1], lo = [Infinity, Infinity], hi = [-Infinity, -Infinity];
       let z = 0;
       for (let k = 0; k < c; k++) for (let a = 0; a < 2; a++) { const x = map.verts[(v + k) * 3 + a]; lo[a] = Math.min(lo[a], x); hi[a] = Math.max(hi[a], x); z = map.verts[(v + k) * 3 + 2]; }
@@ -166,12 +237,12 @@ export class ProbeField {
     return out;
   }
 
-  // For every cell of the map, the two probes to use there: the nearest ones whose room contains it.
-  // In slices (one per frame): it takes a tenth of a second on a fast machine.
-  *makeGrid(map) {
-    const lo = [0, 1, 2].map((k) => map.models[0].mins?.[k] ?? 0), hi = [0, 1, 2].map((k) => map.models[0].maxs?.[k] ?? 0);
+  // For every cell of the map, the probes that may be the nearest somewhere in it, those whose room contains it first: four at
+  // most. Those that count nowhere in the cell are left out: a phone would work out how far they are at each pixel for nothing.
+  // In slices (one per frame): it takes a fifth of a second on a fast machine.
+  *makeGrid({ mins, maxs }) {
+    const lo = [0, 1, 2].map((k) => mins?.[k] ?? 0), hi = [0, 1, 2].map((k) => maxs?.[k] ?? 0);
     const n = lo.map((x, k) => Math.max(1, Math.min(256, Math.ceil(((k === 2 ? Math.min(hi[2], GRID_TOP) : hi[k]) - x) / CELL[k]))));
-    const P = Float64Array.from(this.probes.flatMap((p) => [...p.at, ...p.lo, ...p.hi, p.open ? 500 : 0])), W = 10;
     const cells = new Uint8Array(n[0] * n[1] * n[2] * 4).fill(255);
     const tex = new THREE.Data3DTexture(cells, n[0], n[2], n[1]);
     tex.format = THREE.RGBAFormat;
@@ -179,19 +250,30 @@ export class ProbeField {
     tex.needsUpdate = true;
     this.grid = tex;
     yield { tex, min: new THREE.Vector3(lo[0], lo[2], -(lo[1] + n[1] * CELL[1])), size: new THREE.Vector3(n[0], n[2], n[1]) };
-    const all = n[2] * n[1];
-    for (let row = 0; row < all; row++) for (let i = 0, k = Math.floor(row / n[1]), j = row % n[1]; i < n[0]; i++) {
-      if (!i && row && row % 24 === 0) yield;
-      const x = lo[0] + (i + 0.5) * CELL[0], y = lo[1] + (j + 0.5) * CELL[1], z = lo[2] + (k + 0.5) * CELL[2];
-      let a = 255, b = 255, da = Infinity, db = Infinity;
-      for (let q = 0, o = 0; o < P.length; q++, o += W) {
-        const dx = x - P[o], dy = y - P[o + 1], dz = (z - P[o + 2]) * 2;
-        const out = Math.max(0, P[o + 3] - x, x - P[o + 6]) + Math.max(0, P[o + 4] - y, y - P[o + 7]) + 2 * Math.max(0, P[o + 5] - z - 40, z - P[o + 8] - 40);
-        const d = Math.sqrt(dx * dx + dy * dy + dz * dz) + out * 4 + P[o + 9];
-        if (d < da) { b = a; db = da; a = q; da = d; } else if (d < db) { b = q; db = d; }
+    const [hx, hy, hz] = CELL.map((c) => c / 2), out = (v, half, a, b) => Math.max(0, a - v - half, v - half - b), away = (v, half, a) => Math.max(0, Math.abs(v - a) - half);
+    const most = ({ at, lo, hi, open }, x, y, z) => Math.hypot(Math.abs(x - at[0]) + hx, Math.abs(y - at[1]) + hy, 2 * (Math.abs(z - at[2]) + hz)) + 4 * (out(x, -hx, lo[0], hi[0]) + out(y, -hy, lo[1], hi[1]) + 2 * out(z, 40 - hz, lo[2], hi[2])) + (open ? 500 : 0);
+    const all = n[2] * n[1], best = [0, 0, 0, 0], ids = [0, 0, 0, 0];
+    for (let row = 0; row < all; row++) {
+      if (row && row % 16 === 0) yield;
+      const k = Math.floor(row / n[1]), j = row % n[1], y = lo[1] + (j + 0.5) * CELL[1], z = lo[2] + (k + 0.5) * CELL[2];
+      // the closest that each can be to the cell: what does not change along the row first
+      const near = this.probes.map((p, id) => ({ id, x: p.at[0], lo: p.lo[0], hi: p.hi[0], flat: away(y, hy, p.at[1]) ** 2 + (2 * away(z, hz, p.at[2])) ** 2, more: 4 * (out(y, hy, p.lo[1], p.hi[1]) + 2 * out(z, hz + 40, p.lo[2], p.hi[2])) + (p.open ? 500 : 0) })).sort((a, b) => Math.sqrt(a.flat) + a.more - Math.sqrt(b.flat) - b.more);
+      for (let i = 0; i < n[0]; i++) {
+        const x = lo[0] + (i + 0.5) * CELL[0];
+        best.fill(Infinity); ids.fill(255);
+        for (const p of near) {
+          if (Math.sqrt(p.flat) + p.more >= best[3]) break;
+          const d = Math.sqrt(away(x, hx, p.x) ** 2 + p.flat) + 4 * out(x, hx, p.lo, p.hi) + p.more;
+          if (d >= best[3]) continue;
+          let at = 3;
+          for (; at && best[at - 1] > d; at--) { best[at] = best[at - 1]; ids[at] = ids[at - 1]; }
+          best[at] = d; ids[at] = p.id;
+        }
+        let least = Infinity; // the nearest one is never farther than that in the cell
+        for (const id of ids) if (id < 255) least = Math.min(least, most(this.probes[id], x, y, z));
+        for (let at = 3; at && best[at] + LEAST > (1 + REACH) * (least + LEAST); at--) ids[at] = 255;
+        cells.set(ids, ((n[1] - 1 - j) * n[2] * n[0] + k * n[0] + i) * 4); // three.js axes: x, height, -y
       }
-      // three.js axes: x, height, -y
-      cells.set([a, db < da * 1.8 ? b : 255, 0, 255], ((n[1] - 1 - j) * n[2] * n[0] + k * n[0] + i) * 4);
     }
     tex.needsUpdate = true;
   }
@@ -227,6 +309,18 @@ export class ProbeField {
     D[i * 12 + 3] = 1;
     this.data.needsUpdate = true;
     return true;
+  }
+
+  // Except in high quality, the panoramas are not taken: they come from a picture.
+  async fill(texture) {
+    for (let end = 0; this.filling && !this.filling.next().done;) if (performance.now() > end) { await new Promise((r) => setTimeout(r)); end = performance.now() + 5; }
+    this.filling = null;
+    this.queue = [];
+    this.atlas.dispose();
+    this.atlas = texture;
+    this.uniforms.probeAtlas.value = texture;
+    this.probes.forEach((_, i) => { this.data.image.data[i * 12 + 3] = 1; });
+    this.data.needsUpdate = true;
   }
 
   dispose() {

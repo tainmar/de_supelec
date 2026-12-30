@@ -17,23 +17,32 @@ import { lookOf, furnishJanet, growPlant } from './interior.js';
 import { hangLamps } from './lamps.js';
 import { furnish } from '../objects/index.js';
 import { Grass } from './grass.js';
+import { asked, photos, inShowcase } from './area.js';
+import { trims, STONE } from './trim.js';
+import { FRONT, PAINTED } from './fronts.js';
+import { Walls, Pieces, Lists } from './walls.js';
+import { sees, both } from './sight.js';
 import { crown } from '/shared/trees.js';
 import { PHOTO, GRAIN, FURNITURE, contactShadow, photoMaterial, photosLoaded, showNextPhoto, loadPhoto } from './materials.js';
 import { VERT, FRAG, SKY_VERT, SKY_FRAG, grainTexture } from './surface.js';
-import { ProbeField } from './probes.js';
+import { ProbeField, SHINE_TILE } from './probes.js';
 import { SunMap } from './sun.js';
 import { Clouds } from './clouds.js';
 import { Occlusion } from './occlusion.js';
 import { lastFrame } from './post.js';
 import { sentOnce, pictureSentOnce, directions, places, send } from './memory.js';
 import { Numbers } from './numbers.js';
+import { EVENING_SKY, SUN_ANGLES, SUNLIGHT as EVENING_SUN, dressed, shareSun } from './evening.js';
 
 // Quake (x fwd, y left, z up) -> three (x, y up, z = -y)
 export function q2t(v, out = new THREE.Vector3()) { return out.set(v[0], v[2], -v[1]); }
 
 const ATLAS_W = 2048;
+const boundsOf = (pts) => [Math.min, Math.max].map((f) => [0, 1, 2].map((k) => f(...pts.map((p) => p[k]))));
 const PAUSE = 10; // milliseconds of modelling per frame
-const frustum = new THREE.Frustum(), toClip = new THREE.Matrix4();
+const FLAT = Object.assign(new THREE.DataTexture(Uint8Array.of(128, 128, 204, 0), 1, 1), { needsUpdate: true }); // relief of what has none
+const NOTHING = Object.assign(new THREE.DataTexture(new Uint8Array(4), 1, 1), { needsUpdate: true }); // until the reflections are there
+const frustum = new THREE.Frustum(), toClip = new THREE.Matrix4(), around = new THREE.Box3(), ahead = new THREE.Vector3();
 
 // Large school logos on blank walls: centre (game units), outward normal (x, y), width.
 const WALL_LOGOS = [
@@ -67,7 +76,7 @@ function buildLightmapAtlas(map) {
   for (const b of blocks) {
     const bw = b.w + 2, bh = b.h + 2;
     if (x + bw > ATLAS_W) { x = 0; y += rowH; rowH = 0; }
-    pos.set(b.fi, { x: x + 1, y: y + 1 });
+    pos.set(b.fi, { x: x + 1, y: y + 1, k: 1 });
     x += bw;
     if (bh > rowH) rowH = bh;
   }
@@ -95,7 +104,7 @@ function buildLightmapAtlas(map) {
   tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
   tex.colorSpace = THREE.SRGBColorSpace; // lightmaps are gamma encoded
   tex.needsUpdate = true;
-  return { tex: pictureSentOnce(tex), pos, H };
+  return { tex: pictureSentOnce(tex), pos, W: ATLAS_W, H };
 }
 
 // Where the ground is dead leaves rather than lawn: under the trees. One texel per 100 units.
@@ -117,7 +126,7 @@ function soilMap(map) {
 // Meshes that draw the triangles idx of a geometry, one per square of the map: those out of view are skipped. They
 // share their vertices. Few triangles stay in one mesh, which costs less, and so do panes, which have to be sorted.
 function inSquares(g, idx, material, side = 1600) {
-  const P = g.attributes.position.array, squares = new Map(), whole = idx.length < 1500 || material.transparent;
+  const P = g.attributes.position.array, squares = new Map(), whole = idx.length < 3000 || material.transparent;
   for (let i = 0; i < idx.length; i += 3) {
     const at = (a) => Math.floor((P[idx[i] * 3 + a] + P[idx[i + 1] * 3 + a] + P[idx[i + 2] * 3 + a]) / 3 / side), key = whole || `${at(0)} ${at(2)}`;
     if (!squares.has(key)) squares.set(key, []);
@@ -134,6 +143,13 @@ function inSquares(g, idx, material, side = 1600) {
   });
 }
 
+// The boxes of space where there is one of these vertices (three.js axes).
+function touchedBy(sight, pos) {
+  const all = new Set();
+  for (let i = 0; i < pos.length; i += 3) { const p = [pos[i], -pos[i + 2], pos[i + 1]], list = sight.touched(p, p); if (!list) return null; for (const k of list) all.add(k); }
+  return [...all];
+}
+
 // Mirror of the weight room, all along its west wall but for the door: plane x, ranges of y, range of z. room: the x, y, x, y
 // it stands in. From the gym it only shows through the door in the south wall: its range of x and its name; from no
 // further than reach.
@@ -142,11 +158,28 @@ const MIRROR = { x: -867, y: [[2340, 2539], [2603, 3001]], z: [34, 150], room: [
 // Procedural textures with painted windows: their dark parts reflect like glass.
 const GLOSSY_DARK = new Set(['facade', 'vitres_nord', 'rez2_win', 'rez2_bay', 'rez1_facade', 'car_glass']);
 
+// The box around an object, in the axes of three.js
+function bounds({ geometry, boundingSphere, matrixWorld }) {
+  if (!geometry.boundingSphere) geometry.computeBoundingSphere();
+  if (geometry.boundingBox) around.copy(geometry.boundingBox); else (boundingSphere ?? geometry.boundingSphere).getBoundingBox(around);
+  return around.applyMatrix4(matrixWorld);
+}
+
 export class WorldRenderer {
-  // light: small screens and slow machines, with smaller reflections
-  // light: for phones. stroll: the open campus, where the student lists hang
-  constructor(map, world, renderer, light = false, stroll = false) {
+  // light: for phones, with smaller reflections. stroll: the open campus, where the student lists hang
+  // fineLight: the light computed ahead for it, see fine.js. Without it, that of the map. sight: what is seen from where, see sight.js
+  constructor(map, world, renderer, light = false, stroll = false, fineLight = null, sight = null) {
     this.stroll = stroll;
+    this.sight = sight;
+    this.walls = []; // what is drawn according to it
+    this.row = null; // what is seen now; null: everything
+    this.boxLists = new Lists();
+    this.edges = this.eye = null; // the trims, and where from they were last sorted
+    this.was = null; // where the eye was in the last frame
+    this.ceilings = []; // where lamps hang
+    this.fineLight = fineLight;
+    this.trimmed = !!fineLight && asked; // with the trims of trim.js
+    this.showcase = this.trimmed && photos;
     this.renderer = renderer;
     this.map = map;
     this.world = world;
@@ -160,13 +193,16 @@ export class WorldRenderer {
     this.shown = []; // the list on show. What stands in a room is not drawn from afar
     this.occlusion = new Occlusion(renderer);
     this.surfaces = []; // materials whose detail follows the quality setting
-    this.probes = new ProbeField(map, world.sets[0], light ? 64 : 128);
+    this.fine = {};
+    this.solid = world.sets[0];
+    this.placeProbes();
     const env = map.entities.find((e) => e.classname === 'light_environment');
-    const [pitch, yaw] = (env?.angles || '-45 45 0').split(/\s+/).map((x) => (Number(x) * Math.PI) / 180);
+    const [pitch, yaw] = (env?.angles || '-45 45 0').split(/\s+/).map((x, i) => ((fineLight ? SUN_ANGLES[i] ?? 0 : Number(x)) * Math.PI) / 180);
     this.sunDir = new THREE.Vector3(-Math.cos(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.sin(yaw) * Math.cos(pitch));
     const box = new THREE.Box3();
     { const at = new THREE.Vector3(), I = map.faceInts, m = map.models[0]; for (let f = m.firstface; f < m.firstface + m.numfaces; f++) if (!isSky(map.textures[I[f * FACE_INTS + 2]].name)) for (let k = 0; k < I[f * FACE_INTS + 1]; k++) box.expandByPoint(q2t(map.verts.subarray((I[f * FACE_INTS] + k) * 3), at)); }
-    this.sun = new SunMap(renderer, this.sunDir, box, Math.min(light ? 2048 : 4096, renderer.capabilities.maxTextureSize));
+    this.sun = new SunMap(renderer, this.sunDir, box, Math.min(light ? 2048 : 4096, renderer.capabilities.maxTextureSize), fineLight ? EVENING_SUN : undefined);
+    shareSun(this.sun.uniforms, this.sunDir);
     const skyTex = loadPhoto('/client/assets/env/sky.webp', false, 1);
     skyTex.minFilter = THREE.LinearFilter; // no mipmaps: avoids a seam where the longitude wraps
     skyTex.generateMipmaps = false;
@@ -174,13 +210,17 @@ export class WorldRenderer {
     this.soil = soilMap(map);
     this.textures = new Map();
     this.maxAniso = renderer.capabilities.getMaxAnisotropy();
-    this.atlas = buildLightmapAtlas(map);
+    this.atlas = fineLight?.atlas ?? buildLightmapAtlas(map);
     this.lightFloors = [];
     this.details = [];
+    this.drawn = []; // textures of the details and of the furniture, which go with the map
   }
 
   // Drawing the textures takes seconds on a phone: pause regularly so the page shows its progress and does not freeze.
-  async load(onProgress) {
+  // ask(group): prepares the shaders of what is in it, see askFor in memory.js
+  async load(onProgress, ask) {
+    this.askShaders(ask);
+    this.loadShine().catch((e) => console.warn(e.message)); // comes when it can
     const used = [...new Set(Array.from({ length: this.map.faceInts.length / FACE_INTS }, (_, f) => this.map.faceInts[f * FACE_INTS + 2]))]
       .filter((mi) => !isSky(this.map.textures[mi].name));
     let shown = -Infinity;
@@ -193,8 +233,26 @@ export class WorldRenderer {
       this.texture(mi);
     }
     onProgress(1);
+    performance.mark('textures');
     await new Promise((r) => setTimeout(r, 0));
     this.build();
+  }
+
+  // A phone takes long over a shader, but it prepares several at once while the page draws and models the rest: they are asked
+  // for first, on surfaces that are never shown.
+  askShaders(ask) {
+    if (!dressed().EVENING || this.fine.surfaces) return;
+    const any = { name: '', tex: NOTHING, relief: FLAT, width: 1, height: 1 }, grain = { ...any, grain: { size: 1, amount: 0 }, grainTex: NOTHING }, given = (...names) => ({ ...any, defines: Object.fromEntries(names.map((n) => [n, 1])) });
+    const empty = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3)), group = new THREE.Group();
+    for (const [info, mode, fine] of [
+      [any, 'opaque', true], [any, 'opaque'], [any, 'alphatest', true], [any, 'alphatest'], [{ ...any, relief: null }, { blend: 1 }],
+      [grain, 'opaque', true], [{ ...grain, defines: { GLOSSY_DARK: 1 } }, 'opaque', true], [given('RUNS'), 'opaque', true], [given('SOIL'), 'opaque', true],
+      [given('PALETTE'), 'opaque'], this.showcase && [given('PALETTE', 'TRIM'), 'opaque'],
+    ].filter(Boolean)) group.add(new THREE.Mesh(empty, this.material(info, mode, fine)));
+    ask(group);
+    const asked = group.children.map((o) => o.material);
+    this.surfaces = this.surfaces.filter((m) => !asked.includes(m));
+    this.forgetAsked = () => { for (const m of asked) m.dispose(); }; // once those of the campus are there
   }
 
   // look: another texture drawn in its place, see interior.js
@@ -208,7 +266,8 @@ export class WorldRenderer {
     if (photo) {
       const pm = photoMaterial(photo.id, Math.min(8, this.maxAniso));
       t.tex = pm.color; t.relief = pm.relief;
-    } else {
+    } else if (mt.name === '{treeline') t.tex = loadPhoto('/client/assets/tex/treeline_color.webp', true, Math.min(8, this.maxAniso), [70, 84, 32, 255], Infinity);
+    else {
       const tex = t.tex = new THREE.CanvasTexture(generateTexture(mt.name, mt.width, mt.height));
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
       tex.colorSpace = THREE.SRGBColorSpace;
@@ -224,17 +283,19 @@ export class WorldRenderer {
     return t;
   }
 
-  material(texInfo, mode) {
+  // fine: on the faces that have their own light in fine.js
+  material(texInfo, mode, fine = false) {
     // mode: 'opaque' | 'alphatest' | {blend: opacity}
     const ph = texInfo.photo;
     const uniforms = {
       ...this.probes.uniforms,
       ...this.sun.uniforms,
+      ...this.fineLight?.uniforms,
       map: { value: texInfo.tex },
       lightmap: { value: this.atlas.tex },
       grain: { value: grainTexture() },
-      relief: { value: texInfo.relief || null },
-      normalStrength: { value: ph?.normal ?? 1 },
+      relief: { value: texInfo.relief || FLAT },
+      normalStrength: { value: texInfo.relief ? ph?.normal ?? 1 : 0 },
       gloss: { value: ph?.gloss ?? 1 },
       metal: { value: ph?.metal ?? 0 },
       f0: { value: ph?.f0 ?? 0.04 },
@@ -243,29 +304,32 @@ export class WorldRenderer {
       uvScale: { value: ph ? new THREE.Vector2(texInfo.width / ph.size, texInfo.height / ph.size) : new THREE.Vector2(1, 1) },
       opacity: { value: 1 },
       alphaTest: { value: 0 },
-      minLight: { value: texInfo.light ? 1.4 : texInfo.name === 'janet_screen' ? 0.85 : 0.0 },
+      minLight: { value: texInfo.light ? 1.4 : texInfo.name === 'janet_screen' ? 0.85 : texInfo.name === '{treeline' ? 0.7 : 0.0 },
       exposure: this.exposure,
       band: { value: new THREE.Vector2(...(ph?.band ?? [0, 0])) },
       bandColor: { value: new THREE.Vector3(...(ph?.bandColor ?? [0, 0, 0])) },
       sunDir: { value: this.sunDir },
       ...lastFrame,
+      cork: { value: ['teamenjoy', 'bearingpoint'].includes(baseTextureName(texInfo.name)) ? 1 : texInfo.prop ? -1 : 0 },
     };
-    const defines = {};
+    const defines = { ...dressed(), ...(fine && { FINE: 1 }), ...texInfo.defines };
     if (texInfo.grain) {
       defines.GRAIN = 1;
       Object.assign(uniforms, { grainMap: { value: texInfo.grainTex }, grainSize: { value: texInfo.grain.size }, grainAmount: { value: texInfo.grain.amount } });
-    } else if (texInfo.relief) defines.RELIEF = 1;
+    }
     if (ph?.soil) {
       const soil = photoMaterial(ph.soil, Math.min(8, this.maxAniso));
       defines.SOIL = 1;
       Object.assign(uniforms, { soilMap: { value: soil.color }, soilRelief: { value: soil.relief }, soilWhere: { value: this.soil.tex }, soilArea: { value: this.soil.area } });
     }
+    if (ph?.runs) { defines.RUNS = 1; uniforms.rain = { value: ph.runs.rain }; uniforms.joints = { value: new THREE.Vector4(...ph.runs.joints) }; }
     if (GLOSSY_DARK.has(baseTextureName(texInfo.name))) defines.GLOSSY_DARK = 1;
-    if (this.high) defines.HIGH = 1;
     const mat = new THREE.ShaderMaterial({ uniforms, defines, vertexShader: VERT, fragmentShader: FRAG });
+    mat.userData = { pane: typeof mode === 'object', relief: !!texInfo.relief && !texInfo.grain, prop: !!texInfo.prop };
     this.surfaces.push(mat);
     if (mode === 'alphatest' || texInfo.transparent) {
       uniforms.alphaTest.value = 0.5;
+      defines.CUT = 1;
       mat.side = THREE.DoubleSide;
     }
     if (typeof mode === 'object') {
@@ -276,25 +340,72 @@ export class WorldRenderer {
       mat.depthWrite = false;
       mat.side = THREE.DoubleSide;
     }
+    this.settle(mat);
     return mat;
   }
 
+  // Only high quality takes panoramas of the rooms. In medium quality, those of the evening are in a picture.
+  placeProbes() {
+    const pictured = !!this.fineLight && !this.fine.surfaces && !!this.fine.mirror, old = this.probes;
+    if (old && old.pictured === pictured) return;
+    this.probes = new ProbeField(this.map, this.solid, pictured ? SHINE_TILE : this.light ? 64 : 128);
+    this.probes.pictured = pictured;
+    if (pictured) this.probes.uniforms.probeAtlas.value = NOTHING;
+    if (!old) return;
+    for (const [k, u] of Object.entries(this.probes.uniforms)) old.uniforms[k].value = u.value; // the materials know these
+    this.probes.uniforms = old.uniforms;
+    old.dispose();
+    this.loadShine().catch((e) => console.warn(e.message));
+  }
+
+  async loadShine() {
+    const { probes } = this, picture = probes.pictured && await this.fineLight.loadShine();
+    if (!picture) return;
+    if (this.probes !== probes) picture.dispose(); // the quality has changed meanwhile
+    else await probes.fill(picture);
+  }
+
+  // The defines that depend on the quality. From the start, before the picture of the reflections is there: a shader changed
+  // on the way would be compiled twice. A phone takes up to a second for each shader: in the evening, what differs only by a
+  // number shares the same one.
+  settle(material) {
+    const { defines, userData } = material;
+    const set = (define, on) => { if (on) defines[define] = 1; else delete defines[define]; }, { surfaces, floors } = this.fine, few = !!defines.EVENING && !surfaces;
+    set('HIGH', surfaces);
+    set('FLOORS', floors);
+    set('SHINE', this.probes.pictured && !userData.pane);
+    set('PROP', userData.prop && !few);
+    set('RELIEF', userData.relief || (few && !defines.GRAIN && !userData.pane));
+    material.defines = Object.fromEntries(Object.entries(defines).sort()); // in another order, it would be another shader for three.js
+  }
+
   // More detail in the shaders on machines that can afford it.
-  setQuality(high) {
-    if (this.high === high) return;
-    this.high = high;
-    if (high && !this.light && !this.clouds) this.clouds = new Clouds(this.renderer, this.sunDir);
+  // fine: which parts of high quality are drawn, see quality.js
+  setQuality(fine) {
+    if (Object.keys(fine).every((part) => this.fine[part] === fine[part])) return;
+    const { models } = this.fine;
+    this.fine = fine;
+    this.placeProbes();
+    if (fine.sky && !this.light && !this.clouds) this.clouds = new Clouds(this.renderer, this.sunDir);
     for (const [k, u] of Object.entries(this.clouds?.uniforms ?? {})) this.skyUniforms[k] = u;
-    if (this.clouds) this.clouds.uniforms.skyOn.value = high ? 1 : 0;
-    for (const m of this.surfaces) {
-      if (high) m.defines.HIGH = 1; else delete m.defines.HIGH;
-      m.needsUpdate = true;
-    }
-    if (!this.trees) return; // not built yet
+    if (this.clouds) this.clouds.uniforms.skyOn.value = fine.sky ? 1 : 0;
+    for (const m of this.surfaces) { this.settle(m); m.needsUpdate = true; }
+    if (!this.trees || models === fine.models) return; // not built yet, or already so
     this.buildFurniture(PAUSE);
     this.occlusion.reset();
     for (const d of this.details) d.mesh.visible = true;
-    if (high) this.trees.place(null); // all of them back, for the probes still to be taken
+    if (fine.models) this.trees.place(null); // all of them back, for the probes still to be taken
+  }
+
+  // To measure what each of PHONE_PARTS costs (bench.js).
+  leaveOut(without) {
+    for (const m of this.surfaces) {
+      this.settle(m);
+      if (without.has('shine')) delete m.defines.SHINE;
+      for (const [define, part] of [['PLAIN', 'wear'], ['SHADED', 'sun']]) if (without.has(part)) m.defines[define] = 1; else delete m.defines[define];
+      m.needsUpdate = true;
+    }
+    this.trees.group.visible = !without.has('trees');
   }
 
   // Collect faces for one model into geometry batches keyed by texture.
@@ -314,7 +425,7 @@ export class WorldRenderer {
       }
       best = f;
     }
-    if (!best) return 1;
+    if (!best || !lighting) return 1;
     const { io, lu, lv } = best;
     const coord = (a, size) => THREE.MathUtils.clamp(Math.round(x * a[0] + y * a[1] + best.z * a[2] + a[3]), 0, size - 1);
     const w = I[io + 4], h = I[io + 5];
@@ -323,20 +434,22 @@ export class WorldRenderer {
     return 0.27 + 0.94 * THREE.MathUtils.smoothstep(value, 34, 178);
   }
 
-  buildModel(modelIndex, mode, offset) {
+  // models: one of the map, or several drawn as one
+  buildModel(modelIndex, mode, offset, all = [modelIndex]) {
     const { faceInts: I, faceFloats: F, verts, textures, models } = this.map;
-    const m = models[modelIndex];
     const batches = new Map();
-    const round = this.light || typeof mode === 'object' ? new Map() : bevels(this.map, modelIndex);
+    // on phones, only the edges of the showcase are rounded. The fronts have theirs from trim.js, and the red panels would show theirs beside the plaster.
+    const trimmed = this.trimmed && !modelIndex;
+    const round = typeof mode === 'object' || (this.light && !trimmed) ? new Map() : bevels(this.map, modelIndex, trimmed ? (name, pts) => !FRONT.has(name) && (inShowcase(...boundsOf(pts)) ? name !== 'murrouge' : !this.light) : undefined);
     const skyBatch = { pos: [], idx: [] };
-    for (let fi = m.firstface; fi < m.firstface + m.numfaces; fi++) {
+    for (const fi of all.flatMap((i) => Array.from({ length: models[i].numfaces }, (_, k) => models[i].firstface + k))) {
       const io = fi * FACE_INTS, fo = fi * FACE_FLOATS;
       const count = I[io + 1], mi = I[io + 2], mt = textures[mi];
       const at = (k) => [verts[(I[io] + k) * 3], verts[(I[io] + k) * 3 + 1], verts[(I[io] + k) * 3 + 2]];
       const pts = Array.from({ length: count }, (_, k) => at(k));
       // fan around the centre: corners added on the edges to meet the neighbours make no flat triangle
       const c = [0, 1, 2].map((k) => pts.reduce((t, p) => t + p[k], 0) / count);
-      const fan = (idx, base) => { for (let k = 0; k < count; k++) idx.push(base + count, base + k, base + (k + 1) % count); };
+      const fan = (idx, base, n = count) => { for (let k = 0; k < n; k++) idx.push(base + n, base + k, base + (k + 1) % n); };
       pts.push(c);
 
       if (mt.name === 'bark') continue; // the trunks: see trees.js
@@ -348,10 +461,10 @@ export class WorldRenderer {
         continue;
       }
       const lo = [0, 1, 2].map((k) => Math.min(...pts.map((p) => p[k]))), hi = [0, 1, 2].map((k) => Math.max(...pts.map((p) => p[k])));
-      const local = lookOf(baseTextureName(mt.name), lo, hi, [F[fo], F[fo + 1], F[fo + 2]]), look = local?.look ?? null;
-      const key = `${mi} ${look}`;
+      const local = lookOf(baseTextureName(mt.name), lo, hi, [F[fo], F[fo + 1], F[fo + 2]], this.showcase && !modelIndex, this.trims?.outside.has(fi)), look = local?.look ?? null;
+      const fine = !!this.fineLight && this.atlas.pos.has(fi), key = `${PHOTO[look] ? '' : mi} ${look} ${fine}`; // several textures may have the same look
       let batch = batches.get(key);
-      if (!batch) { batch = { mi, look, photo: PHOTO[look ?? baseTextureName(mt.name)], pos: new Numbers(), uv: new Numbers(), lm: new Numbers(), idx: new Numbers(Uint32Array), nrm: new Numbers(), ts: new Numbers(), tt: new Numbers() }; batches.set(key, batch); }
+      if (!batch) { batch = { mi, look, fine, photo: PHOTO[look ?? baseTextureName(mt.name)], pos: new Numbers(), uv: new Numbers(), lm: new Numbers(), idx: new Numbers(Uint32Array), nrm: new Numbers(), ts: new Numbers(), tt: new Numbers(), edge: new Numbers() }; batches.set(key, batch); }
       const { photo } = batch, base = batch.pos.length / 3, lp = this.atlas.pos.get(fi);
       const axis = (o) => [F[fo + o], F[fo + o + 1], F[fo + o + 2], F[fo + o + 3]];
       const n = axis(0), s = local?.flat ? [1, 0, 0, 0] : local?.turned ? [0, 1, 0, 0] : axis(3), t = local?.flat ? [0, -1, 0, 0] : local?.turned ? [1, 0, 0, 0] : axis(7), lu = axis(11), lv = axis(15);
@@ -366,13 +479,24 @@ export class WorldRenderer {
       // at: where the point is drawn, when an edge is rounded; p: where it falls on the texture and the lightmap
       const add = (p, at = p, nm = n) => {
         batch.pos.push(at[0] + offset[0], at[2] + offset[2], -(at[1] + offset[1]));
-        batch.uv.push((on(s, p) * su) / mt.width, (-on(t, p) * tu) / mt.height);
+        batch.uv.push((on(s, p) * su) / textures[batch.mi].width, (-on(t, p) * tu) / textures[batch.mi].height);
         batch.nrm.push(nm[0], nm[2], -nm[1]);
         batch.ts.push(s[0] / sl, s[2] / sl, -s[1] / sl);
         batch.tt.push(-t[0] / tl, -t[2] / tl, t[1] / tl);
-        if (lp) batch.lm.push((lp.x + on(lu, p) + 0.5) / ATLAS_W, (lp.y + on(lv, p) + 0.5) / this.atlas.H);
-        else batch.lm.push(2 / ATLAS_W, 2 / this.atlas.H);
+        if (lp) batch.lm.push((lp.x + on(lu, p) * lp.k + 0.5) / this.atlas.W, (lp.y + on(lv, p) * lp.k + 0.5) / this.atlas.H);
+        else batch.lm.push(2 / this.atlas.W, 2 / this.atlas.H);
       };
+      const front = trimmed && this.trims.left.get(fi);
+      if (front) {
+        for (const { edge, polygons } of front) for (const list of polygons) {
+          const b = batch.pos.length / 3;
+          for (const [at, p, nm] of list) add(p, at, nm);
+          if (list.length > 4) add([0, 1, 2].map((k) => list.reduce((t, [p]) => t + p[k], 0) / list.length));
+          if (list.length > 4) fan(batch.idx, b, list.length); else for (let k = 2; k < list.length; k++) batch.idx.push(b, b + k - 1, b + k);
+          while (batch.edge.length < batch.pos.length / 3) batch.edge.push(edge ?? 1e4);
+        }
+        continue;
+      }
       const r = round.get(fi);
       for (let k = 0; k < count; k++) add(r ? r.inner[k] : pts[k]);
       add(c);
@@ -393,10 +517,12 @@ export class WorldRenderer {
       g.setAttribute('normal', directions(batch.nrm.done()));
       g.setAttribute('tangentS', directions(batch.ts.done()));
       g.setAttribute('tangentT', directions(batch.tt.done()));
+      if (batch.photo?.runs) { while (batch.edge.length < batch.pos.length / 3) batch.edge.push(1e4); g.setAttribute('edge', new THREE.BufferAttribute(batch.edge.done(), 1)); }
       const tex = this.texture(batch.mi, batch.look);
-      for (const mesh of inSquares(g, batch.idx.done(), this.material(tex, mode))) {
+      const idx = batch.idx.done(), lamp = { slatCeiling: 'tray', checkCeiling: 'dome', minerals: 'dome', tileCeiling: 'panel' }[tex.photo?.id];
+      if (lamp && !modelIndex) for (const mesh of inSquares(g, idx, this.palette ?? new THREE.MeshBasicMaterial())) { mesh.userData.lamp = lamp; this.ceilings.push(mesh); }
+      for (const mesh of modelIndex && all.length < 2 ? inSquares(g, idx, this.material(tex, mode, batch.fine)) : this.inBoxes(g, idx, this.material(tex, mode, batch.fine))) {
         sentOnce(mesh.geometry);
-        mesh.userData.lamp = { slatCeiling: 'tray', checkCeiling: 'dome', tileCeiling: 'panel' }[tex.photo?.id];
         if (typeof mode === 'object') mesh.renderOrder = 2;
         else if (tex.transparent || mode === 'alphatest') mesh.renderOrder = 1;
         group.add(mesh);
@@ -407,25 +533,33 @@ export class WorldRenderer {
       g.setAttribute('position', new THREE.Float32BufferAttribute(skyBatch.pos, 3));
       g.setIndex(skyBatch.idx);
       sentOnce(g);
-      const mat = new THREE.ShaderMaterial({ uniforms: this.skyUniforms, vertexShader: SKY_VERT, fragmentShader: SKY_FRAG });
+      const mat = new THREE.ShaderMaterial({ uniforms: this.skyUniforms, vertexShader: SKY_VERT, fragmentShader: this.fineLight ? EVENING_SKY : SKY_FRAG });
       const mesh = new THREE.Mesh(g, mat);
-      mesh.userData.noShadow = true;
+      mesh.userData.noShadow = mesh.userData.always = true;
       group.add(mesh);
     }
     return group;
   }
 
+  // Meshes that draw the triangles idx of a geometry: what is seen from where the player is, or by squares when that is not known.
+  inBoxes(g, idx, material, side) {
+    if (!this.sight || !idx.length) return inSquares(g, idx, material, side);
+    const walls = new Walls(g, [{ idx }], material, this.sight, this.boxLists);
+    this.walls.push(walls);
+    return [walls.mesh];
+  }
+
   // Frames, sills, door handles, wheels: see details.js. They take the light of the face that carries them.
   // leaf: the brush entity of a door that opens, to get its handles alone.
   buildDetails(leaf = null) {
-    const { firstface, numfaces } = this.map.models[leaf ? leaf.model : 0], F = this.map.faceFloats, H = this.atlas.H;
+    const { firstface, numfaces } = this.map.models[leaf ? leaf.model : 0], F = this.map.faceFloats, { W, H } = this.atlas;
     const [pos, nrm, uv, lm, tan] = Array.from({ length: 5 }, () => new Numbers()), idx = new Numbers(Uint32Array);
     const vertex = (fi, p, n, color) => {
       const lp = this.atlas.pos.get(fi), o = fi * FACE_FLOATS + 11, on = (k) => p[0] * F[o + k] + p[1] * F[o + k + 1] + p[2] * F[o + k + 2] + F[o + k + 3];
       const I = this.map.faceInts, w = I[fi * FACE_INTS + 4], h = I[fi * FACE_INTS + 5];
       pos.push(p[0], p[2], -p[1]); nrm.push(n[0], n[2], -n[1]); uv.push(...(color.length ? color : [(color + 0.5) / PALETTE.length, 0.5])); tan.push(1, 0, 0);
-      if (lp) lm.push((lp.x + Math.min(w - 1, Math.max(0, on(0))) + 0.5) / ATLAS_W, (lp.y + Math.min(h - 1, Math.max(0, on(4))) + 0.5) / H);
-      else lm.push(2 / ATLAS_W, 2 / H);
+      if (lp) lm.push((lp.x + Math.min(w - 1, Math.max(0, on(0))) * lp.k + 0.5) / W, (lp.y + Math.min(h - 1, Math.max(0, on(4))) * lp.k + 0.5) / H);
+      else lm.push(2 / W, 2 / H);
     };
     const box = (fi, c, half, axes, color) => {
       for (let a = 0; a < 3; a++) for (const s of [-1, 1]) {
@@ -458,9 +592,9 @@ export class WorldRenderer {
     };
     const blocked = (a, b) => this.world.traceLine(a, b).fraction < 1;
     for (let fi = firstface; fi < firstface + numfaces; fi++) {
-      addDetails(this.map, fi, box, disc, blocked, leaf?.pivot);
-      if (leaf) continue;
       const I = this.map.faceInts, o = fi * FACE_INTS, name = baseTextureName(this.map.textures[I[o + 2]].name);
+      if (!(this.trimmed && PAINTED[name])) addDetails(this.map, fi, box, disc, blocked, leaf?.pivot); // trim.js draws its windows
+      if (leaf) continue;
       if (name !== 'janet_seat' && name !== 'janet_wood' && name !== 'planter') continue;
       const n = [...F.subarray(fi * FACE_FLOATS, fi * FACE_FLOATS + 3)], pts = Array.from({ length: I[o + 1] }, (_, k) => [...this.map.verts.subarray((I[o] + k) * 3, (I[o] + k) * 3 + 3)]);
       if (name !== 'planter') furnishJanet(name, fi, n, pts, { box, sheet, colors: COLORS });
@@ -489,37 +623,64 @@ export class WorldRenderer {
       const sheet = new THREE.CanvasTexture(propsSheet());
       sheet.colorSpace = THREE.SRGBColorSpace;
       sheet.anisotropy = Math.min(8, this.maxAniso);
-      this.sheet = pictureSentOnce(sheet, this.renderer);
+      this.drawn.push(pictureSentOnce(sheet, this.renderer));
       parts.push([flat.sheet, this.material({ name: 'props', tex: sheet, photo: { size: 1, tint: [1, 1, 1], wear: 0, gloss: 1.6 }, width: 1, height: 1 }, 'opaque')], [flat.lit, new THREE.MeshBasicMaterial({ map: sheet, color: new THREE.Color(1.7, 1.7, 1.7) })]);
     }
-    const meshes = parts.flatMap(([list, m]) => inSquares(g, list, m, 700));
+    const meshes = parts.flatMap(([list, m]) => (leaf ? inSquares(g, list, m, 700) : this.inBoxes(g, list, m, 700)));
     for (const { geometry } of meshes) sentOnce(geometry);
-    meshes[0].userData.dispose = () => this.disposeDetails();
     return meshes;
+  }
+
+  // What the edges of the buildings have in relief: see trim.js. One mesh and one material for all of them; in low quality
+  // without the grain of concrete. Without lmuv nor tangents: the shader needs none here.
+  buildTrims() {
+    let mat = this.palette;
+    if (this.showcase) {
+      const { color, relief } = photoMaterial('precast', Math.min(8, this.maxAniso)), { map, relief: palette } = mat.uniforms;
+      mat = this.material({ name: 'trim', tex: map.value, relief: palette.value, defines: { PALETTE: 1, TRIM: 1 } }, 'opaque');
+      Object.assign(mat.uniforms, { grainMap: { value: color }, grainRelief: { value: relief } });
+    }
+    const { squares } = this.trims, count = squares.reduce((n, { color }) => n + color.length, 0), at = new Float32Array(count * 3), up = new Float32Array(count * 3), uv = new Float32Array(count * 2).fill(0.5), parts = [];
+    let from = 0;
+    for (const { inside, pos, nrm, color, afar, close, idx } of squares) {
+      const box = new THREE.Box3(), n = color.length;
+      for (let i = 0; i < n * 3; i += 3) { at.set([pos[i], pos[i + 2], -pos[i + 1]], from * 3 + i); up.set([nrm[i], nrm[i + 2], -nrm[i + 1]], from * 3 + i); }
+      color.forEach((c, i) => { uv[(from + i) * 2] = (c + 0.5) / PALETTE.length; });
+      box.setFromArray(at.subarray(from * 3, (from + n) * 3));
+      for (let i = 0; i < idx.length; i++) idx[i] += from;
+      from += n;
+      // eye: null when it is drawn for the shadows or the reflections
+      const near = (eye) => !eye || box.distanceToPoint(eye) < (this.fine.models ? 1500 : 600), shown = (eye) => !eye || !inside || box.distanceToPoint(eye) < 1500;
+      parts.push({ idx: idx.subarray(0, afar), when: (eye) => !near(eye) && shown(eye) }, { idx: idx.subarray(afar, idx.length - close), when: shown }, { idx: idx.subarray(idx.length - close), when: near });
+    }
+    const g = new THREE.BufferGeometry();
+    for (const [name, a] of Object.entries({ position: new THREE.BufferAttribute(at, 3), uv: places(uv), normal: directions(up) })) g.setAttribute(name, a);
+    this.edges = new Walls(g, parts, mat, this.sight, this.boxLists);
+    this.walls.push(this.edges);
+    return this.edges.mesh;
   }
 
   // On its own: a function written in buildDetails would keep all its lists for as long as the map.
   disposeDetails() { this.sheet?.dispose(); for (const t of ['map', 'relief']) this.palette.uniforms[t].value.dispose(); }
 
   // Colours of the small volumes, and their roughness and metal.
-  paletteMaterial() {
+  paletteMaterial(prop = false) {
     const row = (f) => {
       const t = new THREE.DataTexture(Uint8Array.from(PALETTE.flatMap(f)), PALETTE.length, 1, THREE.RGBAFormat);
       t.needsUpdate = true;
+      this.drawn.push(t);
       return t;
     };
     const tex = row(([c]) => [...c, 255]);
     tex.colorSpace = THREE.SRGBColorSpace;
-    const mat = this.material({ name: 'details', tex, relief: row(([, rough, metal]) => [128, metal * 255, rough * 255, 255]) }, 'opaque');
-    mat.defines.PALETTE = 1;
-    return mat;
+    return this.material({ name: 'details', tex, prop, defines: { PALETTE: 1 }, relief: row(([, rough, metal, name]) => [128, metal * 255, rough * 255, STONE.has(name) ? 255 : 0]) }, 'opaque');
   }
 
   // Furniture and cars, modelled with fewer triangles in low quality. Both versions stay once they have been needed.
   // Changing quality in a match must not freeze it: stops after ms milliseconds, to be called again on the next frame.
   // The other version stays on show until then.
   buildFurniture(ms = Infinity) {
-    const plain = !this.high, end = performance.now() + ms;
+    const plain = !this.fine.models, end = performance.now() + ms;
     if (!this.furniture.has(plain)) {
       const list = [];
       this.furniture.set(plain, { list, work: this.modelFurniture(plain ? 2 : this.light, list) });
@@ -531,7 +692,7 @@ export class WorldRenderer {
     }
     this.shown = version.list;
     for (const { list } of this.furniture.values()) for (const { mesh } of list) mesh.visible = list === this.shown;
-    if (this.high) this.sun.on = false; // the shadows of low quality are those of its furniture: draw them again
+    if (this.fine.models) this.sun.on = false; // the shadows of low quality are those of its furniture: draw them again
   }
 
   // See ../objects. Each one takes the light of the floor around it.
@@ -549,9 +710,9 @@ export class WorldRenderer {
       sentOnce(g);
       const mesh = new THREE.Mesh(g, materialOf(b.material));
       mesh.visible = false;
-      if (coarse === 2) g.computeBoundingBox();
+      g.computeBoundingBox();
       send(this.renderer, [g]);
-      list.push({ mesh, far: b.far, test: coarse === 2 ? this.occlusion.add(g.boundingBox) : null });
+      list.push({ mesh, far: b.far, boxes: this.sight && touchedBy(this.sight, b.pos), test: coarse === 2 ? this.occlusion.add(g.boundingBox) : null });
       this.group.add(mesh);
     }
   }
@@ -565,7 +726,8 @@ export class WorldRenderer {
       floors.push({ fi, pts, lo: [0, 1].map((k) => Math.min(...pts.map((p) => p[k]))), hi: [0, 1].map((k) => Math.max(...pts.map((p) => p[k]))) });
     }
     const lightAt = (x, y, z, reach) => {
-      let best = [2 / ATLAS_W, 2 / this.atlas.H], most = -1;
+      let best = [2 / this.atlas.W, 2 / this.atlas.H], most = -1;
+      if (this.fineLight) return best; // the light of the air
       const far = reach * 1.7, near = floors.filter(({ pts, lo, hi }) => x + far > lo[0] && x - far < hi[0] && y + far > lo[1] && y - far < hi[1] && Math.abs(pts[0][2] - z) <= 60);
       for (let i = 0; i < 16; i++) {
         const a = (i / 8) * Math.PI * 2 + (i > 7 ? 0.4 : 0), d = i > 7 ? reach * 1.7 : reach, px = x + Math.cos(a) * d, py = y + Math.sin(a) * d;
@@ -575,7 +737,7 @@ export class WorldRenderer {
           if (Math.abs(h - z) > 9 || pts.some((p, k) => { const q = pts[(k + 1) % pts.length]; return (q[0] - p[0]) * (py - p[1]) - (q[1] - p[1]) * (px - p[0]) > 0.01; }) && pts.some((p, k) => { const q = pts[(k + 1) % pts.length]; return (q[0] - p[0]) * (py - p[1]) - (q[1] - p[1]) * (px - p[0]) < -0.01; })) continue;
           const o = fi * FACE_INTS, w = I[o + 4], on = (k) => px * F[f + k] + py * F[f + k + 1] + h * F[f + k + 2] + F[f + k + 3], u = Math.min(w - 1, Math.max(0, on(11))), v = Math.min(I[o + 5] - 1, Math.max(0, on(15)));
           const q = I[o + 3] + (Math.round(v) * w + Math.round(u)) * 3, sum = lighting[q] + lighting[q + 1] + lighting[q + 2], at = this.atlas.pos.get(fi);
-          if (sum > most) { most = sum; best = [(at.x + u + 0.5) / ATLAS_W, (at.y + v + 0.5) / this.atlas.H]; }
+          if (sum > most) { most = sum; best = [(at.x + u + 0.5) / this.atlas.W, (at.y + v + 0.5) / this.atlas.H]; }
         }
       }
       return best;
@@ -596,14 +758,13 @@ export class WorldRenderer {
         const tex = new THREE.CanvasTexture(cafeSheet());
         tex.colorSpace = THREE.SRGBColorSpace;
         tex.anisotropy = Math.min(8, this.maxAniso);
-        pictureSentOnce(tex, this.renderer);
-        m = this.material({ name, tex }, 'opaque');
+        this.drawn.push(pictureSentOnce(tex, this.renderer));
+        m = this.material({ name, tex, prop: true }, 'opaque');
         m.uniforms.minLight.value = 0.9; // labels and pastries under the cabinet lights
       } else if (name === 'coolerGlass') {
-        m = this.material({ name, tex: materialOf('palette').uniforms.map.value }, { blend: 0.28 });
-      } else if (name === 'palette') m = this.paletteMaterial();
-      else { const photo = FURNITURE[name], pm = photoMaterial(photo.id, Math.min(8, this.maxAniso)); m = this.material({ name, photo, tex: pm.color, relief: pm.relief, width: 1, height: 1 }, 'opaque'); }
-      if (m.defines) m.defines.PROP = 1;
+        m = this.material({ name, tex: materialOf('palette').uniforms.map.value, prop: true }, { blend: 0.28 });
+      } else if (name === 'palette') m = this.paletteMaterial(true);
+      else { const photo = FURNITURE[name], pm = photoMaterial(photo.id, Math.min(8, this.maxAniso)); m = this.material({ name, photo, tex: pm.color, relief: pm.relief, width: 1, height: 1, prop: true }, 'opaque'); }
       materials.set(name, m);
       return m;
     };
@@ -615,12 +776,16 @@ export class WorldRenderer {
   }
 
   build() {
+    if (this.trimmed) this.trims = trims(this.map);
     this.group.add(this.buildModel(0, 'opaque', [0, 0, 0]));
     const details = this.buildDetails();
+    this.details = this.sight ? [] : details.map((mesh) => ({ mesh, test: this.occlusion.add(mesh.geometry.boundingBox) }));
+    if (this.trimmed) details.push(this.buildTrims());
+    this.trims = null;
     this.group.add(...details);
-    this.details = details.map((mesh) => ({ mesh, test: this.occlusion.add(mesh.geometry.boundingBox) }));
     send(this.renderer, details.map((mesh) => mesh.geometry));
     this.buildFurniture();
+    const panes = new Map(); // on the campus nobody breaks them: those that look the same are drawn as one
     for (const ent of this.world.brushEnts) {
       if (!ent.visible) continue;
       let mode = 'opaque';
@@ -630,6 +795,12 @@ export class WorldRenderer {
         const amt = Math.max(0, Math.min(255, ent.renderamt)) / 255;
         if (amt <= 0.01) continue;
         mode = { blend: Math.max(0.25, amt) };
+      }
+      if (this.sight && mode !== 'opaque' && !ent.origin.some(Boolean)) {
+        const key = mode.blend ?? mode;
+        if (!panes.has(key)) panes.set(key, { mode, models: [] });
+        panes.get(key).models.push(ent.model);
+        continue;
       }
       const obj = this.buildModel(ent.model, mode, ent.origin);
       if (ent.breakable) this.breakableMeshes.set(ent.index, obj);
@@ -646,17 +817,28 @@ export class WorldRenderer {
       }
       this.group.add(obj);
     }
+    for (const { mode, models } of panes.values()) this.group.add(this.buildModel(models[0], mode, [0, 0, 0], models));
     this.addCeilingLights();
     if (this.map.textures.some((t) => t.name === 'pizzeria')) { // the school is part of this map
       this.addWallLogos();
       this.addMural();
-      if (this.stroll) hangLists(this.group, Math.min(8, this.maxAniso), this.light);
+      if (this.stroll) this.lists = hangLists(this.group, Math.min(8, this.maxAniso), this.light);
       this.addPizzaOven();
       this.addCourtLines();
       this.addMirror();
     }
     this.trees = new Trees(this.map.entities, this.sun, this.sunDir, this.time, this.light);
+    if (this.sight) this.sortPieces();
     this.group.add(this.trees.group, this.occlusion.group);
+  }
+
+  // Doors, lamps, signs, pizzas: what is neither walls nor furniture is also drawn only where it can be seen.
+  sortPieces() {
+    this.pieces = new Pieces(this.sight);
+    const known = new Set([this.mirror, ...this.walls.map((w) => w.mesh), ...[...this.furniture.values()].flatMap(({ list }) => list.map((f) => f.mesh))]);
+    this.group.updateMatrixWorld(true);
+    for (const hinge of this.leaves.values()) hinge.traverse((o) => { if (o.isMesh) { known.add(o); this.pieces.add(o, hinge); } });
+    this.group.traverse((o) => { if (o.isMesh && !known.has(o) && !o.userData.always) this.pieces.add(o); });
   }
 
   // The map lights its rooms with point lights but has no visible fixtures: see lamps.js.
@@ -666,7 +848,7 @@ export class WorldRenderer {
     const spots = [], detectors = [];
     const [fx0, fy0, fx1, fy1, fz] = NEON_FRAME;
     this.group.updateMatrixWorld(true);
-    const ceilings = this.group.children[0].children.filter((m) => m.userData.lamp);
+    const { ceilings } = this;
     for (const e of this.map.entities) {
       if (e.classname !== 'light' || !e.origin) continue;
       const o = typeof e.origin === 'string' ? e.origin.split(' ').map(Number) : e.origin;
@@ -686,6 +868,7 @@ export class WorldRenderer {
       q2t([x, y, fz], tube.position);
       this.group.add(tube);
     }
+    this.ceilings = null;
     this.viewLights = spots.map((s) => s.point);
     if (spots.length) hangLamps(this.group, spots, detectors, Math.min(8, this.maxAniso));
   }
@@ -764,12 +947,12 @@ export class WorldRenderer {
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    const mat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -40 });
-    this.group.add(new THREE.Mesh(g, mat));
+    const mat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -40, depthWrite: false }); // the last line painted is over the others
+    this.group.add(Object.assign(new THREE.Mesh(g, mat), { renderOrder: 1 })); // after the floor
   }
 
-  // A true reflection, drawn only when the camera can see it: it costs a second pass over the scene. Below high quality
-  // its image has half the points of the screen each way and is drawn one frame out of two.
+  // A true reflection, only when the camera can see it: it costs a second pass over the scene.
+  // Phones draw a smaller one.
   addMirror() {
     const from = MIRROR.y[0][0], h = (MIRROR.z[1] - MIRROR.z[0]) / 2, middle = (from + MIRROR.y.at(-1)[1]) / 2;
     const glass = new THREE.BufferGeometry();
@@ -779,49 +962,50 @@ export class WorldRenderer {
       vertexShader: 'uniform mat4 textureMatrix; varying vec4 vUv; void main() { vUv = textureMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
       fragmentShader: 'uniform sampler2D tDiffuse; varying vec4 vUv; void main() { gl_FragColor = vec4(texture2DProj(tDiffuse, vUv).rgb * vec3(0.86, 0.9, 0.89), 1.0); }',
     };
-    const m = this.mirror = new Reflector(glass, { clipBias: 0.001, shader });
+    const m = this.mirror = new Reflector(glass, { ...(this.light ? { textureWidth: 640, textureHeight: 400, multisample: 0 } : { textureWidth: 1024, textureHeight: 640 }), clipBias: 0.001, shader });
     q2t([MIRROR.x + 0.2, middle, (MIRROR.z[0] + MIRROR.z[1]) / 2], m.position);
     m.rotation.y = Math.PI / 2; // a plane faces +z, i.e. the map's -y: turn it to the room, to +x
-    const reflect = m.onBeforeRender, at = m.position, away = new THREE.Vector3();
-    let turn = true;
-    m.onBeforeRender = (...args) => {
-      if (!this.high && (turn = !turn)) return; // one frame out of two: the glass keeps the image before
-      const far = [], self = this.reflected, was = new Map(), show = (o, visible) => { if (o.visible !== visible) { if (!was.has(o)) was.set(o, o.visible); o.visible = visible; } };
-      if (self) show(self, true);
-      if (!this.high) { // what the camera does not see may show in the mirror; and no test of what is hidden from another eye
-        for (const { mesh } of this.shown) show(mesh, mesh.geometry.boundingSphere.center.distanceTo(at) < 600 + mesh.geometry.boundingSphere.radius);
-        for (const { mesh } of this.details) show(mesh, true);
-        show(this.occlusion.group, false);
-      }
-      // the room has no window: neither the trees nor the other buildings
-      show(this.trees.group, false);
-      if (this.grass) show(this.grass.mesh, false);
-      this.group.traverseVisible((o) => {
-        if (!o.isMesh || o.isInstancedMesh || o === m) return;
-        if (!o.geometry.boundingSphere) o.geometry.computeBoundingSphere();
-        const { center, radius } = o.geometry.boundingSphere;
-        if (away.copy(center).applyMatrix4(o.matrixWorld).distanceTo(at) > 1500 + radius) far.push(o);
-      });
-      for (const o of far) show(o, false);
-      const screen = args[0].getRenderTarget(), image = m.getRenderTarget(), k = this.high ? 1 : 0.5, size = [screen.width, screen.height].map((n) => Math.max(1, Math.min(1024, Math.round(n * k))));
-      if (image.width !== size[0] || image.height !== size[1]) { image.samples = this.high ? 4 : 0; image.setSize(...size); }
-      reflect(...args);
-      for (const [o, visible] of was) o.visible = visible;
+    const reflect = m.onBeforeRender;
+    m.onBeforeRender = (renderer, scene, camera) => {
+      if (!this.seesMirror(camera)) return; // drawn with everything else, see drawOnce
+      this.reflections++;
+      const were = [], show = (o, visible) => { if (o.visible !== visible) { were.push(o); o.visible = visible; } }, known = this.gymInMirror ? 'mirroredGym' : 'mirrored';
+      // What stands behind the player is not drawn, the mirror shows it; what stands behind the walls of its room, it does not
+      for (const { mesh } of [...this.shown, ...this.details]) show(mesh, true);
+      show(this.occlusion.group, false); // one box is tested at a time, and for the eyes of the player
+      for (const o of [this.trees.group, this.grass?.mesh]) if (o) show(o, false); // no window there
+      this.group.traverseVisible((o) => { if (o.isMesh && !(o.userData[known] ??= this.inMirror(bounds(o)))) show(o, false); }); // nothing moves there but doors
+      for (const body of this.reflected) show(body, true);
+      reflect(renderer, scene, camera);
+      for (const o of were) o.visible = !o.visible;
     };
     m.visible = false;
     m.userData.dispose = () => m.dispose();
-    this.reflected = null; // the player's own body, which the mirror shows even in first person
+    this.reflected = []; // bodies that the camera does not see but the mirror shows: the player's own, whoever is behind them
+    this.reflections = 0; // pictures drawn since main.js last looked
+    this.gymInMirror = false;
+    this.mirrorDoor = this.world.brushEnts.find((e) => e.keys.targetname === MIRROR.name) ?? { angle: 90 }; // always open in a match
     this.group.add(m);
   }
 
-  seesMirror(camera) {
-    const x = camera.position.x, y = -camera.position.z, { room, door } = MIRROR;
-    if (x < MIRROR.x || y > room[3] || camera.position.y > 200) return false;
-    if (y >= room[1]) return x <= room[2];
-    if (y < room[1] - MIRROR.reach || this.world.brushEnts.some((e) => e.keys.targetname === MIRROR.name && !e.angle)) return false;
-    // from the gym: does a line to the mirror go through the door?
-    const at = MIRROR.y.flat().map((my) => x - ((x - MIRROR.x) * (room[1] - y)) / (my - y));
-    return Math.max(...at) > door[0] && Math.min(...at) < door[1];
+  seesMirror({ position }) {
+    return position.y < 200 && -position.z > MIRROR.room[1] - MIRROR.reach && this.inMirror(around.set(position, position), this.mirrorDoor.angle);
+  }
+
+  // Does one see the gym in it, through the open door? Only from the end of the room.
+  seesGym({ position }) {
+    const { x, y, room, door } = MIRROR, eye = position.x - x, far = door[1] - x;
+    return !!this.mirrorDoor.angle && (-position.z * far + room[1] * eye) / (eye + far) > y[0][0];
+  }
+
+  // Can the mirror show something of what is in this box? What sees it is also what it shows. gym: through the open door too
+  inMirror({ min, max }, gym = this.gymInMirror) {
+    const { x, y, room, door } = MIRROR, south = room[1] + max.z, north = room[1] + min.z; // from the wall of the door
+    if (max.x < x || -max.z > room[3]) return false;
+    if (north <= 0 && min.x <= room[2] && min.y < 200) return true;
+    if (south <= 0 || !gym) return false;
+    // does a line to the mirror go through the door?
+    return min.x < door[1] + (door[1] - x) * south / (y[0][0] - room[1]) && max.x > door[0] + (door[0] - x) * Math.max(0, north) / (y.at(-1)[1] - room[1]);
   }
 
   addMural() {
@@ -863,20 +1047,21 @@ export class WorldRenderer {
       return [crust, top(cooked), crust];
     });
     const disc = new THREE.CylinderGeometry(16, 16, 1.6, 28);
-    const pizzas = Array.from({ length: Math.round(OVEN.belt * 2 / OVEN.gap) }, () => new THREE.Mesh(disc, looks[0]));
+    const pizzas = Array.from({ length: Math.round(OVEN.belt * 2 / OVEN.gap) }, () => Object.assign(new THREE.Mesh(disc, looks[0]), { userData: { moves: OVEN.belt * 2 } }));
     this.group.add(...pizzas);
     this.oven = { mesh, pizzas, looks };
     this.runOven(0);
   }
 
-  runOven(seconds) {
+  runOven(seconds, camera = null) {
     if (!this.oven) return;
+    const near = !camera || Math.hypot(camera.position.x - OVEN.x, camera.position.z + OVEN.y) < 1800; // the far end of the hall
     const { mesh, pizzas, looks } = this.oven, run = seconds * OVEN.speed, length = pizzas.length * OVEN.gap;
     mesh.offset.x = -(run / 4) % 1;
     pizzas.forEach((p, i) => {
       const d = (run + i * OVEN.gap) % length - OVEN.belt; // along the belt, 0 in the middle of the oven
       const end = OVEN.belt - 16 - Math.abs(d); // laid down and taken away at the ends of the belt
-      p.visible = end > 0;
+      p.visible = near && end > 0;
       p.material = looks[d > 0 ? 1 : 0];
       q2t([OVEN.x + d, OVEN.y, OVEN.z + 1], p.position);
     });
@@ -885,10 +1070,11 @@ export class WorldRenderer {
   dispose() {
     this.probes.dispose();
     this.sun.dispose();
+    this.fineLight?.dispose();
     this.trees?.dispose();
     this.occlusion.dispose();
     this.clouds?.dispose();
-    const seen = new Set([this.atlas.tex, this.soil.tex, this.skyUniforms.skyMap.value]);
+    const seen = new Set([this.atlas.tex, this.soil.tex, this.skyUniforms.skyMap.value, ...this.drawn]);
     this.group.traverse((o) => {
       o.geometry?.dispose();
       o.userData.dispose?.();
@@ -906,50 +1092,87 @@ export class WorldRenderer {
     if (m) m.visible = !broken;
   }
 
-  // The photos are there, and the furniture
-  get complete() { return this.sun.on && !this.furniture.get(!this.high).work; }
+  // The photos are there, the furniture, and what the surfaces reflect
+  get complete() { return this.sun.on && !this.furniture.get(!this.fine.models).work && !(this.fine.surfaces && this.probes.queue.length); }
 
   update(camera, cafe, now) {
-    const { high } = this;
+    const { fine } = this;
     if (this.mirror) this.mirror.visible = false; // not in the reflections and shadows drawn below
     this.cafeView?.update(camera, cafe, now);
     for (const [index, hinge] of this.leaves) hinge.rotation.y = THREE.MathUtils.degToRad(this.world.brushEnts[index].angle);
     showNextPhoto(this.renderer);
-    if (high) this.clouds?.update(this.renderer, performance.now() / 1000);
-    if (this.furniture.get(!high).work) this.buildFurniture(PAUSE);
+    if (fine.sky) this.clouds?.update(this.renderer, performance.now() / 1000);
+    if (this.furniture.get(!fine.models).work) this.buildFurniture(PAUSE);
     if (photosLoaded() && !this.sun.on) { // the leaves have to be there
       this.sun.on = true;
       this.occlusion.reset();
-      if (!high) this.showSeen(camera); // what was hidden casts its shadow too
+      this.look(null);
+      if (!fine.models) this.showSeen(camera); // what was hidden casts its shadow too
       this.trees.place(null);
       this.sun.render(this.renderer, this.group);
     }
     // not before: the reflections would keep the blanks. Each one draws the map six times: high quality only
-    if (high && photosLoaded() && !this.furniture.get(false).work) this.probes.capture(this.renderer, this.group, camera);
+    if (fine.surfaces && photosLoaded() && !this.furniture.get(!fine.models).work && this.probes.queue.length) {
+      this.look(null);
+      if (!fine.models) this.showAll(); // hidden from the camera, not from there
+      this.probes.capture(this.renderer, this.group, camera);
+    }
+    if (this.mirror) {
+      this.mirror.visible = fine.mirror && this.seesMirror(camera);
+      this.gymInMirror = this.seesGym(camera);
+    }
+    if (this.sun.on && !(fine.surfaces && this.probes.queue.length)) this.look(camera.position);
     this.time.value = performance.now() / 1000 % 3600;
-    if (high && !this.light && !this.grass && photosLoaded()) {
-      this.grass = new Grass(this.map, this.atlas, ATLAS_W, this.soil, this.sun, this.sunDir, this.time);
+    if (fine.grass && !this.light && !this.grass && photosLoaded()) {
+      this.grass = new Grass(this.map, this.atlas, this.soil, this.sun, this.sunDir, this.time);
       this.group.add(this.grass.mesh);
     }
-    if (high && this.sun.on) this.trees.update(camera);
-    this.grass?.update(camera, high);
-    if (!high) {
+    if (fine.models && this.sun.on) this.trees.update(camera);
+    this.grass?.update(camera, fine.grass);
+    if (!fine.models) {
       camera.updateWorldMatrix(true, false);
       frustum.setFromProjectionMatrix(toClip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       this.occlusion.update(camera, frustum);
       this.trees.placeSeen(frustum, this.occlusion);
     }
     this.showSeen(camera);
-    if (this.mirror) this.mirror.visible = this.seesMirror(camera);
-    this.runOven(performance.now() / 1000);
+    this.lists?.(camera.position);
+    this.runOven(performance.now() / 1000, camera);
+  }
+
+  // Draws what is seen from there, or everything.
+  look(eye) {
+    const from = (p) => (p && this.sight?.from(p.x, -p.z, p.y)) ?? null;
+    let row = from(eye);
+    if (row && this.mirror?.visible) row = both(row, this.sight.from(MIRROR.x + 40, 2743, 81)); // and what the mirror sees
+    const other = row !== this.row, seen = this.boxLists.of(row);
+    if (other) {
+      this.row = row;
+      for (const walls of this.walls) if (walls !== this.edges) walls.show(seen, eye);
+      this.pieces?.show(row);
+      if (this.sight) this.occlusion.look(row, this.sight);
+    }
+    // the trims also change with the distance
+    if (this.edges && (other || !eye !== !this.eye || eye?.distanceTo(this.eye) > 150)) { this.eye = eye?.clone() ?? null; this.edges.show(seen, eye); }
+    else if (eye && this.was) { // where it will be in half a second
+      const next = from(ahead.copy(eye).sub(this.was).multiplyScalar(30).add(eye));
+      if (next !== row) this.boxLists.prepare(next);
+    }
+    this.was = eye && (this.was ?? new THREE.Vector3()).copy(eye);
   }
 
   // The furniture of the rooms from close enough, and in low quality only what no wall hides.
   showSeen(camera) {
-    for (const { mesh, far, test } of this.shown) {
+    for (const { mesh, far, test, boxes } of this.shown) {
       const { center, radius } = mesh.geometry.boundingSphere;
-      mesh.visible = !test?.hidden && (far || center.distanceTo(camera.position) < 1500 + radius);
+      mesh.visible = !test?.hidden && sees(this.row, boxes) && (far || center.distanceTo(camera.position) < 1500 + radius);
     }
-    if (!this.high) for (const { mesh, test } of this.details) mesh.visible = !test.hidden;
+    if (!this.fine.models) for (const { mesh, test } of this.details) mesh.visible = !test.hidden;
+  }
+
+  showAll() {
+    this.look(null);
+    for (const { mesh } of [...this.shown, ...this.details]) mesh.visible = true;
+    this.trees.place(null);
   }
 }

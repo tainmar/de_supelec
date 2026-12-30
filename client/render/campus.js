@@ -179,6 +179,9 @@ export const TONES = {
 
 export function isCampus(id) { return Object.hasOwn(RECIPES, id); }
 
+// (u, v) -> [r, g, b, height, roughness], to draw one finer than here: tools/textures/build.mjs.
+export const recipe = (id) => RECIPES[id]();
+
 // { color, relief }: RGBA pixels, N x N.
 export function drawCampus(id) {
   const f = RECIPES[id]();

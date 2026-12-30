@@ -9,13 +9,15 @@ const widest = (name) => (name.startsWith('car_') ? 5 : WIDTH[name] ?? 1.1);
 const key = (p) => `${Math.round(p[0] * 8)},${Math.round(p[1] * 8)},${Math.round(p[2] * 8)}`;
 
 // Faces of a model -> { outer, inner: the two ends of the strips, corner by corner; normals: per edge, or null }.
-export function bevels(map, model) {
+// pick: which faces.
+export function bevels(map, model, pick = () => true) {
   const { faceInts: I, faceFloats: F, verts, textures } = map, { firstface, numfaces } = map.models[model];
   const faces = [], edges = new Map();
   for (let fi = firstface; fi < firstface + numfaces; fi++) {
     const o = fi * FACE_INTS, name = textures[I[o + 2]].name;
     if (isSky(name) || baseTextureName(name) === 'tnnl_flr1' /* cut in facets, sharp on purpose */ || isTransparentName(name) || isLightName(name)) continue;
     const pts = Array.from({ length: I[o + 1] }, (_, k) => [0, 1, 2].map((c) => verts[(I[o] + k) * 3 + c])), len = pts.length;
+    if (!pick(baseTextureName(name), pts)) continue;
     const n = [0, 1, 2].map((c) => F[fi * FACE_FLOATS + c]);
     // inward direction of each edge, in the plane of the face
     const mid = [0, 1, 2].map((c) => pts.reduce((t, p) => t + p[c], 0) / len);

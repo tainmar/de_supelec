@@ -30,7 +30,7 @@ import { Radar } from './radar.js';
 import { StepSmoother, LandingDip, spreadPixels } from './feel.js';
 import { addRim, setRimView } from './render/rim.js';
 import { loadAssets, gunMesh } from './render/character.js';
-import { loadPlayers, playersReady, hasBody, footShadow, CharacterModel } from './render/players.js';
+import { loadPlayers, playersReady, hasBody, dressed, footShadow, CharacterModel } from './render/players.js';
 import { Effects } from './render/effects.js';
 import { Audio } from './audio.js';
 import { ChaseCamera } from './chase.js';
@@ -44,11 +44,17 @@ import { ListsMenu } from './lists.js';
 import { listsOf, LISTS, YEARS, watchable } from '/shared/lists.js';
 import { inAmphi } from '/shared/places.js';
 import { limitTextureSize } from './render/materials.js';
+import { usePacked } from './render/packed.js';
+import { showcaseAt, asked as fineAsked } from './render/area.js';
+import { askFor, drawOnce } from './render/memory.js';
 import { limitDrawing } from './render/textures.js';
-import { Quality } from './quality.js';
+import { Quality, Resolution, Sharpness } from './quality.js';
 import { ContactPass } from './render/post.js';
 import { AirPass } from './render/air.js';
 import { Football } from './football/index.js';
+import { develop, cornersOff, dress, openEye } from './render/evening.js';
+import { FineLight } from './render/fine.js';
+import { Sight } from './render/sight.js';
 
 const $ = (id) => document.getElementById(id);
 const T = TEAM.T, CT = TEAM.CT, SPEC = TEAM.SPEC;
@@ -87,9 +93,10 @@ function saveSettings() {
 }
 let store = null;
 try { store = localStorage; } catch { /* storage unavailable */ }
-const quality = new Quality({ store, phone: HANDHELD, memory: navigator.deviceMemory, before: qualityBefore, asked: params.get('bench') });
-limitTextureSize(quality.photo);
-limitDrawing(quality.finest);
+const quality = new Quality({ store, phone: HANDHELD, memory: navigator.deviceMemory, before: qualityBefore, asked: params.get('bench') === 'details' ? HANDHELD ? 'medium' : 'high' : params.get('bench') });
+// The textures are drawn once, at the level chosen when the first map loads.
+const drawAtLevel = () => { quality.start = quality.level; showcaseAt(quality.level); limitTextureSize(quality.photo); limitDrawing(quality.finest); };
+drawAtLevel();
 
 // ------------------------------------------------------------------ renderer
 
@@ -100,6 +107,7 @@ renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.0;
 $('game').append(renderer.domElement);
+if (HANDHELD) usePacked(renderer);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0.55, 0.65, 0.78);
@@ -131,8 +139,11 @@ let studioReady = null; // the weapons: loaded for the first game of Counter-Str
 const viewModel = new ViewModel();
 viewScene.add(viewModel.root);
 
-// Image-based lighting for characters and weapons (the map itself uses its baked lightmaps).
-{
+// Image-based lighting for characters and weapons (the map itself uses its baked lightmaps): what those of a match
+// reflect. Nothing on the campus in the evening needs it, and it takes the
+// heaviest shaders of all: a phone would wait for them before it even has the map.
+function surroundings() {
+  if (scene.environment) return;
   const pmrem = new THREE.PMREMGenerator(renderer);
   const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = env;
@@ -160,17 +171,26 @@ composer.addPass(bloomPass);
 const outputPass = new OutputPass();
 outputPass.needsSwap = false; // the last one, on the screen: in low quality nothing then ever needs the second target, 35 MB on a phone
 composer.addPass(outputPass);
-let resolutionScale = 1; // lowered on phones that cannot keep up
+develop(outputPass, camera);
+// lowered on phones that cannot keep up: the first one in high quality, the second one below
+const resolution = new Resolution(), sharpness = new Sharpness();
+function drawPart(part) { // only a corner of the buffers, that the last pass stretches over the screen
+  for (const t of [composer.renderTarget1, composer.renderTarget2]) t.viewport.set(0, 0, Math.round(t.width * part), Math.round(t.height * part));
+  const { viewport, width, height } = composer.renderTarget1;
+  outputPass.uniforms.part.value.set(viewport.z / width, viewport.w / height);
+}
 let worldRenderer = null; // of the current map
 let foot = { playing: false, away() {} }; // football, see the main loop
 function applyQuality() {
   const high = quality.level === 'high';
   renderer.shadowMap.enabled = high;
-  bloomPass.enabled = contactPass.enabled = high;
-  airPass.enabled = high && !!worldRenderer;
+  const { fine } = quality;
+  bloomPass.enabled = fine.glow;
+  contactPass.enabled = fine.air;
+  airPass.enabled = fine.air && !!worldRenderer;
   airPass.world = worldRenderer;
-  worldRenderer?.setQuality(high);
-  const pr = quality.sharpness(window.devicePixelRatio || 1) * resolutionScale;
+  worldRenderer?.setQuality(fine);
+  const pr = quality.sharpness(window.devicePixelRatio || 1) * resolution.scale;
   renderer.setPixelRatio(pr);
   composer.setPixelRatio(pr);
   composer.setSize($('game').clientWidth, $('game').clientHeight);
@@ -200,7 +220,6 @@ new ResizeObserver(onResize).observe($('game'));
 const hud = new Hud();
 const audio = new Audio();
 audio.setVolume(settings.volume);
-audio.loadSamples();
 const effects = new Effects(scene);
 const utility = new UtilityEffects(scene, $('blind'));
 const labels = new Labels($('labels'));
@@ -239,6 +258,9 @@ const bodyNormals = () => !HANDHELD && quality.level === 'high';
 async function loadMap(id, show) {
   if (S.mapReady && S.mapId === id) return;
   S.mapReady = false;
+  let known;
+  const map = new Promise((r) => { known = r; }), { stroll } = MAPS[id]; // what goes with it comes at the same time
+  const light = stroll && fineAsked ? FineLight.load(map) : null, sight = stroll ? Sight.load(map) : null;
   const res = await fetch(`/maps/${MAPS[id].file}.dsm`);
   if (!res.ok) throw new Error('HTTP ' + res.status);
   const total = Number(res.headers.get('content-length')) || 0;
@@ -262,12 +284,15 @@ async function loadMap(id, show) {
     buf = new Uint8Array(await res.arrayBuffer());
   }
   const armed = !MAPS[id].stroll, normals = bodyNormals();
+  audio.loadSamples({ match: armed });
   if (armed) studioReady ??= loadStudio();
-  Promise.all([armed && studioReady.then(loadAssets), loadPlayers({ normals, phone: HANDHELD, teams: armed ? [1, 2] : [1], looks: armed ? [] : [look], people: !armed })])
+  Promise.all([armed && studioReady.then(loadAssets), loadPlayers(renderer, { normals, phone: HANDHELD, teams: armed ? [1, 2] : [1], looks: armed ? [] : [look], people: !armed })])
     .then(() => { S.rebuildBodies = true; S.rebuildItems = true; }).catch((e) => console.warn('character/weapon models unavailable, using fallback', e));
   if (S.worldRenderer) { scene.remove(S.worldRenderer.group); S.worldRenderer.dispose(); S.worldRenderer = worldRenderer = null; }
   S.broken.clear();
   S.map = parseMap(buf);
+  known(S.map);
+  performance.mark('carte');
   S.world = new World(S.map);
   S.cafe = new Cafeteria(S.world);
   S.doors = new Doors(S.world);
@@ -275,11 +300,27 @@ async function loadMap(id, show) {
   radar.setMap(S.map, S.world.bombTargets, id);
   S.glass = glassPanes(S.world);
   await new Promise((r) => setTimeout(r, 0));
-  const wr = new WorldRenderer(S.map, S.world, renderer, HANDHELD, !armed);
-  wr.setQuality(quality.level === 'high');
-  await wr.load((k) => show(`Textures… ${Math.round(k * 100)} %`));
+  const fine = await light;
+  if (stroll && !fine) {
+    const old = await fetch(`/maps/${MAPS[id].file}.light`);
+    if (!old.ok) throw new Error('HTTP ' + old.status);
+    S.map.lighting = new Uint8Array(await old.arrayBuffer());
+  }
+  dress(fine);
+  if (armed || !fine) surroundings();
+  performance.mark('lumière');
+  const wr = new WorldRenderer(S.map, S.world, renderer, HANDHELD, !armed, fine, await sight);
+  wr.setQuality(quality.fine);
+  await wr.load((k) => show(`Textures… ${Math.round(k * 100)} %`), (group) => askFor(renderer, group, camera, composerTarget, scene));
   S.worldRenderer = worldRenderer = wr;
   scene.add(S.worldRenderer.group);
+  performance.mark('modèles');
+  show('Lumières…');
+  await askFor(renderer, scene, camera, composerTarget); // while the page waits, it still answers the server
+  wr.forgetAsked?.();
+  performance.mark('matières');
+  drawOnce(renderer, scene, camera, composerTarget, wr.occlusion.group); // a test from there would hide the furniture of the first pictures
+  performance.mark('premier dessin');
   if (armed) await studioReady;
   if (armed && !weaponsReady) {
     // Upload the first-person meshes and compile the HDR shaders before
@@ -368,6 +409,7 @@ function inviteUrl() {
 function lobbyBusy(busy) {
   for (const id of ['campusBtn', 'createBtn', 'joinBtn', 'mapInput', 'privateInput', 'pcClose']) $(id).disabled = busy;
   $('looks').disabled = busy;
+  for (const input of qualityInputs) input.disabled = busy;
   for (const b of $('roomList').children) b.disabled = busy || 'full' in b.dataset;
 }
 
@@ -696,19 +738,23 @@ autoFireInput.addEventListener('change', () => { setAutoFire(autoFireInput.check
 aimAssistInput.addEventListener('change', () => { settings.aimAssist = aimAssistInput.checked; saveSettings(); });
 volInput.addEventListener('input', () => { settings.volume = Number(volInput.value); audio.setVolume(settings.volume); syncSettingsLabels(); saveSettings(); });
 fovInput.addEventListener('input', () => { settings.fov = Number(fovInput.value); syncSettingsLabels(); saveSettings(); });
-const qualityInput = $('qualityInput'), LEVEL_NAMES = { low: 'basse', medium: 'moyenne', high: 'haute' };
-const showQuality = () => { qualityInput.value = quality.chosen; $('qualityAuto').textContent = `Automatique (${LEVEL_NAMES[quality.automatic]})`; };
+// The same choice before entering and in the menu.
+const qualityInputs = [...document.querySelectorAll('.qualityInput')], LEVEL_NAMES = { low: 'basse', medium: 'moyenne', high: 'haute' };
+const showQuality = () => { for (const input of qualityInputs) { input.value = quality.chosen; input.options[0].textContent = `Automatique (${LEVEL_NAMES[quality.automatic]})`; } };
 showQuality();
-qualityInput.addEventListener('change', () => {
-  quality.choose(qualityInput.value);
-  Object.assign(adapt, { slow: 0, wait: 0, sum: 0, done: false }); // measure again from here
+for (const input of qualityInputs) input.addEventListener('change', () => {
+  quality.choose(input.value);
+  resolution.again(); sharpness.again(); // measure again from here
   applyQuality();
   showQuality();
-  if ((quality.level === 'low') !== (quality.start === 'low')) toast('Les textures changeront à ta prochaine visite');
+  if (!worldRenderer) {
+    drawAtLevel();
+    if (quality.ended) lobbyMsg(quality.notice);
+  } else if ((quality.level === 'low') !== (quality.start === 'low')) toast('Les textures changeront à ta prochaine visite');
 });
 let lostBefore = false;
 try { lostBefore = sessionStorage.getItem('desupelec.lost') !== null; sessionStorage.removeItem('desupelec.lost'); } catch { /* storage unavailable */ }
-if (quality.ended) lobbyMsg('Ton téléphone a coupé la dernière visite : cette fois, le campus se charge en version légère.');
+if (quality.ended) lobbyMsg(quality.notice);
 else if (lostBefore) lobbyMsg('L’affichage 3D s’est coupé et la page s’est rechargée. Tu peux revenir.');
 document.addEventListener('visibilitychange', () => quality.show(!document.hidden));
 window.addEventListener('pagehide', () => quality.show(false));
@@ -1401,7 +1447,7 @@ function onRoster(m) {
     const [id, name, team, kills, deaths, alive, ping, bomb, away, look] = r;
     seen.add(id);
     S.roster.set(id, { id, name, team, kills, deaths, alive: !!alive, ping, bomb: !!bomb, away: !!away, look });
-    if (look && !hasBody(look)) loadPlayers({ normals: bodyNormals(), teams: [], looks: [look] }).catch(() => { /* asked again with the next list */ });
+    if (look && !hasBody(look)) loadPlayers(renderer, { normals: bodyNormals(), teams: [], looks: [look] }).catch(() => { /* asked again with the next list */ });
   }
   for (const id of [...S.roster.keys()]) if (!seen.has(id)) S.roster.delete(id);
   if (S.idleWarned && !S.roster.get(S.myId)?.away) { S.idleWarned = false; hud.center('', '', 0); }
@@ -1939,8 +1985,8 @@ function turnBody(face, vel, speed, dt, to = null) {
 
 // The player's own body, seen from behind.
 function updateSelf(o, dt) {
-  if (!S.stroll || !playersReady(T)) return;
-  if (S.self?.standIn && hasBody(look)) { scene.remove(S.self.root); S.self = null; }
+  if (!S.stroll || !playersReady(T, hasBody)) return;
+  if (S.self?.standIn && dressed(look)) { scene.remove(S.self.root); S.self = null; }
   if (!S.self) {
     S.self = new CharacterModel(T, S.myId, look);
     S.self.setWeapon(null);
@@ -1959,7 +2005,7 @@ function updateSelf(o, dt) {
 function updateBodies(dt) {
   const rt = renderTime();
   const interp = interpolatedBodies(rt);
-  const seen = new Set();
+  const seen = new Set(), ready = (team) => playersReady(team, S.stroll ? hasBody : dressed);
   setRimView(S.team);
   for (const [id, st] of interp) {
     if (id === S.myId && S.alive) continue;
@@ -1972,9 +2018,9 @@ function updateBodies(dt) {
     const team = r ? r.team : T;
     seen.add(id);
     let b = S.bodies.get(id);
-    if (!b || b.team !== team || (S.rebuildBodies && !b.soldier && playersReady(team)) || (b.model.standIn && hasBody(r?.look))) {
+    if (!b || b.team !== team || (S.rebuildBodies && !b.soldier && ready(team)) || (b.model.standIn && dressed(r?.look))) {
       if (b) scene.remove(b.model.root);
-      const soldier = playersReady(team);
+      const soldier = ready(team);
       b = { model: soldier ? new CharacterModel(team, id, r?.look) : new PlayerModel(team), soldier, team, stepDist: 0, lastPos: null };
       scene.add(b.model.root);
       if (S.stroll) b.model.root.add(footShadow()); else if (soldier) addRim(b.model.root, team);
@@ -2028,13 +2074,14 @@ function updateBodies(dt) {
   }
 }
 
-// The player's own body, for the mirror of the weight room. On the campus, it is the one the camera follows.
+// For the mirror of the weight room: the player's own body, which on the campus is the one the camera follows, and the
+// people behind them.
 function reflectSelf(dt) {
   const w = S.worldRenderer, st = S.pred;
-  w.reflected = null;
+  w.reflected = [];
   if (S.ownBody) S.ownBody.root.visible = false;
   if (!w.mirror?.visible || !S.alive || !st || !S.renderOrigin) return;
-  if (S.stroll) { w.reflected = S.self?.root ?? null; return; }
+  if (S.stroll) { w.reflected = [...people.behind, ...(S.self ? [S.self.root] : [])]; return; }
   if (!playersReady(S.team)) return;
   if (S.ownBody?.team !== S.team) {
     if (S.ownBody) scene.remove(S.ownBody.root);
@@ -2050,7 +2097,7 @@ function reflectSelf(dt) {
   m.bombPack.visible = (flags & 64) !== 0 && st.weapon !== 'c4';
   m.kitPack.visible = (flags & 256) !== 0;
   m.pose(low ? 1 : Math.max(0, Math.min(1, (28 - st.viewOfs) / 16)), Math.hypot(vx, vy), dt, S.pitch, st.onground !== -1, flags, Math.atan2(vy, vx) - S.yaw * DEG);
-  w.reflected = m.root;
+  w.reflected = [m.root];
 }
 
 function spawnCorpse(id) {
@@ -2332,7 +2379,7 @@ function updateHud(now, dt) {
 // ------------------------------------------------------------------ main loop
 
 foot = new Football({
-  scene, camera, audio, phone: HANDHELD,
+  scene, camera, renderer, audio, phone: HANDHELD,
   hello: () => ({ name: S.name, look, campus: [S.code, S.myId] }),
   enter() {
     hideNotice();
@@ -2355,53 +2402,41 @@ foot = new Football({
 people.skip = (pos) => !!foot.match?.ready && foot.onPitch(pos);
 
 let bench = null; // see bench.js
+function leaveOut(without, sharpest) { // draws without some of the parts of quality.js
+  Object.assign(quality, { without, sharpest });
+  if (quality.level === 'medium') {
+    worldRenderer.leaveOut(without);
+    cornersOff(without.has('corners'));
+    for (const t of [composer.renderTarget1, composer.renderTarget2]) { t.samples = without.has('smooth') ? 0 : 4; t.dispose(); }
+  }
+  applyQuality();
+}
 if (params.has('bench')) {
   import('./bench.js').then(({ Bench }) => {
-    bench = new Bench({ renderer, quality, ready: () => S.connected && S.worldRenderer.complete, enter: () => connect('campus') });
+    bench = new Bench({ renderer, quality, sharpness, ready: () => S.connected && S.worldRenderer.complete, enter: () => connect('campus'), details: params.get('bench') === 'details' && leaveOut });
   });
 }
 
 let last = performance.now();
 let fpsCount = 0, fpsTime = last;
 
-// Phones: called once per second while playing. Renders fewer pixels when the frame rate is low, one step at a
-// time, and takes a step back if it did not help (iPhones cap pages at 30 fps in low power mode).
-// The level of quality is left alone: phones start on medium, so high is always the player's choice.
-const adapt = { slow: 0, before: 0, wait: 0, sum: 0, done: false };
-function adaptResolution() {
-  if (adapt.done) return;
-  if (adapt.wait > 0) {
-    if (--adapt.wait < 3) adapt.sum += S.fps; // skip the second in which the buffers were reallocated
-    if (adapt.wait > 0) return;
-    if (adapt.sum / 3 < adapt.before * 1.1) { resolutionScale /= 0.8; adapt.done = true; applyQuality(); }
-    adapt.sum = adapt.slow = 0;
-    return;
-  }
-  adapt.slow = S.fps < 45 ? adapt.slow + 1 : 0;
-  adapt.sum = adapt.slow ? adapt.sum + S.fps : 0;
-  if (adapt.slow < 4) return;
-  if (resolutionScale < 0.6) { adapt.done = true; return; } // any blurrier and players are hard to see
-  adapt.before = adapt.sum / adapt.slow;
-  adapt.sum = 0;
-  adapt.wait = 4;
-  resolutionScale *= 0.8;
-  applyQuality();
-}
-
 function frame(now) {
   requestAnimationFrame(frame);
   let dt = (now - last) / 1000;
+  if (HANDHELD && S.mapReady && !document.hidden && !bench?.details) sharpness.shown(now - last);
   last = now;
   if (dt > 0.25) dt = 0.25;
   fpsCount++;
   if (now - fpsTime > 1000) {
     S.fps = fpsCount; fpsCount = 0; fpsTime = now;
     if (S.connected && !document.hidden) quality.second();
+    const w = S.worldRenderer, mirror = !!w?.reflections; // on show since the last second
+    if (w) w.reflections = 0;
     // One automatic downgrade if a high-quality session runs slowly (only while actually playing, tab visible).
     if (bench) { /* measures the level it started with */ } else if (HANDHELD) {
-      if (S.alive && (inGame() || foot.playing) && !document.hidden) adaptResolution();
+      if (quality.level === 'high' && S.alive && (inGame() || foot.playing) && !document.hidden && resolution.second(S.fps, mirror)) applyQuality();
     } else if (S.alive && (inGame() || foot.playing) && !document.hidden && quality.chosen === 'auto' && quality.level === 'high') {
-      S.slowSeconds = S.fps < 40 ? (S.slowSeconds || 0) + 1 : 0;
+      S.slowSeconds = S.fps < 40 && !mirror ? (S.slowSeconds || 0) + 1 : 0;
       if (S.slowSeconds >= 6 && quality.lower()) {
         applyQuality();
         showQuality();
@@ -2446,7 +2481,8 @@ function frame(now) {
       const { eye, pitch, yaw } = bench.frame(now);
       setCameraFrom(eye, pitch, yaw);
     }
-    if (S.stroll) people.update(renderTime(), dt, camera, S.world);
+    if (S.stroll) people.update(renderTime(), dt, camera, S.world, S.worldRenderer.mirror?.visible ? S.worldRenderer : null);
+    openEye(outputPass, S.worldRenderer.fineLight, foot.playing ? foot.stage.middle() : camera.position, dt, now); // the camera of a match is behind a wall
     labels.update(camera, now);
     utility.update(serverNow(), camera, S.world);
     effects.update(dt);
@@ -2482,12 +2518,13 @@ function frame(now) {
     });
 
     viewPass.enabled = !!st && !S.stroll;
-    contactPass.enabled = airPass.enabled = quality.level === 'high' && !foot.playing; // both read the depth of an ordinary camera
+    contactPass.enabled = airPass.enabled = quality.fine.air && !foot.playing; // both read the depth of an ordinary camera
     if (viewPass.enabled) lightWeapon(dt, camera, viewScene, vsun, viewFill, rim, S.worldRenderer);
-    composer.render(dt);
+    drawPart(quality.level === 'high' ? 1 : sharpness.part); // each time: a new size of the window takes the buffers back to the whole
+    for (let i = bench?.details?.repeat ?? 1; i > 0; i--) composer.render(dt);
   }
 }
 requestAnimationFrame(frame);
 
 // Debug hook for testing (state is client-side only; the server stays authoritative).
-if (params.get('debug') === '1') window.__S = Object.assign(S, { people, foot, renderer, composer, camera, setCameraFrom, settings, quality });
+if (params.get('debug') === '1') window.__S = Object.assign(S, { leaveOut, people, foot, renderer, composer, camera, setCameraFrom, settings, quality, sharpness });

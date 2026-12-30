@@ -1057,21 +1057,6 @@ G.leaves = (ctx, w, h, seed, base) => {
     for (const dx of [0, x < s * 2 ? w : -w]) { ctx.beginPath(); ctx.ellipse(x + dx, y, s, s * 0.5, a, 0, Math.PI * 2); ctx.fill(); }
   }
 };
-// Edge of the woods against the sky: rounded crowns of uneven height, darker at the foot.
-G.treeline = (ctx, w, h, seed) => {
-  const r = rng(seed);
-  for (let row = 0; row < 3; row++) for (let i = 0; i < 26; i++) {
-    const x = ((i + r() * 0.8) / 26) * w, R = w * (0.022 + r() * 0.022), top = h * (0.06 + row * 0.17 + r() * 0.26);
-    const base = [70 + r() * 22, 92 + r() * 22, 40 + r() * 14];
-    for (let y = top; y < h; y += R * 0.35) for (let k = 0; k < 7; k++) {
-      const s = R * Math.min(1, 0.35 + (y - top) / (R * 2.4)), a = r() * Math.PI * 2, d = Math.sqrt(r()) * s, light = (1.05 - 0.75 * (y / h)) * (0.7 + r() * 0.5) * (0.75 + row * 0.12);
-      ctx.fillStyle = css(shade(base, light));
-      const px = x + Math.cos(a) * d, py = y + Math.sin(a) * d * 0.7, q = R * (0.1 + r() * 0.12);
-      for (const dx of [0, w, -w]) if (px + dx > -q && px + dx < w + q) { ctx.beginPath(); ctx.arc(px + dx, py, q, 0, Math.PI * 2); ctx.fill(); }
-    }
-  }
-  ctx.fillStyle = '#1c2614'; ctx.fillRect(0, h * 0.8, w, h * 0.2);
-};
 G.bark = (ctx, w, h, seed) => {
   noiseFill(ctx, w, h, hex('#6d5d4b'), 0.4, seed, 4, 4);
   const r = rng(seed);
@@ -1120,10 +1105,10 @@ G.logoFlag = (ctx, w, h) => {
   ctx.fillStyle = '#01478d'; ctx.fillRect(0, 0, w, h);
   ctx.save(); ctx.translate(w * 0.04, h * 0.02); drawSupelecLogo(ctx, 0, 0, w * 0.92, 'rgba(0,0,0,0)'); ctx.restore();
 };
-// Large letters of the school's name on the canopy.
-G.schoolName = (ctx, w, h, seed) => {
-  noiseFill(ctx, w, h, hex('#e9e5da'), 0.06, seed, 4, 3);
-  text(ctx, 'SUPÉLEC', w / 2, h * 0.54, h * 0.72, '#91102d', { weight: '700', font: 'Arial, Helvetica, sans-serif' });
+// Large letters of the school's name on the canopy: a dark red, or the sun makes them pink.
+G.schoolName = (ctx, w, h, seed, ground = '#e9e5da') => {
+  noiseFill(ctx, w, h, hex(ground), 0.06, seed, 4, 3);
+  text(ctx, 'SUPÉLEC', w / 2, h * 0.54, h * 0.72, '#660a1e', { weight: '700', font: 'Arial, Helvetica, sans-serif' });
 };
 
 const MAP = {
@@ -1218,7 +1203,6 @@ const MAP = {
   white_line: (c, w, h, s) => G.solid(c, w, h, s, hex('#e6e3da')),
   kerb: (c, w, h, s) => G.concrete(c, w, h, s, hex('#cfcabd')),
   hedge: (c, w, h, s) => G.leaves(c, w, h, s, hex('#6d8a3c')),
-  treeline: (c, w, h, s) => G.treeline(c, w, h, s),
   bark: (c, w, h, s) => G.bark(c, w, h, s),
   ...Object.fromEntries(Object.entries({ red: '#8e1f22', blue: '#27406e', grey: '#8d9296', white: '#e4e4e0', black: '#23262a' }).map(([n, k]) => [`car_${n}`, (c, w, h) => { c.fillStyle = k; c.fillRect(0, 0, w, h); }])),
   car_glass: (c, w, h) => { const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, '#2c353b'); g.addColorStop(1, '#171b1f'); c.fillStyle = g; c.fillRect(0, 0, w, h); },
@@ -1231,6 +1215,7 @@ const MAP = {
   vitres_nord: (c, w, h, s) => G.northWindows(c, w, h, s),
   acrotere: (c, w, h, s) => G.stainedTop(c, w, h, s),
   sign_supelec: (c, w, h, s) => G.schoolName(c, w, h, s),
+  sign_south: (c, w, h, s) => G.schoolName(c, w, h, s, '#c2bfb6'), // on the concrete of the showcase
   site_a: (c, w, h, s) => G.siteLetter(c, w, h, s, 'A'),
   site_b: (c, w, h, s) => G.siteLetter(c, w, h, s, 'B'),
   ru: (c, w, h) => G.signRU(c, w, h),

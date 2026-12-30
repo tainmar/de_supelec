@@ -5,6 +5,7 @@
 
 import * as THREE from '/vendor/three.module.js';
 import { pictureSentOnce } from './memory.js';
+import { packed, fill } from './packed.js';
 import { isCampus, drawCampus, TONES, N as DRAWN } from './campus.js';
 
 const PLINTH = { band: [-2, 5], bandColor: [0.72, 0.69, 0.62] }; // white skirting board of the panelled walls
@@ -13,10 +14,10 @@ export const PHOTO = {
   fifties_wall03: { id: 'plaster', size: 128, tint: [0.951, 0.92, 0.779], normal: 0.2 },
   generic99: { id: 'plaster', size: 128, tint: [0.921, 0.93, 0.836], normal: 0.2 },
   murblanc: { id: 'plaster', size: 128, tint: [0.97, 0.97, 0.855], normal: 0.2 },
-  murrouge: { id: 'redPanel', size: 96, tint: [1, 1, 1], normal: 1, wear: 0.1, gloss: 1.1, ...PLINTH },
+  murrouge: { id: 'redPanel', size: 96, tint: [1.6, 2.9, 5], normal: 1, wear: 0.1, gloss: 1.1, ...PLINTH },
   murorange: { id: 'ochrePanel', size: 96, tint: [1, 1, 1], normal: 1, wear: 0.1, gloss: 1.1, ...PLINTH },
   murvert: { id: 'olivePanel', size: 96, tint: [1, 1, 1], normal: 1, wear: 0.1, gloss: 1.1, ...PLINTH },
-  tnnl_crt1b: { id: 'stoneFloor', size: 190, tint: [1, 1, 1], normal: 0.35, wear: 0.1, gloss: 1.17, f0: 0.1 },
+  tnnl_crt1b: { id: 'stoneFloor', size: 190, tint: [0.9, 0.89, 0.87], normal: 0.35, wear: 0.1, gloss: 1.17, f0: 0.1 },
   c1a1_flr2c: { id: 'stoneFloor', size: 190, tint: [1, 1, 1], normal: 0.35, wear: 0.1, gloss: 1.17, f0: 0.1 },
   ikgrndte: { id: 'Tiles043', size: 128, tint: [0.9, 0.62, 0.45], normal: 1 },
   core_urban_027: { id: 'slatCeiling', size: 80, tint: [1, 1, 1], normal: 0.8, wear: 0.08 },
@@ -54,7 +55,7 @@ Object.assign(PHOTO, {
 
 // Library, the hall before it and the Janet lecture theatre.
 Object.assign(PHOTO, {
-  inox: { id: 'Metal032', size: 64, tint: [1, 1, 1], normal: 0.4, metal: 0.65, gloss: 0.95, wear: 0.12 },
+  inox: { id: 'Metal032', size: 64, tint: [1.5, 1.5, 1.5], normal: 0.4, metal: 0.65, gloss: 0.95, wear: 0.12 },
   bib_panel: { id: 'creamPanel', size: 96, tint: [1, 1, 1], normal: 1, ...PLINTH },
   bib_yellow: { id: 'plaster', size: 128, tint: [0.951, 0.72, 0.152], normal: 0.2 },
   bib_table: { id: 'plaster', size: 128, tint: [0.951, 0.9, 0.703], normal: 0.05, wear: 0.12 },
@@ -75,6 +76,23 @@ Object.assign(PHOTO, {
   planter: { id: 'Concrete034', size: 70, tint: [0.42, 0.33, 0.28], normal: 1 },
   janet_slats: { id: 'slatWood', size: 72, tint: [1, 1, 1], normal: 1, wear: 0.1 },
 });
+
+// The fronts of the campus and the south hall: see area.js and interior.js. Their pictures are made by tools/textures/build.mjs.
+// runs: { rain: how much of it runs down, joints: [width of the panels, where one starts, height of the storeys, of one of them] }
+Object.assign(PHOTO, {
+  forecourt: { id: 'redconcrete', size: 170, tint: [0.84, 0.88, 0.92], normal: 1, wear: 0.32, gloss: 0.8 },
+  precast: { id: 'precast', size: 126, tint: [0.7, 0.72, 0.74], normal: 1, wear: 0.2, runs: { rain: 1, joints: [116, 107, 0, 0] } },
+  post: { id: 'precast', size: 126, tint: [0.7, 0.72, 0.74], normal: 1, wear: 0.2 },
+  soffit: { id: 'precast', size: 126, tint: [0.86, 0.85, 0.82], normal: 1, wear: 0.12 },
+  step: { id: 'precast', size: 90, tint: [0.66, 0.65, 0.63], normal: 1.4, wear: 0.4 },
+  render1: { id: 'precast', size: 150, tint: [1.12, 1.09, 0.98], normal: 1.4, wear: 0.3, runs: { rain: 1, joints: [0, 0, 120, 180] } },
+  render2: { id: 'precast', size: 150, tint: [1.12, 1.09, 0.98], normal: 1.4, wear: 0.3, runs: { rain: 1, joints: [0, 0, 125, 185] } },
+  infill: { id: 'paint', size: 90, tint: [0.045, 0.053, 0.072], normal: 0.6, wear: 0.2, gloss: 1.4 },
+  hall_floor: { id: 'stonestrips', size: 190, tint: [1.12, 1.31, 1.56], normal: 0.8, wear: 0.1, gloss: 1.05, f0: 0.09 },
+  hall_wall: { id: 'emulsion', size: 110, tint: [1, 1.02, 1.12], normal: 1, wear: 0.1, gloss: 0.5 },
+  hall_tiles: { id: 'minerals', size: 144, tint: [1, 1, 1], normal: 0.9, wear: 0.06 },
+});
+const FULL = new Set(['redconcrete', 'precast', 'stonestrips']); // drawn at their own size on phones too
 
 // Painted walls and ceilings of the halls of residence.
 Object.assign(PHOTO, {
@@ -118,11 +136,12 @@ export const GRAIN = {
   track_red: tarmac, court_green: tarmac, court_tennis: tarmac, court_basket: tarmac, white_line: tarmac,
   kerb: concrete, facade: concrete, rez1_facade: concrete, rez1_end: concrete, red_concrete: { ...tarmac, amount: 0.6 }, acrotere: { ...plastered, amount: 0.35, wear: 0.07 },
   rez_white: { ...plastered, amount: 0.35, wear: 0.07 }, rez2_win: plastered, rez2_bay: plastered, rez2_side: plastered,
+  sign_south: { id: 'precast', size: 126, amount: 0.6, wear: 0.2 },
   sand: { id: 'gravel', size: 60, amount: 0.35 }, tk_fabric: concrete, carrelage: { ...concrete, amount: 0.4 },
 };
 
 const cache = new Map();
-let maxSize = Infinity;
+export let maxSize = Infinity;
 
 // Photos wider than this are scaled down before they reach the GPU. Call before the first photoMaterial().
 export function limitTextureSize(px) { maxSize = px; }
@@ -137,8 +156,7 @@ export function showNextPhoto(renderer) {
   if (!next) return;
   const [t, image] = next;
   t.dispose(); // the stand-in has another size
-  t.image = image;
-  t.needsUpdate = true;
+  fill(t, image);
   pictureSentOnce(t, renderer);
   pending--;
   decodeNext();
@@ -154,12 +172,14 @@ function decodeNext() {
   }
 }
 
-async function fetchPhoto(t, url) {
+async function fetchPhoto(t, url, most) {
+  const small = await packed(url, most);
+  if (small) { ready.push([t, small]); return; }
   try {
     const res = await fetch(url);
     if (!res.ok) throw new Error(`${res.status} ${url}`);
     const blob = await res.blob();
-    waiting.push(() => decode(t, blob).catch((e) => { pending--; console.warn('photo unavailable', url, e); }));
+    waiting.push(() => decode(t, blob, most).catch((e) => { pending--; console.warn('photo unavailable', url, e); }));
     decodeNext();
   } catch (e) {
     pending--;
@@ -167,10 +187,10 @@ async function fetchPhoto(t, url) {
   }
 }
 
-async function decode(t, blob) {
+async function decode(t, blob, most) {
   const how = { imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' };
   let image = await createImageBitmap(blob, how);
-  const k = maxSize / Math.max(image.width, image.height);
+  const k = most / Math.max(image.width, image.height);
   if (k < 1) {
     const { width, height } = image;
     image.close();
@@ -193,9 +213,9 @@ function blank(standIn, srgb, maxAniso) {
 }
 
 const GREY = [120, 118, 112, 255], FLAT = [128, 128, 190, 255];
-export function loadPhoto(url, srgb, maxAniso, standIn = srgb ? GREY : FLAT) {
+export function loadPhoto(url, srgb, maxAniso, standIn = srgb ? GREY : FLAT, most = maxSize) {
   const t = blank(standIn, srgb, maxAniso);
-  fetchPhoto(t, url);
+  fetchPhoto(t, url, most);
   return t;
 }
 
@@ -243,8 +263,8 @@ function loadDrawn(id, maxAniso) {
 export function photoMaterial(id, maxAniso = 8) {
   let m = cache.get(id);
   if (!m) {
-    const base = `/client/assets/tex/${id}`;
-    m = isCampus(id) ? loadDrawn(id, maxAniso) : { color: loadPhoto(`${base}_color.webp`, true, maxAniso), relief: loadPhoto(`${base}_relief.webp`, false, maxAniso) };
+    const base = `/client/assets/tex/${id}`, most = FULL.has(id) ? Infinity : maxSize;
+    m = isCampus(id) ? loadDrawn(id, maxAniso) : { color: loadPhoto(`${base}_color.webp`, true, maxAniso, GREY, most), relief: loadPhoto(`${base}_relief.webp`, false, maxAniso, FLAT, most) };
     cache.set(id, m);
   }
   return m;

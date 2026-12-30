@@ -3,21 +3,31 @@
 // sharpen on polished surfaces, and relief shaded by the light that really surrounds it.
 import * as THREE from '/vendor/three.module.js';
 import { FLOOR_Z, STOREY } from './materials.js';
-import { PROBES_GLSL } from './probes.js';
+import { PROBES_GLSL, SHINE_GLSL } from './probes.js';
 import { SUN_GLSL } from './sun.js';
 import { CLOUDS_GLSL } from './clouds.js';
+import { AIR_GLSL } from './fine.js';
+import { EVENING_AIR, EVENING_ALBEDO, EVENING_SPEC, EVENING_GLASS } from './evening.js';
 
 // Air between the eye and what it sees: bluish, golden towards the sun.
 export const HAZE = /* glsl */`
+#ifdef EVENING
+${EVENING_AIR}
+#else
 vec3 haze(vec3 c, vec3 dir, float dist, vec3 sun) {
   float s = max(dot(dir, sun), 0.0);
   return mix(c, vec3(0.5, 0.63, 0.82) + vec3(0.5, 0.4, 0.24) * s * s * s, 1.0 - exp(-max(dist - 900.0, 0.0) / 75000.0));
-}`;
+}
+#endif`;
 
 export const VERT = /* glsl */`
 attribute vec2 lmuv;
 attribute vec3 tangentS;
 attribute vec3 tangentT;
+#ifdef RUNS
+attribute float edge;
+varying float vEdge;
+#endif
 varying vec2 vUv;
 varying vec2 vLm;
 varying vec3 vN;
@@ -32,15 +42,32 @@ void main() {
   vB = mat3(modelMatrix) * tangentT;
   vec4 w = modelMatrix * vec4(position, 1.0);
   vWorld = w.xyz;
+#ifdef RUNS
+  vEdge = edge;
+#endif
   gl_Position = projectionMatrix * viewMatrix * w;
 }`;
 
-// Defines: HIGH (extra detail), GLASS (panes), RELIEF (photo with its relief), GRAIN (drawn texture
+// Defines: HIGH (extra detail), FLOORS (they reflect what is in the picture, with HIGH only), GLASS (panes), RELIEF (photo with its relief), GRAIN (drawn texture
 // with the grain of a photo), SOIL (lawn that gives way to dead leaves under the trees),
-// PROP (furniture: takes the light of the floor around it), PALETTE (small volumes in plain colours: metal in the green of
-// the relief), GLOSSY_DARK (painted windows: the dark parts of the texture are glass).
+// EVENING (the campus late in the afternoon, see evening.js; the light comes from fine.js),
+// FINE (with it, the walls and floors: they have their own light, the rest takes that of the air),
+// SHINE (what is smooth reflects the room, from a picture of it: the showcase on phones),
+// RUNS (fronts streaked by the rain, from the height "edge"),
+// CUT (holes in the texture: a phone draws what is hidden behind such a surface too), PLAIN and SHADED (without wear, or without the sun: only to measure what they cost),
+// PROP (furniture: takes the light of the floor around it; nothing changes with EVENING, but in high quality), PALETTE (small volumes in plain colours: metal in the green of
+// the relief), TRIM (with it: those of trim.js, some with the grain of concrete), GLOSSY_DARK (painted windows: the dark parts of the texture are glass).
 export const FRAG = /* glsl */`
 #define FLOOR_Z ${FLOOR_Z.toFixed(1)}
+#ifdef PLAIN
+#undef TRIM
+#undef GRAIN
+#ifndef PALETTE
+#undef RELIEF
+#endif
+#undef SOIL
+#undef RUNS
+#endif
 #define STOREY ${STOREY.toFixed(1)}
 uniform sampler2D map;
 uniform sampler2D lightmap;
@@ -49,6 +76,15 @@ uniform sampler2D relief; // normal in red and green, roughness in blue
 uniform sampler2D grainMap;
 uniform float grainSize;
 uniform float grainAmount;
+#endif
+#ifdef TRIM
+uniform sampler2D grainMap;
+uniform sampler2D grainRelief;
+#endif
+#ifdef RUNS
+uniform float rain;
+uniform vec4 joints; // see materials.js
+varying float vEdge;
 #endif
 #ifdef SOIL
 uniform sampler2D soilMap;
@@ -88,20 +124,37 @@ varying vec3 vWorld;
 ${PROBES_GLSL}
 #else
 struct Probes { vec3 specular; vec3 flat_; vec3 bumped; float ready; };
+#ifdef SHINE
+${SHINE_GLSL}
+#endif
 #endif
 ${SUN_GLSL}
 ${HAZE}
-float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
-#ifdef HIGH
-#define photo(s, uv) texture2D(s, uv)
-#else
-// A single sample, where the anisotropic filter takes up to eight on what is seen at an angle. Up to one level sharper
-// than usual, for the floors.
-vec4 photo(sampler2D s, vec2 uv) {
-  vec2 size = vec2(textureSize(s, 0)), x = dFdx(uv) * size, y = dFdy(uv) * size;
-  float a = log2(max(dot(x, x), 1e-8)) * 0.5, b = log2(max(dot(y, y), 1e-8)) * 0.5;
-  return textureLod(s, uv, max(max(a, b) - 1.0, (a + b) * 0.5));
+#ifdef EVENING
+uniform sampler2D fineSun;
+uniform float cork; // 1: a cork board, -1: furniture, whose tops are no floors
+${AIR_GLSL}
+// how open the sky is there: half of it before a front, all of it above a lawn, a little behind a window
+float open_ = -1.0; // read once
+float outdoor() {
+  if (open_ < 0.0) { vec3 n = normalize(vN); float least = 0.22 + 0.25 * max(n.y, 0.0); open_ = smoothstep(least, least + 0.22, texture(airMean, airPlace(vWorld + n * 20.0)).a); }
+  return open_;
 }
+#endif
+float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+// photo(s, uv, foot): a single sample, where the anisotropic filter takes up to eight on what is seen at an angle. Up to
+// one level sharper than usual, for the floors. foot: footprint(uv), which several pictures share; what is larger on the
+// surface adds the logarithm of how much.
+#ifdef HIGH
+#define footprint(at) 0.0
+#define photo(s, uv, foot) texture2D(s, uv)
+#else
+float footprint(vec2 at) { // logarithm of what a pixel of the screen covers
+  vec2 x = dFdx(at), y = dFdy(at);
+  float a = dot(x, x), b = dot(y, y), most = max(a, b);
+  return 0.25 * log2(max(max(most * most * 0.0625, a * b), 1e-28)); // the average of the two sides, or the longest one less a level
+}
+#define photo(s, uv, foot) textureLod(s, uv, foot + log2(float(textureSize(s, 0).x)))
 #endif
 #if defined(HIGH) && defined(GLOSSY_DARK)
 // A room behind each painted window: the ray d enters it at p (on the front) and meets a wall, the floor or the ceiling.
@@ -156,8 +209,11 @@ vec4 mirror(vec3 p, vec3 r, float rough) {
 #endif
 void main() {
   vec2 uv = vUv * uvScale;
-  vec4 t = photo(map, uv);
+  float foot = footprint(uv * vec2(1.0, float(textureSize(map, 0).y) / float(textureSize(map, 0).x)));
+  vec4 t = photo(map, uv, foot);
+#ifdef CUT
   if (t.a < alphaTest) discard;
+#endif
   vec3 albedo = t.rgb * tint;
   vec3 Nf = normalize(vN), Va = cameraPosition - vWorld;
   float dist = length(Va);
@@ -165,27 +221,48 @@ void main() {
   float bumpy = 1.0;
   float storey = mod(vWorld.y - FLOOR_Z + 2.0, STOREY) - 2.0; // height above the floor; some floors are a unit lower
   if (band.y > band.x && storey > band.x && storey < band.y) { albedo = bandColor; bumpy = 0.0; } // painted strip
+#ifdef EVENING
+  vec3 lm = vec3(0.0);
+#else
   vec3 lm = pow(texture2D(lightmap, vLm).rgb, vec3(0.78)) * 1.18 + 0.012;
   lm = max(lm * vec3(1.03, 1.0, 0.94) * exposure, vec3(minLight));
+#endif
 
   // coordinates on the plane of the surface, in game units: what follows does not repeat with the texture
   vec3 an = abs(Nf);
   vec2 wp = an.y > 0.7 ? vWorld.xz : an.x > an.z ? vWorld.zy : vWorld.xy;
-  vec4 large = photo(grain, wp / 830.0), middle = photo(grain, wp / 190.0 + 0.37);
+  float footW = footprint(wp);
+#ifdef PLAIN
+  vec4 large = vec4(0.5), middle = vec4(0.5);
+#else
+  vec4 large = photo(grain, wp / 830.0, footW - 9.697), middle = photo(grain, wp / 190.0 + 0.37, footW - 7.570);
+#endif
   float near = smoothstep(420.0, 60.0, dist);
 
   vec3 nm = vec3(0.0, 0.0, 1.0);
   float rough = 0.8;
-  vec3 T = normalize(vT), B = normalize(vB);
+#if defined(GRAIN) || (defined(PALETTE) && !defined(PROP)) // along the plane, whatever the texture
+  vec3 T = an.y <= 0.7 && an.x > an.z ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0), B = an.y > 0.7 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
+#else
+  vec3 T = vT / max(length(vT), 1e-3), B = vB / max(length(vB), 1e-3); // some have none, and no relief either
+#endif
 #ifdef RELIEF
-  vec3 rl = photo(relief, uv).rgb;
+  vec4 rl = photo(relief, uv, foot);
 #ifdef SOIL
   {
     float under = texture2D(soilWhere, (vec2(vWorld.x, -vWorld.z) - soilArea.xy) / soilArea.zw).r;
     float k = smoothstep(0.38, 0.62, under + (middle.r - 0.5) * 0.7 + (lum(t.rgb) - 0.12) * -0.6);
     vec2 su = wp / 128.0;
-    albedo = mix(albedo * (0.86 + large.r * 0.3) * mix(vec3(1.0), vec3(1.16, 1.04, 0.8), smoothstep(0.45, 0.8, large.g)), photo(soilMap, su).rgb * 0.62, k);
-    rl = mix(rl, photo(soilRelief, su).rgb, k);
+#ifdef EVENING
+    // no lawn is of one green: another look at the same picture, larger and turned, then paler and drier patches
+    vec3 wide = photo(map, mat2(0.8, 0.6, -0.6, 0.8) * uv * 0.31, foot - 1.690).rgb * tint;
+    albedo = mix(albedo, albedo * 0.35 + wide * 0.65, smoothstep(80.0, 500.0, dist) * 0.8);
+    albedo = mix(vec3(lum(albedo)), albedo, 0.86) * vec3(0.94, 0.93, 0.94);
+    float dry = smoothstep(0.5, 0.78, large.r * 0.55 + middle.g * 0.45);
+    albedo = mix(albedo, lum(albedo) * vec3(1.42, 1.08, 0.56), dry * 0.38) * (0.88 + 0.26 * middle.r);
+#endif
+    albedo = mix(albedo * (0.86 + large.r * 0.3) * mix(vec3(1.0), vec3(1.16, 1.04, 0.8), smoothstep(0.45, 0.8, large.g)), photo(soilMap, su, footW - 7.0).rgb * 0.62, k);
+    rl = mix(rl, photo(soilRelief, su, footW - 7.0), k);
   }
 #endif
 #ifdef PALETTE
@@ -198,22 +275,31 @@ void main() {
   nm.xy = (rl.xy * 2.0 - 1.0) * normalStrength * bumpy;
   nm.z = sqrt(max(1.0 - dot(nm.xy, nm.xy), 0.05));
   rough = rl.b;
+#ifdef TRIM
+  {
+    vec2 gu = wp / 70.0;
+    vec3 r = photo(grainRelief, gu, footW - 6.129).rgb;
+    float amount = 0.8 * rl.a, l = lum(photo(grainMap, gu, footW - 6.129).rgb) / max(lum(textureLod(grainMap, gu, 12.0).rgb), 0.02);
+    nm.xy = (r.xy * 2.0 - 1.0) * amount;
+    rough = mix(rough, mix(0.8, r.b, 0.8), rl.a);
+    albedo *= mix(1.0, l, amount);
+  }
+#endif
 #elif defined(GRAIN)
   {
     vec2 gu = wp / grainSize;
-    vec3 rl = photo(relief, gu).rgb;
-    T = an.y <= 0.7 && an.x > an.z ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
-    B = an.y > 0.7 ? vec3(0.0, 0.0, 1.0) : vec3(0.0, 1.0, 0.0);
+    float footG = footW - log2(grainSize);
+    vec3 rl = photo(relief, gu, footG).rgb;
     nm.xy = (rl.xy * 2.0 - 1.0) * grainAmount;
     nm.z = sqrt(max(1.0 - dot(nm.xy, nm.xy), 0.05));
     rough = mix(0.8, rl.b, grainAmount);
-    albedo *= mix(1.0, lum(photo(grainMap, gu).rgb) / max(lum(textureLod(grainMap, gu, 12.0).rgb), 0.02), grainAmount);
+    albedo *= mix(1.0, lum(photo(grainMap, gu, footG).rgb) / max(lum(textureLod(grainMap, gu, 12.0).rgb), 0.02), grainAmount);
   }
 #elif defined(HIGH) && !defined(GLASS)
   { // no relief map: read some in the texture itself, its dark lines being hollows
     vec2 px = 1.0 / vec2(textureSize(map, 0));
     float h = lum(t.rgb);
-    nm.xy = clamp(vec2(h - lum(photo(map, uv + vec2(px.x, 0.0)).rgb), h - lum(photo(map, uv + vec2(0.0, px.y)).rgb)) * 1.6, -0.6, 0.6) * smoothstep(900.0, 200.0, dist);
+    nm.xy = clamp(vec2(h - lum(photo(map, uv + vec2(px.x, 0.0), 0.0).rgb), h - lum(photo(map, uv + vec2(0.0, px.y), 0.0).rgb)) * 1.6, -0.6, 0.6) * smoothstep(900.0, 200.0, dist);
   }
 #endif
 #ifdef GLOSSY_DARK
@@ -224,24 +310,53 @@ void main() {
 #endif
 #endif
   rough = 1.0 - (1.0 - rough) * gloss;
+#ifdef RUNS
+  { // from close by, the photo is too coarse: its own grain again, seven times smaller
+    vec2 gu = uv * 7.3, px = gu * vec2(textureSize(map, 0)), dx = dFdx(px), dy = dFdy(px);
+    float by = smoothstep(110.0, 25.0, dist), lod = 0.5 * log2(max(max(dot(dx, dx), dot(dy, dy)), 1e-8));
+    if (by > 0.0) {
+      albedo *= mix(1.0, lum(textureLod(map, gu, lod).rgb) / max(lum(textureLod(map, gu, 12.0).rgb), 0.02), 0.7 * by);
+      nm.xy += (textureLod(relief, gu, lod).xy * 2.0 - 1.0) * by;
+    }
+  }
+#endif
 
   // wear: large faded patches, dust gathered along the floor, smudges on what shines
   float patches = (large.r - 0.5) * 0.7 + (middle.r - 0.5) * 0.5;
   albedo *= 1.0 + patches * wear;
+#ifndef RUNS
   if (an.y < 0.5) albedo *= 1.0 - wear * 0.75 * smoothstep(26.0 + middle.g * 26.0, 0.0, storey) * step(-1.0, storey);
+#else
+  // The fronts: joints between the panels and the storeys, a shadow line and dark runs of rain under each coping and sill.
+  if (an.y < 0.5) {
+    float u = an.x > an.z ? vWorld.z : vWorld.x, z = vWorld.y, drop = max(vEdge - z, 0.0);
+    vec2 px = max(vec2(fwidth(u), fwidth(z)), 0.01), at = abs(fract((vec2(u, z) - joints.yw) / max(joints.xz, 1.0) + 0.5) - 0.5) * joints.xz;
+    vec2 streaks = vec2(u / 131.0, z / 2600.0), wide = vec2(u / 1270.0, 0.3);
+    vec4 drops = photo(grain, streaks, footprint(streaks)), broad = photo(grain, wide, footprint(wide));
+    float run = smoothstep(0.4, 0.8, drops.r) * exp(-drop / (14.0 + 70.0 * drops.g * broad.r)), line = 0.55 * exp(-drop / 2.6) + 0.12 * exp(-drop / 26.0);
+    vec2 joint = step(1.0, joints.xz) * min(vec2(1.0), 0.9 / px) * (1.0 - smoothstep(vec2(0.4), 0.4 + max(px, 0.25), at));
+    albedo *= mix(vec3(1.0), vec3(0.34, 0.31, 0.3), clamp(run * (0.25 + 1.1 * smoothstep(0.3, 0.7, broad.g)) + line, 0.0, 0.9) * rain) * (1.0 - 0.6 * joint.x) * (1.0 - 0.3 * joint.y);
+  }
+#endif
   rough = clamp(rough + (middle.g - 0.5) * wear * 0.45 + (large.g - 0.5) * wear * 0.3, 0.03, 1.0);
 #ifdef HIGH
-  vec4 fine = photo(grain, wp / 23.0);
+  vec4 fine = photo(grain, wp / 23.0, 0.0);
   albedo *= 1.0 + (fine.r - 0.5) * min(0.22, wear) * near * (1.0 - metal);
   nm.xy += (fine.ba - 0.5) * 0.16 * near * rough;
 #endif
+#ifdef EVENING
+  ${EVENING_ALBEDO}
+#endif
   vec3 N = normalize(T * nm.x + B * nm.y + Nf * max(nm.z, 0.2));
+#ifdef EVENING
+  if (!gl_FrontFacing) // not dot(V, Nf): at the edge of what is round, the normal looks a little away
+#endif
   if (dot(V, Nf) < 0.0) { N = -N; Nf = -Nf; }
   float nv = clamp(dot(N, V), 0.02, 1.0);
 
 #ifdef HIGH
   Probes pr = probeLight(vWorld, Nf, N, reflect(-V, N), rough);
-#ifdef PROP
+#if defined(PROP) && !defined(EVENING)
   // its lightmap is the one of the floor around: turn it towards the light the room really sends on this side
   if (pr.ready > 0.5) lm *= clamp(lum(pr.flat_) / max(lum(probeLight(vWorld, vec3(0.0, 1.0, 0.0), vec3(0.0, 1.0, 0.0), V, 1.0).flat_), 0.004), 0.3, 1.7);
 #endif
@@ -255,15 +370,37 @@ void main() {
   float shade;
   if (pr.ready > 0.5) shade = clamp(lum(pr.bumped) / max(lum(pr.flat_), 0.004), 0.4, 1.9);
   else shade = clamp((dot(N, vec3(0.28, 0.94, 0.19)) + 1.0) / max(dot(Nf, vec3(0.28, 0.94, 0.19)) + 1.0, 0.3), 0.55, 1.6);
+#ifdef EVENING
+  if (pr.ready < 0.5) { // relief: turned towards the side the light comes from
+    vec3 from = airFrom(airPlace(vWorld + Nf * 12.0));
+    shade = clamp((1.0 + dot(from, N)) / max(1.0 + dot(from, Nf), 0.25), 0.35, 2.0);
+  }
+#endif
   shade = mix(1.0, shade, 0.85);
+#ifdef EVENING
+#ifdef FINE
+  lm = max(fineLight(texture2D(lightmap, vLm).rgb), vec3(minLight));
+#else
+  lm = max(airLight(vWorld + Nf * 6.0, Nf), vec3(minLight));
+#endif
+  if (pr.ready < 0.5) pr.specular = lm * 0.5;
+#endif
   // the direct sun: it grazes the relief and glints
   float facing = dot(Nf, sunDir);
-#ifdef GLASS
+#if defined(GLASS) || defined(SHADED)
   float sunny = 0.0;
+#elif defined(FINE)
+  // above a half, it knows the shadows better than the sun map (see "sharp" in fine-layout.js); below, only where a room gets none
+  float sunny = facing > 0.0 && minLight < 0.01 ? texture2D(fineSun, vLm).r : 0.0;
+  if (sunny > 0.5) sunny = max(sunny - 0.55, 0.0) / 0.45;
+  else if (sunny > 0.01) sunny = sunlit(vWorld, Nf) * smoothstep(0.0, 0.06, facing) * smoothstep(0.02, 0.12, sunny);
 #else
   float sunny = facing > 0.0 && minLight < 0.01 ? sunlit(vWorld, Nf) * smoothstep(0.0, 0.06, facing) : 0.0;
 #endif
-  vec3 direct = SUNLIGHT * sunny * max(mix(facing, dot(N, sunDir), 0.85), 0.0);
+  vec3 direct = sunLight * sunny * max(mix(facing, dot(N, sunDir), 0.85), 0.0);
+#ifdef EVENING
+  direct *= mix(1.0, 0.5, smoothstep(0.2, 0.8, lum(albedo))); // white walls in full sun keep some shape
+#endif
 
   vec3 head = mix(vec3(f0), albedo, metal);
   // split-sum approximation of the reflected share (Karis)
@@ -273,8 +410,8 @@ void main() {
   vec3 share = head * ab.x + ab.y;
   // a probe knows its room, not the shadow under this table: dim the reflections like the light that falls here
   float local = pr.ready > 0.5 ? clamp(lum(lm) / max(lum(pr.flat_), 0.02), 0.25, 1.15) : 1.0;
-  vec3 spec = (pr.ready > 0.5 ? pr.specular * mix(local, 1.0, 0.35 * (1.0 - rough)) : lm * 0.5) * share;
-#if defined(HIGH) && !defined(PROP)
+  vec3 spec = (pr.ready > 0.5 ? pr.specular * mix(local, 1.0, 0.35 * (1.0 - rough)) : pr.specular) * share;
+#if defined(HIGH) && defined(FLOORS) && !defined(PROP)
   if (Nf.y > 0.9 && rough < 0.55 && pr.ready > 0.5 && lastOn > 0.5) {
     vec4 m = mirror(vWorld, reflect(-V, normalize(mix(Nf, N, 0.35))), rough);
     spec = mix(spec, m.rgb * share, m.a);
@@ -282,15 +419,30 @@ void main() {
 #endif
   vec3 h = normalize(V + sunDir);
   float a = max(rough * rough, 0.02), d = dot(N, h) * dot(N, h) * (a * a - 1.0) + 1.0;
-  spec += SUNLIGHT * 1.2 * sunny * min(a * a / (3.14 * d * d), 12.0) * (0.04 + 0.96 * pow(1.0 - clamp(dot(V, h), 0.0, 1.0), 5.0)) * max(dot(N, sunDir), 0.0);
+  spec += sunLight * 1.2 * sunny * min(a * a / (3.14 * d * d), 12.0) * (0.04 + 0.96 * pow(1.0 - clamp(dot(V, h), 0.0, 1.0), 5.0)) * max(dot(N, sunDir), 0.0);
 
 #ifdef GLASS
   float fres = 0.04 + 0.96 * pow(1.0 - nv, 5.0);
   float dirt = lum(t.rgb) * (0.5 + middle.r) * opacity * 0.28;
   float cover = clamp(dirt + fres * 0.9 + 0.05, 0.0, 1.0);
-  gl_FragColor = vec4(albedo * lm * dirt + pr.specular * (fres + 0.02), cover);
+#ifdef EVENING
+  ${EVENING_GLASS}
 #else
-  gl_FragColor = vec4(haze(albedo * (1.0 - metal) * (lm * shade + direct) + spec, -V, dist, sunDir), t.a * opacity);
+  gl_FragColor = vec4(albedo * lm * dirt + pr.specular * (fres + 0.02), cover);
+#endif
+#else
+#ifdef EVENING
+  ${EVENING_SPEC}
+#endif
+  vec3 c = albedo * (1.0 - metal) * (lm * shade + direct) + spec;
+#if defined(SHINE) && !defined(HIGH)
+  // last of all: a phone then has little to keep in mind while it works out the reflection, and none of it goes through its memory
+  if (rough < 0.7) {
+    vec4 room = probeShine(vWorld, Nf, reflect(-V, normalize(mix(Nf, N, 0.6))), rough, outdoor());
+    c += (room.rgb - pr.specular) * share * (room.a * smoothstep(0.7, 0.55, rough) * smoothstep(0.0, 0.12, lum(lm)));
+  }
+#endif
+  gl_FragColor = vec4(haze(c, -V, dist, sunDir), t.a * opacity);
 #endif
 }`;
 

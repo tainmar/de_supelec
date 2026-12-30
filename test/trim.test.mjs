@@ -1,0 +1,130 @@
+// The trims of the campus: nothing may float, or stand in the way of people the game lets through, and no wall may miss a part.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import { openMap } from './map-tools.mjs';
+
+// the addresses of the page
+registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) });
+globalThis.Path2D ??= class {}; // drawn textures are described with it
+const { FACE_INTS, FACE_FLOATS } = await import('../shared/mapdata.js');
+const { PALETTE } = await import('../client/render/details.js');
+const { fronts } = await import('../client/render/fronts.js');
+const { trims } = await import('../client/render/trim.js');
+
+const { map } = openMap('campus'), { squares, left } = trims(map);
+const WEEDS = new Set(['weed', 'weed2', 'straw']), names = PALETTE.map((p) => p[3]);
+
+const faces = new Map();
+{
+  const { faceInts: I, faceFloats: F, verts } = map, { firstface, numfaces } = map.models[0];
+  for (let fi = firstface; fi < firstface + numfaces; fi++) {
+    const o = fi * FACE_INTS, pts = Array.from({ length: I[o + 1] }, (_, k) => [...verts.subarray((I[o] + k) * 3, (I[o] + k) * 3 + 3)]);
+    faces.set(fi, { n: [...F.subarray(fi * FACE_FLOATS, fi * FACE_FLOATS + 3)], pts, lo: [0, 1, 2].map((c) => Math.min(...pts.map((p) => p[c]))), hi: [0, 1, 2].map((c) => Math.max(...pts.map((p) => p[c]))) });
+  }
+}
+// Boxes { lo, hi }, by squares of the map, to be asked for those around a point.
+function around(boxes, reach) {
+  const cells = new Map(), at = (v) => Math.floor(v / 200);
+  for (const b of boxes) for (let i = at(b.lo[0] - reach); i <= at(b.hi[0] + reach); i++) for (let j = at(b.lo[1] - reach); j <= at(b.hi[1] + reach); j++) {
+    const key = `${i} ${j}`;
+    if (!cells.has(key)) cells.set(key, []);
+    cells.get(key).push(b);
+  }
+  return (p) => cells.get(`${at(p[0])} ${at(p[1])}`) ?? [];
+}
+function* corners() {
+  for (const { pos, nrm, color, face } of squares) for (let i = 0; i < face.length; i++) yield { p: pos.slice(i * 3, i * 3 + 3), n: nrm.slice(i * 3, i * 3 + 3), name: names[color[i]], face: faces.get(face[i]) };
+}
+// The triangles of one of the two versions.
+function* triangles(far) {
+  for (const { pos, nrm, color, afar, close, idx } of squares) for (let i = far ? 0 : afar; i < idx.length - (far ? close : 0); i += 3) {
+    const [a, b, c] = idx.slice(i, i + 3), at = (list, k) => list.slice(k * 3, k * 3 + 3);
+    yield { pts: [a, b, c].map((k) => at(pos, k)), normals: [a, b, c].map((k) => at(nrm, k)), name: names[color[a]] };
+  }
+}
+const cross = ([p, q, r]) => { const u = q.map((v, c) => v - p[c]), w = r.map((v, c) => v - p[c]); return [u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]]; };
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+
+test('trims hold to the map', () => {
+  const near = around(faces.values(), 45), done = new Set();
+  for (const { p, name } of corners()) {
+    const key = `${name} ${p.map(Math.round)}`;
+    if (done.has(key)) continue;
+    done.add(key);
+    // the rails and mullions of a true opening hold to its sill and its head, and the back of a coping may be inside a higher wall
+    const reach = name === 'bronze' || name === 'aluminium' ? 45 : WEEDS.has(name) || name === 'coping' ? 12 : 6;
+    assert.ok(near(p).some(({ lo, hi }) => [0, 1, 2].every((c) => p[c] > lo[c] - reach && p[c] < hi[c] + reach)), `${name} at ${p} holds to nothing`);
+  }
+  assert.ok(done.size > 100000);
+});
+
+test('trims do not stick out where people walk', () => {
+  for (const { p, name, face: f } of corners()) {
+    if (WEEDS.has(name)) continue;
+    const out = dot(f.n, p.map((v, c) => v - f.pts[0][c]));
+    assert.ok(out < 3, `${name} at ${p} sticks out by ${out.toFixed(1)}`);
+  }
+});
+
+test('trims have sound corners', () => {
+  for (const { p, n, name } of corners()) {
+    assert.ok(p.every(Number.isFinite), name);
+    const l = Math.hypot(...n);
+    assert.ok(Math.abs(l - 1) < 1e-6, `${name}: a normal of ${l}`); // longer, it turns over once packed in bytes
+  }
+  for (const { idx, face, afar, close } of squares) assert.ok([idx.length, afar, close].every((n) => n % 3 === 0) && afar + close <= idx.length && idx.every((i) => i < face.length));
+  for (const far of [false, true]) for (const { pts, normals, name } of triangles(far)) {
+    const n = cross(pts), long = Math.max(...pts.map((p, k) => Math.hypot(...p.map((v, c) => v - pts[(k + 1) % 3][c]))));
+    if (WEEDS.has(name) || Math.hypot(...n) < 0.4 * long) continue; // seen from both sides; slivers
+    assert.ok(normals.every((m) => dot(m, n) > 0), `${name} at ${pts[0]} is inside out`);
+  }
+});
+
+test('the drawn windows are cut out of the fronts, and nothing else', () => {
+  const wall = (z0, z1) => ({ fi: 0, name: 'facade', n: [0, -1, 0], along: [1, 0, 0], out: 0, a0: 0, a1: 100, lo: [0, 0, z0], hi: [100, 0, z1], pts: [[0, 0, z0], [100, 0, z0], [100, 0, z1], [0, 0, z1]], square: true, s: [1, 0, 0, 0], t: [0, 0, -1, 368], tile: [256, 200] });
+  const heights = (w) => fronts([w], () => false).left.get(0).map(({ z0, z1 }) => [z0, z1]).sort((a, b) => a[0] - b[0]);
+  assert.deepEqual(heights(wall(237, 427)), [[237, 280], [368, 427]]);
+  assert.deepEqual(heights(wall(200, 670)), [[200, 280], [368, 480], [568, 670]]);
+  assert.deepEqual(heights(wall(190, 235)), [[190, 235]]);
+});
+
+test('blinds are pulled down as far from afar as from close by', () => {
+  const [close, afar] = [false, true].map((far) => {
+    let area = 0;
+    for (const { pts, name } of triangles(far)) if (name === 'blind') area += Math.hypot(...cross(pts)) / 2;
+    return area;
+  });
+  assert.ok(close > 1e5 && Math.abs(afar / close - 1) < 0.02, `${Math.round(close)} from close by, ${Math.round(afar)} from afar`);
+});
+
+test('the windows are the same from afar: coming closer changes neither the panes, nor what they reflect, nor the width of their frames', () => {
+  const [close, afar] = [false, true].map((far) => {
+    const panes = new Set(), sides = new Map();
+    for (const { pts, normals: [n], name } of triangles(far)) {
+      if (['glazing', 'blind', 'spandrel'].includes(name)) panes.add([name, ...pts.flatMap((p) => [...p]).map((v) => v.toFixed(1)), ...[...n].map((v) => v.toFixed(4))].join(' '));
+      // the sides of the frames, seen at an angle, are most of what one sees of them
+      if (['bronze', 'slate', 'joinery'].includes(name)) { const d = `${name} ${[...n].map(Math.round)}`; sides.set(d, (sides.get(d) ?? 0) + Math.hypot(...cross(pts)) / 2); }
+    }
+    return { panes, sides };
+  });
+  assert.ok(close.panes.size > 2000 && close.panes.size === afar.panes.size && [...close.panes].every((p) => afar.panes.has(p)), `${close.panes.size} from close by, ${afar.panes.size} from afar`);
+  for (const [d, area] of close.sides) if (area > 2000 && /,-?0$/.test(d)) assert.ok(Math.abs((afar.sides.get(d) ?? 0) / area - 1) < 0.3, `${d}: ${Math.round(area)} from close by, ${Math.round(afar.sides.get(d) ?? 0)} from afar`);
+});
+
+test('there is a window wherever a front is cut', () => {
+  const flat = (n, p) => [dot([-n[1], n[0], 0], p), p[2]];
+  const inside = (list, [a, z]) => list.every((p, k) => { const q = list[(k + 1) % list.length]; return (q[0] - p[0]) * (z - p[1]) - (q[1] - p[1]) * (a - p[0]) > -0.5; });
+  const versions = [false, true].map((far) => around([...triangles(far)].filter(({ normals: [n] }) => Math.abs(n[2]) < 0.1).map(({ pts, normals }) => ({ pts, n: normals[0], lo: [0, 1].map((c) => Math.min(...pts.map((p) => p[c]))), hi: [0, 1].map((c) => Math.max(...pts.map((p) => p[c]))) })), 8));
+  let cut = 0;
+  for (const [fi, pieces] of left) {
+    const { n, pts, lo, hi } = faces.get(fi), drawn = pieces.flatMap(({ polygons }) => polygons.map((list) => list.map(([, p]) => flat(n, p))));
+    for (let k = 0; k < 40; k++) {
+      const [u, v] = [k * 0.618 % 1, k * 0.381 % 1], p = [...lo.slice(0, 2).map((x, c) => { const forth = n[1 - c] * (c ? 1 : -1) > 0 ? u : 1 - u; return x + (hi[c] - x) * forth; }), lo[2] + (hi[2] - lo[2]) * v], q = flat(n, p);
+      if (!inside(pts.map((x) => flat(n, x)), q) || drawn.some((list) => inside(list, q))) continue;
+      cut++;
+      for (const version of versions) assert.ok(version(p).some((t) => { const d = dot(n, t.pts[0].map((x, c) => x - p[c])); return dot(t.n, n) > 0.3 && d > -7 && d < 3 && inside(t.pts.map((x) => flat(n, x)), q); }), `a hole at ${p.map(Math.round)}`);
+    }
+  }
+  assert.ok(cut > 5000, `${cut}`);
+});

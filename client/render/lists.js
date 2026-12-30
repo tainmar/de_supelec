@@ -4,6 +4,7 @@ import { pictureSentOnce } from './memory.js';
 import { LISTS, PANELS, PANEL_HEAD, SCREEN, yearsOf } from '/shared/lists.js';
 
 const INK = '#1d2430', PAPER = '#f6f3ea', GOLD = '#e2a92b', GREY = '#8b9099', NAVY = '#16233f';
+const NEAR = 1700; // from the south hall
 const FONT = '"DejaVu Sans", Arial, sans-serif';
 const logoUrl = (id) => `/client/assets/listes/${id}.webp`;
 
@@ -95,7 +96,8 @@ function drawScreen(c, w, h) {
   c.strokeRect(1.5, 1.5, w - 3, h - 3);
 }
 
-// Hangs everything. light: smaller pictures for phones. The logos appear as they arrive.
+// Hangs everything. light: smaller pictures for phones. Gives what brings the logos, for a camera at some place: once near
+// enough to tell them apart.
 export function hangLists(group, anisotropy, light) {
   const scale = light ? 6 : 12, logos = new Map();
   const hang = ({ x, n, y: [y0, y1], z: [z0, z1] }, draw, glow) => {
@@ -118,14 +120,20 @@ export function hangLists(group, anisotropy, light) {
     return () => { paint(); map.needsUpdate = true; };
   };
   hang(SCREEN, drawScreen, true);
-  for (const panel of PANELS) {
+  const far = PANELS.map((panel) => {
     const again = hang(panel, (c, w, h) => drawPanel(c, panel, w, h, logos));
     const ids = yearsOf(panel).flatMap(({ won, lost, open }) => open ?? [won, lost]).filter((id) => id && LISTS[id].logo);
-    Promise.all(ids.map(async (id) => {
+    return { panel, load: () => Promise.all(ids.map(async (id) => {
       const img = new Image();
       img.src = logoUrl(id);
       await img.decode();
       logos.set(id, img);
-    })).catch((e) => console.warn('a list logo is missing', e)).then(again);
-  }
+    })).catch((e) => console.warn('a list logo is missing', e)).then(again) };
+  });
+  return (eye) => {
+    for (let i = far.length - 1; i >= 0; i--) {
+      const { panel: { x, y, z }, load } = far[i];
+      if (Math.hypot(eye.x - x, -eye.z - (y[0] + y[1]) / 2, eye.y - z[0]) < NEAR) { far.splice(i, 1); load(); }
+    }
+  };
 }

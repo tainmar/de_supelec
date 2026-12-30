@@ -62,6 +62,6 @@ test('CLAUDE.md is short enough to be read, and gives the rules of AGENTS.md', (
 
 test('the documents that CLAUDE.md, the loop and the agents send to exist', () => {
   const from = ['CLAUDE.md', 'docs/LOOP.md', 'docs/CONTRIBUTING.md', 'docs/progress/README.md', ...fs.readdirSync(new URL('../.claude/agents/', import.meta.url)).map((f) => `.claude/agents/${f}`)];
-  const later = new Set(['docs/GRAPHICS.md']); // comes with docs/progress/new-version.md: empty this list then
+  const later = new Set(); // named in the documentation, and still to come
   for (const file of from) for (const [, target] of read(file).matchAll(/`(docs\/[\w/-]+\.md)`/g)) if (!later.has(target)) assert.ok(fs.existsSync(new URL(`../${target}`, import.meta.url)), `${file} sends to ${target}`);
 });

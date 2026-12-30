@@ -2,27 +2,59 @@
 // Janet lecture theatre. The map uses the same texture names everywhere: what a face looks like there depends on where
 // it is. Positions are in game units.
 
+import { LIGHT, inShowcase } from './area.js';
+
 const HALL = [[-1489, -1375, 1590, -245], [-127, -1768, 225, -1368]]; // cafeteria side, south entrance
 const STAND = [-330, -1070, 425, -795]; // the pizza kitchen, inside the hall
 const CORRIDORS = [[-1168, -246, -963, 481], [1061, -245, 1266, 481], [981, 1234, 1163, 3026]];
+const SPORTS = [[-602, 1041, 724, 3200], [-870, 2335, -629, 3006]]; // the gym and the weight room, downstairs
 const JANET = { x: [-2010, -236], y: [4100, 5262] };
-const CEILING_Z = 395;
+const PAINT = new Set(['fifties_wall03', 'murblanc', 'generic99', 'enjoy', 'enjoymirror', 'enjoyblak', 'enjoyblakmirror']); // the painted walls: one paint, or the two sides of a corridor differ
+const CEILING_Z = 395, FLOOR_Z = 237;
 
 const within = ([x0, y0, x1, y1], x, y, m = 0) => x >= x0 - m && x <= x1 + m && y >= y0 - m && y <= y1 + m;
 
+// Whether something is in the great hall or the south entrance. lo, hi: its bounds.
+const inHall = (lo, hi) => lo[2] > FLOOR_Z - 2 && HALL.some((h) => within(h, (lo[0] + hi[0]) / 2, (lo[1] + hi[1]) / 2, 20));
+
+// Whether a face looks into the gym or the weight room, which have a look of their own.
+export const inSports = (lo, hi, n) => lo[2] < FLOOR_Z - 2 && SPORTS.some((r) => within(r, (lo[0] + hi[0]) / 2 + n[0] * 8, (lo[1] + hi[1]) / 2 + n[1] * 8));
+const inCorridor = (lo, hi) => CORRIDORS.some((c) => within(c, lo[0], lo[1], 2) && within(c, hi[0], hi[1], 2));
+
 // Name of the look (see PHOTO in materials.js, or textures.js) of a face, or null for the usual one of its texture.
 // lo, hi: its bounds; n: its normal. flat: its texture follows the axes of the world, turned: with x and y swapped.
-export function lookOf(name, lo, hi, n) {
+// fine: with the materials taken from photos; outdoors: whether it is one of the fronts.
+export function lookOf(name, lo, hi, n, fine = false, outdoors = false) {
   const x = (lo[0] + hi[0]) / 2, y = (lo[1] + hi[1]) / 2;
+  const better = fine && fineLook(name, lo, hi, n, x, y, outdoors);
+  if (better) return better;
   if (name === 'core_urban_027' && Math.abs(lo[2] - CEILING_Z) < 2) {
     if (CORRIDORS.some((c) => within(c, x, y) && hi[0] - lo[0] < 260 && lo[1] > c[1] - 5 && hi[1] < c[3] + 5)) return { look: 'corridor_ceiling', flat: true };
     if (HALL.some((h) => within(h, x, y)) && !within(STAND, x, y)) return { look: 'hall_ceiling', flat: true };
     return null;
   }
-  if (name === 'tnnl_crt1b' && n[2] > 0.9 && CORRIDORS.some((c) => within(c, lo[0], lo[1], 2) && within(c, hi[0], hi[1], 2))) return { look: 'tnnl_crt1b', turned: true };
+  if (name === 'tnnl_crt1b' && n[2] > 0.9 && inCorridor(lo, hi)) return { look: 'tnnl_crt1b', turned: true };
   if (x < JANET.x[0] || x > JANET.x[1] || y < JANET.y[0] || y > JANET.y[1]) return null;
   if (name === 'chalkboard') return { look: 'janet_screen' };
   if (name === 'janet_wood' && Math.abs(n[2]) < 0.1 && (hi[2] - lo[2] > 90 || Math.hypot(hi[0] - lo[0], hi[1] - lo[1]) > 400)) return { look: 'janet_slats' };
+  return null;
+}
+
+// The fronts, in panels of concrete at the school and rendered at the halls of residence, and what is on the ground before
+// them; inside the school, the pale stone of the floors and the painted walls, the same everywhere: the eye goes from one room
+// to the next.
+function fineLook(name, lo, hi, n, x, y, outdoors) {
+  const hall = inHall(lo, hi), school = x > LIGHT.school;
+  if (school && name === 'tnnl_crt1b' && n[2] > 0.9) return { look: 'hall_floor', ...(inCorridor(lo, hi) ? { turned: true } : { flat: true }) };
+  if (school && PAINT.has(name) && !inSports(lo, hi, n)) return { look: 'hall_wall' };
+  if (hall && name === 'core_urban_027' && Math.abs(lo[2] - CEILING_Z) < 2 && !within(STAND, x, y)) return { look: 'hall_tiles', flat: true };
+  if (name === 'red_concrete') return { look: 'forecourt', flat: true };
+  if (name === 'kerb') return { look: 'step' };
+  if (name === 'sign_supelec' && inShowcase(lo, hi)) return { look: 'sign_south' };
+  if (!outdoors) return null;
+  if (!school) return name.startsWith('rez1') ? { look: 'render1' } : name === 'rez_white' || name === 'flat_wall' ? { look: 'render2', flat: Math.abs(n[2]) > 0.9 } : name === 'rez2_win' || name === 'rez2_bay' ? { look: 'infill' } : null;
+  if (name === 'rez_white' && inShowcase(lo, hi) && lo[2] < 300 && Math.abs(n[2]) < 0.1) return { look: 'post' };
+  if (name === 'facade' || name === 'rez_white' || name === 'acrotere') return n[2] < -0.9 ? { look: 'soffit', flat: true } : { look: 'precast' };
   return null;
 }
 

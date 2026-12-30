@@ -67,7 +67,7 @@ export class AirPass extends Pass {
     const target = (type) => new THREE.WebGLRenderTarget(1, 1, { type, depthBuffer: false });
     this.mist = [target(THREE.HalfFloatType), target(THREE.HalfFloatType)];
     this.eyes = [target(THREE.HalfFloatType), target(THREE.HalfFloatType)];
-    this.beams = shader(BEAMS, ['frame', 'toWorld', 'view', 'sunDir', 'eye', 'sunMap', 'sunMatrix', 'sunTexel', 'sunOn']);
+    this.beams = shader(BEAMS, ['frame', 'toWorld', 'view', 'sunDir', 'eye', 'sunMap', 'sunMatrix', 'sunTexel', 'sunOn', 'sunLight']);
     this.beams.uniforms.view.value = new THREE.Vector2();
     this.blur = shader(BLUR, ['occlusion', 'frame', 'dir']);
     this.blur.uniforms.dir.value = new THREE.Vector2();

@@ -12,7 +12,7 @@ uniform highp sampler2DShadow sunMap;
 uniform mat4 sunMatrix;
 uniform float sunTexel; // game units covered by a texel
 uniform float sunOn;
-const vec3 SUNLIGHT = vec3(${SUNLIGHT.map((x) => x.toFixed(3)).join(', ')});
+uniform vec3 sunLight;
 float sunAt(vec3 p) {
   if (sunOn < 0.5) return 1.0;
   vec3 q = (sunMatrix * vec4(p, 1.0)).xyz;
@@ -33,8 +33,8 @@ float sunlit(vec3 p, vec3 side) {
 }`;
 
 export class SunMap {
-  // toSun: direction of the sun; box: bounds of the map (three.js axes)
-  constructor(renderer, toSun, box, size) {
+  // toSun: direction of the sun; box: bounds of the map (three.js axes); light: what it gives
+  constructor(renderer, toSun, box, size, light = SUNLIGHT) {
     this.on = false;
     const cam = this.camera = new THREE.OrthographicCamera();
     const mid = box.getCenter(new THREE.Vector3());
@@ -52,7 +52,7 @@ export class SunMap {
     this.target = new THREE.WebGLRenderTarget(Math.ceil(w * k), Math.ceil(h * k), { depthTexture, format: THREE.RedFormat });
     renderer.initRenderTarget(this.target); // a shadow sampler does not accept a texture still missing
     this.uniforms = {
-      sunMap: { value: depthTexture }, sunTexel: { value: 1 / k }, sunOn: { value: 0 },
+      sunMap: { value: depthTexture }, sunTexel: { value: 1 / k }, sunOn: { value: 0 }, sunLight: { value: new THREE.Vector3(...light) },
       sunMatrix: { value: new THREE.Matrix4().set(0.5, 0, 0, 0.5, 0, 0.5, 0, 0.5, 0, 0, 0.5, 0.5, 0, 0, 0, 1).multiply(cam.projectionMatrix).multiply(cam.matrixWorldInverse) },
     };
   }

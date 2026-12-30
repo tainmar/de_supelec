@@ -1599,6 +1599,7 @@ impl Room {
             "unstuck" => self.unstuck(id),
             "exam" => self.start_exam(id, text("s")),
             "answers" => self.grade_exam(id, &msg["a"]),
+            "guide" => self.guide(id, truthy(&msg["no"])),
             "talk" => self.talk(id, msg["n"].as_f64().map_or(0, int32)),
             "ping" => {
                 if let Some(rtt) = msg["rtt"].as_f64() {

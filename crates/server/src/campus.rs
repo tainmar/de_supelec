@@ -70,6 +70,14 @@ impl Room {
         let Some(campus) = &mut self.campus else { return };
         let players: Vec<_> = self.players.values().filter(|p| p.alive).map(|p| (p.sim.origin, p.sim.velocity)).collect();
         campus.people.step(&players, self.time);
+        campus.people.part_from_gone(|id| self.players.get(&id).is_some_and(|p| p.alive));
+        for id in campus.people.tours.keys().copied().collect::<Vec<_>>() {
+            let Some(p) = self.players.get_mut(&id) else { continue };
+            let doors = &self.doors.all;
+            if let Some(stage) = campus.people.lead(id, p.sim.origin, p.sim.velocity, |d| doors[d].is_open()) {
+                p.tell(json!({ "e": "guide", "s": stage.name() }));
+            }
+        }
         bodies.extend(campus.people.bodies());
         if due && self.doors.serve(&mut campus.people.all, self.time, &bodies) {
             self.world_version += 1;
@@ -83,8 +91,20 @@ impl Room {
 
     pub fn talk(&mut self, id: u32, to: i32) {
         if let (Some(campus), Some(p)) = (&mut self.campus, self.players.get(&id)) {
-            campus.people.talk(to, p.sim.origin);
+            campus.people.talk(id, to, p.sim.origin);
             self.pass_on_words();
+        }
+    }
+
+    /// A newcomer would like to be shown around, or no longer.
+    pub fn guide(&mut self, id: u32, no: bool) {
+        let doors: Vec<_> = self.doors.all.iter().map(sim::doors::Door::body).collect();
+        let others: Vec<_> = self.players.values().filter(|p| p.id != id && p.alive).map(|p| p.sim.origin).collect();
+        let (Some(campus), Some(p)) = (&mut self.campus, self.players.get_mut(&id)) else { return };
+        if no {
+            campus.people.part(id);
+        } else if let Some(who) = campus.people.meet(id, p.sim.origin, &others, &doors) {
+            p.tell(json!({ "e": "guide", "s": "come", "n": who }));
         }
     }
 

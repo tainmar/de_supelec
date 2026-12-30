@@ -88,6 +88,14 @@ export class PeopleView {
     }
   }
 
+  // Something under their arm. thing(): makes one
+  give(id, thing) {
+    const p = this.all.get(id);
+    if (!p) return;
+    p.load = thing;
+    p.body?.carry(thing());
+  }
+
   say(id, text, more) {
     const p = this.all.get(id);
     if (!p?.pos) return;
@@ -150,6 +158,7 @@ export class PeopleView {
         if (built || !ready) return; // one at a time: a new body takes a few ms
         built = true;
         p.body = new Person(p.model, p.id);
+        if (p.load) p.body.carry(p.load());
         p.yaw = p.want;
         this.scene.add(p.body.root);
       }
@@ -162,7 +171,7 @@ export class PeopleView {
       p.body.do(ACTS[p.act], p.speed);
       p.late = (p.late || 0) + dt;
       const every = p.d < 700 ? 1 : p.d < 1500 ? 2 : 4;
-      if ((this.frame + p.id) % every === 0) { p.body.mixer.update(p.late); p.late = 0; }
+      if ((this.frame + p.id) % every === 0) { p.body.update(p.late); p.late = 0; }
     });
   }
 

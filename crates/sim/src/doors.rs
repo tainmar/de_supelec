@@ -12,6 +12,8 @@ const SWING_MS: f64 = 520.0;
 const REACH: f64 = 80.0;
 // The people of the campus: how far ahead they reach for a door, when it shuts behind them.
 const AHEAD: f64 = 75.0;
+/// Half the width of a look: there is daylight between the two leaves of a door, right in its middle.
+const LOOK: V3 = [2.0, 2.0, 2.0];
 const HOLD_MS: f64 = 2500.0;
 
 /// Which way a door last went, and when. held: one of the people opened it, and somebody last needed it then.
@@ -36,6 +38,11 @@ impl Door {
     }
     pub fn is_open(&self) -> bool {
         self.last.is_some_and(|s| s.open)
+    }
+    /// What it takes when it is shut.
+    pub fn body(&self) -> Body {
+        let half = |k: usize| (self.max[k] - self.min[k]) / 2.0;
+        Body { o: std::array::from_fn(|k| self.min[k] + half(k)), ext: std::array::from_fn(half) }
     }
     fn occupied(&self, bodies: &[Body]) -> bool {
         bodies.iter().any(|b| b.touches(self.min, self.max))
@@ -89,7 +96,7 @@ impl Doors {
                 if (0..3).any(|k| eye[k] < leaf.mins[k] - REACH || eye[k] > leaf.maxs[k] + REACH) {
                     continue;
                 }
-                let hit = world.trace_part(leaf, eye, end, None);
+                let hit = world.trace_part(leaf, eye, end, Some(LOOK));
                 if hit.startsolid || hit.fraction == 1.0 || best.is_some_and(|(_, f)| f <= hit.fraction) {
                     continue;
                 }

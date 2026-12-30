@@ -69,8 +69,8 @@ export function launch({ gpu = false, place = 0 } = {}) {
 }
 
 export class Phone {
-  // query: as in the address of the page. sharp: pixels drawn per point of the screen.
-  static async open(browser, server, { query = '', width = 844, height = 390, sharp = 1, quality = 'medium', touch = true } = {}) {
+  // query: as in the address of the page. sharp: pixels drawn per point of the screen. newcomer: nobody has shown them around yet.
+  static async open(browser, server, { query = '', width = 844, height = 390, sharp = 1, quality = 'medium', touch = true, newcomer = false } = {}) {
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: sharp, isMobile: touch, hasTouch: touch, locale: 'fr-FR' });
     const page = await context.newPage(), phone = new Phone();
     Object.assign(phone, { context, page, server, width, height, fingers: new Map(), problems: [], bytes: 0, requests: 0 });
@@ -85,6 +85,7 @@ export class Phone {
     phone.cdp.on('Network.loadingFinished', (e) => { phone.bytes += e.encodedDataLength; phone.requests++; });
     await page.addInitScript(inject, { seed: server.seed });
     await page.addInitScript((q) => { if (!q || sessionStorage.checked) return; sessionStorage.checked = 1; localStorage.setItem('desupelec.graphics', q); localStorage.setItem('desupelec.settings', JSON.stringify({ quality: q === 'high' ? 'high' : 'low' })); }, quality);
+    if (!newcomer) await page.addInitScript(() => localStorage.setItem('desupelec.guide', 'over'));
     await page.goto(`${server.url}/?debug=1${query && '&' + query}`);
     return phone;
   }
@@ -141,12 +142,13 @@ export class Phone {
   }
 
   // ---- fingers
-  touch(type) {
-    return this.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: [...this.fingers].map(([id, [x, y]]) => ({ id, x, y })) });
+  touch(type, fingers = [...this.fingers]) {
+    return this.cdp.send('Input.dispatchTouchEvent', { type, touchPoints: fingers.map(([id, [x, y]]) => ({ id, x, y })) });
   }
   down(id, x, y) { this.fingers.set(id, [x, y]); return this.touch('touchStart'); }
   move(id, x, y) { this.fingers.set(id, [x, y]); return this.touch('touchMove'); }
-  up(id) { this.fingers.delete(id); return this.touch('touchEnd'); }
+  // Chrome lifts the fingers it is given: the one that leaves, not those that stay
+  up(id) { const at = this.fingers.get(id); this.fingers.delete(id); return this.touch('touchEnd', this.fingers.size ? [[id, at]] : []); }
   // Pushes the stick of the left thumb: right and forward, from -1 to 1. Nothing: lets go of it.
   async stick(right = 0, forward = 0) {
     const x = this.width * 0.2, y = this.height * 0.65;

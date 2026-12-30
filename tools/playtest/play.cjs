@@ -23,6 +23,7 @@ async function player(name, url) {
   page.on('console', (m) => m.type() === 'error' && problems.push(`${name}: ${m.text()}`));
   page.on('response', (r) => r.status() >= 400 && problems.push(`${name}: ${r.status()} ${r.url()}`));
   await page.addInitScript((q) => localStorage.setItem('desupelec.settings', JSON.stringify({ quality: q })), quality);
+  await page.addInitScript(() => localStorage.setItem('desupelec.guide', 'over')); // nobody comes to show them around
   await page.goto(url + '/?cs&debug=1'); // cs: straight to the match menu. debug: exposes window.__S: read it, never write it
   await page.waitForSelector('#createBtn:not([disabled])');
   await page.fill('#nameInput', name);

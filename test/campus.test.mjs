@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { amphiAction } from '../shared/places.js';
+import { Doors } from '../shared/doors.js';
 import { openMap, assertUpToDate, reachable, stroll, near, assertNoHole } from './map-tools.mjs';
 
 const campus = openMap('campus');
@@ -21,6 +22,22 @@ test('from the hall, through the south door, to the halls of residence and back'
   const way = [[49, -1300, 274], [130, -1492, 274], [49, -1640, 274], [49, -2300, 240], [49, -3870, 240], [-1200, -3230, 240], [-1590, -2420, 240], [-2350, -2010, 260], [-3120, -1230, 180], [-3500, -980, 180], [-4000, -915, 110], [-4650, -900, 98], [-5450, -890, 98], [-6950, -880, 98], [-6950, -1510, 98], [-7400, -1510, 98], [-9000, -1510, 98]];
   near(stroll(campus, ...way), 62);
   near(stroll(campus, ...way.toReversed()), 237);
+});
+
+test('a door opens from right in its middle too, where one sees daylight between its two leaves', () => {
+  const doors = new Doors(campus.world);
+  let seen = 0;
+  for (const door of doors.all.values()) {
+    const across = door.max[0] - door.min[0] < door.max[1] - door.min[1] ? 0 : 1, middle = [0, 1, 2].map((k) => (door.min[k] + door.max[k]) / 2);
+    for (const side of [-1, 1]) for (const aside of [-0.6, -0.3, 0, 0.3, 0.6]) for (const turn of [-0.8, -0.4, 0, 0.4, 0.8]) {
+      const origin = [...middle];
+      origin[across] -= side * 34; origin[1 - across] += aside; origin[2] = door.min[2] + 36;
+      const st = { origin, viewOfs: 28 }, yaw = across ? 90 * side : side > 0 ? 0 : 180;
+      assert.equal(doors.facing(st, { pitch: 6, yaw: yaw + turn })?.name, door.name, `${door.name}, ${aside} aside, ${turn} degrees`);
+      seen++;
+    }
+  }
+  assert.ok(seen > 500);
 });
 
 test('north entrance: out of the hall, down both flights of stairs, along the Janet theatre to the car park, and back', () => {

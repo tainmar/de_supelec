@@ -429,6 +429,31 @@ html.campus .t-action { right: calc(var(--R) + var(--s) * 1.5); bottom: calc(var
 .label.name span { display: block; margin-bottom: 3px; }
 html.touch .label.speech span { font-size: 12px; }
 
+/* ------------------------------------------------ the first minute (guide.js) */
+#guideHint { position: fixed; left: 50%; bottom: 17%; transform: translateX(-50%); z-index: 12; display: flex; align-items: center; gap: 14px; padding: 9px 9px 9px 18px; border-radius: 999px; background: rgba(15, 13, 9, .82); color: #fff; font-size: 17px; font-weight: 600; white-space: nowrap; pointer-events: none; animation: guide-in .25s ease-out; }
+#guideHint.made { background: #2f7a45; }
+#guideHint.made #guideText::before { content: '✓  '; }
+#guideHint kbd { display: inline-block; min-width: 1.6em; margin-right: 4px; padding: 1px 6px; border-radius: 5px; border-bottom: 2px solid #b9b09b; background: #f6f1e2; color: #1b1404; font: inherit; font-size: .88em; text-align: center; }
+#guideSkip { pointer-events: auto; padding: 5px 12px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .14); color: rgba(255, 255, 255, .8); font-size: 13px; font-weight: 600; }
+#guideSkip kbd { margin: 0 0 0 6px; }
+html.touch #guideHint { bottom: var(--B); font-size: 15px; }
+html.touch #guideSkip { min-height: 34px; }
+html.touch #guideSkip kbd { display: none; }
+#guideMark, #guideThumb { position: fixed; left: 0; top: 0; z-index: 8; pointer-events: none; }
+#guideMark i { position: absolute; left: -13px; bottom: 0; width: 26px; height: 22px; background: var(--accent); clip-path: polygon(0 0, 100% 0, 50% 100%); animation: guide-bob .9s ease-in-out infinite alternate; }
+#guideMark { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .7)); }
+#guideThumb { z-index: 12; }
+#guideThumb.walk { left: calc(var(--L) + var(--s) * 1.8); top: auto; bottom: calc(var(--B) + var(--s) * 1.8); }
+#guideThumb.look { left: 64%; top: 62%; }
+#guideThumb i { position: absolute; left: -27px; top: -27px; width: 54px; height: 54px; border-radius: 50%; background: rgba(255, 255, 255, .55); border: 3px solid #fff; box-shadow: 0 0 0 7px rgba(255, 255, 255, .18); animation: guide-walk 1.5s ease-in-out infinite; }
+#guideThumb.look i { animation-name: guide-look; animation-duration: 1.9s; }
+.tb.meant { border-color: var(--accent); box-shadow: 0 0 0 4px rgba(240, 185, 58, .6); animation: guide-meant .7s ease-in-out infinite alternate; }
+@keyframes guide-in { from { opacity: 0; } }
+@keyframes guide-bob { to { transform: translateY(-9px); } }
+@keyframes guide-walk { 0% { opacity: 0; transform: none; } 20% { opacity: 1; transform: none; } 70%, 85% { opacity: 1; transform: translateY(-46px); } 100% { opacity: 0; transform: translateY(-46px); } }
+@keyframes guide-look { 0% { opacity: 0; transform: translateX(60px); } 20% { opacity: 1; transform: translateX(60px); } 75%, 85% { opacity: 1; transform: translateX(-70px); } 100% { opacity: 0; transform: translateX(-70px); } }
+@keyframes guide-meant { to { box-shadow: 0 0 0 9px rgba(240, 185, 58, .45); border-color: #fff; } }
+
 /* ------------------------------------------------ quests and exams */
 #questHint { position: absolute; top: 224px; left: 14px; color: var(--accent); font-size: 12px; font-weight: 600; }
 html:not(.campus) #questHint, html:not(.campus) .t-quests, html.touch #questHint { display: none; }

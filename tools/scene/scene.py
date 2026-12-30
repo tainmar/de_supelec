@@ -70,7 +70,7 @@ def gpu():
 
 
 def material(scene, m, seen, glow):
-    key = json.dumps([m['map'], m['tint'], m['scale'], m['cut'], m['glass'], m['shines'], m['metal'], m['leaves']])
+    key = json.dumps([m['map'], m['tint'], m['scale'], m['cut'], m['glass'], m['shines'], m['metal'], m['leaves'], m.get('bounce', 1)])
     if key in seen:
         return seen[key]
     mat = seen[key] = bpy.data.materials.new(f'm{len(seen)}')
@@ -93,6 +93,11 @@ def material(scene, m, seen, glow):
         links.new(tex.outputs['Color'], mix.inputs[6])
         mix.inputs[7].default_value = (*[min(1.0, c) for c in m['tint'][:3]], 1)
         colour = mix.outputs[2]
+        if m.get('bounce', 1) < 1:
+            dull = nodes.new('ShaderNodeHueSaturation')
+            dull.inputs['Saturation'].default_value = m['bounce']
+            links.new(colour, dull.inputs['Color'])
+            colour = dull.outputs['Color']
     if m['shines']:
         shader = nodes.new('ShaderNodeEmission')
         shader.inputs['Strength'].default_value = glow

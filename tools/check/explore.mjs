@@ -34,14 +34,15 @@ function open(id) {
 }
 
 // Everywhere one can stand from these places, a step at a time, and where one can go from each. Drops only go one way.
-// Nobody looks further than a place already known to be fine.
+// Nobody looks further than a place already known to be fine. On a slope too steep to stand on, one only slides down: small
+// steps would climb it otherwise, each as high as a jump.
 function flood(world, step, starts, fine = () => false) {
-  const seen = new Map(), at = [], ways = [];
+  const seen = new Map(), at = [], ways = [], steep = [];
   const add = (x, y, z) => {
     const t = world.playerTrace([x, y, z], [x, y, z - 600], 0);
     if (t.startsolid || t.fraction === 1) return -1;
     const k = key([x, y, t.endpos[2]]);
-    if (!seen.has(k)) { seen.set(k, at.length); at.push([x, y, t.endpos[2]]); ways.push([]); }
+    if (!seen.has(k)) { seen.set(k, at.length); at.push([x, y, t.endpos[2]]); ways.push([]); steep.push(t.normal[2] < 0.7); }
     return seen.get(k);
   };
   const first = starts.map((o) => add(...o)).filter((i) => i >= 0);
@@ -53,7 +54,7 @@ function flood(world, step, starts, fine = () => false) {
       if (world.playerTrace([x, y, z], a, 0).fraction < 1) break;
       if (world.playerTrace(a, [x + dx, y + dy, a[2]], 0).fraction < 1) continue;
       const to = add(x + dx, y + dy, a[2]);
-      if (to >= 0) ways[i].push(to);
+      if (to >= 0 && !(steep[i] && at[to][2] > z)) ways[i].push(to);
       break;
     }
   }

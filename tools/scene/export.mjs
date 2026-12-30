@@ -52,7 +52,7 @@ const list = await phone.page.evaluate(([x0, y0, x1, y1]) => {
         light: g.attributes.lmuv ? put(some(g.attributes.lmuv, 2, which)) : 0, normal: normals ? put(some(g.attributes.normal, 3, which)) : 0, index: put(index),
         what: w.shown.some((s) => s.mesh === o) ? 'furniture' : w.details.some((s) => s.mesh === o) ? 'detail' : o.isInstancedMesh ? 'tree' : 'wall',
         map: texture(u.map?.value ?? m.map), tint: u.tint ? u.tint.value.toArray() : m.color?.toArray() ?? [1, 1, 1], scale: u.uvScale ? u.uvScale.value.toArray() : [1, 1],
-        cut: o.userData.leaves ? 0.42 : u.alphaTest?.value || m.alphaTest || 0, leaves: !!o.userData.leaves, glass: !!m.defines?.GLASS || (!!m.transparent && !u.map), clear: u.opacity?.value ?? 1, metal: typeof u.metal?.value === 'number' ? u.metal.value : 0,
+        cut: o.userData.leaves ? 0.42 : u.alphaTest?.value || m.alphaTest || 0, leaves: !!o.userData.leaves, glass: !!m.defines?.GLASS || (!!m.transparent && !u.map), clear: u.opacity?.value ?? 1, metal: typeof u.metal?.value === 'number' ? u.metal.value : 0, bounce: m.userData.bounce ?? 1,
         shines: m.isMeshBasicMaterial || u.minLight?.value > 0.8, prop: !!m.defines?.PROP, both: m.side === 2, defines: Object.keys(m.defines ?? {}),
       });
     }

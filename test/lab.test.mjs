@@ -30,10 +30,39 @@ test('one goes between the benches, behind the partitions, and nowhere else: the
   const walk = reachable(campus, 24).filter(([x, y]) => x > 3780 && x < 5000 && y > 2700 && y < 4500), floor = walk.filter(([, , z]) => z < 70);
   const reached = (x, y, what) => assert.ok(floor.some((p) => Math.hypot(p[0] - x, p[1] - y) < 40), `${what}, at ${x} ${y}`);
   for (const y of [3120, 3440, 3760, 3920]) for (const [x, what] of [[4262, 'the central aisle'], [3930, 'the west side'], [4595, 'the east side']]) reached(x, y, what);
-  for (const y of [3200, 3360, 3520, 3680, 3840]) for (const x of [4032, 4148, 4376, 4492]) reached(x, y, 'between two groups of benches');
+  // between two groups of benches, from the aisle beside them: they do not stand in line, there is just room for one
+  const { world } = campus;
+  for (const y of [3176, 3336, 3519, 3700, 3856]) for (const [aisle, x] of [[3930, 4032], [4262, 4148], [4262, 4376], [4595, 4492]]) {
+    const way = Array.from({ length: 41 }, (_, i) => y + i - 20).some((at) => world.playerTrace([aisle, at, 60], [x, at, 60], 0).fraction === 1);
+    assert.ok(way, `between two groups of benches, at ${x} ${y}`);
+  }
   assert.ok(!walk.some(([, y]) => y > 4244), 'nobody in the offices behind the windows');
   assert.ok(!walk.some(([x, y, z]) => x > 3916 && x < 4609 && y > 3032 && y < 4128 && z > 180), 'nobody walks on air over the lab');
   assertNoHole(campus, walk, 30000);
+});
+
+test('the corridor is closed: from its middle, nothing shows past its walls and its ceiling but the stairs', () => {
+  const past = [];
+  for (let x = 1650.5; x <= 3770; x += 5) for (let k = 0; k <= 24; k++) {
+    const a = (k / 24) * Math.PI, up = Math.sin(a) * 2, eye = [x, 3580, 301]; // to one side, up, to the other
+    const { endpos: [px, py, pz], fraction } = campus.world.sets[0].trace(eye, [x + (k % 3 - 1) * 60, 3580 + Math.cos(a) * 900, 301 + up * 450], null);
+    if (px > 2196 && px < 2344 && py > 3640) continue;
+    if (fraction === 1 || Math.abs(py - 3580) > 62 || pz > 364) past.push([px, py, pz].map(Math.round).join());
+  }
+  assert.deepEqual(past.slice(0, 10), [], `${past.length} rays get out`);
+});
+
+test('whatever one looks at in the corridors and on the stairs is drawn', () => {
+  const wing = reachable(campus, 24).filter(([x, y]) => x > 1640 && x < 3790 && y > 3500 && y < 3900);
+  assertNoHole(campus, wing, 30000);
+  assertNoHole(campus, wing.filter(([x, y]) => x > 2190 && x < 2350 && y > 3630), 30000);
+});
+
+test('two people pass each other between the benches, from one side of the lab to the other', () => {
+  for (let x = 3920; x <= 4600; x += 10) {
+    const side = (to) => campus.world.playerTrace([x, 3519, 60], [x, 3519 + to, 60], 0).endpos[1], wide = side(80) - side(-80) + 32;
+    assert.ok(wide >= 88, `${Math.round(wide)} wide at ${x}`);
+  }
 });
 
 test('in a match, the wing is a front with nothing behind it', () => {

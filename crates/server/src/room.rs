@@ -5,7 +5,7 @@ use crate::link::Link;
 use crate::quests::{EXAM_BURST, Sheet};
 use crate::random::{Random, key, shuffle, whole};
 use crate::results::Diary;
-use football_server::Held;
+use play_server::Held;
 use serde_json::{Value, json};
 use sim::cafeteria::{self, Cafeteria};
 use sim::campus;

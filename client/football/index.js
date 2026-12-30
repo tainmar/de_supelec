@@ -14,7 +14,7 @@ import { CLOSE_IDLE } from '/shared/constants.js';
 const $ = (id) => document.getElementById(id);
 const NEAR = 1900;       // units from the pitch: closer, one watches the match
 const POLL = 10000;      // ms between two looks at the list of matches
-const DOZE = 10000;      // as in crates/football-server/src/room.rs
+const DOZE = 10000;      // as in crates/football-server/src/lib.rs
 const MOVES = { [ACT.NUTMEG]: 'Petit pont !', [ACT.ELASTICO]: 'Crochet !', [ACT.ROULETTE]: 'Roulette !', [ACT.FLICK]: 'Sombrero !' };
 
 export default class Football {
@@ -97,7 +97,7 @@ export default class Football {
       this.game.enter();
       setAddress('/?foot=' + m.code);
     } else if (m.t === 'roster') {
-      this.humans = this.flow.humans = m.humans; this.names = m.names;
+      this.humans = this.flow.humans = m.humans.map((h) => ({ ...h, ready: m.ready.includes(h.slot) })); this.names = m.names;
       this.stage?.setRoster(m.looks, new Map(m.humans.map((h) => [h.slot, h.name])));
     } else if (m.t === 'goal') {
       this.stage?.celebrate(m.team);

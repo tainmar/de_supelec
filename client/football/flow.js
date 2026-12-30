@@ -1,5 +1,5 @@
 // Around a match: during the warm-up one chooses the level and starts at once; at the end one sees how it went, and plays
-// again in one tap. The server decides when everybody is ready (crates/football-server/src/room.rs); this only shows it.
+// again in one tap. The server decides when everybody is ready (crates/football-server/src/lib.rs); this only shows it.
 import { ACT, PHASE, REMATCH } from './match.js';
 import { TEAMS } from './stage.js';
 

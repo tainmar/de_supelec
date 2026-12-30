@@ -120,6 +120,6 @@ pub async fn identify(State(accounts): State<Accounts>, mut req: Request, next: 
     let names = accounts.clone();
     let asked = guest.clone();
     let name = move |name: &str| names.name_for(&asked, name).map_err(|no| no.key());
-    req.extensions_mut().insert(football_server::Visitor::new(guest.account(), name));
+    req.extensions_mut().insert(play_server::Visitor::new(guest.account(), name));
     next.run(req).await
 }

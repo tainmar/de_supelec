@@ -652,7 +652,15 @@ export const SCENARIOS = {
         if (!hush) assert.ok(far(before, door) > 60, 'they have walked away from where one arrives');
         const start = Date.now();
         await phone.stick(0, 1); // the thumb stays on the stick: without news, one does not walk on alone
-        await cutAndBack(phone, network, { hush, shot: async () => { await assertStill(phone); await phone.stick(); } });
+        // somebody whose body has not come yet: it is asked for in vain during the cut, and again after it
+        const ask = () => phone.page.evaluate(async () => {
+          const { hasBody, personReady } = await import('/client/render/players.js');
+          const name = window.__late ??= Array.from({ length: 19 }, (_, i) => `eleve${19 - i}`).find((n) => !hasBody(n));
+          personReady(name);
+          return !!name && hasBody(name);
+        });
+        await cutAndBack(phone, network, { hush, shot: async () => { await assertStill(phone); await phone.stick(); if (!hush) assert.equal(await ask(), false); } });
+        if (!hush) for (const start = Date.now(); !await ask(); await sleep(500)) assert.ok(Date.now() - start < 25000, 'the body that the cut stopped never came');
         await sleep(500);
         const after = await me();
         note(`${hush ? 'silent' : 'cut'}: back after ${((Date.now() - start) / 1000).toFixed(1)} s`);

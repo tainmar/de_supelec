@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { test } from 'node:test';
+import { whileMoving } from '../tools/check/progress.mjs';
+import { listening } from './server.mjs';
+
+// The clock that watches the game is independent of the ticks inside the page.
+function clock(t) {
+  t.mock.timers.enable({ apis: ['setInterval', 'setTimeout'] });
+  return async (seconds) => {
+    for (let i = 0; i < seconds; i += 5) { t.mock.timers.tick(5000); await Promise.resolve(); }
+  };
+}
+
+test('a slow match can pass 90 seconds, then finish without another poll', async (t) => {
+  const wait = clock(t), game = Promise.withResolvers();
+  let ticks = 0;
+  const watched = whileMoving(game.promise, { evaluate: () => ({ ticks: ++ticks, frames: ticks }) }, 90);
+  await wait(210);
+  game.resolve('full time');
+  assert.equal(await watched, 'full time');
+  const end = ticks;
+  await wait(100);
+  assert.equal(ticks, end);
+});
+
+test('a stalled game reports its last tick and position even if pictures keep coming', async (t) => {
+  const wait = clock(t);
+  let frames = 0;
+  const page = { evaluate: () => ({ ticks: 28, frames: ++frames, at: [4, 5, 6], phase: 'Play' }) };
+  const stopped = assert.rejects(whileMoving(new Promise(() => {}), page, 90), /90 s: tick 28, frame \d+, at 4,5,6, Play/);
+  await wait(100);
+  await stopped;
+});
+
+test('a frozen page cannot hang the deadline or queue a second reading', async (t) => {
+  const wait = clock(t);
+  let requests = 0;
+  const page = { evaluate() { requests++; return new Promise(() => {}); } };
+  const stopped = assert.rejects(whileMoving(new Promise(() => {}), page, 90), /no game progress for 90 s: the page has not answered/);
+  await wait(90);
+  await stopped;
+  assert.equal(requests, 1);
+});
+
+test('a scenario failure is reported immediately', async () => {
+  const error = new Error('missed a turn');
+  await assert.rejects(whileMoving(Promise.reject(error), {}, 90), (e) => e === error);
+});
+
+test('the quests tell how to build a missing server', async () => {
+  await assert.rejects(listening(spawn('target/does-not-exist/server')), /cargo build -p server/);
+});

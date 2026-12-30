@@ -26,3 +26,13 @@ Two real teams in numbered strips on a varnished floor that shows the lamps and 
 - Nothing is downloaded: strips, ball, floor and effects are painted by shaders (`client/football/kit.js`, `floor.js`, `effects.js`). The green of the floor, its material and the lines of the gym on the campus are those of before.
 - The camera of a match is behind the west wall, where nobody can be: the table of what is seen from where had no answer there, and the whole campus was drawn. The world is now asked what is seen from the middle of the pitch.
 - Left to somebody else: the grain of the reflections in high quality and the replay of the goals (`football-show`).
+
+To be confirmed on a real phone: smoothness, heat, sound. Known leftovers: seen from very close, a few pixels of the old clothes on two bodies; a player against the near wall is cut by the plane of the camera, as before; shaders are compiled again at each match.
+
+## Proof
+
+- `npm run check`: 36 steps, all green on the final tree. During a match: 71 draws and 141,000 triangles, against 98 and 483,000 before. The scenario `football` now measures it against the budgets.
+- Two players, keyboard and thumbs, 40 ms of delay: goals, super shots, the same score on both screens.
+- QA: refused once (clothes of the campus under the strips, reflections like slabs, dashes drawn twice, menu of 42 points), then accepted: 4 everywhere, 5 for the counts of the graphics card.
+
+![Before and after](img/football-graphics.webp)

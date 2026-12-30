@@ -3,7 +3,7 @@
 import * as THREE from '/vendor/three.module.js';
 import { q2t } from './world.js';
 import { flashTexture } from './models.js';
-import { Marks, CHIPS } from './marks.js';
+import { Marks, CHIPS, rng } from './marks.js';
 
 function dotTexture(inner, outer) {
   const c = document.createElement('canvas');
@@ -170,11 +170,11 @@ export class Effects {
 
   // A bottle or a cup in pieces, that stay where they fall until the next round. ground(p): height of what is under a point
   smash({ base, top, r, look }, dirQ, ground) {
-    const color = new THREE.Color(PIECES[look]), wet = look !== 'cup', h = top[2] - base[2];
+    const color = new THREE.Color(PIECES[look]), wet = look !== 'cup', h = top[2] - base[2], chance = rng(Math.round(base[0] * 8) * 73856093 ^ Math.round(base[1] * 8) * 19349663);
     for (let i = 0; i < 14; i++) {
-      const at = [base[0] + (Math.random() - 0.5) * r * 2, base[1] + (Math.random() - 0.5) * r * 2, base[2] + Math.random() * h];
-      const v = [dirQ[0] * 45 + (Math.random() - 0.5) * 110, dirQ[1] * 45 + (Math.random() - 0.5) * 110, 20 + Math.random() * 90];
-      const spin = [Math.random() * 14, Math.random() * 14], size = 0.35 + Math.random() * 0.55;
+      const at = [base[0] + (chance() - 0.5) * r * 2, base[1] + (chance() - 0.5) * r * 2, base[2] + chance() * h];
+      const v = [dirQ[0] * 45 + (chance() - 0.5) * 110, dirQ[1] * 45 + (chance() - 0.5) * 110, 20 + chance() * 90];
+      const spin = [chance() * 14, chance() * 14], size = 0.35 + chance() * 0.55;
       const m = new THREE.Mesh(this.shardGeo, this.pieceMats[look]);
       m.scale.setScalar(size);
       q2t(at, m.position);
@@ -187,7 +187,7 @@ export class Effects {
         q2t(at, m.position);
         if (floor !== null && at[2] <= floor + 0.15) {
           m.position.y = floor + 0.15;
-          m.rotation.set(-Math.PI / 2 + (Math.random() - 0.5) * 0.5, 0, Math.random() * 6);
+          m.rotation.set(-Math.PI / 2 + (chance() - 0.5) * 0.5, 0, chance() * 6);
           this.lay(m, color);
           it.t = it.life;
         }

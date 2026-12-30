@@ -65,7 +65,7 @@ export class Surfaces {
 }
 const place = (n, d) => `${Math.round(n[0] * 50)} ${Math.round(n[1] * 50)} ${Math.round(n[2] * 50)} ${d}`;
 
-function rng(a) { return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
+export function rng(a) { return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
 // 128 x 128, from the centre: black darkens, white lightens.
 const PICTURES = {
@@ -151,7 +151,8 @@ export class Marks {
 
   // at, normal: in the scene. scale: 1 for a rifle. onto: the object that carries the mark, when it moves (the leaf of a door)
   add(kind, at, normal, scale = 1, onto = null) {
-    const draw = Math.floor(Math.random() * DRAWS), key = `${kind} ${draw}`;
+    const chance = rng(Math.round(at.x) * 73856093 ^ Math.round(at.y) * 19349663 ^ Math.round(at.z) * 83492791); // the same mark on every screen
+    const draw = Math.floor(chance() * DRAWS), key = `${kind} ${draw}`;
     let sheet = this.sheets.get(key);
     if (!sheet) {
       const mesh = new THREE.InstancedMesh(this.quad, material(picture(kind, draw), kind === 'glass'), MOST);
@@ -163,8 +164,8 @@ export class Marks {
     one.position.copy(at).addScaledVector(normal, 0.08);
     if (Math.abs(normal.y) > 0.99) one.up.set(0, 0, 1);
     one.lookAt(one.position.clone().add(normal));
-    if (kind === 'wood') one.rotateZ(Math.random() < 0.5 ? 0 : Math.PI); else if (kind !== 'metal') one.rotateZ(Math.random() * Math.PI * 2);
-    one.scale.setScalar(SIZE[kind] * scale * (0.85 + Math.random() * 0.3));
+    if (kind === 'wood') one.rotateZ(chance() < 0.5 ? 0 : Math.PI); else if (kind !== 'metal') one.rotateZ(chance() * Math.PI * 2);
+    one.scale.setScalar(SIZE[kind] * scale * (0.85 + chance() * 0.3));
     if (onto) {
       const mark = new THREE.Mesh(this.quad, sheet.mesh.material);
       mark.position.copy(one.position); mark.quaternion.copy(one.quaternion); mark.scale.copy(one.scale);

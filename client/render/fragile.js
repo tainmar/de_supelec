@@ -41,11 +41,11 @@ export class Fragile {
     return out;
   }
 
-  // Within reach of a blast. clear(a, b): nothing solid between two points.
+  // Within reach of a blast. clear(thing): nothing solid in between.
   near(at, reach, clear) {
     const middle = ({ base, top }) => base.map((v, i) => (v + top[i]) / 2);
     return Array.from(this.things, ([key, thing]) => ({ key, thing }))
-      .filter(({ key, thing }) => !this.broken.has(key) && Math.hypot(...middle(thing).map((v, i) => v - at[i])) < reach && clear(at, middle(thing)));
+      .filter(({ key, thing }) => !this.broken.has(key) && Math.hypot(...middle(thing).map((v, i) => v - at[i])) < reach && clear(thing));
   }
 
   smash(key) { this.broken.add(key); for (const part of this.things.get(key).parts) write(part, false); }

@@ -9,10 +9,12 @@ export const LIGHT = {
   school: -2400, // the school is east of there, the halls of residence west
   // where the light in the air is known, along each axis of the map: [first point, last point, step], end to end
   air: [
-    [[-10240, -4096, 96], [-4096, -2304, 128], [-2304, 2544, 48], [2544, 3744, 120]],
+    [[-10240, -4096, 96], [-4096, -2304, 128], [-2304, 2544, 48], [2544, 3744, 120], [3744, 4752, 48]],
     [[-4096, -2560, 96], [-2560, 4736, 48], [4736, 5786, 150]],
     [[-68, 647, 55]], // 25, 80, 135 and 190 above each floor
   ],
+  // walls indoors where the sun draws the edge of a skylight, as fine as the showcase: x and y of a box, then its heights
+  sunny: [[3790, 2906, 4735, 4254, 237, 470]], // the gallery of « La fosse »
 };
 
 // Never with /?vitrine=0: the campus is then drawn as before. The trims are there in every quality: the light is computed

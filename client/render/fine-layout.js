@@ -12,6 +12,7 @@ const edgeOf = (k) => (k > 1 ? 2 : 1); // luxels repeated around each face
 function luxelOf(own, name, lo, hi, up, outdoor) {
   const [x0, y0, x1, y1] = AREA.box;
   if (hi[0] > x0 && lo[0] < x1 && hi[1] > y0 && lo[1] < y1 && hi[2] >= AREA.z[0] && lo[2] < AREA.z[1]) return name === 'grass' || hi[2] <= 160 || up < -0.7 ? 8 : 4;
+  if (Math.abs(up) < 0.5 && LIGHT.sunny.some(([ax, ay, bx, by, low, high]) => lo[0] >= ax && hi[0] <= bx && lo[1] >= ay && hi[1] <= by && lo[2] >= low && hi[2] <= high)) return 4;
   return !outdoor && up > -0.7 && lo[0] > LIGHT.school ? Math.min(own, 8) : own;
 }
 

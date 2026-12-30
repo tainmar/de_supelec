@@ -30,7 +30,7 @@ import { SunMap } from './sun.js';
 import { Clouds } from './clouds.js';
 import { Occlusion } from './occlusion.js';
 import { lastFrame } from './post.js';
-import { sentOnce, pictureSentOnce, directions, places, send } from './memory.js';
+import { sentOnce, pictureSentOnce, directions, places, repeats, send } from './memory.js';
 import { Numbers } from './numbers.js';
 import { EVENING_SKY, SUN_ANGLES, SUNLIGHT as EVENING_SUN, dressed, shareSun } from './evening.js';
 
@@ -703,9 +703,8 @@ export class WorldRenderer {
     for (const b of furnish(this.map.entities, lightAt, coarse)) {
       yield;
       if (!b) continue;
-      const g = new THREE.BufferGeometry(), n = b.pos.length / 3, tan = new Float32Array(n * 3), bit = new Float32Array(n * 3), a = new THREE.Vector3(), t = new THREE.Vector3();
-      for (let i = 0; i < n; i++) { a.fromArray(b.nrm, i * 3); t.set(0, 1, 0).cross(a); if (t.lengthSq() < 0.05) t.set(1, 0, 0); t.normalize(); t.toArray(tan, i * 3); a.cross(t).toArray(bit, i * 3); }
-      for (const [name, values] of Object.entries({ position: new THREE.BufferAttribute(b.pos, 3), uv: new THREE.BufferAttribute(b.uv, 2), lmuv: places(b.lm), normal: directions(b.nrm), tangentS: directions(tan), tangentT: directions(bit) })) g.setAttribute(name, values);
+      const g = new THREE.BufferGeometry();
+      for (const [name, values] of Object.entries({ position: new THREE.BufferAttribute(b.pos, 3), uv: repeats(b.uv), lmuv: places(b.lm), normal: directions(b.nrm) })) g.setAttribute(name, values);
       g.setIndex(new THREE.BufferAttribute(b.idx, 1));
       sentOnce(g);
       const mesh = new THREE.Mesh(g, materialOf(b.material));

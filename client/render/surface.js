@@ -38,8 +38,16 @@ void main() {
   vUv = uv;
   vLm = lmuv;
   vN = mat3(modelMatrix) * normal; // doors turn; nothing is scaled
-  vT = mat3(modelMatrix) * tangentS;
-  vB = mat3(modelMatrix) * tangentT;
+  vec3 along = tangentS, up = tangentT;
+#ifndef TRIM
+  if (dot(along, along) < 0.1) { // the furniture has none, to weigh less: across what stands upright, then towards the top
+    along = vec3(normal.z, 0.0, -normal.x);
+    along = dot(along, along) < 0.05 ? vec3(1.0, 0.0, 0.0) : normalize(along);
+    up = cross(normal, along);
+  }
+#endif
+  vT = mat3(modelMatrix) * along;
+  vB = mat3(modelMatrix) * up;
   vec4 w = modelMatrix * vec4(position, 1.0);
   vWorld = w.xyz;
 #ifdef RUNS

@@ -23,15 +23,17 @@ pub const ROUNDS_TO_WIN: u32 = 8; // rounds to have played in the winning team
 
 /// What a player has to answer, with the answers.
 pub struct Sheet {
+    /// which of the sheets they had: a grade told again after a cut could be that of the one before
+    number: u32,
     subject: String,
     right: Vec<usize>,
     why: Vec<&'static str>,
 }
 
-fn sheet(random: &Random, subject: &str, pool: &'static [[String; 6]]) -> (Sheet, Vec<Value>) {
+fn sheet(random: &Random, number: u32, subject: &str, pool: &'static [[String; 6]]) -> (Sheet, Vec<Value>) {
     let mut drawn: Vec<_> = pool.iter().collect();
     shuffle(random, &mut drawn);
-    let mut out = Sheet { subject: subject.to_owned(), right: vec![], why: vec![] };
+    let mut out = Sheet { number, subject: subject.to_owned(), right: vec![], why: vec![] };
     let mut questions = vec![];
     for [question, answers @ .., reason] in drawn.into_iter().take(EXAM_QUESTIONS) {
         let mut order = [0, 1, 2, 3];
@@ -58,9 +60,10 @@ impl Room {
             None => json!({ "t": "exam", "no": "unknown" }),
             Some((s, _)) if !in_amphi(&self.world, p.sim.origin, p.sim.usehull) => json!({ "t": "exam", "s": s, "no": "place" }),
             Some((s, pool)) => {
-                let (sheet, questions) = sheet(&self.random, s, pool);
-                p.sheet = Some(sheet);
-                json!({ "t": "exam", "s": s, "q": questions })
+                p.sheets += 1;
+                let (sheet, questions) = sheet(&self.random, p.sheets, s, pool);
+                (p.sheet, p.grade) = (Some(sheet), None);
+                json!({ "t": "exam", "n": p.sheets, "s": s, "q": questions })
             }
         };
         p.link.send(out.to_string());
@@ -73,7 +76,7 @@ impl Room {
         let answered = |i: usize| answers.get(i).and_then(Value::as_f64);
         let grade = sheet.right.iter().enumerate().filter(|(i, r)| answered(*i) == Some(**r as f64)).count() * EXAM_POINTS;
         let out =
-            json!({ "t": "grade", "s": sheet.subject, "g": grade, "ok": grade > PASS_ABOVE, "r": sheet.right, "w": sheet.why })
+            json!({ "t": "grade", "n": sheet.number, "s": sheet.subject, "g": grade, "ok": grade > PASS_ABOVE, "r": sheet.right, "w": sheet.why })
                 .to_string();
         p.link.send(out.clone());
         p.grade = Some((self.time, out));

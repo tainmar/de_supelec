@@ -55,7 +55,7 @@ fn key(subject: &str, sheet: &Value) -> Vec<usize> {
 #[test]
 fn an_exam_ten_questions_drawn_from_the_subject_without_the_answers() {
     let m = Candidate::new().exam("signal");
-    assert_eq!(m.as_object().unwrap().keys().collect::<Vec<_>>(), ["q", "s", "t"]);
+    assert_eq!(m.as_object().unwrap().keys().collect::<Vec<_>>(), ["n", "q", "s", "t"]); // n: which sheet
     let q = m["q"].as_array().unwrap();
     assert_eq!(q.iter().map(|q| q["q"].as_str().unwrap()).collect::<HashSet<_>>().len(), EXAM_QUESTIONS);
     for q in q {

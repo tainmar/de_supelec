@@ -100,7 +100,7 @@ export class Quests {
 
   onExam(m) {
     if (m.no) { this.chooseExam(m.no === 'place' ? 'Les examens se passent en Mesny, Ferrié, Blondel ou Boucherot.' : 'Cet examen n’existe pas.'); return; }
-    this.sheet = { subject: m.s, questions: m.q, answers: m.q.map(() => -1) };
+    this.sheet = { number: m.n, subject: m.s, questions: m.q, answers: m.q.map(() => -1) };
     const { answers } = this.sheet;
     this.page(EXAMS[m.s], 'Une seule bonne réponse par question.', m.q.map(({ q, c }, i) => {
       const box = el('fieldset', 'question', '', el('legend', '', `${i + 1}. ${q}`));
@@ -127,7 +127,7 @@ export class Quests {
   }
 
   onGrade(m) {
-    if (this.sheet?.handed && this.sheet.subject === m.s) this.correct(m); // otherwise they are elsewhere, but it counts
+    if (this.sheet?.handed && this.sheet.number === m.n) this.correct(m); // otherwise they are elsewhere, but it counts
     const first = m.ok && !passed(this.progress.exams[m.s] ?? 0);
     if (first) this.banner('Matière validée', `${EXAMS[m.s]}, ${m.g}/20`);
     this.update((p) => { p.exams[m.s] = Math.max(p.exams[m.s] ?? 0, m.g); }); // after: the whole quest is worth more than one exam

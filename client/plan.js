@@ -3,13 +3,15 @@
 const MARGIN = 150, CLOSEST = 6;
 const HOLD = 300; // one who walks along the edge does not see the plan change at each step
 const EDGE = -2300; // between the halls of residence, to the west, and the school
+const WING = 3000; // a place that begins further east is at the end of a wing, far from everything else
 
 // Whether the player is on the side of the halls of residence. was: the last answer, which holds a while past the edge.
 export const atHome = (me, was) => me.x < EDGE + (was === undefined ? 0 : was ? HOLD : -HOLD);
 
-// The part of the campus around the player: the whole school, or all the halls of residence with the sports ground.
-export function areaOf(places, me, home = atHome(me)) {
-  const near = places.filter(([, , , x1]) => (x1 < EDGE) === home);
+// The part of the campus around the player: the whole school, or all the halls of residence with the sports ground. What is at
+// the end of a wing would make the rest much smaller: it counts for whoever is there, or with `wings`.
+export function areaOf(places, me, home = atHome(me), wings = false) {
+  const near = places.filter(([, x0, , x1]) => (x1 < EDGE) === home && (wings || x0 < WING || me.x >= x0));
   const of = near.length ? near : places;
   return [
     Math.min(me.x, ...of.map((p) => p[1])) - MARGIN, Math.min(me.y, ...of.map((p) => p[2])) - MARGIN,
@@ -24,15 +26,22 @@ export class PlanView {
 
   // area: [x0, y0, x1, y1] on the map, all of it visible until fingers zoom. The school is twice as long as it is wide:
   // on a screen that is wider than high its north goes to the right (turned), when that makes it clearly larger.
-  frame([x0, y0, x1, y1], width, height, mayTurn = true) {
+  // all: what the fingers can drag into sight.
+  frame([x0, y0, x1, y1], width, height, mayTurn = true, all = [x0, y0, x1, y1]) {
     const w = x1 - x0, h = y1 - y0, up = Math.min(width / w, height / h), side = Math.min(width / h, height / w);
     this.turned = mayTurn && side > up * 1.2;
     this.k = (this.turned ? side : up) * this.zoom; // pixels per unit
     this.width = width; this.height = height;
     this.x = (x0 + x1) / 2; this.y = (y0 + y1) / 2;
-    // the middle of the panel never leaves the area
-    const [aw, ah] = this.turned ? [h, w] : [w, h], limit = (v, size, all) => { const m = (size * this.k) / 2 / all * (1 - 1 / this.zoom); return Math.max(-m, Math.min(m, v)); };
-    this.dx = limit(this.dx, aw, width); this.dy = limit(this.dy, ah, height);
+    // the middle of the panel never leaves the area, but to bring into sight what `all` adds to it
+    const [across, down] = this.turned ? [[1, 1], [0, 1]] : [[0, 1], [1, -1]]; // of the map: which axis, and its direction on the panel
+    const held = (moved, [axis, way], panel) => {
+      const middle = [this.x, this.y][axis], free = ([w, h][axis] / 2) * (1 - 1 / this.zoom), half = panel / this.k / 2;
+      const low = Math.min(middle - free, all[axis] + half), high = Math.max(middle + free, all[axis + 2] - half);
+      const now = Math.max(low, Math.min(high, middle - (way * moved * panel) / this.k));
+      return (way * (middle - now) * this.k) / panel;
+    };
+    this.dx = held(this.dx, across, width); this.dy = held(this.dy, down, height);
     return this;
   }
 

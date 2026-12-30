@@ -8,7 +8,7 @@ import { QUESTS, cleanProgress, goalsLeft } from '../shared/quests.js';
 
 const WIDE = [743 * 2, 304 * 2], TALL = [343 * 2, 658 * 2]; // the panel of a phone, lying and standing, in pixels
 const centre = (name) => { const [, x0, y0, x1, y1] = PLACES.find((p) => p[0] === name); return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }; };
-const school = PLACES.filter((p) => p[3] >= -2300), homes = PLACES.filter((p) => p[3] < -2300);
+const wings = PLACES.filter((p) => p[1] > 3000), school = PLACES.filter((p) => p[3] >= -2300 && !wings.includes(p)), homes = PLACES.filter((p) => p[3] < -2300);
 const inside = (view, [, x0, y0, x1, y1]) => [[x0, y0], [x1, y1]].every(([x, y]) => { const [px, py] = view.at(x, y); return px >= 0 && py >= 0 && px <= view.width && py <= view.height; });
 
 test('from five places, the whole school or all the halls of residence fit, and the player too', () => {
@@ -19,6 +19,22 @@ test('from five places, the whole school or all the halls of residence fit, and 
       const [x, y] = view.at(me.x, me.y);
       assert.ok(x > 0 && y > 0 && x < w && y < h, name);
     }
+  }
+});
+
+test('what is at the end of a wing does not make the school smaller: whoever is there sees both, the others drag it into sight', () => {
+  assert.deepEqual(wings.map((p) => p[0]), ['La fosse']);
+  for (const [w, h] of [WIDE, TALL]) for (const place of wings) {
+    const there = centre(place[0]), from = new PlanView().frame(areaOf(PLACES, there), w, h);
+    for (const p of [...school, place]) assert.ok(inside(from, p), `${p[0]} from ${place[0]} in ${w}x${h}`);
+    const me = centre('Grand hall'), all = areaOf(PLACES, me, undefined, true), view = new PlanView();
+    const drag = (dx, dy) => { for (let i = 0; i < 20; i++) { view.fingers([[0.5, 0.5]], [[0.5 + dx, 0.5 + dy]]); view.frame(areaOf(PLACES, me), w, h, true, all); } };
+    drag(0, 0);
+    assert.ok(!inside(view, place) && school.every((p) => inside(view, p)));
+    drag(-0.1, -0.1);
+    assert.ok(inside(view, place), `${place[0]} dragged into sight in ${w}x${h}`);
+    drag(0.1, 0.1);
+    assert.ok(school.every((p) => inside(view, p)), 'and back, no further than the school');
   }
 });
 

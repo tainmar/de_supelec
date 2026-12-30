@@ -1,0 +1,54 @@
+# Where every asset comes from
+
+Whatever is served or stored here has an origin and a licence that lets us give it away. Add a line here and in the credits of `README.md` in the same pull request as the file. Accepted: CC0, CC-BY (with its author), MIT. Heavy sources (scans, `.blend`, video) stay out of the repository.
+
+## Downloaded, under a free licence
+
+| Files | Origin | Licence |
+|---|---|---|
+| `client/assets/tex/`: `Tiles043`, `WoodFloor051`, `Concrete034`, `Metal032` | [ambientCG](https://ambientcg.com) | CC0 |
+| `lawn` | ambientCG, Grass004 | CC0 |
+| `corrugated_iron`, `metal_plate` | [Poly Haven](https://polyhaven.com) | CC0 |
+| `plaster`, `asphalt`, `gravel`, `bark`, `undergrowth` | Poly Haven: painted_plaster_wall, asphalt_02, gravel_floor, bark_brown_02, forrest_ground_01 | CC0 |
+| `client/assets/env/sky` | Poly Haven, kloofendal_48d_partly_cloudy_puresky | CC0 |
+| `client/assets/models/players/*.glb` and their clothes | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), by `tools/characters/build.mjs` | MIT, notice in `client/assets/models/players/LICENSE.md` |
+| Crouching, jumping and dying, in `moves.glb` | Quaternius, « Animated Base Character », [poly.pizza](https://poly.pizza/m/cwYvO5UauX) | CC-BY 3.0, Quaternius |
+| `client/assets/models/guns/*.glb` | [Quaternius](https://quaternius.com), via poly.pizza | CC0 |
+| `client/assets/sfx/*.wav` | [OpenGameArt](https://opengameart.org): bart, SpringySpringo, zer0_sol, BMacZero, qubodup, TinyWorlds, remaxim | CC0 |
+| `docs/plans/` | [CentraleSupelec/maps](https://github.com/CentraleSupelec/maps) | MIT, `docs/plans/LICENSE.md` |
+| `vendor/` | [three.js](https://threejs.org) 0.170, by `tools/vendor-three.mjs` | MIT, `vendor/LICENSE-three` |
+
+## Made from the above
+
+| Files | How | Licence |
+|---|---|---|
+| `tarmac`, `precast`, `emulsion`, `travertine`, `minerals` | `tools/textures/build.mjs`, from asphalt_05, plastered_wall_04, beige_wall_001, marble_01 (Poly Haven) and Concrete040 (ambientCG) | CC0 |
+| `treeline` | `tools/textures/treeline.mjs`: a picture of the trees of the game | ours, bark and leaves CC0 |
+| every `.ktx2` | `npm run pictures`, from the `.webp` beside it | that of its source |
+| `client/assets/looks/` | `tools/characters/portraits.mjs`, pictures of the avatars | MIT, Microsoft |
+
+## Made here
+
+| Files | How |
+|---|---|
+| Map, furniture, signs, posters, drawn materials | `maps/src/`, `client/objects/`, `client/render/campus.js` and `textures.js`. The lipdub of 2010 and the clip « Computer Camp Love » were looked at, nothing was copied |
+| `client/assets/light/`, `client/assets/sight.bin.gz` | `npm run light`, `npm run sight` |
+| `client/football/match.wasm` | `npm run football`, from `crates/football/` |
+| Sounds that are not in `sfx/` | computed in `client/audio.js` |
+| `client/assets/icon-*.png` | made for the page |
+| Exam questions, lines of the people | written for the game |
+
+## Not free, known, kept on purpose
+
+- `models/weapons.bin.gz`: Valve, from Counter-Strike 1.6. Decided by the owner of the repository. Do not add others: `AGENTS.md`.
+
+## À éclaircir
+
+| What | What is missing |
+|---|---|
+| `client/assets/listes/` (27 logos of student lists) | the agreement of the lists that drew them, or a word from the BDE |
+| The Supélec logo, redrawn | belongs to CentraleSupélec; used as decoration, no agreement recorded |
+| The 2007 map, whose layout ours comes from, and its original file in the git history | provided by the owner of the repository; the agreement of its authors is not recorded |
+| The code itself | no `LICENSE` at the root: nobody may reuse it. For the owner to choose |
+
+The lipdub and the dances are played from YouTube, in its own player: nothing is copied.

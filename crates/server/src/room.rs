@@ -3,8 +3,9 @@ use crate::campus::{Campus, PEOPLE_EVERY};
 use crate::grenades::{Grenades, Target, shield_hit};
 use crate::link::Link;
 use crate::quests::{EXAM_BURST, Sheet};
-use crate::random::{Random, shuffle, whole};
+use crate::random::{Random, key, shuffle, whole};
 use crate::results::Diary;
+use football_server::Held;
 use serde_json::{Value, json};
 use sim::cafeteria::{self, Cafeteria};
 use sim::campus;
@@ -107,9 +108,20 @@ pub struct Past {
     yaw: f64,
 }
 
+/// Somebody whose connection broke. Their body stays, and so does their place among those of their address.
+struct Lost {
+    since: f64,
+    _place: Option<Held>,
+}
+
 pub struct Player {
     pub id: u32,
     pub link: Box<dyn Link>,
+    /// what their browser shows to come back, and nobody else ever sees
+    key: String,
+    /// how many times they came back: the connections of before have no say any more
+    pub visit: u32,
+    lost: Option<Lost>,
     pub name: String,
     pub team: Team,
     pub alive: bool,
@@ -360,6 +372,9 @@ impl Room {
         let p = Player {
             id,
             link,
+            key: key(),
+            visit: 0,
+            lost: None,
             name: name.clone(),
             team: SPEC,
             alive: false,
@@ -421,6 +436,60 @@ impl Room {
         Some(p)
     }
 
+    /// Is this connection the one they play with?
+    pub fn is_theirs(&self, id: u32, visit: u32) -> bool {
+        self.players.get(&id).is_some_and(|p| p.visit == visit)
+    }
+
+    /// The connection of somebody is over. goodbye: they meant to leave. Otherwise they may come back, as nothing says that they
+    /// know. place: of the connection, among those of their address.
+    pub fn part(&mut self, id: u32, visit: u32, goodbye: bool, place: Option<Held>) {
+        let since = self.time;
+        let Some(p) = self.players.get_mut(&id).filter(|p| p.visit == visit) else { return };
+        if goodbye {
+            self.remove_player(id, "leave");
+            return;
+        }
+        p.lost = Some(Lost { since, _place: place });
+        p.away = true;
+        self.roster_dirty = true;
+    }
+
+    /// Who has this key plays on, with this connection. None: nobody has it, or not any more.
+    pub fn come_back(&mut self, key: &str, link: &mut Option<Box<dyn Link>>) -> Option<u32> {
+        let p = self.players.values_mut().find(|p| p.key == key)?;
+        let before = std::mem::replace(&mut p.link, link.take()?);
+        before.close(CLOSE_AGAIN, "again");
+        p.visit += 1;
+        (p.lost, p.away, p.credit) = (None, false, MAX_CREDIT);
+        // whatever was on its way to them may never have arrived
+        (p.last_world_version, p.last_people, p.roster_due) = (0, 0, true);
+        self.roster_dirty = true;
+        Some(p.id)
+    }
+
+    /// Whoever comes in anew does not meet the body they left behind when their connection broke.
+    pub fn forget(&mut self, key: &str) {
+        let absent = |p: &&Player| p.key == key && (p.lost.is_some() || !p.link.is_open() || p.link.is_late());
+        if let Some(id) = self.players.values().find(absent).map(|p| p.id) {
+            self.remove_player(id, "leave");
+        }
+    }
+
+    // Those who lost their connection press nothing: they fall if they were in the air, and stop.
+    fn wait_for_lost(&mut self) {
+        for id in self.ids() {
+            let Some(p) = self.players.get(&id) else { continue };
+            let Some(lost) = &p.lost else { continue };
+            if self.time - lost.since > rules::COME_BACK * 1000.0 {
+                self.remove_player(id, "leave");
+            } else if p.alive {
+                let still = Cmd { seq: p.last_seq, pitch: p.pitch, yaw: p.yaw, buttons: 0, slot: 0 };
+                self.run(id, &still, self.time);
+            }
+        }
+    }
+
     // Commands arrive all the time, even with nobody at the keyboard: only what the client reports as input counts.
     fn check_idle(&mut self) {
         for id in self.ids() {
@@ -434,7 +503,7 @@ impl Room {
                 }
                 continue;
             }
-            let away = idle >= rules::AWAY_AFTER;
+            let away = idle >= rules::AWAY_AFTER || p.lost.is_some();
             if away != p.away {
                 p.away = away;
                 self.roster_dirty = true;
@@ -1336,6 +1405,7 @@ impl Room {
             }
         }
         self.check_idle();
+        self.wait_for_lost();
         let bodies = self.player_bodies();
         let reopened = self.cafe.step(&mut self.world, self.time, &bodies);
         let bodies = self.bodies();
@@ -1673,7 +1743,7 @@ impl Room {
         let Some(p) = self.players.get(&id) else { return Value::Null };
         let mut out = json!({
             "t": "welcome", "id": id, "code": self.code, "seed": p.seed, "tm": num(self.time), "tk": self.tick,
-            "name": p.name, "map": self.map_id, "stroll": i32::from(self.campus.is_some()),
+            "name": p.name, "map": self.map_id, "stroll": i32::from(self.campus.is_some()), "key": p.key, "back": i32::from(p.visit > 0),
         });
         if let Some(campus) = &self.campus {
             out["people"] = campus.people.roster();

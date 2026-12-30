@@ -56,6 +56,7 @@ import { AirPass } from './render/air.js';
 import { Football } from './football/index.js';
 import { ball } from './football/stage.js';
 import { Guide, isNewcomer } from './guide.js';
+import { Link } from './link.js';
 import { develop, cornersOff, dress, openEye } from './render/evening.js';
 import { FineLight } from './render/fine.js';
 import { Sight } from './render/sight.js';
@@ -238,7 +239,7 @@ const listsMenu = new ListsMenu({ onSound: (on) => audio.setVolume(on ? 0 : sett
 
 const S = {
   mapId: null, stroll: false, map: null, world: null, worldRenderer: null, mapReady: false,
-  ws: null, connected: false, myId: 0, seed: 0, code: '', name: '',
+  link: null, connected: false, myId: 0, seed: 0, code: '', name: '',
   team: SPEC, alive: false, everSpawned: false,
   pred: null, prevOrigin: null, prevViewOfs: 28, prevPunch: [0, 0, 0], corr: [0, 0, 0],
   pending: [], seq: 0, acc: 0,
@@ -539,19 +540,10 @@ async function connect(mode, button = $(mode + 'Btn'), at = undefined) {
   } finally {
     button.textContent = label;
   }
-  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  const ws = new WebSocket(`${proto}://${location.host}/ws`);
-  S.ws = ws;
-  ws.onopen = () => {
-    ws.send(JSON.stringify(mode === 'campus' ? { t: 'campus', name, at, look } : mode === 'create' ? { t: 'create', name, map: S.mapId, private: $('privateInput').checked } : { t: 'join', code, name }));
-  };
-  ws.onmessage = (e) => {
-    let m;
-    try { m = JSON.parse(e.data); } catch { return; }
-    onMessage(m);
-  };
-  ws.onclose = (e) => {
-    if (S.ws !== ws) return; // left on purpose
+  const hello = mode === 'campus' ? { t: 'campus', name, at, look } : mode === 'create' ? { t: 'create', name, map: S.mapId, private: $('privateInput').checked } : { t: 'join', code, name };
+  const link = S.link = new Link('/ws', { ...hello, was: lastVisit() }, { message: onMessage, lost: showCut, over });
+  function over(ended) {
+    showCut();
     const wasConnected = S.connected, { stroll, code: lost } = S;
     S.connected = false;
     lobbyBusy(false);
@@ -563,29 +555,41 @@ async function connect(mode, button = $(mode + 'Btn'), at = undefined) {
       showScreen(stroll ? 'lobby' : 'pcMenu');
       // phones drop the connection whenever the app goes to the background: make coming back one tap
       const min = RULES.idleKick / 60;
-      if (e.code === CLOSE_IDLE) lobbyMsg(stroll ? `Tu as quitté le campus après ${min} minutes sans rien toucher.` : `Sorti de la partie après ${min} minutes sans rien toucher. « Rejoindre » vous y ramène.`);
+      if (ended === CLOSE_IDLE) lobbyMsg(stroll ? `Tu as quitté le campus après ${min} minutes sans rien toucher.` : `Sorti de la partie après ${min} minutes sans rien toucher. « Rejoindre » vous y ramène.`);
       else lobbyMsg(stroll ? 'Déconnecté du serveur.' : 'Déconnecté du serveur. « Rejoindre » vous ramène dans la partie.');
       if (!stroll) {
         suggestJoin(lost);
         // after a restart of the server, the game is gone: do not send the player back to it
-        mapOfRoom(lost).then((map) => { if (!map && S.ws === ws) forgetRoom(); }).catch(() => { /* offline: it may still be there */ });
+        mapOfRoom(lost).then((map) => { if (!map && S.link === link) forgetRoom(); }).catch(() => { /* offline: it may still be there */ });
       }
       useLobby();
     } else if ($('lobbyMsg').textContent === 'Connexion…') { // otherwise it says why the server refused
       lobbyMsg('Impossible de se connecter au serveur.');
     }
-  };
+  }
+}
+
+// The key of the last visit. If its connection broke and one comes in anew, the server takes away the body left there.
+const VISIT = 'desupelec.visit';
+function lastVisit() {
+  try { return sessionStorage.getItem(VISIT) ?? undefined; } catch { return undefined; }
+}
+
+// No news from the server, for now: nothing moves, and the screen says why.
+const isCut = () => !!S.link?.lost;
+function showCut() {
+  $('cut').classList.toggle('hidden', !(S.connected && (isCut() || foot.cut)));
 }
 
 // Out of the campus or of a game, on the way to another one.
 function leaveRoom() {
   hideNotice();
   quality.leave();
-  const { ws } = S;
-  S.ws = null;
-  if (ws) ws.close();
+  S.link?.leave();
+  S.link = null;
   if (!S.connected) return;
   S.connected = false;
+  showCut();
   unlockPointer();
   hud.show(false);
   resetGameState();
@@ -1391,7 +1395,7 @@ function currentButtons() {
 // ------------------------------------------------------------------ networking
 
 function send(obj) {
-  if (S.ws && S.ws.readyState === 1) S.ws.send(JSON.stringify(obj));
+  S.link?.send(obj);
 }
 
 // Tells the server that someone is there: it shows as away, then removes, those who touch nothing (RULES.awayAfter, idleKick).
@@ -1416,7 +1420,8 @@ function onMessage(m) {
       const msgs = { notfound: 'Partie introuvable. Vérifiez le code.', full: 'Le serveur est plein.', roomfull: 'La partie est pleine.', nametaken: 'Ce pseudo est réservé.' };
       lobbyMsg(msgs[m.k] || 'Erreur.');
       if (m.k === 'nametaken') account.refused();
-      if (S.ws) S.ws.close();
+      S.link?.leave();
+      lobbyBusy(false);
       break;
     }
     case 's': onSnapshot(m); break;
@@ -1440,6 +1445,13 @@ function onMessage(m) {
 }
 
 function onWelcome(m) {
+  try { sessionStorage.setItem(VISIT, m.key); } catch { /* storage unavailable */ }
+  if (m.back) { // the same visit goes on: the next snapshot says where everything is
+    S.pending = []; S.snaps = []; S.clockOffset = m.tm - performance.now();
+    inputSent = -Infinity;
+    reportInput();
+    return;
+  }
   S.connected = true;
   // only now: whoever left while it loaded has never been here
   try { localStorage.setItem('desupelec.name', $('nameInput').value.trim().slice(0, 20) || 'Joueur'); } catch { /* ignore */ }
@@ -2416,6 +2428,7 @@ const guide = new Guide({ store, send: (m) => send(m), people, labels, keys: () 
 foot = new Football({
   scene, camera, renderer, audio, phone: HANDHELD,
   hello: () => ({ name: S.name, look, campus: [S.code, S.myId] }),
+  lost: showCut,
   enter() {
     hideNotice();
     if (guide.on) guide.skip(); // there they are
@@ -2496,7 +2509,7 @@ function frame(now) {
     updateAimAssist(dt);
     S.acc += dt;
     let n = 0;
-    while (S.acc >= TICK_DT && n < 16) { tick(); S.acc -= TICK_DT; n++; }
+    while (S.acc >= TICK_DT && n < 16) { if (!isCut()) tick(); S.acc -= TICK_DT; n++; }
     if (S.acc > TICK_DT * 4) S.acc = 0;
     if (keys.size || mouseButtons || touch.fingers.size) reportInput(now); // held down: no new event
     if (now - S.lastPingSent > 2000) { S.lastPingSent = now; send({ t: 'ping', c: now, rtt: S.rtt }); }

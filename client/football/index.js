@@ -14,7 +14,7 @@ const DOZE = 10000;      // as in crates/football-server/src/room.rs
 const MOVES = { [ACT.NUTMEG]: 'Petit pont !', [ACT.ELASTICO]: 'Crochet !', [ACT.ROULETTE]: 'Roulette !', [ACT.FLICK]: 'Sombrero !' };
 
 export class Football {
-  // game: { scene, camera, audio, phone, hello(): who one is, enter(), left(message), quest(id), toast(text), invite(url), touched() }
+  // game: { scene, camera, audio, phone, hello(): who one is, enter(), left(message), quest(id), toast(text), invite(url), touched(), lost() }
   constructor(game) {
     Object.assign(this, { game, match: null, stage: null, playing: false, opening: false, list: [], polled: 0, humans: [], names: [], sayTimer: 0 });
     this.controls = new Controls($('foot'));
@@ -35,6 +35,9 @@ export class Football {
     return Math.abs(y - PITCH.y) < PITCH.wall[0] * PITCH.unit && Math.abs(x - PITCH.x) < PITCH.wall[1] * PITCH.unit && z > PITCH.z && z < PITCH.z + 120;
   }
 
+  // Is the match being played cut off from the server for the moment?
+  get cut() { return this.playing && this.match.link.lost; }
+
   label() { return this.list.length ? 'Rejoindre le match de foot' : 'Jouer au foot'; }
 
   // code: of a friend's match; without it, the one being played or a new one
@@ -53,12 +56,14 @@ export class Football {
     const match = await FootballMatch.open(hello, {
       text: (m) => { if (this.match === match) this.hear(m); },
       event: (...e) => this.happen(...e),
+      lost: () => { this.controls.reset(); this.game.lost(); },
       close: (code) => { if (this.match === match) this.lost(code); },
     });
     this.match = match;
   }
 
   hear(m) {
+    if (m.t === 'welcome' && m.back) return; // the same match goes on
     if (m.t === 'welcome') {
       this.stage = new Stage(this.game.scene, this.game.renderer, this.game.phone);
       if (m.slot === null) return;
@@ -155,6 +160,7 @@ export class Football {
     $('foot').classList.add('hidden');
     $('footSay').classList.remove('on'); $('footFlair').classList.remove('on');
     document.documentElement.classList.remove('football');
+    this.game.lost();
     history.replaceState(null, '', '/');
     return true;
   }

@@ -4,12 +4,13 @@ use crate::link::Link;
 use crate::telemetry;
 use axum::extract::ws::{CloseFrame, Message, WebSocket};
 use axum::http::HeaderMap;
-use football_server::{GONE, Pace, Visitor};
+use football_server::{GONE, Held, Pace, Visitor};
 use futures_util::stream::{SplitSink, SplitStream};
 use futures_util::{SinkExt, StreamExt};
 use opentelemetry::KeyValue;
 use opentelemetry::trace::Span;
 use serde_json::{Value, json};
+use sim::constants::CLOSE_AGAIN;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::sync::atomic::{AtomicUsize, Ordering::Relaxed};
 use std::sync::{Arc, Mutex};
@@ -104,18 +105,32 @@ async fn check_alive(outbox: &Outbox) {
     }
 }
 
-/// Leaves the room with the connection, however it ends.
-struct Player(Option<Seat>);
+/// Tells the room when the connection is over, however it ends.
+struct Player {
+    seat: Option<Seat>,
+    /// They said so themselves. Phones also lose their network, and come back.
+    goodbye: bool,
+    waiting: Arc<Waiting>,
+    place: Option<Held>,
+}
 impl Drop for Player {
     fn drop(&mut self) {
-        if let Some(seat) = &self.0 {
-            lock(&seat.room).remove_player(seat.id, "leave");
+        if let Some(seat) = &self.seat {
+            // silent for so long, they had the time to come back
+            let goodbye = self.goodbye || lock(&self.waiting.pace).is_gone();
+            lock(&seat.room).part(seat.id, seat.visit, goodbye, self.place.take());
         }
     }
 }
 
-async fn read(mut from: SplitStream<WebSocket>, outbox: &Outbox, hub: &Hub, visitor: &Visitor, headers: &HeaderMap) {
-    let mut player = Player(None);
+async fn read(
+    mut from: SplitStream<WebSocket>,
+    mut player: Player,
+    outbox: &Outbox,
+    hub: &Hub,
+    visitor: &Visitor,
+    headers: &HeaderMap,
+) {
     let (mut tokens, mut refilled) = (BURST, Instant::now());
     while let Some(Ok(message)) = from.next().await {
         let text = match message {
@@ -124,7 +139,10 @@ async fn read(mut from: SplitStream<WebSocket>, outbox: &Outbox, hub: &Hub, visi
                 lock(&outbox.waiting.pace).answered(&ping);
                 continue;
             }
-            Message::Close(_) => return,
+            Message::Close(why) => {
+                player.goodbye = why.is_none_or(|why| why.code != CLOSE_AGAIN);
+                return;
+            }
             _ => continue,
         };
         tokens = (tokens + refilled.elapsed().as_secs_f64() * PER_SECOND).min(BURST);
@@ -135,31 +153,40 @@ async fn read(mut from: SplitStream<WebSocket>, outbox: &Outbox, hub: &Hub, visi
         tokens -= 1.0;
         let Ok(msg) = serde_json::from_str::<Value>(&text) else { continue };
         if msg["t"] == "test"
-            && let Some(answer) = hub.test(player.0.as_ref(), &msg)
+            && let Some(answer) = hub.test(player.seat.as_ref(), &msg)
         {
             outbox.send(answer.to_string());
             continue;
         }
         // One player's message must never stop the server, which holds everyone's games.
-        let handled = catch_unwind(AssertUnwindSafe(|| match &player.0 {
-            Some(seat) => lock(&seat.room).on_message(seat.id, &msg),
-            None => player.0 = enter(msg, outbox, hub, visitor, headers),
+        let handled = catch_unwind(AssertUnwindSafe(|| match &player.seat {
+            Some(seat) => {
+                let mut room = lock(&seat.room);
+                if room.is_theirs(seat.id, seat.visit) {
+                    room.on_message(seat.id, &msg);
+                }
+            }
+            None => player.seat = enter(msg, outbox, hub, visitor, headers),
         }));
         if handled.is_err() {
             eprintln!("message handler failed");
+            player.goodbye = true;
             return;
         }
     }
 }
 
 fn enter(mut msg: Value, outbox: &Outbox, hub: &Hub, visitor: &Visitor, headers: &HeaderMap) -> Option<Seat> {
-    let kind = msg["t"].as_str().filter(|t| matches!(*t, "create" | "join" | "campus"))?.to_owned();
+    let kind = msg["t"].as_str().filter(|t| matches!(*t, "create" | "join" | "campus" | "back"))?.to_owned();
     // Continues the trace of the upgrade request. Nothing is traced after that, at up to 200 messages/s per player.
     let mut span = telemetry::span(format!("room {kind}"), headers);
-    let entered = visitor.name(msg["name"].as_str().unwrap_or("")).and_then(|name| {
-        msg["name"] = name.into();
+    let mut enter = || {
+        if kind != "back" {
+            msg["name"] = visitor.name(msg["name"].as_str().unwrap_or(""))?.into();
+        }
         hub.enter(&msg, visitor.account, Box::new(outbox.clone()))
-    });
+    };
+    let entered = enter();
     match entered {
         Ok(seat) => {
             span.set_attribute(KeyValue::new("game.players", seat.players as i64));
@@ -173,12 +200,14 @@ fn enter(mut msg: Value, outbox: &Outbox, hub: &Hub, visitor: &Visitor, headers:
     }
 }
 
-pub async fn serve(socket: WebSocket, hub: Arc<Hub>, visitor: Visitor, headers: HeaderMap) {
+/// place: of this connection, among those of its address.
+pub async fn serve(socket: WebSocket, hub: Arc<Hub>, visitor: Visitor, headers: HeaderMap, place: Held) {
     let (to, from) = socket.split();
     let (sender, queue) = unbounded_channel();
     let outbox = Outbox { queue: sender, waiting: Arc::default(), overflow: Arc::default() };
+    let player = Player { seat: None, goodbye: false, waiting: outbox.waiting.clone(), place: Some(place.clone()) };
     tokio::select! {
-        () = read(from, &outbox, &hub, &visitor, &headers) => {}
+        () = read(from, player, &outbox, &hub, &visitor, &headers) => {}
         () = write(to, queue, &outbox.waiting) => {}
         () = check_alive(&outbox) => {}
         () = outbox.overflow.notified() => {}

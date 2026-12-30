@@ -40,6 +40,7 @@ export const TEAM = { SPEC: 0, T: 1, CT: 2 };
 export const TEAM_NAME = ['Spectateurs', 'Terroristes', 'Anti-Terroristes'];
 
 export const CLOSE_IDLE = 4001; // WebSocket close code of a player removed for doing nothing
+export const CLOSE_AGAIN = 4002; // of a connection that another one replaces: the player is not leaving
 
 export const RULES = {
   maxPlayers: 12,
@@ -47,6 +48,7 @@ export const RULES = {
   awayAfter: 60, // s without touching anything: shown as away to the others
   idleKick: 300, // out of the campus or of the game
   idleWarning: 30, // s before that
+  comeBack: 60, // s during which a player whose connection broke keeps their place
   startMoney: 800,
   maxMoney: 16000,
   warmupMoney: 16000,

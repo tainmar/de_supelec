@@ -1,0 +1,82 @@
+# Mini-games
+
+A mini-game is something one plays on the campus for a few minutes: football in the Cratère today, « le tempo », darts and hide-and-seek next. Each is **a folder with one entry**, and `index.js` here is the only file that knows them all. `main.js` speaks to `index.js`, never to a game.
+
+## Adding one
+
+1. Write `client/games/<name>/index.js`, whose default export is a class with the five methods below.
+2. Add one line to `GAMES` in `index.js`, in alphabetical order.
+
+Nothing else changes: not `main.js`, not `index.html`, not `style.css`, not `audio.js`. `/?game=<name>` then starts it, and `/?game=<name>&code=ABCDE` joins the game of a friend. The scenario `games` of `tools/check/scenarios.mjs` enters and leaves every game of the list twenty times without being told about the new one.
+
+Football was written before this folder: it stays in `client/football/`, its screen in `index.html` and `style.css`, its sounds in `audio.js`. A new game keeps all of that in its own folder.
+
+## The entry
+
+The campus makes one of the class when the page opens, with no argument. Then:
+
+| | When | What it may expect |
+|---|---|---|
+| `init(game)` | on arriving on the campus, once its map is there, and again after each `dispose()` | `game` (below) is its only door to the rest. Show what is there even when nobody plays: a table, a target, the match of the others. **Be cheap**: no download here, load sounds and models when one plays |
+| `update(dt)` | every frame on the campus, played or not; `dt` in seconds, 0.25 at most | `game.at()` says where the player is. Time is `performance.now()`, chance comes from the server or from a seed |
+| `end(reason)` | the campus takes the player out: `'away'` they leave the campus, `'other'` they start another game, `'leave'` by any other way | stop at once, tell the server, give the screen back. Do not call `game.left()`: the campus knows |
+| `score()` | at any time, by the campus and the tests | `null` when one does not play; else `{ points: [one number per side], side: mine, over: whether it is finished }` |
+| `dispose()` | on leaving the campus, after `end('away')` if one was playing | leave nothing: see below. The same object gets `init` again at the next visit |
+
+What the campus reads besides. Only `playing`, `opening` and `play` are needed to be played at all:
+
+| | |
+|---|---|
+| `playing` | true from `game.enter()` until the player is out |
+| `opening` | true while `play()` waits for the server |
+| `play(code)` | start, or join the game of that code. Ends with `game.enter()`, or with `game.toast()` of why not |
+| `near(at)`, `label()` | whether one may start from this place of the campus (`[x, y, z]` in units), and what the button then says: « Jouer au foot » |
+| `news` | what the notice says when somebody else starts one: « lance un match de foot dans le Cratère… » |
+| `awaits` | what the lobby says to whoever came by an invitation: « le match de foot t’attend dans le Cratère » |
+| `cut` | true while the game has lost its server: the campus shows « Reconnexion… » |
+| `walks` | true for a game played while walking: the campus keeps its camera, its controls and its screen |
+| `film(camera, dt)`, `ear`, `eye` | a camera of its own: place it each frame. `ear` is where one listens from, `eye` what the eye gets used to; both default to the camera |
+| `hides(room, id)` | bodies of the campus not to draw: their owner is in the game |
+| `clears(pos)` | places where the inhabitants must not stand meanwhile |
+
+## What `game` gives
+
+| | |
+|---|---|
+| `name` | its name in the list |
+| `root` | an empty element over the picture, for everything the game shows: buttons, score, its `<link rel="stylesheet">`. Removed with all it holds after `dispose()` |
+| `scene` | an empty group in the scene of the campus, for everything the game draws. Units are inches, y is up |
+| `on(target, type, heed, options)` | `addEventListener`, taken back after `dispose()`. Use it for every listener |
+| `camera`, `renderer`, `audio`, `phone` | those of the campus; `phone` is true on a phone or a tablet. `audio.ctx` and `audio.out(pos, gain)` are enough to make one's own sounds |
+| `at()` | where the player stands on the campus, `[x, y, z]`, or nothing yet |
+| `hello()` | who they are: `{ name, look, campus: [room, id] }`, to send to the server |
+| `enter()` | **call it when the player is in.** The campus puts away its menus, notices, keys and pointer, and its screen unless the game `walks` |
+| `left(message)` | **call it when the player is out by the game's own doing**: its button, the end, a lost server. `message`, if any, is shown |
+| `lost()` | call it when `cut` changes |
+| `toast(text)`, `invite(url, text)`, `quest(id)` | a short word on the screen; the share sheet or the clipboard; a quest achieved, as told by the server |
+| `touched(now)` | call it while the player touches the controls of the game: nobody is sent away for idleness meanwhile |
+
+## Leave nothing
+
+After `dispose()`, the page is as if the game had never been set up:
+
+- no listener: those of `game.on` go by themselves, any other is yours to remove;
+- nothing in `game.scene` — the campus says so in the console, which fails the checks — and geometries, materials and pictures made for a game are disposed of at its end. What is costly to make again and small to keep may stay in the object, out of the scene: football keeps its goals;
+- no element outside `game.root`, no timer, no connection, no class on `<html>`;
+- a server answer that arrives too late is thrown away: `Football.open` shows how.
+
+One game that throws is put away until the next visit and the campus goes on; the player is told.
+
+## The server side
+
+The server decides the result; the page shows it and, if the game needs it, plays ahead. A game has its WebSocket apart from the rooms of the campus, as `/foot` (`crates/football-server/`), and uses `client/link.js`, which comes back by itself after a cut. `Hub::announce_play(name, code, host, from)` tells everybody on the campus that one starts: the page shows the `news` of the game and joins with `play(code)`.
+
+What a second game should share with football on the server, and in which order, is in `docs/progress/mini-game-interface.md`.
+
+## How the next ones plug in
+
+**« Le tempo »** (`relais/`, three against three). `init` puts the table and its glasses in `game.scene`; `near` and `label` offer « Faire un relais ». `play(code)` opens `new Link('/relais', { t: 'play', ...game.hello(), code, level })`, and `game.enter()` at the welcome. `film` frames the table. The circle that closes, the one large button and the rematch button are in `game.root`; the claps are scheduled ahead on `game.audio.ctx` from the beats the server announces, never played when a message arrives. A tap is shown at once and sent with its time; the server judges it. The rematch is one message on the same connection, so the same object goes on: no `end`, no `init`. The level of the computers goes in the hello. On the server: a crate for the rules, compiled for the page too if it must judge ahead, and a room like the one of football: the places not taken go to computers, the end is told once with its number.
+
+**Darts** (`flechettes/`). The target is in `game.scene` from `init`; `near` is true in front of it. Alone, there is no server to wait for: `play()` calls `game.enter()` at once, and the server only keeps the result. `film` looks at the target, the thumb aims and swipes in `game.root`. Against somebody: the same room as the relay, a turn each.
+
+**Hide-and-seek** (`cache-cache/`). `walks = true`: the campus keeps the camera, the stick and its screen; `game.root` only adds a banner and the button « Trouvé ! ». The server of the campus already knows where everybody is, so the game is a state of the campus room rather than a room apart, and its messages travel on the connection of the campus: this is the one thing `game` does not give yet. Add `game.send(message)` and `hear(message)` to the entry, routed by the name of the game, when that game is written.

@@ -580,8 +580,10 @@ html:not(.campus) #questHint, html:not(.campus) .t-quests, html.touch #questHint
   .list { flex-direction: column; align-items: flex-start; gap: 4px; padding: 6px 8px; }
 }
 
+/* a mini-game has the screen: nothing of the campus on it (client/games/index.js) */
+html.minigame #hud, html.minigame #touchZones, html.minigame #touchPad, html.minigame #labels, html.minigame #clickToPlay, html.minigame #gameNotice { display: none !important; }
+
 /* ------------------------------------------------ football in the Cratère */
-html.football #hud, html.football #touchZones, html.football #touchPad, html.football #labels, html.football #clickToPlay, html.football #gameNotice { display: none !important; }
 #foot { position: fixed; inset: 0; z-index: 10; touch-action: none; user-select: none; -webkit-user-select: none; font-weight: 700; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
 .fscore { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 8px); left: 50%; transform: translateX(-50%) skewX(-10deg); display: flex; align-items: stretch; border-radius: 6px; overflow: hidden; background: rgba(12, 14, 18, .84); font-size: 14px; line-height: 32px; white-space: nowrap; text-shadow: none; box-shadow: 0 3px 14px rgba(0, 0, 0, .35); }
 .fscore > * { font-style: italic; }

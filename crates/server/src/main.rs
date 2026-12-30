@@ -32,7 +32,7 @@ fn main() -> Result<(), Box<dyn Error>> {
         Some(seed) => Hub::by_hand(&root, seed, diary.clone())?,
     });
     let told = hub.clone();
-    let football = Football::new(move |m| told.announce_football(&m.code, &m.host, m.from.as_ref())).keeping(move |p| {
+    let football = Football::new(move |m| told.announce_play("football", &m.code, &m.host, m.from.as_ref())).keeping(move |p| {
         diary.write(Some(p.account), Feat::Match { game: "foot", won: p.won, points: p.goals, against: p.against })
     });
     let football = if let Some(seed) = seed { football.by_hand(seed) } else { football };

@@ -184,9 +184,10 @@ impl Hub {
         })
     }
 
-    /// A football match starts in half a minute. from: the room and the number of who starts it.
-    pub fn announce_football(&self, code: &str, name: &str, from: Option<&(String, u32)>) {
-        let news = json!({ "t": "newfoot", "code": code, "n": name }).to_string();
+    /// Somebody starts a mini-game of the campus (g: its name in client/games/index.js), which begins soon. from: the room
+    /// and the number of who starts it.
+    pub fn announce_play(&self, game: &str, code: &str, name: &str, from: Option<&(String, u32)>) {
+        let news = json!({ "t": "newplay", "g": game, "code": code, "n": name }).to_string();
         let host = |room: &str, id: u32| from.is_some_and(|f| f.0 == room && f.1 == id);
         Self::announce(&mut lock(&self.rooms), &news, host);
     }

@@ -286,7 +286,7 @@ export class WorldRenderer {
   // fine: on the faces that have their own light in fine.js
   material(texInfo, mode, fine = false) {
     // mode: 'opaque' | 'alphatest' | {blend: opacity}
-    const ph = inLight(texInfo.photo, this.light);
+    const ph = inLight(texInfo.photo, this.fineLight);
     const uniforms = {
       ...this.probes.uniforms,
       ...this.sun.uniforms,

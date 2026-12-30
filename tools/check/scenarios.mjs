@@ -148,6 +148,12 @@ export const SCENARIOS = {
     await phone.until(() => window.__S.connected && window.__S.mapReady && !document.getElementById('teamMenu').classList.contains('hidden'), { seconds: 120 });
     await phone.tap('[data-team="T"]');
     await phone.until(() => window.__S.alive && window.__S.pred, { seconds: 20 });
+    const pink = await phone.page.evaluate(async () => {
+      const { PHOTO } = await import('/client/render/materials.js'), campus = Object.values(PHOTO).flatMap((p) => p.lit?.tint ? [String(p.lit.tint)] : []), found = new Set();
+      window.__S.worldRenderer.group.traverse((o) => { for (const m of [o.material].flat()) { const t = m?.uniforms?.tint?.value; if (t && campus.includes(String(t.toArray()))) found.add(String(t.toArray())); } });
+      return [...found];
+    });
+    assert.deepEqual(pink, [], 'the colours made for the light of the campus are not for a match');
     await phone.seconds(2);
     await phone.tap('.t-buy');
     await phone.page.locator('#buyList button:not([disabled])', { hasText: 'AK-47' }).first().tap();

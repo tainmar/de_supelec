@@ -11,8 +11,8 @@ import { isCampus, drawCampus, TONES, N as DRAWN } from './campus.js';
 
 const PLINTH = { band: [-2, 5], bandColor: [0.72, 0.69, 0.62] }; // white skirting board of the panelled walls
 
-// What a material becomes on the campus (light: its computed light) or in a match.
-export const inLight = (photo, light) => (light && photo?.lit ? { ...photo, ...photo.lit } : photo);
+// What a material becomes on the campus (fine: its computed light, see fine.js) or in a match (none).
+export const inLight = (photo, fine) => (fine && photo?.lit ? { ...photo, ...photo.lit } : photo);
 
 export const PHOTO = {
   fifties_wall03: { id: 'plaster', size: 128, tint: [0.951, 0.92, 0.779], normal: 0.2 },

@@ -68,7 +68,7 @@ test('on a phone, the bodies of people in the picture come before those of peopl
   camera.position.set(0, 64, 0); camera.lookAt(900, 64, 0); camera.updateMatrixWorld();
   view.setRoster(people.map(([model], i) => [i, model, 'Élève']));
   let time = 0;
-  const picture = () => { time += 1000 / 60; view.news(time, people.map(([, x], i) => [i, x, 0, 0, 0, ACTS.indexOf('stand'), 0])); view.update(time, 1 / 60, camera, { traceLine: () => ({ fraction: 1 }) }); };
+  const picture = () => { time += 1000 / 60; view.news(time, people.map(([, x], i) => [i, x, 0, 0, 0, ACTS.indexOf('idle'), 0])); view.update(time, 1 / 60, camera, { traceLine: () => ({ fraction: 1 }) }); };
   await until(() => { picture(); return hasBody('eleve8') && hasBody('eleve9') && hasBody('eleve10'); });
   assert.deepEqual(people.map(([model]) => model).filter(hasBody), ['eleve8', 'eleve9', 'eleve10'], 'though the others are nearer');
 });

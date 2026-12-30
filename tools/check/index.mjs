@@ -112,9 +112,18 @@ async function scenario(name, place) {
       const wrong = [...phone.problems, ...errors, ...server.said];
       if (wrong.length) throw new Error('the scenario went well, but the page or the server complained:\n' + wrong.join('\n'));
     } catch (e) {
+      // The network scenarios play in a second page. The first can still be in the lobby.
+      const others = browser.contexts().flatMap((c) => c.pages()).filter((p) => p !== phone?.page);
       // The failed page itself may be stuck, including the frame that would show what went wrong.
       if (phone) await Promise.race([
-        phone.frames(1, 16, { drawn: true }).then(() => shot('failure')).catch(() => {}),
+        Promise.allSettled([
+          phone.frames(1, 16, { drawn: true }).then(() => shot('failure')),
+          ...others.map(async (p, i) => {
+            const pathOfPicture = file('failure on page ' + (i + 2));
+            await p.screenshot({ path: pathOfPicture, timeout: 4500 });
+            report.pictures.push(path.relative(OUT, pathOfPicture));
+          }),
+        ]),
         new Promise((resolve) => setTimeout(resolve, 5000).unref()),
       ]);
       throw e;

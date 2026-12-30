@@ -5,7 +5,7 @@ use axum::http::{Request, StatusCode, header};
 use axum::middleware::from_fn_with_state;
 use serde_json::{Value, json};
 use server::account_routes::{identify, router};
-use server::accounts::{Accounts, Guest, No, fold};
+use server::accounts::{Accounts, Guest, No, clean_name, fold};
 use server::mail::Mailer;
 use server::results::{Feat, Graduate, Line};
 use sqlx::postgres::{PgConnectOptions, PgPool};
@@ -83,6 +83,11 @@ fn nicknames_that_look_the_same_are_the_same() {
     ] {
         assert_eq!(fold(same), fold("bob hill"), "{same:?}");
     }
+    // accents above and below, circles, signs, Armenian
+    for same in ["Zo\u{1eb9}", "Zo\u{1ebf}", "\u{24cf}oe", "\u{2124}oe", "Zo\u{212f}", "Z\u{585}e"] {
+        assert_eq!(fold(same), "zoe", "{same:?}");
+    }
+    assert_eq!(clean_name("\u{202e}eoZ"), "eoZ", "nothing writes a nickname backwards");
     assert_eq!(fold("PauI"), fold("Paul"));
     assert_eq!(fold("Pau1"), fold("paul"));
 }
@@ -275,6 +280,28 @@ async fn without_a_database_the_game_goes_on_without_accounts() {
     assert!(!accounts.is_open());
     assert_eq!(accounts.name_for(&Guest::Unknown, "Zoé").unwrap(), "Zoé");
     assert_eq!(accounts.send_code("zoe@example.org", "test").await, Err(No::Closed));
+}
+
+#[tokio::test]
+async fn nicknames_reserved_by_an_earlier_version_stay_reserved() {
+    let d = desk!();
+    // as it was compared before, on purpose; the second one waits for the place that the first one leaves
+    for (name, folded) in [("Paul", "paul"), ("Lili", "paui"), ("Pau1", "pau1")] {
+        query("insert into accounts (email, name, folded) values ($1, $2, $3)")
+            .bind(name.as_bytes())
+            .bind(name)
+            .bind(folded)
+            .execute(&d.db)
+            .await
+            .unwrap();
+    }
+    d.accounts.prepare().await.unwrap();
+    for asked in ["Paul", "PAUL", "Pau1", "PauI", "lili", "LiLi"] {
+        assert_eq!(d.accounts.name_for(&Guest::Unknown, asked), Err(No::Taken), "{asked}");
+    }
+    assert_eq!(d.count("accounts").await, 3, "nobody loses their account");
+    d.accounts.prepare().await.unwrap(); // once more changes nothing
+    assert_eq!(d.accounts.name_for(&Guest::Unknown, "Paul"), Err(No::Taken));
 }
 
 #[tokio::test]

@@ -4,7 +4,7 @@ use axum::extract::{Request, State};
 use axum::http::{HeaderMap, StatusCode};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
-use play_server::Held;
+use play_server::{Game, Held};
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv6Addr};
 use std::sync::{Arc, Mutex};
@@ -123,9 +123,15 @@ fn address(headers: &HeaderMap) -> Option<IpAddr> {
     Some(ip).filter(|ip| !ip.to_canonical().is_loopback())
 }
 
+/// Whether a path is that of a game: a connection that lasts, for the campus and the matches or for a mini-game.
+pub fn is_game(path: &str) -> bool {
+    path == "/ws" || GAMES.contains(&path)
+}
+const GAMES: [&str; 2] = [<football_server::Pitch as Game>::PATH, <relay_server::Table as Game>::PATH];
+
 /// Leaves the place in the request, for whoever keeps the connection.
 pub async fn admit(State(crowd): State<Crowd>, mut req: Request, next: Next) -> Response {
-    if matches!(req.uri().path(), "/ws" | "/foot") {
+    if is_game(req.uri().path()) {
         let Some(place) = crowd.enter(address(req.headers())) else {
             return (StatusCode::SERVICE_UNAVAILABLE, "Too many connections").into_response();
         };

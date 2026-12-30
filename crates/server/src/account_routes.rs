@@ -1,5 +1,6 @@
 //! What the page asks about accounts, and how a browser stays signed in.
 use crate::accounts::{Accounts, Guest, No, Opened, SESSION_DAYS};
+use crate::crowd::is_game;
 use axum::extract::{Request, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::middleware::Next;
@@ -113,10 +114,10 @@ async fn leaderboards(State(accounts): State<Accounts>) -> Result<Response, No> 
 
 /// Tells the two ways into a game who is there, from the cookie of the page.
 pub async fn identify(State(accounts): State<Accounts>, mut req: Request, next: Next) -> Response {
-    let guest = match req.uri().path() {
-        "/ws" | "/foot" => accounts.who(token(req.headers())).await,
-        _ => return next.run(req).await,
-    };
+    if !is_game(req.uri().path()) {
+        return next.run(req).await;
+    }
+    let guest = accounts.who(token(req.headers())).await;
     let names = accounts.clone();
     let asked = guest.clone();
     let name = move |name: &str| names.name_for(&asked, name).map_err(|no| no.key());

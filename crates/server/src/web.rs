@@ -15,6 +15,7 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{any, get};
 use football_server::Football;
 use play_server::{Held, Visitor};
+use relay_server::Relay;
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::net::SocketAddr;
@@ -24,6 +25,7 @@ use std::sync::Arc;
 pub struct Site {
     pub hub: Arc<Hub>,
     pub football: Football,
+    pub relay: Relay,
     pub files: Arc<Files>,
     pub root: PathBuf,
 }
@@ -41,6 +43,7 @@ pub fn router(site: Arc<Site>, accounts: Accounts) -> Router {
         .fallback(file)
         .with_state(site.clone())
         .merge(play_server::router(site.football.clone()))
+        .merge(play_server::router(site.relay.clone()))
         .merge(account_routes::router(accounts.clone()))
         .layer(from_fn_with_state(accounts, identify))
         .layer(Extension(crowd.clone()))
@@ -49,7 +52,7 @@ pub fn router(site: Arc<Site>, accounts: Accounts) -> Router {
 }
 
 async fn health(State(site): State<Arc<Site>>, Extension(crowd): Extension<Crowd>) -> axum::Json<Value> {
-    let mut all = site.hub.health(site.football.matches());
+    let mut all = site.hub.health(site.football.matches() + site.relay.matches());
     all["connections"] = crowd.len().into();
     all["addresses"] = crowd.addresses().into();
     all["version"] = site.files.version.as_str().into();

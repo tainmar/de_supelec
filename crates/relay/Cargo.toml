@@ -1,0 +1,6 @@
+[package]
+name = "relay"
+description = "The rules of the « Trophée Ricard », the relay of the glasses: beats, sips, handovers and computers. No dependency."
+version.workspace = true
+edition.workspace = true
+publish.workspace = true

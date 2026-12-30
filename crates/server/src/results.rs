@@ -14,7 +14,7 @@ const RETRIES: [u64; 4] = [1, 5, 30, 120]; // s, when the database does not answ
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Feat {
-    /// The end of a match, for someone who really played it. game: "cs" or "foot"
+    /// The end of a match, for someone who really played it. game: "cs", "foot" or "relais"
     Match {
         game: &'static str,
         won: bool,

@@ -1,11 +1,12 @@
 ---
 title: Give the new version the real materials of the school back
-status: in-progress
+status: done
 priority: P1
 domain: graphics
 gpu: yes
 assignee: JustinPar
 files: client/render/materials.js, client/render/interior.js, client/render/campus.js, client/render/trim.js, client/assets/tex/, client/assets/light/
+merged: 2026-12-30 11:06
 ---
 
 ## What the player will see
@@ -23,7 +24,7 @@ The red concrete path again, instead of brown slabs with white bars. Floors in l
 
 ## Where it stands
 
-30 December 2026: finished, in the pull request of `new-version`. The 2010 lipdub settled what was in doubt: narrow pale strips of stone on the floors, cream walls on both sides, vivid orange-red panels, brown doors. Bare concrete is only on the sculpture of the hall.
+30 December 2026: finished, in `dev` with `new-version`. The 2010 lipdub settled what was in doubt: narrow pale strips of stone on the floors, cream walls on both sides, vivid orange-red panels, brown doors. Bare concrete is only on the sculpture of the hall.
 
 ## Proof
 

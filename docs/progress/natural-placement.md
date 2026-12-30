@@ -1,11 +1,12 @@
 ---
 title: Nothing perfectly aligned: a campus that looks lived in
-status: in-progress
+status: done
 priority: P1
 domain: graphics
 gpu: yes
 assignee: JustinPar
 files: client/objects/, client/render/props.js, maps/src/, client/assets/light/
+merged: 2026-12-30 11:06
 ---
 
 ## What the player will see
@@ -22,7 +23,7 @@ Chairs pushed back, tables a little askew, posters that do not hang straight, co
 
 ## Where it stands
 
-30 December 2026: finished, in the pull request of `new-version`. `tools/map/settle.mjs` moves things by little when the maps are compiled, by an amount drawn from their position: everybody sees the same mess. Jackets, bags and cups were added where people sit.
+30 December 2026: finished, in `dev` with `new-version`. `tools/map/settle.mjs` moves things by little when the maps are compiled, by an amount drawn from their position: everybody sees the same mess. Jackets, bags and cups were added where people sit.
 
 ## Proof
 

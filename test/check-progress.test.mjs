@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
+import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
 import { whileMoving } from '../tools/check/progress.mjs';
 import { listening } from './server.mjs';
@@ -50,4 +51,19 @@ test('a scenario failure is reported immediately', async () => {
 
 test('the quests tell how to build a missing server', async () => {
   await assert.rejects(listening(spawn('target/does-not-exist/server')), /cargo build -p server/);
+});
+
+test('the listening message can arrive in pieces and a silent server cannot hang the tests', async (t) => {
+  const wait = clock(t), server = Object.assign(new EventEmitter(), { stdout: new EventEmitter() });
+  const ready = listening(server);
+  server.stdout.emit('data', 'server listen');
+  server.stdout.emit('data', 'ing on port');
+  await ready;
+  assert.equal(server.stdout.listenerCount('data'), 0);
+  const stopped = assert.rejects(listening(server), /still not listening/);
+  await wait(30);
+  await stopped;
+  assert.equal(server.listenerCount('exit'), 0);
+  assert.equal(server.listenerCount('error'), 0);
+  assert.equal(server.stdout.listenerCount('data'), 0);
 });

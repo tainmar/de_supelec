@@ -1,11 +1,12 @@
 ---
 title: A phone on a slow network is no longer cut off
-status: in-progress
+status: done
 priority: P1
 domain: bugs
 gpu: no
 assignee: JustinPar
 files: crates/server/src/connection.rs, crates/server/src/link.rs, crates/server/src/room.rs, crates/server/src/campus.rs, crates/server/tests/slow.rs, crates/football-server/, client/main.js, client/people.js
+merged: 2026-12-30 12:45
 ---
 
 ## What the player will see
@@ -20,8 +21,6 @@ On a poor network, a picture that jumps a little, but a visit that goes on.
 - Tests with a slow reader, for the campus, a match and football.
 
 ## Where it stands
-
-Done on the branch `slow-phone`, to be reviewed and tried on a real phone.
 
 **What it serves.** Somebody on a train or at the back of a residence visits with everybody else. Before, positions piled up on the way to their phone: they saw the campus of 19 seconds ago, then "Déconnecté du serveur" after about 30 seconds.
 
@@ -40,7 +39,14 @@ Done on the branch `slow-phone`, to be reviewed and tried on a real phone.
 
 **Not checked.**
 
-- A real phone on a real slow network, and the proxy of the host in between.
+- A real phone on a real slow network.
 - At a tenth of the rate, a match full of shots is about 4 seconds late.
 - At 4 positions a second, nothing comes for up to 1.4 seconds now and then, every 32 seconds at most.
 - Whoever loses the network now stands still for up to 75 seconds in front of the others, instead of 30: see `reconnection.md`.
+
+## Proof
+
+- On the review environment of the website, through the proxy of the host: a phone with a third of the rate it needs, 300 ms away, is at most 1 second late and still there after 36 seconds. With the network code of before, on the same day: 15 seconds late, then cut off after 23.
+- QA, two passes. The first found that a phone whose network gets further away kept few positions for good; the second approved, for `dev` and for `main`. Pleasure 4, smoothness 4, stability 4.
+- From 50 to 600 ms of delay during the visit, all the positions are back after 6 seconds. 24 players at 80 ms get 32 positions a second each, as before.
+- What is less good than before: a delay that wanders between 60 and 800 ms gives 19 positions a second.

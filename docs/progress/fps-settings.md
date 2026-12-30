@@ -1,11 +1,12 @@
 ---
 title: The settings of shooting are in the menu of the match
-status: in-progress
+status: done
 priority: P2
 domain: gameplay
 gpu: no
 assignee: JustinPar
 files: client/index.html, client/style.css, tools/check/scenarios.mjs
+merged: 2026-12-30 17:50
 ---
 
 ## What the player will see
@@ -21,6 +22,11 @@ On a phone, the menu of the campus no longer speaks of shooting. In the match, Â
 
 ## Where it stands
 
-Written and played on an emulated phone. To be judged by the QA. It was a part of B12 in `docs/AUDIT.md`: both settings do nothing outside the match.
+It was a part of B12 in `docs/AUDIT.md`: both settings do nothing outside the match. In portrait, the button that leaves the match is too low for its two lines, as before.
+
+## Proof
+
+- The scenario `surprise`, which failed before.
+- Accepted by the QA: readability 5, controls on a phone 4, graphics 4, stability 5. Played on emulated phones at four sizes and with a mouse, not on a real one.
 
 ![The menus before and after](img/fps-settings.webp)

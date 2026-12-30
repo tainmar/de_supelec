@@ -416,6 +416,27 @@ fn every_door_starts_shut_opens_from_both_sides_and_shuts_again() {
     }
 }
 
+/// There is daylight between two leaves: a look went through, and the key did nothing.
+#[test]
+fn a_door_opens_from_right_in_its_middle_too() {
+    let (mut r, a, b) = alone();
+    r.put(b, AWAY);
+    for i in 0..r.doors.all.len() {
+        let (min, max) = (r.doors.all[i].min, r.doors.all[i].max);
+        let thin = usize::from(max[0] - min[0] >= max[1] - min[1]);
+        for aside in [-0.4, 0.0, 0.4] {
+            let mut o = [(min[0] + max[0]) / 2.0, (min[1] + max[1]) / 2.0, min[2] + 37.0];
+            o[thin] -= 40.0;
+            o[1 - thin] += aside;
+            r.put(a, o);
+            use_door(&mut r, a, 6.0, if thin == 1 { 90.0 } else { 0.0 } - 0.4);
+            assert!(r.doors.all[i].is_open(), "{}, {aside} aside", r.doors.all[i].name);
+            r.doors.all.iter_mut().for_each(|d| d.last = None);
+            r.steps(1);
+        }
+    }
+}
+
 #[test]
 fn the_open_leaf_shuts_the_door_not_on_somebody_and_bullets_stop_on_it() {
     let (mut r, a, b) = alone();

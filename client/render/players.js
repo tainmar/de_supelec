@@ -136,36 +136,6 @@ export function footShadow() {
   return shadowMesh.clone();
 }
 
-// Someone of the campus: only plays clips, holds nothing.
-export class Person {
-  constructor(name, id) {
-    this.root = new THREE.Group();
-    const body = bodyOf(name);
-    wear(body);
-    this.inner = SkeletonUtils.clone(cast.bodies.get(body));
-    this.inner.scale.setScalar(SCALE * (0.96 + ((id * 37) % 9) / 100));
-    this.inner.rotation.y = Math.PI;
-    this.root.add(this.inner, footShadow());
-    dressBody(this.root);
-    this.mixer = new THREE.AnimationMixer(this.inner);
-    this.id = id;
-    this.standIn = body !== name; // until theirs is loaded
-    this.move = null;
-  }
-
-  do(name, speed) {
-    if (name === 'run' && speed > 150 && cast.clips.has('sprint')) name = 'sprint';
-    const a = this.mixer.clipAction(cast.clips.get(name) ?? cast.clips.get('idle'));
-    if (name === 'walk' || name === 'run' || name === 'sprint') a.timeScale = Math.max(0.4, Math.min(2.2, speed / SCALE / LOOPS[name]));
-    if (this.move === a) return;
-    if (ONCE_BACK.has(name)) a.setLoop(THREE.LoopPingPong, Infinity);
-    a.reset().play();
-    a.time = (this.id * 1.7) % a.getClip().duration; // not all in step
-    if (this.move) this.move.crossFadeTo(a, 0.3, false);
-    this.move = a;
-  }
-}
-
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
 const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), aimQ = new THREE.Quaternion();
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
@@ -182,56 +152,11 @@ const HAND = {
   L: { side: 1, fingers: new THREE.Vector3(0.62, 0.3, -0.75), thumb: new THREE.Vector3(-0.75, 0.25, -0.55) },
   Lpistol: { side: 1, fingers: new THREE.Vector3(0.5, -0.25, -0.8), thumb: new THREE.Vector3(0.1, 1, -0.4) },
   Lfree: { side: 1, fingers: new THREE.Vector3(0.45, 0.35, -0.8), thumb: new THREE.Vector3(0.3, 0.9, 0.2) },
+  Lunder: { side: 1, fingers: new THREE.Vector3(0.5, -0.45, -0.75), thumb: new THREE.Vector3(-0.35, 0.7, -0.6), elbow: new THREE.Vector3(-1, -0.1, 0.55) },
 };
 
-const packMat = new THREE.MeshStandardMaterial({ color: '#4a4f3a', roughness: 0.9 });
-const kitMat = new THREE.MeshStandardMaterial({ color: '#2d3a55', roughness: 0.8 });
-
-export class CharacterModel {
-  // look: the character to be, on the campus; otherwise one of the team
-  constructor(team, id = 0, look = null) {
-    const names = look ? [bodyOf(look)] : CAST[team] || CAST[2], name = names[id % names.length];
-    wear(name);
-    this.standIn = !!look && name !== look; // until theirs is loaded
-    this.team = team;
-    this.root = new THREE.Group();
-    this.inner = SkeletonUtils.clone(cast.bodies.get(name));
-    this.inner.scale.setScalar(SCALE);
-    this.inner.rotation.y = Math.PI; // the library faces +z
-    this.root.add(this.inner);
-    dressBody(this.root);
-    this.bones = {};
-    this.inner.traverse((o) => { if (o.isBone) this.bones[o.name.replace('Bip01_', '')] = o; });
-    this.measure();
-
-    this.mixer = new THREE.AnimationMixer(this.inner);
-    this.actions = {};
-    for (const [name, clip] of cast.clips) this.actions[name] = this.mixer.clipAction(clip);
-    this.actions.death.setLoop(THREE.LoopOnce, 1);
-    this.actions.death.clampWhenFinished = true;
-    this.move = null;
-    this.play('idle', 0);
-    this.actions.idle.time = (id * 1.7) % 8; // not all in step
-
-    this.gun = new THREE.Group();
-    this.root.add(this.gun);
-    this.weapon = null;
-    this.weaponKey = undefined;
-    this.dead = false;
-    this.legYaw = 0; this.backwards = false; this.quickest = 1.7; // how much faster than the clip the legs may go
-    this.kick = 0; this.flinch = 0; this.flinchSide = 1; this.reload = 0; this.crouched = 0;
-
-    const pack = (w, h, d, mat, bone, at) => {
-      const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, 1.4), mat);
-      m.position.set(...at); this.root.add(m); this.root.updateMatrixWorld(true);
-      this.bones[bone].attach(m);
-      m.visible = false;
-      return m;
-    };
-    this.bombPack = pack(11, 15, 6, packMat, 'Spine2', [0, 50, 7.5]);
-    this.kitPack = pack(6, 5, 3.4, kitMat, 'Pelvis', [6.5, 37, 4]);
-  }
-
+// The bones of a body, and how an arm reaches a place.
+class Bones {
   // Directions and lengths of the pose at rest, in the space of the model.
   measure() {
     this.root.updateMatrixWorld(true);
@@ -260,6 +185,153 @@ export class CharacterModel {
       arm.fingers = arm.fingers.filter(Boolean).map(([bone, q]) => [bone, q.clone(), bone.quaternion.clone()]);
       this.rest[s] = arm;
     }
+  }
+
+  // Rotation of a bone in the space of the model.
+  turnOf(bone, out) {
+    out.copy(bone.quaternion);
+    for (let p = bone.parent; p && p !== this.root; p = p.parent) out.premultiply(p.quaternion);
+    return out;
+  }
+
+  setTurn(bone, q) { bone.quaternion.copy(this.turnOf(bone.parent, q3).invert().multiply(q)); }
+
+  placeOf(bone, out) {
+    out.set(0, 0, 0);
+    for (let p = bone; p && p !== this.root; p = p.parent) { p.updateMatrix(); out.applyMatrix4(p.matrix); }
+    return out;
+  }
+
+  // Brings the palm of a hand to a point of the gun: the arm bends at the elbow to follow.
+  hand(s, pose, point, aim) {
+    const b = this.bones, arm = this.rest[s];
+    const fingers = v2.copy(pose.fingers).normalize().applyQuaternion(aim).clone();
+    const wrist = point.clone().applyQuaternion(aim).add(this.gun.position).addScaledVector(fingers, -3.1);
+    const from = this.placeOf(b[arm.upper], new THREE.Vector3());
+    const to = wrist.sub(from), reach = arm.l1 + arm.l2 - 0.05, d = Math.min(reach, Math.max(2, to.length()));
+    to.normalize();
+    const cos = Math.max(-1, Math.min(1, (arm.l1 ** 2 + d ** 2 - arm.l2 ** 2) / (2 * arm.l1 * d)));
+    const pole = pose.elbow ? v3.copy(pose.elbow) : v3.set(s === 'R' ? 0.75 : -0.35, -1, 0.15);
+    pole.addScaledVector(to, -pole.dot(to)).normalize();
+    const upper = to.clone().multiplyScalar(cos).addScaledVector(pole, Math.sqrt(1 - cos * cos));
+    const fore = to.clone().multiplyScalar(d).addScaledVector(upper, -arm.l1).normalize();
+    q2.setFromUnitVectors(arm.d1, upper).multiply(arm.q1);
+    this.setTurn(b[arm.upper], q2);
+    const turned = frame(pose.fingers, pose.thumb, new THREE.Quaternion()).premultiply(aim).multiply(arm.frame).multiply(arm.qh);
+    // the forearm takes half of the twist of the wrist
+    const straight = q2.setFromUnitVectors(arm.d2, fore).multiply(arm.q2).clone();
+    const wristTurn = turned.clone().multiply(arm.qh.clone().invert()).multiply(arm.q2).multiply(straight.clone().invert());
+    const along = v1.set(wristTurn.x, wristTurn.y, wristTurn.z).dot(fore);
+    let twist = 2 * Math.atan2(along, wristTurn.w);
+    if (twist > Math.PI) twist -= 2 * Math.PI; else if (twist < -Math.PI) twist += 2 * Math.PI;
+    this.setTurn(b[arm.fore], straight.premultiply(q1.setFromAxisAngle(fore, twist * 0.5)));
+    this.setTurn(b[arm.hand], turned);
+  }
+}
+
+const bonesOf = (body) => { const bones = {}; body.traverse((o) => { if (o.isBone) bones[o.name.replace('Bip01_', '')] = o; }); return bones; };
+
+// Someone of the campus: only plays clips. Their hands are empty, except for what carry() gives them.
+export class Person extends Bones {
+  constructor(name, id) {
+    super();
+    this.root = new THREE.Group();
+    const body = bodyOf(name);
+    wear(body);
+    this.inner = SkeletonUtils.clone(cast.bodies.get(body));
+    this.inner.scale.setScalar(SCALE * (0.96 + ((id * 37) % 9) / 100));
+    this.inner.rotation.y = Math.PI;
+    this.root.add(this.inner, footShadow());
+    dressBody(this.root);
+    this.mixer = new THREE.AnimationMixer(this.inner);
+    this.id = id;
+    this.standIn = body !== name; // until theirs is loaded
+    this.wears = body;
+    this.move = null;
+  }
+
+  do(name, speed) {
+    if (name === 'run' && speed > 150 && cast.clips.has('sprint')) name = 'sprint';
+    const a = this.mixer.clipAction(cast.clips.get(name) ?? cast.clips.get('idle'));
+    if (name === 'walk' || name === 'run' || name === 'sprint') a.timeScale = Math.max(0.4, Math.min(2.2, speed / SCALE / LOOPS[name]));
+    if (this.move === a) return;
+    if (ONCE_BACK.has(name)) a.setLoop(THREE.LoopPingPong, Infinity);
+    a.reset().play();
+    a.time = (this.id * 1.7) % a.getClip().duration; // not all in step
+    if (this.move) this.move.crossFadeTo(a, 0.3, false);
+    this.move = a;
+  }
+  // Something round under the left arm, against the ribs.
+  carry(thing) {
+    if (this.gun) return;
+    // measured at rest, facing ahead
+    const { root } = this, at = root.position.clone(), turn = root.quaternion.clone(), rest = bonesOf(cast.bodies.get(this.wears));
+    this.bones = bonesOf(this.inner);
+    for (const [name, bone] of Object.entries(this.bones)) { bone.position.copy(rest[name].position); bone.quaternion.copy(rest[name].quaternion); }
+    root.position.set(0, 0, 0); root.quaternion.identity();
+    this.measure();
+    root.position.copy(at); root.quaternion.copy(turn);
+    this.gun = thing; // what the hands go to
+    root.add(thing);
+    dressBody(thing);
+    this.update(0);
+  }
+
+  update(dt) {
+    this.mixer.update(dt);
+    if (!this.gun) return;
+    this.placeOf(this.bones.Spine1, this.gun.position).add(v1.set(-10, 0.5, -1)); // it moves with the chest
+    for (const [bone, closed, open] of this.rest.L.fingers) bone.quaternion.copy(open).slerp(closed, 0.35);
+    this.hand('L', HAND.Lunder, v1.set(-3.4, -2.6, -1.6), aimQ.identity());
+  }
+}
+
+const packMat = new THREE.MeshStandardMaterial({ color: '#4a4f3a', roughness: 0.9 });
+const kitMat = new THREE.MeshStandardMaterial({ color: '#2d3a55', roughness: 0.8 });
+
+export class CharacterModel extends Bones {
+  // look: the character to be, on the campus; otherwise one of the team
+  constructor(team, id = 0, look = null) {
+    super();
+    const names = look ? [bodyOf(look)] : CAST[team] || CAST[2], name = names[id % names.length];
+    wear(name);
+    this.standIn = !!look && name !== look; // until theirs is loaded
+    this.team = team;
+    this.root = new THREE.Group();
+    this.inner = SkeletonUtils.clone(cast.bodies.get(name));
+    this.inner.scale.setScalar(SCALE);
+    this.inner.rotation.y = Math.PI; // the library faces +z
+    this.root.add(this.inner);
+    dressBody(this.root);
+    this.bones = bonesOf(this.inner);
+    this.measure();
+
+    this.mixer = new THREE.AnimationMixer(this.inner);
+    this.actions = {};
+    for (const [name, clip] of cast.clips) this.actions[name] = this.mixer.clipAction(clip);
+    this.actions.death.setLoop(THREE.LoopOnce, 1);
+    this.actions.death.clampWhenFinished = true;
+    this.move = null;
+    this.play('idle', 0);
+    this.actions.idle.time = (id * 1.7) % 8; // not all in step
+
+    this.gun = new THREE.Group();
+    this.root.add(this.gun);
+    this.weapon = null;
+    this.weaponKey = undefined;
+    this.dead = false;
+    this.legYaw = 0; this.backwards = false; this.quickest = 1.7; // how much faster than the clip the legs may go
+    this.kick = 0; this.flinch = 0; this.flinchSide = 1; this.reload = 0; this.crouched = 0;
+
+    const pack = (w, h, d, mat, bone, at) => {
+      const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, 1.4), mat);
+      m.position.set(...at); this.root.add(m); this.root.updateMatrixWorld(true);
+      this.bones[bone].attach(m);
+      m.visible = false;
+      return m;
+    };
+    this.bombPack = pack(11, 15, 6, packMat, 'Spine2', [0, 50, 7.5]);
+    this.kitPack = pack(6, 5, 3.4, kitMat, 'Pelvis', [6.5, 37, 4]);
   }
 
   play(name, fade = 0.18) {
@@ -388,21 +460,6 @@ export class CharacterModel {
     return !s.air && s.speed > 60 && (passed(0.07) || passed(0.57));
   }
 
-  // Rotation of a bone in the space of the model.
-  turnOf(bone, out) {
-    out.copy(bone.quaternion);
-    for (let p = bone.parent; p && p !== this.root; p = p.parent) out.premultiply(p.quaternion);
-    return out;
-  }
-
-  setTurn(bone, q) { bone.quaternion.copy(this.turnOf(bone.parent, q3).invert().multiply(q)); }
-
-  placeOf(bone, out) {
-    out.set(0, 0, 0);
-    for (let p = bone; p && p !== this.root; p = p.parent) { p.updateMatrix(); out.applyMatrix4(p.matrix); }
-    return out;
-  }
-
   upper(pitch, hold, armed) {
     const b = this.bones, r = this.rest;
     const lean = this.flinch * 16 * DEG;
@@ -460,32 +517,6 @@ export class CharacterModel {
       }
       this.hand('L', hold.both ? HAND.Lpistol : HAND.L, p, aimQ);
     }
-  }
-
-  // Brings the palm of a hand to a point of the gun: the arm bends at the elbow to follow.
-  hand(s, pose, point, aim) {
-    const b = this.bones, arm = this.rest[s];
-    const fingers = v2.copy(pose.fingers).normalize().applyQuaternion(aim).clone();
-    const wrist = point.clone().applyQuaternion(aim).add(this.gun.position).addScaledVector(fingers, -3.1);
-    const from = this.placeOf(b[arm.upper], new THREE.Vector3());
-    const to = wrist.sub(from), reach = arm.l1 + arm.l2 - 0.05, d = Math.min(reach, Math.max(2, to.length()));
-    to.normalize();
-    const cos = Math.max(-1, Math.min(1, (arm.l1 ** 2 + d ** 2 - arm.l2 ** 2) / (2 * arm.l1 * d)));
-    const pole = v3.set(s === 'R' ? 0.75 : -0.35, -1, 0.15);
-    pole.addScaledVector(to, -pole.dot(to)).normalize();
-    const upper = to.clone().multiplyScalar(cos).addScaledVector(pole, Math.sqrt(1 - cos * cos));
-    const fore = to.clone().multiplyScalar(d).addScaledVector(upper, -arm.l1).normalize();
-    q2.setFromUnitVectors(arm.d1, upper).multiply(arm.q1);
-    this.setTurn(b[arm.upper], q2);
-    const turned = frame(pose.fingers, pose.thumb, new THREE.Quaternion()).premultiply(aim).multiply(arm.frame).multiply(arm.qh);
-    // the forearm takes half of the twist of the wrist
-    const straight = q2.setFromUnitVectors(arm.d2, fore).multiply(arm.q2).clone();
-    const wristTurn = turned.clone().multiply(arm.qh.clone().invert()).multiply(arm.q2).multiply(straight.clone().invert());
-    const along = v1.set(wristTurn.x, wristTurn.y, wristTurn.z).dot(fore);
-    let twist = 2 * Math.atan2(along, wristTurn.w);
-    if (twist > Math.PI) twist -= 2 * Math.PI; else if (twist < -Math.PI) twist += 2 * Math.PI;
-    this.setTurn(b[arm.fore], straight.premultiply(q1.setFromAxisAngle(fore, twist * 0.5)));
-    this.setTurn(b[arm.hand], turned);
   }
 
   die() {

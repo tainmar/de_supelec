@@ -10,6 +10,7 @@ import { eyePosition } from './sim.js';
 
 export const SWING_MS = 520;
 const REACH = 80;
+const LOOK = [2, 2, 2]; // half the width of a look: there is daylight between the two leaves of a door, right in its middle
 const AHEAD = 75, HOLD_MS = 2500; // the people of the campus: how far ahead they reach for a door, when it shuts behind them
 
 const ease = (t) => t * t * (3 - 2 * t);
@@ -39,7 +40,7 @@ export class Doors {
     for (const door of this.all.values()) for (const leaf of door.leaves) {
       if (leaf.mins.some((v, i) => eye[i] < v - REACH || eye[i] > leaf.maxs[i] + REACH)) continue;
       if (!end) { const { forward } = angleVectors(view.pitch, view.yaw); end = eye.map((v, i) => v + REACH * forward[i]); }
-      const hit = this.world.traceEnt(leaf, eye, end, null);
+      const hit = this.world.traceEnt(leaf, eye, end, LOOK);
       if (hit.startsolid || hit.fraction === 1 || (best && best.fraction <= hit.fraction)) continue;
       best = { door, fraction: hit.fraction };
     }

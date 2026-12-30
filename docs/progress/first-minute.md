@@ -1,16 +1,16 @@
 ---
 title: A first minute that shows the gestures and gives a reason to stay
-status: ready
+status: in-progress
 priority: P1
 domain: gameplay
 gpu: no
-assignee: none
-files: client/main.js, client/quests.js, client/index.html, client/style.css
+assignee: JustinPar
+files: client/guide.js, client/main.js, client/people.js, client/render/players.js, client/index.html, client/style.css, crates/server/src/guide.rs, crates/server/src/people.rs, crates/server/data/lines.json, shared/doors.js, crates/sim/src/doors.rs
 ---
 
 ## What the player will see
 
-Somebody comes to meet them, a first errand of one minute that leads through the best places, and each gesture shown at the moment it is useful.
+A student with a football under their arm comes to meet whoever has never been here: « Toi ! T’as deux jambes ? Il nous manque quelqu’un au foot. » They lead the way to the gym through the cafeteria and the big hall. Each gesture is shown when it is of use: walk, answer, look around, open the door for somebody whose hands are full, run. A minute later, one is on the court.
 
 ## Done when
 
@@ -21,4 +21,10 @@ Somebody comes to meet them, a first errand of one minute that leads through the
 
 ## Where it stands
 
-Not started. G2 in `docs/AUDIT.md`: one message for five seconds today, « Promène-toi, parle aux gens ».
+- The server leads the walk (`crates/server/src/guide.rs`): the student stops in front of the newcomer, waits for whoever lags, calls them, and gives up after a while. Six at a time at most.
+- The page shows the gestures (`client/guide.js`): one at a time, gone once made, and none to somebody who makes them without being told. « Passer », or X, ends it all. The browser remembers it (`desupelec.guide`).
+- The others do not open the door that the newcomer is about to open.
+- A fault of the doors came out of it, repaired on both sides: right in the middle of a double door, the look passed between the two leaves, and « Ouvrir la porte » went away.
+- `tools/check/browser.mjs`: lifting one finger lifted the other. The scenarios that use two thumbs do so now.
+
+Left for later: the guide always goes to the gym, whatever the hour or the people there.

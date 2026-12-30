@@ -60,8 +60,8 @@ function goals() {
 }
 
 // Black pentagons where a real ball has them: at the corners of an icosahedron.
-function ball() {
-  const r = 0.11 * U * BALL_LOOKS, geo = new THREE.IcosahedronGeometry(r, 5), pos = geo.attributes.position, color = [], v = new THREE.Vector3();
+export function ball(looks = BALL_LOOKS) {
+  const r = 0.11 * U * looks, geo = new THREE.IcosahedronGeometry(r, 5), pos = geo.attributes.position, color = [], v = new THREE.Vector3();
   const corners = [], p = (1 + Math.sqrt(5)) / 2;
   for (const a of [-1, 1]) for (const b of [-p, p]) corners.push(new THREE.Vector3(0, a, b).normalize(), new THREE.Vector3(a, b, 0).normalize(), new THREE.Vector3(b, 0, a).normalize());
   for (let i = 0; i < pos.count; i++) {

@@ -208,5 +208,44 @@
     "Au secours, un deuxième année !",
     "Je préviens la scolarité !",
     "Laissez-moi, j’ai un partiel !"
-  ]
+  ],
+  "guide": {
+    "meet": [
+      "Toi ! T’as deux jambes ? Il nous manque quelqu’un au foot.",
+      "Nouvelle tête ? Parfait, t’as pas encore d’excuse. Viens faire le nombre au foot."
+    ],
+    "go": [
+      "Suis-moi, c’est au Cratère. Le gymnase, quoi.",
+      "Viens, c’est à l’autre bout. Évidemment."
+    ],
+    "cafe": [
+      "La cafét’. On y entre pour un café, on en ressort en 3A."
+    ],
+    "door": [
+      "Tu m’ouvres ? J’ai les mains prises."
+    ],
+    "thanks": [
+      "Merci. Avec ça, t’as déjà validé le premier semestre."
+    ],
+    "push": [
+      "Laisse, je pousse avec l’épaule."
+    ],
+    "run": [
+      "On est en retard. Cours !"
+    ],
+    "hall": [
+      "Le grand hall. Ça, c’est une sculpture. Oui, tout le monde demande."
+    ],
+    "wait": [
+      "Hé, par ici !",
+      "Je suis là ! Avec le ballon !",
+      "T’as pas pris l’option orientation, toi."
+    ],
+    "there": [
+      "Voilà le Cratère. Les autres s’échauffent. Enfin, ils sont assis."
+    ],
+    "lost": [
+      "Bon. Si tu changes d’avis, le foot, c’est au Cratère."
+    ]
+  }
 }

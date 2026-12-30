@@ -75,7 +75,7 @@ test('its picture leaves out what it cannot show, and everything is as before af
 test('somebody behind the player is not drawn for them, but shows in the mirror', () => {
   const people = new PeopleView(new THREE.Scene(), null, 8, 3000), clear = { traceLine: () => ({ fraction: 1 }) }, camera = eye([-815, 2845, 80], [-867, 2845, 80]);
   people.setRoster([[1, 'prof1', 'behind'], [2, 'prof2', 'in the next room']]);
-  for (const p of people.all.values()) p.body = { root: new THREE.Group(), do() {}, mixer: { update() {} } };
+  for (const p of people.all.values()) p.body = { root: new THREE.Group(), do() {}, update() {} };
   people.news(1000, [[1, -695, 2820, 17, 180, 0, 0], [2, -500, 2820, 17, 180, 0, 0]]);
   const [behind, next] = [...people.all.values()].map((p) => p.body.root);
   people.update(1100, 0.016, camera, clear, campus(false));

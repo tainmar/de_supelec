@@ -86,6 +86,86 @@ export const SCENARIOS = {
     assert.fail(`only ${opened} doors could be walked through`);
   },
 
+  // Somebody who has never been here: a student comes for them, and each gesture is shown when it is of use. Thumbs only.
+  async newcomer(phone, { shot, note }) {
+    const hint = () => phone.page.evaluate(() => (document.querySelector('#guideHint:not(.hidden):not(.made)') ? document.getElementById('guideText').textContent : ''));
+    const stage = () => phone.page.evaluate(() => window.__S.guide.lesson?.stage ?? 'over');
+    const guide = () => phone.page.evaluate(() => { const { guide, people } = window.__S; return people.all.get(guide.who)?.pos ?? null; });
+    const shown = (words, seconds = 12) => phone.until((w) => document.querySelector('#guideHint:not(.hidden):not(.made)') && document.getElementById('guideText').textContent.includes(w), { seconds, arg: words, ms: 60 });
+    const face = async ([x, y]) => { const at = await phone.at(); await phone.page.evaluate((yaw) => { window.__S.yaw = yaw; }, (angle(at, [x, y]) + 360) % 360); };
+    const begun = () => phone.page.evaluate(() => window.__check.ticks / 64);
+    await phone.enter();
+    await phone.settle();
+    const start = await begun(), times = {};
+    const mark = async (name) => { times[name] = Math.round(await begun() - start); };
+    const see = async (name) => { await phone.frames(24); await phone.frames(1, 16, { drawn: true }); await shot('newcomer-' + name); };
+
+    await shown('pour marcher');
+    await see('1-walk');
+    await phone.stick(0, 1); await phone.seconds(0.6); await phone.stick();
+    for (let i = 0; await stage() === 'come'; i++) { assert.ok(i < 60, 'nobody comes'); await phone.frames(16); }
+    await face(await guide());
+    await shown('Réponds');
+    await see('2-talk');
+    await phone.tap('.t-action');
+    await mark('talked');
+    await shown('pour regarder');
+    await see('3-look');
+    await phone.down(2, 600, 180);
+    for (let x = 580; x >= 400; x -= 20) { await phone.move(2, x, 180); await phone.frames(2); }
+    await phone.up(2);
+
+    // behind them, as anybody would: towards them, not closer than a few steps
+    const follow = async (until, seconds) => {
+      for (let t = 0; !until.includes(await stage()); t++) {
+        assert.ok(t * 8 < seconds * 64, `still ${await stage()} after ${seconds} s, at ${(await phone.at()).map(Math.round)}, the guide at ${(await guide())?.map(Math.round)}`);
+        const to = await guide(), at = await phone.at();
+        if (to) await face(to);
+        if (to && Math.hypot(to[0] - at[0], to[1] - at[1]) > 95) await phone.stick(0, 1); else await phone.stick();
+        await phone.frames(8);
+      }
+      await phone.stick();
+    };
+    await follow(['lead'], 5);
+    await phone.seconds(3); // the guide waits, and whoever goes through the same door is gone
+    await follow(['door', 'run'], 40);
+    assert.equal(await stage(), 'door', 'somebody else holds the door open: wait a little more above');
+    await see('4-door');
+    const door = await phone.page.evaluate(() => { const g = window.__S.people.all.get(window.__S.guide.who).pos, all = [...window.__S.doors.all.values()].map(({ min, max }) => [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2]); return all.sort((a, b) => Math.hypot(a[0] - g[0], a[1] - g[1]) - Math.hypot(b[0] - g[0], b[1] - g[1]))[0]; });
+    for (let i = 0; await text(phone, '.t-action').catch(() => '') !== 'Ouvrir la porte'; i++) { assert.ok(i < 60, 'the door is out of reach'); await face(door); await phone.stick(0, 1); await phone.frames(6); }
+    await phone.stick();
+    await shown('porte', 3);
+    await phone.tap('.t-action');
+    await mark('opened');
+    for (let i = 0; await stage() === 'door'; i++) { assert.ok(i < 30, 'the guide does not see the open door'); await phone.frames(16); }
+    await shown('courir');
+    await see('5-run');
+    // after them, once they are past the door: well done
+    for (let i = 0, runs = false; !await phone.page.evaluate(() => !!document.querySelector('#guideHint.made:not(.hidden)')); i++) {
+      assert.ok(i < 60, 'nobody notices that they run');
+      const to = await guide(), at = await phone.at();
+      if (Math.hypot(to[0] - at[0], to[1] - at[1]) > 95) {
+        await face(to);
+        await phone.stick(0, 1);
+        if (!runs) { await phone.tap('.t-sprint'); runs = true; }
+      }
+      await phone.frames(6);
+    }
+    await follow(['there'], 60);
+    await mark('there');
+    await see('6-there');
+    for (let i = 0; await text(phone, '.t-action').catch(() => '') !== 'Jouer au foot'; i++) { assert.ok(i < 80, 'no football'); await face([36, 2174]); await phone.stick(0, 1); await phone.frames(8); }
+    await phone.stick();
+    await shown('jouer', 3);
+    await phone.tap('.t-action');
+    await phone.until(() => window.__S.foot.playing, { seconds: 60 });
+    await mark('playing');
+    assert.equal(await stage(), 'over');
+    assert.equal(await phone.page.evaluate(() => localStorage.getItem('desupelec.guide')), 'over');
+    assert.ok(times.opened < 60, `a door opened after ${times.opened} s`);
+    note(Object.entries(times).map(([k, t]) => `${k} ${t} s`).join(', '));
+  },
+
   // Janet offers the safety slide, then Ferrié offers the full exam.
   async exam(phone, { shot }) {
     await phone.enter();
@@ -450,4 +530,4 @@ export const SCENARIOS = {
     assert.deepEqual(bad, []);
   },
 };
-export const OPTIONS = { football: { query: 'foot' }, match: { query: 'cs' }, bench: { query: 'bench', sharp: 2 }, quality: { quality: '', sharp: 3 }, objects: { touch: false } };
+export const OPTIONS = { football: { query: 'foot' }, match: { query: 'cs' }, bench: { query: 'bench', sharp: 2 }, quality: { quality: '', sharp: 3 }, objects: { touch: false }, newcomer: { newcomer: true } };

@@ -6,6 +6,7 @@ pub mod connection;
 pub mod crowd;
 pub mod files;
 pub mod grenades;
+pub mod guide;
 pub mod hub;
 pub mod link;
 pub mod mail;

@@ -54,6 +54,8 @@ import { Quality, Resolution, Sharpness } from './quality.js';
 import { ContactPass } from './render/post.js';
 import { AirPass } from './render/air.js';
 import { Football } from './football/index.js';
+import { ball } from './football/stage.js';
+import { Guide, isNewcomer } from './guide.js';
 import { develop, cornersOff, dress, openEye } from './render/evening.js';
 import { FineLight } from './render/fine.js';
 import { Sight } from './render/sight.js';
@@ -628,7 +630,7 @@ function resetGameState() {
   if (S.bombMesh) { scene.remove(S.bombMesh); S.bombMesh = null; }
   if (S.self) { scene.remove(S.self.root); S.self = null; }
   if (S.ownBody) { scene.remove(S.ownBody.root); S.ownBody = null; }
-  people.clear(); labels.clear(); S.person = null; S.stroll = false;
+  guide.leave(); people.clear(); labels.clear(); S.person = null; S.stroll = false;
   document.documentElement.classList.remove('campus', 'eyes');
   S.pred = null; S.pending = []; S.snaps = []; S.roster.clear(); S.game = null;
   // player ids and the clock start again in another game: a death left here would hide a player there
@@ -1460,7 +1462,9 @@ function onWelcome(m) {
   showScreen(null);
   lockPointer();
   if (footLink !== null) { foot.play(footLink); footLink = null; return; }
-  hud.center('Supélec, Gif-sur-Yvette', S.touch ? 'Promène-toi, parle aux gens' : 'Promène-toi, parle aux gens (E)', 5000);
+  const met = isNewcomer(store, { name: savedName, progress: quests.progress, measuring: params.has('bench') });
+  if (met) guide.start();
+  hud.center('Supélec, Gif-sur-Yvette', met ? '' : S.touch ? 'Promène-toi, parle aux gens' : 'Promène-toi, parle aux gens (E)', met ? 3000 : 5000);
 }
 
 function onRoster(m) {
@@ -1760,6 +1764,7 @@ function handleEvent(ev, priv = false) {
     }
     case 'round': break;
     case 'quest': quests.achieved(ev.q); break;
+    case 'guide': guide.stage(ev.s, ev.n); break;
     case 'bomb': {
       if (ev.s === 'exploded') {
         effects.explosion(ev.p);
@@ -2398,7 +2403,11 @@ function updateHud(now, dt) {
   if (aim) hud.aimName(playerName(aim) + (awayNote(aim) && ' (absent)'), playerTeam(aim), playerTeam(aim) === S.team);
   else hud.useHint(!S.touch && S.alive && st && inGame() && actionLabel(availableAction(st)));
   if (S.touch) updateTouchHud();
+  if (guide.on && S.stroll) guide.update(dt, S.alive && st && !anyMenuOpen() && !S.chatOpen ? { pos: st.origin, yaw: S.yaw, speed: Math.hypot(st.velocity[0], st.velocity[1]), action: availableAction(st), person: S.person } : null, camera);
 }
+
+// The first minute of a newcomer, see guide.js.
+const guide = new Guide({ store, send: (m) => send(m), people, labels, ball: () => ball(1), keys: () => LAYOUTS[layout].move, touch: () => S.touch });
 
 // ------------------------------------------------------------------ main loop
 
@@ -2407,6 +2416,7 @@ foot = new Football({
   hello: () => ({ name: S.name, look, campus: [S.code, S.myId] }),
   enter() {
     hideNotice();
+    if (guide.on) guide.skip(); // there they are
     keys.clear();
     mouseButtons = mouseClicks = 0;
     showScreen(null);
@@ -2553,4 +2563,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Debug hook for testing (state is client-side only; the server stays authoritative).
-if (params.get('debug') === '1') window.__S = Object.assign(S, { leaveOut, people, foot, renderer, composer, camera, setCameraFrom, settings, quality, sharpness });
+if (params.get('debug') === '1') window.__S = Object.assign(S, { leaveOut, people, guide, foot, renderer, composer, camera, setCameraFrom, settings, quality, sharpness });

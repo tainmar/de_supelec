@@ -1,6 +1,7 @@
 //! The people of the campus: students, teachers and cooks who walk from one place to another, stop, chat in small groups,
 //! make way for the players and answer them. They follow the ways of maps/campus.paths.json, so that they need no
 //! collision test, and they are not obstacles. Positions are on the floor, in game units; everything is decided here.
+use crate::guide::{Stage, Tour};
 use crate::random::Random;
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -10,18 +11,18 @@ use sim::mapdata::{Entity, numbers};
 use sim::math::{V3, atan2, cos, exp, hypot, r1, round, sin};
 use sim::player::Body;
 use sim::sim::num;
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 use std::sync::LazyLock;
 
 const EVERY: u64 = 4;
 const DT: f64 = EVERY as f64 / 64.0; // moved 16 times a second
-const SEEN: f64 = 2600.0; // sent to a player: how far, how many
+pub const SEEN: f64 = 2600.0; // sent to a player: how far, how many
 const MOST: usize = 32;
 const DEG: f64 = 180.0 / std::f64::consts::PI;
 const NEVER: f64 = -1e9;
 
 /// x, y, floor, and free space around
-type Point = [f64; 4];
+pub type Point = [f64; 4];
 
 #[derive(Deserialize)]
 pub struct PlacePaths {
@@ -47,6 +48,23 @@ pub struct Lines {
     pub chatter: Vec<Vec<String>>,
     pub bump: Vec<String>,
     pub flee: Vec<String>,
+    pub guide: GuideLines,
+}
+
+/// What the one who takes a newcomer to the gym says (guide.rs).
+#[derive(Deserialize)]
+pub struct GuideLines {
+    pub meet: Vec<String>,
+    pub go: Vec<String>,
+    pub cafe: Vec<String>,
+    pub door: Vec<String>,
+    pub thanks: Vec<String>,
+    pub push: Vec<String>,
+    pub run: Vec<String>,
+    pub hall: Vec<String>,
+    pub wait: Vec<String>,
+    pub there: Vec<String>,
+    pub lost: Vec<String>,
 }
 
 pub static PATHS: LazyLock<Paths> =
@@ -109,12 +127,12 @@ const MANAGER_REACH: f64 = 260.0;
 fn turn(from: f64, to: f64) -> f64 {
     (((to - from) % 360.0) + 540.0) % 360.0 - 180.0
 }
-fn direction(dy: f64, dx: f64) -> f64 {
+pub fn direction(dy: f64, dx: f64) -> f64 {
     (atan2(dy, dx) * DEG + 360.0) % 360.0
 }
 
 /// The way between two places, from the middle of one to the middle of the other.
-fn route(a: usize, b: usize) -> Vec<Point> {
+pub fn route(a: usize, b: usize) -> Vec<Point> {
     if a == b {
         return vec![];
     }
@@ -152,13 +170,15 @@ pub struct Person {
     /// stays at the same place for ever, standing: the direction they face when alone
     pub posted: Option<f64>,
     pub until: f64,
-    place: usize,
+    /// shows a newcomer around: guide.rs says where they go
+    pub guide: bool,
+    pub place: usize,
     spot: usize,
     seat: usize,
     way: Option<Way>,
     length: f64,
     leg: usize,
-    s: f64,
+    pub s: f64,
     pace: f64,
     side: f64,
     speed: Option<f64>,
@@ -201,7 +221,7 @@ impl Person {
     }
 
     // Moves towards where the way says one should be: on its right side, and out of the way of a player.
-    fn follow(&mut self, share: f64) {
+    pub fn follow(&mut self, share: f64) {
         let OnWay { x, y, free, dx, dy, .. } = self.on(self.s);
         let side = self.side.min(free - 6.0).max(0.0);
         let l = hypot(&self.push);
@@ -213,6 +233,60 @@ impl Person {
         let late = if share < 1.0 { self.speed.unwrap_or(0.0) / 5.0 } else { 0.0 };
         self.z = self.on(self.s - late).z; // it lags behind by that much
         self.yaw = direction(dy, dx);
+    }
+}
+
+// For the one who shows a newcomer around (guide.rs).
+impl Person {
+    /// Can they be asked something?
+    pub fn is_free(&self) -> bool {
+        self.job == Job::Student && !self.seated && !self.guide
+    }
+    pub fn spot(&self) -> usize {
+        self.spot
+    }
+    pub fn length(&self) -> f64 {
+        self.length
+    }
+    pub fn pace_now(&self) -> f64 {
+        self.speed.unwrap_or(0.0)
+    }
+
+    /// Where the way leads.
+    pub fn end(&self) -> Option<Point> {
+        self.way.as_ref().and_then(|w| w.points.last().copied())
+    }
+
+    /// Length of the last points of the way.
+    pub fn last_points(&self, n: usize) -> f64 {
+        self.way.as_ref().map_or(0.0, |w| self.length - w.at[w.at.len().saturating_sub(n + 1)])
+    }
+
+    /// Goes on for one step, at that speed after a moment.
+    pub fn go(&mut self, want: f64) {
+        let before = self.speed.unwrap_or(want);
+        let speed = before + (want - before) * 0.35;
+        self.speed = Some(speed);
+        self.s = (self.s + speed * DT).min(self.length);
+        self.follow(1.0 - exp(-DT * 9.0));
+    }
+
+    /// How far behind them on the way somebody is (negative: ahead), and how far aside.
+    pub fn behind(&self, o: V3) -> (f64, f64) {
+        let Some(Way { points, at }) = &self.way else { return (0.0, 0.0) };
+        let mut best = (0.0, f64::INFINITY);
+        for (w, s) in points.windows(2).zip(at) {
+            let (dx, dy) = (w[1][0] - w[0][0], w[1][1] - w[0][1]);
+            let l = hypot(&[dx, dy]).max(1.0);
+            let t = (((o[0] - w[0][0]) * dx + (o[1] - w[0][1]) * dy) / l).clamp(0.0, l);
+            let mix = |k: usize| w[0][k] + (w[1][k] - w[0][k]) * t / l;
+            // another floor is far
+            let d = hypot(&[mix(0) - o[0], mix(1) - o[1], ((mix(2) + 36.0 - o[2]).abs() - 40.0).max(0.0) * 6.0]);
+            if d < best.1 {
+                best = (self.s - (s + t), d);
+            }
+        }
+        best
     }
 }
 
@@ -243,8 +317,12 @@ pub struct People {
     /// what was said since the room last looked: who, what
     pub words: Vec<(usize, String, Option<f64>)>,
     chats: Vec<Chat>,
+    /// the newcomers being shown around, by the number of the player
+    pub tours: BTreeMap<u32, Tour>,
+    /// doors that a newcomer is about to open: see doors_kept
+    kept: Vec<Point>,
     random: Random,
-    time: f64,
+    pub time: f64,
     ticks: u64,
 }
 
@@ -258,7 +336,17 @@ struct Chat {
 impl People {
     pub fn new(entities: &[Entity], random: Random) -> Self {
         let count = 46;
-        let mut this = Self { all: vec![], groups: HashMap::new(), words: vec![], chats: vec![], random, time: 0.0, ticks: 0 };
+        let mut this = Self {
+            all: vec![],
+            groups: HashMap::new(),
+            words: vec![],
+            chats: vec![],
+            tours: BTreeMap::new(),
+            kept: vec![],
+            random,
+            time: 0.0,
+            ticks: 0,
+        };
         let places = &PATHS.places;
         for ([x0, y0, x1, y1], n) in SEATED {
             let within = |x: f64, y: f64| x > x0 && x < x1 && y > y0 && y < y1;
@@ -353,6 +441,7 @@ impl People {
             seated: false,
             posted: None,
             until: 0.0,
+            guide: false,
             place,
             spot: 0,
             seat: 0,
@@ -398,7 +487,7 @@ impl People {
     }
 
     // A spot of the place, rather one where somebody is alone. Three at most stand together.
-    fn free_spot(&mut self, place: usize) -> usize {
+    pub fn free_spot(&mut self, place: usize) -> usize {
         let n = PATHS.places[place].spots.len();
         let there = |i: &usize| self.groups.get(&(place, *i)).map_or(0, Vec::len);
         let open: Vec<usize> = (0..n).filter(|i| there(i) < 3).collect();
@@ -412,7 +501,7 @@ impl People {
         }
     }
 
-    fn settle(&mut self, i: usize, spot: usize) {
+    pub fn settle(&mut self, i: usize, spot: usize) {
         let here = self.groups.entry((self.all[i].place, spot)).or_default();
         let seat = (0..3).find(|k| !here.iter().any(|q| self.all[*q].seat == *k)).unwrap_or(0);
         here.push(i);
@@ -420,7 +509,7 @@ impl People {
         (p.spot, p.seat) = (spot, seat);
     }
 
-    fn unsettle(&mut self, i: usize) {
+    pub fn unsettle(&mut self, i: usize) {
         let p = &self.all[i];
         if let Some(here) = self.groups.get_mut(&(p.place, p.spot))
             && let Some(k) = here.iter().position(|q| *q == i)
@@ -448,6 +537,11 @@ impl People {
         self.settle(i, spot); // its place there is kept
         way.extend(route(from, to));
         way.extend(&PATHS.places[to].spots[spot]);
+        self.send(i, way);
+    }
+
+    /// On this way, from its start.
+    pub fn send(&mut self, i: usize, mut way: Vec<Point>) {
         way.dedup_by(|q, before| q[0] == before[0] && q[1] == before[1]);
         if way.len() < 2 {
             way.push(way[0]);
@@ -475,16 +569,22 @@ impl People {
             .iter()
             .map(|(o, v)| Visitor { x: o[0], y: o[1], z: o[2] - 36.0, vx: v[0], vy: v[1], speed: hypot(&[v[0], v[1]]) })
             .collect();
+        self.kept = self.doors_kept();
         for i in 0..self.all.len() {
             if let Some(rest) = self.all[i].posted {
                 self.lecture(i, rest, &near);
-            } else if !self.all[i].seated {
+            } else if !self.all[i].seated && !self.all[i].guide {
                 self.live(i, &near);
             }
         }
         if self.ticks.is_multiple_of(32) {
             self.chat(&near);
         }
+    }
+
+    /// Have they moved at this tick of the room?
+    pub fn moved_now(&self) -> bool {
+        self.ticks.is_multiple_of(EVERY)
     }
 
     // Stands there, turns to the nearest visitor and lets them know what he thinks of them.
@@ -547,6 +647,14 @@ impl People {
             let p = &self.all[i];
             if p.act == "walk" && d < 44.0 && (cos(p.yaw / DEG) * -dx + sin(p.yaw / DEG) * -dy) / d > 0.6 {
                 ahead = 0.35;
+            }
+        }
+        let p = &self.all[i];
+        for q in &self.kept {
+            let (dx, dy) = (q[0] - p.x, q[1] - p.y);
+            let d = hypot(&[dx, dy]);
+            if (150.0..300.0).contains(&d) && (p.z - q[2]).abs() < 70.0 && cos(p.yaw / DEG) * dx + sin(p.yaw / DEG) * dy > 0.5 * d {
+                ahead = 0.0;
             }
         }
         let most = 34.0 / hypot(&[wx, wy]).max(34.0);
@@ -628,7 +736,7 @@ impl People {
     fn chat(&mut self, players: &[Visitor]) {
         let time = self.time;
         let heard = |p: &Person| players.iter().any(|q| (q.z - p.z).abs() < 70.0 && hypot(&[q.x - p.x, q.y - p.y]) < 300.0);
-        let free = |p: &Person| p.job == Job::Student && !p.walking() && time >= p.answer && time >= p.fear;
+        let free = |p: &Person| p.job == Job::Student && !p.guide && !p.walking() && time >= p.answer && time >= p.fear;
         let together = |p: &Person, q: &Person| {
             if p.seated && q.seated {
                 (p.z - q.z).abs() < 18.0 && hypot(&[q.x - p.x, q.y - p.y]) < 130.0
@@ -672,6 +780,13 @@ impl People {
         self.chats.retain(|c| !c.rest.is_empty());
     }
 
+    /// Whatever they were telling, they do not go on with it.
+    pub fn hush(&mut self, i: usize) {
+        self.chats.retain(|c| !c.pair.contains(&i));
+        self.all[i].more = &[];
+        self.all[i].answer = 0.0;
+    }
+
     fn bump(&mut self, i: usize) {
         let since = self.time - self.all[i].bumped;
         if since < 2500.0 {
@@ -679,9 +794,7 @@ impl People {
         }
         let again = since < 15000.0;
         self.all[i].bumped = self.time;
-        self.chats.retain(|c| !c.pair.contains(&i));
-        self.all[i].more = &[];
-        self.all[i].answer = 0.0;
+        self.hush(i);
         self.speak(i, if again { &LINES.flee } else { &LINES.bump });
         if !again {
             return;
@@ -693,7 +806,7 @@ impl People {
     }
 
     // One of these lines, not one they said lately.
-    fn speak(&mut self, i: usize, lines: &[String]) {
+    pub fn speak(&mut self, i: usize, lines: &[String]) {
         let fresh: Vec<&String> = lines.iter().filter(|l| !self.all[i].said.contains(l)).collect();
         let text = if fresh.is_empty() { self.pick(lines) } else { *self.pick(&fresh) };
         self.say(i, text);
@@ -715,7 +828,7 @@ impl People {
     }
 
     /// A player, whose middle is at `o`, speaks to them.
-    pub fn talk(&mut self, id: i32, o: V3) {
+    pub fn talk(&mut self, player: u32, id: i32, o: V3) {
         let Some(i) = usize::try_from(id).ok().and_then(|id| id.checked_sub(1)).filter(|i| *i < self.all.len()) else { return };
         let time = self.time;
         let p = &mut self.all[i];
@@ -723,6 +836,16 @@ impl People {
             return;
         }
         if hypot(&[p.x - o[0], p.y - o[1]]) > TALK_REACH + 20.0 || (p.z + 36.0 - o[2]).abs() > 70.0 {
+            return;
+        }
+        if p.guide {
+            if let Some(tour) = self.tours.get_mut(&player).filter(|t| t.person == i) {
+                let answer = tour.stage != Stage::Meet;
+                tour.talked = true;
+                if answer {
+                    self.speak(i, &LINES.guide.go);
+                }
+            }
             return;
         }
         let rest = if time < p.answer { p.more } else { &[] };

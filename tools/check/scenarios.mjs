@@ -156,6 +156,23 @@ export const SCENARIOS = {
     }
   },
 
+  // Somebody else is there before the bodies have been downloaded: the picture goes on without them, then they appear.
+  async 'late-bodies'(phone) {
+    let come;
+    const held = new Promise((r) => { come = r; });
+    await phone.page.route(/models\/players\/.*\.glb/, async (route) => { await held; await route.continue(); });
+    const gone = walker(phone.server.url, 'Dominique');
+    await phone.enter('Camille');
+    await phone.until(() => window.__S.roster.size === 2 && window.__S.snaps.length > 2, { seconds: 10 });
+    const from = await phone.at();
+    await phone.stick(0, 1); await phone.seconds(1.5); await phone.stick();
+    assert.ok(Math.hypot(...(await phone.at()).map((v, i) => v - from[i])) > 60, 'one walks meanwhile');
+    assert.equal(await phone.page.evaluate(() => window.__S.bodies.size), 0, 'nobody in the armour of a soldier');
+    come();
+    await phone.until(() => [...window.__S.bodies.values()].some((b) => b.soldier && b.visible), { seconds: 30 });
+    gone();
+  },
+
   // A door is opened with the yellow button, and walked through.
   async door(phone) {
     await phone.enter();

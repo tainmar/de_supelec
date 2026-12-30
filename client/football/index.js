@@ -66,6 +66,7 @@ export class Football {
   hear(m) {
     if (m.t === 'welcome' && m.back) return; // the same match goes on
     if (m.t === 'welcome') {
+      this.ended = null;
       this.stage = new Stage(this.game.scene, this.game.renderer, this.game.phone);
       if (m.slot === null) return;
       this.opening = false;
@@ -86,8 +87,10 @@ export class Football {
       this.say(m.own ? 'Contre son camp !' : 'BUT !', `${m.who}${m.assist ? `, sur une passe de ${m.assist}` : ''}  ·  ${m.score[0]} – ${m.score[1]}`, 3600, TEAMS[m.team].color, true);
       if (this.playing) this.game.audio.football('crowd');
     } else if (m.t === 'end') {
+      if (m.n === this.ended) return; // told again to whoever comes back after a cut
+      this.ended = m.n;
       const [a, b] = m.score, best = m.scorers.map(([n, g]) => n + (g > 1 ? ` (${g})` : '')).join(', ');
-      this.say(a === b ? 'Match nul' : `Victoire des ${TEAMS[a > b ? 0 : 1].name}`, `${a} – ${b}${best ? '  ·  ' + best : ''}  ·  revanche dans 12 s`, 10500, a === b ? '#fff' : TEAMS[a > b ? 0 : 1].color);
+      this.say(a === b ? 'Match nul' : `Victoire des ${TEAMS[a > b ? 0 : 1].name}`, `${a} – ${b}${best ? '  ·  ' + best : ''}${m.again ? '' : '  ·  revanche dans 12 s'}`, 10500, a === b ? '#fff' : TEAMS[a > b ? 0 : 1].color);
     } else if (m.t === 'quest') this.game.quest(m.q);
     else if (m.t === 'idle') this.say('Tu es toujours là ?', `Touche quelque chose, ou tu sors du match dans ${m.s} s`, 9000);
     else if (m.t === 'error') {

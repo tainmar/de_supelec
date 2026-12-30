@@ -9,6 +9,7 @@ const RENEW = 6000;                     // ms without news before another connec
 const ASLEEP = 2000;                    // ms between two looks: it is the page that stopped, not the network
 const ANSWER = 10000;                   // ms left to a new connection
 const PAUSES = [0, 1000, 2000, 4000];   // ms before each new try; the last one again and again
+const WORDS = 5;                        // see Room::chat in crates/server
 const GIVE_UP = 90000;                  // ms: the server keeps a place 60 s from the moment it knows
 
 export class Link {
@@ -30,10 +31,13 @@ export class Link {
   }
 
   // For what must arrive even if the network fails meanwhile. after: the number of the last command sent before it.
+  // False: it will not, the server hears no more than WORDS words at once.
   keep(m, after) {
+    if (m.t === 'chat' && this.kept.filter((k) => k.m.t === 'chat' && !k.sent).length >= WORDS) return false;
     this.kept = this.kept.filter((k) => k.m.t !== m.t || m.t === 'chat'); // of two choices, only the last one counts
     this.kept.push({ m, after, sent: !this.lost });
     if (!this.lost) this.send(m);
+    return true;
   }
 
   // The server has seen the commands up to that one, and all that was sent before them. The rest is said again to a new

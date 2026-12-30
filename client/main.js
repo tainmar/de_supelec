@@ -262,6 +262,8 @@ let weaponsReady = false;
 
 const bodyNormals = () => !HANDHELD && quality.level === 'high';
 
+const reach = (url, how) => fetch(url, how).catch((e) => { throw Object.assign(e, { offline: true }); });
+
 // Loads a map in place of the current one, unless it is already there. Tells its progress to show(text).
 async function loadMap(id, show) {
   if (S.mapReady && S.mapId === id) return;
@@ -269,7 +271,7 @@ async function loadMap(id, show) {
   let known;
   const map = new Promise((r) => { known = r; }), { stroll } = MAPS[id]; // what goes with it comes at the same time
   const light = stroll && fineAsked ? FineLight.load(map) : null, sight = stroll ? Sight.load(map) : null;
-  const res = await fetch(`/maps/${MAPS[id].file}.dsm`);
+  const res = await reach(`/maps/${MAPS[id].file}.dsm`);
   if (!res.ok) throw new Error('HTTP ' + res.status);
   const total = Number(res.headers.get('content-length')) || 0;
   let buf;
@@ -537,9 +539,9 @@ async function connect(mode, button = $(mode + 'Btn'), at = undefined) {
     quality.arrive();
     await loadMap(id, (text) => { button.textContent = text; });
   } catch (e) {
-    console.error(e);
+    if (!e.offline) console.error(e);
     quality.leave();
-    lobbyMsg('Erreur de chargement de la carte : ' + e.message);
+    lobbyMsg(e.offline ? 'Pas de réseau pour le moment. Réessaie dans un instant.' : 'Erreur de chargement de la carte : ' + e.message);
     lobbyBusy(false);
     return;
   } finally {
@@ -1426,8 +1428,8 @@ function send(obj) {
 }
 // For what the player expects to arrive, now or once the network is back.
 function sendSurely(obj) {
-  S.link?.keep(obj, S.seq);
-  if (isCut()) toast('Ce sera envoyé dès le retour du réseau');
+  const told = S.link?.keep(obj, S.seq) ?? true;
+  if (isCut()) toast(told ? 'Ce sera envoyé dès le retour du réseau' : 'Trop de messages en attente : celui-ci ne partira pas');
 }
 
 // Tells the server that someone is there: it shows as away, then removes, those who touch nothing (RULES.awayAfter, idleKick).

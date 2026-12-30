@@ -140,6 +140,9 @@ button.link:hover:not(:disabled) { color: var(--text); }
   background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 12px; font-size: 14px; pointer-events: none;
 }
 html.touch #cut { top: calc(var(--Tp) + 48px); }
+/* a menu leaves it some room above */
+html:has(.screen:not(.hidden)) #cut { top: calc(env(safe-area-inset-top, 0px) + 5px); padding: 2px 12px; }
+html:has(#cut:not(.hidden)) .screen { padding-top: calc(env(safe-area-inset-top, 0px) + 36px); }
 html:has(#cut:not(.hidden)) #gameNotice { top: 116px; }
 html.touch:has(#cut:not(.hidden)) #chat.open #chatLog { margin-top: 42px; }
 html.campus.touch:has(#cut:not(.hidden)) #chat:not(.open) { top: calc(var(--Tp) + 84px); }

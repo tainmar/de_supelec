@@ -1,10 +1,10 @@
 ---
 title: Keep the camera behind the player within budget on a half turn
-status: ready
+status: in-progress
 priority: P2
 domain: performance
 gpu: no
-assignee: none
+assignee: jeremk
 files: client/render/occlusion.js, test/memory.test.mjs, tools/check/furniture.mjs
 ---
 
@@ -19,6 +19,11 @@ Turning back while sprinting through the cafeteria with the default camera shoul
 - Verify that scenery is still drawn immediately on returning near it or after a long move.
 
 ## Where it stands
+
+The aim is to keep the default camera smooth on a phone.
+Players should see the same scenery as soon as they turn back, with fewer hidden objects sent to the graphics card.
+
+Reserved at `2d9fd32`. The full check passed 37 of 39 steps together. Slow arrival and reconnection both passed on rerun without edits. The former met five people. The interrupted download was eleve17. Both are tracked on separate tasks.
 
 QA played the furniture scenario with `firstPerson = false` on both `04f6a61` and `32dcef4`. At the second turn in the cafeteria, feet at (312, −293, 278), yaw 200, both commits reached 396,585 triangles and 222 draws at 844×390, and 396,621 triangles and 225 draws at 915×412. Six and five frames respectively were over budget. The board stayed visible.
 

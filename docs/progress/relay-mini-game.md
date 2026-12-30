@@ -1,5 +1,5 @@
 ---
-title: Mini-jeu de référence : le relais
+title: Mini-jeu de référence : le relais, « Trophée Ricard »
 status: blocked
 priority: P1
 domain: gameplay
@@ -8,11 +8,11 @@ assignee: JustinPar
 files: client/games/relais/, crates/
 ---
 
-Mécanique choisie par Justin le 30 décembre 2026 : **B, le tempo**. La tâche commence dès que `mini-game-interface` est fusionnée.
+Bloqué seulement par `mini-game-interface` : la mécanique et le nom sont choisis. Dans le jeu, le relais s'appelle **« Trophée Ricard »** et se joue au tempo (mécanique B).
 
 ## What the player will see
 
-Deux équipes de trois, deux verres par joueur. J1 boit un verre, J2 un verre, J3 ses deux verres, J2 son deuxième, J1 son deuxième. La première équipe qui a fini gagne. Personnages adultes, marques inventées, ton du campus.
+Deux équipes de trois, deux verres par joueur. J1 boit un verre, J2 un verre, J3 ses deux verres, J2 son deuxième, J1 son deuxième. La première équipe qui a fini gagne. Personnages adultes, ton du campus. Le nom du trophée est le seul vrai nom de marque : ni logo, ni étiquette, ni bouteille copiée.
 
 ## Les trois mécaniques
 
@@ -26,6 +26,8 @@ Deux équipes de trois, deux verres par joueur. J1 boit un verre, J2 un verre, J
 
 ## Done when
 
+- La mécanique est choisie : B, le tempo.
+- L'écran, le bouton et l'annonce disent « Trophée Ricard ».
 - Tutoriel de moins de 15 secondes, en jouant. Adversaire à trois niveaux. Sons, animations, retours visuels, revanche en un appui.
 - Une partie dure de 40 à 70 secondes ; le serveur décide du résultat si d'autres personnes jouent.
 - Contrôles testés à deux pouces sur un écran de 844 × 390 et de 915 × 412.
@@ -33,4 +35,4 @@ Deux équipes de trois, deux verres par joueur. J1 boit un verre, J2 un verre, J
 
 ## Where it stands
 
-30 décembre 2026 : trois mécaniques proposées, le tempo choisi. Attend l'interface commune des mini-jeux.
+30 décembre 2026 : trois mécaniques proposées ; JustinPar choisit **B, le tempo**, et garde le nom que les élèves connaissent, **« Trophée Ricard »**, plutôt qu'une marque inventée.

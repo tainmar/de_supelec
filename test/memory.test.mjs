@@ -5,7 +5,7 @@ import { registerHooks } from 'node:module';
 
 registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) }); // the addresses of the page
 const THREE = await import('../vendor/three.module.js');
-const { drawOnce } = await import('../client/render/memory.js');
+const { drawOnce, repeats } = await import('../client/render/memory.js');
 const { Occlusion } = await import('../client/render/occlusion.js');
 
 test('it draws what is hidden too, but asks nothing about what the walls hide from there', () => {
@@ -66,4 +66,15 @@ test('what the furniture is painted with goes away with its map', async () => {
     world.dispose();
     assert.equal(gone.length, 3);
   } finally { delete globalThis.document; }
+});
+
+test('places in a picture that repeats: whoever reads them finds what was given, whichever way it asks', () => {
+  const given = [0, 1, -86.25, 111.5, 0.333, 3.75, -0.001, 204.4], read = repeats(Float32Array.from(given));
+  assert.equal(read.array.byteLength, given.length * 2);
+  given.forEach((v, n) => {
+    const i = n >> 1, k = n & 1, near = Math.abs(v) / 1024 + 1e-6;
+    for (const [how, got] of [['getX, getY', k ? read.getY(i) : read.getX(i)], ['getComponent', read.getComponent(i, k)], ['a vector', new THREE.Vector2().fromBufferAttribute(read, i).getComponent(k)]]) {
+      assert.ok(Math.abs(got - v) <= near, `${how}: ${got} instead of ${v}`);
+    }
+  });
 });

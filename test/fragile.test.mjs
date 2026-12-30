@@ -4,14 +4,15 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { registerHooks } from 'node:module';
 import { parseMap } from '../shared/mapdata.js';
+import { openMap } from './map-tools.mjs';
 
 registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) });
 globalThis.Path2D ??= class {}; // drawn textures are described with it
 const THREE = await import('../vendor/three.module.js');
 const { furnish } = await import('../client/objects/index.js');
-const { Fragile, letGoOfIndexes } = await import('../client/render/fragile.js');
+const { Fragile, letGoOfIndexes, beyond, openTo, throughPane } = await import('../client/render/fragile.js');
 const { sentOnce } = await import('../client/render/memory.js');
-const { Surfaces, surfaceOf } = await import('../client/render/marks.js');
+const { Surfaces, surfaceOf, holdOn } = await import('../client/render/marks.js');
 
 // A turned table, as world.js draws it. sent: what the graphics card holds.
 function room() {
@@ -71,4 +72,50 @@ test('a bullet knows what it met', () => {
   assert.ok(Math.abs(Math.hypot(at[0] - o[0], at[1] - o[1]) - 1.4) < 0.01 && normal[0] * (at[0] - o[0]) + normal[1] * (at[1] - o[1]) > 0, 'on the cloth of a display board, on the side it came from');
   assert.equal(surfaces.onBoard([o[0], o[1], o[2] + 10]), null, 'not between its feet');
   assert.ok(known >= Math.ceil(numfaces / 50) * 0.99, `${known} faces found`);
+});
+
+// The map of a match, and what stands on its furniture.
+const { map: school, world } = openMap('ecole'), covers = new Surfaces(school), standing = new Fragile();
+for (const b of furnish(school.entities, () => [0, 0], 2)) if (b) standing.add({ array: [1], addUpdateRange() {} }, b.breaks);
+const surfaceAt = (tr) => { const b = world.brushEnts[tr.ent - 100000]; return covers.at(b?.model ?? 0, tr.endpos.map((v, i) => v - (b?.origin[i] ?? 0)), tr.normal); };
+const inside = (p) => world.traceLine(p, [p[0], p[1], p[2] + 0.1]).startsolid;
+const tableOf = (x, y) => [...standing.things.values()].filter((t) => Math.hypot(t.base[0] - x, t.base[1] - y) < 30);
+
+test('a blast on the floor beside a table breaks what stands on it, and not behind a wall', () => {
+  const table = tableOf(760, -638);
+  assert.ok(table.length >= 3);
+  for (const at of [[800, -700, 240], [700, -660, 240]]) for (const thing of table) assert.ok(openTo(world, at, surfaceAt)(thing), `${thing.look} from ${at}`);
+  const wall = { traceLine: (a, b) => ({ fraction: 0.3, endpos: a.map((v, i) => v + (b[i] - v) * 0.3), normal: [1, 0, 0] }) };
+  assert.ok(!openTo(wall, [800, -700, 240], () => 'plaster')(table[0]));
+});
+
+test('a cup inside the box of its table breaks too', () => {
+  const cups = [...standing.things].filter(([, { base, top }]) => inside(base.map((v, i) => (v + top[i]) / 2)));
+  assert.ok(cups.length, 'there are some');
+  for (const [key, { base, top }] of cups) {
+    const middle = base.map((v, i) => (v + top[i]) / 2);
+    const reached = Array.from({ length: 24 }, (_, i) => [middle[0] + 60 * Math.cos(i * 0.2618), middle[1] + 60 * Math.sin(i * 0.2618), middle[2] + 45]).filter((eye) => {
+      const tr = world.traceLine(eye, middle);
+      return !tr.startsolid && !standing.onRay(eye, tr.endpos).some((h) => h.key === key) && standing.onRay(tr.endpos, beyond(eye, tr.endpos)).some((h) => h.key === key);
+    });
+    assert.ok(reached.length, `${key} breaks although its box stops the bullet`);
+  }
+});
+
+test('a shot that the prediction stops at a pane is told from the others', () => {
+  const shots = [{ seq: 7, dir: [1, 0, 0] }];
+  assert.ok(throughPane(shots, 7, [0.9999999, 0.0001, 0]));
+  assert.ok(!throughPane(shots, 8, [1, 0, 0]), 'another shot');
+  assert.ok(!throughPane(shots, 7, [0.99, 0.14, 0]), 'another pellet of the same shot');
+});
+
+test('a mark at the edge of a wall is moved onto it, and one in the middle stays', () => {
+  const plank = { traceLine: (a, b) => ({ fraction: Math.abs(a[1]) <= 20 && Math.abs(a[2]) <= 20 ? 0.5 : 1 }) };
+  assert.deepEqual(holdOn(plank, [0, 3, 0], [1, 0, 0]), { spot: [0, 3, 0], edge: false });
+  for (const y of [19.5, -19.5]) {
+    const { spot, edge } = holdOn(plank, [0, y, 0], [1, 0, 0]);
+    assert.ok(edge && Math.abs(spot[1]) <= 17.2 && spot[2] === 0, `${y}: ${spot}`);
+  }
+  const top = holdOn(plank, [0, 0, 19], [1, 0, 0]).spot;
+  assert.ok(top[2] < 17 && top[1] === 0);
 });

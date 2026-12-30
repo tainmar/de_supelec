@@ -146,12 +146,30 @@ const material = (map, painted) => new THREE.ShaderMaterial({
   fragmentShader: 'uniform sampler2D map; varying vec2 vUv; void main() { gl_FragColor = texture2D(map, vUv); }',
 });
 
+// Where a mark holds on its wall. Near an edge, it is a small one, moved until it is whole: the rest would hang in the air.
+export function holdOn(world, at, [x, y, z]) {
+  const flat = Math.hypot(x, y), along = flat > 0.1 ? [-y / flat, x / flat, 0] : [1, 0, 0];
+  const up = [y * along[2] - z * along[1], z * along[0] - x * along[2], x * along[1] - y * along[0]];
+  const empty = (side, d) => {
+    const past = (off) => at.map((v, k) => v + side[k] * d + [x, y, z][k] * off);
+    return world.traceLine(past(2), past(-2)).fraction === 1;
+  };
+  let edge = false, spot = at;
+  for (const side of [along, up]) for (const d of [1, -1]) {
+    edge ||= empty(side, 5 * d);
+    if (empty(side, 2.8 * d)) spot = spot.map((v, k) => v - side[k] * 2.8 * d);
+  }
+  return { spot, edge };
+}
+
+export const chanceAt = ({ x, y, z }) => rng(Math.round(x) * 73856093 ^ Math.round(y) * 19349663 ^ Math.round(z) * 83492791);
+
 export class Marks {
   constructor(scene) { this.scene = scene; this.quad = new THREE.PlaneGeometry(1, 1); this.sheets = new Map(); this.doors = []; }
 
   // at, normal: in the scene. scale: 1 for a rifle. onto: the object that carries the mark, when it moves (the leaf of a door)
   add(kind, at, normal, scale = 1, onto = null) {
-    const chance = rng(Math.round(at.x) * 73856093 ^ Math.round(at.y) * 19349663 ^ Math.round(at.z) * 83492791); // the same mark on every screen
+    const chance = chanceAt(at); // the same mark on every screen
     const draw = Math.floor(chance() * DRAWS), key = `${kind} ${draw}`;
     let sheet = this.sheets.get(key);
     if (!sheet) {

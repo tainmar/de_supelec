@@ -34,13 +34,13 @@ The report of a check, with its pictures, is `target/check/index.html`. Look at 
 
 After a change: to the map, `npm run map`, `npm run sight`, `npm run light`; to furniture, lamps or materials, `npm run light`; to a photo, `npm run pictures`; to `crates/football/`, `npm run football`. `npm run light` needs Blender and a good graphics card: without one, say in the pull request that it is left to do.
 
-To play one thing at once: `/?cs` the match, `/?foot` football, `/?bench=medium` the measure on a phone.
+To play one thing at once: `/?cs` the match, `/?foot` football, `/?game=<name>` any mini-game, `/?bench=medium` the measure on a phone.
 
 ## Architecture in brief
 
 - `crates/server`: the server decides everything. `crates/sim`: the rules, twin of `shared/`. `crates/football`: the only football, compiled for the browser too.
 - `shared/`: rules and data used by the browser, the tools and the tests.
-- `client/main.js`: the loop. `client/render/`: what is drawn. `client/objects/`: furniture, modelled in code. `client/football/`: the model of a mini-game, with everything in its folder.
+- `client/main.js`: the loop. `client/render/`: what is drawn. `client/objects/`: furniture, modelled in code. `client/games/`: the mini-games, one folder each and one line in its list; its `README.md` says what a game must do. `client/football/` is the first of them.
 - `maps/src/` is compiled into `maps/*.dsm`. `tools/`: map, light, pictures, checks. No build step for the page.
 
 ## Conventions

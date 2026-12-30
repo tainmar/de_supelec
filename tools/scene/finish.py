@@ -1,4 +1,4 @@
-# From what bake.py computed to the pictures the game loads. On its own: python3 finish.py <folder>, if numpy and Blender's bpy are there.
+# From what bake.py computed to the pictures the game loads. On its own, a few seconds: blender -b -P tools/scene/finish.py -- <folder>
 import json, os, sys
 import numpy as np
 
@@ -7,6 +7,7 @@ TINT = 3.0  # see packed
 LEAST = np.array([0.071, 0.068, 0.063], np.float32)  # or rooms without a lamp are pitch black; what is brighter hardly changes
 WOOD, UNDER = ((-7900, -5600), (-750, 650), (-100, 40)), np.array([0.21, 0.22, 0.12], np.float32)  # where the trees are so close that hardly any light arrives, and the least of it on the ground there
 SHADE = np.array([0.15, 0.155, 0.095], np.float32)  # the same for the ground outdoors, under a tree or behind a building
+REAL, FADE = 0.7, 6  # see join: from which difference on it is a real one (0.7: twice as bright), and over how many samples it goes away
 STEEP = 1.5  # of the light in the air, how much brighter one side can be than the average
 
 
@@ -112,6 +113,26 @@ def tints(around, light):
     light.reshape(-1, 3)[around.pixels[known]] = (tint / np.maximum(tint.sum(1, keepdims=True), 1e-6) * lum[:, None])[known]
 
 
+def join(plan, folder, light):
+    """The same light on both sides of a cut in a wall (joins.mjs): each side does half of the way, and less and less of it over
+    some samples from there. A great difference is a real one: something stands along the cut."""
+    H, W, _ = light.shape
+    here, there = np.fromfile(os.path.join(folder, 'joins.bin'), np.uint32).reshape(-1, 2).T
+    a = np.log(np.maximum(light, 1e-4))
+    step = a.reshape(-1, 3)[there] - a.reshape(-1, 3)[here]
+    step /= 1 + (np.abs(step).max(1, keepdims=True) / REAL) ** 4
+    face = np.full((H, W), -1, np.int32)
+    for i, (x, y, w, h, _, _) in enumerate(plan['faces']):
+        face[y:y + h, x:x + w] = i
+    beside = [(axis, d, (np.roll(face, d, axis) == face) & (face >= 0)) for axis in (0, 1) for d in (-1, 1)]
+    share = 1 / np.maximum(sum(same.astype(np.float32) for _, _, same in beside) + 1 / FADE ** 2, 1e-6)
+    move = np.zeros_like(a)
+    for _ in range(6 * FADE):
+        move = sum(np.roll(move, d, axis) * same[..., None] for axis, d, same in beside) * share[..., None]
+        move.reshape(-1, 3)[here] = step / 2
+    light *= np.exp(move)
+
+
 def least(around, rows, W):
     """The least light, for each sample: more of it on the ground outdoors, and in the wood, less and less over 300 units around.
     Not in the air: the camera would open less, and the trunks be darker still."""
@@ -134,6 +155,7 @@ def finish(folder):
     bare.reshape(-1)[around.pixels] = around.open
     tints(around, came[:H])
     spread(plan, lit, came[:H])
+    join(plan, folder, came[:H])
     light = np.hypot(came, least(around, len(came), W))
     walls, share = light[:H].copy(), np.zeros((H, W), np.float32)
     for (x, y, w, h, _, sharp), full, sky in zip(plan['faces'], plan['facing'], plan['outdoor']):
@@ -143,7 +165,7 @@ def finish(folder):
             block = np.clip(sun[y:y + h, x:x + w] / full, 0, 1)
             share[y:y + h, x:x + w] = 0.55 + 0.45 * block if sharp else 0.45 * np.where(bare[y:y + h, x:x + w] | bool(sky), 1, block)
     spread(plan, lit, walls, share)
-    save(os.path.join(out, 'walls.webp'), packed(walls), 85)
+    save(os.path.join(out, 'walls.webp'), packed(walls), 93)  # with less, compression gives each part of a wall its own light again
     save(os.path.join(out, 'sun.webp'), np.repeat(share[:, :, None], 3, 2), 85)
 
     nx, ny, nz = plan['points']

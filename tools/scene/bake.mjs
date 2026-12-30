@@ -10,6 +10,7 @@ import { registerHooks } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { alone } from '../check/heavy.mjs';
+import { writeJoins } from './joins.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), HERE = path.join(ROOT, 'tools/scene');
 registerHooks({ resolve: (name, context, next) => next(name.startsWith('/shared/') ? new URL(`../..${name}`, import.meta.url).href : name, context) });
@@ -109,6 +110,7 @@ if (!isMainThread) {
   const of = Math.max(1, Math.min(16, os.availableParallelism() - 2)), rows = height + Math.ceil((nx * ny * nz * 6) / WIDTH);
   const parts = await Promise.all(Array.from({ length: of }, (_, share) => new Promise((ok, ko) => { const w = new Worker(new URL(import.meta.url), { workerData: { share, of } }); w.once('message', ok); w.once('error', ko); })));
   for (const name of ['pixels', 'corners', 'open']) { const file = fs.openSync(path.join(folder, `${name}.bin`), 'w'); for (const p of parts) fs.writeSync(file, Buffer.from(p[name].buffer)); fs.closeSync(file); }
+  writeJoins(folder, { faces, height, WIDTH }, new World(map).sets[0]);
   const { sun, sunlight } = JSON.parse(fs.readFileSync(path.join(folder, 'scene.json'))), out = path.join(ROOT, 'client/assets/light'); // the sun: axes of three.js
   fs.mkdirSync(out, { recursive: true });
   const facing = [...faces.keys()].map((fi) => { const n = F.subarray(fi * FACE_FLOATS, fi * FACE_FLOATS + 3); return (n[0] * sun[0] - n[1] * sun[2] + n[2] * sun[1]) * Math.max(...sunlight); });

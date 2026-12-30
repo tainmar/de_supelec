@@ -26,7 +26,7 @@ And what pays for it:
 | --- | --- | --- |
 | Which places have the finest light | `client/render/area.js` | |
 | The scene as the browser draws it, for Blender | `tools/scene/export.mjs`, `scene.py` | |
-| Light on the walls and in the air | `tools/scene/bake.mjs`, `bake.py`, `finish.py` → `client/assets/light/` | `npm run light` |
+| Light on the walls and in the air | `tools/scene/bake.mjs`, `bake.py`, `finish.py`, `joins.mjs` → `client/assets/light/` | `npm run light` |
 | Panoramas for the reflections | `tools/scene/probes.mjs` → `client/assets/light/shine.webp` | `npm run light` |
 | Which wall lies where in the picture | `client/render/fine-layout.js` | |
 | Drawing with it | `client/render/fine.js`, `surface.js`, `probes.js`, `evening.js` | |

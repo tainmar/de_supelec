@@ -976,7 +976,7 @@ const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ControlLeft
 document.addEventListener('keydown', (e) => {
   if (!S.connected || foot.playing) return;
   if (S.chatOpen) {
-    if (e.code === 'Escape') { closeChat(false); e.preventDefault(); }
+    if (e.code === 'Escape') { $('chatInput').value = ''; closeChat(false); e.preventDefault(); }
     return;
   }
   if (e.code === 'KeyJ' && notice && !S.buyOpen && !e.repeat && !e.target.closest?.('input, select')) { e.preventDefault(); joinNotice(); return; }
@@ -1110,7 +1110,7 @@ document.querySelector('.ios-hint').classList.toggle('hidden', !!document.fullsc
 window.addEventListener('pointerdown', (e) => {
   if (!params.has('touch')) setTouchMode(e.pointerType !== 'mouse');
   if (!S.touch) return;
-  if (S.chatOpen && e.target !== $('chatInput')) closeChat(false);
+  if (S.chatOpen && !e.target.closest('#chatLine')) closeChat(false);
   if (!e.target.closest('[data-t="score"]')) $('scoreboard').classList.add('hidden');
 }, true);
 window.addEventListener('pointerup', () => { if (S.touch && S.connected) audio.init(); }, true); // iOS suspends audio in the background
@@ -1359,10 +1359,11 @@ function openChat(team) {
   keys.clear();
   mouseButtons = 0;
   unlockPointer();
-  const inp = $('chatInput');
-  inp.classList.remove('hidden');
-  inp.placeholder = team ? 'Message à l’équipe…' : S.stroll ? 'Dis quelque chose…' : 'Message à tous…';
-  inp.value = '';
+  const inp = $('chatInput'), hint = team ? 'Message à l’équipe…' : S.stroll ? 'Dis quelque chose…' : 'Message à tous…';
+  $('chatLine').classList.remove('hidden');
+  if (inp.placeholder !== hint) inp.value = ''; // what was left unsent waits here, but only for those it was meant for
+  inp.placeholder = hint;
+  inp.setSelectionRange(inp.value.length, inp.value.length);
   $('chat').classList.add('open');
   if (S.touch) inp.focus(); // within the touch event, or iOS keeps its keyboard closed
   else setTimeout(() => inp.focus(), 0);
@@ -1372,8 +1373,9 @@ function closeChat(sendIt) {
   const inp = $('chatInput');
   const text = inp.value.trim();
   if (sendIt && text) sendSurely({ t: 'chat', m: text, team: S.chatTeam });
+  if (sendIt) inp.value = '';
   inp.blur();
-  inp.classList.add('hidden');
+  $('chatLine').classList.add('hidden');
   $('chat').classList.remove('open');
   S.chatOpen = false;
   if (!anyMenuOpen()) lockPointer();
@@ -1383,6 +1385,9 @@ $('chatInput').addEventListener('keydown', (e) => {
   // stopPropagation: the game would see the same Enter once the chat is closed, and open it again
   if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); e.stopPropagation(); closeChat(true); }
 });
+
+$('chatSend').addEventListener('pointerdown', (e) => e.preventDefault()); // the field keeps the keyboard of the phone until the click
+$('chatSend').addEventListener('click', () => closeChat(true));
 
 window.addEventListener('beforeunload', (e) => {
   if (S.connected && S.team !== SPEC && !S.stroll && !drawingLost) { e.preventDefault(); e.returnValue = ''; }

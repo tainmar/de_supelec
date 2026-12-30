@@ -55,7 +55,7 @@ import { limitDrawing } from './render/textures.js';
 import { Quality, Resolution, Sharpness, arrivingElsewhere } from './quality.js';
 import { ContactPass } from './render/post.js';
 import { AirPass } from './render/air.js';
-import { Football } from './football/index.js';
+import { Games, asked } from './games/index.js';
 import { ball } from './football/kit.js';
 import { Guide, isNewcomer } from './guide.js';
 import { Link } from './link.js';
@@ -188,7 +188,7 @@ function drawPart(part) { // only a corner of the buffers, that the last pass st
   outputPass.uniforms.last.value.set((viewport.z - 0.5) / width, (viewport.w - 0.5) / height);
 }
 let worldRenderer = null; // of the current map
-let foot = { playing: false, away() {} }; // football, see the main loop
+let games = { playing: false, busy: false, taken: false, cut: false, dispose() {} }; // the mini-games of the campus, see the main loop
 function applyQuality() {
   const high = quality.level === 'high';
   renderer.shadowMap.enabled = high;
@@ -474,11 +474,12 @@ function onNewGame(m) {
   $('noticeName').textContent = m.n;
   showNotice(`lance une partie de Counter-Supélec (${MAPS[m.map].name})`);
 }
-function onNewMatch(m) {
-  if (foot.playing || foot.opening) return;
-  notice = { foot: m.code, sure: false };
+function onNewPlay(m) {
+  const what = games.news?.(m);
+  if (!what) return;
+  notice = { game: m.g, code: m.code, sure: false };
   $('noticeName').textContent = m.n;
-  showNotice('lance un match de foot dans le Cratère, coup d’envoi dans 30 s');
+  showNotice(what);
 }
 function showNotice(what) {
   $('noticeWhat').textContent = what;
@@ -500,12 +501,12 @@ function joinNotice() {
     labelNotice();
     return;
   }
-  const { code, foot: match } = notice;
+  const { code, game } = notice;
   hideNotice();
   if (S.chatOpen) closeChat(false);
-  if (match && S.stroll) { foot.play(match); return; }
-  if (match) { // the pitch is on the campus
-    footLink = match;
+  if (game && S.stroll) { games.play(game, code); return; }
+  if (game) { // the mini-games are on the campus
+    invited = { name: game, code };
     unlockPointer();
     keys.clear();
     showScreen('lobby');
@@ -586,7 +587,7 @@ function lastVisit() {
 const isCut = () => !!S.link?.lost;
 let cutBox = null; // where it says so: the bubbles leave that place free
 function showCut() {
-  $('cut').classList.toggle('hidden', !(S.connected && (isCut() || foot.cut)));
+  $('cut').classList.toggle('hidden', !(S.connected && (isCut() || games.cut)));
   cutBox = $('cut').classList.contains('hidden') ? null : $('cut').getBoundingClientRect();
 }
 // Nobody walks on alone meanwhile. What is still held when the network is back counts, but not what was only tapped: no late shot.
@@ -639,7 +640,7 @@ $('nameInput').addEventListener('keydown', (e) => {
 
 function resetGameState() {
   hud.forget();
-  foot.away();
+  games.dispose();
   utility.clear();
   for (const b of S.bodies.values()) scene.remove(b.model.root);
   S.bodies.clear();
@@ -677,7 +678,7 @@ function anyMenuOpen() {
 }
 
 function updateClickToPlay() {
-  const show = S.connected && !anyMenuOpen() && !inGame() && !S.chatOpen && !foot.playing;
+  const show = S.connected && !anyMenuOpen() && !inGame() && !S.chatOpen && !games.taken;
   $('clickToPlay').classList.toggle('hidden', !show);
   document.documentElement.classList.toggle('playing', S.connected && inGame());
 }
@@ -700,7 +701,7 @@ async function copyInvite(url = inviteUrl(), text = 'Rejoins ma partie de_supele
     await navigator.clipboard.writeText(url);
     toast('Lien copié : ' + url);
   } catch {
-    if (!foot.playing) $('inviteLink').select();
+    if (!games.taken) $('inviteLink').select();
     toast('Copiez le lien : ' + url);
   }
 }
@@ -738,9 +739,8 @@ $('leaveBtn').addEventListener('click', () => {
   if (cut) showScreen('lobby'); else location.href = '/'; // without a network, the browser would only show an error of its own
 });
 
-// ?foot=CODE joins a friend's football match, once on the campus; ?foot alone goes to the pitch.
-let footLink = params.has('foot') ? params.get('foot').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) : null;
-if (footLink !== null) lobbyMsg('Choisis ton personnage, le match de foot t’attend dans le Cratère.');
+// ?game=football starts a mini-game once on the campus, ?game=football&code=CODE joins the one of a friend (games/index.js).
+let invited = asked(params);
 
 // An invitation goes straight to the game; ?cs opens the computer without walking to it.
 $('pcMenu').classList.add('alone');
@@ -915,7 +915,7 @@ function pauseGame() {
   unlockPointer();
   mouseButtons = 0;
   mouseClicks = 0;
-  if (S.connected && !anyMenuOpen() && !S.chatOpen && !foot.playing) {
+  if (S.connected && !anyMenuOpen() && !S.chatOpen && !games.taken) {
     $('pauseCode').textContent = S.code;
     $('unstuckBtn').classList.toggle('hidden', !S.alive);
     $('leaveBtn').textContent = S.stroll ? 'Quitter le campus' : 'Quitter la partie et revenir sur le campus';
@@ -979,7 +979,7 @@ function cycleWeapon(dir) {
 const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ControlLeft', 'ControlRight', 'KeyC', 'ShiftLeft', 'ShiftRight', 'KeyE', 'KeyR', 'KeyG', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
 
 document.addEventListener('keydown', (e) => {
-  if (!S.connected || foot.playing) return;
+  if (!S.connected || games.taken) return;
   if (S.chatOpen) {
     if (e.code === 'Escape') { $('chatInput').value = ''; closeChat(false); e.preventDefault(); }
     return;
@@ -1194,19 +1194,20 @@ function playerAhead(origin, person) {
   return best;
 }
 
-// On the campus: who or what is within reach. Returns 'pc', 'write' (to the player S.mate), 'talk' (to S.person), 'exam', 'projection', 'lists' and 'lipdub' (S.watch), or null.
+// On the campus: who or what is within reach. Returns 'pc', 'game' (the mini-game S.mini), 'write' (to the player S.mate), 'talk' (to S.person), 'exam', 'projection', 'lists' and 'lipdub' (S.watch), or null.
 function campusAction(st) {
   S.person = null;
   if (!S.stroll) return null;
   const { origin } = st, { pc } = S;
   if (pc && Math.hypot(pc.at[0] - origin[0], pc.at[1] - origin[1]) < PC_REACH && Math.abs(pc.at[2] - origin[2]) < 50
     && Math.cos((S.yaw - pc.yaw) * DEG) > 0.35) return 'pc';
-  if (guide.arrived && foot.onPitch(origin)) return 'foot'; // they came to play: the one who brought them has nothing to add
+  S.mini = games.near(origin);
+  if (guide.arrived && S.mini) return 'game'; // they came to play: the one who brought them has nothing to add
   S.person = people.nearest(origin, S.yaw, serverNow());
   S.mate = playerAhead(origin, S.person);
   if (S.mate !== null) return 'write';
   if (S.person) return 'talk';
-  if (foot.onPitch(origin)) return 'foot';
+  if (S.mini) return 'game';
   S.watch = watchable([origin[0], origin[1], origin[2] + st.viewOfs], S.yaw, S.pitch);
   if (S.watch) return S.watch.lipdub ? 'lipdub' : 'lists';
   return amphiAction(S.world, st);
@@ -1217,7 +1218,7 @@ function writeToMate() {
 }
 function actionLabel(action) {
   if (action === 'talk') return (S.person.more > serverNow() ? 'Continuer · ' : 'Parler · ') + S.person.name;
-  return action === 'foot' ? foot.label() : action === 'write' ? 'Écrire à ' + playerName(S.mate) : action === 'lists' ? listsLabel(S.watch.year) : useLabels[action];
+  return action === 'game' ? games.label(S.mini) : action === 'write' ? 'Écrire à ' + playerName(S.mate) : action === 'lists' ? listsLabel(S.watch.year) : useLabels[action];
 }
 function listsLabel(year) { return `Listes ${year} : ${listsOf(YEARS.find((y) => y.year === year)).map((id) => LISTS[id].name).join(' et ')}`; }
 
@@ -1232,9 +1233,9 @@ function useCampus() {
     showScreen('pcMenu');
     useLobby(); refreshRooms();
     audio.ui();
-  } else if (action === 'foot') {
+  } else if (action === 'game') {
     audio.init();
-    foot.play();
+    games.play(S.mini);
   } else if (action === 'projection') {
     unlockPointer();
     keys.clear();
@@ -1401,7 +1402,7 @@ window.addEventListener('beforeunload', (e) => {
 function currentButtons() {
   const tapped = useTap;
   useTap = false;
-  if (S.chatOpen || foot.playing || (anyMenuOpen() && !S.buyOpen)) return 0;
+  if (S.chatOpen || games.taken || (anyMenuOpen() && !S.buyOpen)) return 0;
   let b = 0;
   if (keys.has('KeyW')) b |= BTN.FORWARD;
   if (keys.has('KeyS')) b |= BTN.BACK;
@@ -1472,7 +1473,7 @@ function onMessage(m) {
       break;
     }
     case 'newgame': onNewGame(m); break;
-    case 'newfoot': onNewMatch(m); break;
+    case 'newplay': onNewPlay(m); break;
     case 'exam': quests.onExam(m); break;
     case 'grade': quests.onGrade(m); break;
     case 'pong': {
@@ -1515,7 +1516,7 @@ function onWelcome(m) {
   chase.reset();
   showScreen(null);
   lockPointer();
-  if (footLink !== null) { foot.play(footLink); footLink = null; return; }
+  if (invited) { games.play(invited.name, invited.code); invited = null; return; }
   const met = isNewcomer(store, { name: savedName, progress: quests.progress, measuring: params.has('bench') });
   if (met) guide.start();
   hud.center('Supélec, Gif-sur-Yvette', met ? '' : S.touch ? 'Promène-toi, parle aux gens' : 'Promène-toi, parle aux gens (E)', met ? 3000 : 5000);
@@ -2161,7 +2162,7 @@ function updateBodies(dt) {
       b.face = st.yaw;
       S.bodies.set(id, b);
     }
-    b.visible = !foot.hides(S.code, id); // on the pitch, not here
+    b.visible = !games.hides(S.code, id); // in a mini-game, not here
     b.model.root.visible = b.visible;
     b.pos = st.pos;
     b.yaw = st.yaw;
@@ -2517,14 +2518,18 @@ const guide = new Guide({ store, send: (m) => S.link?.keep(m), people, labels, k
 
 // ------------------------------------------------------------------ main loop
 
-foot = new Football({
-  scene, camera, renderer, audio, phone: HANDHELD,
+// What every mini-game is lent: games/README.md.
+games = new Games({
+  camera, renderer, audio, phone: HANDHELD, root: $('games'),
+  stage() { const g = new THREE.Group(); scene.add(g); return g; },
   hello: () => ({ name: S.name, look, campus: [S.code, S.myId] }),
+  at: () => S.pred?.origin,
   lost: showCut,
-  enter() {
+  enter(game) {
     hideNotice();
-    hud.forget();
     if (guide.on) guide.skip(); // there they are
+    if (game.walks) return; // the campus keeps the screen and the hands
+    hud.forget();
     keys.clear();
     mouseButtons = mouseClicks = 0;
     showScreen(null);
@@ -2538,10 +2543,11 @@ foot = new Football({
   },
   quest: (id) => quests.achieved(id),
   toast,
-  invite: (url) => copyInvite(url, 'Rejoins mon match de foot dans le Cratère'),
+  invite: (url, text) => copyInvite(url, text),
   touched: reportInput,
 });
-people.skip = (pos) => !!foot.match?.ready && foot.onPitch(pos);
+people.skip = (pos) => games.clears(pos);
+games.ready.then(() => { if (invited && !S.connected && games.awaits(invited.name)) lobbyMsg(`Choisis ton personnage, ${games.awaits(invited.name)}.`); });
 
 let bench = null; // see bench.js
 function leaveOut(without, sharpest) { // draws without some of the parts of quality.js
@@ -2577,8 +2583,8 @@ function frame(now) {
     if (w) w.reflections = 0;
     // One automatic downgrade if a high-quality session runs slowly (only while actually playing, tab visible).
     if (bench) { /* measures the level it started with */ } else if (HANDHELD) {
-      if (quality.level === 'high' && S.alive && (inGame() || foot.playing) && !document.hidden && resolution.second(S.fps, mirror)) applyQuality();
-    } else if (S.alive && (inGame() || foot.playing) && !document.hidden && quality.chosen === 'auto' && quality.level === 'high') {
+      if (quality.level === 'high' && S.alive && (inGame() || games.playing) && !document.hidden && resolution.second(S.fps, mirror)) applyQuality();
+    } else if (S.alive && (inGame() || games.playing) && !document.hidden && quality.chosen === 'auto' && quality.level === 'high') {
       S.slowSeconds = S.fps < 40 && !mirror ? (S.slowSeconds || 0) + 1 : 0;
       if (S.slowSeconds >= 6 && quality.lower()) {
         applyQuality();
@@ -2588,7 +2594,7 @@ function frame(now) {
     }
   }
 
-  if (S.connected && !S.chatOpen && !foot.playing && !(anyMenuOpen() && !S.buyOpen)) {
+  if (S.connected && !S.chatOpen && !games.taken && !(anyMenuOpen() && !S.buyOpen)) {
     // keyboard look (CS +left/+right/+lookup/+lookdown)
     const yawSpeed = 210 * (keys.has('ShiftLeft') ? 0.5 : 1), pitchSpeed = 150;
     if (keys.has('ArrowLeft')) S.yaw = (S.yaw + yawSpeed * dt) % 360;
@@ -2613,25 +2619,26 @@ function frame(now) {
     updateBodies(dt);
     updateCorpses(dt);
     updateBomb(now);
-    if (S.stroll) foot.update(now, dt, S.pred?.origin);
-    if (foot.playing) {
+    if (S.stroll) games.update(dt);
+    const filmed = games.taken && games.current.film ? games.current : null; // a game with a camera of its own
+    if (filmed) {
       if (S.self) S.self.root.visible = false;
-      foot.film(camera, dt);
+      filmed.film(camera, dt);
       camera.getWorldDirection(tmpF);
-      audio.setListener(foot.ear, tmpF, camera.up);
+      audio.setListener(filmed.ear ?? camera.position, tmpF, camera.up);
     } else updateCamera(now, alpha, dt);
     if (bench) {
       const { eye, pitch, yaw } = bench.frame(now);
       setCameraFrom(eye, pitch, yaw);
     }
     if (S.stroll) people.update(renderTime(), dt, camera, S.world, S.worldRenderer.mirror?.visible ? S.worldRenderer : null);
-    openEye(outputPass, S.worldRenderer.fineLight, foot.playing ? foot.stage.middle() : camera.position, dt, now); // the camera of a match is behind a wall
+    openEye(outputPass, S.worldRenderer.fineLight, filmed?.eye ?? camera.position, dt, now); // the camera of a match is behind a wall
     labels.update(camera, now, hud.hintBox, cutBox);
     utility.update(serverNow(), camera, S.world);
     effects.update(dt);
-    S.worldRenderer.update(camera, S.cafe, serverNow(), foot.playing ? foot.stage.middle() : undefined);
+    S.worldRenderer.update(camera, S.cafe, serverNow(), filmed?.eye);
     reflectSelf(dt);
-    if (S.connected && !foot.playing) updateHud(now, dt);
+    if (S.connected && !games.taken) updateHud(now, dt);
 
     // view model
     const st = S.alive ? S.pred : null;
@@ -2661,7 +2668,7 @@ function frame(now) {
     });
 
     viewPass.enabled = !!st && !S.stroll;
-    contactPass.enabled = airPass.enabled = quality.fine.air && !foot.playing; // both read the depth of an ordinary camera
+    contactPass.enabled = airPass.enabled = quality.fine.air && !filmed; // both read the depth of an ordinary camera
     if (viewPass.enabled) lightWeapon(dt, camera, viewScene, vsun, viewFill, rim, S.worldRenderer);
     drawPart(quality.level === 'high' ? 1 : sharpness.part); // each time: a new size of the window takes the buffers back to the whole
     for (let i = bench?.details?.repeat ?? 1; i > 0; i--) composer.render(dt);
@@ -2671,4 +2678,5 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Debug hook for testing (state is client-side only; the server stays authoritative).
-if (params.get('debug') === '1') window.__S = Object.assign(S, { leaveOut, people, guide, quests, foot, effects, renderer, composer, camera, setCameraFrom, settings, quality, sharpness });
+if (params.get('debug') === '1') window.__S = Object.assign(S, { leaveOut, people, guide, quests, games, effects, renderer, composer, camera, setCameraFrom, settings, quality, sharpness });
+if (window.__S) Object.defineProperty(window.__S, 'foot', { get: () => games.get('football') }); // what the checks look at

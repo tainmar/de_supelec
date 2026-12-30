@@ -17,11 +17,11 @@ fn a_football_match_is_announced_to_everybody_but_its_host() {
     let (_, walker) = enter(json!({ "t": "campus", "name": "Walker" }));
     let (_, fighter) = enter(json!({ "t": "create", "name": "Fighter", "private": true }));
     let campus = seat.room.lock().unwrap().code.clone();
-    hub.announce_football("ABCDE", "Host", Some(&(campus, seat.id)));
-    let news = [json!({ "t": "newfoot", "code": "ABCDE", "n": "Host" })];
-    assert_eq!(walker.of_type("newfoot"), news);
-    assert_eq!(fighter.of_type("newfoot"), news, "in a match of Counter-Strike too");
-    assert!(host.of_type("newfoot").is_empty());
+    hub.announce_play("football", "ABCDE", "Host", Some(&(campus, seat.id)));
+    let news = [json!({ "t": "newplay", "g": "football", "code": "ABCDE", "n": "Host" })];
+    assert_eq!(walker.of_type("newplay"), news);
+    assert_eq!(fighter.of_type("newplay"), news, "in a match of Counter-Strike too");
+    assert!(host.of_type("newplay").is_empty());
 
     // a deployment waits for football as for the other matches
     assert_eq!(hub.health(2)["matches"], 3);

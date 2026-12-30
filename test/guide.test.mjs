@@ -71,7 +71,7 @@ test('the door, the race and the pitch: what the button of the moment does decid
   assert.deepEqual(live(l, 3, { speed: 400 }), ['run', null]);
   l.stage = 'there';
   assert.equal(live(l, 3).at(-1), 'pitch');
-  assert.equal(live(l, 1, { action: 'foot' }).at(-1), 'play');
+  assert.equal(live(l, 1, { action: 'game' }).at(-1), 'play');
 });
 
 test('coming back elsewhere, or north again, is neither a walk nor a look around', () => {

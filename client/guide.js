@@ -58,7 +58,7 @@ export class Lesson {
       case 'lead': return first ?? (lost ? 'follow' : null);
       case 'door': return action === 'open' ? 'door' : 'reach';
       case 'run': return !made.has('run') ? 'run' : lost ? 'follow' : null;
-      case 'there': return action === 'foot' ? 'play' : 'pitch';
+      case 'there': return action === 'game' ? 'play' : 'pitch';
       default: return null;
     }
   }

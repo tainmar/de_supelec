@@ -1,5 +1,6 @@
 // Five-a-side football in the gym of the school, the "Cratère". One walks in, presses E and plays; those who stay on the
 // campus see the match from the edge of the court or from the railings of the first floor.
+// It is a mini-game like the others: ../games/README.md says what the campus asks of it, and what `game` gives.
 import * as THREE from '/vendor/three.module.js';
 import { ACT, FootballMatch, PHASE } from './match.js';
 import { Stage, TEAMS, ground } from './stage.js';
@@ -14,17 +15,23 @@ const POLL = 10000;      // ms between two looks at the list of matches
 const DOZE = 10000;      // as in crates/football-server/src/room.rs
 const MOVES = { [ACT.NUTMEG]: 'Petit pont !', [ACT.ELASTICO]: 'Crochet !', [ACT.ROULETTE]: 'Roulette !', [ACT.FLICK]: 'Sombrero !' };
 
-export class Football {
-  // game: { scene, camera, audio, phone, hello(): who one is, enter(), left(message), quest(id), toast(text), invite(url), touched(), lost() }
-  constructor(game) {
-    Object.assign(this, { game, match: null, stage: null, playing: false, opening: false, list: [], polled: 0, humans: [], names: [], sayTimer: 0 });
-    this.controls = new Controls($('foot'));
+export default class Football {
+  news = 'lance un match de foot dans le Cratère, coup d’envoi dans 30 s';
+  awaits = 'le match de foot t’attend dans le Cratère';
+  playing = false;
+  opening = false;
+  turn = 0; // goes up when a match is put away: one that opens too late is not kept
+
+  // Its screen was drawn before the mini-games had a folder each: it is in index.html and style.css, not in game.root.
+  init(game) {
+    Object.assign(this, { game, match: null, stage: null, last: null, list: [], polled: 0, humans: [], names: [], sayTimer: 0 });
+    this.controls = new Controls($('foot'), game.on);
     $('footA').textContent = TEAMS[0].name; $('footB').textContent = TEAMS[1].name;
-    $('footMenu').addEventListener('click', () => this.pause(true));
-    $('footResume').addEventListener('click', () => this.pause(false));
-    $('footLeave').addEventListener('click', () => this.leave());
-    $('footInvite').addEventListener('click', () => game.invite(`${location.origin}/?foot=${this.match.code}`));
-    document.addEventListener('keydown', (e) => {
+    game.on($('footMenu'), 'click', () => this.pause(true));
+    game.on($('footResume'), 'click', () => this.pause(false));
+    game.on($('footLeave'), 'click', () => this.leave());
+    game.on($('footInvite'), 'click', () => game.invite(`${location.origin}/?foot=${this.match.code}`, 'Rejoins mon match de foot dans le Cratère'));
+    game.on(document, 'keydown', (e) => {
       if (!this.playing || e.code !== 'Escape') return;
       e.preventDefault(); e.stopPropagation();
       this.pause($('footPause').classList.contains('hidden'));
@@ -32,9 +39,12 @@ export class Football {
   }
 
   // Is this place of the map on the pitch?
-  onPitch([x, y, z]) {
+  near([x, y, z]) {
     return Math.abs(y - PITCH.y) < PITCH.wall[0] * PITCH.unit && Math.abs(x - PITCH.x) < PITCH.wall[1] * PITCH.unit && z > PITCH.z && z < PITCH.z + 120;
   }
+
+  // The inhabitants leave the pitch to a match.
+  clears(pos) { return !!this.match?.ready && this.near(pos); }
 
   // Is the match being played cut off from the server for the moment?
   get cut() { return this.playing && this.match.link.lost; }
@@ -46,20 +56,23 @@ export class Football {
     if (this.playing || this.opening) return;
     this.stop();
     this.opening = true;
+    const { turn } = this;
     try { await this.open({ t: 'play', ...this.game.hello(), code: code || undefined }); } catch (e) {
       console.error(e);
+      if (turn !== this.turn) return;
       this.opening = false;
       this.game.toast('Le terrain de foot est fermé pour le moment.');
     }
   }
 
   async open(hello) {
-    const match = await FootballMatch.open(hello, {
+    const { turn } = this, match = await FootballMatch.open(hello, {
       text: (m) => { if (this.match === match) this.hear(m); },
       event: (...e) => this.happen(...e),
       lost: () => { this.controls.tapped = 0; this.game.lost(); }, // a tap meanwhile is not a late pass; what is still held counts
       close: (code) => { if (this.match === match) this.lost(code); },
     });
+    if (turn !== this.turn) { match.close(); return; }
     this.match = match;
   }
 
@@ -74,7 +87,6 @@ export class Football {
       floodlight(true);
       this.controls.reset(); this.controls.on = true; this.controls.used = performance.now();
       $('footPause').classList.add('hidden');
-      document.documentElement.classList.add('football');
       $('foot').classList.remove('hidden');
       this.said = '';
       this.game.enter();
@@ -148,17 +160,30 @@ export class Football {
     this.controls.used = performance.now();
   }
 
-  // Out of the campus: the other maps have no pitch.
-  away() {
+  // The campus takes the player out.
+  end() { this.stop(); }
+
+  // The match as it stands for whoever plays it, or null.
+  score() {
+    const s = this.playing && this.last;
+    return s ? { points: [...s.score], side: s.me < 5 ? 0 : 1, over: s.phase === PHASE.END } : null;
+  }
+
+  // Out of the campus: the other maps have no pitch. The goals are kept for the next visit.
+  dispose() {
     this.stop();
-    if (this.ground) this.ground.visible = false;
+    clearTimeout(this.sayTimer);
+    this.ground?.removeFromParent();
   }
 
   // Ends the match for this page, watched or played.
   stop() {
+    this.turn++;
     this.match?.close();
+    // what each body made for itself, and Stage.dispose leaves: its bones as a picture, the shadow at its feet
+    for (const b of this.stage?.bodies ?? []) b?.root.traverse((o) => { o.skeleton?.dispose(); if (o.parent === b.root && o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
     this.stage?.dispose();
-    this.match = this.stage = null;
+    this.match = this.stage = this.last = null;
     this.humans = [];
     this.opening = false;
     if (!this.playing) return false;
@@ -168,7 +193,6 @@ export class Football {
     this.controls.on = false; this.controls.reset();
     $('foot').classList.add('hidden'); $('footPause').classList.add('hidden');
     $('footSay').classList.remove('on'); $('footFlair').classList.remove('on');
-    document.documentElement.classList.remove('football');
     this.game.lost();
     history.replaceState(null, '', '/');
     return true;
@@ -190,11 +214,12 @@ export class Football {
     try { this.list = await (await fetch('/foot/matches', { cache: 'no-store' })).json(); } catch { return; }
   }
 
-  // Every frame on the campus. at: where one is, in units
-  update(now, dt, at) {
+  // Every frame on the campus.
+  update(dt) {
+    const now = performance.now(), at = this.game.at(); // where one is, in units
     this.poll(now);
-    if (!this.ground && at) this.game.scene.add(this.ground = ground());
-    if (this.ground) { this.ground.visible = true; this.ground.swing(dt); }
+    if (at && !this.ground?.parent) this.game.scene.add(this.ground ??= ground());
+    this.ground?.swing(dt);
     if (!this.playing && !this.opening && at) {
       const d = Math.hypot(at[0] - PITCH.x, at[1] - PITCH.y);
       if (!this.match && this.list.length && d < NEAR && !this.watching) {
@@ -215,6 +240,8 @@ export class Football {
 
   // Where one listens from: between the camera and the play.
   get ear() { return this.game.camera.position.clone().lerp(this.stage.ball.getWorldPosition(new THREE.Vector3()), 0.75); }
+  // What the eye gets used to: the camera of a match is behind a wall.
+  get eye() { return this.stage.middle(); }
 
   film(camera, dt) {
     if (this.last) this.stage?.look(camera, this.last, dt);

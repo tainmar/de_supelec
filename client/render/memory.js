@@ -70,6 +70,14 @@ const bytes = (list, n, stride, of, scale) => {
 };
 // Unit vectors on four bytes instead of twelve; places in the lightmap, from 0 to 1, on four instead of eight.
 export const directions = (list) => new THREE.BufferAttribute(bytes(list, list.length / 3, 4, Int8Array, 127), 4, true);
-// Places in a picture that repeats: half as many bytes, exact to a tenth of a unit up to 256.
-export const repeats = (list) => new THREE.Float16BufferAttribute(Uint16Array.from(list, THREE.DataUtils.toHalfFloat), 2);
+// Places in a picture that repeats: half as many bytes, exact to an eighth of a unit up to 256.
+export function repeats(list) {
+  const halves = new Uint16Array(list.length);
+  for (let i = 0; i < halves.length; i++) halves[i] = THREE.DataUtils.toHalfFloat(list[i]);
+  return new Halves(halves, 2);
+}
+// three.js decodes them in getX and getY only: whoever reads with getComponent (tools/scene/export.mjs) got the bits
+class Halves extends THREE.Float16BufferAttribute {
+  getComponent(i, k) { return THREE.DataUtils.fromHalfFloat(super.getComponent(i, k)); }
+}
 export const places = (list) => new THREE.BufferAttribute(bytes(list, list.length / 2, 2, Uint16Array, 65535), 2, true);

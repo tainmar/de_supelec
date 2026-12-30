@@ -66,5 +66,9 @@ test('a bullet knows what it met', () => {
     const v = map.faceInts[fi * 6], n = map.faceInts[fi * 6 + 1], p = [0, 1, 2].map((k) => { let s = 0; for (let i = 0; i < n; i++) s += map.verts[(v + i) * 3 + k]; return s / n; });
     if (surfaces.at(0, p, [...map.faceFloats.subarray(fi * 19, fi * 19 + 3)])) known++;
   }
+  const board = map.entities.find((e) => e.kind === 'board' && e.look?.startsWith('70x69x28 fabric')), o = board.origin.split(' ').map(Number), a = Number(board.angles.split(' ')[1]) * Math.PI / 180;
+  const { at, normal } = surfaces.onBoard([o[0] - Math.sin(a) * 3, o[1] + Math.cos(a) * 3, o[2] + 60]);
+  assert.ok(Math.abs(Math.hypot(at[0] - o[0], at[1] - o[1]) - 1.4) < 0.01 && normal[0] * (at[0] - o[0]) + normal[1] * (at[1] - o[1]) > 0, 'on the cloth of a display board, on the side it came from');
+  assert.equal(surfaces.onBoard([o[0], o[1], o[2] + 10]), null, 'not between its feet');
   assert.ok(known >= Math.ceil(numfaces / 50) * 0.99, `${known} faces found`);
 });

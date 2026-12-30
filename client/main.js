@@ -1900,6 +1900,7 @@ function handleEvent(ev, priv = false) {
 function struck(at, tr, normal, weapon, pellet) {
   const w = WEAPONS[weapon], kind = tr.sky || tr.fraction === 1 ? null : S.worldRenderer.surfaceAt(tr);
   // at the edge of a wall, a small one: a large one would hang in the air
+  const board = kind === null && !tr.sky && tr.fraction < 1 && S.worldRenderer.covers.onBoard(at);
   const [x, y, z] = normal, flat = Math.hypot(x, y), along = flat > 0.1 ? [-y / flat, x / flat, 0] : [1, 0, 0];
   const up = [y * along[2] - z * along[1], z * along[0] - x * along[2], x * along[1] - y * along[0]];
   const edge = kind && [[along, 5], [along, -5], [up, 5], [up, -5]].some(([side, d]) => {
@@ -1907,7 +1908,7 @@ function struck(at, tr, normal, weapon, pellet) {
     return S.world.traceLine(past(2), past(-2)).fraction === 1;
   });
   const scale = (edge ? 0.55 : 1) * (pellet ? 0.6 : w?.slot === 2 && weapon !== 'deagle' ? 0.8 : weapon === 'awp' ? 1.35 : 1);
-  effects.impact(at, normal, { sky: tr.sky, onto: S.worldRenderer.leafOf(tr.ent), kind, scale });
+  effects.impact(board ? board.at : at, board ? board.normal : normal, { sky: tr.sky, onto: S.worldRenderer.leafOf(tr.ent), kind: board ? board.kind : kind, scale });
 }
 
 // The bottles and cups a bullet goes through, or that a blast throws down.

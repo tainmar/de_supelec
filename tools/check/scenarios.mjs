@@ -503,6 +503,11 @@ export const SCENARIOS = {
         await phone.frames(6, 33);
         await phone.frames(1, 33, { drawn: true, small: true });
         most = await drawn(name);
+        if (name === 'football') { // somebody else takes the place of a player in the middle of a match: their body too is given back
+          await phone.page.evaluate(() => { const { stage } = window.__S.foot, i = stage.bodies.findIndex(Boolean); stage.bodies[i].look = null; });
+          await phone.frames(2, 33);
+          await drawn(name);
+        }
         // one time as if one left the campus, the other back to it
         assert.equal(await phone.page.evaluate((turn) => { const { games } = window.__S; if (turn % 2) games.dispose(); else games.leave(); return games.playing || games.busy; }, turn), false);
         await phone.frames(4, 33);

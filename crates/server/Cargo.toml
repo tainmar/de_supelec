@@ -7,6 +7,7 @@ publish.workspace = true
 [dependencies]
 sim = { path = "../sim" }
 football-server = { path = "../football-server" }
+play-server = { path = "../play-server" }
 axum = { version = "0.8", features = ["ws"] }
 tokio = { version = "1", features = ["fs", "macros", "net", "rt-multi-thread", "signal", "sync", "time"] }
 futures-util = { version = "0.3", default-features = false, features = ["sink"] }

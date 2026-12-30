@@ -25,6 +25,7 @@ pub struct Pace {
     answers: VecDeque<Instant>,
     /// what an answer takes when nothing waits on the way
     trip: Duration,
+    measured: bool,
     /// when it was last seen to be so
     sure: Instant,
     doubt: Duration,
@@ -43,11 +44,26 @@ impl Default for Pace {
     fn default() -> Self {
         let trip = Duration::from_secs(1);
         let (unread, answers) = (VecDeque::new(), VecDeque::new());
-        Self { number: 0, marked: None, unread, answers, trip, sure: Instant::now(), doubt: DOUBT[0], emptying: false }
+        Self {
+            number: 0,
+            marked: None,
+            unread,
+            answers,
+            trip,
+            measured: false,
+            sure: Instant::now(),
+            doubt: DOUBT[0],
+            emptying: false,
+        }
     }
 }
 
 impl Pace {
+    /// What an answer takes when nothing else waits on the way, there and back. None before the first one.
+    pub fn trip(&self) -> Option<Duration> {
+        self.measured.then_some(self.trip)
+    }
+
     /// The ping to send after a message, if it is time for one.
     pub fn mark(&mut self) -> Option<Message> {
         self.marked.is_none_or(|at| at.elapsed() >= MARK_EVERY).then(|| self.ping())
@@ -73,8 +89,10 @@ impl Pace {
                 // the network itself, even if it takes longer than before: a phone that goes from the wifi to a train
                 self.doubt = if took > self.trip + LATE { DOUBT[0] } else { (self.doubt * 2).min(DOUBT[1]) };
                 (self.trip, self.sure) = (took, now);
+                self.measured = true;
             } else if took <= self.trip + LATE / 2 {
                 (self.trip, self.sure) = (self.trip.min(took), now);
+                self.measured = true;
             }
             self.answers.push_back(now);
         }

@@ -73,9 +73,13 @@ One game that throws is put away until the next visit and the campus goes on; th
 
 ## The server side
 
-The server decides the result; the page shows it and, if the game needs it, plays ahead. A game has its WebSocket apart from the rooms of the campus, as `/foot` (`crates/football-server/`), and uses `client/link.js`, which comes back by itself after a cut. `Hub::announce_play(name, code, host, from)` tells everybody on the campus that one starts: the page shows the `news` of the game and joins with `play(code)`.
+The server decides the result; the page shows it and, if the game needs it, plays ahead. A game has its WebSocket apart from the rooms of the campus, as `/foot`, and uses `client/link.js`, which comes back by itself after a cut. `Hub::announce_play(name, code, host, from)` tells everybody on the campus that one starts: the page shows the `news` of the game and joins with `play(code)`.
 
-What a second game should share with football on the server, and in which order, is in `docs/progress/mini-game-interface.md`.
+`crates/play-server/` does all that is not the rules: rooms and their codes, places, who falls asleep, is cut off or comes back, the end of a game for the accounts and the quests, the WebSocket and slow phones. A game gives it a type that is a `Game` (`crates/play-server/src/room.rs`): its path, its places, its ticks a second, then `sit`, `hear`, `step`, `write`… `crates/football-server/src/lib.rs` is the example, and the tests of `room.rs` hold a game of a few lines. To add one:
+
+1. the rules in a crate without a clock nor a dependency, as `crates/football/`;
+2. a crate for its `Game`, and `pub type MyGame = Rooms<…>`;
+3. in `crates/server`, its router, its summary in `/health` and its announcement, beside those of football.
 
 ## How the next ones plug in
 

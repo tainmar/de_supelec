@@ -13,7 +13,8 @@ use axum::http::{HeaderMap, Method, StatusCode, header};
 use axum::middleware::{from_fn, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{any, get};
-use football_server::{Football, Held, Visitor};
+use football_server::Football;
+use play_server::{Held, Visitor};
 use serde_json::{Value, json};
 use std::collections::HashMap;
 use std::net::SocketAddr;
@@ -39,7 +40,7 @@ pub fn router(site: Arc<Site>, accounts: Accounts) -> Router {
         .route("/local-models.bin", get(local_models))
         .fallback(file)
         .with_state(site.clone())
-        .merge(football_server::router(site.football.clone()))
+        .merge(play_server::router(site.football.clone()))
         .merge(account_routes::router(accounts.clone()))
         .layer(from_fn_with_state(accounts, identify))
         .layer(Extension(crowd.clone()))

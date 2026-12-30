@@ -86,10 +86,20 @@ export const SCENARIOS = {
     assert.fail(`only ${opened} doors could be walked through`);
   },
 
-  // An exam from the first question to the grade.
+  // Janet offers the safety slide, then Ferrié offers the full exam.
   async exam(phone, { shot }) {
     await phone.enter();
     await phone.stand([-1120, 5008, 78], -90);
+    assert.equal(await text(phone, '.t-action'), 'Agrandir la projection');
+    await phone.tap('.t-action');
+    assert.ok(await phone.visible('#projection'));
+    assert.ok(!await phone.visible('#examMenu'));
+    await shot('Janet');
+    await phone.page.locator('#projectionClose').tap();
+    await phone.frames(4);
+    assert.ok(!await phone.visible('#projection'));
+
+    await phone.stand([-768, -1568, 266], -90);
     assert.equal(await text(phone, '.t-action'), 'Passer un examen');
     await phone.tap('.t-action');
     await phone.page.locator('#examBody button').first().tap();

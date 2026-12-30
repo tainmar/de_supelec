@@ -115,10 +115,9 @@ pub fn place_at(x: f64, y: f64, feet: f64) -> Option<&'static str> {
     PLACES.iter().find(within).map(|p| p.name)
 }
 
-/// Whether a player sits in a lecture theatre. The places are rectangles that spill over the lawn: there must be a roof
-/// overhead.
+/// Only four lecture theatres hold exams. Their rectangles spill over the lawn, so check for a roof too.
 pub fn in_amphi(world: &World, [x, y, z]: V3, usehull: usize) -> bool {
-    if !place_at(x, y, z - PLAYER_MAXS[usehull][2]).is_some_and(|name| name.starts_with("Amphi")) {
+    if !place_at(x, y, z - PLAYER_MAXS[usehull][2]).is_some_and(|name| name.starts_with("Amphi") && name != "Amphi Janet") {
         return false;
     }
     let up = world.trace_line([x, y, z], [x, y, z + 1000.0]);

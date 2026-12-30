@@ -1,32 +1,34 @@
 {
   "student": [
-    "J’ai rien compris au cours d’automatique. Le prof non plus, je crois.",
-    "Le TD, c’est obligatoire ? Non mais… obligatoire obligatoire ?",
-    "J’ai fait la transformée de Laplace de ma vie sociale : ça converge vers zéro.",
-    "Si tu cherches quelqu’un qui a les annales, tu cherches la même personne que moi.",
-    "Je suis en avance. Enfin, en avance pour le cours de demain.",
-    "Un RER toutes les quinze minutes, qu’ils disaient.",
-    "Gif-sur-Yvette, son plateau, ses champs, son absence totale de bars.",
-    "J’ai signé pour l’élite de la nation, je mange des pâtes au beurre depuis lundi.",
-    "Tu fais quoi comme option ? Moi je fais « on verra ».",
-    "J’ai codé toute la nuit. Il manquait un point-virgule.",
-    "Mon binôme de TP est introuvable depuis septembre.",
-    "Je révise. Là, en marchant. C’est une technique.",
-    "Paraît qu’il y a un vieux PC au BDE qui tourne encore. Personne n’ose l’éteindre.",
-    "Au BDE ils ont un ordi à tube avec un jeu dessus. Productivité du campus : moins quarante pour cent.",
-    "On m’a dit que l’ingénieur sait tout faire. J’ai pas réussi à ouvrir la fenêtre.",
-    "Le campus est grand, mais je l’ai surtout traversé en courant."
+    ["Tu vas en amphi, toi ?", "Je te demande parce que la feuille circule. Si tu pouvais signer pour moi…", "Évite juste de signer deux fois. Je vais peut-être y aller."],
+    ["L’amphi, tu peux le sécher. Le TD, tu te lèves.", "Et la feuille en amphi ? Si tu passes en conseil, ils regardent si t’es venu.", "Quand t’as les notes que j’ai, t’as intérêt à avoir de bons copains en amphi."],
+    ["Tu sais comment je sais qu’on est à deux semaines des partiels ?", "Depuis septembre je suis le polar.", "Et là, tout le monde est sympa avec moi."],
+    ["Si t’as quinze jours devant toi, commence par les annales.", "Quand tu bloques, demande à un polar de t’expliquer le corrigé.", "Si c’est toi le polar, désolé. T’as quinze jours de boulot."],
+    ["J’ai fait une annale de nikanal, là. Je me sens vachement mieux.", "Sur la suivante, j’ai su faire l’exo sans regarder le corrigé.", "C’était le même exo."],
+    ["SS1, j’avais attendu la dernière semaine pour ouvrir les annales.", "Pour SS2 j’ai tellement les boules que j’ai pris de l’avance.", "J’ai déjà demandé à mon pote s’il pouvait me réexpliquer SS1."],
+    ["En physique du solide, je bloque sur un truc du poly.", "La première fois que le prof écrit « on en déduit immédiatement »."],
+    ["Tu connais quelqu’un qui a pigé la mécanique quantique ?", "Ca n'existe pas."],
+    ["En archi, tu saurais m’expliquer les sémaphores ?", "Sur le papier j’ai pigé. En Java, j’ai deux trucs qui attendent et rien qui tourne."],
+    ["Pour le projet info, mon binôme veut proposer son propre sujet.", "Moi, celui qu’on nous a donné me foutait déjà les jetons.", "Il m’a dit « t’inquiète, c’est que du Java ». C’est bien ce qui m’inquiète."],
+    ["Enfin une matière où je vais pouvoir me refaire une moyenne !", "Le projet info. Tu peux proposer ton sujet et tout faire en Java.", "Mon binôme m’a déjà demandé trois fois si j’étais sûr de vouloir bosser avec lui."],
+    ["Tu passes jeudi soir ?", "J’ai TL le vendredi après-midi. Je m’étais promis de rentrer tôt.", "Je viens de croiser mon binôme. Il m’a demandé à quelle heure on partait ensemble."],
+    ["Tu cherches le vieux PC du BDE ?", "Celui du fond. Si quelqu’un te dit qu’il finit sa partie, prends une chaise."],
+    ["Les Dix’It m’ont encore demandé si j’avais sept minutes à leur accorder.", "J'étais un Insomnia. Au moins, ils ont arrêté de me demander l’heure à sept heures sept."],
+    ["Tu veux faire le BDE ? J’espère que t’aimes bien rendre service.", "Pendant la campagne tu promets tout à la promo. Si tu gagnes, t’es un esclave pendant 1 an."],
+    ["On m’a dit « si tu veux taffer, va à la JE ».", "J’ai un pote à J2S. Il dit que c’est super sympa et qu’il me racontera.", "Ça fait trois jeudis qu’il a un truc à finir."],
+    ["T’as déjà vu les gens faire du yoga ?", "J’ai cru qu’ils faisaient la sieste. Quand j’ai su que ça donnait des points, j’ai regretté le rugby."],
+    ["T’as eu gym en musique à midi ? Comment t’as fait ?", "On m’avait vendu un sport facile et marrant.", "On avait oublié de me dire que ça allait me couter tous mes points."],
+    ["Tu loges quelqu’un pour la Semaine Européenne ?", "Mon voisin a une fille dans sa piaule.", "Il vient de passer l’aspi. Je savais même pas qu’il en avait un."],
+    ["Tu vois le beau gosse en polo, là ? Il est au Forum.", "Bon, d’accord, je viens de te décrire la moitié du Forum."],
+    ["Tu fais le TOSS, cette année ?", "J’ai des potes de Centrale qui viennent passer le week-end à Gif.", "Ça fait 6 mois que je leur dis qu’on est bons au foot. Va falloir assurer."]
   ],
   "teacher": [
-    "C’est trivial. Je vous laisse le démontrer.",
-    "Vous n’étiez pas à mon cours. Personne n’y était, remarquez.",
-    "La moyenne était de six. Je suis assez content.",
-    "De mon temps, on résolvait ça à la règle à calcul.",
-    "Le sujet d’examen est simple. Enfin, je le trouve simple.",
-    "Je cherche un vidéoprojecteur qui fonctionne. Depuis 1998.",
-    "Le polycopié est en ligne. Il y a juste une erreur de signe. Je ne dirai pas où.",
-    "Un système stable, c’est un système que les étudiants n’ont pas touché.",
-    "Vous avez une question ? Non ? Parfait, alors c’est compris."
+    ["L’amphi est facultatif. Faites quand même passer la feuille, s’il vous plaît.", "En fin d’année, si vous passez en conseil, la question de votre présence va se poser.", "Et non, je ne me souviendrai pas de votre pull."],
+    ["Le TD, lui, est obligatoire.", "C’est d’ailleurs agréable de pouvoir enfin mettre des visages sur toutes ces signatures."],
+    ["Vous avez tous trouvé le résultat de l’annale de l’an dernier.", "J’ai changé le signe de la question deux. On reprend ?"],
+    ["Vous pouvez venir me voir à la fin de l’amphi si le poly n’est pas clair.", "De préférence avant les quinze derniers jours. Il y a un peu de monde à ce moment-là."],
+    ["Oui, vous pouvez travailler en binôme.", "Je veux simplement entendre celui qui a dit « on » m’expliquer ce qu’il a fait."],
+    ["Vous m’avez déjà posé cette question au dernier TD.", "Cette fois, je vous propose de garder la feuille sur laquelle je vais vous répondre."]
   ],
   "cook": [
     "Steak ou poisson ? Le poisson, c’est aussi du steak.",
@@ -58,111 +60,140 @@
   ],
   "places": {
     "BDE": [
-      "Touche pas au vieux PC, il est là depuis plus longtemps que nous.",
-      "Le PC du fond ? Assieds-toi, il y a sûrement une partie en cours.",
-      "La compta du BDE ? Quelle compta ?"
+      ["Sept voix. Il a fallu sept voix pour que je me retrouve à racléter à chaque fin de soirée.", "J’ai demandé un coup de main à un pote d’Insomnia.", "Il est allé poser une pêche dans un coin de la poly."],
+      ["La licence 4 ? C'est une blague ?", "Mate-Yeux-Blanche a dit qu’on arrêtait. Si quelqu’un a un accident, c’est qui qui prend ?", "Après, le cocktail à la bière, je reconnais qu’on peut faire mieux."],
+      ["Le PC du fond ? Assieds-toi, il y a sûrement une partie en cours.", "On devait juste en faire une en attendant les autres. Ils jouent aussi, maintenant."]
+    ],
+    "Couloir des assos": [
+      ["Regarde le panneau de 2010. Dix’It à gauche et Insomnia à droite.", "Sept voix d’écart. Quatre personnes qui changent d’avis et tu inverses les deux logos.", "T'es ingénieur toi non ?"],
+      ["Insomnia, c’était la liste de Maxence L'hermite. Maintenant c’est le BDL.", "On s’est bien marrés, même à sept voix près."],
+      ["La SONO recrute au BDL.", "Pour mixer, tu peux apprendre. Pour tenir toute la soirée et remballer derrière, faut être solide.", "Les mecs qui viennent de se taper une campagne, tu sais déjà qu’ils sont motivés."],
+      ["Le Cercle Europe cherche des piaules pour la Semaine Européenne.", "Un pote a proposé la sienne. Depuis, il veut savoir qui il héberge.", "Il m’a demandé trois fois si j’avais vu les photos."]
     ],
     "BDA": [
-      "On cherche un batteur. Et une batterie.",
-      "La pièce de cette année dure quatre heures. C’est une comédie."
+      ["On refait un blind test. Tu veux te mettre avec nous ?", "La dernière fois, on connaissait tous le refrain. Personne n’a retrouvé le titre.", "On s’est rappelé le titre en rentrant. Tous en même temps."],
+      ["Tu veux deux places pour le concert de Beethoven ? Elles sont moins chères par le BDA.", "On a aussi des billets pour le musée. Là, bizarrement, tu peux encore choisir combien t’en veux."]
     ],
     "BDS": [
-      "On a perdu le ballon. Et le match.",
-      "Le tournoi, c’est jeudi. Il manque dix joueurs sur onze."
+      ["T’es libre le week-end du TOSS ?", "On fait venir les autres écoles pour se faire défoncer.", "Ah, toi tu voulais jouer ? Je cherche quelqu’un pour l’accueil…"],
+      ["Pour la gym en musique de midi, va falloir que quelqu’un se désiste.", "Si tu trouves quelqu’un qui lâche son créneau, tu me préviens ?", "C’est pour moi."],
+      ["Tu fais du foot ou du rugby ?", "Si c’est juste pour les points, le yoga marche aussi. Et t’as pas à laver tes crampons."]
     ],
     "J2S": [
-      "On n’a pas dormi, mais regarde ce que ça donne !"
+      ["Tu viens pour une mission à la JE ?", "Dis-moi ce que tu sais faire en Java, PHP, tu trouveras toujours une mission qui te convient.", "Après je dis pas que tu vas t'amuser..."],
+      ["Paraît qu’à la JE on est tous sérieux, à lunettes et pas très fun.", "On m’a demandé pourquoi je bossais encore. C'était un jeudi soir dernier, oui."]
     ],
     "Forum": [
-      "Bonjour ! Vous connaissez notre cabinet de conseil ?",
-      "Prends un stylo. Prends-en douze, on a commandé large."
+      ["Tu cherches quelqu’un du Forum ? Regarde du côté des beaux gosses en polo.", "Une fois j’ai voulu faire le malin. J’ai dit ça à un mec de la JE.", "Il m’a répondu « moi aussi, mon polo me va bien »."],
+      ["J’ai une entreprise à rappeler pour le Forum. Tu peux faire un peu de silence ?", "La dernière fois, ils m’ont demandé si je les appelais d’une soirée.", "J’étais à la cafèt’."]
     ],
     "CESAL": [
-      "Pour la caution, il faut le formulaire du formulaire.",
-      "La fuite est signalée depuis mars. On est dessus."
+      ["T’as vu Hergé Le Vil ?", "Il se souvient de ma piaule, de mon étage et de la soirée. J’aurais préféré l’inverse."]
     ],
     "Court-Circuit": [
-      "Le prochain numéro sort bientôt. On dit ça depuis deux numéros."
+      ["Le prochain numéro sort bientôt.", "On dit ça depuis deux numéros."]
     ],
     "Restaurant U": [
-      "C’est quoi, ça ? Non, sérieusement, c’est quoi ?",
-      "Le secret du RU, c’est d’arriver à 11 h 28.",
-      "J’ai pris le plat végétarien. Il y avait du jambon."
+      ["T’as vu mon binôme de TL ? Il était juste derrière moi.", "Il est encore à la soirée, je crois. Dans sa tête, en tout cas."]
     ],
     "Self du RU": [
-      "Y a la queue jusqu’à l’escalier, tous les midis."
+      ["Y a la queue jusqu’à l’escalier.", "J’aurais dû rester à la gym en musique. Au moins, là-bas, j’avais une place."]
     ],
     "Cafétéria": [
-      "Un café et je retourne travailler. C’est mon sixième.",
-      "Le café est mauvais, mais il est chaud. Enfin, il l’était."
+      ["Il est pour qui, ce café ? Si c’est pour moi, c’est non.", "Hier j’ai accepté un café. J’ai passé deux heures à expliquer une annale de SS2."],
+      ["Avant, au bar, tu choisissais entre vodka et whisky.", "Maintenant c'est cocktail au vin bière.", "J’ai goûté les deux. Je crois que je vais retourner chercher à boire dans ma piaule."],
+      ["T’as vu les polos à la table du fond ?", "Le Forum et J2S. Tu peux jouer à deviner qui est où avant qu’ils se retournent."]
     ],
     "Stand pizza": [
-      "Quatre fromages, dont trois identiques."
+      ["On partage une quatre fromages ?", "Tu prends la moitié qui ressemble à la photo, je prends le reste."]
     ],
     "Bibliothèque": [
-      "Chut.",
-      "Je viens pour le chauffage.",
-      "Ce livre a été emprunté une fois. En 1987."
+      ["Chut. On essaie de retrouver un corrigé de nikanal.", "Si t’as celui d’une autre année, passe toujours. Y a de grandes chances que ça colle."],
+      ["Je reprends la physique du solide depuis le début.", "Sur la première page, j’avais noté « à revoir après SS2 ». Ça m’avance bien."],
+      ["J’ai prêté mon poly à un gars qui voulait juste regarder une formule.", "Si tu le vois, dis-lui que je passe le partiel aussi."]
+    ],
+    "Salles de TD": [
+      ["Pour le sémaphore, imagine qu’il reste une place en gym en musique.", "Le premier qui la prend bloque tous les autres. Il faut qu’il la rende.", "C’est là que l’exemple déconne. Personne ne rend sa place."],
+      ["Il parait qu'on doit faire un diagramme de classes avant de coder.", "Moi, si je commence pas par le Java, je sais pas quelles classes mettre dans l’UML.", "Du coup j’ai deux versions du projet. Celle qui tourne et celle que j’ai dessinée."],
+      ["C’est en amphi que tu peux te faire signer par un copain.", "Ici, c’est TD. Oui, même pour la dernière séance."]
     ],
     "Amphi Janet": [
-      "Au premier rang, on voit tout. Surtout le prof qui te voit."
+      ["Tu te souviens de l’accueil des 1A ici ?", "J’avais gardé deux places pour des potes de prépa. Ils m’en avaient gardé une chacun, à l’autre bout."],
+      ["Tu peux te mettre tout en haut et me dire si tu m’entends ?", "Je dois monter sur scène tout à l’heure. J’aimerais autant qu’on entende la première phrase."],
+      ["C’est la sécurité électrique, aujourd’hui.", "La dernière fois que je suis venu en Janet, c’était pour voir les chorées."],
+      ["Tu vois le courant qui passe d’une main à l’autre ?", "J'ai intérêt à apprendre à me servir d'un défibrilateur."]
     ],
     "Amphi Boucherot": [
-      "Je dors mieux ici que dans ma chambre."
+      ["Tu la passes derrière toi quand t’as signé ?", "Attends, mon binôme vient de me demander de signer pour lui.", "Ah ben c’est bon, il y est déjà deux fois."],
+      ["J’ai fait le calcul. Pour les partiels, j’ai quinze jours et un pote qui lit les polys.", "Je viens de découvrir qu’il a aussi quatorze autres potes."]
     ],
     "Amphi Mesny": [
-      "Tu me gardes une place au fond ? Tout au fond."
+      ["Tu veux les annales de nikanal ?", "J’en ai plusieurs. Tu vas avoir l’impression que je t’ai filé trois fois la même."]
     ],
     "Amphi Ferrié": [
-      "C’est bien ici, le cours de signal ? Ah. Tant pis, je reste."
+      ["T’es venu en SS2 aussi, finalement ?", "Quand le mec qui m’a expliqué SS1 m’a dit qu’il flippait pour SS2, j’ai mis un réveil."]
     ],
     "Amphi Blondel": [
-      "Il a dit que ça tomberait pas. Donc ça tombera."
+      ["T’as un stylo pour la feuille ?", "J’en avais un, mais il est parti avec la feuille d’avant."]
     ],
     "Gymnase": [
-      "L’escalade, c’est comme les partiels : faut pas regarder en bas.",
-      "Je suis pas essoufflé. Je respire fort."
+      ["Je faisais du rugby avant. Là j’ai eu gym en musique à midi.", "C’est peinard et on se marre. Surtout quand je croise ceux qui voulaient le créneau."],
+      ["Tu les vois, allongés par terre ? C’est le yoga.", "Ça compte pour valider l’année. J’ai vérifié avant de m’inscrire."]
+    ],
+    "Salle de muscu": [
+      ["J’aide la SONO à remballer jeudi soir.", "J’ai porté une enceinte la dernière fois. Depuis, je viens ici."]
     ],
     "Grand hall": [
-      "Tu savais que c’était une sculpture ? Moi j’ai failli grimper dessus."
+      ["Le type du Forum que tu cherches, il est en polo.", "Oui, je sais, ça aide pas. Attends, je vais venir avec toi."]
     ],
     "Cour intérieure": [
-      "Le soleil ! Vite, personne ne bouge."
+      ["Ça fait du bien de prendre l’air cinq minutes entre deux TD.", "Entre deux amphis aussi, mais là je prends carrément la matinée."]
     ],
     "Court de tennis": [
-      "Out. Elle était out."
+      ["On fait un double ?", "On avait deux autres joueurs. Ils ont eu gym en musique à midi."]
     ],
     "Terrain de basket": [
-      "Le panier est trop haut. Ou alors c’est moi."
+      ["Tu veux jouer avec nous au TOSS ?", "Non merci je préfère le saut à l'élastique."]
+    ],
+    "Terrain de sport": [
+      ["Foot ou rugby ce week-end ?", "Les deux, si personne vient vérifier la taille du ballon."]
     ],
     "Résidence A": [
-      "Mon voisin joue de la guitare. Une chanson. Toujours la même."
+      ["J’ai promis ma piaule au Cercle Europe pour la Semaine Européenne.", "J’avais juste oublié que j’avais aussi besoin d’un endroit où dormir. J'espère que c'est UNE européenne."]
     ],
     "Résidence B": [
-      "La machine à laver a mangé ma deuxième chaussette."
+      ["Mon voisin héberge une Européenne. Il a rangé sa piaule de fond en comble.", "Si tu cherches ses affaires, elles sont dans ma piaule à moi."]
     ],
     "Résidence C": [
-      "La cuisine commune a développé sa propre culture."
+      ["On entend le même bout de chanson depuis ce matin.", "Mon voisin prépare un blind test pour le BDA. Nous, on aura au moins un point."]
     ],
     "Résidence I": [
-      "Dix minutes à pied jusqu’aux cours. Donc j’y vais pas."
+      ["Je me suis levé exprès pour aller signer en amphi.", "À mi-chemin, mon pote m’a dit qu’il l’avait déjà fait. J’ai fait demi-tour."]
     ],
     "Parvis": [
-      "La navette passe quand ? Personne ne sait. C’est une légende."
+      ["Tu montes en amphi ?", "Dis au prof que j’arrive. Enfin, dis rien, je vais le croiser en sortant."]
     ],
     "Parvis nord": [
-      "Assieds-toi, le béton est encore tiède."
+      ["Si tu vois quelqu’un du Cercle Europe, dis-lui qu’on a trouvé un matelas.", "Faut bien les loger, même si la plupart ne dorment pas dans leur lit."]
     ]
   },
   "chatter": [
-    "Attends, t’as eu combien, toi ?",
-    "Non mais je te jure !",
-    "Et là, le prof se retourne…",
-    "On avait dit pas de maths à midi.",
-    "T’as rendu le projet ? Quel projet ?",
-    "Sérieux ? Encore repoussé ?",
-    "Je dis juste que ça compilait chez moi.",
-    "Ce soir, soirée. Demain, regrets."
+    ["Tu me passes sept verres ?", "Tu vas me la faire à chaque soirée ?", "Bah quoi, on est sept.", "T’es tout seul, là."],
+    ["Alors, le BDL, ça fait quoi de perdre à sept voix près ?", "Je sais pas. Ça fait quoi de ranger pour toute la promo ?"],
+    ["T’as signé pour moi en amphi ?", "Ouais, comme d’hab, mais le prof a compté cette fois"],
+    ["Tu me prêtes tes annales d'électrotechnique ?", "De quelle année ?", "Ça change quelque chose ?", "Non, c’est vrai."],
+    ["Je t’ai pris un café. Tu viens avec nous ?", "Merde, c’est déjà dans deux semaines les partiels ?"],
+    ["T’as lu le sujet du TL ?", "Tu m’as dit que tu t’en occupais.", "À la copé, hier soir ?", "… Ouais, j’aurais dû me méfier."],
+    ["Tu vas au blind test du BDA ?", "Je suis nul. La dernière fois j’ai juste crié « la quatre ! ».", "La quatre du CD dans ma caisse. C’est grâce à toi qu’on a eu le point."],
+    ["Tu vois le beau gosse du Forum ?", "Lequel, celui en polo ?", "Ouais, à côté du gars de la JE.", "Bon, j’hésite encore entre les deux tables."],
+    ["Au TOSS, tu m’as mis avec qui ?", "Avec moi, on fait l’accueil des écoles.", "Quand j’ai dit que j’étais dispo, c’était pour jouer au foot…"],
+    ["Je te file mes annales de SS1. Avec les corrigés.", "Même pas en rêve.", "Je te présente le polar qui me les a expliqués.", "Même le prof, je lui lâche pas ma place en gym en musique."],
+    ["Je t’ai vu dormir au yoga.", "Je méditais.", "Je suis passé deux fois !", "Je sais. La deuxième, t’as dit « putain, j’aurais dû prendre ça »."],
+    ["Tu lui laisses ton lit pour la Semaine Européenne ? Et toi, tu dors où ?", "On verra bien…", "Elle aussi elle a dit ça ?", "Non, elle m’a demandé si je connaissais quelqu’un qui avait un matelas."],
+    ["Tu faisais partie des Insomnia, toi ? Tu veux rentrer à la SONO ?", "Je sais pas mixer.", "T’es resté jusqu’au bout pour porter les enceintes. Le reste on s'en fout. Sinon va au Barco"],
+    ["C’est quoi le moins mauvais, le cocktail au vin ou celui à la bière ?", "Celui au vin.", "T’as goûté celui au vin ?!", "J’ai goûté les deux."],
+    ["On peut proposer notre propre projet info, tu sais.", "Je sais. Tu veux faire quoi ?", "Un truc en Java qui trouve quelqu’un pour faire le projet avec moi."],
+    ["Tu viens jeudi ou t’as encore une mission pour la JE ?", "Tu sais, à la JE on sait aussi faire la fête.", "Bon, tu viens ?", "Pas ce jeudi."]
   ],
   "bump": [
     "Hé, doucement !",

@@ -88,22 +88,26 @@ export class PeopleView {
     }
   }
 
-  say(id, text) {
+  say(id, text, more) {
     const p = this.all.get(id);
     if (!p?.pos) return;
-    this.labels.set('p' + id, 'speech', p.name, text, (v) => p.shown && p.seen && !!v.set(p.pos[0], p.pos[2] + (ACTS[p.act] === 'sit' ? 58 : 80), -p.pos[1]), performance.now() + 3200 + text.length * 45);
+    p.more = more;
+    const duration = more ? 10000 : 3200 + text.length * 45;
+    this.labels.set('p' + id, 'speech', p.name, text, (v) => p.shown && p.seen && !!v.set(p.pos[0], p.pos[2] + (ACTS[p.act] === 'sit' ? 58 : 80), -p.pos[1]), performance.now() + duration);
   }
 
   // Whom a player at origin, looking towards yaw, would speak to.
-  nearest(origin, yaw) {
-    let best = null, least = TALK_REACH;
+  nearest(origin, yaw, time) {
+    let best = null, least = Infinity;
+    const x = Math.cos(yaw * DEG), y = Math.sin(yaw * DEG);
     for (const p of this.all.values()) {
       if (!p.pos || ACTS[p.act] === 'run' || Math.abs(p.pos[2] + 36 - origin[2]) > 60) continue;
       const dx = p.pos[0] - origin[0], dy = p.pos[1] - origin[1], d = Math.hypot(dx, dy);
-      const ahead = (Math.cos(yaw * DEG) * dx + Math.sin(yaw * DEG) * dy) / (d || 1);
-      if (ahead < 0.35 && d > 45) continue;
-      const score = d * (1.5 - ahead * 0.5);
-      if (d < TALK_REACH && score < least) { least = score; best = p; }
+      const ahead = (x * dx + y * dy) / (d || 1);
+      if (d >= TALK_REACH || (ahead < 0.35 && d > 45)) continue;
+      // Favour a speaker we're facing over someone brushing past us in a group.
+      const score = d + (1 - ahead) * 60 - (p.more > time && ahead > 0.8 ? 35 : 0);
+      if (score < least) { least = score; best = p; }
     }
     return best;
   }

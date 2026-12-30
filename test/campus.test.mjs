@@ -1,11 +1,21 @@
 // Checks on the open campus: the way out by the south door, the halls of residence, no hole outdoors.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { amphiAction } from '../shared/places.js';
 import { openMap, assertUpToDate, reachable, stroll, near, assertNoHole } from './map-tools.mjs';
 
 const campus = openMap('campus');
 
 test('the campus map is up to date with maps/src', () => assertUpToDate(campus));
+
+test('only the four exam rooms offer the exam action, even though Janet has a roof too', () => {
+  const action = (origin) => amphiAction(campus.world, { origin, usehull: 0 });
+  assert.equal(action([-976, 5056, 129]), 'projection');
+  assert.equal(action([1366, -1984, 271]), null);
+  for (const pos of [[-1392, -1088, 302], [-768, -1568, 302], [672, -1808, 302], [1696, -1536, 302]]) {
+    assert.equal(action(pos), 'exam');
+  }
+});
 
 test('from the hall, through the south door, to the halls of residence and back', () => {
   const way = [[49, -1300, 274], [130, -1492, 274], [49, -1640, 274], [49, -2300, 240], [49, -3870, 240], [-1200, -3230, 240], [-1590, -2420, 240], [-2350, -2010, 260], [-3120, -1230, 180], [-3500, -980, 180], [-4000, -915, 110], [-4650, -900, 98], [-5450, -890, 98], [-6950, -880, 98], [-6950, -1510, 98], [-7400, -1510, 98], [-9000, -1510, 98]];

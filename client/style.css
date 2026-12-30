@@ -189,7 +189,7 @@ button.link:hover:not(:disabled) { color: var(--text); }
 #radarMap { display: block; width: 180px; height: 180px; }
 #placeName { display: inline-block; margin-top: 4px; padding: 1px 10px; border-radius: 8px; background: rgba(0, 0, 0, .45); font-size: 13px; }
 #plan { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(88vw, 1100px); height: 78vh; border-radius: 10px; background: rgba(12, 14, 18, .9); z-index: 2; }
-#hud:has(#plan:not(.hidden)) #radar { visibility: hidden; }
+#hud:has(#plan:not(.hidden)) :is(#radar, #labels) { visibility: hidden; }
 #roomBadge { position: absolute; top: 224px; left: 14px; color: var(--muted); font-size: 12px; font-weight: 600; }
 #netinfo { position: absolute; top: 242px; left: 14px; color: var(--muted); font-size: 11px; font-weight: 500; }
 
@@ -437,6 +437,11 @@ html:not(.campus) #questHint, html:not(.campus) .t-quests, html.touch #questHint
 #questDone b { color: var(--accent); font-size: 13px; text-transform: uppercase; letter-spacing: 1px; }
 #questDone span { font-size: 20px; font-weight: 700; }
 #questMenu .panel { width: min(540px, 100%); }
+#projectionMenu .panel { width: min(1380px, 100%); }
+#projectionMenu .slide { overflow-x: auto; flex: none; touch-action: pan-x pan-y; }
+#projection { display: block; width: 100%; min-width: 760px; }
+#projectionMenu p { margin: 0; line-height: 1.45; color: var(--muted); }
+#projectionClose { align-self: flex-end; }
 #questList { list-style: none; margin: 0; padding: 0; }
 #questList li { display: flex; align-items: baseline; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); white-space: nowrap; }
 #questList span { overflow: hidden; text-overflow: ellipsis; }

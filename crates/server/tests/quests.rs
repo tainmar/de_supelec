@@ -89,18 +89,14 @@ fn an_exam_is_passed_above_ten_and_graded_once() {
 }
 
 #[test]
-fn exams_are_sat_in_the_five_lecture_theatres_not_on_the_lawn_along_their_windows() {
+fn exams_are_sat_in_the_four_teaching_rooms_but_never_in_janet_or_on_the_lawn() {
     let mut c = Candidate::new();
-    for o in [
-        [-1392.0, -1088.0, 302.0],
-        [-768.0, -1568.0, 302.0],
-        [672.0, -1808.0, 302.0],
-        [1696.0, -1536.0, 302.0],
-        [-976.0, 5056.0, 129.0],
-    ] {
+    for o in [[-1392.0, -1088.0, 302.0], [-768.0, -1568.0, 302.0], [672.0, -1808.0, 302.0], [1696.0, -1536.0, 302.0]] {
         c.room.put(c.id, o);
         assert_eq!(c.exam("physique").get("no"), None, "{o:?}");
     }
+    c.room.put(c.id, [-976.0, 5056.0, 129.0]); // Janet
+    assert_eq!(c.exam("physique")["no"], "place");
     c.room.put(c.id, [1366.0, -1984.0, 271.0]); // the plan says Amphi Boucherot there
     assert_eq!(c.exam("physique")["no"], "place");
 }

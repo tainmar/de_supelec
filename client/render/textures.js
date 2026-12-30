@@ -1,6 +1,9 @@
 // Procedural stand-ins for the map's WAD textures (the original .wad files are not available).
 // Every texture tiles seamlessly and keeps the aspect ratio declared in the BSP.
 
+import { drawBoard } from './boards.js';
+import { drawSafetySlide } from './safety.js';
+
 function hash(seed) {
   let h = 2166136261 >>> 0;
   for (let i = 0; i < seed.length; i++) { h ^= seed.charCodeAt(i); h = Math.imul(h, 16777619); }
@@ -477,36 +480,6 @@ G.mirror = (ctx, w, h) => {
   ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
   ctx.fillStyle = 'rgba(60,68,70,0.5)'; // joints between the panes
   for (const x of [1 / 3, 2 / 3]) ctx.fillRect(w * x - w * 0.001, 0, w * 0.002, h);
-};
-// Green chalkboard, two sliding panels, wiped and written over.
-G.chalkboard = (ctx, w, h, seed) => {
-  const r = rng(seed);
-  noiseFill(ctx, w, h, hex('#23423a'), 0.12, seed, 3, 4);
-  ctx.globalAlpha = 0.06; ctx.fillStyle = '#fff';
-  for (let i = 0; i < 14; i++) { ctx.save(); ctx.translate(r() * w, r() * h); ctx.rotate(r() * 0.6 - 0.3); ctx.fillRect(-w * 0.12, 0, w * 0.24, h * 0.07); ctx.restore(); }
-  ctx.globalAlpha = 0.75; ctx.fillStyle = '#e8ece4';
-  const lines = ['rot E = - ∂B/∂t', 'div B = 0', 'rot H = j + ∂D/∂t', 'div D = ρ', 'S(f) = |H(f)|² · E(f)', 'x(t) = Σ aₖ e^(2iπkt/T)', 'P = 3 V I cos φ', 'Z = R + jLω + 1/jCω'];
-  const fs = h * 0.068;
-  ctx.font = `italic ${fs}px "Segoe Print", "Comic Sans MS", cursive`; ctx.textBaseline = 'top';
-  lines.forEach((l, i) => ctx.fillText(l, w * (0.04 + (i % 4 > 1 ? 0.24 : 0) + (i > 3 ? 0.48 : 0)) + r() * w * 0.02, h * (i % 2 ? 0.62 : 0.14) + r() * h * 0.08));
-  ctx.globalAlpha = 1; ctx.fillStyle = '#b9b7ae';
-  ctx.fillRect(0, 0, w, h * 0.02); ctx.fillRect(0, h * 0.98, w, h * 0.02); ctx.fillRect(0, h * 0.49, w, h * 0.02); ctx.fillRect(w * 0.497, 0, w * 0.006, h);
-};
-// Projection screen of the Janet lecture theatre, with a slide in the middle (invented content).
-G.slide = (ctx, w, h) => {
-  ctx.fillStyle = '#8f8a80'; ctx.fillRect(0, 0, w, h);
-  const x = w * 0.2, sw = w * 0.6;
-  ctx.fillStyle = '#eef2fb'; ctx.fillRect(x, h * 0.04, sw, h * 0.92);
-  ctx.fillStyle = '#2b4a94'; ctx.font = `600 ${h * 0.1}px "Segoe UI", Arial, sans-serif`; ctx.textBaseline = 'middle';
-  ctx.fillText('Filtrage numérique : rappels', x + sw * 0.04, h * 0.15);
-  ctx.fillRect(x + sw * 0.04, h * 0.23, sw * 0.92, h * 0.01);
-  ctx.fillStyle = '#33383f'; ctx.font = `${h * 0.062}px "Segoe UI", Arial, sans-serif`;
-  ['• Un filtre est stable si ses pôles sont dans', '   le cercle unité', '• Réponse finie : toujours stable,', '   phase linéaire possible', '• Réponse infinie : moins de calculs', '• Travaux dirigés : jeudi, salle C2'].forEach((l, i) => ctx.fillText(l, x + sw * 0.05, h * (0.34 + i * 0.1)));
-  const gx = x + sw * 0.62, gy = h * 0.82, gw = sw * 0.32, gh = h * 0.46;
-  ctx.strokeStyle = '#33383f'; ctx.lineWidth = h * 0.008; ctx.beginPath(); ctx.moveTo(gx, gy - gh); ctx.lineTo(gx, gy); ctx.lineTo(gx + gw, gy); ctx.stroke();
-  ctx.strokeStyle = '#c4402c'; ctx.lineWidth = h * 0.012; ctx.beginPath();
-  for (let i = 0; i <= 80; i++) { const f = i / 80, g = f < 0.4 ? 0.9 + Math.sin(f * 40) * 0.03 : 0.9 / (1 + ((f - 0.4) * 9) ** 4) + Math.abs(Math.sin(f * 30)) * 0.05; ctx[i ? 'lineTo' : 'moveTo'](gx + f * gw, gy - g * gh); }
-  ctx.stroke();
 };
 // Rooms of the student clubs: their banners and what hung in their corridor, redrawn.
 const letters = (c, text, x, y, size, color, font = '900 SIZEpx Georgia, serif') => { c.fillStyle = color; c.font = font.replace('SIZE', size); c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, x, y); c.textAlign = 'left'; };
@@ -1159,10 +1132,9 @@ const MAP = {
   ...Object.fromEntries([['entrees', 'Entrées'], ['plats', 'Plats chauds'], ['garnitures', 'Garnitures'], ['desserts', 'Desserts'], ['plateaux', 'Dépose plateaux']].map(([id, name]) => [`sign_${id}`, (c, w, h) => G.plate(c, w, h, name)])),
   bib_books: (c, w, h, s) => G.books(c, w, h, s),
   bib_books2: (c, w, h, s) => G.books(c, w, h, s),
-  chalkboard: (c, w, h, s) => G.chalkboard(c, w, h, s),
   mirror: (c, w, h) => G.mirror(c, w, h),
   janet_seat: (c, w, h) => { c.fillStyle = '#2a2d33'; c.fillRect(0, 0, w, h); }, // the seats themselves: see interior.js
-  janet_screen: (c, w, h) => G.slide(c, w, h),
+  janet_screen: drawSafetySlide,
   sign_bib: (c, w, h) => G.plate(c, w, h, 'Bibliothèque'),
   sign_janet: (c, w, h) => G.plate(c, w, h, 'Amphi Janet'),
   sign_mesny: (c, w, h) => G.plate(c, w, h, 'Amphi Mesny'),
@@ -1264,7 +1236,8 @@ export function generateTexture(name, width, height) {
   const ctx = cv.getContext('2d', { willReadFrequently: true });
   const seed = hash(name);
   const gen = MAP[base];
-  if (gen) gen(ctx, w, h, seed);
+  if (base === 'chalkboard' || base.startsWith('board_')) drawBoard(ctx, w, h, base, rng(seed));
+  else if (gen) gen(ctx, w, h, seed);
   else {
     // Unknown texture: deterministic neutral color with light noise.
     const r = rng(seed);

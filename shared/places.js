@@ -54,9 +54,11 @@ export function placeAt(places, x, y, feet) {
   return places.find(([, x0, y0, x1, y1, lo = -1e9, hi = 1e9]) => x >= x0 && x <= x1 && y >= y0 && y <= y1 && feet >= lo && feet < hi)?.[0];
 }
 
-// Whether a player sits in a lecture theatre. The places are rectangles that spill over the lawn: there must be a roof overhead.
-export function inAmphi(world, { origin: [x, y, z], usehull }) {
-  if (!placeAt(PLACES, x, y, z - (usehull ? 18 : 36))?.startsWith('Amphi')) return false;
+// The lecture theatres' rectangles spill over the lawn, so check for a roof too.
+export function amphiAction(world, { origin: [x, y, z], usehull }) {
+  const place = placeAt(PLACES, x, y, z - (usehull ? 18 : 36));
+  if (!place?.startsWith('Amphi')) return null;
   const up = world.traceLine([x, y, z], [x, y, z + 1000]);
-  return up.fraction < 1 && !up.sky;
+  if (up.fraction >= 1 || up.sky) return null;
+  return place === 'Amphi Janet' ? 'projection' : 'exam';
 }

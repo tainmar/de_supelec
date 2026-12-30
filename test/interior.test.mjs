@@ -23,6 +23,15 @@ function* faces() {
 const all = [...faces()], look = (f) => lookOf(f.name, f.lo, f.hi, f.n, true)?.look ?? f.name;
 const plain = new Set(['fifties_wall03', 'murblanc', 'generic99', 'enjoy', 'enjoymirror', 'enjoyblak', 'enjoyblakmirror']); // every white plaster of the school in the sources
 
+test('switching materials keeps the same courses on the boards and the projector in Janet', () => {
+  const boards = all.filter((f) => f.name === 'chalkboard');
+  for (const fine of [false, true]) {
+    const names = boards.map((f) => lookOf(f.name, f.lo, f.hi, f.n, fine)?.look ?? f.name);
+    assert.deepEqual(names.filter((name) => name !== 'chalkboard').sort(), ['board_analog', 'board_solid', 'board_ss2', 'janet_screen']);
+    assert.equal(names[boards.findIndex((f) => f.lo[1] > 4100)], 'janet_screen');
+  }
+});
+
 test('the plaster of a corridor is the same on both sides', () => {
   for (const [x0, y0, x1, y1] of [[-1168, -246, -963, 481], [1061, -245, 1266, 481], [981, 1234, 1163, 3026]]) {
     const across = x1 - x0 < y1 - y0 ? 0 : 1, sides = [new Set(), new Set()];

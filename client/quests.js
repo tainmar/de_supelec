@@ -99,7 +99,7 @@ export class Quests {
   }
 
   onExam(m) {
-    if (m.no) { this.chooseExam(m.no === 'place' ? 'Les examens se passent dans un amphi.' : 'Cet examen n’existe pas.'); return; }
+    if (m.no) { this.chooseExam(m.no === 'place' ? 'Les examens se passent en Mesny, Ferrié, Blondel ou Boucherot.' : 'Cet examen n’existe pas.'); return; }
     this.sheet = { subject: m.s, questions: m.q, answers: m.q.map(() => -1) };
     const { answers } = this.sheet;
     this.page(EXAMS[m.s], 'Une seule bonne réponse par question.', m.q.map(({ q, c }, i) => {

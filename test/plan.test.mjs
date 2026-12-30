@@ -100,6 +100,10 @@ test('the quests that are left are on the plan, each at its nearest place', () =
   for (const { id, at } of QUESTS) for (const name of at) assert.ok(PLACES.some((p) => p[0] === name), `${id}: ${name}`);
   const none = cleanProgress(null), near = centre('Amphi Janet'), goals = goalsLeft(none, near);
   assert.deepEqual(goals.map((g) => g.text), QUESTS.map((q) => q.where));
-  assert.deepEqual(goals.at(-1), { text: 'amphis', ...near });
-  assert.deepEqual(goalsLeft({ ...none, cs: true }, near).map((g) => g.text), ['Cratère', 'amphis']);
+  assert.deepEqual(goals.at(-1), { text: 'amphis hors Janet', ...centre('Amphi Mesny') });
+  assert.deepEqual(goalsLeft({ ...none, cs: true }, near).map((g) => g.text), ['Cratère', 'amphis hors Janet']);
+  for (const room of ['Amphi Mesny', 'Amphi Ferrié', 'Amphi Blondel', 'Amphi Boucherot']) {
+    const here = centre(room);
+    assert.deepEqual(goalsLeft(none, here).at(-1), { text: 'amphis hors Janet', ...here });
+  }
 });

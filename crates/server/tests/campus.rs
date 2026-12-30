@@ -110,6 +110,86 @@ fn one_speaks_to_somebody_close_who_stops_turns_round_and_answers_not_to_somebod
 }
 
 #[test]
+fn a_second_press_continues_the_same_public_conversation_until_the_last_line() {
+    let mut r = room("campus");
+    let (a, alice) = join(&mut r, "Alice");
+    let (b, bob) = join(&mut r, "Bob");
+    let i = find(&mut r, |p| p.seated);
+    let p = &people(&mut r)[i];
+    let (x, y, z, id) = (p.x, p.y, p.z, p.id);
+    place(&mut r, a, x + 60.0, y, z);
+    place(&mut r, b, x - 60.0, y, z);
+    let talk = json!({ "t": "talk", "n": id });
+    r.say(a, talk.clone());
+    r.say(a, talk.clone());
+    r.steps(64);
+    assert_eq!(spoken(&alice, id).len(), 1);
+    let first = &alice.events("ev", "say").into_iter().find(|e| e["n"] == id).unwrap();
+    assert!(first["more"].as_f64().unwrap_or_default() > r.time);
+    let mut openings = LINES.student.iter().chain(LINES.places.values().flatten());
+    let story = openings.find(|s| s[0] == first["s"]).unwrap();
+    for k in 1..story.len() {
+        r.say(if k % 2 == 1 { b } else { a }, talk.clone());
+        r.steps(64);
+    }
+    let lines = spoken(&alice, id);
+    assert_eq!(lines, spoken(&bob, id));
+    assert_eq!(&lines, story);
+    let last = alice.events("ev", "say").into_iter().rev().find(|e| e["n"] == id).unwrap();
+    assert!(last["more"].is_null());
+}
+
+#[test]
+fn in_janet_the_audience_talks_about_the_welcome_and_the_stage() {
+    let mut r = room("campus");
+    let (a, ear) = join(&mut r, "Alice");
+    let i = find(&mut r, |p| p.seated);
+    let p = &mut people(&mut r)[i];
+    (p.x, p.y, p.z) = (-1120.0, 5008.0, 77.0);
+    let id = p.id;
+    place(&mut r, a, -1180.0, 5008.0, 77.0);
+    let local = &LINES.places["Amphi Janet"];
+    for _ in 0..8 {
+        r.say(a, json!({ "t": "talk", "n": id }));
+        r.steps(64);
+    }
+    let lines = spoken(&ear, id);
+    assert_eq!(lines.len(), 8);
+    assert!(lines.iter().all(|line| local.iter().any(|story| story.contains(line))));
+    assert!(lines.iter().any(|s| s.contains("accueil") || s.contains("scène")));
+}
+
+#[test]
+fn students_take_turns_in_earshot_and_stop_when_addressed() {
+    let mut r = room("campus");
+    let (a, ear) = join(&mut r, "Alice");
+    let i = find(&mut r, |p| p.seated && p.x < -800.0 && p.y < 0.0);
+    let p = &people(&mut r)[i];
+    let (x, y, z, id) = (p.x, p.y, p.z, p.id);
+    place(&mut r, a, x, y + 500.0, z);
+    r.seconds(2.0);
+    assert!(spoken(&ear, id).is_empty());
+    place(&mut r, a, x, y + 60.0, z);
+    r.seconds(1.0);
+    let first = &spoken(&ear, id)[0];
+    let chat = LINES.chatter.iter().find(|lines| &lines[0] == first).unwrap();
+    r.seconds(5.0);
+    let other = ear.events("ev", "say").into_iter().find(|e| e["s"] == chat[1]).unwrap();
+    assert_ne!(other["n"], id);
+    r.say(a, json!({ "t": "talk", "n": id }));
+    r.seconds(6.0);
+    let lines = spoken(&ear, id);
+    assert_eq!(lines.len(), 2);
+    assert!(!chat.contains(&lines[1]));
+    r.seconds(5.0);
+    r.say(a, json!({ "t": "talk", "n": id }));
+    r.steps(4);
+    let last = &spoken(&ear, id)[2];
+    assert_ne!(last, &lines[1]);
+    assert!(LINES.student.iter().chain(LINES.places.values().flatten()).any(|s| &s[0] == last));
+}
+
+#[test]
 fn run_into_somebody_they_protest_then_run_away() {
     let mut r = room("campus");
     let (a, _) = join(&mut r, "Alice");
@@ -243,9 +323,11 @@ fn what_is_said_fits_in_a_bubble_and_is_said_in_places_that_exist() {
     for name in l.places.keys() {
         assert!(PLACES.iter().any(|p| p.name == name), "{name}");
     }
-    let lists = [&l.student, &l.teacher, &l.cook, &l.welcome, &l.manager, &l.chatter, &l.bump, &l.flee];
-    let all: Vec<&String> = lists.into_iter().chain(l.places.values()).flatten().collect();
-    assert!(all.iter().all(|t| t.chars().count() < 110));
+    let lists = [&l.cook, &l.welcome, &l.manager, &l.bump, &l.flee];
+    let stories = [&l.student, &l.teacher, &l.chatter].into_iter().chain(l.places.values());
+    assert!(stories.clone().all(|s| !s.is_empty() && s.iter().all(|lines| lines.len() >= 2)));
+    let all: Vec<&String> = lists.into_iter().chain(stories.flatten()).flatten().collect();
+    assert!(all.iter().all(|t| !t.trim().is_empty() && t.chars().count() < 110));
     assert_eq!(all.iter().collect::<HashSet<_>>().len(), all.len());
 }
 

@@ -43,7 +43,8 @@ import { goalsLeft } from '/shared/quests.js';
 import { loadRanks } from './ranks.js';
 import { ListsMenu } from './lists.js';
 import { listsOf, LISTS, YEARS, watchable } from '/shared/lists.js';
-import { inAmphi } from '/shared/places.js';
+import { amphiAction } from '/shared/places.js';
+import { drawSafetySlide } from './render/safety.js';
 import { limitTextureSize } from './render/materials.js';
 import { usePacked } from './render/packed.js';
 import { showcaseAt, asked as fineAsked } from './render/area.js';
@@ -639,7 +640,7 @@ function resetGameState() {
 
 // ------------------------------------------------------------------ screens
 
-const MENUS = ['lobby', 'pcMenu', 'teamMenu', 'buyMenu', 'pauseMenu', 'questMenu', 'ranksMenu', 'examMenu', 'listsMenu'];
+const MENUS = ['lobby', 'pcMenu', 'teamMenu', 'buyMenu', 'pauseMenu', 'questMenu', 'ranksMenu', 'examMenu', 'projectionMenu', 'listsMenu'];
 function showScreen(name) {
   if (name === 'lobby' || name === 'pcMenu') $(name).querySelector('.nameSlot').append($('nameBox')); // the same field on both
   if (name !== 'listsMenu') listsMenu.closed();
@@ -702,6 +703,7 @@ $('unstuckBtn').addEventListener('click', () => {
   send({ t: 'unstuck' });
   closeMenus();
 });
+$('projectionClose').addEventListener('click', closeMenus);
 $('questBtn').addEventListener('click', () => showScreen('questMenu'));
 for (const b of document.querySelectorAll('.ranksBtn')) b.addEventListener('click', () => { showScreen('ranksMenu'); loadRanks(account.name); });
 const closeRanks = () => { if (S.connected) closeMenus(); else showScreen('lobby'); };
@@ -972,6 +974,7 @@ document.addEventListener('keydown', (e) => {
   if (e.code === 'Escape' && !$('pcMenu').classList.contains('hidden')) { closeMenus(); return; }
   if (!$('questMenu').classList.contains('hidden') && (e.code === 'Escape' || e.code === 'KeyO')) { closeMenus(); return; }
   // not in the middle of an exam: the sheet would be lost
+  if (!$('projectionMenu').classList.contains('hidden') && (e.code === 'Escape' || e.code === 'KeyE')) { closeMenus(); return; }
   if (e.code === 'Escape' && !$('examMenu').classList.contains('hidden') && !quests.sheet) { closeMenus(); return; }
   if (e.code === 'Escape' && !$('ranksMenu').classList.contains('hidden')) { closeRanks(); return; }
   if (e.code === 'Escape' && !$('listsMenu').classList.contains('hidden')) { closeMenus(); return; }
@@ -1139,40 +1142,51 @@ function updateAimAssist(dt) {
   if (touch.engaged && !st.zoom) turnView(a.dyaw, a.dpitch);
 }
 
-const useLabels = { open: 'Ouvrir la porte', close: 'Fermer la porte', espresso: 'Servir un expresso', filter: 'Servir un café', pc: 'S’asseoir devant le vieux PC', exam: 'Passer un examen', lipdub: 'Regarder le lipdub' };
+const useLabels = { open: 'Ouvrir la porte', close: 'Fermer la porte', espresso: 'Servir un expresso', filter: 'Servir un café', pc: 'S’asseoir devant le vieux PC', exam: 'Passer un examen', projection: 'Agrandir la projection', lipdub: 'Regarder le lipdub' };
 
 // The other player one faces, close enough for a word.
-function playerAhead(origin) {
+function playerAhead(origin, person) {
   let best = null, least = TALK_REACH;
+  const x = Math.cos(S.yaw * DEG), y = Math.sin(S.yaw * DEG);
+  // A visitor on the side shouldn't turn "Continuer" into "Écrire" when we're looking at a student.
+  let threshold = 0.5;
+  if (person) {
+    const dx = person.pos[0] - origin[0], dy = person.pos[1] - origin[1];
+    const ahead = (x * dx + y * dy) / (Math.hypot(dx, dy) || 1);
+    if (ahead > 0.8) threshold = ahead;
+  }
   for (const [id, b] of S.bodies) {
     if (id === S.myId || !b.visible || !b.pos || Math.abs(b.pos[2] - origin[2]) > 60) continue;
     const dx = b.pos[0] - origin[0], dy = b.pos[1] - origin[1], d = Math.hypot(dx, dy);
-    if (d < least && Math.cos(S.yaw * DEG) * dx + Math.sin(S.yaw * DEG) * dy > d * 0.5) { least = d; best = id; }
+    if (d < least && x * dx + y * dy > d * threshold) { least = d; best = id; }
   }
   return best;
 }
 
-// On the campus: who or what is within reach. Returns 'pc', 'write' (to the player S.mate), 'talk' (to S.person), 'exam', 'lists' and 'lipdub' (S.watch), or null.
+// On the campus: who or what is within reach. Returns 'pc', 'write' (to the player S.mate), 'talk' (to S.person), 'exam', 'projection', 'lists' and 'lipdub' (S.watch), or null.
 function campusAction(st) {
   S.person = null;
   if (!S.stroll) return null;
   const { origin } = st, { pc } = S;
   if (pc && Math.hypot(pc.at[0] - origin[0], pc.at[1] - origin[1]) < PC_REACH && Math.abs(pc.at[2] - origin[2]) < 50
     && Math.cos((S.yaw - pc.yaw) * DEG) > 0.35) return 'pc';
-  S.mate = playerAhead(origin);
+  S.person = people.nearest(origin, S.yaw, serverNow());
+  S.mate = playerAhead(origin, S.person);
   if (S.mate !== null) return 'write';
-  S.person = people.nearest(origin, S.yaw);
   if (S.person) return 'talk';
   if (foot.onPitch(origin)) return 'foot';
   S.watch = watchable([origin[0], origin[1], origin[2] + st.viewOfs], S.yaw, S.pitch);
   if (S.watch) return S.watch.lipdub ? 'lipdub' : 'lists';
-  return inAmphi(S.world, st) ? 'exam' : null;
+  return amphiAction(S.world, st);
 }
 function writeToMate() {
   S.faceTo = { pos: S.bodies.get(S.mate).pos, until: performance.now() + 1500 };
   openChat(false);
 }
-function actionLabel(action) { return action === 'foot' ? foot.label() : action === 'talk' ? 'Parler : ' + S.person.name : action === 'write' ? 'Écrire à ' + playerName(S.mate) : action === 'lists' ? listsLabel(S.watch.year) : useLabels[action]; }
+function actionLabel(action) {
+  if (action === 'talk') return (S.person.more > serverNow() ? 'Continuer · ' : 'Parler · ') + S.person.name;
+  return action === 'foot' ? foot.label() : action === 'write' ? 'Écrire à ' + playerName(S.mate) : action === 'lists' ? listsLabel(S.watch.year) : useLabels[action];
+}
 function listsLabel(year) { return `Listes ${year} : ${listsOf(YEARS.find((y) => y.year === year)).map((id) => LISTS[id].name).join(' et ')}`; }
 
 // Does what the contextual button says when it is not the server's business. Returns whether it did.
@@ -1189,6 +1203,13 @@ function useCampus() {
   } else if (action === 'foot') {
     audio.init();
     foot.play();
+  } else if (action === 'projection') {
+    unlockPointer();
+    keys.clear();
+    const canvas = $('projection');
+    drawSafetySlide(canvas.getContext('2d'), canvas.width, canvas.height);
+    showScreen('projectionMenu');
+    audio.ui();
   } else if (action === 'exam') {
     unlockPointer();
     keys.clear();
@@ -1656,7 +1677,7 @@ function handleEvent(ev, priv = false) {
       S.idleWarned = true;
       hud.center(S.stroll ? 'Tu es toujours là ?' : 'Vous êtes toujours là ?', `${S.touch ? 'Touche' + (S.stroll ? '' : 'z') + ' l’écran' : 'Bouge' + (S.stroll ? '' : 'z') + ' la souris'} pour rester : sortie dans ${ev.s} s`, 10500);
       break;
-    case 'say': people.say(ev.n, ev.s); break;
+    case 'say': people.say(ev.n, ev.s, ev.more); break;
     case 'blind':
       if (S.alive) utility.flash(ev);
       break;

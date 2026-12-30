@@ -26,7 +26,7 @@ export const passed = (grade) => grade > 10;
 export const QUESTS = [
   { id: 'cs', title: 'Gagner un match de Counter-Supélec', where: 'PC du BDE', at: ['BDE'] },
   { id: 'foot', title: 'Gagner un match de foot', where: 'Cratère', at: ['Gymnase'] },
-  { id: 'exams', title: 'Valider le tronc commun', where: 'amphis', at: ['Amphi Janet', 'Amphi Ferrié', 'Amphi Blondel', 'Amphi Mesny', 'Amphi Boucherot'], steps: EXAMS },
+  { id: 'exams', title: 'Valider le tronc commun', where: 'amphis hors Janet', at: ['Amphi Ferrié', 'Amphi Blondel', 'Amphi Mesny', 'Amphi Boucherot'], steps: EXAMS },
 ];
 
 // progress: { cs: true, exams: { maths: 14 } }, the best grade of each exam

@@ -90,8 +90,8 @@ impl Room {
 
     fn pass_on_words(&mut self) {
         let words = self.campus.as_mut().map(|c| std::mem::take(&mut c.people.words)).unwrap_or_default();
-        for (who, text) in words {
-            self.tell_all(json!({ "e": "say", "n": who, "s": text }));
+        for (who, text, more) in words {
+            self.tell_all(json!({ "e": "say", "n": who, "s": text, "more": more }));
         }
     }
 }

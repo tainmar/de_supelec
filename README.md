@@ -27,11 +27,19 @@ Open [the website](https://supelec.procrastination.land), choose a nickname and 
 | O | the quests, **Missions** (on a phone: the flag button; also in the Escape menu) |
 | N / Tab / Enter or Y | large plan / who is there / say something: it shows in a bubble above your head |
 
+When **Continuer** appears, press **E** again within 10 seconds for the rest of the story. Other visitors can hear and continue it too. Students also talk among themselves when someone is within earshot.
+
+The lines in `crates/server/data/lines.json` are fictional conversations inspired by memories of Gif in 2009–2010. Each array in `student`, `teacher` and `places` follows one speaker, one press at a time. In `chatter`, two students alternate automatically. Keep each bubble under 110 characters.
+
+Keep campus anecdotes and club stories in the dialogue. The eight classroom blackboards in `client/render/boards.js` are for course material only. The current diagrams are provisional until examples from the period are available.
+
+Janet hosts welcomes, performances and one lecture on electrical safety. Press **E** to enlarge the projection. The original slide in `client/render/safety.js` is an illustration of Joule heating. It assumes a fixed 1 kΩ resistor, a 230 V rms sinusoid for one second, and a homogeneous 70 kg body that retains all 52.9 J. With a [rounded specific heat estimate](https://pmc.ncbi.nlm.nih.gov/articles/PMC10274559/) of 3,000 J/(kg·K), the mean rise is about 0.25 mK. The model cannot predict local burns or cardiac effects. See [IEC 60479-1 on body impedance](https://webstore.iec.ch/en/publication/2219) and [INRS on electrical hazards](https://www.inrs.fr/dam/inrs/CataloguePapier/ED/TI-ED-6345.pdf).
+
 ### Quests
 
 - **Gagner un match de Counter-Supélec**: be in the team that wins a match (16 rounds) at the old computer, after at least 8 rounds in that team against someone who was not away.
 - **Gagner un match de foot**: be in the team that wins a football match in the Cratère, after playing at least the length of a half (2 minutes) of it. Beating the computer counts.
-- **Valider le tronc commun**: get more than 10/20 in each of the 8 exams. Press **E** in a lecture theatre to sit one: 10 multiple-choice questions out of 15, 2 points each, nothing taken off for a mistake, as many attempts as needed. The correction comes with the grade.
+- **Valider le tronc commun**: get more than 10/20 in each of the 8 exams. Press **E** in Mesny, Ferrié, Blondel or Boucherot to sit one. Each exam has 10 multiple-choice questions out of 15, 2 points each, nothing taken off for a mistake, as many attempts as needed. The correction comes with the grade.
 
 The server draws the questions, grades the sheets and decides who won (`crates/server/src/quests.rs`, and `crates/football-server/src/room.rs` for football); the questions and their answers are in `crates/server/data/exams.json`, which is never served. The first answer of each line is the right one; choices are shuffled. The browser keeps the progress: without a [reserved nickname](#reserved-nicknames), it does not follow the player to another device, and someone who wants to cheat can edit it.
 

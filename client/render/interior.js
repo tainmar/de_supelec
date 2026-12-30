@@ -3,6 +3,7 @@
 // it is. Positions are in game units.
 
 import { LIGHT, inShowcase } from './area.js';
+import { boardLook } from './boards.js';
 
 const HALL = [[-1489, -1375, 1590, -245], [-127, -1768, 225, -1368]]; // cafeteria side, south entrance
 const STAND = [-330, -1070, 425, -795]; // the pizza kitchen, inside the hall
@@ -26,6 +27,10 @@ const inCorridor = (lo, hi) => CORRIDORS.some((c) => within(c, lo[0], lo[1], 2) 
 // fine: with the materials taken from photos; outdoors: whether it is one of the fronts.
 export function lookOf(name, lo, hi, n, fine = false, outdoors = false) {
   const x = (lo[0] + hi[0]) / 2, y = (lo[1] + hi[1]) / 2;
+  if (name === 'chalkboard') {
+    const look = boardLook(x, y);
+    return look === name ? null : { look };
+  }
   const better = fine && fineLook(name, lo, hi, n, x, y, outdoors);
   if (better) return better;
   if (name === 'core_urban_027' && Math.abs(lo[2] - CEILING_Z) < 2) {
@@ -35,7 +40,6 @@ export function lookOf(name, lo, hi, n, fine = false, outdoors = false) {
   }
   if (name === 'tnnl_crt1b' && n[2] > 0.9 && inCorridor(lo, hi)) return { look: 'tnnl_crt1b', turned: true };
   if (x < JANET.x[0] || x > JANET.x[1] || y < JANET.y[0] || y > JANET.y[1]) return null;
-  if (name === 'chalkboard') return { look: 'janet_screen' };
   if (name === 'janet_wood' && Math.abs(n[2]) < 0.1 && (hi[2] - lo[2] > 90 || Math.hypot(hi[0] - lo[0], hi[1] - lo[1]) > 400)) return { look: 'janet_slats' };
   return null;
 }

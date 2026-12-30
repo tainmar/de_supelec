@@ -72,6 +72,13 @@ fn steps(world: &World, a: &Point, b: &Point, reach: f64) -> Option<Vec<Point>> 
     ((b[2] - way[way.len() - 1][2]).abs() < 60.0).then_some(way)
 }
 
+/// Whether somebody whose middle is at o gets to `to` straight ahead: no corner, wall nor railing in between.
+pub fn straight(world: &World, o: V3, to: &Point) -> bool {
+    // the floor under them: they may be crouched, or in the middle of a jump
+    let under = world.player_trace([o[0], o[1], o[2] + 20.0], [o[0], o[1], o[2] - 120.0], 0, &[]);
+    under.startsolid || steps(world, &[o[0], o[1], under.endpos[2] - FEET, ASIDE], to, 0.0).is_some()
+}
+
 // By the shortest of the ways that pass near both.
 fn by_a_way(world: &World, from: &Point, to: &Point, reach: f64) -> Option<Vec<Point>> {
     let mut all: Vec<_> = PATHS

@@ -1,5 +1,6 @@
 //! OpenTelemetry traces. Railway provides the OTEL_* variables on a traced service; without them (local runs) nothing
 //! is recorded.
+use crate::crowd::is_game;
 use axum::extract::Request;
 use axum::http::HeaderMap;
 use axum::middleware::Next;
@@ -49,7 +50,7 @@ pub fn span(name: String, headers: &HeaderMap) -> BoxedSpan {
 
 /// One span for each HTTP request. Nothing for the WebSocket itself: see `connection.rs`.
 pub async fn trace(req: Request, next: Next) -> Response {
-    if matches!(req.uri().path(), "/ws" | "/foot") {
+    if is_game(req.uri().path()) {
         return next.run(req).await;
     }
     let mut span = span(req.method().to_string(), req.headers());

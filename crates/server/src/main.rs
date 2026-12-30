@@ -3,6 +3,8 @@
 //! `-- --test SEED` for the tests of tools/check: the time only goes on when they say so, and nobody outside this computer gets in.
 use axum::serve::ListenerExt;
 use football_server::Football;
+use play_server::{Played, Summary};
+use relay_server::Relay;
 use server::accounts::Accounts;
 use server::files::Files;
 use server::hub::Hub;
@@ -37,12 +39,21 @@ fn main() -> Result<(), Box<dyn Error>> {
         None => Hub::new(&root, diary.clone())?,
         Some(seed) => Hub::by_hand(&root, seed, diary.clone())?,
     });
-    let told = hub.clone();
-    let football = Football::new(move |m| told.announce_play("football", &m.code, &m.host, m.from.as_ref())).keeping(move |p| {
-        diary.write(Some(p.account), Feat::Match { game: "foot", won: p.won, points: p.points, against: p.against })
-    });
-    let football = if let Some(seed) = seed { football.by_hand(seed) } else { football };
-    let site = Arc::new(Site { hub, football, files: Arc::new(Files::new(root.clone())), root });
+    // name: that of the game in client/games/index.js. quest: that of shared/quests.js, under which a win is kept
+    let tell = |name: &'static str| {
+        let hub = hub.clone();
+        move |m: &Summary| hub.announce_play(name, &m.code, &m.host, m.from.as_ref())
+    };
+    let keep = |quest: &'static str| {
+        let diary = diary.clone();
+        move |p: Played| diary.write(Some(p.account), Feat::Match { game: quest, won: p.won, points: p.points, against: p.against })
+    };
+    let (mut football, mut relay) = (Football::new(tell("football")), Relay::new(tell("relais")));
+    if let Some(seed) = seed {
+        (football, relay) = (football.by_hand(seed), relay.by_hand(seed));
+    }
+    let (football, relay) = (football.keeping(keep("foot")), relay.keeping(keep("relais")));
+    let site = Arc::new(Site { hub, football, relay, files: Arc::new(Files::new(root.clone())), root });
     let port = env::var("PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(3000);
     let (hub, files) = (site.hub.clone(), site.files.clone());
 

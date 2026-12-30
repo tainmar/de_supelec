@@ -1,0 +1,12 @@
+[package]
+name = "relay-server"
+description = "The « Trophée Ricard » in the rooms of the mini-games"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+play-server = { path = "../play-server" }
+relay = { path = "../relay" }
+serde_json = "1"
+sim = { path = "../sim" }

@@ -5,6 +5,7 @@ mod common;
 use axum::serve::ListenerExt;
 use common::{Drive, Ear, join, room};
 use football_server::Football;
+use relay_server::Relay;
 use serde_json::{Value, json};
 use server::accounts::Accounts;
 use server::files::Files;
@@ -61,7 +62,13 @@ async fn open(place: &str) -> Place {
     let root = PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../.."));
     let hub = Arc::new(Hub::new(&root, Diary::new().0).unwrap());
     let football = Football::new(|_| {});
-    let site = Site { hub: hub.clone(), football: football.clone(), files: Arc::new(Files::new(root.clone())), root };
+    let site = Site {
+        hub: hub.clone(),
+        football: football.clone(),
+        relay: Relay::new(|_| {}),
+        files: Arc::new(Files::new(root.clone())),
+        root,
+    };
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let at = listener.local_addr().unwrap();
     let listener = listener.tap_io(|io| io.set_nodelay(true).unwrap()); // as in main.rs

@@ -11,6 +11,8 @@ export const DOMAINS = { gameplay: 'gameplay or content', story: 'gameplay or co
 const KINDS = [...new Set(Object.values(DOMAINS))];
 
 // The fields at the top of a file and the titles of its sections.
+const CHECK = /^check-\d+$/, DATE = /^\d{4}-\d\d-\d\d \d\d:\d\d$/;
+
 export function parseTask(name, raw) {
   const text = raw.replace(/^\uFEFF/, '').replaceAll('\r\n', '\n'), head = /^---\n([\s\S]*?)\n---\n/.exec(text);
   if (!head) return { name, sections: [] }; // faults() says so
@@ -34,7 +36,8 @@ export function faults(t, tasks) {
   must(t.files, 'files');
   for (const other of list(t.after)) must(tasks.some((o) => o.name === other), `after "${other}": no such task`);
   for (const section of ['What the player will see', 'Done when', 'Where it stands', ...(t.status === 'done' ? ['Proof'] : [])]) must(t.sections.includes(section), `section "${section}"`);
-  if (t.status === 'done') must(/^\d{4}-\d\d-\d\d \d\d:\d\d$/.test(t.merged ?? ''), 'merged: the date and the time, 2026-12-31 18:05');
+  if (t.status === 'done') must(DATE.test(t.merged ?? ''), 'merged: the date and the time, 2026-12-31 18:05');
+  if (CHECK.test(t.name)) must(DATE.test(t.asked ?? ''), 'asked: the date and the time, 2026-12-31 18:05');
   if (t.status === 'in-progress') must(t.assignee !== 'none', 'assignee: who has it');
   return wrong;
 }
@@ -48,6 +51,7 @@ export function clash(a, b) {
 export function next(tasks, gpu = false) {
   const done = tasks.filter((t) => t.status === 'done').sort((a, b) => (a.merged < b.merged ? -1 : 1));
   const recent = done.slice(done.length - done.length % 3).map((t) => DOMAINS[t.domain]), due = KINDS.filter((k) => !recent.includes(k));
+  const asked = tasks.filter((t) => CHECK.test(t.name)).map((t) => t.asked ?? '').sort().at(-1) ?? ''; // when the user was asked for the last time
   const over = new Set(done.map((t) => t.name)), busy = tasks.filter((t) => t.status === 'in-progress');
   const open = tasks.filter((t) => t.status === 'ready' && t.assignee === 'none' && (gpu || t.gpu === 'no'));
   // why each one has to wait: a task before it, or one in progress on the same files
@@ -56,7 +60,7 @@ export function next(tasks, gpu = false) {
   const rank = (t) => [PRIORITIES.indexOf(t.priority), t.gpu === 'yes' ? 0 : 1, due.includes(DOMAINS[t.domain]) ? 0 : 1].join('');
   return {
     due, wait, free: free.sort((a, b) => (rank(a) < rank(b) ? -1 : rank(a) > rank(b) ? 1 : 0)),
-    ask: Math.floor(done.length / 5) > tasks.filter((t) => /^check-\d+$/.test(t.name)).length,
+    ask: done.filter((t) => t.merged > asked).length >= 5,
     few: free.filter((t) => t.gpu === 'no').length < 5,
   };
 }

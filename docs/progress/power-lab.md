@@ -5,7 +5,7 @@ priority: P1
 domain: graphics
 gpu: yes
 assignee: JustinPar
-files: maps/, client/objects/lab.js, client/objects/index.js, client/objects/colors.js, client/objects/shape.js, client/render/materials.js, client/render/textures.js, client/render/trim.js, client/assets/light/, client/assets/sight.bin.gz, shared/maps.js, shared/places.js, crates/sim/src/campus.rs, client/plan.js, client/radar.js, tools/map/settle.mjs, tools/map/paths.mjs, crates/server/src/people.rs, tools/check/known.json
+files: maps/, client/objects/lab.js, client/objects/index.js, client/objects/colors.js, client/objects/shape.js, client/render/materials.js, client/render/textures.js, client/render/trim.js, client/render/trees.js, client/render/lamps.js, tools/map/sight.mjs, tools/check/explore.mjs, crates/server/src/guide.rs, crates/server/src/ways.rs, client/assets/light/, client/assets/sight.bin.gz, shared/maps.js, shared/places.js, crates/sim/src/campus.rs, client/plan.js, client/radar.js, tools/map/settle.mjs, tools/map/paths.mjs, crates/server/src/people.rs, tools/check/known.json
 ---
 
 Asked by Justin, a former student, who remembers it: room B1-57 on the plans, a large hall for the practical work in power electronics, that everybody called « la fosse ». He gave two photos, which are not in the repository, and approved the layout on 2026-12-30.
@@ -27,7 +27,7 @@ A new place at the end of the north-east wing, from the main hall: a gallery tha
 
 ## Where it stands
 
-The map, the objects, the light and their tests are written. To be played, then judged by the QA.
+The map, the objects, the light and their tests are written, and played. The QA judges it now.
 
 Found on the way, and repaired here:
 
@@ -35,3 +35,17 @@ Found on the way, and repaired here:
 - **The plan got 40 % smaller**, because the lab is far to the east. A place at the end of a wing now counts only for whoever is there; the others drag the plan to see it.
 - **The light in the air stopped before the room**: its furniture took the light of the corridor.
 - **Thin railings broke up from afar**: they are smoothed by the samples of each pixel (`VEIL` in `client/render/surface.js`). The other railings of the campus could have the same.
+- **A newcomer stayed behind a railing**: whoever only held the stick towards the guide was stopped at the top of the stairs of the north hall, 27 times out of 56 before this branch. The ways go through the middle of narrow passages, and the guide waits past a corner. The rest is in `guide-round-corners`.
+- **The bots called the lab a trap**: their steps of 48 units missed its stairs, 48 wide. They look closer before they say so.
+- **Trees 180 metres away** took a thousand triangles each: a third of that now, past a hundred metres, on a phone.
+
+## Proof
+
+- `npm run check -- --gpu --against origin/main`: 39 steps out of 39. 166 tests in Rust, 219 in JavaScript.
+- Seen from the lab, in medium quality: 102 draws, 237,000 triangles, 240 MB of textures at most. The fullest view of the campus, 24 people in the cafeteria: 257 draws, 294,000 triangles.
+- The eleven views compared with the version online: other passers-by, and other posters drawn at random. Ten of them out of eleven have fewer triangles.
+- Walked with the thumb on an emulated phone, 844x390: main hall, gallery all around, stairs, central aisle, board. In and out with the movements of the game, without a picture: 22 seconds walking and 13 running, from the north entrance.
+
+![La fosse, from the gallery and from the benches](img/power-lab.webp)
+
+**To be confirmed**: smoothness on a real phone, and whether a former student recognises it.

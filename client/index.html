@@ -289,8 +289,6 @@
       <button id="pauseTeamBtn" class="cs-only">Changer d’équipe</button>
       <label class="mouse-only">Sensibilité souris <input id="sensInput" type="range" min="0.3" max="8" step="0.1"><span id="sensVal"></span></label>
       <label class="touch-only">Sensibilité tactile <input id="touchSensInput" type="range" min="0.3" max="3" step="0.1"><span id="touchSensVal"></span></label>
-      <label class="touch-only check"><input id="autoFireInput" type="checkbox"> Tir automatique quand le viseur est sur un ennemi</label>
-      <label class="touch-only check"><input id="aimAssistInput" type="checkbox"> Aide à la visée</label>
       <label class="mouse-only">Clavier
         <select id="keyboardInput"><option value="azerty">AZERTY</option><option value="qwerty">QWERTY</option></select>
         <span id="keyboardAbout"></span>
@@ -300,6 +298,11 @@
       <label>Qualité graphique
         <select class="qualityInput"><option value="auto">Automatique</option><option value="high">Haute (reflets, herbe, haute définition)</option><option value="medium">Moyenne</option><option value="low">Basse (la plus légère)</option></select>
       </label>
+      <div class="shooting cs-only touch-only">
+        <h3>Réglages du tir</h3>
+        <label class="check"><input id="autoFireInput" type="checkbox"> Tir automatique quand le viseur est sur un ennemi</label>
+        <label class="check"><input id="aimAssistInput" type="checkbox"> Aide à la visée</label>
+      </div>
       <div class="invite cs-only">
         <span>Code de la partie : <b id="pauseCode"></b></span>
         <button id="copyInvite2">Copier le lien d’invitation</button>

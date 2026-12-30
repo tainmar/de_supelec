@@ -748,6 +748,7 @@ export const SCENARIOS = {
   },
 
   // The surprise: a match opened from the old computer of the BDE, in its own colours, then the campus again in those of the evening.
+  // The menu speaks of shooting in the match only, and remembers what one chose there.
   async surprise(phone, { shot }) {
     await phone.enter();
     await phone.settle();
@@ -757,6 +758,14 @@ export const SCENARIOS = {
     await phone.stand(at, yaw);
     await phone.frames(20, 16, { drawn: true });
     assert.match(await colours(), /^evening/);
+    const shooting = () => Promise.all(['.shooting h3', '#autoFireInput', '#aimAssistInput'].map((s) => phone.visible(s)));
+    const nothingOnTheCampus = async () => {
+      await phone.tap('.t-menu');
+      assert.ok(await phone.visible('#touchSensInput'));
+      assert.deepEqual(await shooting(), [false, false, false], 'the menu of the campus does not speak of shooting');
+      await phone.tap('#resumeBtn');
+    };
+    await nothingOnTheCampus();
     await phone.tap('.t-action');
     await phone.frames(5);
     await phone.page.check('#privateInput');
@@ -769,14 +778,30 @@ export const SCENARIOS = {
     await phone.frames(2, 16, { drawn: true });
     await shot('match');
     assert.match(await colours(), /^usual \w+/);
+    const chosen = () => phone.page.evaluate(() => ({ autoFire: document.getElementById('autoFireInput').checked, button: document.querySelector('.t-auto').classList.contains('active'), aimAssist: document.getElementById('aimAssistInput').checked }));
+    const press = async (button) => { await phone.page.locator(button).scrollIntoViewIfNeeded(); await phone.tap(button); };
     await phone.tap('.t-menu');
-    await phone.page.locator('#leaveBtn').scrollIntoViewIfNeeded();
-    await phone.tap('#leaveBtn');
+    assert.deepEqual(await shooting(), [true, true, true], 'the menu of the match has the settings of shooting');
+    assert.deepEqual(await chosen(), { autoFire: true, button: true, aimAssist: true });
+    await press('#autoFireInput');
+    await phone.frames(1, 16, { drawn: true });
+    await shot('menu of the match');
+    assert.deepEqual(await chosen(), { autoFire: false, button: false, aimAssist: true });
+    await press('#resumeBtn');
+    await phone.tap('.t-auto');
+    assert.deepEqual(await chosen(), { autoFire: true, button: true, aimAssist: true }, 'the button and the box say the same');
+    await phone.tap('.t-menu');
+    await press('#autoFireInput');
+    await press('#leaveBtn');
     await phone.until(() => window.__S.stroll && window.__S.mapReady && window.__S.pred, { seconds: 120 });
     await phone.settle();
     await phone.frames(4, 16, { drawn: true });
     await shot('campus again');
     assert.match(await colours(), /^evening/);
+    await nothingOnTheCampus();
+    await phone.page.goto(`${phone.server.url}/?debug=1`);
+    await phone.until(() => !document.getElementById('campusBtn').disabled);
+    assert.deepEqual(await chosen(), { autoFire: false, button: false, aimAssist: true }, 'the choice is kept for the next visit');
   },
 
   // The map cuts walls into narrow faces: side by side, they get light of the same tint and strength, or the wall has stripes.

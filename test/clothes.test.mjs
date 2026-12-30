@@ -3,11 +3,14 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { registerHooks } from 'node:module';
-import { LOOKS } from '../shared/campus.js';
+import { ACTS, LOOKS } from '../shared/campus.js';
 
 // the addresses of the page
 registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) });
 globalThis.Path2D ??= class {};
+// for the shadow under the feet
+const paper = { createRadialGradient: () => ({ addColorStop() {} }), fillRect() {} };
+globalThis.document ??= { createElement: () => ({ getContext: () => paper }) };
 const { DefaultLoadingManager } = await import('../vendor/three.module.js');
 const { limitTextureSize } = await import('../client/render/materials.js');
 DefaultLoadingManager.setURLModifier((url) => 'http://game' + url);
@@ -54,6 +57,20 @@ test('a phone gets the clothes of everybody before it sees them, scaled down', a
     assert.equal(decoded.length, 10 + 1);
     assert.ok(megabytes() < most, `${megabytes()} MB`);
   }
+});
+
+test('on a phone, the bodies of people in the picture come before those of people behind', async () => {
+  limitTextureSize(512);
+  const { renderer } = page(), THREE = await import('../vendor/three.module.js'), { loadPlayers, hasBody } = await import('../client/render/players.js'), { PeopleView, Room } = await import('../client/people.js');
+  await loadPlayers(renderer, { normals: false, teams: [1], looks: ['eleve3'], people: true });
+  const people = [['eleve8', 500], ['eleve9', 540], ['eleve10', 580], ['eleve11', -200], ['eleve12', -240], ['eleve13', -280]];
+  const view = new PeopleView(new THREE.Scene(), { set() {} }, { room: new Room(9, 9), far: 2600, phone: true }), camera = new THREE.PerspectiveCamera(60, 16 / 9, 1, 9000);
+  camera.position.set(0, 64, 0); camera.lookAt(900, 64, 0); camera.updateMatrixWorld();
+  view.setRoster(people.map(([model], i) => [i, model, 'Élève']));
+  let time = 0;
+  const picture = () => { time += 1000 / 60; view.news(time, people.map(([, x], i) => [i, x, 0, 0, 0, ACTS.indexOf('stand'), 0])); view.update(time, 1 / 60, camera, { traceLine: () => ({ fraction: 1 }) }); };
+  await until(() => { picture(); return hasBody('eleve8') && hasBody('eleve9') && hasBody('eleve10'); });
+  assert.deepEqual(people.map(([model]) => model).filter(hasBody), ['eleve8', 'eleve9', 'eleve10'], 'though the others are nearer');
 });
 
 test('a computer only gets the clothes of those it is about to see, at full size', async () => {

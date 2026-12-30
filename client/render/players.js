@@ -94,7 +94,7 @@ function wear(name) {
 // phone, those of people who are not about to be drawn wait their turn, one after each pause. A phone that has to keep the pictures of the
 // clothes uncompressed makes do with a few.
 const FEW = 10, PAUSE = 2000;
-let coming = null, came = -Infinity;
+let coming = null, came = 0;
 // False when this one will not come.
 function askBody(name, soon = true) {
   if (!name || !later || (cast.heavy && cast.bodies.size >= FEW)) return false;
@@ -160,6 +160,7 @@ export async function loadPlayers(renderer, { normals = true, teams = [1, 2], lo
   }).catch((e) => console.warn('everybody wears the same', e));
   await Promise.all([clips('gestures.glb'), regions]);
   later = load(false);
+  came = performance.now();
 }
 
 // The body for someone of the campus: theirs, or one that looks the same age when it is not there.

@@ -176,7 +176,7 @@ export class PeopleView {
         const to = (h, s) => world.traceLine(eye, [p.pos[0] + s * (p.pos[1] - eye[1]) / p.d * 14, p.pos[1] - s * (p.pos[0] - eye[0]) / p.d * 14, p.pos[2] + h]).fraction > 0.995;
         p.seen = p.d < 160 || to(62, 0) || to(40, 1) || to(40, -1);
       }
-      const behind = mirror?.inMirror(this.sphere.getBoundingBox(this.box)), inView = p.seen && this.frustum.intersectsSphere(this.sphere);
+      const behind = !!mirror?.inMirror(this.sphere.getBoundingBox(this.box)), inView = p.seen && this.frustum.intersectsSphere(this.sphere);
       // asks for their body and their clothes before they come into view. There is no hurry for those the phone cannot draw yet
       const soon = inView && drawn < this.room.now;
       if (soon || behind) p.patience = (p.patience ?? PATIENT) - dt;

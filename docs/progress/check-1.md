@@ -6,7 +6,7 @@ domain: gameplay
 gpu: no
 assignee: JustinPar
 files: docs/progress/hall-cost.md, docs/progress/relay-mini-game.md, docs/progress/mini-game-ideas.md
-asked: 2026-12-30 18:15
+asked: 2026-12-30 18:00
 ---
 
 ## What the player will see

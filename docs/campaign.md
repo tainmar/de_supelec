@@ -13,7 +13,7 @@ For [the first playable mission](progress/bde-campaign-first-mission.md), after 
 3. **Le doublon, 50 s.** Lay the columns together. Both last rows read « Jeudi, juste après la choré ». The BDA host needs someone to score the blind test. The SONO volunteer holds out one end of a flight case. « J’ai pas besoin de quelqu’un qui sait mixer. T’as deux bras ? » Tap either row to hear the request again. Your TL partner circles the clash.
 4. **La promesse, 60 s.** Tap **Je tiens les scores** or **Je porte les enceintes**. Show the exact line « Jeudi, à la sortie de Janet, je suis à toi. » Confirm with **Promis** or go back. The chosen person initials your margin. The other borrows the rival’s pencil. Return control at the table. On the next visit the right person waves and the margin still names them.
 
-The server accepts steps in order, checks cards against the two piles and records the list, card index, mistakes on that card and promise. Retry a request with the same visit and step number to get the same reply. Test both lists with both promises, a wrong pile, a double tap on **Promis** and leaving on card four. No vote is awarded yet.
+The server checks each card and saves the list, card index, mistakes and promise. Each new answer advances the action number, even a wrong answer that leaves the same card on top. Repeating an action number for this campaign returns the same reply. Test both lists with both promises, correcting a wrong pile, a double tap on **Promis** and leaving on card four. No vote is awarded yet.
 
 ## Tuesday to Friday
 
@@ -23,7 +23,7 @@ The server accepts steps in order, checks cards against the two piles and record
 
 **4 · Wednesday noon · La quatre du CD · Cafétéria · 4 min.** The BDA host tries a blind test on you. Match three campus sounds to pictures, with a silent visual clue for each. The 1A beside you recognises the squeak of the gym floor. Credit them and they help at either job on Thursday. Claim their point and pocket a tie-break clue that only helps with the scores.
 
-**5 · Wednesday evening · Le huitième temps · Cafétéria · 3 min.** Your rival drums on the table. Copy three eight-count patterns. Their annotations show the last pattern in advance. Promise a joint bow and they take the two hardest steps on Thursday. Go solo and keep the option of an encore without breaking your word.
+**5 · Wednesday evening · Le huitième temps · Cafétéria · 3 min.** Your rival drums on the table. Copy three eight-count patterns. Only if you shared Tuesday’s correction do you get a preview of the last pattern. Promise a joint bow and they take the two hardest steps on Thursday. Go solo and keep the option of an encore without breaking your word.
 
 **6 · Thursday · On se décale · Amphi Janet · 5 min.** Perform the choré. Tap and swipe on eight visible counts. Six hits make a clean entrance. Count the rival’s steps as hits and keep the better take if you earned a retry. Choose **Saluer ensemble** or **Faire un rappel**. At a shared bow the rival catches your falling sheet. After an encore a voice from the front row shouts « C’est à qui, les annales de SS2 ? »
 

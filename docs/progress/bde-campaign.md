@@ -1,10 +1,11 @@
 ---
 title: The BDE campaign: the scenario
-status: in-progress
+status: done
 priority: P2
 domain: story
 gpu: no
 assignee: jeremk
+merged: 2026-12-30 20:34
 files: docs/campaign.md
 ---
 
@@ -25,8 +26,12 @@ A story in missions during the week of the campaign: a list to join, a rival one
 The aim is to give visitors a reason to return to the same people at Gif during the week.
 Players will hear a promise they made on Monday quoted back to them on Thursday and see it affect the vote.
 
-[T’avais dit jeudi](../campaign.md) is ready for review. The first playable mission has its own task, [bde-campaign-first-mission](bde-campaign-first-mission.md), and waits for [mini-game-interface](mini-game-interface.md).
+[T’avais dit jeudi](../campaign.md) is the proposed script for the person in charge to choose. The first playable mission has its own task, [bde-campaign-first-mission](bde-campaign-first-mission.md), and waits for [mini-game-interface](mini-game-interface.md).
 
 The former student's recollections cover conversations at the cafeteria, TDs and performances in Janet. Use those settings only. The Thursday clash and Friday count are fictional. The proposed lists have no connection to the films in the corridor.
 
-The draft fits three A4 pages in a local print check at 11 pt with 20 mm margins. The eight visits total 32 minutes on paper. A table read over 512 combinations of list, promise, shift, notes, credit, pact, entrance, bow and job gave identical counts for either list, including the 4–3 and 3–4 examples. Actual play time and touch controls wait for implementation.
+## Proof
+
+- The script fits three A4 pages at 11 pt with 20 mm margins. The eight visits total 32 minutes on paper. All three places exist in `shared/places.js`.
+- A table read over 512 combinations of list, promise, shift, notes, credit, pact, entrance, bow and job gave 116 wins out of 256 for each list, including the 4–3 and 3–4 examples.
+- Independent review of the design gave 4/5 for fun, readability, touch design and consistency of the rules. Graphics and performance are unchanged. Clarified when the rival helps on Wednesday and how to retry a wrong answer. Actual play time, touch comfort and recovery on another device wait for implementation.

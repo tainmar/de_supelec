@@ -42,19 +42,21 @@ What the first review found, and what became of it:
 
 Found on the way, and repaired here:
 
-- **People stepped aside into walls.** The ways of the campus told the free room at their points only, not between them: at 5 % of the places looked at, a push of 34 units went into a wall. `tools/map/paths.mjs` now looks along each way with the body itself: 0.2 % left. The student who guides newcomers no longer cuts the corners of narrow ways.
+- **People stepped aside into walls.** The ways of the campus told the free room at their points only, not between them: at 5 % of the places looked at, a push of 34 units went into a wall. `tools/map/paths.mjs` now looks along each way with the body itself, and tells where a leg is narrower than its ends: 0.2 % left. The student who guides newcomers no longer cuts the corners of narrow ways.
 - **The plan got 40 % smaller**, because the lab is far to the east. A place at the end of a wing now counts only for whoever is there; the others drag the plan to see it.
 - **The light in the air stopped before the room**: its furniture took the light of the corridor.
 - **Thin railings broke up from afar**: they are smoothed by the samples of each pixel (`VEIL` in `client/render/surface.js`). The other railings of the campus could have the same.
 - **A newcomer stayed behind a railing**: whoever only held the stick towards the guide was stopped at the top of the stairs of the north hall, 27 times out of 56 before this branch. The ways go through the middle of narrow passages. The rest is in `guide-round-corners`.
 - **The bots called the lab a trap**: their steps of 48 units missed its stairs, 48 wide. They look closer before they say so.
+- **Somebody held the door of the gym open** in front of the newcomer who had to open it: the two doors are side by side, and whoever had come up to the first waited because of the second. Only the nearest counts.
 - **Trees 180 metres away** took a thousand triangles each: a third of that now, past a hundred metres, on a phone.
 
 ## Proof
 
-- `npm run check -- --gpu --against origin/main`: 39 steps out of 39. 166 tests in Rust, 219 in JavaScript.
-- Seen from the lab, in medium quality: 102 draws, 237,000 triangles, 240 MB of textures at most. The fullest view of the campus, 24 people in the cafeteria: 257 draws, 294,000 triangles.
-- The eleven views compared with the version online: other passers-by, and other posters drawn at random. Ten of them out of eleven have fewer triangles.
+- `npm run check -- --gpu --against origin/main`: 39 steps out of 40. 167 tests in Rust, 233 in JavaScript. The other one, `slow-arrival`, met two passers-by where it wants four: they are drawn at random (`slow-arrival-crowd`).
+- 32,000 newcomers led to the gym on the server, each on another campus: all of them open its door themselves. One in 3,500 found somebody holding it open.
+- Seen from the lab, in medium quality: 102 draws, 237,000 triangles, 236 MB of textures after the tour of the campus. The fullest view of the campus, 24 people in the cafeteria: 257 draws, 295,000 triangles.
+- The eleven views compared with the version online: other passers-by, and other posters drawn at random. Nine of them out of eleven have fewer triangles.
 - Walked with the thumb on an emulated phone, 844x390: main hall, gallery all around, stairs, central aisle, board. In and out with the movements of the game, without a picture: 22 seconds walking and 13 running, from the north entrance.
 
 ![La fosse, from the gallery and from the benches](img/power-lab.webp)

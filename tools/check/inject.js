@@ -89,12 +89,30 @@ export function inject({ seed }) {
     ws.asked.push(ok);
     ws.send(JSON.stringify({ t: 'test', ...message }));
   });
+  // ---- who listens in the page, and the timers that repeat, to know what a mini-game leaves behind. Not those that listen
+  // once, nor on what is gone.
+  const ears = new WeakMap(), E = EventTarget.prototype, { addEventListener: add, removeEventListener: remove } = E;
+  const kind = (type, options) => type + (options === true || options?.capture ? ' capture' : '');
+  E.addEventListener = function (type, heed, options) {
+    if (heed && !options?.once) {
+      const all = ears.get(this) ?? new Map(), k = kind(type, options);
+      ears.set(this, all.set(k, (all.get(k) ?? new Set()).add(heed)));
+    }
+    return add.call(this, type, heed, options);
+  };
+  E.removeEventListener = function (type, heed, options) {
+    ears.get(this)?.get(kind(type, options))?.delete(heed);
+    return remove.call(this, type, heed, options);
+  };
+  check.listeners = () => [window, document, ...document.querySelectorAll('*')].reduce((n, t) => n + [...ears.get(t)?.values() ?? []].reduce((m, heeds) => m + heeds.size, 0), 0);
+  check.timers = () => null;
   check.real = seed === null; // the time of the computer: nobody counts the ticks
   if (check.real) return;
 
   // ---- time and chance
   let now = 1000, ids = 0, served = null;
   const timers = new Map();
+  check.timers = () => [...timers.values()].filter((t) => t.every).length; // those that repeat: the others end by themselves
   let frames = [];
   performance.now = () => now;
   const started = Date.UTC(2010, 4, 20, 10);

@@ -464,6 +464,61 @@ export const SCENARIOS = {
     assert.ok(Math.hypot(...(await phone.at()).map((v, i) => v - from[i])) > 50, 'one walks again on the campus');
   },
 
+  // In and out of every mini-game twenty times, by the way back to the campus and by leaving it: no listener, no element,
+  // no timer that repeats and no connection is left behind, and of the meshes and pictures it drew, no more are still held
+  // after twenty times than after ten: those it keeps for the next time, not one per game played. The campus itself
+  // complains of a game that leaves something in the scene (client/games/index.js).
+  async games(phone, { note }) {
+    // the address is /?game=football: an invitation
+    await phone.until(() => /le match de foot t’attend/.test(document.getElementById('lobbyMsg').textContent), { seconds: 20 });
+    await phone.enter('Revenante');
+    await phone.until(() => { const { games } = window.__S; return games.current === games.get('football') && games.current.score(); }, { seconds: 30 });
+    assert.match(await phone.page.evaluate(() => location.search), /^\?foot=[A-Z0-9]{5}$/, 'the address to send to a friend');
+    await phone.page.evaluate(() => window.__S.games.leave());
+    await phone.settle();
+    const names = await phone.page.evaluate(() => [...window.__S.games.all.keys()]);
+    // without any game set up: the next frame of the campus sets them up again
+    const held = () => phone.page.evaluate(() => {
+      const { games } = window.__S, check = window.__check;
+      games.dispose();
+      return { listeners: check.listeners(), elements: document.head.children.length + document.body.children.length + games.host.root.children.length, timers: check.timers(), sockets: check.sockets.filter((s) => s.readyState < 2).length, taken: document.documentElement.classList.contains('minigame') };
+    });
+    // Geometries and pictures in what the game draws, and whether each was given back since.
+    const drawn = (name) => phone.page.evaluate((name) => {
+      const made = window.__made ??= new Map(), see = (x) => { if (!x || made.has(x)) return; made.set(x, false); x.addEventListener('dispose', () => made.set(x, true)); };
+      window.__S.games.lent.get(name).scene.traverse((o) => {
+        see(o.geometry); see(o.skeleton?.boneTexture);
+        for (const m of [o.material ?? []].flat()) for (const v of Object.values(m)) if (v?.isTexture) see(v);
+      });
+      return made.size;
+    }, name);
+    const kept = () => phone.page.evaluate(() => [...window.__made.values()].filter((back) => !back).length);
+    for (const name of names) {
+      const bare = await held();
+      let half = 0, most = 0;
+      for (let turn = 1; turn <= 20; turn++) {
+        await phone.frames(2);
+        await phone.page.evaluate((name) => { window.__S.games.play(name); }, name);
+        await phone.until((name) => { const { games } = window.__S; return games.current === games.get(name) && games.current.score(); }, { seconds: 30, arg: name });
+        await phone.frames(6, 33);
+        await phone.frames(1, 33, { drawn: true, small: true });
+        most = await drawn(name);
+        // one time as if one left the campus, the other back to it
+        assert.equal(await phone.page.evaluate((turn) => { const { games } = window.__S; if (turn % 2) games.dispose(); else games.leave(); return games.playing || games.busy; }, turn), false);
+        await phone.frames(4, 33);
+        if (turn === 10) { await held(); half = await kept(); }
+      }
+      assert.deepEqual(await held(), bare, `${name} leaves something behind`);
+      assert.equal(await kept(), half, `${name} holds more meshes or pictures after twenty times than after ten`);
+      assert.ok(most > 0 || !await phone.page.evaluate((name) => !!window.__S.games.get(name).film, name), `${name} draws nothing`);
+      note(`${name}: ${bare.listeners} listeners as before, ${half} of the ${most} meshes and pictures it drew are kept`);
+    }
+    await phone.frames(4);
+    const from = await phone.at();
+    await phone.stick(0, 1); await phone.seconds(1); await phone.stick();
+    assert.ok(Math.hypot(...(await phone.at()).map((v, i) => v - from[i])) > 50, 'one walks again on the campus');
+  },
+
   // Alone in a match of Counter-Strike: a team, a weapon, shots, the magazine changed.
   async match(phone, { shot }) {
     await phone.until(() => !document.getElementById('createBtn').disabled);
@@ -1189,4 +1244,4 @@ export const SCENARIOS = {
     assert.deepEqual(bad, []);
   },
 };
-export const OPTIONS = { football: { query: 'foot' }, match: { query: 'cs' }, bench: { query: 'bench', sharp: 2 }, quality: { quality: '', sharp: 3 }, objects: { touch: false }, newcomer: { newcomer: true } };
+export const OPTIONS = { football: { query: 'foot' }, games: { query: 'game=football' }, match: { query: 'cs' }, bench: { query: 'bench', sharp: 2 }, quality: { quality: '', sharp: 3 }, objects: { touch: false }, newcomer: { newcomer: true } };

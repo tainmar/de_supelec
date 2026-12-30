@@ -99,7 +99,7 @@ async function scenario(name, place) {
   await step(`played: ${name}`, async () => {
     const server = await startServer(), browser = await launch({ gpu: GPU, place }), notes = [];
     let phone;
-    const shot = async (what) => { await phone.shot(file(what)); report.pictures.push(path.relative(OUT, file(what))); };
+    const shot = async (what, of = phone) => { await of.shot(file(what)); report.pictures.push(path.relative(OUT, file(what))); };
     try {
       phone = await Phone.open(browser, server, OPTIONS[name]);
       const played = SCENARIOS[name](phone, { shot, note: (t) => notes.push(t), tell: (what, v) => { report.measured[what] = Math.max(report.measured[what] ?? 0, v); } });

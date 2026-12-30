@@ -56,7 +56,7 @@ export class Football {
     const match = await FootballMatch.open(hello, {
       text: (m) => { if (this.match === match) this.hear(m); },
       event: (...e) => this.happen(...e),
-      lost: () => { this.controls.reset(); this.game.lost(); },
+      lost: () => { this.controls.tapped = 0; this.game.lost(); }, // a tap meanwhile is not a late pass; what is still held counts
       close: (code) => { if (this.match === match) this.lost(code); },
     });
     this.match = match;

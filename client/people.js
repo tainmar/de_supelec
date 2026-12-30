@@ -123,7 +123,7 @@ export class PeopleView {
   update(time, dt, camera, world, mirror) {
     const t = time - LATE, eye = [camera.position.x, -camera.position.z, camera.position.y];
     this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-    const near = [];
+    const near = [], cut = t - this.latest > 250; // without news of anybody, nobody walks on the spot
     for (const p of this.all.values()) {
       const { news } = p, last = news.at(-1);
       if (!last || this.latest - last.time > GONE) { p.pos = null; this.hide(p); continue; }
@@ -131,7 +131,7 @@ export class PeopleView {
       while (i > 0 && news[i - 1].time > t) i--;
       const b = news[i], a = news[Math.max(0, i - 1)], f = b.time > a.time ? Math.max(0, Math.min(1, (t - a.time) / (b.time - a.time))) : 1;
       p.pos = [a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f];
-      p.act = b.act; p.speed = a.speed + (b.speed - a.speed) * f; p.want = b.yaw;
+      p.act = cut && /walk|run/.test(ACTS[b.act]) ? ACTS.indexOf('idle') : b.act; p.speed = a.speed + (b.speed - a.speed) * f; p.want = b.yaw;
       p.d = Math.hypot(p.pos[0] - eye[0], p.pos[1] - eye[1], p.pos[2] - eye[2]);
       if (p.d < this.far && !this.skip?.(p.pos)) near.push(p); else this.hide(p);
     }

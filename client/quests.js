@@ -116,14 +116,24 @@ export class Quests {
     label();
   }
 
+  // Is there a sheet that would be lost by leaving now?
+  get writing() { return !!this.sheet && !this.sheet.handed; }
+
   hand() {
-    if (!this.sheet) return;
-    for (const b of $('examMenu').querySelectorAll('button, input')) b.disabled = true;
+    if (!this.writing) return;
+    this.sheet.handed = true;
+    for (const e of $('examMenu').querySelectorAll('input, .primary')) e.disabled = true; // one may still leave: the grade can be long to come
     this.send({ t: 'answers', a: this.sheet.answers });
   }
 
   onGrade(m) {
-    if (!this.sheet || this.sheet.subject !== m.s) return;
+    if (this.sheet?.handed && this.sheet.subject === m.s) this.correct(m); // otherwise they are elsewhere, but it counts
+    const first = m.ok && !passed(this.progress.exams[m.s] ?? 0);
+    if (first) this.banner('Matière validée', `${EXAMS[m.s]}, ${m.g}/20`);
+    this.update((p) => { p.exams[m.s] = Math.max(p.exams[m.s] ?? 0, m.g); }); // after: the whole quest is worth more than one exam
+  }
+
+  correct(m) {
     const { questions, answers } = this.sheet;
     this.sheet = null;
     this.page(`${EXAMS[m.s]} : ${m.g}/20`, m.ok ? 'Validé.' : 'Pas validé : il faut plus de 10. Le rattrapage est ouvert.', questions.map(({ q, c }, i) => {
@@ -133,8 +143,5 @@ export class Quests {
       box.append(el('p', 'why', m.w[i]));
       return box;
     }), [['Un autre examen', () => this.chooseExam(), 'primary'], ['Sortir de l’amphi', this.close]]);
-    const first = m.ok && !passed(this.progress.exams[m.s] ?? 0);
-    if (first) this.banner('Matière validée', `${EXAMS[m.s]}, ${m.g}/20`);
-    this.update((p) => { p.exams[m.s] = Math.max(p.exams[m.s] ?? 0, m.g); }); // after: the whole quest is worth more than one exam
   }
 }

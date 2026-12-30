@@ -5,6 +5,10 @@ pub trait Link: Send {
     fn is_open(&self) -> bool;
     /// Bytes accepted by `send` that have not left yet.
     fn waiting(&self) -> usize;
+    /// Has it fallen behind? What replaces what was sent before is better kept until it has caught up.
+    fn is_late(&self) -> bool {
+        false
+    }
     fn send(&self, text: String);
     fn close(&self, code: u16, reason: &'static str);
 }

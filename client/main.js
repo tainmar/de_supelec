@@ -1533,13 +1533,14 @@ function onSnapshot(m) {
 
   if (m.np) people.news(m.tm, m.np);
   if (m.ws) applyWorldState(m.ws);
-  // private events first: 'spawn' resets prediction before the new authoritative state is applied
+  S.lastSnapTm = m.tm;
+  // private events first: 'spawn' resets prediction before the new authoritative state is applied. With them, on a slow
+  // network, what happened to everybody in the snapshots that were skipped
   if (m.pev) for (const ev of m.pev) handleEvent(ev, true);
   if (m.me && S.alive) reconcile(m.me, m.ack);
   else S.pending = S.pending.filter((c) => c.seq > m.ack);
 
   utility.sync(m.gr || [], m.tm, S.world);
-  S.lastSnapTm = m.tm;
   for (const ev of m.ev) handleEvent(ev);
   if (prevPhase !== m.g.ph) onPhase(prevPhase, m.g.ph);
 

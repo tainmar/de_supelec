@@ -9,7 +9,7 @@ use sim::math::hypot;
 use sim::player::Body;
 use sim::sim::{Sim, num};
 
-const PEOPLE_EVERY: u64 = 8; // ticks between two positions of the people: 8 times a second
+pub const PEOPLE_EVERY: u64 = 8; // ticks between two positions of the people: 8 times a second
 
 pub struct Campus {
     pub people: People,
@@ -77,7 +77,7 @@ impl Room {
         self.pass_on_words();
     }
 
-    pub fn people_due(&self) -> bool {
+    fn people_due(&self) -> bool {
         self.tick.is_multiple_of(PEOPLE_EVERY)
     }
 

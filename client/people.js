@@ -6,7 +6,7 @@ import { ACTS, TALK_REACH } from '/shared/campus.js';
 import { Person, personReady, dressed } from './render/players.js';
 
 const LATE = 160;      // ms behind the players: two positions are needed to move between them
-const GONE = 700;      // ms without news: they are out of range
+const GONE = 700;      // ms without news of them, when there are some of the others: they are out of range
 const DEG = Math.PI / 180;
 
 // Bubbles and names above heads, drawn by the page over the picture.
@@ -79,6 +79,7 @@ export class PeopleView {
 
   // Positions received: [id, x, y, z, yaw, act, speed]
   news(time, list) {
+    this.latest = time;
     for (const [id, x, y, z, yaw, act, speed] of list) {
       const p = this.all.get(id);
       if (!p) continue;
@@ -118,7 +119,7 @@ export class PeopleView {
     const near = [];
     for (const p of this.all.values()) {
       const { news } = p, last = news.at(-1);
-      if (!last || time - last.time > GONE) { p.pos = null; this.hide(p); continue; }
+      if (!last || this.latest - last.time > GONE) { p.pos = null; this.hide(p); continue; }
       let i = news.length - 1;
       while (i > 0 && news[i - 1].time > t) i--;
       const b = news[i], a = news[Math.max(0, i - 1)], f = b.time > a.time ? Math.max(0, Math.min(1, (t - a.time) / (b.time - a.time))) : 1;

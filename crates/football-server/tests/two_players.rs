@@ -1,5 +1,6 @@
 //! Real connections to a real server.
 use axum::Extension;
+use axum::serve::ListenerExt;
 use football::{Match, Phase};
 use football_server::{Football, Visitor, router};
 use futures_util::{SinkExt, StreamExt};
@@ -18,6 +19,7 @@ async fn server() -> (Football, String) {
     let football = Football::new(|_| {});
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("ws://{}/foot", listener.local_addr().unwrap());
+    let listener = listener.tap_io(|io| io.set_nodelay(true).unwrap()); // as the server does
     let app = router(football.clone());
     tokio::spawn(async move { axum::serve(listener, app).await });
     (football, url)

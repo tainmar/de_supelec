@@ -1,5 +1,5 @@
 // The quests: what there is to do, and what the page keeps of it. The server says what was achieved (crates/server/src/quests.rs,
-// and crates/football-server/src/room.rs for football); the browser remembers it, and so does the
+// and crates/football-server/src/lib.rs for football); the browser remembers it, and so does the
 // server for somebody with a reserved nickname (crates/server/src/results.rs).
 //
 // To add one: a line in QUESTS, then the private event { e: 'quest', q: id } from the server when it is achieved

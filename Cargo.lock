@@ -554,8 +554,7 @@ dependencies = [
  "axum",
  "football",
  "futures-util",
- "rand 0.10.5",
- "serde",
+ "play-server",
  "serde_json",
  "sim",
  "tokio",
@@ -1346,6 +1345,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
 
 [[package]]
+name = "play-server"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "rand 0.10.5",
+ "serde",
+ "serde_json",
+ "sim",
+ "tokio",
+]
+
+[[package]]
 name = "portable-atomic"
 version = "1.15.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1849,6 +1860,7 @@ dependencies = [
  "opentelemetry",
  "opentelemetry-otlp",
  "opentelemetry_sdk",
+ "play-server",
  "rand 0.10.5",
  "reqwest",
  "serde",

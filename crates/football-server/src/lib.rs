@@ -1,336 +1,526 @@
-//! Football matches over WebSocket. `router` can be merged into any axum server: it holds no global state and opens no port.
-//!
-//! A match lives in its own task, which steps it 60 times a second and is alone to touch it. Connections only send it
-//! messages. What travels:
-//!   to the server    first a JSON `Hello`; then binary inputs [number u32, x i8, y i8, buttons u8], one per tick
-//!   to the browser   JSON for what is rare (who plays, goals); binary states 30 times a second, fewer when it reads slowly:
-//!                    [number of the last input used u32, the match as written by football::Match::write]
+//! Football matches over WebSocket: the match of crates/football in the rooms of crates/play-server. What travels besides what
+//! that crate says:
+//!   to the server    binary inputs [number u32, x i8, y i8, buttons u8], one per tick, 60 a second
+//!   to the browser   the match as written by football::Match::write, 30 times a second
 
-mod pace;
-mod room;
 mod story;
 
-use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
-use axum::extract::{Extension, State};
-use axum::response::Response;
-use axum::routing::get;
-use axum::{Json, Router};
-pub use pace::{GONE, Pace};
-use room::{Join, Room, ToRoom};
-use serde::{Deserialize, Serialize};
-use sim::constants::{CLOSE_AGAIN, CLOSE_IDLE};
-use std::any::Any;
-use std::collections::HashMap;
-use std::sync::{Arc, Mutex};
+use crate::story::Story;
+use football::{Event, HALF_TIME, HUMANS, Input, Match, PLAYERS, Phase, TICK_RATE, V2, is_keeper};
+use play_server::{Game, Guest, Outcome, Rooms, Word};
+use serde_json::{Value, json};
+use std::collections::VecDeque;
 use std::time::Duration;
-use tokio::sync::{mpsc, oneshot, watch};
 
-const MAX_ROOMS: usize = 100;
-const MAX_WATCHERS: usize = 40; // per match
-const MAX_MESSAGE: usize = 4096;
-const MAX_WRITTEN: usize = 1 << 20; // bytes, for one browser and not gone yet
-const BURST: f64 = 300.0; // messages, then 200/s sustained: a player sends 60
-const PER_SECOND: f64 = 200.0;
-const CLOSING: Duration = Duration::from_secs(5); // left to the browser to answer that it closes too
+const USUAL_LEVEL: u8 = 2; // of the computer, when nobody is alone to choose
+const SEND_EVERY: u32 = 2; // ticks between two states
+const QUEUE: usize = 8; // inputs kept ahead: more would only be delay
+const PLAYED_TO_WIN: u32 = HALF_TIME as u32 * TICK_RATE; // hands on the match for as long as a half: the win is theirs
 
-type Announce = Arc<dyn Fn(&Summary) + Send + Sync>;
-type Keep = Arc<dyn Fn(Played) + Send + Sync>;
+/// All the matches being played.
+pub type Football = Rooms<Pitch>;
 
-/// Somebody signed in or not, and under which name they play when they ask for one, or why they cannot. Whoever knows the
-/// accounts puts it in the extensions of the request; without it, every name goes.
-#[derive(Clone)]
-pub struct Visitor {
-    pub account: Option<i64>,
-    rule: Arc<NameRule>,
-}
-type NameRule = dyn Fn(&str) -> Result<String, &'static str> + Send + Sync;
+// Same list as LOOKS in shared/campus.js: it dresses the computer's players, who are called by what they wear.
+const LOOKS: [(&str, &str); 15] = [
+    ("etudiant1", "T-shirt bleu"),
+    ("etudiante", "Sweat noir et vert"),
+    ("etudiant2", "Veste en jean"),
+    ("eleve4", "Chemisier rose"),
+    ("eleve2", "Coupe-vent"),
+    ("eleve6", "T-shirt gris"),
+    ("eleve1", "Sweat zippé"),
+    ("eleve7", "T-shirt vert"),
+    ("eleve3", "Haut rouge"),
+    ("eleve5", "Veste rose"),
+    ("prof1", "Gilet à losanges"),
+    ("prof3", "Tailleur bordeaux"),
+    ("prof2", "Veste en tweed"),
+    ("prof5", "Long gilet brun"),
+    ("prof4", "Pull beige"),
+];
 
-impl Visitor {
-    pub fn new(account: Option<i64>, rule: impl Fn(&str) -> Result<String, &'static str> + Send + Sync + 'static) -> Self {
-        Self { account, rule: Arc::new(rule) }
-    }
-    pub fn name(&self, asked: &str) -> Result<String, &'static str> {
-        (self.rule)(asked)
-    }
-}
-
-/// The end of a match for somebody signed in who played at least a half of it.
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct Played {
-    pub account: i64,
-    pub won: bool,
-    pub goals: u32,
-    /// people on the other side, computers apart
-    pub against: usize,
-}
-
-/// What the server puts in the extensions of a request to know when its connection is over: it is dropped then.
-pub type Held = Arc<dyn Any + Send + Sync>;
-
-/// All the matches being played. Cloning it shares them.
-#[derive(Clone)]
-pub struct Football {
-    rooms: Arc<Mutex<HashMap<String, Room>>>,
-    announce: Announce,
-    keep: Keep,
-    seed: Option<u64>,
+/// A match, and what its room needs to know of those who play it.
+pub struct Pitch {
+    m: Match,
+    story: Story,
+    /// the place of whoever chose the level of the computer: it leaves with them
+    chose: Option<usize>,
+    /// who is ready has changed
+    news: bool,
+    /// what each player wears, in LOOKS
+    looks: [usize; PLAYERS],
+    /// by place
+    people: [Person; HUMANS],
 }
 
-/// A match as the campus shows it.
-#[derive(Serialize, Clone, Debug, PartialEq)]
-pub struct Summary {
-    pub code: String,
-    pub host: String,
-    pub players: usize,
-    pub max: usize,
-    pub score: [u8; 2],
-    /// Who the host is on the campus: they need no announcement.
-    #[serde(skip)]
-    pub from: Option<(String, u32)>,
-}
-
-impl Football {
-    /// announce: called when somebody starts a match, which begins half a minute later at most.
-    pub fn new(announce: impl Fn(&Summary) + Send + Sync + 'static) -> Self {
-        Self { rooms: Arc::default(), announce: Arc::new(announce), keep: Arc::new(|_| {}), seed: None }
-    }
-
-    /// keep: called at the end of a match for each player who is signed in.
-    pub fn keeping(self, keep: impl Fn(Played) + Send + Sync + 'static) -> Self {
-        Self { keep: Arc::new(keep), ..self }
-    }
-
-    /// For the tests of tools/check: the same match each time, which only goes on when a player sends { t: "test", ticks }.
-    pub fn by_hand(self, seed: u64) -> Self {
-        Self { seed: Some(seed), ..self }
-    }
-
-    /// Matches with at least one person in them: what a deployment waits for.
-    pub fn matches(&self) -> usize {
-        self.summaries().len()
-    }
-
-    pub fn players(&self) -> usize {
-        self.summaries().iter().map(|s| s.players).sum()
-    }
-
-    pub fn summaries(&self) -> Vec<Summary> {
-        self.rooms().values().map(|r| r.summary()).filter(|s| s.players > 0).collect()
-    }
-
-    fn rooms(&self) -> std::sync::MutexGuard<'_, HashMap<String, Room>> {
-        self.rooms.lock().unwrap_or_else(|e| e.into_inner())
-    }
-
-    /// The room to enter: the one of the code; else the fullest one with a place left; else a new one.
-    fn find(&self, hello: &Hello) -> Result<Room, &'static str> {
-        let mut rooms = self.rooms();
-        rooms.retain(|_, r| !r.is_over());
-        if let Some(code) = hello.code.as_deref().map(str::to_uppercase) {
-            return rooms.get(&code).cloned().ok_or(if hello.t == Kind::Back { "gone" } else { "notfound" });
-        }
-        if hello.t == Kind::Back {
-            return Err("gone");
-        }
-        if hello.t == Kind::Watch {
-            return rooms
-                .values()
-                .filter(|r| r.summary().players > 0)
-                .max_by_key(|r| r.summary().players)
-                .cloned()
-                .ok_or("notfound");
-        }
-        let open = rooms.values().filter(|r| r.summary().players < football::HUMANS).max_by_key(|r| r.summary().players);
-        if let Some(room) = open {
-            return Ok(room.clone());
-        }
-        if rooms.len() >= MAX_ROOMS {
-            return Err("full");
-        }
-        let code = (0..50).map(|_| room::new_code()).find(|c| !rooms.contains_key(c)).ok_or("full")?;
-        let room = Room::open(code.clone(), self.announce.clone(), self.keep.clone(), self.seed);
-        rooms.insert(code, room.clone());
-        Ok(room)
-    }
-}
-
-#[derive(Deserialize, PartialEq, Clone, Copy)]
-#[serde(rename_all = "lowercase")]
-enum Kind {
-    Play,
-    Watch,
-    /// The connection of a player broke: this one takes over, with the code of the match and their key.
-    Back,
-}
-
-#[derive(Deserialize)]
-struct Hello {
-    t: Kind,
-    #[serde(default)]
+#[derive(Default)]
+struct Person {
     name: String,
-    #[serde(default)]
-    look: String,
-    code: Option<String>,
-    team: Option<u8>,
-    key: Option<String>,
-    /// Who they are on the campus: [room code, player id]. The others hide that body while its owner plays.
-    campus: Option<(String, u32)>,
+    inputs: VecDeque<(u32, Input)>,
+    used: u32, // number of the last input
+    goals: u32,
+    played: u32, // ticks of this match with the ball in play and hands on it
+    ready: bool, // for the kick-off, or for the next match
+    /// their connection broke
+    cut: bool,
+    /// they said something since the last tick
+    touched: bool,
+    /// the level they like the computer at, for the matches they start alone
+    level: Option<u8>,
 }
 
-pub fn router(football: Football) -> Router {
-    Router::new().route("/foot", get(connect)).route("/foot/matches", get(matches)).with_state(football)
-}
+impl Pitch {
+    fn name_of(&self, player: usize) -> &str {
+        match self.m.human_of(player) {
+            Some(slot) => &self.people[slot].name,
+            None => LOOKS[self.looks[player]].1,
+        }
+    }
 
-async fn matches(State(football): State<Football>) -> Json<Vec<Summary>> {
-    Json(football.summaries())
-}
+    fn at_play(&self) -> impl Iterator<Item = usize> + '_ {
+        (0..HUMANS).filter(|&slot| self.m.humans[slot].used)
+    }
 
-async fn connect(
-    State(football): State<Football>,
-    visitor: Option<Extension<Visitor>>,
-    held: Option<Extension<Held>>,
-    ws: WebSocketUpgrade,
-) -> Response {
-    ws.max_message_size(MAX_MESSAGE).max_frame_size(MAX_MESSAGE).max_write_buffer_size(MAX_WRITTEN).on_upgrade(
-        async move |socket| {
-            serve(socket, football, visitor.map(|v| v.0), held.map(|h| h.0)).await;
-        },
-    )
-}
+    /// Before the first kick-off, or between two matches.
+    fn waits(&self) -> bool {
+        matches!(self.m.phase, Phase::Warmup | Phase::End)
+    }
 
-fn clean(text: &str, max: usize) -> String {
-    text.chars().filter(|c| !c.is_control()).take(max).collect::<String>().trim().to_string()
-}
-
-/// held: the place of this connection, given back with it, or with the player if they may still come back.
-async fn serve(mut ws: WebSocket, football: Football, visitor: Option<Visitor>, held: Option<Held>) {
-    let hello = tokio::time::timeout(Duration::from_secs(10), ws.recv()).await;
-    let Ok(Some(Ok(Message::Text(text)))) = hello else { return };
-    let Ok(mut hello) = serde_json::from_str::<Hello>(&text) else { return };
-    if let Some(visitor) = visitor.as_ref().filter(|_| hello.t == Kind::Play) {
-        match visitor.name(&hello.name) {
-            Ok(name) => hello.name = name,
-            Err(why) => {
-                let _ = ws.send(Message::Text(serde_json::json!({ "t": "error", "k": why }).to_string().into())).await;
-                return;
+    /// Between two matches, whoever is alone against the computer has it at the level they like, whenever they said so: a friend
+    /// may have been there, or the match may start as soon as the friend has left. It is not changed on the way.
+    fn own_level(&mut self) {
+        if self.waits() && self.at_play().count() == 1 {
+            let alone = self.at_play().next();
+            if let Some((slot, level)) = alone.and_then(|slot| Some((slot, self.people[slot].level?))) {
+                (self.m.level, self.chose) = (level, Some(slot));
             }
         }
     }
-    // the room may end, or its last place go, between the moment it is chosen and the moment it answers
-    let mut entered = Err("full");
-    for _ in 0..3 {
-        let room = match football.find(&hello) {
-            Ok(room) => room,
-            Err(why) => {
-                entered = Err(why);
-                break;
+
+    /// The level is for someone alone. The others never chose it.
+    fn usual_level(&mut self) {
+        (self.m.level, self.chose) = (USUAL_LEVEL, None);
+    }
+
+    /// Everybody wants to play now: nobody is left to wait for. Someone whose connection broke cannot say so.
+    fn start_if_ready(&mut self) {
+        if self.waits() {
+            let here: Vec<_> = self.at_play().map(|slot| &self.people[slot]).filter(|p| !p.cut).collect();
+            if !here.is_empty() && here.iter().all(|p| p.ready) {
+                self.m.hurry();
             }
-        };
-        let (out, inbox) = mpsc::channel(120);
-        let (state, last) = watch::channel(vec![]);
-        let (answer, accepted) = oneshot::channel();
-        let join = Join {
-            watch: hello.t == Kind::Watch,
-            back: hello.key.clone().filter(|_| hello.t == Kind::Back),
-            name: Some(clean(&hello.name, 20)).filter(|n| !n.is_empty()).unwrap_or("Joueur".into()),
-            look: clean(&hello.look, 20),
-            team: hello.team,
-            campus: hello.campus.as_ref().map(|(room, id)| (clean(room, 8), *id)),
-            account: visitor.as_ref().and_then(|v| v.account),
-            out,
-            state,
-            answer,
-        };
-        if room.send(ToRoom::Join(join)).await.is_ok()
-            && let Ok(id) = accepted.await
-        {
-            entered = Ok((room, id, inbox, last));
-            break;
-        }
-        if hello.code.is_some() {
-            entered = Err(if hello.t == Kind::Back { "gone" } else { "roomfull" });
-            break;
+        } else {
+            for p in self.people.iter_mut().filter(|p| p.ready) {
+                p.ready = false; // and their page is told, or it would still wait for the others at the end
+                self.news = true;
+            }
         }
     }
-    let (room, id, mut inbox, mut last) = match entered {
-        Ok(all) => all,
-        Err(why) => {
-            let _ = ws.send(Message::Text(serde_json::json!({ "t": "error", "k": why }).to_string().into())).await;
+
+    fn end(&mut self, story: Story) -> Word {
+        let score = self.m.score;
+        let (scorers, best) = story.end();
+        let words = json!({ "t": "end", "n": self.m.tick, "score": score, "scorers": scorers, "best": best });
+        let outcomes = self
+            .at_play()
+            .filter(|&slot| self.people[slot].played >= PLAYED_TO_WIN)
+            .map(|slot| {
+                let ours = self.m.humans[slot].team as usize;
+                Outcome { slot, won: score[ours] > score[1 - ours], points: self.people[slot].goals }
+            })
+            .collect();
+        self.people.iter_mut().for_each(|p| (p.goals, p.played) = (0, 0));
+        Word::End(words, outcomes)
+    }
+}
+
+impl Game for Pitch {
+    const PATH: &'static str = "/foot";
+    const SEATS: usize = HUMANS;
+    const RATE: u32 = TICK_RATE;
+    const DOZE: u32 = 10;
+    const KICK: u32 = 5 * 60; // as IDLE_KICK in crates/sim
+    const QUEST: Option<&'static str> = Some("foot");
+
+    fn new(seed: u64) -> Pitch {
+        // everyone wears something else
+        let mut looks: [usize; 15] = std::array::from_fn(|i| i);
+        for i in (1..15).rev() {
+            looks.swap(i, (seed >> (i * 3)) as usize % (i + 1));
+        }
+        Pitch {
+            m: Match::new(seed as u32),
+            story: Story::default(),
+            chose: None,
+            news: false,
+            looks: std::array::from_fn(|i| looks[i]),
+            people: Default::default(),
+        }
+    }
+
+    fn open(&mut self, seed: u64, _level: Option<u8>) {
+        self.m = Match::new(seed as u32);
+        (self.story, self.chose) = (Story::default(), None);
+    }
+
+    fn sit(&mut self, guest: &Guest) -> Option<usize> {
+        let slot = self.m.join(guest.team)?;
+        // they keep the clothes they wear on the campus; whoever wore them takes theirs
+        let player = self.m.humans[slot].player as usize;
+        if let Some(look) = LOOKS.iter().position(|l| l.0 == guest.look) {
+            if let Some(other) = self.looks.iter().position(|&l| l == look) {
+                self.looks[other] = self.looks[player];
+            }
+            self.looks[player] = look;
+        }
+        self.people[slot] = Person { name: guest.name.clone(), ..Person::default() };
+        Some(slot)
+    }
+
+    fn rise(&mut self, slot: usize) {
+        self.m.leave(slot);
+        self.people[slot] = Person::default();
+        if self.chose == Some(slot) {
+            self.usual_level();
+        }
+    }
+
+    fn asked(&mut self, slot: usize, words: &Value) {
+        let waits = self.waits();
+        let p = &mut self.people[slot];
+        match (words["t"].as_str(), words["n"].as_u64()) {
+            (Some("level"), Some(n @ 1..=3)) => {
+                p.level = Some(n as u8);
+                self.own_level();
+            }
+            (Some("ready"), _) if waits && !p.ready => {
+                (p.ready, p.touched) = (true, true);
+                self.news = true;
+            }
+            _ => {}
+        }
+    }
+
+    fn hear(&mut self, slot: usize, bytes: &[u8], _trip: Option<Duration>) {
+        let [a, b, c, d, x, y, buttons] = *bytes else { return };
+        let number = u32::from_le_bytes([a, b, c, d]);
+        let p = &mut self.people[slot];
+        // in order, whatever happens
+        if number <= p.inputs.back().map_or(p.used, |i| i.0) {
             return;
         }
-    };
-    let mut ping = tokio::time::interval(Duration::from_secs(10));
-    let mut pace = Pace::default();
-    let mut heard = tokio::time::Instant::now();
-    let mut tokens = BURST;
-    let mut goodbye = false; // they said it themselves
-    loop {
-        tokio::select! {
-            biased; // what is rare goes first, and what they answer before one more state
-            out = inbox.recv() => {
-                let Some(out) = out else {
-                    // the room let go of them: they touched nothing for too long
-                    let _ = ws.send(Message::Close(Some(CloseFrame { code: CLOSE_IDLE, reason: "idle".into() }))).await;
-                    // they may still be answering a ping: without waiting for their own goodbye, they would miss ours
-                    let _ = tokio::time::timeout(CLOSING, async { while let Some(Ok(_)) = ws.recv().await {} }).await;
-                    break;
-                };
-                if !send(&mut ws, out).await {
-                    break;
-                }
-            }
-            _ = ping.tick() => {
-                if pace.is_gone() || !send(&mut ws, pace.ping()).await {
-                    break;
-                }
-            }
-            message = ws.recv() => {
-                tokens = (tokens + heard.elapsed().as_secs_f64() * PER_SECOND).min(BURST);
-                heard = tokio::time::Instant::now();
-                let heeded = tokens >= 1.0 || football.seed.is_some();
-                if heeded {
-                    tokens -= 1.0;
-                }
-                let sent = match message {
-                    Some(Ok(Message::Binary(_) | Message::Text(_))) if !heeded => Ok(()),
-                    Some(Ok(Message::Binary(b))) => match b[..] {
-                        [a, b, c, d, x, y, buttons] => room.send(ToRoom::Input { id, number: u32::from_le_bytes([a, b, c, d]), x: x as i8, y: y as i8, buttons }).await,
-                        _ => Ok(()),
-                    },
-                    Some(Ok(Message::Text(t))) if t.len() < 200 => room.send(ToRoom::Text { id, text: t.to_string() }).await,
-                    Some(Ok(Message::Pong(ping))) => {
-                        pace.answered(&ping);
-                        Ok(())
+        if p.inputs.len() >= QUEUE {
+            p.inputs.pop_front();
+        }
+        p.inputs.push_back((number, Input { dir: V2(f32::from(x as i8) / 127.0, f32::from(y as i8) / 127.0), buttons }));
+    }
+
+    fn hands(&mut self, slot: usize, cut: bool) -> bool {
+        let p = &mut self.people[slot];
+        p.cut = cut;
+        if cut {
+            p.inputs.clear();
+            self.m.set_input(slot, Input::default());
+            return false;
+        }
+        let (before, touched) = (self.m.humans[slot].input, std::mem::take(&mut p.touched));
+        if let Some((number, input)) = p.inputs.pop_front() {
+            p.used = number;
+            self.m.set_input(slot, input);
+        }
+        // a second one when they pile up, unless it would swallow a button
+        if p.inputs.len() > 3 && p.inputs[0].1.buttons == self.m.humans[slot].input.buttons {
+            let (number, input) = p.inputs.pop_front().unwrap();
+            p.used = number;
+            self.m.set_input(slot, input);
+        }
+        touched || self.m.humans[slot].input != before
+    }
+
+    fn away(&mut self, slot: usize, away: bool) {
+        self.m.humans[slot].away = away;
+        self.people[slot].played += u32::from(self.m.phase == Phase::Play && !away);
+    }
+
+    fn step(&mut self) -> Vec<Word> {
+        self.own_level();
+        self.start_if_ready();
+        let waited = self.waits();
+        self.m.step();
+        if waited && !self.waits() && self.at_play().count() > 1 {
+            self.usual_level();
+        }
+        let mut words = vec![];
+        if std::mem::take(&mut self.news) {
+            words.push(Word::Roster);
+        }
+        let mut story = std::mem::take(&mut self.story);
+        for e in self.m.events.clone() {
+            story.hear(&e, &self.m, &|p| (self.name_of(p as usize).to_string(), self.m.human_of(p as usize).is_some()));
+            match e {
+                Event::Goal { team, scorer, assist, own } => {
+                    if let Some(slot) = self.m.human_of(scorer as usize).filter(|_| !own) {
+                        self.people[slot].goals += 1;
                     }
-                    Some(Ok(Message::Close(why))) => {
-                        goodbye = why.is_none_or(|why| why.code != CLOSE_AGAIN);
-                        break;
-                    }
-                    None | Some(Err(_)) => break,
-                    _ => Ok(()),
-                };
-                if sent.is_err() {
-                    break;
+                    let assist = assist.filter(|&a| a != scorer && !is_keeper(a as usize)).map(|a| self.name_of(a as usize));
+                    words.push(Word::ToAll(json!({ "t": "goal", "team": team, "who": self.name_of(scorer as usize), "assist": assist, "own": own, "score": self.m.score })));
                 }
+                Event::End => words.push(self.end(std::mem::take(&mut story))),
+                _ => {}
             }
-            // only the last state: those they were too slow to read are of no use any more
-            Ok(()) = last.changed(), if !pace.is_late() => {
-                let state = last.borrow_and_update().clone();
-                if !send(&mut ws, Message::Binary(state.into())).await {
-                    break;
+        }
+        self.story = story;
+        words
+    }
+
+    fn is_read(&self) -> bool {
+        self.m.phase == Phase::End
+    }
+
+    fn side(&self, slot: usize) -> u8 {
+        self.m.humans[slot].team
+    }
+
+    fn score(&self) -> [u8; 2] {
+        self.m.score
+    }
+
+    fn used(&self, slot: usize) -> u32 {
+        self.people[slot].used
+    }
+
+    fn is_due(&self) -> bool {
+        self.m.tick.is_multiple_of(SEND_EVERY) || self.m.phase == Phase::Kickoff && self.m.phase_t > 2.95
+    }
+
+    fn write(&self, out: &mut Vec<u8>) {
+        self.m.write(out);
+    }
+
+    fn roster(&self) -> Value {
+        let ready: Vec<_> = self.at_play().filter(|&slot| self.people[slot].ready).collect();
+        json!({ "looks": self.looks.map(|l| LOOKS[l].0), "names": self.looks.map(|l| LOOKS[l].1), "ready": ready })
+    }
+
+    fn state(&self) -> Value {
+        let m = &self.m;
+        let players: Vec<_> = m.players.iter().map(|p| [p.pos.0, p.pos.1]).collect();
+        json!({ "tick": m.tick, "phase": format!("{:?}", m.phase), "left": m.phase_t, "clock": m.clock, "half": m.half, "score": m.score, "players": players, "ball": [m.ball.pos.0, m.ball.pos.1, m.ball.z] })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The room: those who touch nothing doze, and nobody is sent away.
+    struct Room {
+        pitch: Pitch,
+        still: [u32; HUMANS],
+        number: u32,
+    }
+
+    impl Room {
+        fn new() -> Room {
+            let mut pitch = Pitch::new(1);
+            pitch.open(1, None);
+            Room { pitch, still: [0; HUMANS], number: 0 }
+        }
+
+        fn enter(&mut self, team: u8) -> usize {
+            self.pitch.sit(&Guest { name: "A".into(), look: String::new(), team: Some(team) }).unwrap()
+        }
+
+        /// Up to the end of the match, whatever happens on the pitch. busy: those who touch their keys. Returns who won or lost
+        /// at the end, if it came: place, won, goals.
+        fn play(&mut self, score: [u8; 2], busy: &[usize], until: impl Fn(&Match) -> bool) -> Vec<(usize, bool, u32)> {
+            loop {
+                self.pitch.m.score = score;
+                self.number += 1;
+                let x: i8 = if (self.number / 60).is_multiple_of(2) { 100 } else { -100 };
+                for &slot in busy {
+                    let mut bytes = self.number.to_le_bytes().to_vec();
+                    bytes.extend([x as u8, 0, 0]);
+                    self.pitch.hear(slot, &bytes, None);
                 }
-                if let Some(ping) = pace.mark() && !send(&mut ws, ping).await {
-                    break;
+                for slot in 0..HUMANS {
+                    if self.pitch.m.humans[slot].used {
+                        self.still[slot] = if self.pitch.hands(slot, false) { 0 } else { self.still[slot] + 1 };
+                        self.pitch.away(slot, self.still[slot] > Pitch::DOZE * Pitch::RATE);
+                    }
+                }
+                let words = self.pitch.step();
+                if until(&self.pitch.m) {
+                    let ends = words.into_iter().filter_map(|w| if let Word::End(_, all) = w { Some(all) } else { None });
+                    return ends.flatten().map(|o| (o.slot, o.won, o.points)).collect();
                 }
             }
         }
     }
-    // silent for so long, they had the time to come back
-    let gone = goodbye || pace.is_gone();
-    let _ = room.send(if gone { ToRoom::Leave(id) } else { ToRoom::Lose(id, held) }).await;
-}
 
-/// Whether it left. A phone that fell off the network must not hold the task for ever.
-async fn send(ws: &mut WebSocket, message: Message) -> bool {
-    matches!(tokio::time::timeout(GONE, ws.send(message)).await, Ok(Ok(())))
+    #[test]
+    fn a_match_counts_for_whoever_played_at_least_a_half_and_is_won_by_the_winners() {
+        let over = |m: &Match| m.phase == Phase::End;
+        let mut room = Room::new();
+        let (a, b, _asleep) = (room.enter(0), room.enter(1), room.enter(0));
+        room.play([2, 1], &[a, b], |m| m.half == 1 && m.clock < 100.0);
+        let late = room.enter(0);
+        room.play([2, 1], &[a, b, late], |m| m.half == 1 && m.clock < 1.0);
+        room.pitch.people[a].goals = 2;
+        let goals = room.pitch.people[b].goals;
+        let end = room.play([2, 1], &[a, b, late], over);
+        assert_eq!(end.iter().map(|o| (o.0, o.1)).collect::<Vec<_>>(), [(a, true), (b, false)]);
+        assert!(end[0].2 >= 2 && end[1].2 >= goals);
+
+        // the next one starts from nothing, and a draw is not a win
+        room.play([0, 0], &[a, b, late], |m| m.phase == Phase::Play);
+        assert!(room.pitch.people.iter().all(|p| p.goals == 0 && p.played < 60));
+        let end = room.play([1, 1], &[a, b, late], over);
+        assert_eq!(end.iter().map(|o| (o.0, o.1)).collect::<Vec<_>>(), [(a, false), (b, false), (late, false)]);
+        // the other team this time, and whoever came late has now played a whole match
+        room.play([0, 0], &[a, b, late], |m| m.phase == Phase::Play);
+        let end = room.play([0, 3], &[a, b, late], over);
+        assert_eq!(end.iter().map(|o| (o.0, o.1)).collect::<Vec<_>>(), [(a, false), (b, true), (late, false)]);
+    }
+
+    /// Seconds until the ball is in play, 40 at most. cut: whose connection broke.
+    fn wait(room: &mut Room, cut: &[usize]) -> f32 {
+        let play = |room: &mut Room| {
+            for slot in (0..HUMANS).filter(|&slot| room.pitch.m.humans[slot].used).collect::<Vec<_>>() {
+                room.pitch.hands(slot, cut.contains(&slot));
+            }
+            room.pitch.step();
+            room.pitch.m.phase != Phase::Play
+        };
+        (0..40 * TICK_RATE).take_while(|_| play(room)).count() as f32 / TICK_RATE as f32
+    }
+    fn say(room: &mut Room, slot: usize, what: Value) {
+        room.pitch.asked(slot, &what);
+    }
+    fn ready() -> Value {
+        json!({ "t": "ready" })
+    }
+
+    #[test]
+    fn alone_one_plays_at_once_and_again_at_once() {
+        let mut room = Room::new();
+        let a = room.enter(0);
+        let told = |room: &mut Room| room.pitch.step().iter().any(|w| matches!(w, Word::Roster));
+        assert!(!told(&mut room));
+        say(&mut room, a, ready());
+        assert!(room.pitch.hands(a, false), "it counts as touching something");
+        assert_eq!(room.pitch.roster()["ready"], json!([a]));
+        assert!(told(&mut room), "the others see it");
+        assert!(wait(&mut room, &[]) < 5.0);
+        assert_eq!(room.pitch.roster()["ready"], json!([]));
+        room.play([1, 0], &[a], |m| m.phase == Phase::End);
+        assert!(!room.pitch.people[a].ready && room.pitch.is_read(), "said for the first one, not for the next");
+        say(&mut room, a, ready());
+        assert!(wait(&mut room, &[]) < 5.0);
+        assert_eq!((room.pitch.m.score, room.pitch.m.half, room.pitch.is_read()), ([0, 0], 0, false));
+        say(&mut room, a, ready());
+        assert!(!room.pitch.people[a].ready, "nobody waits in the middle of a match");
+    }
+
+    #[test]
+    fn together_everybody_has_to_be_ready() {
+        let two = |all: bool| {
+            let mut room = Room::new();
+            let (a, b) = (room.enter(0), room.enter(1));
+            say(&mut room, a, ready());
+            if all {
+                say(&mut room, b, ready());
+            }
+            room.pitch.step();
+            assert_eq!(room.pitch.m.phase == Phase::Warmup, !all);
+            (room, b)
+        };
+        assert!(wait(&mut two(false).0, &[]) > 25.0, "the other one is still warming up");
+        assert!(wait(&mut two(true).0, &[]) < 5.0);
+        // it does not hang on somebody who left, or whose connection broke
+        let (mut room, b) = two(false);
+        room.pitch.rise(b);
+        assert!(wait(&mut room, &[]) < 5.0);
+        let (mut room, b) = two(false);
+        assert!(wait(&mut room, &[b]) < 5.0);
+    }
+
+    #[test]
+    fn the_level_is_chosen_by_someone_alone_between_two_matches() {
+        let mut room = Room::new();
+        let level = |room: &mut Room, slot: usize, n: Value| {
+            say(room, slot, json!({ "t": "level", "n": n }));
+            room.pitch.m.level
+        };
+        let a = room.enter(0);
+        assert_eq!(level(&mut room, a, json!(1)), 1);
+        assert_eq!(level(&mut room, a, json!(3)), 3);
+        for wrong in [json!(0), json!(4), json!(257), json!(-1), json!("2"), json!(1.5), Value::Null] {
+            assert_eq!(level(&mut room, a, wrong), 3);
+        }
+        room.play([0, 0], &[a], |m| m.phase == Phase::Play);
+        assert_eq!(level(&mut room, a, json!(1)), 3, "not to win at the last minute");
+        room.play([0, 1], &[a], |m| m.phase == Phase::End);
+        assert_eq!(level(&mut room, a, json!(1)), 1);
+        let b = room.enter(1);
+        assert_eq!(level(&mut room, b, json!(2)), 1, "with two there is nobody to choose for");
+    }
+
+    #[test]
+    fn nobody_plays_at_the_level_that_somebody_else_chose() {
+        let three = json!({ "t": "level", "n": 3 });
+        let mut room = Room::new();
+        let a = room.enter(0);
+        say(&mut room, a, three.clone());
+        room.play([0, 0], &[a], |m| m.phase == Phase::Play);
+        // somebody comes in the middle of the match, then the one who chose leaves
+        let b = room.enter(0);
+        room.pitch.step();
+        assert_eq!(room.pitch.m.level, 3, "it does not change as long as whoever chose it is there");
+        room.pitch.rise(a);
+        assert_eq!(room.pitch.m.level, USUAL_LEVEL);
+        // alone, they choose for the next one; a match that starts with a friend is at the usual level
+        room.play([0, 1], &[b], |m| m.phase == Phase::End);
+        say(&mut room, b, three);
+        assert_eq!(room.pitch.m.level, 3);
+        let c = room.enter(0);
+        room.play([0, 0], &[b, c], |m| m.phase == Phase::Play);
+        assert_eq!(room.pitch.m.level, USUAL_LEVEL);
+    }
+
+    #[test]
+    fn once_the_friend_has_left_one_has_ones_own_level_back() {
+        let mut room = Room::new();
+        let (a, b) = (room.enter(0), room.enter(1));
+        say(&mut room, a, json!({ "t": "level", "n": 1 })); // as soon as they come in: the friend is there
+        room.play([0, 0], &[a, b], |m| m.phase == Phase::Play);
+        assert_eq!(room.pitch.m.level, USUAL_LEVEL);
+        room.play([0, 1], &[a, b], |m| m.phase == Phase::End);
+        say(&mut room, a, ready());
+        room.pitch.rise(b);
+        room.play([0, 0], &[a], |m| m.phase == Phase::Play); // at once
+        assert_eq!(room.pitch.m.level, 1);
+    }
+
+    #[test]
+    fn whoever_is_cut_off_lets_go_of_their_keys() {
+        let mut room = Room::new();
+        let a = room.enter(0);
+        room.play([0, 0], &[a], |m| m.tick > 10);
+        let held = |room: &Room| room.pitch.m.humans[a].input != Input::default();
+        assert!(held(&room));
+        room.pitch.hear(a, &[0xff, 0, 0, 0, 100, 0, 0], None);
+        room.pitch.hands(a, true);
+        assert!(!held(&room));
+        assert!(!room.pitch.hands(a, false) && !held(&room), "nor does what they had sent before come back");
+    }
+
+    #[test]
+    fn everyone_can_play_in_their_own_clothes() {
+        let mut ours = LOOKS.map(|l| l.0);
+        let mut campus = sim::campus::LOOKS;
+        ours.sort();
+        campus.sort();
+        assert_eq!(ours, campus);
+    }
 }

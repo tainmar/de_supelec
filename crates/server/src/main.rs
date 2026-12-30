@@ -39,7 +39,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     });
     let told = hub.clone();
     let football = Football::new(move |m| told.announce_play("football", &m.code, &m.host, m.from.as_ref())).keeping(move |p| {
-        diary.write(Some(p.account), Feat::Match { game: "foot", won: p.won, points: p.goals, against: p.against })
+        diary.write(Some(p.account), Feat::Match { game: "foot", won: p.won, points: p.points, against: p.against })
     });
     let football = if let Some(seed) = seed { football.by_hand(seed) } else { football };
     let site = Arc::new(Site { hub, football, files: Arc::new(Files::new(root.clone())), root });

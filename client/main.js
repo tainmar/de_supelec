@@ -39,6 +39,7 @@ import { Hud, renderPresent, renderScoreboard, renderBuyMenu, BUY_LIST, WEAPON_L
 import { TouchControls, noDefault } from './touch.js';
 import { Account } from './account.js';
 import { Quests } from './quests.js';
+import { goalsLeft } from '/shared/quests.js';
 import { loadRanks } from './ranks.js';
 import { ListsMenu } from './lists.js';
 import { listsOf, LISTS, YEARS, watchable } from '/shared/lists.js';
@@ -1001,7 +1002,7 @@ document.addEventListener('keydown', (e) => {
       break;
     case 'KeyB': if (!S.buyOpen && !S.stroll) openBuyMenu(); break;
     case 'KeyO': if (S.stroll) { e.preventDefault(); openQuests(); } break;
-    case 'KeyN': $('plan').classList.toggle('hidden'); break;
+    case 'KeyN': radar.toggle(); break;
     case 'Enter': case 'NumpadEnter': if (S.buyOpen) break; // falls through
     case 'KeyY': openChat(false); e.preventDefault(); break;
     case 'KeyU': openChat(!S.stroll); e.preventDefault(); break;
@@ -1031,7 +1032,6 @@ const touch = new TouchControls({
       case 'quests': openQuests(); break;
       case 'buy': openBuyMenu(); break;
       case 'auto': setAutoFire(!settings.autoFire); saveSettings(); break;
-      case 'map': $('plan').classList.toggle('hidden'); break;
       case 'score':
         $('scoreboard').classList.toggle('hidden');
         showScores();
@@ -2296,6 +2296,7 @@ function fmtTime(sec) {
 }
 
 const radar = new Radar($('radarMap'), $('placeName'), $('plan'), HANDHELD ? 12 : 8);
+radar.touch(document.querySelector('.t-map'));
 
 function updateRadar() {
   const f = camera.getWorldDirection(tmpF), b = S.game.b;
@@ -2305,7 +2306,7 @@ function updateRadar() {
   for (const [id, m] of S.bodies) if (m.visible && m.pos && (m.team === S.team || S.team === SPEC) && (S.alive || id !== S.spectateId)) mates.push({ x: m.pos[0], y: m.pos[1], yaw: m.yaw * DEG, team: m.team });
   // the counter-terrorists have to look for it
   const bomb = b.p && S.team === T && (b.s === 'planted' || b.s === 'dropped') ? { x: b.p[0], y: b.p[1] } : null;
-  radar.draw(me, mates, bomb);
+  radar.draw(me, mates, bomb, S.stroll ? (at) => goalsLeft(quests.progress, at) : null);
 }
 
 function updateHud(now, dt) {

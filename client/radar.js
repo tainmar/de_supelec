@@ -3,6 +3,7 @@
 
 import { FACE_INTS, FACE_FLOATS } from '/shared/mapdata.js';
 import { PLACES, placeAt } from '/shared/places.js';
+import { PlanView, areaOf, placeNames } from './plan.js';
 
 const STOREY = 220, GROUND = 17; // the storeys of the school
 const SPAN = 2300; // units across the small plan
@@ -19,6 +20,7 @@ export class Radar {
     this.small = small; this.label = label; this.large = large; this.upp = unitsPerPixel;
     this.storeys = new Map();
     this.name = null;
+    this.view = new PlanView(); // of the large one
   }
 
   setMap(map, sites, id) {
@@ -90,8 +92,8 @@ export class Radar {
     return placeAt(this.places, x, y, feet) ?? 'Extérieur';
   }
 
-  // me: { x, y, feet, yaw (rad), team, alive }; mates: [{ x, y, yaw, team, name }]; bomb: { x, y } or null
-  draw(me, mates, bomb) {
+  // me: { x, y, feet, yaw (rad), team, alive }; mates: [{ x, y, yaw, team, name }]; bomb: { x, y } or null; goals(me): where the quests left take place, [{ text, x, y }], or null
+  draw(me, mates, bomb, goals = null) {
     if (!this.map) return;
     const name = this.place(me.x, me.y, me.feet);
     if (name !== this.name) this.label.textContent = this.name = name;
@@ -121,38 +123,83 @@ export class Radar {
     this.arrow(ctx, r, r, 0, '#ffffff', 7 * dot);
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)'; ctx.lineWidth = dot * 1.5;
     ctx.beginPath(); ctx.arc(r, r, r - dot, 0, Math.PI * 2); ctx.stroke();
-    if (!this.large.classList.contains('hidden')) this.whole(me, mates, bomb, picture);
+    if (!this.large.classList.contains('hidden')) this.whole(me, mates, bomb, picture, goals);
   }
 
-  // North up, framed on the sites and the player.
-  whole(me, mates, bomb, picture) {
-    const c = this.fit(this.large), ctx = paint(c);
-    const pts = [me, ...mates, ...this.sites, ...(bomb ? [bomb] : [])];
-    const far = this.sites.length ? 0 : 2600, padX = 900 + far, padY = 1200 + far; // no site on the map to stroll in
-    const x0 = Math.min(...pts.map((p) => p.x)) - padX, x1 = Math.max(...pts.map((p) => p.x)) + padX;
-    const y0 = Math.min(...pts.map((p) => p.y)) - padY, y1 = Math.max(...pts.map((p) => p.y)) + padY;
-    const k = Math.min(c.width / (x1 - x0), c.height / (y1 - y0)), dot = Math.min(c.width, c.height) / 520;
-    const at = (x, y) => [c.width / 2 + (x - (x0 + x1) / 2) * k, c.height / 2 + ((y0 + y1) / 2 - y) * k];
-    ctx.clearRect(0, 0, c.width, c.height);
-    const [ox, oy] = at(this.box[0], this.box[3]);
-    ctx.drawImage(picture, ox, oy, picture.width * this.upp * k, picture.height * this.upp * k);
-    ctx.font = `600 ${11 * dot}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.lineWidth = 3 * dot; ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)'; ctx.fillStyle = '#ffe2a0';
-    // the largest places first; a name that would run over another, or out of the plan, is left out
-    const taken = this.sites.map((s) => { const [x, y] = at(s.x, s.y); return [x, y - 16 * dot, 11 * dot]; });
-    const size = ([, ax, ay, bx, by]) => (bx - ax) * (by - ay);
-    for (const [name, px0, py0, px1, py1, lo = -1e9, hi = 1e9] of this.places.slice().sort((p, q) => size(q) - size(p))) {
-      if (me.feet < lo || me.feet >= hi) continue;
-      const [x, y] = at((px0 + px1) / 2, (py0 + py1) / 2), half = ctx.measureText(name).width / 2 + 2 * dot;
-      if (x < half || x > c.width - half || y < 8 * dot || y > c.height - 8 * dot) continue;
-      if (taken.some(([tx, ty, th]) => Math.abs(tx - x) < th + half && Math.abs(ty - y) < 13 * dot)) continue;
-      taken.push([x, y, half]);
-      ctx.strokeText(name, x, y); ctx.fillText(name, x, y);
+  // The large plan: opened and closed by N, or by a tap. While it is open a finger moves it and two fingers zoom.
+  toggle() {
+    this.large.classList.toggle('hidden');
+    this.view.reset();
+  }
+
+  // button: the element that takes the fingers, laid over the plan while it is open
+  touch(button) {
+    const down = new Map(), at = (e) => { const r = this.large.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+    let tap = null; // { x, y, t } of a finger that may still be a tap
+    button.addEventListener('pointerdown', (e) => {
+      if (this.large.classList.contains('hidden')) { this.toggle(); tap = null; return; } // opened by this finger: letting go does not close it
+      tap = down.size ? null : { x: e.clientX, y: e.clientY, t: e.timeStamp };
+      down.set(e.pointerId, at(e));
+    });
+    document.addEventListener('pointermove', (e) => {
+      if (!down.has(e.pointerId)) return;
+      if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 10) return; // a finger always rolls a little
+      tap = null;
+      const from = [...down.values()].slice(0, 2);
+      down.set(e.pointerId, at(e));
+      this.view.fingers(from, [...down.values()].slice(0, 2));
+    });
+    for (const end of ['pointerup', 'pointercancel']) {
+      document.addEventListener(end, (e) => {
+        if (!down.delete(e.pointerId)) return;
+        if (end === 'pointerup' && tap && e.timeStamp - tap.t < 400) this.toggle();
+        tap = null;
+      });
     }
-    for (const s of this.sites) { const [x, y] = at(s.x, s.y); this.letter(ctx, x, y - 16 * dot, s.name, dot * 1.2); }
-    if (bomb) this.bomb(ctx, ...at(bomb.x, bomb.y), dot);
-    for (const m of mates) this.arrow(ctx, ...at(m.x, m.y), Math.PI / 2 - m.yaw, TEAM_COLOR[m.team], 7 * dot);
-    this.arrow(ctx, ...at(me.x, me.y), Math.PI / 2 - me.yaw, '#ffffff', 9 * dot);
+  }
+
+  // In a match, framed on the sites and the players, north up; on the campus, the whole school or all the halls of residence.
+  whole(me, mates, bomb, picture, goals) {
+    const c = this.fit(this.large), ctx = paint(c), match = this.sites.length > 0;
+    let area;
+    if (match) {
+      const pts = [me, ...mates, ...this.sites, ...(bomb ? [bomb] : [])], xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
+      area = [Math.min(...xs) - 900, Math.min(...ys) - 1200, Math.max(...xs) + 900, Math.max(...ys) + 1200];
+    } else area = areaOf(this.places, me);
+    const v = this.view.frame(area, c.width, c.height, !match);
+    const dot = Math.max(Math.min(c.width, c.height) / 520, (c.width / (c.clientWidth || c.width)) * 0.95); // names stay readable on a phone
+    ctx.clearRect(0, 0, c.width, c.height);
+    ctx.save();
+    ctx.translate(...v.at(this.box[0], this.box[3]));
+    ctx.rotate(v.angle(Math.PI / 2)); ctx.scale(this.upp * v.k, this.upp * v.k);
+    ctx.drawImage(picture, 0, 0);
+    ctx.restore();
+    ctx.font = `600 ${11 * dot}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    // what is left to do comes first, then the sites and oneself, then the largest places
+    const width = (text) => ctx.measureText(text).width / 2 + 3 * dot, self = v.at(me.x, me.y);
+    const pins = (goals ? goals(me) : []).map(({ text, x, y }) => { const [px, py] = v.within(x, y, 12 * dot); return { text, px, py: px > c.width - 40 * dot ? Math.max(py, 46 * dot) : py }; }); // the north has the corner
+    const taken = [[...self, 12 * dot, 12 * dot], ...pins.map((p) => [p.px, p.py, 9 * dot, 9 * dot]), ...this.sites.map((s) => { const [x, y] = v.at(s.x, s.y); return [x, y - 16 * dot, 11 * dot, 11 * dot]; })];
+    const names = pins.map(({ text, px, py }) => { const half = width(text); return { text, x: Math.max(half, Math.min(c.width - half, px)), y: py + (py > c.height - 26 * dot ? -17 : 17) * dot, half, goal: true }; });
+    const size = ([, ax, ay, bx, by]) => (bx - ax) * (by - ay);
+    for (const [text, x0, y0, x1, y1, lo = -1e9, hi = 1e9] of this.places.slice().sort((p, q) => size(q) - size(p))) {
+      if (me.feet < lo || me.feet >= hi) continue;
+      const [x, y] = v.at((x0 + x1) / 2, (y0 + y1) / 2);
+      names.push({ text, x, y, half: width(text) });
+    }
+    ctx.lineWidth = 3 * dot; ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
+    for (const n of placeNames(names, c.width, c.height, 13 * dot, taken)) {
+      ctx.fillStyle = n.goal ? '#ffd23f' : '#ffe9c4';
+      ctx.strokeText(n.text, n.x, n.y); ctx.fillText(n.text, n.x, n.y);
+    }
+    for (const s of this.sites) { const [x, y] = v.at(s.x, s.y); this.letter(ctx, x, y - 16 * dot, s.name, dot * 1.2); }
+    for (const p of pins) this.letter(ctx, p.px, p.py, '!', dot, '#ffd23f', '#1a1a1a');
+    if (bomb) this.bomb(ctx, ...v.at(bomb.x, bomb.y), dot);
+    for (const m of mates) this.arrow(ctx, ...v.at(m.x, m.y), v.angle(m.yaw), TEAM_COLOR[m.team], 7 * dot);
+    ctx.fillStyle = 'rgba(90, 170, 255, 0.35)'; ctx.strokeStyle = '#7fc0ff'; ctx.lineWidth = 1.5 * dot;
+    ctx.beginPath(); ctx.arc(...self, 15 * dot, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    this.arrow(ctx, ...self, v.angle(me.yaw), '#ffffff', 9 * dot);
+    this.arrow(ctx, c.width - 14 * dot, 26 * dot, v.angle(Math.PI / 2), '#eef1f5', 7 * dot); // the north
+    ctx.fillStyle = '#eef1f5'; ctx.font = `700 ${10 * dot}px system-ui, sans-serif`; ctx.fillText('N', c.width - 14 * dot, 10 * dot);
   }
 
   fit(c) { // as sharp as the screen allows
@@ -161,9 +208,9 @@ export class Radar {
     return c;
   }
 
-  letter(ctx, x, y, text, dot) {
-    ctx.fillStyle = '#c8372d'; ctx.beginPath(); ctx.arc(x, y, 9 * dot, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.font = `800 ${12 * dot}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  letter(ctx, x, y, text, dot, color = '#c8372d', ink = '#fff') {
+    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, 9 * dot, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = ink; ctx.font = `800 ${12 * dot}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(text, x, y + dot * 0.5);
   }
 

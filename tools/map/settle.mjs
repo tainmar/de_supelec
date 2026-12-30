@@ -16,6 +16,8 @@ export const LOOSE = {
   board: { turn: 7, slide: 5 }, stall: { turn: 3.5, slide: 5 }, lecturer: { turn: 7, slide: 5 }, airer: { turn: 8, slide: 3 }, crate: { turn: 4, slide: 3 },
   gymbench: { turn: 2.5, slide: 1.4 }, bike: { turn: 7, slide: 3 }, trolley: { turn: 14, slide: 3 }, copier: { turn: 1.4, out: 1, width: 24 }, sorting: { turn: 1.5, slide: 1.5 },
   car: { turn: 2.2, slide: 5, out: 5 }, litter: { round: true }, lockers: { turn: 0.5, out: 0.6, width: 36 },
+  labstool: { turn: 24, slide: 4, out: 6, wild: 0.22 }, labbench: { turn: 0.5, slide: 0.8 }, labmotors: { turn: 1.8, slide: 1 }, labpc: { turn: 7, slide: 1.5 }, labconverter: { turn: 8, slide: 1.5 },
+  labcabinet: { turn: 0.7, out: 1, width: 18 }, labload: { turn: 3, slide: 1.5, out: 1.5, width: 17 }, labtrolley: { turn: 16, slide: 4 }, labboard: { turn: 7, slide: 3 }, lablectern: { turn: 8, slide: 4 },
   posters: { hang: 1.4, slide: 5, rise: 3 }, frame: { hang: 1.3, slide: 3, rise: 2 }, notices: { hang: 0.35 }, streetLamp: { hang: 0.7 },
 };
 

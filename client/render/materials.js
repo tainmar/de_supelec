@@ -64,6 +64,9 @@ Object.assign(PHOTO, {
 // Library, the hall before it and the Janet lecture theatre.
 Object.assign(PHOTO, {
   inox: { id: 'Metal032', size: 64, tint: [1, 1, 1], lit: { tint: [1.5, 1.5, 1.5] }, normal: 0.4, metal: 0.65, gloss: 0.95, wear: 0.12 },
+  lab_floor: { id: 'darkFloor', size: 192, tint: [0.82, 1, 1.3], normal: 0.4, wear: 0.25, gloss: 1.1, f0: 0.08 }, // lab « La fosse »: blue-black lino, polished by the steps
+  lab_beam: { id: 'paleWood', size: 110, tint: [0.92, 0.46, 0.16], normal: 0.4, wear: 0.2 }, // glued timber
+  lab_green: { id: 'plaster', size: 128, tint: [0.03, 0.42, 0.17], normal: 0.2 },
   bib_panel: { id: 'creamPanel', size: 96, tint: [1, 1, 1], normal: 1, ...PLINTH },
   bib_yellow: { id: 'plaster', size: 128, tint: [0.951, 0.72, 0.152], normal: 0.2 },
   bib_table: { id: 'plaster', size: 128, tint: [0.951, 0.9, 0.703], normal: 0.05, wear: 0.12 },

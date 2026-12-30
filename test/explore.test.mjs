@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { packMap } from '../shared/mapdata.js';
 import { build } from '../tools/map/compile.mjs';
-import { explore } from '../tools/check/explore.mjs';
+import { explore, staysAt } from '../tools/check/explore.mjs';
 
 const textures = JSON.parse(fs.readFileSync(new URL('../maps/textures.json', import.meta.url), 'utf8')), PAINT = Object.keys(textures)[0];
 const side = (...points) => `${points.map((p) => `( ${p.join(' ')} )`).join(' ')} ${PAINT} [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1`;
@@ -39,4 +39,8 @@ test('a hole too deep to climb out of is found', async () => {
 test('a slanted edge that holds a player against the wall is found', async () => {
   const slant = side([455, 0, 40], [455, 1, 40], [480, 0, -3]); // steeper than one can stand on
   assert.ok((await look(room(FLAT, box([300, -500, 0], [480, 500, 40], slant)))).includes('caught'));
+});
+
+test('nobody stays in the hollow of the sculpture of the hall, where one could fall crouched', () => {
+  for (const map of ['campus', 'ecole']) for (const x of [896, 900, 902]) for (const z of [262, 275]) assert.equal(staysAt(map, [x, 3333.5, z], true), false, `${map}, at ${x}, ${z} high`);
 });

@@ -36,6 +36,7 @@ export const PLACES = [
   ['Aile est', 669, -1400, 1626, 490],
   ['Grand hall', 671, 490, 1619, 3997],
   ['Hall nord', -1521, 3240, 671, 4100],
+  ['La fosse', 3800, 2916, 4725, 4244],
   ['Galerie du gymnase', -651, 740, 671, 1148, 130],
   ['Cour intérieure', -651, -245, 671, 1148],
   ['Court de tennis', -5560, -4400, -4500, -3450],

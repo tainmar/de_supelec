@@ -368,6 +368,15 @@ G.ladder = (ctx, w, h, rails = '#7d7f7a', rungs = '#8f918b') => {
   ctx.fillRect(0, h * 0.43 + rh - 1, w, 1);
 };
 
+// White guard rail, its bars upright: 32 wide, 38 high in the game.
+G.guardRail = (ctx, w, h) => {
+  ctx.clearRect(0, 0, w, h);
+  ctx.fillStyle = '#e6e1d6';
+  for (let i = 0; i < 6; i++) ctx.fillRect((i / 6) * w, 0, w * 0.045, h);
+  ctx.fillRect(0, h * 0.07, w * 0.09, h);
+  for (const y of [0, 0.88]) ctx.fillRect(0, h * y, w, h * (y ? 0.03 : 0.05));
+};
+
 G.steelGrate = (ctx, w, h) => {
   ctx.clearRect(0, 0, w, h);
   ctx.fillStyle = '#5b605c';
@@ -1099,6 +1108,10 @@ const MAP = {
   murrouge: (c, w, h, s) => G.paintedWall(c, w, h, s, hex('#b23a32')),
   murorange: (c, w, h, s) => G.paintedWall(c, w, h, s, hex('#d9822b')),
   murvert: (c, w, h, s) => G.paintedWall(c, w, h, s, hex('#4f8a3c')),
+  lab_floor: (c, w, h, s) => G.floorTiles(c, w, h, s, hex('#3b424c')), // the dark blue lino of the electrical lab
+  lab_beam: (c, w, h, s) => G.solid(c, w, h, s, hex('#b0713a')),
+  lab_rail: (c, w, h) => G.guardRail(c, w, h),
+  lab_green: (c, w, h, s) => G.paintedWall(c, w, h, s, hex('#1d8a55')),
   murblanc: (c, w, h, s) => G.paintedWall(c, w, h, s, hex('#e6e3da')),
   lab1_comp3f: (c, w, h, s) => G.compLights(c, w, h, s),
   tnnl_flr1: (c, w, h, s) => G.metalFloor(c, w, h, s),

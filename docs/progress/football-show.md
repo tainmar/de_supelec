@@ -6,7 +6,7 @@ domain: gameplay
 gpu: no
 assignee: none
 files: client/football/stage.js, client/football/index.js, client/audio.js
-after: new-version, football-flow
+after: new-version, football-flow, football-gestures
 ---
 
 ## What the player will see
@@ -22,4 +22,4 @@ Goals that are celebrated, slowed down and shown again, a camera that stays on t
 
 ## Where it stands
 
-Not started. After `new-version`, which changes the gym.
+Not started. After `new-version`, which changes the gym. Justin, a collaborator, on 2026-12-30: « en foot les graphismes sont vraiment pas beau ». On the pictures of that day the floor is one flat dark green, the lines of five sports cover it, and the players stand on a round stain instead of a shadow. The gestures have their own task, `football-gestures`, which changes `client/football/stage.js` too: do it first.

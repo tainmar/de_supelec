@@ -202,6 +202,14 @@ export class Hud {
     setTimeout(() => row.classList.add('fade'), 9000);
   }
 
+  // Somewhere else: what was said and shown in the place one leaves stays there.
+  forget() {
+    this.el.chatLog.replaceChildren();
+    this.el.killfeed.replaceChildren();
+    this.el.center.parentElement.classList.remove('show');
+    this.centerUntil = 0;
+  }
+
   progress(label, frac) {
     if (frac === null) { this.el.progress.classList.add('hidden'); return; }
     this.el.progress.classList.remove('hidden');

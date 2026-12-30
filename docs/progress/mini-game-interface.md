@@ -1,10 +1,10 @@
 ---
 title: One interface for every mini-game
-status: ready
+status: in-progress
 priority: P1
 domain: harness
 gpu: no
-assignee: none
+assignee: JustinPar
 files: client/games/, client/football/index.js, client/main.js
 ---
 

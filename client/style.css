@@ -297,6 +297,7 @@ html.touch.playing #touchZones, html.touch.playing #touchPad { display: block; }
   border-radius: 50%; background: rgba(0, 0, 0, .18); border: 2px solid rgba(255, 255, 255, .28); opacity: .55; pointer-events: none;
 }
 #tStick.on { opacity: 1; }
+html.watching #tStick { display: none; }
 #tStick.walk { border-style: dashed; }
 #tKnob { position: absolute; left: 50%; top: 50%; width: 46px; height: 46px; margin: -23px 0 0 -23px; border-radius: 50%; background: rgba(255, 255, 255, .4); }
 

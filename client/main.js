@@ -1124,6 +1124,7 @@ const touch = new TouchControls({
     if (name === 'action' && S.pred && availableAction(S.pred) === 'write') writeToMate();
   },
   onTap() { if (!S.alive) cycleSpectate(1); },
+  watching: () => !S.alive && !!S.spectateId,
 });
 const autoFire = new AutoFire();
 
@@ -1380,6 +1381,7 @@ for (const w of Object.values(WEAPONS)) {
 function updateTouchHud() {
   const st = S.alive ? S.pred : null;
   document.documentElement.classList.toggle('alive', !!st);
+  document.documentElement.classList.toggle('watching', touch.cb.watching());
   touch.show('buy', !!st && !S.stroll && canBuyHere(st));
   const action = st && (S.action || availableAction(st));
   touch.show('action', !!action);
@@ -2374,8 +2376,12 @@ function updateBomb(now) {
 
 // ------------------------------------------------------------------ camera & HUD
 
+// Whom one may follow: one's own team while somebody in it is alive.
+function toWatch() {
+  return [...S.roster.values()].filter((p) => p.alive && p.id !== S.myId && (S.team === SPEC || p.team === S.team || !teamHasAlive(S.team))).map((p) => p.id).sort((a, b) => a - b);
+}
 function cycleSpectate(dir) {
-  const ids = [...S.roster.values()].filter((p) => p.alive && p.id !== S.myId && (S.team === SPEC || p.team === S.team || !teamHasAlive(S.team))).map((p) => p.id).sort((a, b) => a - b);
+  const ids = toWatch();
   if (!ids.length) { S.spectateId = 0; return; }
   const i = ids.indexOf(S.spectateId);
   S.spectateId = ids[(i + dir + ids.length) % ids.length];
@@ -2440,7 +2446,7 @@ function updateCamera(now, alpha, dt) {
         const tr = S.world.traceLine(eye, want);
         const cam = [eye[0] + (want[0] - eye[0]) * tr.fraction * 0.95, eye[1] + (want[1] - eye[1]) * tr.fraction * 0.95, eye[2] + (want[2] - eye[2]) * tr.fraction * 0.95];
         setCameraFrom(cam, Math.max(-30, Math.min(60, S.pitch)), S.yaw);
-        spectText = 'Spectateur : ' + playerName(S.spectateId) + (S.touch ? ' · touchez l’écran pour changer' : ' · clic pour changer');
+        spectText = 'Spectateur : ' + playerName(S.spectateId) + (toWatch().length < 2 ? '' : S.touch ? ' · touchez l’écran pour changer' : ' · clic pour changer');
       } else {
         // free fly
         const fc = S.freeCam || { origin: [0, 0, 300] };

@@ -1,7 +1,7 @@
 // The walk that measures how smoothly a phone draws the campus, and what is made of its measures.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Bench, Walk, Details, usual, summary, phoneName, slowedDown, passages, SPEED } from '../client/bench.js';
+import { Bench, Walk, Details, usual, summary, phoneName, slowedDown, passages, course, SPEED } from '../client/bench.js';
 import { Quality, PARTS, PHONE_PARTS } from '../client/quality.js';
 import { openMap, stroll, near } from './map-tools.mjs';
 
@@ -120,4 +120,10 @@ test('the slowest passages of the walk come first, with when they were', () => {
   const times = [...Array(300).fill(10), ...Array(100).fill(30), ...Array(150).fill(20), ...Array(50).fill(60), 5];
   assert.deepEqual(passages(times), [[9, 60], [3, 30], [6, 20]]);
   assert.deepEqual(passages([]), []);
+});
+
+test('the whole walk, three seconds at a time: what a picture takes, what the page takes of it, and its size', () => {
+  const times = [...Array(200).fill(15), ...Array(90).fill(40)], work = [...Array(200).fill(4), ...Array(90).fill(6)], parts = [...Array(200).fill(1), ...Array(90).fill(0.6)];
+  assert.deepEqual(course(times, work, parts), [[15, 4, 100], [40, 6, 60], [40, 6, 60]]);
+  assert.deepEqual(course([], [], []), []);
 });

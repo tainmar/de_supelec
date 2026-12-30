@@ -114,6 +114,19 @@ export function passages(times, long = 3000) {
   return all.sort((a, b) => b[1] - a[1]).slice(0, 3);
 }
 
+// The whole walk, three seconds at a time: how long a picture stays, how much of that is spent by the page itself, and the part
+// of the full size it has. A picture that stays much longer than the page works waits for the graphics card.
+export function course(times, work, parts, long = 3000) {
+  const all = [], mean = (list, from, to) => list.slice(from, to).reduce((a, b) => a + b, 0) / (to - from);
+  for (let i = 0, from = 0, sum = 0; i < times.length; i++) {
+    sum += times[i];
+    if (sum < long && i < times.length - 1) continue;
+    all.push([mean(times, from, i + 1), mean(work, from, i + 1), 100 * mean(parts, from, i + 1)].map(Math.round));
+    from = i + 1; sum = 0;
+  }
+  return all;
+}
+
 // iPhones do not say which one they are: the size of the screen narrows it down.
 export async function phoneName(nav = navigator) {
   const ua = nav.userAgent;
@@ -135,7 +148,7 @@ export class Bench {
   // details(without, sharp): draws the next pictures without these parts, to measure each of them; otherwise, the walk.
   // sharpness: which part of the full size the pictures have, see quality.js
   constructor({ renderer, quality, sharpness = null, ready, enter, details = null }) {
-    Object.assign(this, { renderer, quality, sharpness, parts: [], ready, walk: new Walk(), makeDetails: () => (details ? new Details(details, ready, quality.level === 'high' ? 'high' : 'medium') : null), times: [], since: 0, arrived: 0, start: 0, last: 0, result: null });
+    Object.assign(this, { renderer, quality, sharpness, parts: [], work: [], working: 0, ready, walk: new Walk(), makeDetails: () => (details ? new Details(details, ready, quality.level === 'high' ? 'high' : 'medium') : null), times: [], since: 0, arrived: 0, start: 0, last: 0, result: null });
     const address = location.href; // the campus changes it on arrival
     document.documentElement.classList.add('bench');
     document.body.insertAdjacentHTML('beforeend', `
@@ -158,7 +171,7 @@ export class Bench {
   // The browser draws nothing while the page is hidden: what was measured is lost.
   again() {
     this.start = this.since = 0;
-    this.times.length = this.parts.length = 0;
+    this.times.length = this.parts.length = this.work.length = 0;
     this.details = this.makeDetails();
     // a screen that nobody touches goes dark
     if (!document.hidden) navigator.wakeLock?.request('screen').catch(() => { /* low battery */ });
@@ -179,13 +192,15 @@ export class Bench {
     if (this.details) return this.stand(now);
     const seconds = (now - this.start) / 1000;
     if (!this.result) {
-      if (now > this.last) { this.times.push(now - this.last); this.parts.push(this.sharpness?.part ?? 1); }
+      if (now > this.last) { this.times.push(now - this.last); this.parts.push(this.sharpness?.part ?? 1); this.work.push(this.working); }
       this.last = now;
       this.say(this.walk.seconds - seconds);
       if (seconds >= this.walk.seconds) this.end();
     }
     return this.walk.pose(seconds);
   }
+  // How long the page itself worked on the picture just asked for, in milliseconds.
+  worked(ms) { this.working = ms; }
   stand(now) {
     if (!this.result) {
       if (now > this.last) this.details.shown(now - this.last, now);
@@ -217,6 +232,7 @@ export class Bench {
       ...slowedDown(),
       this.details?.text ?? `${number(r.average)} images/s en moyenne, ${number(r.slowest)} pour le 1 % le plus lent (la pire : ${r.worst} ms)`,
       ...(this.details ? [] : [`Passages les plus lents : ${passages(this.times).map(([s, ms]) => `${number(ms)} ms à ${s} s`).join(', ')}`]),
+      ...(this.details ? [] : [`Toutes les 3 s, ms par image / dont calcul / netteté : ${course(this.times, this.work, this.parts).map((c) => c.join('/')).join(' ')}`]),
       r.phone,
       `${r.graphics}, écran ${r.screen[0]} × ${r.screen[1]} (×${number(Math.round(r.screen[2] * 100) / 100)})`,
       ...(this.details || !this.parts.length ? [] : [`Netteté : ${Math.round(100 * this.parts.reduce((a, b) => a + b) / this.parts.length)} % en moyenne, ${Math.round(100 * Math.min(...this.parts))} % au plus bas`]),

@@ -2422,6 +2422,7 @@ let fpsCount = 0, fpsTime = last;
 
 function frame(now) {
   requestAnimationFrame(frame);
+  const began = performance.now();
   let dt = (now - last) / 1000;
   if (HANDHELD && S.mapReady && !document.hidden && !bench?.details) sharpness.shown(now - last);
   last = now;
@@ -2523,6 +2524,7 @@ function frame(now) {
     drawPart(quality.level === 'high' ? 1 : sharpness.part); // each time: a new size of the window takes the buffers back to the whole
     for (let i = bench?.details?.repeat ?? 1; i > 0; i--) composer.render(dt);
   }
+  bench?.worked(performance.now() - began);
 }
 requestAnimationFrame(frame);
 

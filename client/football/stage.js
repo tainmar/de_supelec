@@ -349,7 +349,10 @@ export class Stage {
     const calm = s.phase === PHASE.HALF_TIME || s.phase === PHASE.END;
     const right = reach + (this.phone ? 2.5 : 0), follow = this.phone && x > 0 ? 1 : 0.85; // the right thumb hides that corner
     const want = { x: calm ? 0 : Math.max(-reach, Math.min(right, x * follow)), y: calm ? 0 : (s.ball.y * 0.75 + (me ?? s.ball).y * 0.25) * (0.5 + 0.25 * wide) };
-    if (scorer) Object.assign(want, { x: scorer.x, y: Math.min(8, scorer.y) }); // further, the gallery comes into the picture
+    // In the far corners a beam and the gallery would come in front of a closer picture: the usual one stays.
+    const close = scorer && !(Math.abs(scorer.x) > 14 && scorer.y > 7);
+    if (close) Object.assign(want, { x: scorer.x, y: Math.min(8, scorer.y) });
+    else if (scorer) Object.assign(want, { x: Math.max(-reach, Math.min(reach, scorer.x)), y: scorer.y * 0.7 });
     // aiming: both the shooter and the goal, whose far side the right thumb must not hide
     else if (me && s.mark) want.x = me.x + way * Math.min(6.5, (PITCH.goal[0] - me.x * way) / 2 + (this.phone && way > 0 ? 1.5 : 0));
     const e = this.eye ??= { ...want }, k = 1 - Math.exp(-dt * 3.2);
@@ -358,7 +361,7 @@ export class Stage {
     camera.position.copy(this.group.localToWorld(place(e.x * 0.9, e.y - back, high)));
     camera.up.set(0, 1, 0);
     camera.lookAt(this.group.localToWorld(place(e.x, e.y - 0.6 + 1.6 * this.near, 0)));
-    this.near += ((scorer ? 1 : 0) - this.near) * k;
+    this.near += ((close ? 1 : 0) - this.near) * k;
     this.jolt *= Math.exp(-dt * 7);
     camera.rotateZ(Math.sin(performance.now() / 22) * 0.012 * this.jolt);
     camera.fov = (34 - 8 * wide) * (1 - 0.35 * this.near - 0.06 * this.jolt);

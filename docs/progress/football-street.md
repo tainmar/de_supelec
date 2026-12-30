@@ -1,11 +1,12 @@
 ---
 title: Football one controls, in the manner of street football
-status: in-progress
+status: done
 priority: P1
 domain: gameplay
 gpu: no
 assignee: Robirobz
 files: crates/football/, client/football/, client/index.html, client/style.css, client/audio.js, tools/check/scenarios.mjs
+merged: 2026-12-30 15:44
 ---
 
 **The goal it serves:** a campus that is pleasant on a phone, with things to do together. Robin, a collaborator, finds the football unplayable: one does not control what happens.
@@ -27,4 +28,16 @@ A closer camera, a player who keeps the ball until somebody really takes it, the
 
 ## Where it stands
 
-In progress. Levels of opponents, an immediate kick-off and the rematch stay in `football-flow`; the replay of the goals stays in `football-show`.
+Done, in two pull requests: the first one was merged before the last faults found by the QA were repaired, the second repairs them. Levels of opponents, an immediate kick-off and the rematch stay in `football-flow`; the replay of the goals stays in `football-show`.
+
+Left for `football-flow`: the computer is easy. A robot that runs, makes a move when somebody is near and shoots within 11 metres wins every match, though a robot that makes no move does as well as it did before.
+
+Seen on the way, older than this task: a match draws about 480,000 triangles, and the check only measures the campus, whose limit is 300,000; each return to a match leaves about ten geometries and ten textures in memory.
+
+## Proof
+
+- 19 tests in `crates/football`, nine of them new. The one where an opponent only stands there fails with the rules of before.
+- Two players on a slow network, one with a keyboard, the other with thumbs: all the moves, the super shot, goals, the second half, the same score on both screens.
+- Letting go of the stick kept the ball 94 % of the time in the first version, 53 % now that the computer slides at a protected ball.
+- A match costs what it did: about 96 draw calls and 482,000 triangles, against 100 and 484,500.
+- Not checked: a real phone, how it feels, the sound.

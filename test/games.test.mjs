@@ -102,3 +102,14 @@ test('a game that fails is put away, and the others go on', () => quiet(async ()
   games.update(0.016);
   assert.equal(games.get('broken').asked.filter((a) => a === 'init').length, 2, 'another chance at the next visit');
 }));
+
+test('away from the campus, a game that is not set up is asked nothing', async () => {
+  class Shy extends Darts { hides() { return this.game.name === 'shy'; } clears() { return this.game.name === 'shy'; } near() { return !!this.game; } }
+  const { host } = page(), games = new Games(host, list({ shy: Shy }));
+  await games.ready;
+  assert.ok(!games.hides('ROOM', 7) && !games.clears([0, 0, 0]) && games.near([0, 0, 0]) === null && !games.playing && !games.cut);
+  games.update(0.016);
+  assert.ok(games.hides('ROOM', 7) && games.clears([0, 0, 0]));
+  games.dispose();
+  assert.ok(!games.hides('ROOM', 7) && !games.clears([0, 0, 0]));
+});

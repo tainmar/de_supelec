@@ -18,6 +18,11 @@ export function meal(age) {
   return { bites, left: LEFT[bites], near, arm: smooth(t / 0.06) * smooth((1 - t) / 0.07) };
 }
 
+// How the crust is held at each bite, from the bone of the head, which looks towards -z: level, so that what is left of the
+// slice ends between the lips. They are at the same height, within half a unit, on all the bodies of the campus.
+export const LIPS = [0, 0.4, -4.6];
+export const biteOf = (left) => ({ at: new THREE.Vector3(LIPS[0], LIPS[1], LIPS[2] - left * 0.94), tilt: 0 });
+
 let parts = null;
 function build() {
   const canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 256 });

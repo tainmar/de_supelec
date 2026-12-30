@@ -16,7 +16,7 @@ import { evening, dressBody, castShadow, otherColours } from './evening.js';
 import { outfit, build } from './looks.js';
 import { maxSize } from './materials.js';
 import { unfold, unfoldClips } from './folded.js';
-import { Slice, meal } from './pizza.js';
+import { Slice, biteOf, meal } from './pizza.js';
 
 const CAST = {
   1: ['etudiant1', 'prof1', 'etudiante', 'prof2', 'etudiant2', 'prof3'],
@@ -591,9 +591,9 @@ export class CharacterModel extends Bones {
     this.slice.show(m.bites);
     // from in front of the chest to the mouth, the tip first
     const head = this.placeOf(b.Head, v4).clone(), turn = this.turnOf(b.Head, new THREE.Quaternion()).multiply(q1.copy(this.rest.Head).invert());
-    const mouth = new THREE.Vector3(0, 2.6, -4.6 - m.left * 0.94).applyQuaternion(turn).add(head);
+    const bite = biteOf(m.left), mouth = bite.at.applyQuaternion(turn).add(head);
     this.gun.position.set(4.5, -12, -12.5).add(head).lerp(mouth, m.near);
-    this.gun.quaternion.identity().slerp(turn, m.near).multiply(q1.setFromAxisAngle(X, 0.3 - 0.45 * m.near));
+    this.gun.quaternion.identity().slerp(turn, m.near).multiply(q1.setFromAxisAngle(X, 0.3 + (bite.tilt - 0.3) * m.near));
     const before = [arm.upper, arm.fore, arm.hand].map((n) => b[n].quaternion.clone());
     this.hand('R', HAND.slice, v1.set(0, -0.4, 0.6), this.gun.quaternion);
     [arm.upper, arm.fore, arm.hand].forEach((n, i) => b[n].quaternion.slerp(before[i], 1 - m.arm));

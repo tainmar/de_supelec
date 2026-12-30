@@ -108,6 +108,18 @@ fn a_dropped_phone_does_not_end_a_match_of_two() {
 }
 
 #[test]
+fn coming_back_does_not_change_the_credit_of_commands() {
+    let mut room = room("campus");
+    let (alice, _ear, key) = welcomed(&mut room, "Alice");
+    room.p(alice).credit = 3;
+    come_back(&mut room, &key).unwrap();
+    assert_eq!(room.p(alice).credit, 3);
+    // as for everybody, it comes back with time
+    room.steps(10);
+    assert_eq!(room.p(alice).credit, 13);
+}
+
+#[test]
 fn whoever_is_cut_off_in_the_air_falls_and_stops() {
     let mut room = room("campus");
     let (alice, _ear, key) = welcomed(&mut room, "Alice");

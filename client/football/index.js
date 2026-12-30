@@ -2,7 +2,8 @@
 // campus see the match from the edge of the court or from the railings of the first floor.
 import * as THREE from '/vendor/three.module.js';
 import { ACT, FootballMatch, PHASE } from './match.js';
-import { PITCH, Stage, TEAMS, ground, toMap } from './stage.js';
+import { Stage, TEAMS, ground } from './stage.js';
+import { PITCH, toMap } from './floor.js';
 import { Controls } from './controls.js';
 import { floodlight } from '../render/evening.js';
 import { CLOSE_IDLE } from '/shared/constants.js';
@@ -82,7 +83,7 @@ export class Football {
       this.stage?.setRoster(m.looks, new Map(m.humans.map((h) => [h.slot, h.name])));
     } else if (m.t === 'goal') {
       this.stage?.celebrate(m.team);
-      this.say(m.own ? 'Contre son camp !' : 'BUT !', `${m.who}${m.assist ? `, sur une passe de ${m.assist}` : ''}  ·  ${m.score[0]} – ${m.score[1]}`, 3600, TEAMS[m.team].color);
+      this.say(m.own ? 'Contre son camp !' : 'BUT !', `${m.who}${m.assist ? `, sur une passe de ${m.assist}` : ''}  ·  ${m.score[0]} – ${m.score[1]}`, 3600, TEAMS[m.team].color, true);
       if (this.playing) this.game.audio.football('crowd');
     } else if (m.t === 'end') {
       const [a, b] = m.score, best = m.scorers.map(([n, g]) => n + (g > 1 ? ` (${g})` : '')).join(', ');
@@ -99,7 +100,7 @@ export class Football {
     const { audio } = this.game, s = this.match.scene(), at = (p) => toMap(p.x, p.y, 20);
     if (kind === 'kick') audio.football('kick', at(s.ball), v);
     else if (kind === 'bounce' && v > 1.5) audio.football('bounce', at(s.ball), Math.min(1, v / 9));
-    else if (kind === 'post') { audio.football('post', at(s.ball), Math.min(1, v / 14)); }
+    else if (kind === 'post') { audio.football('post', at(s.ball), Math.min(1, v / 14)); this.stage?.bits.sparks(s.ball); }
     else if (kind === 'net' || kind === 'save' || kind === 'tackle') audio.football(kind, at(s.ball));
     else if (kind === 'whistle' && this.playing) audio.football('whistle', null, s.phase === PHASE.HALF_TIME ? 2 : s.phase === PHASE.END ? 3 : 1);
     else if (kind === 'trick') {
@@ -107,16 +108,21 @@ export class Football {
       if (v >= 100) { this.flair(MOVES[v % 100], TEAMS[player < 5 ? 0 : 1].color); if (this.playing) audio.football('ooh'); }
     } else if (kind === 'super') {
       audio.football('super', at(s.ball));
-      this.stage?.shake();
+      this.stage?.thunder(s.ball);
       this.flair('SUPER TIR !', '#ffb52e');
     }
+    if (kind === 'net') this.ground?.hit(s.ball);
+    else if (kind === 'tackle') this.stage?.bits.dust(s.ball);
     if (kind === 'halftime') this.say('Mi-temps', `${s.score[0]} – ${s.score[1]}`, 4200);
   }
 
-  say(title, sub = '', ms = 2500, color = '#fff') {
+  // band: a strip in that colour across the bottom of the picture, for a goal
+  say(title, sub = '', ms = 2500, color = '#fff', band = false) {
     if (!this.playing) return;
     const el = $('footSay'), [a, b] = el.children;
-    a.textContent = title; a.style.color = color; b.textContent = sub;
+    a.textContent = title; b.textContent = sub;
+    el.style.setProperty('--c', color);
+    el.classList.toggle('band', band);
     el.classList.add('on');
     clearTimeout(this.sayTimer);
     this.sayTimer = setTimeout(() => el.classList.remove('on'), ms);
@@ -185,7 +191,7 @@ export class Football {
   update(now, dt, at) {
     this.poll(now);
     if (!this.ground && at) this.game.scene.add(this.ground = ground());
-    if (this.ground) this.ground.visible = true;
+    if (this.ground) { this.ground.visible = true; this.ground.swing(dt); }
     if (!this.playing && !this.opening && at) {
       const d = Math.hypot(at[0] - PITCH.x, at[1] - PITCH.y);
       if (!this.match && this.list.length && d < NEAR && !this.watching) {
@@ -219,6 +225,7 @@ export class Football {
     $('foot').classList.toggle('warm', warm);
     text('footClock', warm ? `Coup d’envoi dans ${Math.ceil(s.left)} s` : `${s.half ? '2e' : '1re'}  ${Math.floor(c / 60)}:${String(c % 60).padStart(2, '0')}`);
     text('footGoals', `${s.score[0]} – ${s.score[1]}`);
+    $('foot').classList.toggle('still', s.phase === PHASE.GOAL || s.phase === PHASE.HALF_TIME || s.phase === PHASE.END); // nothing to do: the picture is left clear
     const team = s.me < 5 ? 0 : 1, theirs = s.owner >= 0 && (s.owner < 5 ? 0 : 1) !== team;
     const full = s.style[team] >= 1, [ours, , others] = $('footStyle').children;
     [ours, others].forEach((e, i) => { e.style.setProperty('--k', Math.round(s.style[i] * 100) + '%'); e.classList.toggle('full', s.style[i] >= 1); });
@@ -226,8 +233,12 @@ export class Football {
     $('foot').classList.toggle('rest', s.rest > 0 && !theirs); // no move for a moment
     if (theirs !== this.theirs || full !== this.full) {
       Object.assign(this, { theirs, full });
-      const names = theirs ? ['Changer', 'Tacle', 'Presser', 'Glissade'] : ['Passe', full ? 'SUPER' : 'Tir', 'Profondeur', 'Geste'];
-      ['b-pass', 'b-shoot', 'b-through', 'b-trick'].forEach((b, i) => { $('foot').querySelector('.' + b).textContent = names[i]; });
+      const does = theirs ? [['Changer', 'switch'], ['Tacle', 'tackle'], ['Presser', 'press'], ['Glissade', 'slide']] : [['Passe', 'pass'], full ? ['SUPER', 'super'] : ['Tir', 'shoot'], ['Profondeur', 'through'], ['Geste', 'trick']];
+      ['b-pass', 'b-shoot', 'b-through', 'b-trick'].forEach((b, i) => {
+        const button = $('foot').querySelector('.' + b), [name, icon] = does[i];
+        button.lastElementChild.textContent = name;
+        button.querySelector('use').setAttribute('href', '#f-' + icon);
+      });
     }
     const doze = now - this.controls.used > DOZE;
     const mates = this.humans.filter((h) => h.team === team).length, them = this.humans.length - mates;

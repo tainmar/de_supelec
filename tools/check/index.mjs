@@ -12,6 +12,7 @@ import path from 'node:path';
 import { ROOT, SHARE, Phone, launch, startServer } from './browser.mjs';
 import { compare } from './compare.mjs';
 import { explore } from './explore.mjs';
+import { whileMoving } from './progress.mjs';
 import { OPTIONS, SCENARIOS } from './scenarios.mjs';
 import { VIEWS, takeViews } from './views.mjs';
 
@@ -103,12 +104,15 @@ async function scenario(name, place) {
     try {
       phone = await Phone.open(browser, server, OPTIONS[name]);
       const played = SCENARIOS[name](phone, { shot, note: (t) => notes.push(t), tell: (what, v) => { report.measured[what] = Math.max(report.measured[what] ?? 0, v); } });
-      const late = Symbol(), limit = (GPU ? 90 : 600) * (HEAVY ? 4 : 1);
-      if (await Promise.race([played, new Promise((r) => { setTimeout(r, limit * 1000, late).unref(); })]) === late) { played.catch(() => {}); throw new Error(`still playing after ${limit} s`); }
+      await whileMoving(played, phone.page, (GPU ? 90 : 600) * (HEAVY ? 4 : 1));
       const wrong = [...phone.problems, ...await phone.page.evaluate(() => window.__check.errors), ...server.said];
       if (wrong.length) throw new Error('the scenario went well, but the page or the server complained:\n' + wrong.join('\n'));
     } catch (e) {
-      if (phone) await phone.frames(1, 16, { drawn: true }).then(() => shot('failure')).catch(() => {});
+      // The failed page itself may be stuck, including the frame that would show what went wrong.
+      if (phone) await Promise.race([
+        phone.frames(1, 16, { drawn: true }).then(() => shot('failure')).catch(() => {}),
+        new Promise((resolve) => setTimeout(resolve, 5000).unref()),
+      ]);
       throw e;
     } finally {
       await browser.close();

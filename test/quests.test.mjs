@@ -6,7 +6,7 @@ import path from 'node:path';
 import { spawn } from 'node:child_process';
 import WebSocket from 'ws';
 import { EXAMS, EXAM_QUESTIONS, EXAM_POINTS, QUESTS, cleanProgress, passed, questDone, questState } from '../shared/quests.js';
-import { ROOT, SERVER } from './server.mjs';
+import { ROOT, SERVER, listening } from './server.mjs';
 
 test('the page and the server have the same subjects, and an exam is out of 20', () => {
   const pools = JSON.parse(fs.readFileSync(path.join(ROOT, 'crates/server/data/exams.json')));
@@ -35,7 +35,7 @@ let server, port;
 before(async () => {
   port = 9100 + Math.floor(Math.random() * 800);
   server = spawn(SERVER, { env: { ...process.env, PORT: String(port), NODE_ENV: 'production' } });
-  await new Promise((resolve, reject) => { server.stdout.on('data', (d) => String(d).includes('listening') && resolve()); server.on('exit', reject); });
+  await listening(server);
 });
 after(() => server.kill());
 

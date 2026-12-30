@@ -1,7 +1,8 @@
 // The frame of the large plan: everything around the player fits, and fingers move it. client/radar.js draws it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PlanView, areaOf, placeNames } from '../client/plan.js';
+import fs from 'node:fs';
+import { PlanView, apart, areaOf, atHome, placeNames } from '../client/plan.js';
 import { PLACES } from '../shared/places.js';
 import { QUESTS, cleanProgress, goalsLeft } from '../shared/quests.js';
 
@@ -68,6 +69,31 @@ test('names never overlap, nor leave the panel', () => {
     assert.ok(Math.abs(a.x - 700) >= a.half + 20 || Math.abs(a.y - 300) >= 33, `${a.text} on the mark`);
     for (const b of shown.slice(i + 1)) assert.ok(Math.abs(a.x - b.x) >= a.half + b.half || Math.abs(a.y - b.y) >= 26, `${a.text} / ${b.text}`);
   }
+});
+
+test('marks make way for each other, and stay on the panel', () => {
+  const free = (points) => points.every(([x, y], i) => x >= 28 && x <= WIDE[0] - 28 && y >= 28 && y <= WIDE[1] - 28 && points.slice(i + 1).every((p) => Math.hypot(p[0] - x, p[1] - y) >= 47.9));
+  for (const points of [[[700, 300], [700, 300], [702, 296]], [[-500, 200], [-900, 210], [-300, 190], [-80, 205]], [[3000, -400], [2800, -600], [9999, -9999]]]) assert.ok(free(apart(points, ...WIDE, 28, 48)), points.join(' / '));
+  assert.deepEqual(apart([[700, 300], [100, 100]], ...WIDE, 28, 48), [[700, 300], [100, 100]], 'nothing moves without a reason');
+  // all the quests, at every zoom and wherever the fingers go
+  const me = centre('BDE'), goals = goalsLeft(cleanProgress(null), me), view = new PlanView();
+  for (let i = 0; i < 300; i++) {
+    view.zoom = 1 + (i % 6); view.dx = Math.sin(i) * 9; view.dy = Math.cos(i * 1.7) * 9;
+    view.frame(areaOf(PLACES, me), ...WIDE);
+    assert.ok(free(apart([me, ...goals].map((g) => view.at(g.x, g.y)), ...WIDE, 28, 48)), `zoom ${view.zoom}, moved by ${view.dx}, ${view.dy}`);
+  }
+});
+
+test('one who walks along the edge between the school and the halls of residence keeps the same plan', () => {
+  let home = atHome({ x: -1000 }), changes = 0;
+  for (const x of [-2200, -2310, -2290, -2400, -2250, -2350]) { const now = atHome({ x }, home); if (now !== home) changes++; home = now; }
+  assert.equal(changes, 0);
+  assert.ok(atHome({ x: -2700 }, false) && !atHome({ x: -1900 }, true));
+});
+
+test('the fingers have the whole of the open plan, up to its corners', () => {
+  const css = fs.readFileSync(new URL('../client/style.css', import.meta.url), 'utf8'), rule = css.match(/html:has\(#plan:not\(\.hidden\)\) \.t-map \{([^}]*)\}/)[1];
+  assert.match(rule, /border-radius: 0/, 'round, as the small plan is, its corners would let the fingers through to the stick and to the view');
 });
 
 test('the quests that are left are on the plan, each at its nearest place', () => {

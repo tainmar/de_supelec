@@ -1,9 +1,27 @@
 // The bottles and cups that stand on the furniture, and break when a bullet goes through them. Nothing but a picture: they
 // stop no bullet, so the server does not know about them. Every page works it out from the same shots.
 // They are drawn with the furniture around them (../objects): breaking one empties its triangles in the index of that mesh.
-import * as THREE from '/vendor/three.module.js';
-
 const MARGIN = 0.5; // around them: they are small, and a near miss looks like a mistake of the game
+
+// The box that stops bullets around a low table is higher than what stands on it: how far a bullet still breaks things there.
+export function beyond(from, at) {
+  const d = at.map((v, i) => v - from[i]), far = Math.hypot(...d) || 1;
+  return at.map((v, i) => v + (d[i] / far) * 30);
+}
+
+// Whether a blast reaches a thing. Also from above: one on the floor goes around a table, whose box would hide all that
+// stands on it. surfaceAt(trace): null for the box of a piece of furniture, which may stop it at the last moment.
+export function openTo(world, at, surfaceAt) {
+  const above = world.traceLine(at, [at[0], at[1], at[2] + 60]).endpos;
+  const open = (a, b) => {
+    const tr = world.traceLine(a, b);
+    return tr.fraction > 0.97 || (Math.hypot(...b.map((v, i) => v - tr.endpos[i])) < 25 && surfaceAt(tr) === null);
+  };
+  return ({ base, top }) => [at, [at[0], at[1], above[2] - 1]].some((a) => open(a, base.map((v, i) => (v + top[i]) / 2)) || open(a, [top[0], top[1], top[2] + 4]));
+}
+
+// Whether the prediction stopped this bullet of ours at a pane: only the server knows that it broke. shots: [{ seq, dir }]
+export const throughPane = (shots, seq, dir) => shots.some((s) => s.seq === seq && s.dir[0] * dir[0] + s.dir[1] * dir[1] + s.dir[2] * dir[2] > 0.99999);
 
 export class Fragile {
   constructor() { this.things = new Map(); this.broken = new Set(); }

@@ -31,6 +31,8 @@ import { StepSmoother, LandingDip, spreadPixels } from './feel.js';
 import { addRim, setRimView } from './render/rim.js';
 import { loadAssets, gunMesh } from './render/character.js';
 import { loadPlayers, playersReady, visitorReady, hasBody, dressed, footShadow, CharacterModel } from './render/players.js';
+import { holdOn } from './render/marks.js';
+import { beyond, openTo, throughPane } from './render/fragile.js';
 import { Effects } from './render/effects.js';
 import { Audio } from './audio.js';
 import { ChaseCamera } from './chase.js';
@@ -1748,7 +1750,7 @@ function handleEvent(ev, priv = false) {
     case 'shot': {
       if (ev.p === S.myId) { // predicted locally, but for what is behind a pane, which only the server knows to be broken
         const dir = norm3(ev.d.map((v, i) => v - ev.s[i]));
-        if (!S.paneShots.some((p) => p.seq === ev.q && p.dir[0] * dir[0] + p.dir[1] * dir[1] + p.dir[2] * dir[2] > 0.99999)) break;
+        if (!throughPane(S.paneShots, ev.q, dir)) break;
         smashAlong(ev.s, ev.d);
         if (ev.h === 1) shotMark(ev, dir);
         break;
@@ -1909,23 +1911,13 @@ function shotMark(ev, dir) {
 
 // What a bullet from an eye does where it stops: its mark, as large as the bullet.
 function struck(from, at, tr, normal, weapon, pellet) {
+  at = at.map((v) => Math.round(v * 100) / 100); // as the server tells it to the others, who draw the same mark
   const solid = !tr.sky && tr.fraction < 1, brush = S.world.brushEnts[tr.ent - 100000];
   if (solid && brush?.breakable) return; // a pane that resists for now: its mark would stay in the air once it breaks
   const w = WEAPONS[weapon], kind = solid ? S.worldRenderer.surfaceAt(tr) : null, board = solid && kind === null && S.worldRenderer.covers.onBoard(at);
   // the box that stops bullets around a low table is higher than what stands on it
-  if (solid && kind === null && !board) smashAlong(at, at.map((v, i) => v + norm3(at.map((u, k) => u - from[k]))[i] * 30));
-  const [x, y, z] = normal, flat = Math.hypot(x, y), along = flat > 0.1 ? [-y / flat, x / flat, 0] : [1, 0, 0];
-  const up = [y * along[2] - z * along[1], z * along[0] - x * along[2], x * along[1] - y * along[0]];
-  const empty = (p, side, d) => {
-    const past = (off) => p.map((v, k) => v + side[k] * d + normal[k] * off);
-    return S.world.traceLine(past(2), past(-2)).fraction === 1;
-  };
-  // at the edge of a wall, a small one, moved until it holds on it: the rest would hang in the air
-  let edge = false, spot = at;
-  if (kind) for (const side of [along, up]) for (const d of [1, -1]) {
-    edge ||= empty(at, side, 5 * d);
-    if (empty(at, side, 2.8 * d)) spot = spot.map((v, k) => v - side[k] * 2.8 * d);
-  }
+  if (solid && kind === null && !board) smashAlong(at, beyond(from, at));
+  const { spot, edge } = kind ? holdOn(S.world, at, normal) : { spot: at, edge: false };
   const scale = (edge ? 0.55 : 1) * (pellet ? 0.6 : w?.slot === 2 && weapon !== 'deagle' ? 0.8 : weapon === 'awp' ? 1.35 : 1);
   effects.impact(board ? board.at : spot, board ? board.normal : normal, { sky: tr.sky, onto: S.worldRenderer.leafOf(tr.ent), kind: board ? board.kind : kind, scale });
 }
@@ -1944,13 +1936,7 @@ function smashAlong(from, to) {
   smashThings(S.worldRenderer.fragile.onRay(from, to), () => dir);
 }
 function smashAround(at, reach) {
-  // also from above: a blast on the floor goes around a table, whose box would hide all that stands on it
-  const above = S.world.traceLine(at, [at[0], at[1], at[2] + 60]).endpos;
-  const open = (a, b) => { // or stopped at the last moment by the box of what it stands on
-    const tr = S.world.traceLine(a, b);
-    return tr.fraction > 0.97 || (Math.hypot(...b.map((v, i) => v - tr.endpos[i])) < 25 && S.worldRenderer.surfaceAt(tr) === null);
-  };
-  const clear = ({ base, top }) => [at, [at[0], at[1], above[2] - 1]].some((a) => open(a, base.map((v, i) => (v + top[i]) / 2)) || open(a, [top[0], top[1], top[2] + 4]));
+  const clear = openTo(S.world, at, (tr) => S.worldRenderer.surfaceAt(tr));
   smashThings(S.worldRenderer.fragile.near(at, reach, clear), (t) => norm3(t.base.map((v, i) => v - at[i])));
 }
 

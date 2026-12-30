@@ -878,6 +878,9 @@ export const SCENARIOS = {
       await phone.tap('#resumeBtn');
     };
     await nothingOnTheCampus();
+    const say = async (what) => { await phone.tap('.t-chat'); await phone.page.fill('#chatInput', what); await phone.page.press('#chatInput', 'Enter'); await phone.until((what) => document.getElementById('chatLog').textContent.includes(what), { seconds: 10, arg: what }); };
+    const said = () => phone.page.evaluate(() => ['chatLog', 'killfeed'].map((id) => document.getElementById(id).textContent).join(''));
+    await say('À tout à l’heure sur le campus');
     await phone.tap('.t-action');
     await phone.frames(5);
     await phone.page.check('#privateInput');
@@ -890,6 +893,8 @@ export const SCENARIOS = {
     await phone.frames(2, 16, { drawn: true });
     await shot('match');
     assert.match(await colours(), /^usual \w+/);
+    assert.doesNotMatch(await said(), /À tout à l’heure/, 'what was said on the campus stays there');
+    await say('Bien joué');
     const chosen = () => phone.page.evaluate(() => ({ autoFire: document.getElementById('autoFireInput').checked, button: document.querySelector('.t-auto').classList.contains('active'), aimAssist: document.getElementById('aimAssistInput').checked }));
     const press = async (button) => { await phone.page.locator(button).scrollIntoViewIfNeeded(); await phone.tap(button); };
     await phone.tap('.t-menu');
@@ -910,6 +915,7 @@ export const SCENARIOS = {
     await phone.frames(4, 16, { drawn: true });
     await shot('campus again');
     assert.match(await colours(), /^evening/);
+    assert.doesNotMatch(await said(), /Bien joué/, 'and what was said in the match, there');
     await nothingOnTheCampus();
     await phone.page.goto(`${phone.server.url}/?debug=1`);
     await phone.until(() => !document.getElementById('campusBtn').disabled);

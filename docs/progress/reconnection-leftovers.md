@@ -5,7 +5,7 @@ priority: P2
 domain: bugs
 gpu: no
 assignee: JustinPar
-files: client/style.css, client/link.js, client/main.js, client/football/index.js, crates/server/src/room.rs, crates/server/src/quests.rs, crates/football-server/src/room.rs, tools/check/scenarios.mjs
+files: client/style.css, client/link.js, client/main.js, client/people.js, client/quests.js, client/football/index.js, client/render/players.js, client/render/packed.js, crates/server/src/room.rs, crates/server/src/quests.rs, crates/football-server/src/room.rs, tools/check/scenarios.mjs, tools/check/wire.mjs
 ---
 
 ## What the player will see
@@ -24,13 +24,23 @@ Nothing covers a button while the network is away, what one has written is heard
 
 ## Where it stands
 
-Found by the QA of `reconnection`; none of it prevents from playing on.
+Found by the QA of `reconnection`; none of it prevented from playing on.
 
-- The banner has its own room above the menus, which move down by 20 pixels meanwhile (`screens`, and `rounds` for the buying menu).
-- The server says that it has seen the commands it drops, so nothing said before them is said twice.
-- Of the words written during one cut the page keeps five, as many as the server hears at once, and says which ones will not leave.
-- The end of a football match and the grade of an exam are told again to whoever comes back within a minute; the page shows them once (`last-whistle`, `crates/server/tests/come_back.rs`).
+- **Each message that must arrive has a number.** The server says up to which one it has heard, and does not listen twice to the same: the page may say again all that is in doubt (`Link.keep` in `client/link.js`, `Room::on_message`). A first version guessed it from the commands that had arrived, and a network that held everything back proved it wrong: 8 words out of 10 heard twice.
+- **Words written faster than one may speak wait for their turn** on the server, ten at most, instead of being dropped: five at once, then one a second. Whoever writes more is told which one will not leave.
+- **What the others said during the cut** is told to whoever comes back, and the page shows each word once.
+- **Each paper has a number, and so has its grade.** The grade of the paper before, told again after a cut, was shown for the new one, with its corrections.
+- The banner has its own room above the menus, which move down by 20 pixels meanwhile (`screens`, and `rounds` for the buying menu). The bubbles in the world stay under it.
+- Leaving a football match by its menu left that menu open, unseen: at the next cut the banner covered the clock.
+- The end of a football match is told again to whoever comes back within a minute; the page shows it once (`last-whistle`).
 - « Pas de réseau pour le moment. Réessaie dans un instant. » instead of « Failed to fetch ».
 - Time goes at the same speed for whoever is cut off as for the others.
+- Somebody whose body was downloading when the network went away gets it afterwards (`load-after-cut`).
 
-Not done: a bubble in the world can still pass behind the banner for a moment.
+## Proof
+
+- `words`, a new scenario: a word during ten seconds held back by the network, three before the banner and five after it in a silence, four in each of two close cuts. Each of the 18 is heard once by the others and shown once to its author. The code before fails at the first one.
+- `meanwhile`: the same subject twice within a minute, handed in during a cut, gets its own grade.
+- `crates/server/tests/come_back.rs`, `test/link.test.mjs` and `test/labels.test.mjs` for the rules.
+
+**Not checked**: a real phone that loses its network.

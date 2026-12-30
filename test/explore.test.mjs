@@ -36,6 +36,16 @@ test('a hole too deep to climb out of is found', async () => {
   assert.deepEqual(await look(room(around)), ['no way back']);
 });
 
+test('a narrow staircase is a way out, wherever it falls between two steps of the survey', async () => {
+  // a pit 200 deep, and stairs 40 wide between two walls to climb out of it
+  const pit = [box([-500, -500, -220], [500, 500, -200]), box([-500, -500, -200], [0, 500, 0])];
+  for (const y of [100, 112, 124, 136]) {
+    const stairs = Array.from({ length: 19 }, (_, i) => box([i * 16, y, -200], [(i + 1) * 16, y + 40, -10 * i - 10]));
+    const walls = [box([0, y - 8, -200], [320, y, 100]), box([0, y + 40, -200], [320, y + 48, 100])];
+    assert.deepEqual(await look(room(pit, ...stairs, ...walls)), [], `stairs at ${y}`);
+  }
+});
+
 test('a slanted edge that holds a player against the wall is found', async () => {
   const slant = side([455, 0, 40], [455, 1, 40], [480, 0, -3]); // steeper than one can stand on
   assert.ok((await look(room(FLAT, box([300, -500, 0], [480, 500, 40], slant)))).includes('caught'));

@@ -4,6 +4,12 @@
 // while that may happen. Finding it at the next visit means that the last one ended there: this one is then drawn in low
 // quality, whose pictures take half the memory.
 export const LEVELS = ['low', 'medium', 'high'];
+// What high quality adds: shading of the surfaces, reflections on the floors, detailed furniture and trees everywhere,
+// blades of grass, clouds, shadows in the corners and sunbeams, glow of the lights. bench.js measures them one by one.
+export const PARTS = ['surfaces', 'floors', 'models', 'grass', 'sky', 'air', 'glow'];
+// The same for medium quality, that of phones: reflections, grain and wear of the surfaces, live shadows of the sun, dark corners,
+// trees, smooth edges.
+export const PHONE_PARTS = ['shine', 'wear', 'sun', 'corners', 'trees', 'smooth'];
 const KEY = 'desupelec.graphics', MARK = 'desupelec.arriving', LIGHT = 'desupelec.light';
 const SAFE = 25; // seconds on the campus without trouble: it holds
 const RETURN = 5000; // milliseconds after the page is on show again
@@ -13,7 +19,7 @@ export class Quality {
   // store: localStorage, or what stands for it in the tests. memory: what the browser says of it, in GB, if it does.
   // asked: a level for this visit alone, whatever was chosen. If the phone does not stand it, the next visits do not care.
   constructor({ store = null, phone = false, memory = undefined, before = undefined, now = Date.now(), asked = undefined } = {}) {
-    Object.assign(this, { store, phone, on: 0, arriving: false, back: -Infinity });
+    Object.assign(this, { store, phone, on: 0, arriving: false, back: -Infinity, without: new Set(), sharpest: Infinity });
     this.ended = this.read(MARK) !== null; // the last visit ended while it arrived
     if (this.ended) { this.write(MARK, null); this.write(LIGHT, now); }
     const light = Number(this.read(LIGHT)) || 0;
@@ -41,14 +47,22 @@ export class Quality {
     this.write(KEY, level); // auto too: the setting of before would come back
     if (level !== 'auto') { this.write(LIGHT, null); this.tight = false; }
   }
+  // On the entrance screen, after a visit that the phone closed.
+  get notice() { return `Ton téléphone a coupé la dernière visite${this.level === 'low' ? ' : cette fois, le campus se charge en version légère.' : '. Si ça recommence, choisis la qualité «\u00a0Basse\u00a0».'}`; }
+  // Which of the PARTS are drawn; the mirror reflects in every quality.
+  get fine() {
+    const { level, without } = this;
+    return { ...Object.fromEntries(PARTS.map((part) => [part, level === 'high' && !without.has(part)])), mirror: true };
+  }
   // Too slow, on a computer: one step down, until the page is closed.
   lower() { if (this.chosen !== 'auto' || this.level !== 'high') return false; this.slow = true; return true; }
 
   // Largest side of a photo, and pixels drawn per point of the drawn textures.
   get photo() { return this.start === 'low' ? 256 : this.phone ? 512 : Infinity; }
-  get finest() { return this.start === 'low' ? 2 : 4; }
+  get finest() { return this.start === 'low' || this.phone ? 2 : 4; }
   // Pixels drawn for each point of a screen that has dpr of them.
-  sharpness(dpr) {
+  sharpness(screen) {
+    const dpr = Math.min(screen, this.sharpest);
     if (this.level === 'low') return 1;
     if (this.phone) return Math.min(dpr, this.level === 'high' ? 2 : 1.5); // small, very dense screens: 1 would look blurry
     return this.level === 'high' ? Math.min(dpr, 1.5) : 1;
@@ -69,5 +83,81 @@ export class Quality {
     if (!this.phone || this.asked || now - this.back < RETURN) return;
     this.arriving = false; // the page reloads: that must not take the mark away
     this.write(MARK, 1);
+  }
+}
+
+// Where the graphics card of a phone cannot keep up, a picture misses its turn and the one before stays twice as long. The
+// next ones are then drawn a little smaller and stretched: by steps too small to be noticed, and back as soon as the place is
+// lighter. Nothing is allocated for that: only a part of the buffer is drawn. In low and medium quality; see also Resolution.
+const STEP = 0.93, SMALLEST = STEP ** 7; // of the width and of the height: 0.6, any blurrier and players are hard to see
+const LATE = 25; // milliseconds: more than one turn of a screen that shows 60 pictures per second
+const LOOK = 30, LATELY = 240, MANY = 4; // pictures looked at, for a jam and for a jolt now and then, and how many of them may be late before it draws less
+const CALM = 3000, LONG = 15_000; // milliseconds before it tries to draw more: at first, and at most
+const REST = 30_000; // and before it tries anything again, when drawing less did not help
+const SETTLE = 4; // pictures already on their way when it changes
+export class Sharpness {
+  constructor() { this.again(); }
+  // From the start: another level of quality, or a page that comes back.
+  again() { Object.assign(this, { part: 1, start: 0, rest: 0, wait: SETTLE, calm: 0, patience: CALM, tried: false, times: [] }); }
+  change(part) { Object.assign(this, { part, wait: SETTLE, calm: 0, times: [] }); return true; }
+
+  // A picture stayed that long on the screen. True when the next ones have another size: this.part of the full width.
+  shown(ms) {
+    if (ms > 250) { this.times.length = 0; return false; } // the page was away, or loading
+    if (this.wait > 0) { this.wait--; return false; }
+    if (this.rest > 0) { this.rest -= ms; return false; }
+    const { times, part } = this;
+    if (times.push(ms) > LATELY) times.shift();
+    const late = times.filter((t) => t > LATE).length, jam = times.slice(-LOOK).filter((t) => t > LATE).length, mean = times.reduce((a, b) => a + b, 0) / times.length;
+    this.calm += ms;
+    if (jam >= MANY || late > (this.tried ? 1 : MANY)) {
+      this.calm = 0;
+      if (part > SMALLEST + 0.001) {
+        if (part === 1) this.start = mean;
+        if (this.tried) this.patience = Math.min(LONG, this.patience * 3); // it had just drawn more: too soon
+        this.tried = false;
+        return this.change(Math.max(SMALLEST, part * STEP));
+      }
+      // As small as it gets. If that did not help, something else is slow (iPhones cap pages at 30 in low power mode): back to
+      // the full size, and nothing for a while
+      if (times.length < LOOK || mean < this.start * 0.9) return false;
+      this.rest = REST;
+      return this.change(1);
+    }
+    if (this.tried && this.calm > CALM) { this.tried = false; this.patience = Math.max(CALM, this.patience / 2); } // that was right
+    if (part === 1 || this.calm < this.patience) return false;
+    this.tried = true;
+    return this.change(part / STEP > 0.99 ? 1 : part / STEP);
+  }
+}
+
+// The same in high quality, whose effects read the whole buffer: it is allocated again. One step at a time, and a step back if
+// it did not help. The level of quality is left alone: phones start on medium, so high is always the player's choice.
+export class Resolution {
+  constructor() { this.scale = 1; this.again(); }
+  again() { Object.assign(this, { slow: 0, before: 0, wait: 0, sum: 0, done: false }); }
+
+  // Called once per second while playing. True when the scale has changed. mirror: it was on show, which costs much more
+  // than the rest of the campus. What such a second takes does not count.
+  second(fps, mirror) {
+    if (mirror && !this.wait) this.slow = this.sum = 0;
+    if (mirror || this.done) return false;
+    if (this.wait > 0) {
+      if (--this.wait < 3) this.sum += fps; // skip the second in which the buffers were reallocated
+      if (this.wait > 0) return false;
+      this.done = this.sum / 3 < this.before * 1.1;
+      this.sum = this.slow = 0;
+      if (this.done) this.scale /= 0.8;
+      return this.done;
+    }
+    this.slow = fps < 45 ? this.slow + 1 : 0;
+    this.sum = this.slow ? this.sum + fps : 0;
+    if (this.slow < 4) return false;
+    if (this.scale < 0.6) { this.done = true; return false; } // any blurrier and players are hard to see
+    this.before = this.sum / this.slow;
+    this.sum = 0;
+    this.wait = 4;
+    this.scale *= 0.8;
+    return true;
   }
 }

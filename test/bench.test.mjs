@@ -1,8 +1,8 @@
 // The walk that measures how smoothly a phone draws the campus, and what is made of its measures.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Walk, summary, phoneName, SPEED } from '../client/bench.js';
-import { Quality } from '../client/quality.js';
+import { Bench, Walk, Details, usual, summary, phoneName, slowedDown, passages, SPEED } from '../client/bench.js';
+import { Quality, PARTS, PHONE_PARTS } from '../client/quality.js';
 import { openMap, stroll, near } from './map-tools.mjs';
 
 test('the walk goes where a player can go', () => {
@@ -44,4 +44,80 @@ test('a level asked for one measure changes nothing for the next visits, even wh
   bench.arrive(); // and nothing more: closed
   assert.equal(new Quality({ store, phone: true }).level, 'medium');
   assert.equal(new Quality({ store, phone: true, asked: 'nonsense' }).level, 'medium');
+});
+
+test('the details leave out each part of high quality in turn, wait until it is so, and put everything back', () => {
+  const asked = [];
+  let ready = true, now = 0, slow = 0;
+  const details = new Details((without, sharp) => asked.push([[...without], sharp]), () => ready);
+  const show = () => { const last = asked.at(-1), time = (last?.[0].includes('glow') ? 20 : 40) * details.repeat; details.shown(time, now += time); };
+  show();
+  assert.deepEqual(asked, [[[], Infinity]], 'everything first');
+  ready = false; // the furniture is being modelled: nothing is measured
+  for (let i = 0; i < 200; i++) show();
+  assert.equal(asked.length, 1);
+  ready = true;
+  while (!details.over && slow++ < 1e5) show();
+  assert.ok(details.over);
+  for (const part of PARTS) assert.equal(asked.filter(([without]) => without.length === 1 && without[0] === part).length, 2, `${part}, in the two places`);
+  assert.deepEqual(asked.at(-1), [[], Infinity], 'everything is back at the end');
+  const [first, second] = details.text.split('\n');
+  assert.match(first, /^Parvis.*tout 40 ; .*sans halo 20 ; .*rien de tout ça 20$/);
+  assert.match(second, /^Cafétéria/);
+  assert.ok(details.seconds < 60);
+  const phone = new Details(() => {}, () => true, 'medium');
+  for (const part of PHONE_PARTS) assert.equal(phone.steps.filter(({ without }) => without.length === 1 && without[0] === part).length, 2, `${part}, in the two places`);
+});
+
+test('one jolt does not change what a part costs', () => {
+  assert.equal(usual([...Array(30).fill(33), 900]), 33);
+  assert.equal(usual([25]), 25);
+});
+
+// As the page does, with a page that only holds what is written in it.
+test('both measures go to their result, whatever comes from the address of the page, and start again when the phone was held upright', async () => {
+  const elements = new Map(), element = (id) => {
+    if (!elements.has(id)) elements.set(id, { dataset: {}, classList: { add() {}, remove() {} }, addEventListener() {}, remove() {} });
+    return elements.get(id);
+  };
+  const page = {
+    document: { hidden: true, documentElement: element('html'), body: { insertAdjacentHTML() {} }, getElementById: element, addEventListener() {} },
+    location: { href: '/?bench' }, screen: { width: 390, height: 844 }, devicePixelRatio: 3, innerWidth: 844, innerHeight: 390,
+  };
+  const before = Object.keys(page).map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]);
+  for (const [k, value] of Object.entries(page)) Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
+  try {
+    const renderer = { getContext: () => ({ getExtension: () => null, getParameter: () => 'a graphics card', drawingBufferWidth: 1266, drawingBufferHeight: 585 }) };
+    for (const [details, result] of [[false, /^60 images\/s en moyenne, 60 pour/], [undefined, /^60 images/], [() => {}, /^Parvis, en ms par image : tout 4,2 ;/]]) {
+      elements.clear();
+      const bench = new Bench({ renderer, quality: new Quality({ phone: true }), ready: () => true, enter() {}, details });
+      let now = 1000;
+      const draw = (until) => { for (; !bench.result && now < until; now += 1000 / 60) assert.ok([...bench.frame(now).eye].every(Number.isFinite)); };
+      draw(30_000);
+      const whole = Number(element('benchNote').textContent.match(/encore (\d+) s/)[1]);
+      globalThis.innerWidth = 390; globalThis.innerHeight = 844;
+      draw(90_000);
+      assert.ok(!bench.result, 'nothing is measured on a phone held upright');
+      globalThis.innerWidth = 844; globalThis.innerHeight = 390;
+      draw(95_000);
+      assert.ok(Number(element('benchNote').textContent.match(/encore (\d+) s/)[1]) > whole, 'everything again');
+      draw(200_000);
+      for (let i = 0; i < 20 && !element('bench').dataset.result; i++) await null; // the name of the phone
+      assert.match(element('benchText').textContent, result);
+      assert.match(element('benchText').textContent, /Qualité moyenne \(automatique\), image 1266 × 585/);
+    }
+  } finally {
+    for (const [k, was] of before) if (was) Object.defineProperty(globalThis, k, was); else delete globalThis[k];
+  }
+});
+
+test('a measure over plain http says that it cannot be trusted', () => {
+  assert.match(slowedDown({ isSecureContext: false }).join(), /https/);
+  assert.deepEqual(slowedDown({ isSecureContext: true }), []);
+});
+
+test('the slowest passages of the walk come first, with when they were', () => {
+  const times = [...Array(300).fill(10), ...Array(100).fill(30), ...Array(150).fill(20), ...Array(50).fill(60), 5];
+  assert.deepEqual(passages(times), [[9, 60], [3, 30], [6, 20]]);
+  assert.deepEqual(passages([]), []);
 });

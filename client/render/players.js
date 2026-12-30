@@ -11,6 +11,9 @@ import { EQUIPMENT_FLAGS as F, WEAPONS } from '/shared/constants.js';
 import { studioHeld } from './studio.js';
 import { gunMesh } from './character.js';
 import { pictureSentOnce } from './memory.js';
+import { packed, fill } from './packed.js';
+import { evening, dressBody, castShadow } from './evening.js';
+import { maxSize } from './materials.js';
 
 const CAST = {
   1: ['etudiant1', 'prof1', 'etudiante', 'prof2', 'etudiant2', 'prof3'],
@@ -45,31 +48,66 @@ const V = '?v=3'; // to change with the files: browsers keep them for an hour
 // Strides one goes through when speeding up on the campus: clip, its speed (cm/s), and when its left foot is in front (0 to 1)
 const STRIDES = [['walk', 140, 0.2], ['brisk', 200, 0.22], ['run', 307, 0.25], ['sprint', 584, 0.72]];
 
-const cast = { bodies: new Map(), clips: new Map() }, asked = new Map();
+const cast = { bodies: new Map(), clothes: new Map(), clips: new Map() }, asked = new Map();
+const TALL = 1024; // pixels: the height of the pictures of the clothes. They are scaled down like the photos of the map
 
-export function playersReady(team = 2) { return cast.clips.has('walk') && CAST[team === 2 ? 2 : 1].every((n) => cast.bodies.has(n)) && CAST[1].every((n) => cast.bodies.has(n)); }
+export function hasBody(name) { return cast.bodies.has(name); }
 
-// Each file is only loaded once. teams: whose bodies are needed; looks: names of others; people: those of the campus as well
-export async function loadPlayers({ normals = true, teams = [1, 2], looks = [], people = false, phone = false } = {}) {
-  const gltf = new GLTFLoader(), images = new THREE.TextureLoader();
+// The same, clothes included. At full size, those of all the bodies take 270 MB: they are only decoded and sent to the
+// graphics card once somebody is about to be seen in them. Until then nothing shows of the body.
+export function dressed(name) {
+  if (!hasBody(name)) return false;
+  wear(name);
+  return cast.clothes.get(name).sent;
+}
+
+// One picture at a time, decoded aside: three.js would do it at the first sight of somebody, and stop everything for a third
+// of a second on a phone.
+let line = Promise.resolve();
+function wear(name) {
+  const c = cast.clothes.get(name);
+  return c.sending ??= line = line.then(async () => {
+    const how = { premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...(maxSize < TALL && { resizeHeight: maxSize, resizeQuality: 'high' }) };
+    for (const [texture, file] of c.pictures) {
+      fill(texture, file.mipmaps ? file : await createImageBitmap(file, how));
+      pictureSentOnce(texture, c.renderer);
+    }
+    c.pictures = null;
+    c.sent = true;
+  }).catch((e) => { console.warn('clothes unavailable', name, e); cast.bodies.delete(name); asked.delete(name); });
+}
+
+// there: hasBody, on the campus, where each body waits for its own clothes. In a match nobody may be missing for a moment.
+export function playersReady(team = 2, there = dressed) { return cast.clips.has('walk') && CAST[team === 2 ? 2 : 1].every((n) => there(n)) && CAST[1].every((n) => there(n)); }
+
+// Each file is only loaded once. teams: whose bodies are needed; looks: names of others; people: those of the campus as well.
+export async function loadPlayers(renderer, { normals = true, teams = [1, 2], looks = [], people = false, phone = false } = {}) {
+  const gltf = new GLTFLoader();
   const dir = '/client/assets/models/players/';
-  const texture = async (file, srgb) => {
-    const t = await images.loadAsync(dir + file + V);
+  const picture = async (file, srgb) => {
+    const small = await packed(dir + file + V, maxSize), res = small ?? await fetch(dir + file + V);
+    if (!small && !res.ok) throw new Error(`${res.status} ${file}`);
+    const t = new THREE.Texture();
     t.flipY = false;
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
-    return pictureSentOnce(t);
+    return [t, small ?? await res.blob()];
   };
   const once = (name, work) => { if (!asked.has(name)) asked.set(name, work().catch((e) => { asked.delete(name); throw e; })); return asked.get(name); };
   const clips = (file) => once(file, async () => { for (const c of (await gltf.loadAsync(dir + file + V)).animations) cast.clips.set(c.name, c); });
-  const load = (name) => once(name, async () => {
-    const [body, map, normalMap] = await Promise.all([gltf.loadAsync(dir + name + '.glb' + V), texture(name + '.webp', true), normals ? texture(name + '_n.webp', false) : null]);
-    const material = new THREE.MeshStandardMaterial({ map, normalMap, alphaTest: 0.5, roughness: 0.78, metalness: 0, envMapIntensity: 0.7 });
-    body.scene.traverse((o) => { if (o.isMesh) { o.material = material; o.frustumCulled = false; } });
-    cast.bodies.set(name, body.scene);
+  const body = (name) => once(name, async () => {
+    const [model, ...pictures] = await Promise.all([gltf.loadAsync(dir + name + '.glb' + V), picture(name + '.webp', true), ...(normals ? [picture(name + '_n.webp', false)] : [])]);
+    // without its picture everything is transparent: alphaTest leaves nothing
+    const material = new THREE.MeshStandardMaterial({ map: pictures[0][0], normalMap: pictures[1]?.[0] ?? null, alphaTest: 0.5, roughness: 0.78, metalness: 0, envMapIntensity: 0.7 });
+    model.scene.traverse((o) => { if (o.isMesh) { o.material = material; o.frustumCulled = false; } });
+    cast.clothes.set(name, { renderer, pictures, sending: null, sent: false });
+    cast.bodies.set(name, model.scene);
   });
-  await Promise.all([clips('moves.glb'), ...[...teams.flatMap((t) => CAST[t]), ...looks].map(load)]);
-  if (people) await Promise.all([clips('gestures.glb'), ...PEOPLE.slice(0, phone ? ON_PHONES : undefined).map(load)]);
+  // The clothes too, before anybody is seen, when they are scaled down (all of them fit then), or now: the player on the
+  // campus, everybody in a game of Counter-Strike.
+  const load = (now) => async (name) => { await body(name); if (now || maxSize < TALL) await wear(name); };
+  await Promise.all([clips('moves.glb'), ...looks.map(load(people)), ...teams.flatMap((t) => CAST[t]).map(load(!people))]);
+  if (people) await Promise.all([clips('gestures.glb'), ...PEOPLE.slice(0, phone ? ON_PHONES : undefined).map(load(false))]);
 }
 
 // The body for someone of the campus: theirs, or one that looks the same age when it is not there.
@@ -79,14 +117,14 @@ function bodyOf(name) {
   const list = CAST[1].filter((n) => n.startsWith('prof') === name.startsWith('prof') && cast.bodies.has(n));
   return list[Number(name.at(-1)) % list.length || 0];
 }
-export function hasBody(name) { return cast.bodies.has(name); }
-export function personReady(name) { return cast.clips.has('sit') && !!bodyOf(name); }
+export function personReady(name) { return cast.clips.has('sit') && dressed(bodyOf(name)); }
 
 const ONCE_BACK = new Set(['talk', 'talk2', 'talk3', 'listen', 'laugh', 'phone', 'text', 'wait', 'sit']); // pieces of clips, played back and forth
 
 // Soft shadow under the feet, or people seem to hover over a sunlit ground.
 let shadowMesh = null;
 export function footShadow() {
+  if (evening) return castShadow();
   if (!shadowMesh) {
     const c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }), x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 31);
     g.addColorStop(0, 'rgba(0,0,0,.62)'); g.addColorStop(0.45, 'rgba(0,0,0,.34)'); g.addColorStop(1, 'rgba(0,0,0,0)');
@@ -102,13 +140,16 @@ export function footShadow() {
 export class Person {
   constructor(name, id) {
     this.root = new THREE.Group();
-    this.inner = SkeletonUtils.clone(cast.bodies.get(bodyOf(name)));
+    const body = bodyOf(name);
+    wear(body);
+    this.inner = SkeletonUtils.clone(cast.bodies.get(body));
     this.inner.scale.setScalar(SCALE * (0.96 + ((id * 37) % 9) / 100));
     this.inner.rotation.y = Math.PI;
     this.root.add(this.inner, footShadow());
+    dressBody(this.root);
     this.mixer = new THREE.AnimationMixer(this.inner);
     this.id = id;
-    this.standIn = bodyOf(name) !== name; // until theirs is loaded
+    this.standIn = body !== name; // until theirs is loaded
     this.move = null;
   }
 
@@ -149,14 +190,16 @@ const kitMat = new THREE.MeshStandardMaterial({ color: '#2d3a55', roughness: 0.8
 export class CharacterModel {
   // look: the character to be, on the campus; otherwise one of the team
   constructor(team, id = 0, look = null) {
-    const names = look ? [bodyOf(look)] : CAST[team] || CAST[2];
-    this.standIn = !!look && names[0] !== look; // until theirs is loaded
+    const names = look ? [bodyOf(look)] : CAST[team] || CAST[2], name = names[id % names.length];
+    wear(name);
+    this.standIn = !!look && name !== look; // until theirs is loaded
     this.team = team;
     this.root = new THREE.Group();
-    this.inner = SkeletonUtils.clone(cast.bodies.get(names[id % names.length]));
+    this.inner = SkeletonUtils.clone(cast.bodies.get(name));
     this.inner.scale.setScalar(SCALE);
     this.inner.rotation.y = Math.PI; // the library faces +z
     this.root.add(this.inner);
+    dressBody(this.root);
     this.bones = {};
     this.inner.traverse((o) => { if (o.isBone) this.bones[o.name.replace('Bip01_', '')] = o; });
     this.measure();

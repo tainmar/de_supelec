@@ -1,0 +1,69 @@
+// The first drawing of everything, in a corner that nobody sees.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+
+registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) }); // the addresses of the page
+const THREE = await import('../vendor/three.module.js');
+const { drawOnce } = await import('../client/render/memory.js');
+const { Occlusion } = await import('../client/render/occlusion.js');
+
+test('it draws what is hidden too, but asks nothing about what the walls hide from there', () => {
+  let asked = 0;
+  const drawn = [], renderer = {
+    getContext: () => ({ createQuery: () => ({}), beginQuery: () => asked++, endQuery() {} }), getRenderTarget() {}, setRenderTarget() {},
+    render: (scene, camera) => scene.traverseVisible((o) => { if (!o.isMesh) return; o.onBeforeRender(renderer, scene, camera); drawn.push(o.name); o.onAfterRender(renderer, scene, camera); }),
+  };
+  const occlusion = new Occlusion(renderer), bench = Object.assign(new THREE.Mesh(), { name: 'bench', visible: false }), scene = new THREE.Scene().add(bench, occlusion.group);
+  const item = occlusion.add(new THREE.Box3(new THREE.Vector3(), new THREE.Vector3(9, 9, 9)));
+  drawOnce(renderer, scene, new THREE.Camera(), new THREE.WebGLRenderTarget(1, 1), occlusion.group);
+  assert.deepEqual(drawn, ['bench']);
+  assert.equal(asked, 0);
+  assert.ok(!item.waiting, 'its answer would hide the furniture of the first pictures');
+  assert.ok(!bench.visible && !item.mesh.visible && occlusion.group.visible, 'as before');
+});
+
+test('the graphics card is asked once per picture whether it is done, not once per object, and never too early', () => {
+  const queries = [], calls = { done: 0, early: 0 }, gl = {
+    QUERY_RESULT_AVAILABLE: 1, QUERY_RESULT: 2, createQuery: () => queries[queries.push({ done: false, seen: true }) - 1],
+    beginQuery: (_, q) => { q.done = false; }, endQuery() {},
+    getQueryParameter: (q, what) => { if (what === 1) { calls.done++; return q.done; } if (!q.done) calls.early++; return q.seen; },
+  };
+  const occlusion = new Occlusion({ getContext: () => gl }), camera = { position: new THREE.Vector3(0, 0, 500) }, all = { intersectsBox: () => true };
+  const items = Array.from({ length: 60 }, (_, i) => occlusion.add(new THREE.Box3(new THREE.Vector3(i * 20, 0, 0), new THREE.Vector3(i * 20 + 9, 9, 9))));
+  const picture = () => { occlusion.update(camera, all); const tested = items.filter((i) => i.mesh.visible); for (const { mesh } of tested) { mesh.onBeforeRender(null, null, camera); mesh.onAfterRender(); } return tested; };
+  const first = picture(), second = picture();
+  assert.ok(first.length > 3 && second.length > 3 && !second.some((i) => first.includes(i)), 'a few at a time');
+  first[0].query.seen = false;
+  for (const { query } of first.slice(0, -1)) query.done = true;
+  calls.done = 0;
+  picture();
+  assert.ok(calls.done === 1 && !first[0].hidden, 'the last one is not done');
+  for (const { query } of [...first, ...second]) query.done = true;
+  first[1].mesh.onBeforeRender(null, null, camera); // asked again before its answer was read
+  first[1].mesh.onAfterRender();
+  calls.done = 0;
+  picture();
+  assert.ok(calls.done <= 3, `${calls.done} questions`);
+  assert.ok(first[0].hidden && !second[0].hidden && !first[2].waiting && first[1].waiting);
+  assert.equal(calls.early, 0, 'an answer read before it is there makes the page wait, or is wrong');
+});
+
+test('what the furniture is painted with goes away with its map', async () => {
+  globalThis.Path2D ??= class {};
+  const { WorldRenderer } = await import('../client/render/world.js'), gone = [], nothing = { dispose() {} };
+  const context = new Proxy({}, { get: (_, k) => (k === 'measureText' ? () => ({ width: 1 }) : () => context), set: () => true });
+  globalThis.document = { createElement: () => ({ getContext: () => context }) };
+  globalThis.HTMLCanvasElement ??= class {};
+  try {
+    const world = Object.assign(Object.create(WorldRenderer.prototype), {
+      map: { models: [{ firstface: 0, numfaces: 0 }] }, renderer: { initTexture() {} }, group: new THREE.Group(), textures: new Map(), drawn: [], probes: nothing, sun: nothing, occlusion: nothing,
+      atlas: { tex: nothing }, soil: { tex: nothing }, skyUniforms: { skyMap: { value: nothing } }, material: ({ tex, relief }) => ({ uniforms: { map: { value: tex }, relief: { value: relief }, minLight: {} }, defines: {} }),
+    });
+    const { materialOf } = world.furnitureLight(), painted = ['cafe', 'palette'].flatMap((name) => { const { map, relief } = materialOf(name).uniforms; return [map.value, relief.value].filter(Boolean); });
+    assert.equal(painted.length, 3);
+    for (const t of painted) t.addEventListener('dispose', () => gone.push(t));
+    world.dispose();
+    assert.equal(gone.length, 3);
+  } finally { delete globalThis.document; }
+});

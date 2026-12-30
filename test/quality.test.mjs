@@ -1,7 +1,7 @@
 // The quality of the picture: chosen by itself, lighter after a visit that a phone closed for lack of memory.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Quality } from '../client/quality.js';
+import { Quality, Resolution, Sharpness, PARTS } from '../client/quality.js';
 
 const storage = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
 
@@ -113,4 +113,85 @@ test('the setting of before is translated once: neither a crash nor a choice bri
   const computer = storage();
   new Quality({ store: computer, before: 'low' }).choose('auto');
   assert.equal(new Quality({ store: computer, before: 'low' }).level, 'high');
+});
+
+test('high quality is made of parts, which can be left out one by one; the mirror reflects in every quality', () => {
+  const drawn = (q) => PARTS.filter((part) => q.fine[part]);
+  const q = new Quality({ store: storage(), phone: true });
+  for (const [level, parts] of [['low', []], ['medium', []], ['high', PARTS]]) {
+    q.choose(level);
+    assert.deepEqual(drawn(q), parts, level);
+    assert.equal(q.fine.mirror, true, level);
+  }
+  q.without = new Set(['air', 'glow']);
+  assert.deepEqual(drawn(q), PARTS.filter((part) => part !== 'air' && part !== 'glow'));
+  assert.equal(q.sharpness(3), 2);
+  q.sharpest = 1.5;
+  assert.equal(q.sharpness(3), 1.5);
+});
+
+test('after a visit closed by the phone, the entrance screen says what will really load', () => {
+  const store = storage();
+  new Quality({ store, phone: true }).arrive(); // closed
+  const next = new Quality({ store, phone: true });
+  for (const [level, light] of [['auto', true], ['medium', false], ['high', false], ['low', true]]) {
+    next.choose(level);
+    assert.equal(/version légère/.test(next.notice), light, level);
+    assert.match(next.notice, /a coupé la dernière visite/);
+  }
+});
+
+test('a slow phone draws fewer pixels, but not for what it takes before the mirror', () => {
+  const run = (r, n, fps, mirror = false) => { let changes = 0; for (let i = 0; i < n; i++) changes += r.second(fps(r.scale), mirror); return changes; };
+  const heavy = (scale) => 35 / scale ** 2, stuck = () => 30;
+  let r = new Resolution();
+  assert.equal(run(r, 12, heavy), 1);
+  assert.equal(r.scale, 0.8, 'it helped: kept');
+  r = new Resolution();
+  assert.equal(run(r, 20, stuck), 2);
+  assert.equal(r.scale, 1, 'it did not: back, for good');
+  r = new Resolution();
+  assert.equal(run(r, 30, heavy, true) + run(r, 30, () => 60), 0, 'before the mirror, then elsewhere');
+  run(r, 3, heavy); run(r, 5, heavy, true); run(r, 3, heavy);
+  assert.equal(r.scale, 1, 'the seconds on either side do not add up');
+  run(r, 1, heavy); run(r, 10, () => 15, true); run(r, 4, heavy);
+  assert.equal(r.scale, 0.8, 'the mirror does not spoil the comparison');
+});
+
+// A phone that takes work(part, second) milliseconds to draw a picture, on a screen that shows one every 16.7.
+function walk(sharpness, seconds, work) {
+  const turn = 1000 / 60, shown = [];
+  for (let now = 0, ready = 0, last = 0; now < seconds * 1000;) {
+    ready = Math.max(ready, now) + work(sharpness.part, now / 1000); // the card finishes the ones asked before
+    now = Math.max(now + turn, Math.ceil(ready / turn - 1) * turn);
+    shown.push({ ms: now - last, part: sharpness.part, at: now / 1000 });
+    sharpness.shown(now - last);
+    last = now;
+  }
+  return shown;
+}
+const late = (pictures) => pictures.filter((p) => p.ms > 25).length / pictures.length;
+
+test('a place too heavy for a phone is drawn a little smaller, until its pictures are all on time', () => {
+  const s = new Sharpness(), heavy = (part) => 5 + 14 * part ** 2, all = walk(s, 20, heavy);
+  assert.ok(late(walk({ part: 1, shown() {} }, 20, heavy)) > 0.1, 'it was');
+  assert.ok(late(all.filter((p) => p.at > 2)) < 0.02, `${late(all.filter((p) => p.at > 2))} late`);
+  assert.ok(Math.min(...all.map((p) => p.part)) > 0.8, 'no smaller than it takes');
+});
+
+test('the full size comes back in the next place, and never leaves where nothing is late', () => {
+  const s = new Sharpness();
+  const all = walk(s, 30, (part, at) => (at < 8 ? 5 + 16 * part ** 2 : 3 + 7 * part ** 2));
+  assert.ok(all.some((p) => p.part < 0.9));
+  assert.equal(s.part, 1);
+  assert.ok(walk(new Sharpness(), 30, (part, at) => (Math.floor(at) % 5 === 0 && at % 1 < 0.02 ? 60 : 9)).every((p) => p.part === 1), 'a hitch now and then says nothing');
+});
+
+test('a phone that is slow for another reason keeps the full size', () => {
+  const s = new Sharpness();
+  walk(s, 12, () => 33); // low power mode
+  assert.equal(s.part, 1);
+  const back = new Sharpness();
+  walk(back, 5, (part) => 40 * part ** 2);
+  assert.ok(back.part < 0.7, 'one that it helps keeps the small one');
 });

@@ -3,7 +3,7 @@
 // position to the next. Only the nearest ones that can be seen are drawn, and those far away move at a lower rate.
 import * as THREE from '/vendor/three.module.js';
 import { ACTS, TALK_REACH } from '/shared/campus.js';
-import { Person, personReady, hasBody } from './render/players.js';
+import { Person, personReady, dressed } from './render/players.js';
 
 const LATE = 160;      // ms behind the players: two positions are needed to move between them
 const GONE = 700;      // ms without news: they are out of range
@@ -61,8 +61,9 @@ export class PeopleView {
   constructor(scene, labels, most, far) {
     Object.assign(this, { scene, labels, most, far });
     this.all = new Map();
-    this.frustum = new THREE.Frustum(); this.m = new THREE.Matrix4(); this.sphere = new THREE.Sphere(new THREE.Vector3(), 46);
+    this.frustum = new THREE.Frustum(); this.m = new THREE.Matrix4(); this.sphere = new THREE.Sphere(new THREE.Vector3(), 46); this.box = new THREE.Box3();
     this.frame = 0;
+    this.behind = []; // bodies out of the camera's view that the mirror shows
   }
 
   // list: [id, model, name]
@@ -106,8 +107,8 @@ export class PeopleView {
     return best;
   }
 
-  // time: of the server, as the players are drawn
-  update(time, dt, camera, world) {
+  // time: of the server, as the players are drawn. mirror: the WorldRenderer, when its mirror is on show
+  update(time, dt, camera, world, mirror) {
     const t = time - LATE, eye = [camera.position.x, -camera.position.z, camera.position.y];
     this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const near = [];
@@ -124,6 +125,7 @@ export class PeopleView {
     }
     near.sort((a, b) => a.d - b.d);
     this.frame++;
+    this.behind = [];
     let built = false;
     near.forEach((p, rank) => {
       if (rank >= this.most) { this.hide(p); return; }
@@ -135,16 +137,19 @@ export class PeopleView {
         const to = (h, s) => world.traceLine(eye, [p.pos[0] + s * (p.pos[1] - eye[1]) / p.d * 14, p.pos[1] - s * (p.pos[0] - eye[0]) / p.d * 14, p.pos[2] + h]).fraction > 0.995;
         p.seen = p.d < 160 || to(62, 0) || to(40, 1) || to(40, -1);
       }
-      if (!p.seen || !this.frustum.intersectsSphere(this.sphere)) { this.hide(p); return; }
-      if (p.body?.standIn && !built && hasBody(p.model)) { this.scene.remove(p.body.root); p.body = null; }
+      const behind = mirror?.inMirror(this.sphere.getBoundingBox(this.box)), inView = p.seen && this.frustum.intersectsSphere(this.sphere);
+      const ready = p.body || (p.seen || behind) && personReady(p.model); // asks for their clothes before they come into view
+      if (!inView && !behind) { this.hide(p); return; }
+      if (p.body?.standIn && !built && dressed(p.model)) { this.scene.remove(p.body.root); p.body = null; }
       if (!p.body) {
-        if (built || !personReady(p.model)) return; // one at a time: a new body takes a few ms
+        if (built || !ready) return; // one at a time: a new body takes a few ms
         built = true;
         p.body = new Person(p.model, p.id);
         p.yaw = p.want;
         this.scene.add(p.body.root);
       }
-      p.shown = p.body.root.visible = true;
+      p.shown = p.body.root.visible = inView;
+      if (!inView) this.behind.push(p.body.root);
       let turn = ((p.want - p.yaw) % 360 + 540) % 360 - 180;
       p.yaw += turn * (1 - Math.exp(-dt * 7));
       p.body.root.position.set(p.pos[0], p.pos[2], -p.pos[1]);

@@ -25,6 +25,31 @@ export function send(renderer, geometries) {
   pixel.scene.clear();
 }
 
+// Prepares the shaders of what is in group, for the lights of scene, without drawing it: several at once, while the page does
+// something else. Tells when they are all ready. like: the target of the game: another format makes another shader.
+export function askFor(renderer, group, camera, like, scene = group) {
+  const before = renderer.getRenderTarget();
+  renderer.setRenderTarget(like);
+  const ready = renderer.compileAsync(group, camera, scene);
+  renderer.setRenderTarget(before);
+  return ready;
+}
+
+// Draws everything there is, seen or not, in a corner nobody looks at: a phone prepares each material the first time it is
+// drawn, and that would show as jolts along the way. like: the target of the game, for the same format. except: left out
+export function drawOnce(renderer, scene, camera, like, except) {
+  const target = new THREE.WebGLRenderTarget(16, 16, { type: like.texture.type, samples: like.samples, depthTexture: like.depthTexture && new THREE.DepthTexture(16, 16, like.depthTexture.type) });
+  const were = [];
+  scene.traverse((o) => { were.push([o, o.visible, o.frustumCulled]); o.visible = true; o.frustumCulled = false; });
+  except.visible = false;
+  const before = renderer.getRenderTarget();
+  renderer.setRenderTarget(target);
+  renderer.render(scene, camera);
+  renderer.setRenderTarget(before);
+  for (const [o, visible, culled] of were) { o.visible = visible; o.frustumCulled = culled; }
+  target.dispose();
+}
+
 // The canvas or the photo of a texture that will not change. With a renderer, sends it at once: a page that draws all its
 // pictures before it shows the first one needs room for all of them.
 export function pictureSentOnce(texture, renderer = null) {
@@ -32,7 +57,7 @@ export function pictureSentOnce(texture, renderer = null) {
     const { image } = texture;
     if (image instanceof ImageBitmap) image.close();
     else if (image instanceof HTMLCanvasElement) image.width = image.height = 0; // Safari counts canvases, and waits before it frees them
-    else texture.image = null;
+    else { texture.image = null; texture.mipmaps = []; }
   };
   if (renderer) renderer.initTexture(texture);
   return texture;

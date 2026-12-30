@@ -4,6 +4,7 @@ import * as THREE from '/vendor/three.module.js';
 import { FootballMatch, PHASE } from './match.js';
 import { PITCH, Stage, TEAMS, ground, toMap } from './stage.js';
 import { Controls } from './controls.js';
+import { floodlight } from '../render/evening.js';
 import { CLOSE_IDLE } from '/shared/constants.js';
 
 const $ = (id) => document.getElementById(id);
@@ -58,10 +59,11 @@ export class Football {
 
   hear(m) {
     if (m.t === 'welcome') {
-      this.stage = new Stage(this.game.scene, this.game.phone);
+      this.stage = new Stage(this.game.scene, this.game.renderer, this.game.phone);
       if (m.slot === null) return;
       this.opening = false;
       this.playing = true;
+      floodlight(true);
       this.controls.reset(); this.controls.on = true; this.controls.used = performance.now();
       $('footPause').classList.add('hidden');
       document.documentElement.classList.add('football');
@@ -127,6 +129,7 @@ export class Football {
     this.opening = false;
     if (!this.playing) return false;
     this.playing = false;
+    floodlight(false);
     this.game.camera.updateProjectionMatrix();
     this.controls.on = false; this.controls.reset();
     $('foot').classList.add('hidden');

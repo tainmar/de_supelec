@@ -127,6 +127,7 @@
         </div>
       </div></div>
       <fieldset id="looks"><legend>Choisis ton personnage</legend></fieldset>
+      <label class="quality">Graphismes <select class="qualityInput"><option value="auto">Automatique</option><option value="high">Haute (reflets, herbe, haute définition)</option><option value="medium">Moyenne</option><option value="low">Basse (la plus légère)</option></select></label>
       <div class="row">
         <button id="campusBtn" class="primary">Entrer sur le campus</button>
       </div>
@@ -290,7 +291,7 @@
       <label>Volume <input id="volInput" type="range" min="0" max="1" step="0.05"><span id="volVal"></span></label>
       <label>Champ de vision <input id="fovInput" type="range" min="80" max="110" step="1"><span id="fovVal"></span></label>
       <label>Qualité graphique
-        <select id="qualityInput"><option value="auto" id="qualityAuto">Automatique</option><option value="high">Haute (reflets, herbe, haute définition)</option><option value="medium">Moyenne</option><option value="low">Basse (la plus légère)</option></select>
+        <select class="qualityInput"><option value="auto">Automatique</option><option value="high">Haute (reflets, herbe, haute définition)</option><option value="medium">Moyenne</option><option value="low">Basse (la plus légère)</option></select>
       </label>
       <div class="invite cs-only">
         <span>Code de la partie : <b id="pauseCode"></b></span>

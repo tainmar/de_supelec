@@ -1,0 +1,113 @@
+// What can be seen from where on the campus is computed ahead for its map: client/render/sight.js.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { gunzipSync } from 'node:zlib';
+import { registerHooks } from 'node:module';
+
+registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL(`..${name}`, import.meta.url).href : name, context) });
+const { parseMap, FACE_INTS } = await import('../shared/mapdata.js');
+const { World } = await import('../shared/collision.js');
+const { boxesOf, sightPrint, Sight, sees, both } = await import('../client/render/sight.js');
+const { Walls, Lists } = await import('../client/render/walls.js');
+const { ChaseCamera } = await import('../client/chase.js');
+const THREE = await import('/vendor/three.module.js');
+
+const map = parseMap(fs.readFileSync(new URL('../maps/campus.dsm', import.meta.url)));
+const file = gunzipSync(fs.readFileSync(new URL('../client/assets/sight.bin.gz', import.meta.url)));
+const data = () => file.buffer.slice(file.byteOffset, file.byteOffset + file.length);
+const stale = 'the map of the campus has changed: npm run sight';
+const paths = JSON.parse(fs.readFileSync(new URL('../maps/campus.paths.json', import.meta.url)));
+
+test('what is seen from where was computed for the walls that the map has now', () => {
+  assert.equal(new Uint32Array(data(), 8, 1)[0], sightPrint(map), stale);
+});
+
+test('nothing in sight is left out, from anywhere people walk', () => {
+  const sight = new Sight(boxesOf(map), data()), solid = new World(map).sets[0];
+  const places = [...new Set(JSON.stringify(paths).match(/\[-?[\d.]+,-?[\d.]+,-?[\d.]+(?=,\d+\])/g))].map((p) => JSON.parse(`${p}]`)); // the feet
+  assert.ok(places.length > 500, 'places to look from');
+  let seed = 1, rays = 0, missed = 0;
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (const [x, y, z] of places) {
+    const eye = [x + 0.3, y + 0.3, z + 64], row = sight.from(...eye);
+    assert.ok(row, `nothing known of ${x}, ${y}, ${z}: ${stale}`);
+    for (let k = 0; k < 40; k++) {
+      const w = rnd() * 2 - 1, a = rnd() * 2 * Math.PI, r = Math.sqrt(1 - w * w), to = eye.map((v, i) => v + 9000 * [r * Math.cos(a), r * Math.sin(a), w][i]), t = solid.trace(eye, to, null);
+      if (t.fraction === 0 || t.fraction === 1) continue;
+      const hit = eye.map((v, i) => v + (to[i] - v) * t.fraction);
+      rays++;
+      if (!sees(row, sight.touched(hit, hit))) missed++;
+    }
+  }
+  assert.ok(rays > 10000);
+  assert.ok(missed / rays < 0.001, `${missed} of ${rays} walls are not drawn`);
+});
+
+test('nothing in sight is left out from the camera behind the player either, which goes where nobody stands', () => {
+  const sight = new Sight(boxesOf(map), data()), world = new World(map), solid = world.sets[0], chase = new ChaseCamera(), holes = [];
+  let seed = 3, views = 0;
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (const [x, y, z] of Object.values(paths.routes).flat().filter((_, i) => i % 4 === 0)) for (let turn = 0; turn < 360; turn += 120) {
+    chase.reset();
+    const eye = chase.place(world, [x + 0.3, y + 0.3, z + 64], rnd() * 50 - 15, turn + rnd() * 120, 1), row = sight.from(...eye);
+    let rays = 0, missed = 0;
+    for (let k = 0; k < 40; k++) {
+      const w = rnd() * 2 - 1, a = rnd() * 2 * Math.PI, r = Math.sqrt(1 - w * w), to = eye.map((v, c) => v + 9000 * [r * Math.cos(a), r * Math.sin(a), w][c]), t = solid.trace(eye, to, null);
+      if (t.fraction === 0 || t.fraction === 1) continue;
+      const hit = eye.map((v, c) => v + (to[c] - v) * t.fraction);
+      rays++;
+      if (!sees(row, sight.touched(hit, hit))) missed++;
+    }
+    views++;
+    if (missed > 1 && missed > rays * 0.05) holes.push(eye.map(Math.round).join(' '));
+  }
+  assert.ok(views > 5000);
+  assert.deepEqual(holes, [], 'cameras that see a hole');
+});
+
+test('a room behind a wall is not drawn, and someone nowhere sees everything', () => {
+  const sight = new Sight(boxesOf(map), data()), row = sight.from(0, -1500, 264), all = sight.boxes.count;
+  let seen = 0;
+  for (let k = 0; k < all; k++) seen += sees(row, [k]);
+  assert.ok(seen > 50 && seen < all / 2, `${seen} boxes seen out of ${all}`);
+  assert.equal(sight.from(99999, 99999, 9999), null);
+  assert.ok(sees(null, [3]) && sees(row, null));
+});
+
+test('what is seen from two places is seen from either, and is the same row the next time', () => {
+  const a = Uint8Array.of(1, 0), b = Uint8Array.of(0, 2), row = both(a, b);
+  assert.deepEqual([...row], [1, 2]);
+  assert.equal(both(a, b), row);
+  assert.equal(both(a, null), null);
+});
+
+test('the triangles drawn are those in sight, worked out ahead or not, even when a mesh has none', () => {
+  const sight = new Sight(boxesOf(map), data()), { verts, faceInts: I, models: [{ firstface, numfaces }] } = map, pos = new Float32Array(verts.length), idx = [];
+  for (let i = 0; i < verts.length; i += 3) pos.set([verts[i], verts[i + 2], -verts[i + 1]], i);
+  for (let f = firstface; f < firstface + numfaces; f += 5) idx.push(I[f * FACE_INTS], I[f * FACE_INTS] + 1, I[f * FACE_INTS] + 2);
+  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(pos, 3)), lists = new Lists(), material = new THREE.MeshBasicMaterial();
+  const near = [{ idx: Uint32Array.from(idx), when: (eye) => !eye || eye.x < 0 }, { idx: Uint32Array.from(idx), when: (eye) => !!eye && eye.x >= 0 }];
+  const plain = new Walls(g, [{ idx: Uint32Array.from(idx) }], material, sight, lists), two = new Walls(g, near, material, sight, lists), none = new Walls(g, [], material, sight, lists);
+  const drawn = ({ mesh, index }) => { const { count } = mesh.geometry.drawRange, list = []; for (let i = 0; i < count; i += 3) list.push(index.array.slice(i, i + 3).join()); return list.sort(); };
+  const point = new THREE.Vector3(), around = ({ mesh, index }) => { for (let i = 0; i < mesh.geometry.drawRange.count; i++) if (mesh.boundingSphere.distanceToPoint(point.fromArray(pos, index.array[i] * 3)) > 0.1) return false; return true; };
+  assert.equal(drawn(plain).length, idx.length / 3);
+  const spots = Object.values(paths.routes).flat().filter((_, i) => i % 300 === 0);
+  for (const [i, [x, y, z]] of spots.entries()) {
+    const row = sight.from(x, y, z + 64), eye = new THREE.Vector3(x, z + 64, -y);
+    if (i % 2) for (let k = 0; k < 3; k++) lists.prepare(row); // cut short
+    for (const walls of [plain, two, none]) walls.show(lists.of(row), eye);
+    const wanted = [];
+    for (let k = 0; k < idx.length; k += 3) {
+      const v = idx.slice(k, k + 3).map((n) => verts.subarray(n * 3, n * 3 + 3)), [lo, hi] = [Math.min, Math.max].map((most) => [0, 1, 2].map((c) => most(...v.map((p) => p[c]))));
+      if (sees(row, sight.touched(lo, hi))) wanted.push(idx.slice(k, k + 3).join());
+    }
+    wanted.sort();
+    assert.ok(wanted.length && wanted.length < idx.length / 3);
+    assert.deepEqual(drawn(plain), wanted);
+    assert.deepEqual(drawn(two), wanted);
+    assert.equal(drawn(none).length, 0);
+    assert.ok(around(plain) && around(two), 'a mesh is left out when its sphere is not in the picture: all that is shown must be in it');
+    assert.ok(!none.mesh.layers.mask && plain.mesh.layers.mask, 'nothing is asked for a mesh without triangles');
+  }
+});

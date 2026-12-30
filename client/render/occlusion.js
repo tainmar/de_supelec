@@ -2,6 +2,7 @@
 // finished image; its answer, which comes a frame or two later, serves for the next ones. Only for the scenery: a wall or
 // a player shown too late would change the game.
 import * as THREE from '/vendor/three.module.js';
+import { sees } from './sight.js';
 
 const HIDDEN = 3, SEEN = 12; // frames between two tests of the same object
 const MOVED = 120; // beyond this distance from where it was tested, an object out of view may have come out of hiding
@@ -10,6 +11,7 @@ export class Occlusion {
   constructor(renderer) {
     this.gl = renderer.getContext();
     this.items = [];
+    this.asked = [[]]; // what was tested, picture by picture, the oldest first
     this.frame = 0;
     this.group = new THREE.Group();
     this.shape = new THREE.BoxGeometry(1, 1, 1);
@@ -17,17 +19,18 @@ export class Occlusion {
     this.material = new THREE.MeshBasicMaterial({ colorWrite: false, depthWrite: false, transparent: true });
   }
 
-  // Returns the object to look at: hidden is true when nothing of the box can be seen.
+  // Returns the object to look at: hidden is true when nothing of the box can be seen; out, when it is not even in one of
+  // the boxes of space seen from there: then it is not tested. waiting: the tests of the picture whose answer it waits for.
   add(bounds) {
     const { gl } = this, box = bounds.clone().expandByScalar(4), mesh = new THREE.Mesh(this.shape, this.material);
-    const item = { box, near: box.clone().expandByScalar(8), mesh, hidden: false, query: null, waiting: false, eye: new THREE.Vector3(Infinity), turn: this.items.length };
+    const item = { box, near: box.clone().expandByScalar(8), mesh, hidden: false, out: false, query: null, waiting: null, eye: new THREE.Vector3(Infinity), turn: this.items.length };
     box.getCenter(mesh.position);
     box.getSize(mesh.scale);
     mesh.renderOrder = 9;
     mesh.visible = false;
     mesh.userData.noShadow = true;
     mesh.onBeforeRender = (_, __, camera) => { item.query ??= gl.createQuery(); gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, item.query); item.eye.copy(camera.position); };
-    mesh.onAfterRender = () => { gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE); item.waiting = true; };
+    mesh.onAfterRender = () => { gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE); item.waiting = this.asked.at(-1); item.waiting.push(item); };
     this.items.push(item);
     this.group.add(mesh);
     return item;
@@ -35,19 +38,39 @@ export class Occlusion {
 
   // Once per frame: reads the answers, chooses what to test in this one.
   update(camera, frustum) {
-    const { gl, items } = this, eye = camera.position;
+    const { gl, items, asked } = this, eye = camera.position;
     this.frame++;
+    // The card answers in order: when the last test of a picture is done, they all are. One question instead of a hundred,
+    // for each of which an iPhone makes the page wait.
+    while (asked.length > 1 || asked[0].length) {
+      const tests = asked[0];
+      if (tests.length && !gl.getQueryParameter(tests.at(-1).query, gl.QUERY_RESULT_AVAILABLE)) break;
+      for (const item of tests) {
+        if (item.waiting !== tests) continue; // read already, or asked again since
+        item.hidden = !gl.getQueryParameter(item.query, gl.QUERY_RESULT);
+        item.waiting = null;
+      }
+      asked.shift();
+      if (!asked.length) asked.push([]);
+    }
+    if (asked.at(-1).length) asked.push([]);
     for (const item of items) {
       const { mesh } = item;
       mesh.visible = false;
-      if (item.waiting) {
-        if (!gl.getQueryParameter(item.query, gl.QUERY_RESULT_AVAILABLE)) continue;
-        item.hidden = !gl.getQueryParameter(item.query, gl.QUERY_RESULT);
-        item.waiting = false;
-      }
+      if (item.waiting) continue;
+      if (item.out) { item.hidden = false; continue; }
       const inside = item.near.containsPoint(eye), inView = !inside && frustum.intersectsBox(item.box);
       if (inside || (!inView && item.eye.distanceTo(eye) > MOVED)) item.hidden = false;
       mesh.visible = inView && (this.frame + item.turn) % (item.hidden ? HIDDEN : SEEN) === 0;
+    }
+  }
+
+  // The player is somewhere else: row, see sight.js
+  look(row, sight) {
+    for (const item of this.items) {
+      const { min, max } = item.box;
+      item.boxes ??= sight.touched([min.x, -max.z, min.y], [max.x, -min.z, max.y]) ?? [];
+      item.out = item.boxes.length > 0 && !sees(row, item.boxes);
     }
   }
 

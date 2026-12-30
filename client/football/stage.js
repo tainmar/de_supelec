@@ -1,6 +1,8 @@
 // The match in the picture: goals on the court of the gym, the ball, the players in their bibs, the camera.
 import * as THREE from '/vendor/three.module.js';
-import { CharacterModel, footShadow, hasBody, loadPlayers, playersReady } from '../render/players.js';
+import { mergeGeometries } from '/vendor/jsm/utils/BufferGeometryUtils.js';
+import { CharacterModel, dressed, footShadow, hasBody, loadPlayers, playersReady } from '../render/players.js';
+import { dressBody } from '../render/evening.js';
 import { ACT, PHASE } from './match.js';
 
 // The court on the map (units of the game): its centre, its floor, and metres to units, as in addCourtLines of world.js, which
@@ -26,33 +28,35 @@ function canvas(w, h, draw) {
   return t;
 }
 
-function goal(s) {
-  const [gx, gy, gz] = PITCH.goal, g = new THREE.Group(), deep = 0.95;
-  const paint = new THREE.MeshStandardMaterial({ color: '#f4f4f0', roughness: 0.45 });
+// Both of them: the bars in one mesh, the nets in another.
+function goals() {
+  const [gx, gy, gz] = PITCH.goal, bars = [], nets = [], deep = 0.95;
   const bar = (a, b, r = 0.05) => {
-    const from = place(...a), to = place(...b), m = new THREE.Mesh(new THREE.CylinderGeometry(r * U, r * U, from.distanceTo(to), 10), paint);
-    m.position.copy(from).lerp(to, 0.5);
-    m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.sub(from).normalize());
-    g.add(m);
+    const from = place(...a), to = place(...b), geo = new THREE.CylinderGeometry(r * U, r * U, from.distanceTo(to), 10), middle = from.clone().lerp(to, 0.5);
+    bars.push(geo.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), to.sub(from).normalize())).translate(...middle));
   };
-  const X = s * gx, B = s * (gx + deep), y = gy + 0.05, z = gz + 0.05;
-  bar([X, -y, 0], [X, -y, z]); bar([X, y, 0], [X, y, z]); bar([X, -y, z], [X, y, z]);
-  for (const e of [-y, y]) { bar([X, e, z], [B, e, z * 0.92], 0.025); bar([B, e, 0], [B, e, z * 0.92], 0.025); }
-  bar([B, -y, z * 0.92], [B, y, z * 0.92], 0.025);
-  const mesh = canvas(64, 64, (c) => { c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 3; c.strokeRect(0, 0, 64, 64); });
-  mesh.wrapS = mesh.wrapT = THREE.RepeatWrapping;
-  const net = new THREE.MeshBasicMaterial({ map: mesh, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false });
   const face = (w, h, ...corners) => {
     const geo = new THREE.BufferGeometry(), [a, b, c, d] = corners.map((p) => place(...p));
     geo.setAttribute('position', new THREE.Float32BufferAttribute([a, b, c, a, c, d].flatMap((p) => [p.x, p.y, p.z]), 3));
     const u = w / 0.14, v = h / 0.14;
     geo.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, u, 0, u, v, 0, 0, u, v, 0, v], 2));
-    g.add(new THREE.Mesh(geo, net));
+    nets.push(geo);
   };
-  face(2 * y, z, [B, -y, 0], [B, y, 0], [B, y, z * 0.92], [B, -y, z * 0.92]);
-  face(2 * y, deep, [X, -y, z], [X, y, z], [B, y, z * 0.92], [B, -y, z * 0.92]);
-  for (const e of [-y, y]) face(deep, z, [X, e, 0], [B, e, 0], [B, e, z * 0.92], [X, e, z]);
-  return g;
+  for (const s of [-1, 1]) {
+    const X = s * gx, B = s * (gx + deep), y = gy + 0.05, z = gz + 0.05;
+    bar([X, -y, 0], [X, -y, z]); bar([X, y, 0], [X, y, z]); bar([X, -y, z], [X, y, z]);
+    for (const e of [-y, y]) { bar([X, e, z], [B, e, z * 0.92], 0.025); bar([B, e, 0], [B, e, z * 0.92], 0.025); }
+    bar([B, -y, z * 0.92], [B, y, z * 0.92], 0.025);
+    face(2 * y, z, [B, -y, 0], [B, y, 0], [B, y, z * 0.92], [B, -y, z * 0.92]);
+    face(2 * y, deep, [X, -y, z], [X, y, z], [B, y, z * 0.92], [B, -y, z * 0.92]);
+    for (const e of [-y, y]) face(deep, z, [X, e, 0], [B, e, 0], [B, e, z * 0.92], [X, e, z]);
+  }
+  const mesh = canvas(64, 64, (c) => { c.strokeStyle = 'rgba(255,255,255,.85)'; c.lineWidth = 3; c.strokeRect(0, 0, 64, 64); });
+  mesh.wrapS = mesh.wrapT = THREE.RepeatWrapping;
+  return [
+    new THREE.Mesh(mergeGeometries(bars), new THREE.MeshStandardMaterial({ color: '#f4f4f0', roughness: 0.45 })),
+    new THREE.Mesh(mergeGeometries(nets), new THREE.MeshBasicMaterial({ map: mesh, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false })),
+  ];
 }
 
 // Black pentagons where a real ball has them: at the corners of an icosahedron.
@@ -74,8 +78,9 @@ function ball() {
 function bib(root, color) {
   root.traverse((o) => {
     if (!o.isSkinnedMesh) return;
-    const m = o.material.clone();
+    const worn = o.material, m = worn.clone(); // which may have a light of its own: evening.js
     m.onBeforeCompile = (s) => {
+      worn.onBeforeCompile(s);
       s.uniforms.bib = { value: new THREE.Color(color) };
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;');
       s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;\nuniform vec3 bib;')
@@ -85,7 +90,7 @@ function bib(root, color) {
         float folds = clamp(0.75 + 0.5 * dot(diffuseColor.rgb, vec3(0.33)), 0.75, 1.1);
         diffuseColor.rgb = mix(diffuseColor.rgb, bib * folds, on);`);
     };
-    m.customProgramCacheKey = () => 'bib';
+    m.customProgramCacheKey = () => `bib ${worn.customProgramCacheKey()}`;
     o.material = m;
   });
 }
@@ -181,13 +186,14 @@ const settle = (g) => { g.position.set(PITCH.x, PITCH.z, -PITCH.y); g.rotation.y
 export function ground() {
   const g = new THREE.Group();
   settle(g);
-  g.add(goal(-1), goal(1));
+  g.add(...goals());
+  dressBody(g);
   return g;
 }
 
 export class Stage {
-  constructor(scene, phone) {
-    Object.assign(this, { scene, phone, bodies: [], tags: new Map(), names: new Map(), looks: [], eye: null });
+  constructor(scene, renderer, phone) {
+    Object.assign(this, { scene, renderer, phone, bodies: [], tags: new Map(), names: new Map(), looks: [], eye: null });
     const g = this.group = new THREE.Group();
     settle(g);
     this.ball = ball();
@@ -204,6 +210,7 @@ export class Stage {
     this.apron.position.set(0, -1500, 12.4 * U - 2);
     this.apron.visible = false;
     g.add(this.ball, this.shadow, this.mine, this.next, this.apron);
+    dressBody(this.ball);
     scene.add(g);
   }
 
@@ -213,13 +220,13 @@ export class Stage {
     this.names = people;
     for (const t of this.tags.values()) { this.group.remove(t); t.material.map.dispose(); t.material.dispose(); }
     this.tags.clear();
-    loadPlayers({ normals: !this.phone, teams: [1], looks, people: true, phone: this.phone }).catch((e) => console.warn('players of the match', e));
+    loadPlayers(this.renderer, { normals: !this.phone, teams: [1], looks, people: true, phone: this.phone }).catch((e) => console.warn('players of the match', e));
   }
 
   dress(p) {
     let b = this.bodies[p];
     const look = this.looks[p];
-    if (b && b.look === look && !(b.standIn && hasBody(look))) return b;
+    if (b && b.look === look && !(b.standIn && dressed(look))) return b;
     if (b) this.group.remove(b.root);
     b = this.bodies[p] = new Body(p, look);
     this.group.add(b.root);
@@ -228,7 +235,7 @@ export class Stage {
 
   // playing: seen from the camera of the match. onStep(x, y): a foot lands
   draw(s, dt, playing, onStep) {
-    if (this.looks.length && playersReady(1)) {
+    if (this.looks.length && playersReady(1, hasBody)) {
       let built = 0;
       s.players.forEach((p, i) => {
         const old = this.bodies[i];
@@ -263,6 +270,9 @@ export class Stage {
     });
     for (const [slot, t] of this.tags) t.visible = playing && s.players.some((p, i) => p.human === slot && i !== s.me);
   }
+
+  // Above the centre of the pitch, on the map.
+  middle() { return this.group.localToWorld(place(0, 0, 2)); }
 
   // From the west side, above the gallery, as on television. It follows the ball and stays off the ends of the pitch.
   look(camera, s, dt) {

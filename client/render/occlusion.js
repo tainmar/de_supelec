@@ -5,7 +5,7 @@ import * as THREE from '/vendor/three.module.js';
 import { sees } from './sight.js';
 
 const HIDDEN = 3, SEEN = 12; // frames between two tests of the same object
-const MOVED = 120; // beyond this distance from where it was tested, an object out of view may have come out of hiding
+const NEAR = 512, MOVED = 120; // on a turn, show nearby objects immediately. Further away, keep the test until the eye has moved.
 
 export class Occlusion {
   constructor(renderer) {
@@ -23,13 +23,13 @@ export class Occlusion {
   // the boxes of space seen from there: then it is not tested. waiting: the tests of the picture whose answer it waits for.
   add(bounds) {
     const { gl } = this, box = bounds.clone().expandByScalar(4), mesh = new THREE.Mesh(this.shape, this.material);
-    const item = { box, near: box.clone().expandByScalar(8), mesh, hidden: false, out: false, query: null, waiting: null, eye: new THREE.Vector3(Infinity), turn: this.items.length };
+    const item = { box, near: box.clone().expandByScalar(8), mesh, hidden: false, out: false, query: null, waiting: null, valid: false, eye: new THREE.Vector3(), turn: this.items.length };
     box.getCenter(mesh.position);
     box.getSize(mesh.scale);
     mesh.renderOrder = 9;
     mesh.visible = false;
     mesh.userData.noShadow = true;
-    mesh.onBeforeRender = (_, __, camera) => { item.query ??= gl.createQuery(); gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, item.query); item.eye.copy(camera.position); };
+    mesh.onBeforeRender = (_, __, camera) => { item.query ??= gl.createQuery(); gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, item.query); item.eye.copy(camera.position); item.valid = true; };
     mesh.onAfterRender = () => { gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE); item.waiting = this.asked.at(-1); item.waiting.push(item); };
     this.items.push(item);
     this.group.add(mesh);
@@ -47,7 +47,7 @@ export class Occlusion {
       if (tests.length && !gl.getQueryParameter(tests.at(-1).query, gl.QUERY_RESULT_AVAILABLE)) break;
       for (const item of tests) {
         if (item.waiting !== tests) continue; // read already, or asked again since
-        item.hidden = !gl.getQueryParameter(item.query, gl.QUERY_RESULT);
+        item.hidden = item.valid && !gl.getQueryParameter(item.query, gl.QUERY_RESULT);
         item.waiting = null;
       }
       asked.shift();
@@ -57,11 +57,11 @@ export class Occlusion {
     for (const item of items) {
       const { mesh } = item;
       mesh.visible = false;
-      if (item.waiting) continue;
-      if (item.out) { item.hidden = false; continue; }
-      const inside = item.near.containsPoint(eye), inView = !inside && frustum.intersectsBox(item.box);
-      if (inside || (!inView && item.eye.distanceTo(eye) > MOVED)) item.hidden = false;
-      mesh.visible = inView && (this.frame + item.turn) % (item.hidden ? HIDDEN : SEEN) === 0;
+      const inside = item.near.containsPoint(eye), inView = !item.out && !inside && frustum.intersectsBox(item.box);
+      if (!inView) {
+        // Even a pending answer belongs to the old view. Keep distant scenery behind its walls on a short turn.
+        if (item.valid && (item.out || inside || item.eye.distanceTo(eye) > MOVED || item.box.distanceToPoint(eye) < NEAR)) item.hidden = item.valid = false;
+      } else if (!item.waiting) mesh.visible = (this.frame + item.turn) % (item.hidden ? HIDDEN : SEEN) === 0;
     }
   }
 
@@ -75,7 +75,7 @@ export class Occlusion {
   }
 
   // Everything is shown until it is tested again.
-  reset() { for (const item of this.items) { item.hidden = item.mesh.visible = false; item.eye.set(Infinity, 0, 0); } }
+  reset() { for (const item of this.items) item.hidden = item.mesh.visible = item.valid = false; }
 
   dispose() {
     for (const { query } of this.items) if (query) this.gl.deleteQuery(query);

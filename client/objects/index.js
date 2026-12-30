@@ -45,7 +45,8 @@ const SIDE = 500, HIGH = 110; // of the part of the map whose objects are drawn 
 export function drawObject(kind, look, seed, coarse) {
   const m = new Mesher(coarse);
   CATALOG[kind].draw(m, rng(seed * 7919 + 13), look);
-  return Array.from(m.batches.values(), ({ material, pos, nrm, uv, idx }) => ({ material, pos: pos.done(), nrm: nrm.done(), uv: uv.done(), idx: idx.done() }));
+  const breaks = (material) => m.breaks.flatMap((b, n) => b.parts.filter((p) => p.material === material).map(({ from, to }) => ({ n, base: b.base, h: b.h, r: b.r, look: b.look, from, to })));
+  return Array.from(m.batches.values(), ({ material, pos, nrm, uv, idx }) => ({ material, pos: pos.done(), nrm: nrm.done(), uv: uv.done(), idx: idx.done(), breaks: breaks(material) }));
 }
 
 // entities: those of the map; lightAt(x, y, z, reach): place in the lightmap of the light around an object.
@@ -60,7 +61,7 @@ export function* furnish(entities, lightAt, coarse) {
     const look = e.look || card.looks[0], seed = i % (MORE[e.kind] ?? DRAWS), name = `${e.kind} ${look} ${seed}`, far = e.kind === 'car' || !!card.far;
     if (!models.has(name)) { models.set(name, drawObject(e.kind, look, seed, coarse)); yield null; }
     const o = e.origin.split(/\s+/).map(Number), [, a = 0, tilt = 0] = (e.angles ?? '').split(/\s+/).map((v) => (Number(v) * Math.PI) / 180);
-    const place = { x: o[0], y: o[2] + Number(e.height ?? 0), z: -o[1], c: Math.cos(a), s: Math.sin(a), tc: Math.cos(tilt), ts: Math.sin(tilt), light: lightAt(o[0], o[1], o[2], REACH[e.kind] ?? 24) };
+    const place = { i, x: o[0], y: o[2] + Number(e.height ?? 0), z: -o[1], c: Math.cos(a), s: Math.sin(a), tc: Math.cos(tilt), ts: Math.sin(tilt), light: lightAt(o[0], o[1], o[2], REACH[e.kind] ?? 24) };
     for (const part of models.get(name)) {
       const key = `${part.material} ${Math.floor(o[0] / SIDE)} ${Math.floor(o[1] / SIDE)} ${Math.floor(o[2] / HIGH)} ${far}`;
       let b = batches.get(key);
@@ -75,10 +76,15 @@ export function* furnish(entities, lightAt, coarse) {
 
 // Copies the parts of a batch to their places.
 function gather({ material, far, parts, vertices, indices }) {
-  const out = { material, far, pos: new Float32Array(vertices * 3), nrm: new Float32Array(vertices * 3), uv: new Float32Array(vertices * 2), lm: new Float32Array(vertices * 2), idx: new (vertices > 65535 ? Uint32Array : Uint16Array)(indices) };
+  const out = { material, far, pos: new Float32Array(vertices * 3), nrm: new Float32Array(vertices * 3), uv: new Float32Array(vertices * 2), lm: new Float32Array(vertices * 2), idx: new (vertices > 65535 ? Uint32Array : Uint16Array)(indices), breaks: [] };
   let v = 0, k = 0;
-  for (const [{ pos, nrm, uv, idx }, { x, y, z, c, s, tc, ts, light }] of parts) {
+  for (const [{ pos, nrm, uv, idx, breaks }, { i: object, x, y, z, c, s, tc, ts, light }] of parts) {
+    const first = k;
     for (const i of idx) out.idx[k++] = i + v;
+    for (const b of breaks) { // where it stands, in the units of the map, and its triangles
+      const at = (h) => { const [p, q, w] = b.base, up = q + h, px = p * tc - up * ts; return [x + px * c + w * s, px * s - z - w * c, y + p * ts + up * tc]; };
+      out.breaks.push({ key: `${object} ${b.n}`, base: at(0), top: at(b.h), r: b.r, look: b.look, from: first + b.from, triangles: out.idx.slice(first + b.from, first + b.to) });
+    }
     out.uv.set(uv, v * 2);
     for (let i = 0; i < pos.length; i += 3, v++) {
       const j = v * 3;

@@ -17,10 +17,19 @@ export const at = (x, y, a) => ([p, q, z]) => [x + p * Math.cos(a) - q * Math.si
 // One object being modelled, around the origin: one list of triangles per material.
 export class Mesher {
   // coarse: 0 all the triangles, 1 fewer, for phones, 2 as few as possible (sharp edges), for low quality
-  constructor(coarse) { this.batches = new Map(); this.coarse = Number(coarse) || 0; this.z = 0; }
+  constructor(coarse) { this.batches = new Map(); this.coarse = Number(coarse) || 0; this.z = 0; this.breaks = []; }
 
   // What follows is modelled from this height.
   raise(z) { this.z += z; }
+
+  // What draw() models can be broken by a bullet: see ../render/fragile.js. Upright on [x, y, z], r wide on each side of its
+  // middle and h high. look: what its pieces look like.
+  fragile([x, y, z], r, h, look, draw) {
+    const before = new Map(Array.from(this.batches, ([k, b]) => [k, b.idx.length]));
+    draw();
+    const parts = Array.from(this.batches, ([k, b]) => ({ material: k, from: before.get(k) ?? 0, to: b.idx.length })).filter((p) => p.to > p.from);
+    this.breaks.push({ base: [x, z + this.z, -y], h, r, look, parts });
+  }
 
   // material: a colour of the palette (number), or the name of one of the materials of world.js
   use(material) {

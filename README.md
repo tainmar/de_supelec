@@ -136,7 +136,7 @@ The same link works on mobile: the touch controls appear by themselves (`?touch=
 - Android switches to landscape full screen. The iPhone does not allow a web page to do so: use Share → "Add to Home Screen" to play in full screen.
 - The resolution drops by itself if the phone cannot keep up.
 
-The rules come from CS 1.6: freeze time, buying in the spawn zone, economy ($800 at the start, $300 per kill, increasing loss bonus), C4 bomb (planted in 3 s on sites A/B, explodes after 40 s, defused in 10 s, or 5 s with the kit), breakable windows, weapons that can be picked up, no friendly fire. The first team to win 16 rounds wins the match.
+The rules come from CS 1.6: freeze time, buying in the spawn zone, economy ($800 at the start, $300 per kill, increasing loss bonus), C4 bomb (planted in 3 s on sites A/B, explodes after 40 s, defused in 10 s, or 5 s with the kit), breakable windows, bottles and cups (those only to be looked at: they stop no bullet), marks of bullets that depend on the wall, weapons that can be picked up, no friendly fire. The first team to win 16 rounds wins the match.
 
 ## Running it locally
 
@@ -252,6 +252,7 @@ The light of the campus walk is computed by Blender: run `npm run light` after a
 Furniture, belongings and cars are modelled in code in `client/objects/`, one file per family. Browse them at `/client/objets.html` on a running server: each object turns around, with its variants, its size and its number of triangles.
 
 - `index.js` lists the families and explains what a card holds (name, variants, drawing function).
+- What a bullet can break in a match is modelled inside `m.fragile(…)` (`cup()` and `bottle()` of `small.js`). A new texture of wall that is neither plaster nor concrete is named in `client/render/marks.js`, which chooses the mark a bullet leaves on it.
 - `shape.js` has the modelling tools (rounded boxes, tubes, turned shapes, free surfaces; fewer triangles on phones, fewer still in low quality), `colors.js` the plain colours, `small.js` what stands on tables and shelves. Textured materials are in `FURNITURE`, in `client/render/materials.js`.
 - To improve an object, edit its function and reload the catalogue: it changes everywhere in the maps, which need no recompiling.
 - To add one, write its function and its card, then place it in a zone with an `env_prop` entity: `kind` (name of the card), `origin`, `angles` (`0 yaw 0`), `look` (variant). For what stands on a counter, keep the origin on the floor and give the counter's top as `height`. Add the `NULL` block if players should bump into it.

@@ -17,7 +17,8 @@ export function books(m, r, x0, x1, y, z, tall, { against = false } = {}) {
   }
 }
 
-export function cup(m, r, x, y, z) {
+export function cup(m, r, x, y, z) { m.fragile([x, y, z], 1.6, 3.8, 'cup', () => drawCup(m, r, x, y, z)); }
+function drawCup(m, r, x, y, z) {
   m.use(C[['paper', 'shellOrange', 'book2', 'book4'][Math.floor(r() * 4)]]);
   m.turn([x, y, z], [[0, 0], [1.35, 0], [1.5, 0.2], [1.6, 3.7], [1.45, 3.75], [1.35, 0.5], [0, 0.4]], 18);
   const a = r() * TAU;
@@ -26,6 +27,9 @@ export function cup(m, r, x, y, z) {
 
 export function bottle(m, r, x, y, z) {
   const wine = r() < 0.5, k = wine ? 1 : 0.8;
+  m.fragile([x, y, z], 1.5 * k, 11.8 * k, wine ? 'wine' : 'beer', () => drawBottle(m, x, y, z, wine, k));
+}
+function drawBottle(m, x, y, z, wine, k) {
   m.use(C[wine ? 'glassGreen' : 'glassBrown']);
   m.turn([x, y, z], [[0, 0], [1.4, 0], [1.5, 0.3], [1.5, 6.4], [1.2, 7.6], [0.55, 9], [0.5, 11.2], [0.6, 11.3], [0.6, 11.8], [0, 11.8]].map(([a, b]) => [a * k, b * k]), 18);
   m.use(C.paper); m.turn([x, y, z], [[1.53, 2.2], [1.53, 5.4]].map(([a, b]) => [a * k, b * k]), 18);

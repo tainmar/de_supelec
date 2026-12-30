@@ -1151,7 +1151,7 @@ export class WorldRenderer {
       camera.updateWorldMatrix(true, false);
       frustum.setFromProjectionMatrix(toClip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
       this.occlusion.update(camera, frustum);
-      this.trees.placeSeen(frustum, this.occlusion);
+      this.trees.placeSeen(frustum, this.occlusion, camera.position);
     }
     this.showSeen(camera);
     this.lists?.(camera.position);

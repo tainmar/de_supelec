@@ -483,11 +483,12 @@ impl Room {
     // Those who lost their connection press nothing: they fall if they were in the air, and stop.
     fn wait_for_lost(&mut self) {
         for id in self.ids() {
-            let Some(p) = self.players.get(&id) else { continue };
+            let Some(p) = self.players.get_mut(&id) else { continue };
             let Some(lost) = &p.lost else { continue };
             if self.time - lost.since > rules::COME_BACK * 1000.0 {
                 self.remove_player(id, "leave");
-            } else if p.alive {
+            } else if p.alive && p.credit > 0 {
+                p.credit -= 1; // a command like any other
                 let still = Cmd { seq: p.last_seq, pitch: p.pitch, yaw: p.yaw, buttons: 0, slot: 0 };
                 self.run(id, &still, self.time);
             }

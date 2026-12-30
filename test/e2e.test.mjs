@@ -185,7 +185,7 @@ test('everyone walks on the same campus, which is not listed among the games', {
   }
 });
 
-test('bots create, join by code, play rounds over WebSocket', { timeout: 60000 }, async () => {
+test('bots create, join by code, play rounds over WebSocket', { timeout: 60000 }, async (t) => {
   const srv = await startServer();
   try {
     const host = new Bot('host');
@@ -228,6 +228,7 @@ test('bots create, join by code, play rounds over WebSocket', { timeout: 60000 }
       }, 1000 / 64);
     });
 
+    t.diagnostic(`10 s of play (snapshots, last ack) ${bots.map((b) => `${b.name} (${b.snaps}, ${b.last?.ack})`).join(', ')}`);
     for (const b of bots) {
       assert.ok(b.snaps > 250, `${b.name} got ${b.snaps} snapshots in 10 s`);
       assert.ok(b.last.ack > 400, `${b.name} commands acknowledged (${b.last.ack})`);

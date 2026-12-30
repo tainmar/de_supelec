@@ -15,7 +15,7 @@
     "football": "node tools/football/build.mjs",
     "map": "node tools/map/compile.mjs",
     "sight": "node tools/map/sight.mjs",
-    "test": "cargo test && node --test test/*.test.mjs",
+    "test": "cargo test && node --test --test-concurrency=1 test/*.test.mjs",
     "check": "node tools/check/index.mjs",
     "check:heavy": "node tools/check/index.mjs --heavy",
     "playtest": "cargo build --release -p server && node tools/playtest/play.cjs"

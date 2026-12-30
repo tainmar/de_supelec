@@ -9,10 +9,9 @@ export const STATUSES = ['ready', 'in-progress', 'blocked', 'check-utilisateur',
 // Which of the three kinds of cycles each domain counts for.
 export const DOMAINS = { gameplay: 'gameplay or content', story: 'gameplay or content', graphics: 'graphics', interface: 'graphics', performance: 'bugs or performance', bugs: 'bugs or performance', harness: 'bugs or performance' };
 const KINDS = [...new Set(Object.values(DOMAINS))];
-
-// The fields at the top of a file and the titles of its sections.
 const CHECK = /^check-\d+$/, DATE = /^\d{4}-\d\d-\d\d \d\d:\d\d$/;
 
+// The fields at the top of a file and the titles of its sections.
 export function parseTask(name, raw) {
   const text = raw.replace(/^\uFEFF/, '').replaceAll('\r\n', '\n'), head = /^---\n([\s\S]*?)\n---\n/.exec(text);
   if (!head) return { name, sections: [] }; // faults() says so

@@ -20,3 +20,5 @@ After a cut the player can keep running without lifting the thumb from the stick
 ## Where it stands
 
 On `09685a2` the speed was at most one a second after reconnection in `stoppage`. The same commit passed on its own and in the whole check. The failure picture shows the lobby of the first page, not the pitch of the second.
+
+Seen again on `76d63b9` after 21 seconds, well before the 90-second deadline.

@@ -77,7 +77,8 @@ export class Phone {
     page.on('dialog', (d) => d.accept().catch(() => {})); // "Leave this page?" Yes
     page.on('pageerror', (e) => phone.problems.push('error: ' + (e.stack ?? e.message)));
     // the last one: a slow computer took more than five seconds to load after the finger, too long for a full screen
-    page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver Message|'requestFullscreen'.* user gesture/.test(m.text()) && phone.problems.push(`${m.type()}: ${m.text()}`));
+    // KHR_parallel_shader_compile: a computer without a graphics card has none, three.js then prepares the shaders one after the other
+    page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver Message|KHR_parallel_shader_compile extension not supported|'requestFullscreen'.* user gesture/.test(m.text()) && phone.problems.push(`${m.type()}: ${m.text()}`));
     page.on('response', (r) => r.status() >= 400 && phone.problems.push(`${r.status()} ${new URL(r.url()).pathname}`));
     phone.cdp = await context.newCDPSession(page);
     await phone.cdp.send('Network.enable');

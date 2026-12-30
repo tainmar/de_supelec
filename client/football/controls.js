@@ -18,7 +18,7 @@ export class Controls {
     this.root = root;
     this.on = false;
     this.keys = new Set(); this.mouse = 0; this.tapped = 0;
-    this.fingers = new Map(); // pointerId -> { bit } or { stick }
+    this.fingers = new Map(); // pointerId -> { bit }, { stick } or { menu }
     this.stick = root.querySelector('.fstick'); this.knob = this.stick.firstElementChild;
     this.push = { x: 0, y: 0, run: false };
     this.used = performance.now(); // last time something was touched
@@ -35,13 +35,20 @@ export class Controls {
     document.addEventListener('keyup', (e) => this.keys.delete(e.code), true);
     window.addEventListener('blur', () => this.reset());
     root.addEventListener('pointerdown', (e) => this.down(e));
-    root.addEventListener('touchstart', (e) => { if (!e.target.closest('.fmenu, .fpause') && e.cancelable) e.preventDefault(); }, { passive: false });
+    root.addEventListener('touchstart', (e) => {
+      if (e.cancelable && (e.touches.length > 1 || !e.target.closest('.fmenu, .fpause'))) e.preventDefault();
+    }, { passive: false });
     root.addEventListener('contextmenu', (e) => e.preventDefault());
     document.addEventListener('pointermove', (e) => this.move(e));
     for (const end of ['pointerup', 'pointercancel']) document.addEventListener(end, (e) => this.up(e));
   }
 
   down(e) {
+    // The browser only clicks for the first thumb. The other can open the menu while a shot is held.
+    if (e.pointerType === 'touch' && !e.isPrimary) {
+      const menu = e.target.closest('.fmenu, .fpause button');
+      if (menu) { this.fingers.set(e.pointerId, { menu }); return; }
+    }
     if (!this.on || e.target.closest('.fmenu, .fpause')) return;
     this.used = performance.now();
     if (e.pointerType === 'mouse') {
@@ -77,6 +84,7 @@ export class Controls {
     const f = this.fingers.get(e.pointerId);
     if (!f) return;
     this.fingers.delete(e.pointerId);
+    if (f.menu && e.type === 'pointerup' && f.menu.contains(f.menu.ownerDocument.elementFromPoint(e.clientX, e.clientY))) f.menu.click();
     f.el?.classList.remove('down');
     if (f.stick) this.rest();
   }

@@ -22,4 +22,51 @@ Nothing yet: the next mini-games come faster, start and end the same way, and al
 
 ## Where it stands
 
-Not started. Comes before `relay-mini-game`. If `split-main-js` is under way, agree on the order: both change `main.js`.
+30 December 2026: written, on top of the reconnection (pull request #76), waiting for the QA.
+
+**The page.** `client/games/index.js` holds the list and is the only file `main.js` speaks to; `client/games/README.md` is the contract, with how « le tempo », darts and hide-and-seek plug in. A game is a class with `init(game)`, `update(dt)`, `end(reason)`, `score()` and `dispose()`. The campus lends it an element, a group in the scene and listeners, and takes them back; a game that throws is put away and the campus goes on. Football goes through it from `client/football/`, where it stays while its picture is being worked on. `/?game=football` and `/?game=football&code=ABCDE` do what `/?foot` and `/?foot=ABCDE` still do.
+
+**Found on the way, and repaired.** Football kept the bones (one picture each) and the shadow of its ten players after every match, and a match whose server answered after one had left stayed open. Still there, in `stage.js`: a body that is dressed again during a match (`Stage.dress`) leaves the old one's.
+
+**Tests.** `test/games.test.mjs` plays the host with games made for it. The scenario `games` of `npm run check` comes by `/?game=football`, then enters and leaves every game of the list twenty times, by the way back to the campus and by leaving it, and counts listeners, elements, timers that repeat, connections, and the meshes and pictures the game drew and did not give back. It failed three times before it passed: with the listeners of the controls not taken back (162 for 138), with the goals left in the scene, and with the bones kept (339 held for 179).
+
+**Not done on purpose.** Sounds of football stay in `audio.js`, its screen in `index.html` and `style.css`: moving them changes nothing for the player and would meet the work on its picture. `game.send` for a game that lives in the room of the campus (hide-and-seek) is described in the README, not built.
+
+## The server side: advice for the relay
+
+Only one thing was shared now, because the relay would have copied it: `Hub::announce_play(name, code, host, from)` and the message `newplay`, in place of `announce_football` and `newfoot`. The rest of `crates/football-server/` is better shared when the relay exists, by whoever writes it, as the first commit of its pull request: a trait drawn from one game alone would be guessed, and #76 has just rewritten this code.
+
+What is not football in it, and what the relay needs as it is:
+
+| In `crates/football-server/` | What it does | For the relay |
+|---|---|---|
+| `serve` in `lib.rs` | the hello within 10 s, the reserved names (`Visitor`), three tries to enter a room, pings, `Pace`, the limit of messages, leaving or being lost | the same, to the letter |
+| `Football::find`, `new_code`, `summaries`, `/foot/matches` | the room of a code, else the fullest with a place, else a new one; what the campus lists; what a deployment waits for | the same, with 3 places a side |
+| `Live::join`, `remove`, `lose`, `come_back` | a person takes the place of a computer and gives it back; the key of #76 | the same |
+| `DOZE`, `WARN`, `KICK` | nobody at the controls: a computer plays, then the place is freed | the same, shorter: a game lasts a minute |
+| `end` told once, with its number | whoever comes back after a cut hears it once | the same, and the rematch raises the number |
+| `by_hand` | the checks step the game themselves, with a seed | the same: the scenario `games` needs it |
+
+The shape that would do, in a crate of its own (`crates/play-server/`), with football moved onto it without a change for the player:
+
+```rust
+pub trait Rules: Send + 'static {
+    const NAME: &'static str;   // "relais": the path of its WebSocket, its name in client/games/index.js
+    const SEATS: usize;         // places for people; computers take those left
+    fn new(seed: u64, level: u8) -> Self;
+    fn seat(&mut self, slot: usize, human: bool);
+    fn input(&mut self, slot: usize, tick: u32, bytes: &[u8]);
+    fn step(&mut self) -> Vec<Value>;          // what is rare, told to all: a goal, a glass put down
+    fn write(&self, out: &mut Vec<u8>);        // the state, 30 times a second
+    fn over(&self) -> Option<Outcome>;         // told once, kept for whoever is signed in
+}
+```
+
+For « le tempo » in particular:
+
+- **The rules once, in Rust**, without a clock nor a dependency, as `crates/football/`: the beats, the size of a sip from the distance to the beat, the handover, the computers. If the page must judge ahead of the server, compile them for it (`tools/football/build.mjs` takes one more name) and let `npm run check` compare the committed file, as it does for football.
+- **The server gives the beats as ticks of its own**: the tick of the first one and the number of ticks between two, again at each relay since the tempo changes. The page turns them into times of `audio.ctx` with the offset it measures by its pings, and schedules the claps ahead. A sound played when a message arrives is late by the network.
+- **A tap travels with the tick the player meant.** The server takes that tick only within what the connection allows, which `Pace` knows: not earlier than the arrival minus the delay it has measured for this browser. Inside that window the player is believed, outside the arrival counts. With the tenth of a second of margin asked for in the task, a slow network does not lose and a cheat gains nothing worth it.
+- **The level of the computers is one number**, the spread of their taps around the beat, sent in the hello and kept only when one opens the room: who joins takes what is there.
+- **The rematch is a message** on the same connection: the room starts again with the same seats and the next number. Nobody leaves `playing` on the page.
+- **Others may play**: announce with `announce_play("relais", …)`; the page already shows the `news` of the game and joins with its code.

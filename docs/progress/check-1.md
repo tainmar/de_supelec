@@ -28,13 +28,13 @@ Avant et après : le [grand plan](img/large-plan.webp), les [réglages du tir](i
 
 - `/?bench=medium` a tourné sur le téléphone, sur le vrai site. À battre : 56,7 images par seconde, et 33,8 pour le 1 % le plus lent. Cette mesure dit aussi si `hall-cost` est terminée.
 - Une visite de plus de 75 secondes en 4G, sans wifi : personne n'est éjecté, l'image ne se fige pas.
-- Les trois questions ont une réponse.
+- Les questions ont une réponse.
 
 ## Where it stands
 
 Trois questions :
 
-1. **Le relais** : quelle mécanique, la pente, le tempo ou le témoin ? Elles sont dans `relay-mini-game.md`. Conseil : le tempo.
+1. **Le relais** : quelle mécanique, la pente, le tempo ou le témoin ? **Réponse du 30 décembre : le tempo.**
 2. **Les mini-jeux** : lesquels des huit de `mini-game-ideas.md`, et dans quel ordre ? Conseil : fléchettes, puis cache-cache géant.
 3. **L'image du campus** : la lumière de fin d'après-midi partout, et le désordre (chaises tirées, vestes, sacs), on garde comme ça ?
 

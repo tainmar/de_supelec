@@ -4,11 +4,11 @@ status: blocked
 priority: P1
 domain: gameplay
 gpu: no
-assignee: none
+assignee: JustinPar
 files: client/games/relais/, crates/
 ---
 
-Bloqué : il faut choisir une mécanique. Dépend aussi de `mini-game-interface`.
+Mécanique choisie par Justin le 30 décembre 2026 : **B, le tempo**. La tâche commence dès que `mini-game-interface` est fusionnée.
 
 ## What the player will see
 
@@ -22,11 +22,10 @@ Deux équipes de trois, deux verres par joueur. J1 boit un verre, J2 un verre, J
 
 **C. Le témoin.** Celui qui boit va à sa vitesse, et tout se joue au passage. Le pouce gauche le fait accélérer par à-coups, le pouce droit prépare le suivant : il lève la main, prend son élan, et doit saisir son verre à l'instant où l'autre repose le sien. Trop tôt, faux départ : verre reposé, une seconde perdue. Trop tard, l'élan retombe. Cinq passages par course, donc cinq moments de tension.
 
-**Conseil : B.** C'est la seule qui mêle le rythme et le passage de relais dans un même geste. Elle se comprend en dix secondes, se joue d'un pouce, fait du bruit et de l'ambiance à regarder, et l'adversaire se règle d'un seul nombre, sa précision. À surveiller : le retard du son sur téléphone, d'où le cercle et une marge d'un dixième de seconde.
+**Choix : B.** C'est la seule qui mêle le rythme et le passage de relais dans un même geste. Elle se comprend en dix secondes, se joue d'un pouce, fait du bruit et de l'ambiance à regarder, et l'adversaire se règle d'un seul nombre, sa précision. À surveiller : le retard du son sur téléphone, d'où le cercle et une marge d'un dixième de seconde.
 
 ## Done when
 
-- La mécanique est choisie.
 - Tutoriel de moins de 15 secondes, en jouant. Adversaire à trois niveaux. Sons, animations, retours visuels, revanche en un appui.
 - Une partie dure de 40 à 70 secondes ; le serveur décide du résultat si d'autres personnes jouent.
 - Contrôles testés à deux pouces sur un écran de 844 × 390 et de 915 × 412.
@@ -34,4 +33,4 @@ Deux équipes de trois, deux verres par joueur. J1 boit un verre, J2 un verre, J
 
 ## Where it stands
 
-30 décembre 2026 : trois mécaniques proposées, réponse attendue.
+30 décembre 2026 : trois mécaniques proposées, le tempo choisi. Attend l'interface commune des mini-jeux.

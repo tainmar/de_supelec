@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
-import { Quality, Resolution, Sharpness, PARTS } from '../client/quality.js';
+import { Quality, Resolution, Sharpness, PARTS, arrivingElsewhere } from '../client/quality.js';
 
 registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) });
 const THREE = await import('../vendor/three.module.js');
@@ -46,6 +46,47 @@ test('a visit that goes well, that one leaves, or that is out of sight leaves no
   const store = storage(), q = new Quality({ store, phone: true });
   q.arrive(); q.show(false); q.show(true);
   assert.ok(new Quality({ store, phone: true }).ended, 'back in sight, it counts again');
+});
+
+// The locks of a browser, held by its windows: close(window) gives back those of one, as when its page is gone.
+function browser() {
+  const store = storage(), held = [];
+  const locks = (w) => ({ query: async () => ({ held: held.map(({ name }) => ({ name })) }), request: async (name, work) => { const one = { name, w }; held.push(one); await work(); held.splice(held.indexOf(one), 1); } });
+  const open = async (w) => new Quality({ store, phone: true, locks: locks(w), elsewhere: await arrivingElsewhere(locks(w)) });
+  return { open, close: (w) => { for (const one of held.filter((h) => h.w === w)) held.splice(held.indexOf(one), 1); } };
+}
+
+test('a second window opened while the first one arrives is not a crash', async () => {
+  const { open } = browser(), first = await open(1);
+  first.arrive();
+  const second = await open(2);
+  assert.ok(!second.ended);
+  assert.equal(second.level, 'medium');
+  second.arrive();
+  for (let i = 0; i < 30; i++) { first.second(); second.second(); }
+  await null;
+  const third = await open(3);
+  assert.ok(!third.ended && !third.tight, 'and both went well');
+});
+
+test('a crash is still noticed, by the same window or by another one, whatever the others do', async () => {
+  const { open, close } = browser(), first = await open(1), second = await open(2);
+  first.arrive(); second.arrive();
+  close(1); // its page is gone
+  const again = await open(1);
+  assert.ok(again.ended);
+  assert.equal(again.level, 'low');
+  assert.ok(!(await open(3)).ended, 'told once, and the second window still arrives');
+  close(2);
+  assert.ok((await open(2)).ended, 'its own mark had stayed');
+});
+
+test('where the browser has no locks, or never answers, a mark means a crash as before', async () => {
+  assert.deepEqual(await arrivingElsewhere(undefined), []);
+  assert.deepEqual(await arrivingElsewhere({ query: () => new Promise(() => {}) }), []);
+  const store = storage();
+  new Quality({ store, phone: true }).arrive();
+  assert.ok(new Quality({ store, phone: true, elsewhere: [] }).ended);
 });
 
 test('a graphics card taken back from a page on show, on a phone, counts as a visit closed', () => {

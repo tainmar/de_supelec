@@ -506,6 +506,13 @@ export const SCENARIOS = {
     await again();
     await phone.tap('#campusBtn');
     assert.ok(await mark());
+    // A second window, opened meanwhile: the first one is not closed, there is nothing to say
+    const beside = await phone.page.context().newPage();
+    await beside.goto(`${phone.server.url}/?debug=1`);
+    await beside.waitForFunction(() => !document.getElementById('campusBtn').disabled);
+    assert.match(await beside.locator('#lobby .qualityInput option').first().textContent(), /moyenne/);
+    assert.ok(await mark(), 'the first one still arrives');
+    await beside.close();
     await again();
     assert.equal(await mark(), null);
     await phone.page.evaluate(() => localStorage.setItem('desupelec.arriving', 1));

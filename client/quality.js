@@ -2,7 +2,8 @@
 //
 // A phone short of memory closes the page without a word, while the campus loads or just after. The page leaves a mark
 // while that may happen. Finding it at the next visit means that the last one ended there: this one is then drawn in low
-// quality, whose pictures take half the memory.
+// quality, whose pictures take half the memory. Two windows may arrive at the same time: each has its own mark, and a lock that
+// the browser gives back when the page is gone, whatever took it. A mark whose lock is held is that of a visit going on.
 export const LEVELS = ['low', 'medium', 'high'];
 // What high quality adds: shading of the surfaces, reflections on the floors, detailed furniture and trees everywhere,
 // blades of grass, clouds, shadows in the corners and sunbeams, glow of the lights. bench.js measures them one by one.
@@ -15,13 +16,22 @@ const SAFE = 25; // seconds on the campus without trouble: it holds
 const RETURN = 5000; // milliseconds after the page is on show again
 const FORGET = 7 * 24 * 3600 * 1000; // a phone may have been short of memory for another reason: try again a week later
 
+// The marks of the windows that are arriving now. Browsers only tell on a safe address: nothing is known on the others.
+export async function arrivingElsewhere(locks = globalThis.navigator?.locks) {
+  const late = new Promise((done) => { setTimeout(done, 300); });
+  const all = await Promise.race([locks?.query().catch(() => null), late]);
+  return (all?.held ?? []).map((l) => l.name).filter((name) => name.startsWith(MARK)).map((name) => name.slice(MARK.length + 1));
+}
+
 export class Quality {
   // store: localStorage, or what stands for it in the tests. memory: what the browser says of it, in GB, if it does.
+  // elsewhere: marks of the windows that are arriving. locks: those of the browser, to hold one's own.
   // asked: a level for this visit alone, whatever was chosen. If the phone does not stand it, the next visits do not care.
-  constructor({ store = null, phone = false, memory = undefined, before = undefined, now = Date.now(), asked = undefined } = {}) {
-    Object.assign(this, { store, phone, on: 0, arriving: false, back: -Infinity, without: new Set(), sharpest: Infinity });
-    this.ended = this.read(MARK) !== null; // the last visit ended while it arrived
-    if (this.ended) { this.write(MARK, null); this.write(LIGHT, now); }
+  constructor({ store = null, phone = false, memory = undefined, before = undefined, now = Date.now(), asked = undefined, elsewhere = [], locks = undefined } = {}) {
+    Object.assign(this, { store, phone, locks, id: Math.random().toString(36).slice(2), on: 0, arriving: false, back: -Infinity, without: new Set(), sharpest: Infinity });
+    const marks = this.marks(), going = marks.filter((id) => elsewhere.includes(id));
+    this.ended = marks.length > going.length; // the last visit ended while it arrived
+    if (this.ended) { this.write(MARK, going.join(' ') || null); this.write(LIGHT, now); }
     const light = Number(this.read(LIGHT)) || 0;
     this.tight = now - light < FORGET || memory <= 2;
     const chosen = this.read(KEY);
@@ -38,6 +48,12 @@ export class Quality {
 
   read(key) { try { return this.store?.getItem(key) ?? null; } catch { return null; } }
   write(key, value) { try { if (value === null) this.store?.removeItem(key); else this.store?.setItem(key, String(value)); } catch { /* storage unavailable */ } }
+
+  marks() { return this.read(MARK)?.split(' ') ?? []; }
+  mark(on) {
+    const others = this.marks().filter((id) => id !== this.id);
+    this.write(MARK, (on ? [...others, this.id] : others).join(' ') || null);
+  }
 
   get automatic() { return this.tight ? 'low' : this.phone || this.slow ? 'medium' : 'high'; }
   get level() { return this.chosen === 'auto' ? this.automatic : this.chosen; }
@@ -70,19 +86,27 @@ export class Quality {
 
   // The campus starts loading; a second goes by there, seen or not. The browser may close a page that is not on show: that says nothing.
   // Computers have the memory, and their tabs are closed at once, without a word either.
-  arrive() { this.arriving = this.phone && !this.asked; this.on = 0; if (this.arriving) this.write(MARK, 1); }
+  arrive() {
+    this.arriving = this.phone && !this.asked;
+    this.on = 0;
+    if (!this.arriving) return;
+    this.free?.();
+    this.locks?.request(`${MARK} ${this.id}`, () => new Promise((free) => { this.free = free; })).catch(() => {});
+    this.mark(true);
+  }
   show(visible, now = Date.now()) {
     if (visible) this.back = now;
-    if (this.arriving) this.write(MARK, visible ? 1 : null);
+    if (this.arriving) this.mark(visible);
   }
   second() { if (this.arriving && ++this.on >= SAFE) this.leave(); }
-  leave() { this.arriving = false; this.write(MARK, null); }
+  leave() { this.arriving = false; this.free?.(); this.mark(false); }
   // The browser took the graphics card back. From a phone, and a page that was on show: it asks for too much, as if the
   // phone had closed the page. One that comes back into view only learns then what it lost while it was away.
   failed(now = Date.now()) {
     if (!this.phone || this.asked || now - this.back < RETURN) return;
     this.arriving = false; // the page reloads: that must not take the mark away
-    this.write(MARK, 1);
+    this.free?.();
+    this.mark(true);
   }
 }
 

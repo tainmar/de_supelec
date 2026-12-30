@@ -46,6 +46,15 @@ test('a narrow staircase is a way out, wherever it falls between two steps of th
   }
 });
 
+test('a wall that leans is no way out of a hole', async () => {
+  const pit = [box([-500, -500, -200], [100, 500, 0]), box([420, -500, -200], [500, 500, 0]), box([100, -500, -200], [420, 100, 0]), box([100, 300, -200], [420, 500, 0]), box([100, 100, -200], [420, 300, -180])];
+  for (const [angle, found] of [[40, []], [55, ['no way back']], [75, ['no way back']]]) { // one can walk up the first
+    const wide = 180 / Math.tan(angle * Math.PI / 180), slope = side([100, 0, 0], [100, 1, 0], [100 + wide, 0, -180]);
+    const told = await look(room(pit, box([100, 100, -180], [100 + Math.round(wide), 300, 0], slope)));
+    assert.deepEqual([...new Set(told)], found, `${angle} degrees`); // on the slope and at its foot: the same hole
+  }
+});
+
 test('a slanted edge that holds a player against the wall is found', async () => {
   const slant = side([455, 0, 40], [455, 1, 40], [480, 0, -3]); // steeper than one can stand on
   assert.ok((await look(room(FLAT, box([300, -500, 0], [480, 500, 40], slant)))).includes('caught'));

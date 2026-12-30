@@ -3,6 +3,8 @@
 // tint multiplies the albedo; lit holds what changes under the light computed by Blender, on the campus: that light is warmer and
 // darker than the one of the matches, and the rooms are reflected in the floors (see inLight); size is the real-world size (game units, ~1 inch) covered by one repeat of the photo,
 // so tiling is right whatever the original texture's declared size and aspect.
+// bounce, from 0 to 1: how much of its colour the light it sends back keeps, when Blender computes it (1 unless told). Less for a
+// vivid one that would dye a whole room: the eye gets used to it, a picture does not.
 
 import * as THREE from '/vendor/three.module.js';
 import { pictureSentOnce } from './memory.js';
@@ -65,7 +67,7 @@ Object.assign(PHOTO, {
 Object.assign(PHOTO, {
   inox: { id: 'Metal032', size: 64, tint: [1, 1, 1], lit: { tint: [1.5, 1.5, 1.5] }, normal: 0.4, metal: 0.65, gloss: 0.95, wear: 0.12 },
   lab_floor: { id: 'darkFloor', size: 192, tint: [0.82, 1, 1.3], normal: 0.4, wear: 0.25, gloss: 1.1, f0: 0.08 }, // lab « La fosse »: blue-black lino, polished by the steps
-  lab_beam: { id: 'paleWood', size: 110, tint: [0.92, 0.46, 0.16], normal: 0.4, wear: 0.2 }, // glued timber
+  lab_beam: { id: 'paleWood', size: 110, tint: [0.92, 0.46, 0.16], normal: 0.4, wear: 0.2, bounce: 0.3 }, // glued timber
   lab_green: { id: 'plaster', size: 128, tint: [0.03, 0.42, 0.17], normal: 0.2 },
   bib_panel: { id: 'creamPanel', size: 96, tint: [1, 1, 1], normal: 1, ...PLINTH },
   bib_yellow: { id: 'plaster', size: 128, tint: [0.951, 0.72, 0.152], normal: 0.2 },

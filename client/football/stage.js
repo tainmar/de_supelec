@@ -114,7 +114,8 @@ function nameTag(text, color) {
   return s;
 }
 
-const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1), q = new THREE.Quaternion(), q0 = new THREE.Quaternion();
+const TRAIL = 40, dot = new THREE.Object3D();
+const X = new THREE.Vector3(1, 0, 0), Z = new THREE.Vector3(0, 0, 1), q = new THREE.Quaternion(), q0 = new THREE.Quaternion(), lying = new THREE.Quaternion();
 
 class Body {
   constructor(p, look) {
@@ -138,15 +139,16 @@ class Body {
     m.setTurn(b, q.setFromAxisAngle(axis, angle).multiply(m.turnOf(b, q0)).clone());
   }
 
-  draw(s, dt) {
+  // cheer: their team has just scored
+  draw(s, dt, cheer) {
     const deg = s.face / DEG;
     this.face = this.face === null ? deg : this.face + ((((deg - this.face) % 360) + 540) % 360 - 180) * (1 - Math.exp(-dt * 20));
     place(s.x, s.y, 0, this.root.position);
     this.root.rotation.y = (this.face - 90) * DEG;
     const { act, t } = s, still = act === ACT.SLIDE || act === ACT.FALL || act === ACT.DIVE;
     const step = this.model.stroll(0, still ? [0, 0] : [s.vx * U, s.vy * U], this.face, this.face, 0, dt, true);
-    const want = q.identity();
-    let up = 0;
+    const want = lying.identity(); // not q, which `bend` uses
+    let up = 0, spin = 0;
     if (act === ACT.KICK) {
       const k = Math.sin(Math.min(1, (t + 0.07) / 0.36) * Math.PI);
       this.bend('R_Thigh', X, 1.15 * k); this.bend('R_Calf', X, -0.35 * k); this.bend('L_UpperArm', X, 0.7 * k); this.bend('R_UpperArm', X, -0.6 * k);
@@ -170,11 +172,33 @@ class Body {
       for (const arm of ['L_UpperArm', 'R_UpperArm']) this.bend(arm, X, 0.7);
       for (const arm of ['L_Forearm', 'R_Forearm']) this.bend(arm, X, 0.7);
     } else if (act === ACT.STUMBLE) want.setFromAxisAngle(X, -0.35 * Math.sin(Math.min(1, t / 0.45) * Math.PI));
+    else if (act === ACT.BEATEN) { // the weight on the wrong foot, looking for the ball
+      const k = Math.sin(Math.min(1, t / 0.8) * Math.PI);
+      for (const arm of ['L_UpperArm', 'R_UpperArm']) this.bend(arm, Z, (arm[0] === 'R' ? 1 : -1) * 1.1 * k);
+      this.bend('L_Thigh', X, 0.7 * k); this.bend('L_Calf', X, -0.9 * k);
+      want.setFromAxisAngle(X, 0.38 * k);
+    } else if (act === ACT.ROULETTE) {
+      const k = Math.min(1, t / 0.55);
+      spin = -Math.sign(s.right || 1) * 2 * Math.PI * k;
+      this.bend('R_Thigh', X, 0.8 * Math.sin(k * Math.PI)); this.bend('R_Calf', X, -0.8 * Math.sin(k * Math.PI));
+    } else if (act === ACT.ELASTICO || act === ACT.NUTMEG) {
+      const k = Math.sin(Math.min(1, t / 0.36) * Math.PI);
+      this.bend('R_Thigh', X, 0.75 * k); this.bend('R_Thigh', Z, 0.5 * k); this.bend('Spine1', X, -0.25 * k);
+      want.setFromAxisAngle(Z, (act === ACT.ELASTICO ? 0.3 : 0.12) * Math.sign(s.right || 1) * k);
+    } else if (act === ACT.FLICK) {
+      const k = Math.sin(Math.min(1, t / 0.4) * Math.PI);
+      this.bend('R_Calf', X, -1.5 * k); this.bend('R_Thigh', X, -0.4 * k); this.bend('Spine1', X, -0.3 * k);
+    }
+    if (cheer && act === ACT.NONE) {
+      for (const arm of ['L_UpperArm', 'R_UpperArm']) this.bend(arm, Z, (arm[0] === 'R' ? 1 : -1) * 2.3);
+      up = 9 * Math.abs(Math.sin(performance.now() / 210 + this.p));
+    }
     const ease = 1 - Math.exp(-dt * 16);
     this.lie.slerp(want, ease);
     this.up += (up - this.up) * ease;
     this.tilt.quaternion.copy(this.lie);
     this.tilt.position.y = this.up;
+    this.tilt.rotateY(spin);
     return step;
   }
 }
@@ -193,7 +217,7 @@ export function ground() {
 
 export class Stage {
   constructor(scene, renderer, phone) {
-    Object.assign(this, { scene, renderer, phone, bodies: [], tags: new Map(), names: new Map(), looks: [], eye: null });
+    Object.assign(this, { scene, renderer, phone, bodies: [], tags: new Map(), names: new Map(), looks: [], eye: null, cheering: -1, jolt: 0, near: 0, gap: 0 });
     const g = this.group = new THREE.Group();
     settle(g);
     this.ball = ball();
@@ -204,14 +228,50 @@ export class Stage {
     arrow.renderOrder = 6;
     this.arrow = arrow;
     this.mine.add(ring(0.42, 0.55, '#ffd23e', 0.95), arrow);
-    this.next = ring(0.45, 0.53, '#ffffff', 0.7);
+    this.next = ring(0.46, 0.6, '#ffffff', 0.85);
+    // where the shot being held goes: seen through the net and the goalkeeper
+    this.mark = new THREE.Mesh(new THREE.RingGeometry(0.17 * U, 0.26 * U, 28).rotateY(Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#ffd23e', side: THREE.DoubleSide, transparent: true, depthTest: false, toneMapped: false }));
+    this.mark.renderOrder = 6;
+    this.trail = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(0.13 * U, 1), new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.4, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false }), TRAIL);
+    this.trail.frustumCulled = false;
+    this.trail.visible = false;
+    this.path = [];
     // below the edge where the picture is cut (see `look`): a plain front instead of the rooms on this side
     this.apron = new THREE.Mesh(new THREE.PlaneGeometry(6000, 3000), new THREE.MeshBasicMaterial({ color: '#15181d' }));
     this.apron.position.set(0, -1500, 12.4 * U - 2);
     this.apron.visible = false;
-    g.add(this.ball, this.shadow, this.mine, this.next, this.apron);
+    g.add(this.ball, this.shadow, this.mine, this.next, this.mark, this.trail, this.apron);
     dressBody(this.ball);
     scene.add(g);
+  }
+
+  celebrate(team) { this.cheering = team; }
+  shake() { this.jolt = 1; }
+
+  // The way of a ball that flies: white behind a shot, on fire behind a super shot. One dot every so often along it, however
+  // far the ball goes between two frames.
+  follow(b, fire, dt) {
+    const { path, trail } = this, last = this.flew ?? b, d = Math.hypot(b.x - last.x, b.y - last.y, b.z - last.z), speed = d / Math.max(dt, 1e-3);
+    this.flew = { x: b.x, y: b.y, z: b.z };
+    for (const p of path) p.age += dt;
+    if (speed < 80 && (fire || speed > 11)) for (let k = this.gap; k <= d; k += 0.12) path.unshift({ x: last.x + (b.x - last.x) * k / d, y: last.y + (b.y - last.y) * k / d, z: last.z + (b.z - last.z) * k / d, age: 0 }), this.gap = k + 0.12 - d;
+    path.length = Math.min(path.length, TRAIL);
+    if (path[0]?.age === 0 && this.burning !== fire) {
+      this.burning = fire;
+      trail.material.color.set(fire ? '#ff6a10' : '#cfd8e6');
+      trail.material.opacity = fire ? 0.3 : 0.07;
+    }
+    while (path.at(-1)?.age > 0.25) path.pop();
+    trail.count = path.length;
+    trail.visible = path.length > 0;
+    if (!trail.visible) return;
+    path.forEach((p, i) => {
+      place(p.x, p.y, p.z, dot.position);
+      dot.scale.setScalar((1 - i / TRAIL) * (1 - p.age / 0.25) * (this.burning ? 1.8 : 1));
+      dot.updateMatrix();
+      trail.setMatrixAt(i, dot.matrix);
+    });
+    trail.instanceMatrix.needsUpdate = true;
   }
 
   // looks: what each of the ten wears; people: Map of slot -> name
@@ -240,7 +300,7 @@ export class Stage {
       s.players.forEach((p, i) => {
         const old = this.bodies[i];
         if (!old && built++ > (this.phone ? 0 : 2)) return; // each new body takes a few ms
-        if (this.dress(i).draw(p, dt)) onStep(p);
+        if (this.dress(i).draw(p, dt, s.phase === PHASE.GOAL && this.cheering === (i < 5 ? 0 : 1) && i % 5 > 0)) onStep(p);
       });
     }
     const { ball: b } = s;
@@ -252,13 +312,17 @@ export class Stage {
       if (d > 0.01 && d < 60) this.ball.quaternion.premultiply(q.setFromAxisAngle(new THREE.Vector3(-dy / d, 0, -dx / d), d / (0.11 * U * BALL_LOOKS)));
     }
     this.last = { x: b.x, y: b.y };
+    this.follow(b, s.fire, dt);
 
     const me = playing && s.me >= 0 ? s.players[s.me] : null;
     this.mine.visible = !!me;
     if (me) { place(me.x, me.y, 0, this.mine.position); this.arrow.position.y = 2.25 * U + 2 * Math.sin(performance.now() / 160); }
-    const to = playing && s.target >= 0 && s.target !== s.me ? s.players[s.target] : null;
+    // whom the pass goes to, or would go to
+    const goes = s.target >= 0 ? s.target : s.mate, to = playing && goes >= 0 && goes !== s.me ? s.players[goes] : null;
     this.next.visible = !!to;
     if (to) place(to.x, to.y, 0, this.next.position).setY(0.8);
+    this.mark.visible = playing && !!s.mark;
+    if (s.mark) { place((s.me < 5 ? 1 : -1) * PITCH.goal[0], s.mark.y, s.mark.z, this.mark.position); this.mark.material.color.set(s.style[s.me < 5 ? 0 : 1] >= 1 && s.charge >= 0.5 ? '#ff6a1a' : '#ffd23e'); }
     s.players.forEach((p, i) => {
       if (p.human < 0 || i === s.me) return;
       if (!this.tags.has(p.human)) {
@@ -278,18 +342,24 @@ export class Stage {
   look(camera, s, dt) {
     const wide = Math.min(1, Math.max(0, (camera.aspect - 1.3) / 0.9)); // 0 on a square screen, 1 on a phone
     const me = s.me >= 0 ? s.players[s.me] : null;
-    const x = me ? s.ball.x * 0.75 + me.x * 0.25 : s.ball.x, reach = 14.5 - 2 * wide;
+    // what matters is in front of whoever has the ball, and the goal when they aim at it
+    const ahead = !me || s.owner !== s.me ? 0 : (s.me < 5 ? 1 : -1) * (s.mark ? 9 : 2);
+    const x = (me ? s.ball.x * 0.75 + me.x * 0.25 : s.ball.x) + ahead, reach = 14.5 - 2 * wide;
+    const scorer = s.phase === PHASE.GOAL ? s.players[s.touched] : null; // the camera goes to them
     const calm = s.phase === PHASE.HALF_TIME || s.phase === PHASE.END;
-    const right = reach + (this.phone ? 2.5 : 0), follow = this.phone && x > 0 ? 1 : 0.85; // the right thumb hides that corner
-    const want = { x: calm ? 0 : Math.max(-reach, Math.min(right, x * follow)), y: calm ? 0 : s.ball.y * (0.35 + 0.15 * wide) };
+    const right = reach + (this.phone ? (s.mark ? 7 : 2.5) : 0), follow = this.phone && x > 0 ? 1 : 0.85; // the right thumb hides that corner
+    const want = { x: calm ? 0 : Math.max(-reach, Math.min(right, x * follow)), y: calm ? 0 : (s.ball.y * 0.75 + (me ?? s.ball).y * 0.25) * (0.5 + 0.25 * wide) };
+    if (scorer) Object.assign(want, { x: scorer.x, y: scorer.y });
     const e = this.eye ??= { ...want }, k = 1 - Math.exp(-dt * 3.2);
     e.x += (want.x - e.x) * k; e.y += (want.y - e.y) * k;
-    const back = 17.5 + (calm ? 3 : 0), high = 11.5 + (calm ? 2 : 0);
-    camera.position.copy(this.group.localToWorld(place(e.x * 0.9, e.y - back, high)));
+    const back = calm ? 20.5 : 16, high = calm ? 13.5 : 9.4; // low enough to see the feet, outside the plane that cuts the west wall
+    camera.position.copy(this.group.localToWorld(place(e.x * 0.9, Math.min(8, e.y) - back, high)));
     camera.up.set(0, 1, 0);
-    camera.lookAt(this.group.localToWorld(place(e.x, e.y - 0.6, 0)));
-    const fov = 34 - 7 * wide;
-    camera.fov = fov;
+    camera.lookAt(this.group.localToWorld(place(e.x, e.y - 0.6 + 1.6 * this.near, 0)));
+    this.near += ((scorer ? 1 : 0) - this.near) * k;
+    this.jolt *= Math.exp(-dt * 7);
+    camera.rotateZ(Math.sin(performance.now() / 22) * 0.012 * this.jolt);
+    camera.fov = (34 - 8 * wide) * (1 - 0.35 * this.near - 0.06 * this.jolt);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
     // The camera is beyond the ceiling and the west wall: its near plane is laid along them, so that nothing on this side is drawn

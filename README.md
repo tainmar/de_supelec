@@ -66,9 +66,16 @@ The Cratère is the sunken gym in the middle of the main building. Walk onto its
 |---|---|---|---|---|
 | left thumb | WASD / ZQSD or arrows | left stick | run | run |
 | green button | J, Space or left click | A | pass, to whom the stick shows; hold to lob | change player, or ask a teammate for the ball |
-| red button | K or right click | B or X | shoot; hold for more power | tackle; slide in a sprint |
+| red button | K or right click | B | shoot; hold for more power | tackle |
+| purple button | I, F or middle click | X | a move, see below | slide: further than a tackle, but one stays on the ground |
 | yellow button | L or E | Y | through ball | hold to close the carrier down |
 | **Sprint**, or push the stick past its rim | Shift | RB or RT | sprint | sprint |
+
+Nobody loses the ball to an opponent who only stands there: it takes a tackle, or a goalkeeper. Letting go of the stick puts the body between the ball and the closest opponent, which stops a tackle but not a slide.
+
+The move depends on where the stick is pushed, seen from the closest opponent (`crates/football/src/street.rs`): at them, the ball goes between their legs; to the side, past them; let go of or away from them, a roulette; in a sprint, over their head. Within 2 metres it leaves them behind and nobody can take the ball meanwhile. Further away, or the same move twice in a row, it gives nothing. The next one has to wait for about two seconds, during which the button is pale. Moves and won tackles fill the gauge of style of the team; when it is full, a shot held for half of the power or more is a super shot, and empties it.
+
+A white ring shows who would get the pass, and a yellow one in the goal where the shot being held goes.
 
 Someone who touches nothing for 10 seconds is played by the computer until they come back, and leaves the match after 5 minutes.
 

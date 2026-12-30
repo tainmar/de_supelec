@@ -208,10 +208,11 @@ export const SCENARIOS = {
     await phone.enter('Zinedine');
     await phone.until(() => window.__S.foot.playing && window.__S.foot.last, { seconds: 30 });
     const step = 1000 / 30;
-    let last = null, goals = 0, shooting = false, half = false;
+    assert.deepEqual(await misplaced(phone, '#foot'), []);
+    let last = null, goals = 0, shooting = false, half = false, moves = 0;
     for (let i = 0; i < 2400; i++) {
       await phone.frames(9, step);
-      const now = await phone.page.evaluate(() => { const { last: s } = window.__S.foot, m = window.__check.match; return s && m && { server: m, me: s.players[s.me], team: s.me < 5 ? 0 : 1, mine: s.owner === s.me, ball: s.ball }; });
+      const now = await phone.page.evaluate(() => { const { last: s } = window.__S.foot, m = window.__check.match; return s && m && { server: m, me: s.players[s.me], team: s.me < 5 ? 0 : 1, mine: s.owner === s.me, ball: s.ball, style: s.style, near: Math.min(...s.players.filter((p, i) => i % 5 && (i < 5) !== (s.me < 5)).map((p) => Math.hypot(p.x - s.players[s.me].x, p.y - s.players[s.me].y))) }; });
       if (!now) break;
       last = now;
       const { me, ball, team, mine, server } = now, goal = [team ? -20 : 20, 0];
@@ -220,16 +221,24 @@ export const SCENARIOS = {
       if (server.half && !half) { half = true; await phone.frames(1, step, { drawn: true }); await shot('second half'); }
       const to = mine ? goal : [ball.x, ball.y], d = Math.hypot(to[0] - me.x, to[1] - me.y) || 1;
       await phone.stick((to[0] - me.x) / d, (to[1] - me.y) / d);
-      if (shooting) { await phone.up(4); shooting = false; } else if (mine && d < 11) { await phone.down(4, ...await phone.middle('#foot .b-shoot')); shooting = true; }
+      // Chrome takes the other finger away with the one that leaves: the stick is let go of, and pushed again at the next turn
+      if (shooting) { await phone.up(4); await phone.stick(); shooting = false; } else if (mine && d < 11) { await phone.down(4, ...await phone.middle('#foot .b-shoot')); shooting = true; }
+      else if (mine && now.near < 1.8) {
+        await phone.tap('#foot .b-trick');
+        await phone.stick();
+        const beaten = await phone.page.evaluate(() => { const { classList: c } = document.getElementById('footFlair'), on = c.contains('on'); c.remove('on'); return on; });
+        if (beaten && moves++ === 0) { await phone.frames(1, step, { drawn: true }); await shot('move'); }
+      }
     }
     await phone.stick();
     assert.equal(last?.server.phase, 'End', 'the match goes to its end');
+    assert.ok(moves > 0 && last.style[0] + last.style[1] > 0, 'the moves work, and give style');
     const unlit = await phone.page.evaluate(() => window.__S.foot.stage.bodies.filter((b) => { let lit = false; b?.root.traverse((o) => { lit ||= o.isSkinnedMesh && /bib evening/.test(o.material.customProgramCacheKey()); }); return !lit; }).length);
     assert.equal(unlit, 0, 'players in bibs have the light of the evening');
     await phone.frames(10, step); await phone.frames(1, step, { drawn: true });
     await shot('final whistle');
     assert.match(await text(phone, '#footSay'), /Victoire|nul/i);
-    note(`${last.server.score.join(' - ')} after ${Math.round(last.server.tick / 60)} s of play`);
+    note(`${last.server.score.join(' - ')} after ${Math.round(last.server.tick / 60)} s of play, ${moves} moves`);
     assert.equal(await text(phone, '#footGoals'), last.server.score.join(' – '));
     await phone.tap('#footMenu'); await phone.tap('#footLeave');
     await phone.frames(20);

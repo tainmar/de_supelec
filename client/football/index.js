@@ -1,7 +1,7 @@
 // Five-a-side football in the gym of the school, the "Cratère". One walks in, presses E and plays; those who stay on the
 // campus see the match from the edge of the court or from the railings of the first floor.
 import * as THREE from '/vendor/three.module.js';
-import { FootballMatch, PHASE } from './match.js';
+import { ACT, FootballMatch, PHASE } from './match.js';
 import { PITCH, Stage, TEAMS, ground, toMap } from './stage.js';
 import { Controls } from './controls.js';
 import { floodlight } from '../render/evening.js';
@@ -11,6 +11,7 @@ const $ = (id) => document.getElementById(id);
 const NEAR = 1900;       // units from the pitch: closer, one watches the match
 const POLL = 10000;      // ms between two looks at the list of matches
 const DOZE = 10000;      // as in crates/football-server/src/room.rs
+const MOVES = { [ACT.NUTMEG]: 'Petit pont !', [ACT.ELASTICO]: 'Crochet !', [ACT.ROULETTE]: 'Roulette !', [ACT.FLICK]: 'Sombrero !' };
 
 export class Football {
   // game: { scene, camera, audio, phone, hello(): who one is, enter(), left(message), quest(id), toast(text), invite(url), touched() }
@@ -75,6 +76,7 @@ export class Football {
       this.humans = m.humans; this.names = m.names;
       this.stage?.setRoster(m.looks, new Map(m.humans.map((h) => [h.slot, h.name])));
     } else if (m.t === 'goal') {
+      this.stage?.celebrate(m.team);
       this.say(m.own ? 'Contre son camp !' : 'BUT !', `${m.who}${m.assist ? `, sur une passe de ${m.assist}` : ''}  ·  ${m.score[0]} – ${m.score[1]}`, 3600, TEAMS[m.team].color);
       if (this.playing) this.game.audio.football('crowd');
     } else if (m.t === 'end') {
@@ -95,6 +97,14 @@ export class Football {
     else if (kind === 'post') { audio.football('post', at(s.ball), Math.min(1, v / 14)); }
     else if (kind === 'net' || kind === 'save' || kind === 'tackle') audio.football(kind, at(s.ball));
     else if (kind === 'whistle' && this.playing) audio.football('whistle', null, s.phase === PHASE.HALF_TIME ? 2 : s.phase === PHASE.END ? 3 : 1);
+    else if (kind === 'trick') {
+      audio.football('trick', at(s.ball));
+      if (v >= 100) { this.flair(MOVES[v % 100], TEAMS[player < 5 ? 0 : 1].color); if (this.playing) audio.football('ooh'); }
+    } else if (kind === 'super') {
+      audio.football('super', at(s.ball));
+      this.stage?.shake();
+      this.flair('SUPER TIR !', '#ffb52e');
+    }
     if (kind === 'halftime') this.say('Mi-temps', `${s.score[0]} – ${s.score[1]}`, 4200);
   }
 
@@ -105,6 +115,16 @@ export class Football {
     el.classList.add('on');
     clearTimeout(this.sayTimer);
     this.sayTimer = setTimeout(() => el.classList.remove('on'), ms);
+  }
+
+  // The name of a move, thrown on the picture.
+  flair(text, color) {
+    if (!this.playing) return;
+    const el = $('footFlair');
+    el.textContent = text; el.style.color = color;
+    el.classList.remove('on');
+    void el.offsetWidth; // starts the animation again
+    el.classList.add('on');
   }
 
   pause(on) {
@@ -133,7 +153,7 @@ export class Football {
     this.game.camera.updateProjectionMatrix();
     this.controls.on = false; this.controls.reset();
     $('foot').classList.add('hidden');
-    $('footSay').classList.remove('on');
+    $('footSay').classList.remove('on'); $('footFlair').classList.remove('on');
     document.documentElement.classList.remove('football');
     history.replaceState(null, '', '/');
     return true;
@@ -194,17 +214,21 @@ export class Football {
     text('footClock', warm ? `Coup d’envoi dans ${Math.ceil(s.left)} s` : `${s.half ? '2e' : '1re'}  ${Math.floor(c / 60)}:${String(c % 60).padStart(2, '0')}`);
     text('footGoals', `${s.score[0]} – ${s.score[1]}`);
     const team = s.me < 5 ? 0 : 1, theirs = s.owner >= 0 && (s.owner < 5 ? 0 : 1) !== team;
-    if (theirs !== this.theirs) {
-      this.theirs = theirs;
-      const names = theirs ? ['Changer', 'Tacle', 'Presser'] : ['Passe', 'Tir', 'Profondeur'];
-      ['b-pass', 'b-shoot', 'b-through'].forEach((b, i) => { $('foot').querySelector('.' + b).textContent = names[i]; });
+    const full = s.style[team] >= 1, [ours, , others] = $('footStyle').children;
+    [ours, others].forEach((e, i) => { e.style.setProperty('--k', Math.round(s.style[i] * 100) + '%'); e.classList.toggle('full', s.style[i] >= 1); });
+    $('foot').classList.toggle('super', full && !theirs);
+    $('foot').classList.toggle('rest', s.rest > 0 && !theirs); // no move for a moment
+    if (theirs !== this.theirs || full !== this.full) {
+      Object.assign(this, { theirs, full });
+      const names = theirs ? ['Changer', 'Tacle', 'Presser', 'Glissade'] : ['Passe', full ? 'SUPER' : 'Tir', 'Profondeur', 'Geste'];
+      ['b-pass', 'b-shoot', 'b-through', 'b-trick'].forEach((b, i) => { $('foot').querySelector('.' + b).textContent = names[i]; });
     }
     const doze = now - this.controls.used > DOZE;
     const mates = this.humans.filter((h) => h.team === team).length, them = this.humans.length - mates;
     text('footHint', doze ? 'L’ordinateur joue pour toi : touche une commande pour reprendre'
       : warm ? `Échauffement : tout le campus est prévenu, les places vides vont aux ordinateurs`
       : s.phase === PHASE.KICKOFF ? `Tu joues avec les ${TEAMS[team].name}, vers la ${team ? 'gauche' : 'droite'}  ·  ${mates} contre ${them} et des ordinateurs`
-        : document.documentElement.classList.contains('touch') ? '' : theirs ? 'J changer de joueur · K tacle · L presser · Maj sprint' : 'J passe · K tir · L profondeur · Maj sprint');
+        : document.documentElement.classList.contains('touch') ? '' : theirs ? 'J changer de joueur · K tacle · I glissade · L presser · Maj sprint' : full ? 'Style au maximum : tiens K pour un super tir' : 'J passe · K tir · L profondeur · I geste · Maj sprint');
     text('footNet', `${Math.round(this.match.rtt)} ms`);
     $('footPower').classList.toggle('on', s.charge > 0.02);
     if (s.charge > 0.02) $('footPower').firstElementChild.style.width = s.charge * 100 + '%';

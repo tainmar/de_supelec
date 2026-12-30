@@ -570,12 +570,21 @@ html.football #hud, html.football #touchZones, html.football #touchPad, html.foo
 .fscore span { padding: 0 13px; font-size: 19px; font-variant-numeric: tabular-nums; }
 .fscore i { padding: 0 12px; font-style: normal; font-variant-numeric: tabular-nums; border-left: 1px solid var(--line); order: 4; }
 #foot.warm .fscore > :not(i) { display: none; }
+.fstyle { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 43px); left: 50%; transform: translateX(-50%) skewX(-14deg); display: flex; align-items: center; gap: 7px; pointer-events: none; }
+.fstyle b { font-size: 10px; font-weight: 900; letter-spacing: 1.5px; line-height: 10px; }
+.fstyle i { width: 92px; height: 7px; border-radius: 2px; background: linear-gradient(#2f74ff, #2f74ff) no-repeat right / var(--k, 0%) 100%, rgba(12, 14, 18, .7); }
+.fstyle i:last-child { background: linear-gradient(#f0402f, #f0402f) no-repeat left / var(--k, 0%) 100%, rgba(12, 14, 18, .7); }
+.fstyle i.full { background: #ffb52e; box-shadow: 0 0 9px 2px rgba(255, 170, 40, .8); }
+#foot.warm .fstyle { opacity: .55; }
+#footFlair { position: absolute; left: 50%; top: 64%; font-size: clamp(22px, 7vmin, 44px); font-weight: 900; font-style: italic; letter-spacing: -.5px; white-space: nowrap; opacity: 0; transform: translateX(-50%) rotate(-5deg); pointer-events: none; -webkit-text-stroke: 5px rgba(0, 0, 0, .7); paint-order: stroke fill; }
+#footFlair.on { animation: flair .95s ease-out; }
+@keyframes flair { 0% { opacity: 0; transform: translateX(-50%) rotate(-5deg) scale(1.7); } 14%, 70% { opacity: 1; transform: translateX(-50%) rotate(-5deg); } 100% { opacity: 0; transform: translate(-50%, -14px) rotate(-5deg); } }
 #footSay { position: absolute; top: 24%; left: 0; right: 0; text-align: center; opacity: 0; transform: scale(.92); transition: opacity .2s, transform .2s; pointer-events: none; }
 #footSay.on { opacity: 1; transform: none; }
 #footSay b { display: block; font-size: clamp(30px, 9vmin, 62px); font-weight: 900; letter-spacing: -1px; line-height: 1.1; }
 #footSay span { font-size: clamp(15px, 3.6vmin, 22px); }
 #footHint { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); transform: translateX(-50%); font-size: 13px; font-weight: 600; opacity: .9; width: max-content; max-width: 88vw; text-align: center; pointer-events: none; }
-html.touch #footHint { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 46px); font-size: 12px; }
+html.touch #footHint { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 58px); font-size: 12px; }
 #footNet { position: absolute; right: calc(env(safe-area-inset-right, 0px) + 12px); top: calc(env(safe-area-inset-top, 0px) + 10px); font-size: 11px; font-weight: 500; opacity: .6; pointer-events: none; }
 .fmenu { position: absolute; left: calc(env(safe-area-inset-left, 0px) + 12px); top: calc(env(safe-area-inset-top, 0px) + 8px); width: 42px; height: 42px; padding: 8px; border-radius: 10px; background: rgba(10, 12, 16, .45); }
 .fmenu svg { width: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; display: block; }
@@ -588,6 +597,9 @@ html.touch #footHint { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 4
 .fpad .b-pass, .fpad .b-pass:hover:not(:disabled) { right: calc(var(--R) + var(--f) * .95); bottom: var(--B); background: rgba(36, 140, 74, .62); }
 .fpad .b-shoot, .fpad .b-shoot:hover:not(:disabled) { right: var(--R); bottom: calc(var(--B) + var(--f) * .72); background: rgba(205, 55, 40, .62); }
 .fpad .b-through, .fpad .b-through:hover:not(:disabled) { right: calc(var(--R) + var(--f) * 1.12); bottom: calc(var(--B) + var(--f) * 1.12); background: rgba(205, 150, 25, .58); }
+.fpad .b-trick, .fpad .b-trick:hover:not(:disabled) { right: var(--R); bottom: calc(var(--B) + var(--f) * 1.8); background: rgba(124, 58, 200, .66); }
+#foot.rest .fpad .b-trick { opacity: .35; }
+#foot.super .fpad .b-shoot { border-color: #ffd23e; background: rgba(255, 120, 20, .9); box-shadow: 0 0 18px 5px rgba(255, 150, 30, .75); }
 .fpad .b-run, .fpad .b-run:hover:not(:disabled) { right: calc(var(--R) + var(--f) * 2.12); bottom: calc(var(--B) + var(--f) * .28); width: calc(var(--f) * .84); height: calc(var(--f) * .84); background: rgba(10, 12, 16, .45); }
 .fpad .b-through { font-size: clamp(10px, 2.9vmin, 13px); }
 .fpad button.down, .fpad button.down:hover:not(:disabled) { background: rgba(255, 255, 255, .55); }

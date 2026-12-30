@@ -1,14 +1,14 @@
-// The hands of a football player: thumbs, keyboard and mouse, or a gamepad. All give the same thing: a direction and four buttons.
+// The hands of a football player: thumbs, keyboard and mouse, or a gamepad. All give the same thing: a direction and five buttons.
 import { BUTTON } from './match.js';
 
-const { PASS, SHOOT, THROUGH, SPRINT } = BUTTON;
+const { PASS, SHOOT, THROUGH, SPRINT, TRICK } = BUTTON;
 // by place on the keyboard: the same on AZERTY and QWERTY
 const KEYS = {
-  KeyJ: PASS, Space: PASS, KeyK: SHOOT, KeyL: THROUGH, KeyE: THROUGH, ShiftLeft: SPRINT, ShiftRight: SPRINT,
+  KeyJ: PASS, Space: PASS, KeyK: SHOOT, KeyL: THROUGH, KeyE: THROUGH, KeyI: TRICK, KeyF: TRICK, ShiftLeft: SPRINT, ShiftRight: SPRINT,
 };
 const WAYS = { KeyW: [0, 1], KeyS: [0, -1], KeyA: [-1, 0], KeyD: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
-const MOUSE = { 0: PASS, 2: SHOOT };
-const PAD = { 0: PASS, 1: SHOOT, 2: SHOOT, 3: THROUGH, 5: SPRINT, 7: SPRINT };
+const MOUSE = { 0: PASS, 1: TRICK, 2: SHOOT };
+const PAD = { 0: PASS, 1: SHOOT, 2: TRICK, 3: THROUGH, 5: SPRINT, 7: SPRINT };
 const RADIUS = 46, DEAD = 0.16;
 const RUN = 1.45; // the thumb pushed that far past the rim sprints: no second finger needed
 

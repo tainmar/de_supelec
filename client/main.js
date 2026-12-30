@@ -604,6 +604,7 @@ function leaveRoom() {
   showCut();
   unlockPointer();
   hud.show(false);
+  hud.forget();
   resetGameState();
   updateClickToPlay();
   $('pcMenu').classList.add('alone');
@@ -2516,6 +2517,7 @@ foot = new Football({
   lost: showCut,
   enter() {
     hideNotice();
+    hud.forget();
     if (guide.on) guide.skip(); // there they are
     keys.clear();
     mouseButtons = mouseClicks = 0;

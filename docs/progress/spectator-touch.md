@@ -1,0 +1,25 @@
+---
+title: On a phone, a touch anywhere follows the next player
+status: in-progress
+priority: P1
+domain: bugs
+gpu: no
+assignee: Straussette
+files: client/touch.js, client/main.js, client/style.css, tools/check/scenarios.mjs
+---
+
+## What the player will see
+
+Once out of the round, « touchez l’écran pour changer » does what it says, wherever one touches. The stick, which moves nobody then, is gone. When there is nobody else to follow, the screen does not promise it.
+
+Part of the goal: controls that answer on a phone. Told by a player, with a picture.
+
+## Done when
+
+- A touch on the left half, on the right half, and a slow one all follow the next player.
+- With a single player to follow, the text gives the name only.
+- Nothing changes while one plays, nor for the free camera when nobody can be followed.
+
+## Where it stands
+
+The left half belonged to the stick even when out of the round, and a touch longer than 250 ms was taken for a look around. The scenario `watching` plays it and failed before the change.

@@ -1,0 +1,25 @@
+---
+title: The main hall is the last place where an iPhone cannot keep up
+status: ready
+priority: P1
+domain: performance
+gpu: no
+assignee: none
+files: client/bench.js, client/render/surface.js, client/render/sight.js, client/objects/hall.js
+---
+
+## What the player will see
+
+A sharp picture in the main hall, as everywhere else: today the phone draws it at 65 % of its size, and is still late now and then.
+
+## Done when
+
+- `/?bench=medium` on the iPhone 14 Pro Max: 60 images a second on average, 40 for the slowest 1 %, and a sharpness of 90 % or more in each group of three seconds.
+- `/?bench=details` also stands in the main hall, so that it says what each effect costs there.
+- The view `hall` of the ten views does not lose anything.
+
+## Where it stands
+
+Measured on 2026-12-30, medium quality, https, picture of 1398 x 549. From 30 to 42 s of the walk, a picture stays 22 ms at 65 % of the size, 5 of which are spent by the page itself; everywhere else, 17 ms at the full size. So it is the graphics card, and more than the number of pixels: at 65 % there are less than half of them. On a computer that place is one of the lightest (120 draws, 110,000 triangles). To look at first: what is drawn several times over the same pixel (glass, boards, the sculpture), and what is far behind the walls of the hall. The phone is also warmer at the end of the walk: a walk that starts there would tell.
+
+The old look, online until that day: 59.9 and 48.1 on the same phone, a picture of 1398 x 480.

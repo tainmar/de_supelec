@@ -232,8 +232,11 @@ void main() {
 #ifdef PLAIN
   float o = 0.0;
 #else
-  float z = textureLod(depth, at, 0.0).r, w = (planes.y - z * (planes.y - planes.x)) / (planes.x * planes.y);
-  float o = 0.4 * occlusion(at, z, w, px, 22.0) * smoothstep(1.0 / 2600.0, 1.0 / 900.0, w);
+  // from the middle of a pixel of the depth: from anywhere else, the two sides of a slanted wall are not at the same distance
+  // once rounded to theirs, and stripes appear on it when only a part of the buffers is drawn
+  vec2 here = (floor(at / px) + 0.5) * px;
+  float z = textureLod(depth, here, 0.0).r, w = (planes.y - z * (planes.y - planes.x)) / (planes.x * planes.y);
+  float o = 0.4 * occlusion(here, z, w, px, 22.0) * smoothstep(1.0 / 2600.0, 1.0 / 900.0, w);
 #endif
   c *= mix(vec3(1.0), vec3(0.3, 0.24, 0.26), min(o * 1.9, 0.8) * smoothstep(1.6, 0.4, grey(c)));
   // as a film lets light in: shoulders that keep their colour, then warm lights against blue shade
@@ -255,6 +258,8 @@ export function cornersOff(off) { if (off) developed.defines.PLAIN = 1; else del
 export function develop(outputPass, camera) {
   const usual = outputPass.material, uniforms = Object.assign(outputPass.uniforms, { depth: { value: null }, planes: { value: new THREE.Vector2(camera.near, camera.far) }, eye: { value: 1 }, part: { value: new THREE.Vector2(1, 1) } });
   usual.vertexShader = usual.vertexShader.replace('varying vec2 vUv;', 'uniform vec2 part;\nvarying vec2 vUv;').replace('vUv = uv;', 'vUv = uv * part;');
+  usual.fragmentShader = usual.fragmentShader.replace('varying vec2 vUv;', 'uniform vec2 part;\nvarying vec2 vUv;')
+    .replace('texture2D( tDiffuse, vUv )', 'texture2D( tDiffuse, min( vUv, part - 0.5 / vec2( textureSize( tDiffuse, 0 ) ) ) )'); // nothing of what is not drawn
   const mine = new THREE.ShaderMaterial({ uniforms, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: DEVELOP, toneMapped: false, depthTest: false, depthWrite: false });
   developed = mine;
   const render = outputPass.render.bind(outputPass);

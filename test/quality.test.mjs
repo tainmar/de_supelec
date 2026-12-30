@@ -203,3 +203,11 @@ test('after a smooth place, one so heavy that the smallest size is still late ke
   walk(s, 30, () => 9);
   assert.equal(s.part, 1, 'and the full size comes back afterwards');
 });
+
+test('low power mode after a heavy place: the full size comes back, although every picture is late', () => {
+  const s = new Sharpness();
+  walk(s, 25, (part, at) => (at < 10 ? 9 : 10 + 32 * part ** 2));
+  assert.ok(s.part < 0.7, 'small in the heavy place');
+  walk(s, 40, () => 33); // light places, but the phone shows 30 pictures a second at most
+  assert.equal(s.part, 1);
+});

@@ -79,6 +79,7 @@ test('a late answer from before a half turn cannot hide the first frame back', (
   picture();
   assert.ok(item.hidden, 'a wall still hides the object in a steady view');
   picture(true);
+  assert.ok(!item.hidden, 'nearby furniture is available to the mirror when behind the player');
   picture();
   assert.ok(!item.hidden, 'an answer already read before the turn is stale too');
 });

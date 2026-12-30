@@ -58,7 +58,12 @@ export class Occlusion {
       const { mesh } = item;
       mesh.visible = false;
       if (item.out || item.near.containsPoint(eye)) { item.hidden = item.valid = false; continue; }
-      if (!frustum.intersectsBox(item.box)) { item.away = true; continue; }
+      if (!frustum.intersectsBox(item.box)) {
+        // Nearby objects must also be available to the mirror behind the player.
+        if (item.valid && item.box.distanceToPoint(eye) < NEAR) item.hidden = item.valid = false;
+        item.away = true;
+        continue;
+      }
       // Measure on return. The camera can swing to the other side of a player who has hardly moved.
       if (item.away && item.valid && (item.eye.distanceTo(eye) > MOVED || item.box.distanceToPoint(eye) < NEAR)) item.hidden = item.valid = false;
       item.away = false;

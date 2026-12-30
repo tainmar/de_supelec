@@ -45,7 +45,7 @@ function louvres(c) {
 // Saucer of cream glass hanging under the ceiling, open at the top: its profile, and how much each part glows.
 function dome() {
   const profile = [[0, -13], [5, -12.8], [10, -12], [14, -10.4], [16.4, -8], [17, -6.6], [16.6, -6.2], [15, -8.4], [8, -10.4], [0, -11]];
-  const g = new THREE.LatheGeometry(profile.map(([x, y]) => new THREE.Vector2(x, y)), 36), p = g.attributes.position, color = [];
+  const g = new THREE.LatheGeometry(profile.map(([x, y]) => new THREE.Vector2(x, y)), 24), p = g.attributes.position, color = [];
   for (let i = 0; i < p.count; i++) {
     const r = Math.hypot(p.getX(i), p.getZ(i)) / 17, k = p.getY(i) > -6.7 ? 3 : 1.1 + 1.5 * Math.max(0, 1 - r * r) + 0.5 * r ** 8;
     color.push(k, k * 0.82, k * 0.45);

@@ -9,6 +9,8 @@ import { SUN_GLSL } from './sun.js';
 import { dressed } from './evening.js';
 
 const NEAR = 1500; // within this distance the trees have all their leaves
+const FAR = 4000; // beyond this one, a hundred metres, a phone draws a third of the simple version
+const SIMPLE = 6, SIMPLEST = 18; // see thin, below
 // limbs, boughs of each limb, sprays of each bough; spray: half its length, relative to the radius of the crown.
 export const KINDS = {
   oak: { variants: 3, limbs: 11, boughs: 7, sprays: 24, spray: 0.115, needles: 0 },
@@ -32,7 +34,7 @@ export function grow(kind, { limbs, boughs, sprays, spray, needles }, seed, thin
   const V = (x, y, z) => new THREE.Vector3(x, y, z), at = V(), a1 = V(), a2 = V(), d = V(), n = V();
   // bent tube through the points, from one radius to the other
   const tube = (pts, r0, r1, sides, foot = 0) => {
-    const curve = new THREE.CatmullRomCurve3(pts), N = pts.length > 2 ? (thin > 1 ? 3 : 7) : 2, base = wood.pos.length / 3, len = curve.getLength();
+    const curve = new THREE.CatmullRomCurve3(pts), N = pts.length > 2 ? (thin === SIMPLEST ? 2 : thin > 1 ? 3 : 7) : 2, base = wood.pos.length / 3, len = curve.getLength();
     for (let i = 0; i <= N; i++) {
       const t = i / N;
       curve.getPoint(t, at); curve.getTangent(t, d);
@@ -55,8 +57,10 @@ export function grow(kind, { limbs, boughs, sprays, spray, needles }, seed, thin
   const fold = thin > 1 ? 2 : 1;
   // foot, direction, middle of the bough: a folded card, bent downwards. Flat when there are few of them: eight triangles become two
   const hang = (p, dir, bough) => {
-    if (count++ % thin) return;
-    const s = R * spray * (0.75 + r() * 0.5) * (thin > 1 ? Math.sqrt(thin) * 0.95 : 1), w = s * (needles ? 0.62 : 0.8), droop = 0.15 + r() * 0.4, tone = r(), base = leaf.pos.length / 3;
+    const which = count++;
+    if (which % Math.min(thin, SIMPLE)) return;
+    if (which % thin) { for (let i = 0; i < 6; i++) r(); return; } // so that what follows is where it is in the simple version
+    const s = R * spray * (0.75 + r() * 0.5) * (thin === SIMPLEST ? 3 : thin > 1 ? Math.sqrt(thin) * 0.95 : 1), w = s * (needles ? 0.62 : 0.8), droop = 0.15 + r() * 0.4, tone = r(), base = leaf.pos.length / 3;
     side.set(r() - 0.5, (r() - 0.5) * 0.7, r() - 0.5).cross(dir).normalize();
     up.crossVectors(side, dir).normalize();
     for (let j = 0; j < 3; j += fold) for (let i = -1; i <= 1; i += fold) {
@@ -74,7 +78,7 @@ export function grow(kind, { limbs, boughs, sprays, spray, needles }, seed, thin
   };
   const lean = V((r() - 0.5) * 0.03, 0, (r() - 0.5) * 0.03), trunk = (t) => V(lean.x * t * t * 2, t, lean.z * t * t * 2);
   const round = kind === 'oak' || kind === 'bush', topOf = round ? 0.62 : 0.97, thick = 0.03;
-  tube([trunk(0), trunk(topOf * 0.35), trunk(topOf * 0.7), trunk(topOf)], thick, round ? 0.011 : 0.002, thin > 1 ? 7 : 12, 0.45);
+  tube([trunk(0), trunk(topOf * 0.35), trunk(topOf * 0.7), trunk(topOf)], thick, round ? 0.011 : 0.002, thin === SIMPLEST ? 4 : thin > 1 ? 7 : 12, 0.45);
   for (let i = 0; i < limbs; i++) {
     const turn = i * 2.39996 + r() * 0.5, f = (i + 0.5) / limbs;
     const from = V(), to = V(), c = Math.cos(turn), s = Math.sin(turn);
@@ -93,7 +97,7 @@ export function grow(kind, { limbs, boughs, sprays, spray, needles }, seed, thin
     }
     const bend = V().lerpVectors(from, to, 0.5);
     bend.y += round ? -0.02 + r() * 0.05 : 0.012;
-    tube([from, bend, to], round ? 0.0105 : 0.004, 0.0028, thin > 1 ? 4 : 6);
+    tube([from, bend, to], round ? 0.0105 : 0.004, 0.0028, thin === SIMPLEST ? 3 : thin > 1 ? 4 : 6);
     for (let b = 0; b < boughs; b++) {
       const y = 1 - 2 * ((b + 0.5) / boughs), w = Math.sqrt(1 - y * y), t = b * 2.39996 + r(), bough = V();
       if (kind === 'pine') bough.lerpVectors(from, to, (b + 1) / boughs).add(V(-s, 0, c).multiplyScalar((b % 2 ? 1 : -1) * reach * 0.35 * r()));
@@ -257,10 +261,11 @@ void main() {
 #endif
 }`;
 
-// light: small screens and slow machines, which keep the far version everywhere.
+// light: small screens and slow machines, which never have all the leaves.
 export class Trees {
   constructor(entities, sun, sunDir, time, light) {
     this.group = new THREE.Group();
+    this.light = light;
     this.near = []; // per batch of trees: its detailed meshes and its simple ones
     const trees = entities.filter((e) => e.classname === 'env_tree');
     if (!trees.length) return;
@@ -281,7 +286,7 @@ export class Trees {
           };
         });
         if (!spots.length) continue;
-        const meshes = (light ? [6] : [1, 6]).map((thin) => grow(kind, look, v, thin).map((g, i) => {
+        const meshes = (light ? [SIMPLE, SIMPLEST] : [1, SIMPLE]).map((thin) => grow(kind, look, v, thin).map((g, i) => {
           const mesh = new THREE.InstancedMesh(g, i ? wood : leaves, spots.length);
           mesh.setColorAt(0, spots[0].tone); // creates the colours
           mesh.frustumCulled = false;
@@ -295,12 +300,12 @@ export class Trees {
     this.place(null);
   }
 
-  // Shares the trees between the two versions. eye null: all detailed, for the shadows.
+  // Shares the trees between the two versions. eye null: all in the first one, for the shadows.
   place(eye) {
     for (const { spots, meshes } of this.near) {
       const count = meshes.map(() => 0);
       for (const s of spots) {
-        const k = meshes.length < 2 || !eye || Math.hypot(s.x - eye.x, s.z - eye.z) < NEAR ? 0 : 1;
+        const k = !eye || Math.hypot(s.x - eye.x, s.z - eye.z) < NEAR ? 0 : 1;
         for (const mesh of meshes[k]) { mesh.setMatrixAt(count[k], s.m); mesh.setColorAt(count[k], s.tone); }
         count[k]++;
       }
@@ -310,13 +315,19 @@ export class Trees {
     this.seen = null;
   }
 
-  // Low quality: the simple version everywhere, and only the trees in view.
-  placeSeen(frustum, occlusion) {
-    for (const { spots } of this.near) for (const s of spots) s.test ??= occlusion.add(s.ball.getBoundingBox(new THREE.Box3()));
-    const seen = this.near.map(({ spots }) => spots.filter((s) => !s.test.hidden && !s.test.out && frustum.intersectsSphere(s.ball)));
+  // Low and medium quality: the simple version, on a phone the simplest far away, and only the trees in view.
+  placeSeen(frustum, occlusion, eye) {
+    for (const { spots } of this.near) for (const s of spots) {
+      s.test ??= occlusion.add(s.ball.getBoundingBox(new THREE.Box3()));
+      s.far = Math.hypot(s.x - eye.x, s.z - eye.z) > FAR * (s.far ? 0.95 : 1.05); // not back and forth at each step
+    }
+    const seen = this.near.flatMap(({ spots }) => {
+      const list = spots.filter((s) => !s.test.hidden && !s.test.out && frustum.intersectsSphere(s.ball));
+      return this.light ? [list.filter((s) => !s.far), list.filter((s) => s.far)] : [[], list];
+    });
     if (this.seen?.every((list, i) => list.length === seen[i].length && list.every((s, k) => s === seen[i][k]))) return;
     this.near.forEach(({ meshes }, i) => meshes.forEach((pair, k) => {
-      const list = k === meshes.length - 1 ? seen[i] : [];
+      const list = seen[i * 2 + k];
       for (const mesh of pair) {
         list.forEach((s, j) => { mesh.setMatrixAt(j, s.m); mesh.setColorAt(j, s.tone); });
         mesh.count = list.length;

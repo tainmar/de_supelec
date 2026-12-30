@@ -49,7 +49,7 @@ The 8 subjects are those the school's 2009-2010 brochure lists for the first two
 
 ### Student lists and lipdub
 
-In the corridor of the student clubs, panels show the *listes BDE* of every year from 1993 to 2017: the one that won and became the BDE, and the one that lost, the *BDL*. Face a year and press **E** (on a phone, the action button) to choose a list and watch its *chorée*. In the opposite corridor, in the east wing, a screen plays the Supélec lipdub of 2010.
+In the corridor of the student clubs, panels show the *listes BDE* of every year from 1993 to 2017: the one that won and became the BDE, and the one that lost, the *BDL*. Face a year and press **E** (on a phone, the action button) to choose a list and watch its *choré*. In the opposite corridor, in the east wing, a screen plays the Supélec lipdub of 2010.
 
 Names, years, results and video ids are in `shared/lists.js`. Up to 2013 they come from [a video of January 2014](https://www.youtube.com/watch?v=FHCrOXOQ3RQ) that presents every list. Who won in 2014, 2015 and 2017 was not found, and neither were the opponents of 2014 and 2015, nor some logos and videos: corrections are welcome. The videos stay on YouTube and play in its own player, which is only loaded once someone chooses to watch.
 

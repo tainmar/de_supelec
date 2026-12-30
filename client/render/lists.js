@@ -63,7 +63,7 @@ function drawPanel(c, panel, w, h, logos) {
   });
   if (all.length < panel.cols * panel.rows) { // the free place at the end
     const x = w - cw / 2, y = h - ch / 2;
-    write(c, 'Leurs chorées', x, y - 5, 4.6, cw - 6, NAVY);
+    write(c, 'Leurs chorés', x, y - 5, 4.6, cw - 6, NAVY);
     write(c, 'sont à revoir ici :', x, y + 0.5, 3.4, cw - 6, NAVY, false);
     write(c, 'vise une année', x, y + 5, 3.4, cw - 6, NAVY, false);
   }

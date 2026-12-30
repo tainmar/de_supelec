@@ -6,7 +6,7 @@
 export const TEASER = 'FHCrOXOQ3RQ', LIPDUB = '62vQ6b1aRYk';
 
 // id: { name, logo: its picture is in client/assets/listes, plain names otherwise, videos: [[YouTube id, title]] }
-const DANCE = 'La chorée';
+const DANCE = 'La choré';
 export const LISTS = {
   declic: { name: 'Déclic' }, foudre: { name: 'Coup de Foudre' }, copains: { name: 'Les Copains d’Abord' }, supersonic: { name: 'Supersonic' },
   bossa: { name: 'Bossa Nova' }, cobra: { name: 'Odyssée → Cobra' }, elements: { name: 'Les XIII Éléments' }, phenix: { name: 'Phénix' },
@@ -15,12 +15,12 @@ export const LISTS = {
   oryzon: { name: 'Oryzon', logo: true }, fgh: { name: 'FGH', logo: true }, dklik: { name: 'D’klik', logo: true }, equinox: { name: 'Equinox', logo: true },
   impulsion: { name: 'Impulsion', logo: true }, tektonic: { name: 'Tek’Tonic', logo: true },
   'shake-it': { name: 'Shake It !', logo: true, videos: [['pBcF4ZqS0Mg', DANCE]] },
-  imagin: { name: 'Imag’In', logo: true, videos: [['Fh1ytOIWKow', DANCE], ['R7gVtCL3dg0', 'La chorée des fillots']] },
+  imagin: { name: 'Imag’In', logo: true, videos: [['Fh1ytOIWKow', DANCE], ['R7gVtCL3dg0', 'La choré des fillots']] },
   enjoy: { name: 'Enjoy', logo: true, videos: [['CGQFmQ2XpT0', DANCE]] }, emotion: { name: 'Emotion', logo: true },
   'wake-up': { name: 'Wake Up', logo: true, videos: [['nSCzk20OSxc', DANCE]] }, connexion: { name: 'Connexion', logo: true, videos: [['SwUM8D-A51E', DANCE]] },
   extend: { name: 'eXtend', logo: true, videos: [['YnhvtnA2j04', DANCE]] },
-  voodoo: { name: 'Voodoo', logo: true, videos: [['fCKBqM_vWz8', DANCE], ['xc2P9Rcuf0I', 'La chorée, autre vidéo']] },
-  dixit: { name: 'Dix’It', logo: true, videos: [['bOtQpUNDFg8', DANCE], ['miy7DK0Y_KU', 'La chorée, autre vidéo']] }, insomnia: { name: 'Insomnia', logo: true },
+  voodoo: { name: 'Voodoo', logo: true, videos: [['fCKBqM_vWz8', DANCE], ['xc2P9Rcuf0I', 'La choré, autre vidéo']] },
+  dixit: { name: 'Dix’It', logo: true, videos: [['bOtQpUNDFg8', DANCE], ['miy7DK0Y_KU', 'La choré, autre vidéo']] }, insomnia: { name: 'Insomnia', logo: true },
   reflex: { name: 'Reflex', logo: true }, dlight: { name: 'd’light', logo: true },
   switchon: { name: 'Switch’On', logo: true, videos: [['Ar2FqKqlS0g', DANCE]] }, pyros: { name: 'Pyros', logo: true, videos: [['rWePqKa9p7w', DANCE]] },
   mixup: { name: 'Mix’Up', logo: true, videos: [['RFykd2CGVss', DANCE], ['foAxtKK-PkM', 'Le film de campagne']] },

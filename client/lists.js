@@ -40,7 +40,7 @@ export class ListsMenu {
       const { name, logo, videos } = LISTS[id], b = button('', () => this.showList(id, tag, y), 'list' + (tag === 'BDE' ? ' won' : ''));
       const picture = el('span', 'logo');
       if (logo) picture.append(Object.assign(new Image(), { src: `/client/assets/listes/${id}.webp`, alt: '', loading: 'lazy' }));
-      b.append(picture, el('span', 'about', '', el('b', '', name), el('small', '', `${tag ? tag + ' · ' : ''}${videos ? '▶ ' + (videos.length > 1 ? videos.length + ' vidéos' : 'chorée') : 'pas de vidéo retrouvée'}`)));
+      b.append(picture, el('span', 'about', '', el('b', '', name), el('small', '', `${tag ? tag + ' · ' : ''}${videos ? '▶ ' + (videos.length > 1 ? videos.length + ' vidéos' : 'choré') : 'pas de vidéo retrouvée'}`)));
       b.disabled = !videos;
       return b;
     };

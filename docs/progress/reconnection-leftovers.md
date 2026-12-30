@@ -1,11 +1,11 @@
 ---
 title: What a cut still spoils
-status: ready
+status: in-progress
 priority: P2
 domain: bugs
 gpu: no
-assignee: none
-files: client/style.css, client/link.js, client/main.js, client/football/index.js, crates/server/src/room.rs, tools/check/scenarios.mjs
+assignee: JustinPar
+files: client/style.css, client/link.js, client/main.js, client/football/index.js, crates/server/src/room.rs, crates/server/src/quests.rs, crates/football-server/src/room.rs, tools/check/scenarios.mjs
 ---
 
 ## What the player will see
@@ -25,3 +25,12 @@ Nothing covers a button while the network is away, what one has written is heard
 ## Where it stands
 
 Found by the QA of `reconnection`; none of it prevents from playing on.
+
+- The banner has its own room above the menus, which move down by 20 pixels meanwhile (`screens`, and `rounds` for the buying menu).
+- The server says that it has seen the commands it drops, so nothing said before them is said twice.
+- Of the words written during one cut the page keeps five, as many as the server hears at once, and says which ones will not leave.
+- The end of a football match and the grade of an exam are told again to whoever comes back within a minute; the page shows them once (`last-whistle`, `crates/server/tests/come_back.rs`).
+- « Pas de réseau pour le moment. Réessaie dans un instant. » instead of « Failed to fetch ».
+- Time goes at the same speed for whoever is cut off as for the others.
+
+Not done: a bubble in the world can still pass behind the banner for a moment.

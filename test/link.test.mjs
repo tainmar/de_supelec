@@ -95,6 +95,18 @@ test('when nothing arrives for three seconds one is told, and three seconds late
   assert.deepEqual(heard(), ['found', 'welcome']);
 });
 
+test('of the words written during a cut, one knows which will not leave', () => {
+  const link = enter(), say = (m) => ({ t: 'chat', m });
+  sockets[0].cut();
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map((n) => link.keep(say(n), 10)), [true, true, true, true, true, false, false], 'as many as the server hears at once');
+  assert.ok(link.keep({ t: 'team', team: 'T' }, 10), 'the rest is not counted with them');
+  sockets[1].open();
+  sockets[1].say({ t: 'welcome', code: 'ABCDE', key: KEY, back: 1 });
+  link.seen(10, 11);
+  assert.equal(sockets[1].sent.filter((m) => m.t === 'chat').length, 5);
+  assert.ok(link.keep(say(8), 12), 'and one speaks again');
+});
+
 test('what must arrive is said again by the next connection, unless the server had it', () => {
   const link = enter(), told = (n) => sockets[n].sent.filter((m) => m.t !== 'campus' && m.t !== 'back'), say = (m) => ({ t: 'chat', m });
   link.keep(say('one'), 10);

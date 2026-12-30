@@ -120,6 +120,38 @@ fn coming_back_does_not_change_the_credit_of_commands() {
 }
 
 #[test]
+fn a_command_that_comes_too_late_to_count_is_known_to_have_arrived() {
+    let mut room = room("campus");
+    let (alice, ear) = join(&mut room, "Alice");
+    let from = room.p(alice).last_seq;
+    // ten seconds of commands at once, as after a network that held everything back
+    for n in 0..10 {
+        let list: Vec<Value> = (1..=64).map(|i| json!([from + n * 64 + i, 0, 0, 0, 0, 0])).collect();
+        room.commands(alice, &json!(list));
+    }
+    ear.forget();
+    room.steps(4);
+    assert_eq!(ear.of_type("s").pop().unwrap()["ack"].as_i64(), Some(i64::from(from) + 640));
+    assert!(room.p(alice).credit < 10, "and they do not count for more than real time allows");
+}
+
+#[test]
+fn a_grade_given_during_a_cut_is_told_again() {
+    let mut room = room("campus");
+    let (alice, ear, key) = welcomed(&mut room, "Alice");
+    room.put(alice, [-700.0, -1700.0, 274.0]); // Amphi Ferrié
+    room.say(alice, json!({ "t": "exam", "s": "maths" }));
+    room.say(alice, json!({ "t": "answers", "a": [0, 0, 0, 0] }));
+    let grade = ear.of_type("grade").pop().unwrap();
+    room.part(alice, 0, false, None);
+    room.seconds(5.0);
+    assert_eq!(come_back(&mut room, &key).unwrap().1.of_type("grade"), [grade]);
+    // it is old news a minute later
+    room.seconds(rules::COME_BACK);
+    assert!(come_back(&mut room, &key).unwrap().1.of_type("grade").is_empty());
+}
+
+#[test]
 fn time_goes_at_the_same_speed_for_whoever_is_cut_off() {
     let mut room = room("campus");
     let (alice, _ear, key) = welcomed(&mut room, "Alice");

@@ -461,7 +461,7 @@ impl Room {
         let before = std::mem::replace(&mut p.link, link.take()?);
         before.close(CLOSE_AGAIN, "again");
         p.visit += 1;
-        (p.lost, p.away, p.credit) = (None, false, MAX_CREDIT);
+        (p.lost, p.away) = (None, false);
         // whatever was on its way to them may never have arrived
         (p.last_world_version, p.last_people, p.roster_due) = (0, 0, true);
         self.roster_dirty = true;

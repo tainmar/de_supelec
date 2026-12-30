@@ -120,6 +120,11 @@ export class Mesher {
       for (let t = 0; t <= steps; t++) { const w = t / steps; path.push(b.map((x, k) => from[k] * (1 - w) ** 2 + x * 2 * w * (1 - w) + to[k] * w * w)); }
     }
     path.push(points.at(-1));
+    this.sweep(path, r, sides);
+  }
+
+  // The same through every point of a path as it is, for what is curved everywhere. r: its radius, or that at each point.
+  sweep(path, r, sides) {
     const first = this.b.pos.length / 3, idx = this.b.idx, unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
     const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
     let side = null;
@@ -129,12 +134,12 @@ export class Mesher {
       const dot = side[0] * d[0] + side[1] * d[1] + side[2] * d[2];
       side = unit(side.map((x, k) => x - d[k] * dot));
       const up = cross(d, side);
-      for (let k = 0; k <= sides; k++) { const a = (k / sides) * TAU, n = side.map((x, m) => x * Math.cos(a) + up[m] * Math.sin(a)); this.vertex(p.map((x, m) => x + n[m] * r), n, [k, i]); }
+      for (let k = 0; k <= sides; k++) { const a = (k / sides) * TAU, n = side.map((x, m) => x * Math.cos(a) + up[m] * Math.sin(a)); this.vertex(p.map((x, m) => x + n[m] * (r[i] ?? r)), n, [k, i]); }
       if (i) for (let k = 0; k < sides; k++) { const o = first + (i - 1) * (sides + 1) + k, w = sides + 1; idx.push(o, o + 1, o + w + 1, o, o + w + 1, o + w); }
     });
   }
 
-  // Turned shape: profile of [radius, height] around an axis through c. axis: 2 upright, 1 lying along y.
+  // Turned shape: profile of [radius, height] around an axis through c. axis: 2 upright, 1 lying along y, 0 along x.
   turn(c, profile, sides = 20, axis = 2) {
     if (this.coarse) sides = Math.max(5, Math.ceil(sides * (this.coarse > 1 ? 0.4 : 0.6)));
     const first = this.b.pos.length / 3, idx = this.b.idx, N = profile.length;
@@ -143,7 +148,8 @@ export class Mesher {
       for (let k = 0; k <= sides; k++) {
         const a = (k / sides) * TAU, x = Math.cos(a), y = Math.sin(a);
         if (axis === 2) this.vertex([c[0] + x * r, c[1] + y * r, c[2] + h], [x * nr, y * nr, nh], [k, h]);
-        else this.vertex([c[0] + y * r, c[1] + h, c[2] + x * r], [y * nr, nh, x * nr], [k, h]);
+        else if (axis) this.vertex([c[0] + y * r, c[1] + h, c[2] + x * r], [y * nr, nh, x * nr], [k, h]);
+        else this.vertex([c[0] + h, c[1] + x * r, c[2] + y * r], [nh, x * nr, y * nr], [k, h]);
         if (i && k < sides) { const o = first + (i - 1) * (sides + 1) + k, w = sides + 1; idx.push(o, o + 1, o + w + 1, o, o + w + 1, o + w); }
       }
     });

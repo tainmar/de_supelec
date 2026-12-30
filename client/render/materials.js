@@ -126,6 +126,7 @@ const cloth = (tint) => ({ id: 'weave', size: 26, tint, normal: 1, wear: 0.12, f
 export const FURNITURE = {
   ash: { id: 'paleWood', size: 46, tint: [0.62, 0.74, 0.92], normal: 0.22, wear: 0.04, gloss: 1.04 },
   oak: { id: 'paleWood', size: 60, tint: [0.92, 0.8, 0.62], normal: 0.35, wear: 0.05, gloss: 1.05 },
+  beech: { id: 'paleWood', size: 84, tint: [1.3, 0.96, 0.15], normal: 0.35, wear: 0.1, gloss: 0.45, f0: 0.02 }, // the orange benches of the laboratories
   linen: cloth([0.92, 0.9, 0.86]), fabricBlue: cloth([0.075, 0.125, 0.26]), fabricRed: cloth([0.42, 0.05, 0.04]), fabricGreen: cloth([0.14, 0.24, 0.09]), fabricOchre: cloth([0.62, 0.34, 0.06]), fabricGrey: cloth([0.2, 0.2, 0.21]),
   rugRed: { ...cloth([0.36, 0.07, 0.05]), size: 40 }, rugBlue: { ...cloth([0.08, 0.13, 0.24]), size: 40 }, rugSand: { ...cloth([0.6, 0.48, 0.33]), size: 40 },
 };

@@ -568,34 +568,67 @@ fn wherever_a_newcomer_goes_the_guide_walks_like_anybody() {
     }
 }
 
-/// With the thumb held towards the guide, and nothing else: some paces behind them, and up to them when they stand and wait.
-#[test]
-fn whoever_walks_straight_towards_the_guide_gets_round_the_railing_of_the_stairs() {
-    for (seed, apart) in (1..=4).flat_map(|seed| [60.0, 80.0, 95.0, 110.0].map(|apart| (seed, apart))) {
-        let mut r = seeded_room("campus", seed);
-        let (a, _) = newcomer(&mut r, "Alice");
-        follow(&mut r, a, Stage::Meet, true);
-        let (from, mut watch, mut stood, mut was) = (r.time, Watch::default(), 0, [0.0; 2]);
-        while r.players[&a].sim.origin[2] > 200.0 {
-            let (now, o, p) = (stage(&r, a).unwrap(), r.players[&a].sim.origin, person(&r, a));
-            let (dx, dy, number) = (p.x - o[0], p.y - o[1], p.id);
-            let what = format!("{now:?} at {o:?}, the guide at {:?}, seed {seed}, {apart} apart", (p.x, p.y, p.z));
-            assert!(r.time - from < 70_000.0 && now != Stage::Over, "{what}");
-            stood = if hypot(&[p.x - was[0], p.y - was[1]]) < 0.1 { stood + 1 } else { 0 };
-            was = [p.x, p.y];
-            match now {
-                Stage::Meet => r.say(a, json!({ "t": "talk", "n": number })),
-                Stage::Door => r.press(a, btn::USE, 0.0, 90.0),
-                _ => {
-                    let run = if now == Stage::Run { btn::SPRINT } else { 0 };
-                    let near = if stood > 64 { 45.0 } else { apart };
-                    let keys = if hypot(&[dx, dy]) > near { btn::FORWARD | run } else { 0 };
-                    r.press(a, keys, 0.0, dy.atan2(dx).to_degrees());
-                }
+/// With the thumb held towards the guide, or in their steps: some paces behind them, and up to them when they stand and wait.
+/// Until the pitch; returns the seconds it took.
+fn walk_towards(seed: u64, apart: f64, in_their_steps: bool) -> f64 {
+    let mut r = seeded_room("campus", seed);
+    let (a, _) = newcomer(&mut r, "Alice");
+    follow(&mut r, a, Stage::Meet, true);
+    let (from, mut stood, mut was, mut steps, mut n) = (r.time, 0, [0.0; 2], VecDeque::new(), 0);
+    while stage(&r, a) != Some(Stage::There) {
+        let (now, o, p) = (stage(&r, a).unwrap(), r.players[&a].sim.origin, person(&r, a));
+        let (at, number) = ([p.x, p.y], p.id);
+        let what = format!(
+            "{now:?} at {o:?}, the guide at {:?}, seed {seed}, {apart} apart, in their steps: {in_their_steps}",
+            (p.x, p.y, p.z)
+        );
+        assert!(r.time - from < 120_000.0 && now != Stage::Over, "{what}");
+        stood = if hypot(&[at[0] - was[0], at[1] - was[1]]) < 0.1 { stood + 1 } else { 0 };
+        (was, n) = (at, n + 1);
+        let towards = |to: [f64; 2]| (to[1] - o[1]).atan2(to[0] - o[0]).to_degrees();
+        let far = |to: [f64; 2]| hypot(&[to[0] - o[0], to[1] - o[1]]);
+        match now {
+            Stage::Meet => r.say(a, json!({ "t": "talk", "n": number })),
+            Stage::Door => {
+                let doors = r.doors.all.iter().map(|d| d.body().o).map(|d| [d[0], d[1]]);
+                let door = doors
+                    .min_by(|a, b| hypot(&[a[0] - at[0], a[1] - at[1]]).total_cmp(&hypot(&[b[0] - at[0], b[1] - at[1]])))
+                    .unwrap();
+                let keys = if far(door) > 90.0 {
+                    btn::FORWARD
+                } else if n % 20 == 0 {
+                    btn::USE
+                } else {
+                    0
+                };
+                r.press(a, keys, 0.0, towards(door));
+                steps.clear();
             }
-            watch.step(&mut r, a);
+            _ => {
+                steps.push_back(at);
+                while steps.len() > 1 && far(steps[0]) < 24.0 {
+                    steps.pop_front();
+                }
+                let near = if stood > 64 { 45.0 } else { apart };
+                let run = if now == Stage::Run { btn::SPRINT } else { 0 };
+                let keys = if far(at) > near { btn::FORWARD | run } else { 0 };
+                r.press(a, keys, 0.0, towards(if in_their_steps { steps[0] } else { at }));
+            }
         }
+        r.step();
     }
+    (r.time - from) / 1000.0
+}
+
+#[test]
+fn whoever_walks_towards_the_guide_gets_round_every_corner_to_the_pitch() {
+    let visits = |apart: f64| (1..=3).flat_map(move |seed| [false, true].map(|steps| walk_towards(seed, apart, steps)));
+    std::thread::scope(|s| {
+        let all = [60.0, 80.0, 95.0, 110.0, 130.0, 160.0].map(|apart| s.spawn(move || visits(apart).fold(0.0, f64::max)));
+        for (longest, limit) in all.into_iter().map(|t| t.join().unwrap()).zip([60.0, 75.0, 85.0, 85.0, 90.0, 95.0]) {
+            assert!(longest < limit, "{longest} s rather than {limit}");
+        }
+    });
 }
 
 #[test]

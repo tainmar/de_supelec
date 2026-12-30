@@ -30,6 +30,10 @@ Nothing yet: the next mini-games come faster, start and end the same way, and al
 
 **Tests.** `test/games.test.mjs` plays the host with games made for it. The scenario `games` of `npm run check` comes by `/?game=football`, then enters and leaves every game of the list twenty times, by the way back to the campus and by leaving it, and counts listeners, elements, timers that repeat, connections, and the meshes and pictures the game drew and did not give back. It failed three times before it passed: with the listeners of the controls not taken back (162 for 138), with the goals left in the scene, and with the bones kept (339 held for 179).
 
+**Checked.** `npm run check -- --gpu`: 37 of 38 steps, the scenario `games` among them. The one that failed, `stoppage` (football over a network that is cut, in real time), fails about once in six on the commit before this work too, on a busy computer: it is not of this task, and deserves one. The first full check caught what playing the campus and football had not: in a match of Counter-Supélec, football was asked whom it hides before being set up. Repaired, with its test.
+
+**Played**, on a computer with keys and mouse and on a phone with thumbs, both in the same match: in by `/?game=football`, the notice on the phone and « Rejoindre », a friend by `/?foot=CODE` and another by `/?game=football&code=CODE`, out by the menu and by Échap, walking again afterwards, `/?cs`. Not checked: a real phone, the sound.
+
 **Not done on purpose.** Sounds of football stay in `audio.js`, its screen in `index.html` and `style.css`: moving them changes nothing for the player and would meet the work on its picture. `game.send` for a game that lives in the room of the campus (hide-and-seek) is described in the README, not built.
 
 ## The server side: advice for the relay

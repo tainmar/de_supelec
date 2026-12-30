@@ -26,7 +26,7 @@ export class Radar {
   setMap(map, sites, id) {
     this.map = map;
     this.places = PLACES.filter(([, , , x1]) => id === 'campus' || (x1 < -2600) === (id === 'residences'));
-    this.storeys.clear(); this.kept = null; this.home = undefined;
+    this.storeys.clear(); this.kept = this.joined = null; this.home = undefined;
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     const I = map.faceInts, V = map.verts;
     for (let i = 0; i < I.length; i += FACE_INTS) {
@@ -201,19 +201,30 @@ export class Radar {
 
   // The storey as the view shows it, kept until the view changes: turning it takes the processor longer than all the rest.
   // From the lower storey of the campus, the one above shows through: one sees where the hall is.
-  ground(v, picture, match) {
-    const key = `${v.key()} ${picture.width}`, over = !match && picture === this.storeys.get(0) ? this.storeys.get(1) : null;
-    if (this.kept?.key === key && this.kept.of === picture && this.kept.over === over) return this.kept.canvas;
+  ground(v, below, match) {
+    const picture = !match && below === this.storeys.get(0) && this.storeys.has(1) ? this.both(below, this.storeys.get(1)) : below, key = `${v.key()} ${picture.width}`;
+    if (this.kept?.key === key && this.kept.of === picture) return this.kept.canvas;
     const canvas = this.kept?.canvas ?? document.createElement('canvas');
     if (canvas.width !== v.width || canvas.height !== v.height) { canvas.width = v.width; canvas.height = v.height; }
     const ctx = paint(canvas);
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);
     ctx.translate(...v.at(this.box[0], this.box[3]));
     ctx.rotate(v.angle(Math.PI / 2)); ctx.scale(this.upp * v.k, this.upp * v.k);
-    if (over) { ctx.globalAlpha = 0.3; ctx.drawImage(over, 0, 0); ctx.globalAlpha = 1; }
     ctx.drawImage(picture, 0, 0);
-    this.kept = { key, of: picture, over, canvas };
+    this.kept = { key, of: picture, canvas };
     return canvas;
+  }
+
+  // Two storeys in one picture, made once: a finger that moves the plan turns only one.
+  both(below, above) {
+    if (!this.joined) {
+      this.joined = document.createElement('canvas');
+      this.joined.width = below.width; this.joined.height = below.height;
+      const ctx = paint(this.joined);
+      ctx.globalAlpha = 0.3; ctx.drawImage(above, 0, 0);
+      ctx.globalAlpha = 1; ctx.drawImage(below, 0, 0);
+    }
+    return this.joined;
   }
 
   fit(c) { // as sharp as the screen allows

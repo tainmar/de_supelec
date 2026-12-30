@@ -1,10 +1,10 @@
 ---
 title: The BDE campaign: the scenario
-status: ready
+status: in-progress
 priority: P2
 domain: story
 gpu: no
-assignee: none
+assignee: jeremk
 files: docs/campaign.md
 ---
 
@@ -22,4 +22,7 @@ A story in missions during the week of the campaign: a list to join, a rival one
 
 ## Where it stands
 
-Not started. For the `narration` agent, then the choice of the person in charge. The missions themselves wait for `mini-game-interface`.
+The aim is to give visitors a reason to return to the same people at Gif during the week.
+Players will hear a promise they made on Monday quoted back to them on Thursday and see it affect the vote.
+
+Write the scenario in `docs/campaign.md`. The first playable mission has its own task, `bde-campaign-first-mission`, and waits for `mini-game-interface`.

@@ -23,4 +23,10 @@ The red concrete path again, instead of brown slabs with white bars. Floors in l
 
 ## Where it stands
 
-30 December 2026. The person in charge saw the new version: much better overall, but materials chosen to look like the building were lost. The comparison is done, the 2010 lipdub confirms the floors, panels and walls. The materials are being put back on the branch of the new version. To keep from it: the light, the reflections of the lamps, the contact shadows, the rain streaks, the handrails and the window frames.
+30 December 2026: finished, in the pull request of `new-version`. The 2010 lipdub settled what was in doubt: narrow pale strips of stone on the floors, cream walls on both sides, vivid orange-red panels, brown doors. Bare concrete is only on the sculpture of the hall.
+
+## Proof
+
+- Fifteen places compared side by side with the version online, by eye and by their mean colours: close everywhere. The red panels are slightly darker than online.
+- `test/interior.test.mjs`: both sides of a corridor have the same plaster, the path is of red concrete, the floors of pale stone.
+- The light was computed again, `test/light.test.mjs` passes. Pictures: `new-version`.

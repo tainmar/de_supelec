@@ -38,6 +38,7 @@ The plans of the real building are in `docs/plans/`. Read its `README.md` first:
 npm install        # tools and tests only: the server needs none of it
 npm run dev        # cargo run: http://localhost:3000, /?cs goes straight to the match
 npm test           # cargo test, then the browser side. About 20 s once compiled
+npm run check      # all of it, a phone played by a robot, ten views and the budgets: see tools/check/index.mjs
 npm run playtest   # two browsers play a round; add -- --gpu on a machine with a graphics card
 ```
 
@@ -46,7 +47,7 @@ npm run playtest   # two browsers play a round; add -- --gpu on a machine with a
 - **Football is the exception**: its rules exist once, in `crates/football/`, and the browser runs them as WebAssembly. After a change there, run `npm run football` and commit `client/football/match.wasm`.
 - **Playing never needs an account, the database or an email.** If Postgres is away, the game goes on. Do not store a player's address, nor write one in a log.
 - **Keep it plain.** The server is in Rust, with axum and tokio. The page is JavaScript without a build step or a framework, and three.js. Node is for tools and tests, never for the server. Ask before adding a dependency.
-- **Edit sources, not results.** Maps are compiled from `maps/src/` with `npm run map`, then `node tools/map/paths.mjs` if the campus changed. Objects are drawn in code in `client/objects/`.
+- **Edit sources, not results.** Maps are compiled from `maps/src/` with `npm run map`, then `node tools/map/paths.mjs` and `npm run sight` if the campus changed. Objects are drawn in code in `client/objects/`.
 - **Use free assets** (CC0, CC-BY, MIT) and credit them in the README. The weapon models are the exception: they belong to Valve, do not add others.
 - **A bug fixed in `shared/` or `crates/` gets a test** that failed before. Never skip or loosen one.
 - **Work goes to `dev`, by a small pull request.** Only the person in charge brings `dev` to `main`. `docs/LOOP.md` says how to take a task and `docs/progress/` holds them.
@@ -54,7 +55,7 @@ npm run playtest   # two browsers play a round; add -- --gpu on a machine with a
 
 ## Play it before you say it works
 
-The tests do not see the picture, the controls or the sound. Black rooms, missing floors and guns held backwards all passed them. So for any change to the game:
+`npm run check` plays the campus, the matches and the menus on an emulated phone, and leaves pictures in `target/check/index.html`: open it. It does not replace a player. The tests do not see the picture, the controls or the sound. Black rooms, missing floors and guns held backwards all passed them. So for any change to the game:
 
 1. Play what you changed, in a real browser with real keyboard and mouse, against `cargo run --release -p server` restarted after your last edit.
 2. Use two players when it concerns more than one, and look at both screens: they do not run the same code.

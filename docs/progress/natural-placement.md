@@ -22,4 +22,10 @@ Chairs pushed back, tables a little askew, posters that do not hang straight, co
 
 ## Where it stands
 
-Asked for on 30 December 2026: « les objets sont tous placés à angle droit, ça fait vraiment pas naturel, il faut rajouter de l'entropie ». Comes right after `true-materials`. The light has to be computed again at the end, once for both.
+30 December 2026: finished, in the pull request of `new-version`. `tools/map/settle.mjs` moves things by little when the maps are compiled, by an amount drawn from their position: everybody sees the same mess. Jackets, bags and cups were added where people sit.
+
+## Proof
+
+- `test/settle.test.mjs`: always the same mess, nothing goes through a wall, seats can still be used, and rooms no longer look drawn with a ruler.
+- Only what stands there moved, not the blocks one bumps into: the collisions of the matches are the same. The bots of `npm run check` still go everywhere.
+- Budgets: `new-version`.

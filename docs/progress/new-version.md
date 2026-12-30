@@ -22,4 +22,15 @@ The campus with its new light, on the real site, once the person in charge has m
 
 ## Where it stands
 
-Written, on a branch nobody else can see yet. Waits for `true-materials` and `natural-placement`. Last measure on a phone, before the picture could lower its sharpness for a moment: 55 images a second, 34 for the slowest 1 %. Online today: 59 and 25.
+30 December 2026: finished, in a pull request to `dev`. **To be confirmed** on a real phone: the last measure is older than the lighter shaders and the final light.
+
+Lost on the way: nothing that was asked for. The sky and the sun changed: it is the end of the afternoon everywhere.
+
+## Proof
+
+- `npm run check -- --gpu`: 26 steps of 27 passed, the last one because of an old build of the Rust tests; compiled afresh, they pass too.
+- `npm run check:heavy`: the played scenarios, the ten views in high quality, a whole football match, 96 players at once and an evening of play pass. The bots found one trap, which is online today as well: the hollow of the sculpture of the hall. It is in `tools/check/known.json`, and its repair comes with the next maps.
+- Budgets of a phone, measured / limit: 198 / 320 draws, 220,000 / 300,000 triangles, 228 / 260 MB of textures, 106 / 115 MB of geometry, 10.4 / 10.8 MB to download, 209 / 220 requests.
+- On an iPhone 14 Pro Max, medium quality, over https, before the last changes: 55.5 images a second, 33.6 for the slowest 1 %. Online at the same time: 59.2 and 24.7. A little less on average, clearly fewer jolts.
+
+![Six places online and in the new version](img/new-version.webp)

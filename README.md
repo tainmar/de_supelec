@@ -149,10 +149,13 @@ Node ≥ 22.15 is only for the tools: compiling the maps, importing models, and 
 ```bash
 npm install
 npm test           # the server, the rules on both sides, networking, maps, touch aids, weapon pack
+npm run check      # everything that needs no human nor graphics card: build, tests, bots over the maps, scenarios on an emulated phone, ten views, budgets
 npm run playtest   # two browsers play a round against each other (needs Playwright)
 ```
 
-GitHub Actions runs the tests on pull requests that are ready for review, not on drafts. No test draws the game: [AGENTS.md](AGENTS.md) explains how to play a change before calling it done.
+GitHub Actions runs the tests on pull requests that are ready for review, not on drafts. They do not draw the game: `npm run check` does, and [AGENTS.md](AGENTS.md) explains how to play a change before calling it done.
+
+[docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) says how to put an agent to work here in five minutes; what is left to do is in [docs/progress/](docs/progress/README.md).
 
 The website runs on Railway, described in `.railway/railway.ts` and built as `railpack.json` says, and every merge to `main` deploys it. Games live in the server's memory, so there is a single server and a deployment ends the games in progress. A deployment therefore waits until nobody is in a match, for an hour at most (`.github/workflows/wait-for-matches.yml`), and changes to documentation, tests or workflows alone do not deploy. The server sends OpenTelemetry traces only when Railway provides the `OTEL_*` variables. `/health` gives the number of rooms, players and matches being played.
 
@@ -188,9 +191,9 @@ For a local preview, omit `--public`, start the server and open [the AK-47 in fi
   - `hitzones.js`: where a bullet hits a body; `doors.js`: the swing doors, on the campus walk only; `cafeteria.js`: the staff door, which slides, and the coffee machines; `trees.js`: the shape of the trees.
   - `sim.js`: per-command simulation (movement and weapons) with the spread, recoil (`KickBack`) and accuracy of CS 1.6, on shared randomness.
 - `client/`: `main.js` for the game loop, input and prediction, `hud.js`, `radar.js` and `audio.js`, `render/` for everything drawn, `objects/` for the [furniture](#objects), `people.js` for the students and teachers (only the nearest are drawn, fewer on a phone) and their bubbles, `chase.js` for the third-person camera, `touch.js` for the touch controls, `football/` for the match in the Cratère (`match.js` the network, `stage.js` the picture, `controls.js` the hands), `arsenal.html` for the armory. It uses three.js, client-side prediction with reconciliation, interpolation of the other players (100 ms), precomputed lightmaps, photo materials (normal and roughness maps), bloom, ACES tone mapping, MSAA, animated characters, real sounds (CC0 recordings) and synthesized ones (WebAudio).
-  - The level of quality (`quality.js`) chooses itself until the player does: high on a computer, medium on a phone or a slow computer, low on a phone short of memory. Phones close a page that takes too much of it without a word, mostly while the campus loads: the page leaves a mark while it arrives, and a visit that finds one starts in low quality, with smaller textures. `render/memory.js` lets go of the pictures and vertices that the graphics card has received; what changes after it is drawn must not go through it.
-  - `/?bench` (`bench.js`) walks the camera through the campus, always the same way, for 45 seconds, then shows the frame rate, that of the slowest 1 % and the phone. `/?bench=low`, `medium` or `high` measures one level. Only figures from real phones say whether the game is smooth.
-  - Medium and low draw the same places without reflections, grass or moving clouds. Their furniture and trees have fewer triangles, and those behind a wall are skipped (`render/occlusion.js`). Walls and players are never skipped that way: the answer comes a few frames late, and would show an enemy through a wall.
+  - The level of quality (`quality.js`) chooses itself until the player does, before entering or in the menu: high on a computer, medium on a phone or a slow computer, low on a phone short of memory. Phones close a page that takes too much of it without a word, mostly while the campus loads: the page leaves a mark while it arrives, and a visit that finds one starts in low quality, with smaller textures. `render/memory.js` lets go of the pictures and vertices that the graphics card has received; what changes after it is drawn must not go through it. The clothes are the heaviest pictures after the map: phones scale them down and send them all before anybody is seen, computers send those of each body, at full size, when somebody is about to be seen in them (`render/players.js`).
+  - `/?bench` (`bench.js`) walks the camera through the campus, always the same way, for 45 seconds, then shows the frame rate, that of the slowest 1 %, the phone and how long each stage of the loading took. `/?bench=low`, `medium` or `high` measures one level. `/?bench=details` stands still in two places and leaves out, one by one, the parts of high quality, or those of medium quality on a phone, to know what each of them costs. It draws each picture four times in a row: a phone that keeps up shows nothing shorter than 16.7 ms. Only figures from real phones say whether the game is smooth. Open it over https: since iOS 27, Safari runs the JavaScript of plain http pages, such as those of a computer at home, [many times slower](https://bugs.webkit.org/show_bug.cgi?id=324968).
+  - Medium and low draw the same places without reflections on the floors, grass or moving clouds. Their furniture and trees have fewer triangles, and those behind a wall are skipped (`render/occlusion.js`). Walls and players are never skipped that way: the answer comes a few frames late, and would show an enemy through a wall.
 
 ## Editing the map
 
@@ -200,7 +203,7 @@ The map is ours: its sources are in `maps/src/`, one `.map` file per zone (Valve
 |---|---|---|
 | École (school) | `de_supelec.dsm` | The inside of the school, south and north doors shut. Match |
 | Résidences (halls of residence) | `residences.dsm` | Residence I, residences A, B and C (one door each, on the side of the wood), the wood between them and the sports grounds. Match |
-| Campus entier (whole campus) | `campus.dsm` | Everything, both doors open. The one you arrive on |
+| Campus entier (whole campus) | `campus.dsm`, `campus.light` | Everything, both doors open. The one you arrive on. Its light is by Blender (see below); the one compiled here is apart, and only used when that is out of date |
 
 To add a zone, add a file and list it in `shared/maps.js`. Where two brushes share a surface, the zone listed first draws it: `salles` (student clubs, offices, rooms east of the gym) comes first, to lay its floors over the old ones.
 
@@ -208,18 +211,23 @@ To add a zone, add a file and list it in `shared/maps.js`. Where two brushes sha
 npm run map                          # recompiles the three maps, lighting included
 node tools/map/compile.mjs ecole     # a single map; --fast: without indirect lighting
 node tools/map/paths.mjs             # the ways of the students and teachers, after compiling campus
+npm run sight                        # what can be seen from where on the campus, so that phones draw nothing else
 ```
 
 The lighting uses every core and takes nearly all the time: on 4 cores, the school alone took 2 minutes even with `--fast`.
 
 - The plans of the real building are in [`docs/plans/`](docs/plans/README.md), with the position of each room in the game.
 - Units: 1 ≈ 1 inch. Floors at z = 17 and z = 237. A new texture is declared in `maps/textures.json` (size) and drawn in `client/render/materials.js` or `textures.js`.
+- A photo of `client/assets/tex/` or the clothes of a character (`client/assets/models/players/`) was changed: run `npm run pictures`, which makes the compressed copies that phones get (`.ktx2`, see `client/render/packed.js`). It needs `ktx`, of [KTX-Software](https://github.com/KhronosGroup/KTX-Software/releases) 4.4; the game and its server do not. A test says when it was forgotten.
+- The campus walk has finer materials than a match, chosen in `client/render/interior.js`, and trims (windows with depth, copings, skirting, nosings, kerbs) that `trim.js` finds by rule in the compiled map. Move a wall and they follow; players do not bump into them. The trims are there in every quality, the materials in medium and high quality only; `/?vitrine=0` leaves them out.
 - Sides that are never visible: `NULL` texture. Walls that are invisible and only block players: `clip`. Furniture: `func_detail` entity. With `"solid" "0"`, it is drawn but players pass through it: use it on anything that barely sticks out of a wall (a painted door), otherwise players catch on it when they walk along the wall. Lamps: `light` entities; sun and sky: `light_environment`.
 - Doors that open: one `func_door_rotating` entity per leaf, drawn shut, 3 units thick and flush with the wall on the side it opens to. `pivot` is its hinge (`x y`), `distance` the angle it opens by (degrees, counter-clockwise seen from above, a multiple of 90). The leaves of a double door share a `targetname`. They are in `portes.map`, for the campus walk only; `portes-fixes.map` has the leaves that never move, for the match in the school: a doorway of the school that gets a door goes in both.
 - Trees: `env_tree` entities (`kind`: oak, pine or poplar; `height`), whose foliage is drawn by the client. Outdoor surfaces: `luxel` in `textures.json` spaces out the light samples.
 - Furniture, cars, belongings: `env_prop` entities, see below. Their collisions are `func_detail` blocks in `NULL` texture.
-- The mirror of the weight room (`muscu-td.map`) is a drawn texture in the map. `render/world.js` lays a real reflection over it, at the coordinates of `MIRROR`: move both together.
+- The mirror of the weight room (`muscu-td.map`) is a drawn texture in the map. `render/world.js` lays a real reflection over it, smaller on a phone, at the coordinates of `MIRROR`: move both together. It only draws what is in its room, and in line with its open door.
 - `test/map.test.mjs`, `campus.test.mjs` and `residences.test.mjs` check that the compiled maps are up to date, have no holes and can be walked through.
+
+The light of the campus walk is computed by Blender: run `npm run light` after a change to the campus or to the trims. [docs/GRAPHICS.md](docs/GRAPHICS.md) says how the campus is drawn, and what to compute again after which change.
 
 ## Objects
 
@@ -237,8 +245,10 @@ Furniture, belongings and cars are modelled in code in `client/objects/`, one fi
 - Logos of the student lists (`client/assets/listes/`): they belong to the lists that drew them, and are not under a free licence. Taken from the videos of these lists on YouTube and from their channels. The dances and the lipdub are played from YouTube, not copied.
 - Plans in `docs/plans/`: [CentraleSupelec/maps](https://github.com/CentraleSupelec/maps), **MIT**. Not served with the game.
 - Photo textures, **CC0 1.0**:
-  - [ambientCG](https://ambientcg.com): Tiles043, WoodFloor051, Concrete034, Metal032, Grass004 (`lawn`);
-  - [Poly Haven](https://polyhaven.com): corrugated_iron, metal_plate, painted_plaster_wall (`plaster`), asphalt_02 (`asphalt`), gravel_floor (`gravel`), bark_brown_02 (`bark`), forrest_ground_01 (`undergrowth`), and the HDR sky `kloofendal_48d_partly_cloudy_puresky`.
+  - [ambientCG](https://ambientcg.com): Tiles043, WoodFloor051, Concrete034, Metal032, Grass004 (`lawn`), Concrete040 (in `minerals`);
+  - [Poly Haven](https://polyhaven.com): corrugated_iron, metal_plate, painted_plaster_wall (`plaster`), asphalt_02 (`asphalt`), gravel_floor (`gravel`), bark_brown_02 (`bark`), forrest_ground_01 (`undergrowth`), asphalt_05 (`tarmac`), plastered_wall_04 (`precast`), beige_wall_001 (`emulsion`), marble_01 (cut into strips: `travertine`), and the HDR sky `kloofendal_48d_partly_cloudy_puresky`.
+  - `redconcrete`, `precast`, `emulsion`, `stonestrips` and `minerals` are made from these scans by `node tools/textures/build.mjs <folder>`.
+  - The `.webp` files are for computers, for the phones whose card does not read ASTC, and what the `.ktx2` ones are made from.
 - Players, students and teachers: avatars and the walking, running, standing, sitting and talking animations of the [Microsoft Rocketbox Avatar Library](https://github.com/microsoft/Microsoft-Rocketbox), **MIT**, Copyright (c) 2020 Microsoft (notice in `client/assets/models/players/LICENSE.md`). The files of the game are made from a copy of the library by `node tools/characters/build.mjs <copy>`, which needs ffmpeg, and the pictures of the menu (`client/assets/looks/`) by `node tools/characters/portraits.mjs`.
 - Crouching, jumping and dying animations: "Animated Base Character" by [Quaternius](https://quaternius.com), via [poly.pizza](https://poly.pizza/m/cwYvO5UauX), **CC-BY 3.0** (attribution: Quaternius), carried over to the skeleton of the avatars.
 - Weapon models, hands, textures and animations (`models/weapons.bin.gz`): converted from a Counter-Strike 1.6 Studio v10 library. They belong to **Valve** and are not under a free licence.

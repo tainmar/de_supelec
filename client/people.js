@@ -65,8 +65,8 @@ export class Labels {
   remove(key) { this.all.get(key)?.el.remove(); this.all.delete(key); }
   clear() { for (const key of [...this.all.keys()]) this.remove(key); }
 
-  // free: a place that bubbles leave free, { left, right, top, bottom }, or null
-  update(camera, now, free = null) {
+  // free: a place that bubbles leave free, { left, right, top, bottom }, or null. banner: the same, at the top of the picture
+  update(camera, now, free = null, banner = null) {
     const w = this.layer.clientWidth, h = this.layer.clientHeight, shown = [];
     for (const [key, l] of this.all) {
       if (now > l.until) { this.remove(key); continue; }
@@ -95,14 +95,23 @@ export class Labels {
     }
     // two bubbles never cover each other: the higher one moves up
     shown.sort((a, b) => b.y - a.y);
-    shown.forEach((l, i) => {
-      if (l.kind === 'speech') for (let k = 0; k < i; k++) {
-        const o = shown[k];
-        if (o.kind === 'speech' && Math.abs(o.x - l.x) < (o.w * o.k + l.w * l.k) / 2 && l.y > o.y - o.h * o.k - 9 && l.y - l.h * l.k < o.y) { l.y = o.y - o.h * o.k - 9; k = -1; }
+    const speech = shown.filter((l) => l.kind === 'speech'), beside = (o, l) => Math.abs(o.x - l.x) >= (o.w * o.k + l.w * l.k) / 2;
+    speech.forEach((l, i) => {
+      for (let k = 0; k < i; k++) {
+        const o = speech[k];
+        if (!beside(o, l) && l.y > o.y - o.h * o.k - 9 && l.y - l.h * l.k < o.y) { l.y = o.y - o.h * o.k - 9; k = -1; }
       }
+    });
+    // but not behind the banner: from there down, each pushes the next
+    if (banner) for (let i = speech.length - 1; i >= 0; i--) {
+      const l = speech[i], top = (least) => { l.y = Math.max(l.y, least + l.h * l.k); };
+      if (l.x + (l.w * l.k) / 2 > banner.left && l.x - (l.w * l.k) / 2 < banner.right) top(banner.bottom + 5);
+      for (let k = speech.length - 1; k > i; k--) if (!beside(speech[k], l)) top(speech[k].y + 9);
+    }
+    for (const l of shown) {
       l.el.style.transform = `translate(${l.x}px, ${l.y}px) translate(-50%, -100%) scale(${l.k.toFixed(3)})`;
       l.el.style.zIndex = Math.round(10000 - l.d);
-    });
+    }
   }
 }
 

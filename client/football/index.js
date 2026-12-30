@@ -166,7 +166,7 @@ export class Football {
     floodlight(false);
     this.game.camera.updateProjectionMatrix();
     this.controls.on = false; this.controls.reset();
-    $('foot').classList.add('hidden');
+    $('foot').classList.add('hidden'); $('footPause').classList.add('hidden');
     $('footSay').classList.remove('on'); $('footFlair').classList.remove('on');
     document.documentElement.classList.remove('football');
     this.game.lost();

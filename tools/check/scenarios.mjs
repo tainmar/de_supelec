@@ -457,6 +457,8 @@ export const SCENARIOS = {
     assert.equal(await text(phone, '#footGoals'), last.server.score.join(' – '));
     await phone.tap('#footMenu'); await phone.tap('#footLeave');
     await phone.frames(20);
+    assert.ok(!await phone.visible('.screen'), 'no menu stays open');
+    assert.equal(await phone.page.locator('.screen:not(.hidden)').count(), 0, 'not even one that cannot be seen: the banner of a cut would make room for it');
     const from = await phone.at();
     await phone.stick(0, 1); await phone.seconds(1); await phone.stick();
     assert.ok(Math.hypot(...(await phone.at()).map((v, i) => v - from[i])) > 50, 'one walks again on the campus');
@@ -812,6 +814,14 @@ export const SCENARIOS = {
       assert.ok(!await phone.visible('#examMenu'));
       await backAgain(phone, network);
       await phone.until(() => Object.keys(JSON.parse(localStorage.getItem('desupelec.quests')).exams).length === 2, { seconds: 5 });
+      // the same subject again within the minute: its own grade, and not that of the paper before
+      await phone.tap('.t-action');
+      await phone.page.evaluate(() => { const { onGrade } = window.__S.quests; window.__grades = []; window.__S.quests.onGrade = function (m) { window.__grades.push([m.n, this.sheet?.number]); return onGrade.call(this, m); }; });
+      await sit(1);
+      await backAgain(phone, network);
+      await phone.until(() => /\d+\/20/.test(document.getElementById('examTitle').textContent), { seconds: 5 });
+      assert.deepEqual(await phone.page.evaluate(() => window.__grades), [[3, 3]]);
+      await phone.page.keyboard.press('Escape');
 
       const said = () => phone.page.locator('#chatLog .chatline', { hasText: 'Vous me recevez' }).count();
       await cutOff(phone, network);
@@ -824,6 +834,58 @@ export const SCENARIOS = {
       await backAgain(phone, network);
       await sleep(1500);
       assert.equal(await said(), 1, 'once');
+    }, fastServer);
+  },
+
+  // What one writes is heard once by the others, and none of it is lost: whether the network breaks, goes silent, or holds
+  // everything back and lets it go at once.
+  async words(first, { note }) {
+    await onABadNetwork(first, '', async (phone, network, server) => {
+      const bob = new WebSocket(server.url.replace('http', 'ws') + '/ws'), heard = [];
+      bob.on('open', () => bob.send(JSON.stringify({ t: 'campus', name: 'Bob' })));
+      bob.on('message', (d) => { const m = JSON.parse(d); if (m.t === 'chat') heard.push(m.m); });
+      const say = async (word) => {
+        if (!await phone.visible('#chatInput')) await phone.tap('.t-chat');
+        await phone.page.fill('#chatInput', word);
+        await phone.page.press('#chatInput', 'Enter');
+      };
+      // everybody hears the same: Bob, and the one who wrote
+      const check = async (what, ...words) => {
+        await phone.until(() => !document.getElementById('cut').checkVisibility(), { seconds: 20 });
+        for (let i = 0; heard.length < words.length && i < 120; i++) await sleep(100);
+        await sleep(1500);
+        assert.deepEqual(heard, words, what);
+        const own = (await phone.page.locator('#chatLog .chatline').allInnerTexts()).filter((line) => words.some((w) => line.endsWith(w)));
+        assert.equal(own.length, Math.min(8, words.length), `${what}, for the author, whose screen has eight lines: ${own}`);
+        await phone.page.evaluate(() => document.getElementById('chatLog').replaceChildren());
+        heard.length = 0;
+        server.speed = 20; await sleep(500); server.speed = 1; // and one may speak at will again
+      };
+      await phone.enter('Camille');
+      await sleep(500);
+      for (const [seconds, at] of [[10, 5], [7, 4]]) {
+        const word = `held ${seconds} ${at}`;
+        network.hold();
+        await sleep(at * 1000);
+        await say(word);
+        await sleep((seconds - at) * 1000);
+        network.release();
+        await check(word, word);
+      }
+      network.hush();
+      const three = ['before 1', 'before 2', 'before 3'], five = [1, 2, 3, 4, 5].map((n) => `after ${n}`);
+      for (const word of three) await say(word);
+      await phone.until(() => document.getElementById('cut').checkVisibility(), { seconds: 8 });
+      for (const word of five) await say(word);
+      await check('silent', ...three, ...five);
+      for (const cut of ['a', 'b']) {
+        await cutOff(phone, network);
+        for (const n of [1, 2, 3, 4]) await say(cut + n);
+        await backAgain(phone, network);
+      }
+      await check('two cuts', 'a1', 'a2', 'a3', 'a4', 'b1', 'b2', 'b3', 'b4');
+      note('18 words, each heard once');
+      bob.close();
     }, fastServer);
   },
 

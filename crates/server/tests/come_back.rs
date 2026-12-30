@@ -152,6 +152,87 @@ fn a_grade_given_during_a_cut_is_told_again() {
 }
 
 #[test]
+fn the_grade_of_the_paper_before_is_not_told_for_the_one_handed_in_during_the_cut() {
+    let mut room = room("campus");
+    let (alice, ear, key) = welcomed(&mut room, "Alice");
+    room.put(alice, [-700.0, -1700.0, 274.0]); // Amphi Ferrié
+    for _ in 0..2 {
+        room.say(alice, json!({ "t": "exam", "s": "maths" }));
+        if ear.of_type("exam").len() == 1 {
+            room.say(alice, json!({ "t": "answers", "a": [0, 0, 0, 0] }));
+        }
+    }
+    let papers: Vec<_> = ear.of_type("exam").iter().map(|e| e["n"].clone()).collect();
+    room.part(alice, 0, false, None);
+    room.seconds(5.0);
+    let (_, ear) = come_back(&mut room, &key).unwrap();
+    assert!(ear.of_type("grade").is_empty());
+    room.say(alice, json!({ "t": "answers", "a": [1, 1, 1, 1] }));
+    assert_eq!(papers, [1, 2]);
+    assert_eq!(ear.of_type("grade").pop().unwrap()["n"], 2);
+}
+
+fn words(ear: &Ear) -> Vec<String> {
+    ear.of_type("chat").iter().map(|e| e["m"].as_str().unwrap().to_owned()).collect()
+}
+
+#[test]
+fn what_the_page_says_again_is_heard_once() {
+    let mut room = room("campus");
+    let (alice, ear, key) = welcomed(&mut room, "Alice");
+    let (_, bob) = join(&mut room, "Bob");
+    let one = json!({ "t": "chat", "m": "one", "k": 1 });
+    room.say(alice, one.clone());
+    room.say(alice, one.clone());
+    assert_eq!(ear.of_type("heard"), [json!({ "t": "heard", "k": 1 }), json!({ "t": "heard", "k": 1 })]);
+    room.part(alice, 0, false, None);
+    come_back(&mut room, &key).unwrap();
+    assert_eq!(room.welcome(alice)["heard"], 1, "the new connection learns what it need not say");
+    room.say(alice, one);
+    room.say(alice, json!({ "t": "chat", "m": "two", "k": 4 })); // 2 and 3 were choices that they changed
+    room.say(alice, json!({ "t": "chat", "m": "late", "k": 3 }));
+    assert_eq!(words(&bob), ["one", "two"]);
+}
+
+#[test]
+fn words_written_all_at_once_are_said_one_after_the_other_and_one_knows_which_will_not() {
+    let mut room = room("campus");
+    let (alice, ear) = join(&mut room, "Alice");
+    let (_, bob) = join(&mut room, "Bob");
+    for k in 1..=17 {
+        room.say(alice, json!({ "t": "chat", "m": k.to_string(), "k": k }));
+    }
+    assert_eq!(words(&bob).len(), 5, "at once");
+    let refused: Vec<_> = ear.of_type("heard").into_iter().filter(|h| h["no"] == 1).map(|h| h["k"].clone()).collect();
+    assert_eq!(refused, [16, 17]);
+    room.seconds(3.1);
+    assert_eq!(words(&bob).len(), 8, "then one a second");
+    room.seconds(20.0);
+    assert_eq!(words(&bob), (1..=15).map(|k| k.to_string()).collect::<Vec<_>>());
+}
+
+#[test]
+fn whoever_comes_back_learns_what_was_said_meanwhile() {
+    let mut room = room("ecole");
+    let (alice, _ear, key) = welcomed(&mut room, "Alice");
+    let ((bob, _), (chloe, _)) = (join(&mut room, "Bob"), join(&mut room, "Chloé"));
+    for (id, team) in [(alice, "T"), (bob, "T"), (chloe, "CT")] {
+        room.set_team(id, Some(team));
+    }
+    room.say(bob, json!({ "t": "chat", "m": "old" }));
+    room.seconds(rules::COME_BACK);
+    room.part(alice, 0, false, None);
+    room.say(bob, json!({ "t": "chat", "m": "rush", "team": 1 }));
+    room.say(chloe, json!({ "t": "chat", "m": "to us", "team": 1 }));
+    room.say(chloe, json!({ "t": "chat", "m": "hello" }));
+    room.seconds(5.0);
+    let (_, ear) = come_back(&mut room, &key).unwrap();
+    assert_eq!(words(&ear), ["rush", "hello"]);
+    let numbers: Vec<_> = ear.of_type("chat").iter().map(|e| (e["c"].clone(), e["old"].clone())).collect();
+    assert_eq!(numbers, [(json!(2), json!(1)), (json!(4), json!(1))], "so that the page does not show them twice");
+}
+
+#[test]
 fn time_goes_at_the_same_speed_for_whoever_is_cut_off() {
     let mut room = room("campus");
     let (alice, _ear, key) = welcomed(&mut room, "Alice");

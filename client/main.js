@@ -1171,6 +1171,7 @@ function campusAction(st) {
   const { origin } = st, { pc } = S;
   if (pc && Math.hypot(pc.at[0] - origin[0], pc.at[1] - origin[1]) < PC_REACH && Math.abs(pc.at[2] - origin[2]) < 50
     && Math.cos((S.yaw - pc.yaw) * DEG) > 0.35) return 'pc';
+  if (guide.arrived && foot.onPitch(origin)) return 'foot'; // they came to play: the one who brought them has nothing to add
   S.person = people.nearest(origin, S.yaw, serverNow());
   S.mate = playerAhead(origin, S.person);
   if (S.mate !== null) return 'write';

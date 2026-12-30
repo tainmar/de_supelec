@@ -99,6 +99,7 @@ export class Guide {
   }
 
   get on() { return !!this.lesson; }
+  get arrived() { return this.lesson?.stage === 'there'; } // in the gym
 
   start() { Object.assign(this, { lesson: new Lesson(), who: null, asked: false, away: true }); }
 

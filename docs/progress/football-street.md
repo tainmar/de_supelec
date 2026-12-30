@@ -30,7 +30,7 @@ A closer camera, a player who keeps the ball until somebody really takes it, the
 
 Done, in two pull requests: the first one was merged before the last faults found by the QA were repaired, the second repairs them. Levels of opponents, an immediate kick-off and the rematch stay in `football-flow`; the replay of the goals stays in `football-show`.
 
-Left for `football-flow`: the computer is easy. A robot that runs, makes a move when somebody is near and shoots within 11 metres wins every match, though a robot that makes no move does as well as it did before.
+Left for `football-flow`: the computer is easy. A robot that runs, makes a move when somebody is near and shoots within 11 metres wins every match, though a robot that makes no move does nearly as well as it did before.
 
 Seen on the way, older than this task: a match draws about 480,000 triangles, and the check only measures the campus, whose limit is 300,000; each return to a match leaves about ten geometries and ten textures in memory.
 

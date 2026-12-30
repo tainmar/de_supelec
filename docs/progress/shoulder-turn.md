@@ -29,6 +29,8 @@ QA played the furniture scenario with `firstPerson = false` on both `04f6a61` an
 
 The camera swings around the player during the first turn. Measuring how far it went while it was facing away discarded the answer for distant scenery behind walls. Measure the distance when the object re-enters the view. Keep showing nearby objects immediately, even if a test is still in flight.
 
-The new unit test failed on the short return before the change. The two sprints now run in both camera modes. With both modes in sequence the cafeteria peak in the default view went from 396,585 to 238,771 triangles at 844×390 and from 399,123 to 238,519 at 915×412. The forecourt costs more in first person in this run, 220,612 and 247,324 instead of 210,551 and 220,451. It costs less in the default view. All four routes are below the same limits.
+The new unit test failed on the short return before the change. A first pass left eight objects hidden in the weight room after facing the mirror and turning back. Clear the answer for nearby objects as soon as they leave the view. The mirror test passes again.
+
+The two sprints now run in both camera modes. With both modes in sequence the cafeteria peak in the default view went from 396,585 to 259,081 triangles at 844×390 and from 399,123 to 258,829 at 915×412. The forecourt costs more in first person in this run, 220,612 and 247,324 instead of 210,551 and 220,451. It costs less in the default view. All four routes are below the same limits.
 
 Next, run the full check against origin/main, play both routes again and get independent QA. Check what differs between the two pictures and whether anything disappears after the return.

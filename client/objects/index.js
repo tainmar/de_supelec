@@ -1,7 +1,8 @@
 // The library of objects: furniture, belongings, cars. Everything is modelled in code, nothing is downloaded. Browse it at
 // /client/objets.html.
 //
-// The map only says "this object, here, turned like that" (env_prop entities: kind, origin, angles, look, and height above
+// The map only says "this object, here, turned like that" (env_prop entities: kind, origin, angles, whose last one tilts it to
+// its side, look, and height above
 // its origin for what stands on a counter: the origin stays on the floor, which gives its light), over invisible
 // blocks for the collisions. Redrawing an object changes it everywhere, without compiling the maps again.
 //
@@ -37,7 +38,8 @@ for (const [kind, card] of Object.values(FAMILIES).flatMap(Object.entries)) {
 const REACH = { car: 62, bed: 36, table: 60, rug: 70, sofa: 36, lecture: 30, reading: 66, stack: 40, counter: 45, bench: 30, bistro: 28, coffeeBar: 45, oven: 66, prep: 40, bar: 60, slices: 50, till: 40, board: 30, stall: 40, lecturer: 40, podium: 36, crate: 36, lockers: 30, gymbench: 30, balls: 30, canteen: 66, selfCounter: 52, trayStand: 34, cashDesk: 26, trayReturn: 76, trolley: 20, range: 76, benchPress: 40, legPress: 46, pecDeck: 44, chestPress: 44, legExtension: 44 };
 
 // The random draws of an object: the same few everywhere, so that each is modelled only once.
-const DRAWS = 4;
+const DRAWS = 4, MORE = { seat: 8, bin: 7, posters: 9, frame: 9, lecture: 7, stack: 7 }; // more of what one sees rows of
+const SIDE = 500, HIGH = 110; // of the part of the map whose objects are drawn together: those of the floor below are not seen from here
 
 // One object alone, around the origin: a list of triangles per material.
 export function drawObject(kind, look, seed, coarse) {
@@ -55,12 +57,12 @@ export function* furnish(entities, lightAt, coarse) {
   for (const [i, e] of entities.entries()) {
     const card = e.classname === 'env_prop' && CATALOG[e.kind];
     if (!card) continue;
-    const look = e.look || card.looks[0], seed = i % DRAWS, name = `${e.kind} ${look} ${seed}`, far = e.kind === 'car' || !!card.far;
+    const look = e.look || card.looks[0], seed = i % (MORE[e.kind] ?? DRAWS), name = `${e.kind} ${look} ${seed}`, far = e.kind === 'car' || !!card.far;
     if (!models.has(name)) { models.set(name, drawObject(e.kind, look, seed, coarse)); yield null; }
-    const o = e.origin.split(/\s+/).map(Number), a = (Number(e.angles?.split(/\s+/)[1] ?? 0) * Math.PI) / 180;
-    const place = { x: o[0], y: o[2] + Number(e.height ?? 0), z: -o[1], c: Math.cos(a), s: Math.sin(a), light: lightAt(o[0], o[1], o[2], REACH[e.kind] ?? 24) };
+    const o = e.origin.split(/\s+/).map(Number), [, a = 0, tilt = 0] = (e.angles ?? '').split(/\s+/).map((v) => (Number(v) * Math.PI) / 180);
+    const place = { x: o[0], y: o[2] + Number(e.height ?? 0), z: -o[1], c: Math.cos(a), s: Math.sin(a), tc: Math.cos(tilt), ts: Math.sin(tilt), light: lightAt(o[0], o[1], o[2], REACH[e.kind] ?? 24) };
     for (const part of models.get(name)) {
-      const key = `${part.material} ${Math.floor(o[0] / 700)} ${Math.floor(o[1] / 700)} ${far}`;
+      const key = `${part.material} ${Math.floor(o[0] / SIDE)} ${Math.floor(o[1] / SIDE)} ${Math.floor(o[2] / HIGH)} ${far}`;
       let b = batches.get(key);
       if (!b) batches.set(key, b = { material: part.material, far, parts: [], vertices: 0, indices: 0 });
       b.parts.push([part, place]);
@@ -75,13 +77,14 @@ export function* furnish(entities, lightAt, coarse) {
 function gather({ material, far, parts, vertices, indices }) {
   const out = { material, far, pos: new Float32Array(vertices * 3), nrm: new Float32Array(vertices * 3), uv: new Float32Array(vertices * 2), lm: new Float32Array(vertices * 2), idx: new (vertices > 65535 ? Uint32Array : Uint16Array)(indices) };
   let v = 0, k = 0;
-  for (const [{ pos, nrm, uv, idx }, { x, y, z, c, s, light }] of parts) {
+  for (const [{ pos, nrm, uv, idx }, { x, y, z, c, s, tc, ts, light }] of parts) {
     for (const i of idx) out.idx[k++] = i + v;
     out.uv.set(uv, v * 2);
     for (let i = 0; i < pos.length; i += 3, v++) {
       const j = v * 3;
-      out.pos[j] = x + pos[i] * c + pos[i + 2] * s; out.pos[j + 1] = y + pos[i + 1]; out.pos[j + 2] = z - pos[i] * s + pos[i + 2] * c;
-      out.nrm[j] = nrm[i] * c + nrm[i + 2] * s; out.nrm[j + 1] = nrm[i + 1]; out.nrm[j + 2] = nrm[i + 2] * c - nrm[i] * s;
+      const px = pos[i] * tc - pos[i + 1] * ts, nx = nrm[i] * tc - nrm[i + 1] * ts;
+      out.pos[j] = x + px * c + pos[i + 2] * s; out.pos[j + 1] = y + pos[i] * ts + pos[i + 1] * tc; out.pos[j + 2] = z - px * s + pos[i + 2] * c;
+      out.nrm[j] = nx * c + nrm[i + 2] * s; out.nrm[j + 1] = nrm[i] * ts + nrm[i + 1] * tc; out.nrm[j + 2] = nrm[i + 2] * c - nx * s;
       out.lm[v * 2] = light[0]; out.lm[v * 2 + 1] = light[1];
     }
   }

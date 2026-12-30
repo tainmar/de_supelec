@@ -27501,6 +27501,7 @@
 "kind" "bin"
 "origin" "-5033.6 1615.6 62"
 "angles" "0 90 0"
+"still" "1"
 }
 // entity 1333
 {

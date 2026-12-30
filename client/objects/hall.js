@@ -90,6 +90,7 @@ function stall(m, r, look = 'robot') {
   } else if (look === 'coupes') { cupOf(m, -20, 3, 0, 1.25); cupOf(m, -9, 5, 0, 0.95); cupOf(m, 0, 3, 0, 1.1); m.use(C.shellOrange); m.turn([12, 6, 4.7], ball(4.7, 12), 22); m.use(C.black); for (const t of [0, 1]) m.tube(Array.from({ length: 19 }, (_, i) => { const a = (i / 18) * TAU; return [12 + (t ? 0 : Math.cos(a) * 4.72), 6 + (t ? Math.cos(a) : 0) * 4.72, 4.7 + Math.sin(a) * 4.72]; }), 0.1, 4, 0.1); flyers(25, -4); flyers(-27, -9); }
   else {
     for (const [x, y] of [[-27, -8], [-18, -7], [-9, -9], [1, -8]]) flyers(x, y, 5 + Math.floor(r() * 7));
+    m.raise(-35); for (let i = 0, n = 2 + Math.floor(r() * 4); i < n; i++) { const p = at((r() - 0.5) * 90, -26 - r() * 34, r() * 6.3), up = 0.08 + r() * 0.5; m.use(C[r() < 0.5 ? 'paper' : pick(r, INKS)]); m.sheet((u, v) => p([(u - 0.5) * 5.8, (v - 0.5) * 8.2, 0.06 + up * u * v]), 2, 2); } m.raise(35); // dropped before it
     m.use(C.paper); m.turn([14, -5, 0], [[0, 0], [2.4, 0], [4.8, 2.8], [4.6, 2.8], [2.2, 0.5], [0, 0.5]], 22); for (let i = 0; i < 16; i++) { m.use(C[pick(r, ['paintRed', 'cheese', 'shellGreen', 'shellOrange', 'paintBlue'])]); m.turn([14 + (r() - 0.5) * 5, -5 + (r() - 0.5) * 5, 1.6 + r() * 1.3], ball(0.75, 5), 8); }
     print(m, r, -4, 9, 9, 13, 17, -1); m.use(C.black); m.block([-11, 9.2, 0], [3, 9.8, 18], 0.2, { fine: 1 }); laptop(m, 25, 4, 0, r);
   }

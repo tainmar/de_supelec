@@ -125,11 +125,15 @@ export function hangProps(map, { picture, box, disc, clear, taken, colors }) {
   };
   let turn = 0;
   for (const f of walls) {
-    const floor = floorOf(f), outdoors = f.name === 'rez_white';
-    if (floor === undefined || outdoors) continue;
+    const floor = floorOf(f);
+    if (floor === undefined || f.name === 'rez_white') continue;
+    // nor in the open air: no room is that high
+    const mid = place(f, (f.a0 + f.a1) / 2, floor + 62, 30);
+    if (clear(mid, [mid[0], mid[1], mid[2] + 500])) continue;
     const r = rng(f.fi * 7 + 3), eye = floor + 62;
     for (let a = f.a0 + 50 + r() * 60; a < f.a1 - 25; a += 120 + r() * 170) {
-      const kind = turn++ % 7, c = place(f, a, eye);
+      const kind = turn++ % 7, c = place(f, a, eye), front = place(f, a, eye, 4);
+      if (clear(front, [front[0], front[1], front[2] + 500])) continue; // a wall may go on outside past the end of its room
       if (kind === 0 && bare(f, a, eye, 84, 54)) { flat(f, turn % 2 ? 'board' : 'board2', a, eye, 80, 50, colors.steel); taken.push([...c, 60]); }
       else if (kind === 1 || kind === 5) { // extinguisher under its sign, evacuation plan beside it
         if (!bare(f, a, floor + 45, 34, 74)) continue;

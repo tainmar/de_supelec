@@ -77,6 +77,8 @@ function radiator(m, r, look = '60') {
 function bin(m, r) {
   m.use(DARK); m.turn([0, 0, 0], [[0, 0], [4.4, 0], [5.6, 13], [5.8, 13.2], [5.3, 13.2], [4.2, 0.6]], 24);
   m.use(C.paper); for (let i = 0; i < 6; i++) { const a = r() * TAU, d = r() * 2.8; m.block([Math.cos(a) * d - 1.8, Math.sin(a) * d - 1.8, 9 + i * 0.7], [Math.cos(a) * d + 1.8, Math.sin(a) * d + 1.8, 12.4 + i * 0.6], 1.2, { fine: 1, swell: [0.5, 0.3, 0.4] }); }
+  // and those that missed it
+  for (let i = 0, n = Math.floor(r() * 3.4); i < n; i++) { const a = r() * TAU, d = 7.5 + r() ** 2 * 13, x = Math.cos(a) * d, y = Math.sin(a) * d, k = 0.9 + r() * 0.5; m.use(C[r() < 0.75 ? 'paper' : 'card']); m.block([x - k, y - k, 0], [x + k, y + k, k * 1.8], k * 0.7, { fine: 1, swell: [0.3, 0.2, 0.3] }); }
 }
 
 export default {

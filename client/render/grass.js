@@ -5,6 +5,8 @@ import { FACE_INTS, FACE_FLOATS } from '/shared/mapdata.js';
 import { baseTextureName } from './textures.js';
 import { HAZE } from './surface.js';
 import { SUN_GLSL } from './sun.js';
+import { FINE_GLSL } from './fine.js';
+import { dressed } from './evening.js';
 
 const CELL = 96, REACH = 460, PER_CELL = 100, BLADES = 5, MAX = 9000;
 
@@ -38,13 +40,18 @@ varying float vTone;
 varying vec3 vWorld;
 ${HAZE}
 ${SUN_GLSL}
+${FINE_GLSL}
 void main() {
+#ifdef EVENING
+  vec3 lm = fineLight(texture2D(lightmap, vLm).rgb);
+#else
   vec3 lm = pow(texture2D(lightmap, vLm).rgb, vec3(0.78)) * 1.18 + 0.012;
+#endif
   vec3 c = mix(vec3(0.075, 0.115, 0.022), mix(vec3(0.17, 0.235, 0.05), vec3(0.27, 0.25, 0.09), vTone * vTone), vUp);
   vec3 V = cameraPosition - vWorld;
   float dist = length(V), lit = sunlit(vWorld, vec3(0.0, 1.0, 0.0));
   c *= 1.0 + 1.1 * lit * vUp * pow(max(dot(-V / dist, sunDir), 0.0), 3.0);
-  gl_FragColor = vec4(haze(c * (lm + SUNLIGHT * lit * sunDir.y * (0.6 + 0.5 * vUp)), -V / dist, dist, sunDir), 1.0);
+  gl_FragColor = vec4(haze(c * (lm + sunLight * lit * sunDir.y * (0.6 + 0.5 * vUp)), -V / dist, dist, sunDir), 1.0);
 }`;
 
 function tuft() {
@@ -57,7 +64,7 @@ function tuft() {
 }
 
 export class Grass {
-  constructor(map, atlas, atlasWidth, soil, sun, sunDir, time) {
+  constructor(map, atlas, soil, sun, sunDir, time) {
     this.soil = soil;
     this.faces = new Map(); // cell -> faces of the ground over it, lawn or not
     const { faceInts: I, faceFloats: F, verts } = map, m = map.models[0];
@@ -67,8 +74,8 @@ export class Grass {
       const lawn = baseTextureName(map.textures[I[io + 2]].name) === 'grass';
       const pts = Array.from({ length: I[io + 1] }, (_, k) => [0, 1, 2].map((c) => verts[(I[io] + k) * 3 + c]));
       const n = [F[fo], F[fo + 1], F[fo + 2]], d = n[0] * pts[0][0] + n[1] * pts[0][1] + n[2] * pts[0][2];
-      const lm = (o, off, size) => [F[fo + o] / size, F[fo + o + 1] / size, F[fo + o + 2] / size, (F[fo + o + 3] + off + 0.5) / size];
-      const face = { lawn, pts, n, d, u: lm(11, lp.x, atlasWidth), v: lm(15, lp.y, atlas.H) };
+      const lm = (o, off, size) => [F[fo + o] * lp.k / size, F[fo + o + 1] * lp.k / size, F[fo + o + 2] * lp.k / size, (F[fo + o + 3] * lp.k + off + 0.5) / size];
+      const face = { lawn, pts, n, d, u: lm(11, lp.x, atlas.W), v: lm(15, lp.y, atlas.H) };
       const range = (k) => [Math.floor(Math.min(...pts.map((p) => p[k])) / CELL), Math.floor(Math.max(...pts.map((p) => p[k])) / CELL)];
       const [x0, x1] = range(0), [y0, y1] = range(1);
       for (let x = x0; x <= x1; x++) for (let y = y0; y <= y1; y++) {
@@ -86,7 +93,7 @@ export class Grass {
     g.setAttribute('rootLm', this.rootLm);
     g.instanceCount = 0;
     this.eye = { value: new THREE.Vector3() };
-    const mat = new THREE.ShaderMaterial({ uniforms: { ...sun.uniforms, lightmap: { value: atlas.tex }, sunDir: { value: sunDir }, time, eye: this.eye }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide });
+    const mat = new THREE.ShaderMaterial({ uniforms: { ...sun.uniforms, lightmap: { value: atlas.tex }, sunDir: { value: sunDir }, time, eye: this.eye }, defines: dressed(), vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide });
     this.mesh = new THREE.Mesh(g, mat);
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;

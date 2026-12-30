@@ -6,6 +6,7 @@ export const CONTENTS = { EMPTY: -1, SOLID: -2, SKY: -6, CLIP: -8 };
 const TYPES = { f32: Float32Array, i32: Int32Array, u8: Uint8Array };
 export const FACE_INTS = 6; // first vertex, vertex count, texture, light offset (-1: unlit), light width, light height
 export const FACE_FLOATS = 19; // normal, texture s and t axes (4 each, in texels), lightmap u and v axes (4 each, in luxels)
+export const FACE_LIGHT = { SKY: 1, NONE: 2 }; // map.faceLight, for each face: lit by the sky, not lit at all
 export const BRUSH_INTS = 4; // first plane, plane count, count of real sides (the others only bevel player boxes), contents
 
 export function parseMap(input) {

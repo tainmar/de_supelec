@@ -20,6 +20,20 @@ function seat(m, r, look = 'oak') {
   m.tube([[-6.4, -4, 16.2], [6.4, -4, 16.2]], 0.36, 6);
   m.use(C.black);
   for (const [x, y] of [[-7.6, -7.2], [7.6, -7.2], [-7.6, 8.4], [7.6, 8.4]]) m.turn([x, y, 0], [[0.6, 0], [0.6, 0.9], [0.45, 1.1]], 7);
+  if (r() < 0.07) jacket(m, r);
+}
+
+// Thrown over the back of a chair, one side lower than the other.
+function jacket(m, r) {
+  const slip = (r() - 0.5) * 5, fold = r() * 6, long = 15 + r() * 6;
+  m.use(pick(r, ['fabricBlue', 'fabricGrey', 'fabricRed', 'fabricGreen']));
+  m.sheet((u, v) => {
+    const side = u * 2 - 1, x = side * (7.6 + v * 2) + slip * v, ripple = Math.sin(u * 11 + fold) * 0.5 + Math.sin(u * 23 + fold * 2) * 0.2, drop = Math.abs(side) ** 3 * 2.6; // its shoulders
+    if (v < 0.3) return [x, 5.4 - ripple * 0.5, 27.5 + Math.abs(side) * 1.5 + (v / 0.3) * (7.3 - drop - Math.abs(side) * 1.5)]; // in front
+    if (v < 0.42) { const a = ((v - 0.3) / 0.12) * Math.PI; return [x, 7.4 - Math.cos(a) * 2, 34.8 - drop + Math.sin(a) * 0.9]; }
+    const t = (v - 0.42) / 0.58; return [x, 9.4 + t * 1.6 + ripple * (0.3 + t), 34.8 - drop - t * (long - drop) - side * slip * 0.4 * t];
+  }, 10, 14, { both: true });
+  for (const s of [-1, 1]) { const low = 32 - long * (0.75 + r() * 0.35); m.tube([[s * 7 + slip * 0.4, 8.2, 32.4], [s * 9.6 + slip * 0.6, 9.4, 28], [s * (9.8 + r()) + slip * 0.8, 10.4 + r(), low]], 1.75, 9, 1.5); } // its sleeves
 }
 
 // What a student leaves on a table: sheets, a pad and its pen, now and then a laptop, a coffee, a calculator.

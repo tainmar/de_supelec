@@ -6,10 +6,11 @@ import { crown } from '/shared/trees.js';
 import { photoMaterial } from './materials.js';
 import { HAZE } from './surface.js';
 import { SUN_GLSL } from './sun.js';
+import { dressed } from './evening.js';
 
 const NEAR = 1500; // within this distance the trees have all their leaves
 // limbs, boughs of each limb, sprays of each bough; spray: half its length, relative to the radius of the crown.
-const KINDS = {
+export const KINDS = {
   oak: { variants: 3, limbs: 11, boughs: 7, sprays: 24, spray: 0.115, needles: 0 },
   pine: { variants: 1, limbs: 60, boughs: 5, sprays: 6, spray: 0.15, needles: 1 },
   willow: { variants: 1, limbs: 26, boughs: 6, sprays: 14, spray: 0.24, needles: 0 }, // its sprays hang
@@ -25,7 +26,7 @@ function rng(seed) {
 // Tree of unit height, foot at the origin. thin: keep one spray out of that many, larger.
 // Normals of the leaves point out of the crown and of their bough: the light wraps around them.
 // depth: 0 in the heart of the crown, where little light gets in, 1 on the outside.
-function grow(kind, { limbs, boughs, sprays, spray, needles }, seed, thin) {
+export function grow(kind, { limbs, boughs, sprays, spray, needles }, seed, thin) {
   const { r: R, z0, z1 } = crown(kind, 1), r = rng(kind.length * 97 + seed * 1013), mid = (z0 + z1) / 2, half = (z1 - z0) / 2;
   const wood = { pos: [], nrm: [], uv: [], depth: [], idx: [] }, leaf = { pos: [], nrm: [], uv: [], depth: [], tone: [], idx: [] };
   const V = (x, y, z) => new THREE.Vector3(x, y, z), at = V(), a1 = V(), a2 = V(), d = V(), n = V();
@@ -41,7 +42,7 @@ function grow(kind, { limbs, boughs, sprays, spray, needles }, seed, thin) {
         const w = (k / sides) * Math.PI * 2, c = Math.cos(w), s = Math.sin(w);
         const flare = foot ? 1 + foot * Math.exp(-t * 14) * (0.7 + 0.5 * Math.sin(w * 5 + seed)) : 1, q = (r0 + (r1 - r0) * t ** 0.8) * flare;
         n.copy(a1).multiplyScalar(c).addScaledVector(a2, s);
-        wood.pos.push(at.x + n.x * q, at.y + n.y * q, at.z + n.z * q);
+        wood.pos.push(at.x + n.x * q, at.y + n.y * q - (foot && !i ? 0.06 : 0), at.z + n.z * q); // the foot goes into the ground: on a slope, one would see under it
         wood.nrm.push(n.x, n.y, n.z);
         wood.uv.push((k / sides) * Math.max(1, Math.round(r0 * 45)), t * len * 6);
         wood.depth.push(Math.min(1, Math.hypot(at.x / R, (at.y - mid) / half, at.z / R)));
@@ -51,13 +52,14 @@ function grow(kind, { limbs, boughs, sprays, spray, needles }, seed, thin) {
   };
   const e = V(), side = V(), up = V(), out = V(), heart = V(0, mid, 0);
   let count = 0;
-  // foot, direction, middle of the bough: a folded card, bent downwards
+  const fold = thin > 1 ? 2 : 1;
+  // foot, direction, middle of the bough: a folded card, bent downwards. Flat when there are few of them: eight triangles become two
   const hang = (p, dir, bough) => {
     if (count++ % thin) return;
     const s = R * spray * (0.75 + r() * 0.5) * (thin > 1 ? Math.sqrt(thin) * 0.95 : 1), w = s * (needles ? 0.62 : 0.8), droop = 0.15 + r() * 0.4, tone = r(), base = leaf.pos.length / 3;
     side.set(r() - 0.5, (r() - 0.5) * 0.7, r() - 0.5).cross(dir).normalize();
     up.crossVectors(side, dir).normalize();
-    for (let j = 0; j < 3; j++) for (let i = -1; i <= 1; i++) {
+    for (let j = 0; j < 3; j += fold) for (let i = -1; i <= 1; i += fold) {
       const v = j / 2;
       e.copy(p).addScaledVector(dir, v * 2 * s).addScaledVector(side, i * w).addScaledVector(up, (Math.abs(i) * 0.3 - 0.1) * w);
       e.y -= droop * s * v * v;
@@ -67,7 +69,8 @@ function grow(kind, { limbs, boughs, sprays, spray, needles }, seed, thin) {
       leaf.pos.push(e.x, e.y, e.z); leaf.nrm.push(n.x, n.y, n.z);
       leaf.uv.push((needles + (i + 1) / 2) / 2, v); leaf.depth.push(deep); leaf.tone.push(tone);
     }
-    for (const q of [0, 1, 3, 4]) { const b = base + q; leaf.idx.push(b, b + 1, b + 4, b, b + 4, b + 3); }
+    const row = fold > 1 ? 2 : 3;
+    for (const q of fold > 1 ? [0] : [0, 1, 3, 4]) { const b = base + q; leaf.idx.push(b, b + 1, b + row + 1, b, b + row + 1, b + row); }
   };
   const lean = V((r() - 0.5) * 0.03, 0, (r() - 0.5) * 0.03), trunk = (t) => V(lean.x * t * t * 2, t, lean.z * t * t * 2);
   const round = kind === 'oak' || kind === 'bush', topOf = round ? 0.62 : 0.97, thick = 0.03;
@@ -206,6 +209,11 @@ varying float vDepth;
 varying float vLeaf;
 ${HAZE}
 ${SUN_GLSL}
+#ifdef EVENING
+const vec3 SKY = vec3(0.42, 0.6, 1.0), BARK = vec3(0.6, 0.62, 0.56); // the wood under the leaves hardly sees the sky, but the grass and the leaves
+#else
+const vec3 SKY = vec3(0.8, 0.95, 1.05), BARK = vec3(0.95, 1.0, 1.0); // light of the sky on the leaves, and on the wood
+#endif
 void main() {
   vec4 t = texture2D(map, vUv);
   vec3 V = cameraPosition - vWorld;
@@ -218,7 +226,7 @@ void main() {
   vec3 T = normalize(cross(vec3(0.0, 1.0, 0.01), N));
   N = normalize(N + T * bump.x * 0.9 + cross(N, T) * bump.y * 0.9);
   float sun = max(dot(N, sunDir), 0.0) * sunAt(vWorld + vN * 5.0 + sunDir * 6.0);
-  vec3 c = t.rgb * (sun * SUNLIGHT + (0.3 + 0.35 * (N.y * 0.5 + 0.5)) * vec3(0.95, 1.0, 1.0) * mix(1.0, shut, 0.6));
+  vec3 c = t.rgb * (sun * sunLight + (0.3 + 0.35 * (N.y * 0.5 + 0.5)) * BARK * mix(1.0, shut, 0.6));
   gl_FragColor = vec4(haze(c, -V, dist, sunDir), 1.0);
 #else
   // far away the averaged leaves let everything through: give them their thickness back
@@ -237,8 +245,14 @@ void main() {
   float through = (0.25 + 0.9 * pow(max(dot(-V, sunDir), 0.0), 2.0)) * seen;
   float sky = (N.y * 0.5 + 0.5) * shut;
   vec3 leaf = t.rgb * vTone * mix(vec3(0.72, 0.82, 0.66), vec3(1.18, 1.12, 0.95), vLeaf);
-  vec3 c = leaf * (sun * SUNLIGHT * 0.85 + (0.1 + sky * 0.6) * vec3(0.8, 0.95, 1.05)) + leaf * vec3(1.3, 1.25, 0.5) * through * 0.6;
-  c += SUNLIGHT * pow(max(dot(reflect(-sunDir, N), V), 0.0), 10.0) * 0.035 * seen; // waxy shine
+#ifdef EVENING
+  leaf *= vec3(1.12, 1.0, 0.66);
+  vec3 past = sunLight * vec3(1.5, 1.05, 0.24) * 0.42;
+#else
+  vec3 past = vec3(1.3, 1.25, 0.5) * 0.6;
+#endif
+  vec3 c = leaf * (sun * sunLight * 0.85 + (0.1 + sky * 0.6) * SKY + past * through);
+  c += sunLight * pow(max(dot(reflect(-sunDir, N), V), 0.0), 10.0) * 0.035 * seen; // waxy shine
   gl_FragColor = vec4(haze(c, -V, dist, sunDir), a);
 #endif
 }`;
@@ -250,18 +264,18 @@ export class Trees {
     this.near = []; // per batch of trees: its detailed meshes and its simple ones
     const trees = entities.filter((e) => e.classname === 'env_tree');
     if (!trees.length) return;
-    const map = this.map = leafSheet(), bark = photoMaterial('bark'), r = rng(5);
+    const map = this.map = leafSheet(), bark = photoMaterial('bark'), r = rng(5), defines = dressed();
     const common = { ...sun.uniforms, sunDir: { value: sunDir }, time };
-    const leaves = new THREE.ShaderMaterial({ uniforms: { ...common, map: { value: map } }, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, alphaToCoverage: true });
-    const wood = new THREE.ShaderMaterial({ uniforms: { ...common, map: { value: bark.color }, relief: { value: bark.relief } }, defines: { WOOD: 1 }, vertexShader: VERT, fragmentShader: FRAG });
-    const up = new THREE.Vector3(0, 1, 0);
+    const leaves = new THREE.ShaderMaterial({ uniforms: { ...common, map: { value: map } }, defines, vertexShader: VERT, fragmentShader: FRAG, side: THREE.DoubleSide, alphaToCoverage: true });
+    const wood = new THREE.ShaderMaterial({ uniforms: { ...common, map: { value: bark.color }, relief: { value: bark.relief } }, defines: { ...defines, WOOD: 1 }, vertexShader: VERT, fragmentShader: FRAG });
     for (const [kind, look] of Object.entries(KINDS)) {
       const list = trees.filter((e) => e.kind === kind);
       for (let v = 0; v < look.variants; v++) {
         const spots = list.filter((_, i) => i % look.variants === v).map((e) => {
           const [x, y, z] = e.origin.split(/\s+/).map(Number), h = Number(e.height), k = (0.85 + r() * 0.3) * (kind === 'bush' ? 0.72 : 1);
           return {
-            m: new THREE.Matrix4().compose(new THREE.Vector3(x, z, -y), new THREE.Quaternion().setFromAxisAngle(up, (Number(e.angles.split(/\s+/)[1]) * Math.PI) / 180), new THREE.Vector3(h, h, h)),
+            // none grows quite straight, nor quite round
+            m: new THREE.Matrix4().compose(new THREE.Vector3(x, z, -y), new THREE.Quaternion().setFromEuler(new THREE.Euler((r() - 0.5) * 0.09, (Number(e.angles.split(/\s+/)[1]) * Math.PI) / 180, (r() - 0.5) * 0.09, 'YXZ')), new THREE.Vector3(h * (0.9 + r() * 0.2), h, h * (0.9 + r() * 0.2))),
             tone: new THREE.Color().setRGB(k * (0.86 + r() * 0.34), k, k * (0.75 + r() * 0.35)), x, z: -y,
             ball: new THREE.Sphere(new THREE.Vector3(x, z + h / 2, -y), h * Math.hypot(0.5, crown(kind, 1).r) * 1.15 + 10), // with its leaves in the wind
           };
@@ -299,7 +313,7 @@ export class Trees {
   // Low quality: the simple version everywhere, and only the trees in view.
   placeSeen(frustum, occlusion) {
     for (const { spots } of this.near) for (const s of spots) s.test ??= occlusion.add(s.ball.getBoundingBox(new THREE.Box3()));
-    const seen = this.near.map(({ spots }) => spots.filter((s) => !s.test.hidden && frustum.intersectsSphere(s.ball)));
+    const seen = this.near.map(({ spots }) => spots.filter((s) => !s.test.hidden && !s.test.out && frustum.intersectsSphere(s.ball)));
     if (this.seen?.every((list, i) => list.length === seen[i].length && list.every((s, k) => s === seen[i][k]))) return;
     this.near.forEach(({ meshes }, i) => meshes.forEach((pair, k) => {
       const list = k === meshes.length - 1 ? seen[i] : [];
@@ -316,5 +330,5 @@ export class Trees {
 
   update(camera) { if (!this.eye || this.eye.distanceTo(camera.position) > 120) this.place(camera.position); }
 
-  dispose() { this.map?.dispose(); }
+  dispose() { this.map.dispose(); }
 }

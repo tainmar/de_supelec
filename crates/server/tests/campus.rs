@@ -336,13 +336,97 @@ fn the_manager_of_the_halls_of_residence_stays_in_his_office_and_lectures_those_
 }
 
 #[test]
+fn each_regular_has_one_place_a_role_and_their_own_conversations() {
+    let mut r = room("campus");
+    let (a, ear) = join(&mut r, "Alice");
+    let roster = r.campus.as_ref().unwrap().people.roster();
+    let cast = roster.as_array().unwrap().iter().filter(|row| row[3].is_string()).collect::<Vec<_>>();
+    assert_eq!(cast.len(), 12);
+    let names = cast.iter().map(|row| row[2].as_str().unwrap()).collect::<HashSet<_>>();
+    assert_eq!(names.len(), cast.len());
+    assert_eq!(names, LINES.characters.keys().map(String::as_str).collect());
+    for row in cast {
+        let name = row[2].as_str().unwrap();
+        assert!(!row[3].as_str().unwrap().is_empty());
+        match name {
+            "John se l’est collé" => {
+                assert_eq!(row[4], "pint");
+                assert_eq!(row[5], "knight");
+            }
+            "Corail y troubadour" => assert_eq!(row[5], "gown"),
+            "Gui père de l’eau" => assert_eq!(row[4], "keys"),
+            _ => {}
+        }
+        let id = row[0].as_u64().unwrap() as usize;
+        let p = &people(&mut r)[id - 1];
+        let (x, y, z) = (p.x, p.y, p.z);
+        if matches!(name, "Gui père de l’eau" | "John se l’est collé" | "Corail y troubadour") {
+            assert!((-5600.0..-4800.0).contains(&x) && (2400.0..2650.0).contains(&y), "{name} outside the poly");
+        } else {
+            assert_eq!(sim::campus::place_at(x, y, z), Some(PATHS.places[p.place].name.as_str()), "{name}");
+        }
+        assert!(p.posted.is_some() && !p.is_free(), "{name}");
+        let t = r.world.player_trace([x, y, z + 40.0], [x, y, z + 30.0], 0, &[]);
+        assert!(!t.startsolid && t.fraction < 1.0, "{name} stands on the floor");
+        place(&mut r, a, x, y, z);
+        let talk = json!({ "t": "talk", "n": id });
+        r.say(a, talk.clone());
+        r.steps(64);
+        let first = &spoken(&ear, id)[0];
+        let story = LINES.characters[name].iter().find(|s| &s[0] == first).unwrap();
+        r.say(a, talk);
+        r.steps(64);
+        let lines = spoken(&ear, id);
+        assert_eq!(lines, story[..2], "{name}");
+    }
+}
+
+#[test]
+fn the_couple_by_the_poly_take_turns_until_somebody_joins_in() {
+    let mut r = room("campus");
+    let (a, ear) = join(&mut r, "Alice");
+    let john = find(&mut r, |p| p.name == "John se l’est collé");
+    let corail = find(&mut r, |p| p.name == "Corail y troubadour");
+    let p = &people(&mut r)[john];
+    let (x, y, z) = (p.x, p.y, p.z);
+    let pair = &LINES.pairs[p.name];
+    place(&mut r, a, x + 50.0, y - 40.0, z);
+    r.steps(64);
+    let first = &spoken(&ear, john + 1)[0];
+    let story = pair.iter().find(|s| &s[0] == first).unwrap();
+    for (i, j) in [(john, corail), (corail, john)] {
+        let all = people(&mut r);
+        let (p, q) = (&all[i], &all[j]);
+        let bearing = f64::atan2(q.y - p.y, q.x - p.x);
+        assert!((bearing - p.yaw.to_radians()).cos() > 0.95, "they face one another");
+    }
+    for _ in 0..64 * 7 {
+        r.step();
+        if !spoken(&ear, corail + 1).is_empty() {
+            break;
+        }
+    }
+    assert_eq!(spoken(&ear, corail + 1), story[1..2]);
+    r.say(a, json!({ "t": "talk", "n": corail + 1 }));
+    r.seconds(8.0);
+    let answers = spoken(&ear, corail + 1);
+    assert_eq!(answers.len(), 2);
+    assert!(LINES.characters["Corail y troubadour"].iter().any(|s| s[0] == answers[1]));
+    assert_eq!(spoken(&ear, john + 1), story[..1]);
+}
+
+#[test]
 fn what_is_said_fits_in_a_bubble_and_is_said_in_places_that_exist() {
     let l = &*LINES;
     for name in l.places.keys() {
         assert!(PLACES.iter().any(|p| p.name == name), "{name}");
     }
     let lists = [&l.cook, &l.welcome, &l.manager, &l.bump, &l.flee];
-    let stories = [&l.student, &l.teacher, &l.chatter].into_iter().chain(l.places.values());
+    let stories = [&l.student, &l.teacher, &l.chatter]
+        .into_iter()
+        .chain(l.places.values())
+        .chain(l.characters.values())
+        .chain(l.pairs.values());
     assert!(stories.clone().all(|s| !s.is_empty() && s.iter().all(|lines| lines.len() >= 2)));
     let all: Vec<&String> = lists.into_iter().chain(stories.flatten()).flatten().collect();
     assert!(all.iter().all(|t| !t.trim().is_empty() && t.chars().count() < 110));

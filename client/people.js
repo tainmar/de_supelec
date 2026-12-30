@@ -4,6 +4,7 @@
 import * as THREE from '/vendor/three.module.js';
 import { ACTS, TALK_REACH } from '/shared/campus.js';
 import { Person, peopleReady, personReady, dressed } from './render/players.js';
+import { accessory, costume } from './objects/accessories.js';
 
 const LATE = 160;      // ms behind the players: two positions are needed to move between them
 const GONE = 700;      // ms without news of them, when there are some of the others: they are out of range
@@ -39,7 +40,7 @@ export class Labels {
   constructor(layer) { this.layer = layer; this.all = new Map(); this.v = new THREE.Vector3(); }
 
   // at(out): three.js position above the head, or false when it cannot be seen. until: performance.now() of its end
-  set(key, kind, title, text, at, until = Infinity) {
+  set(key, kind, title, text, at, until = Infinity, role = '') {
     let l = this.all.get(key);
     if (!l) {
       const el = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span');
@@ -47,11 +48,18 @@ export class Labels {
       this.layer.append(el);
       this.all.set(key, l = { el, b, s, on: true });
     }
-    if (l.kind !== kind || l.title !== title || l.text !== text) l.w = 0; // to measure again
+    if (l.kind !== kind || l.title !== title || l.text !== text || l.role !== role) l.w = 0; // to measure again
     if (l.kind !== kind) l.el.className = 'label ' + kind;
-    if (l.title !== title) l.b.textContent = title;
+    if (l.title !== title || l.role !== role) {
+      l.b.textContent = typeset(title);
+      if (role) {
+        const subtitle = document.createElement('small');
+        subtitle.textContent = role;
+        l.b.append(subtitle);
+      }
+    }
     if (l.text !== text) l.s.textContent = typeset(text);
-    Object.assign(l, { kind, title, text, at, until });
+    Object.assign(l, { kind, title, text, at, until, role });
   }
 
   remove(key) { this.all.get(key)?.el.remove(); this.all.delete(key); }
@@ -64,11 +72,24 @@ export class Labels {
       if (now > l.until) { this.remove(key); continue; }
       const { v } = this, seen = l.at(v), d = v.distanceTo(camera.position);
       v.project(camera);
-      const on = seen && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.2;
+      if (seen && l.kind === 'speech' && d < 45 && v.z > 1) {
+        // Looking down at the speaker: project their chest to keep the bubble above it.
+        l.at(v); v.y -= 32; v.project(camera); v.y = 1;
+      }
+      // In first person the anchor above a nearby speaker can be above the screen.
+      const close = l.kind === 'speech' && d < TALK_REACH && v.y > 0;
+      const on = seen && v.z < 1 && Math.abs(v.x) < 1.1 && (Math.abs(v.y) < 1.2 || close);
       if (l.on !== on) l.el.style.display = (l.on = on) ? '' : 'none';
       if (on) shown.push(Object.assign(l, { d, x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h, k: Math.max(0.62, Math.min(1, 330 / d)) }));
     }
-    for (const l of shown) if (!l.w) { l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; }
+    for (const l of shown) {
+      if (!l.w) { l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; }
+      if (l.kind === 'speech') {
+        const margin = 6 + l.w * l.k / 2;
+        l.x = Math.max(margin, Math.min(w - margin, l.x));
+        l.y = Math.max(6 + l.h * l.k, Math.min(h - 10, l.y));
+      }
+    }
     if (free) for (const l of shown) {
       if (l.kind === 'speech' && Math.abs(2 * l.x - free.left - free.right) < free.right - free.left + l.w * l.k && l.y > free.top - 9 && l.y - l.h * l.k < free.bottom) l.y = free.top - 9;
     }
@@ -96,10 +117,12 @@ export class PeopleView {
     this.behind = []; // bodies out of the camera's view that the mirror shows
   }
 
-  // list: [id, model, name]
+  // list: [id, model, name, optional role, item and costume]
   setRoster(list) {
     this.clear();
-    for (const [id, model, name] of list) this.all.set(id, { id, model, name, news: [], body: null, pos: null, yaw: 0, seen: true, wait: 0, level: -1 });
+    for (const [id, model, name, role, item, costume] of list) {
+      this.all.set(id, { id, model, name, role, item, costume, news: [], body: null, pos: null, yaw: 0, seen: true, wait: 0, level: -1 });
+    }
   }
 
   clear() {
@@ -130,7 +153,7 @@ export class PeopleView {
     if (!p?.pos) return;
     p.more = more;
     const duration = more ? 10000 : 3200 + text.length * 45;
-    this.labels.set('p' + id, 'speech', p.name, text, (v) => p.shown && p.seen && !!v.set(p.pos[0], p.pos[2] + (ACTS[p.act] === 'sit' ? 58 : 80), -p.pos[1]), performance.now() + duration);
+    this.labels.set('p' + id, 'speech', p.name, text, (v) => p.shown && p.seen && !!v.set(p.pos[0], p.pos[2] + (ACTS[p.act] === 'sit' ? 58 : 80), -p.pos[1]), performance.now() + duration, p.role);
   }
 
   // Who has this number, once there is something to draw them with.
@@ -204,7 +227,9 @@ export class PeopleView {
         built = true;
         p.body = new Person(p.model, p.id);
         p.level = -1; // not chosen yet
+        if (p.costume) costume(p.body, p.costume);
         if (p.ball) p.body.carry(this.ball());
+        else if (p.item) p.body.carry(accessory(p.item), p.item);
         p.yaw = p.want;
         this.scene.add(p.body.root);
       }

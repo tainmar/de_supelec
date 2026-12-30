@@ -33,7 +33,7 @@ Then tell your agent, for example:
 
 or, to choose yourself:
 
-> Take the task docs/progress/football-portrait.md and follow docs/LOOP.md.
+> Take the task docs/progress/place-names.md and follow docs/LOOP.md.
 
 Remove "one cycle" and it goes on until you stop it.
 

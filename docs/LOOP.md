@@ -8,7 +8,7 @@ How an agent improves the game on its own, one task after the other, without bei
 
 1. Read `CLAUDE.md`, `docs/ART.md`, this file, then run `node tools/progress.mjs`: it says what is in progress, what to take next and which kind of cycle is due.
 2. `git fetch`, then look at the open pull requests to `dev`. A task that has one is taken, whatever its file says on `dev`: the file only changes there when the work is merged.
-3. **One of them is from the login you work for: that is your task.** Switch to its branch and go on from the *Where it stands* section of its file, there. Otherwise start a cycle.
+3. **One of them is from the login you work for, and its file does not say `blocked`: that is your task.** Switch to its branch and go on from the *Where it stands* section of its file, there. Otherwise start a cycle.
    - It moved less than two hours ago, and not by you: another session of the same person has it. Leave it and take another task.
    - Somebody else's has not moved for three days: it is still theirs. Tell the person you work for, who will ask.
 
@@ -18,7 +18,7 @@ Nothing else holds the state: not the conversation, not a memory. What the next 
 
 Before step 4, write two lines in the file of the task: **which part of the goal this serves**, and **what the player will see change**. No answer to the second one: take another task, unless it is a repair.
 
-1. **Start from `dev` up to date** and run `npm run check`. If it fails, repair that first. `git cherry -v origin/dev origin/main` shows with a `+` what went straight to `main`: bring it to `dev` with `git cherry-pick`, in a pull request of its own, before anything else.
+1. **Start from `dev` up to date** and run `npm run check`. If it fails, repair that first. `git cherry -v origin/dev origin/main` shows with a `+` what went straight to `main`: bring it to `dev` with `git cherry-pick -x`, in a pull request of its own, before anything else. What is already named in the log of `dev` (`cherry picked from`) was brought: leave it, whatever its sign.
 2. **The person you work for comes first**: their answers to the `check-utilisateur` tasks, then the pull requests of the collaborators that wait for a review.
 3. **Take a task** that is `ready`, with no assignee, and whose files no open pull request touches. Tasks marked `gpu: yes` that block a friend come first on the machine with the big graphics card, which alone can do them; then by priority. To take it: branch, set `status: in-progress` and `assignee`, push, open a **draft** pull request to `dev` named after the file. Then look at the open pull requests again: when two have the same task, the one with the lower number keeps it, the other is closed.
 4. **Do it** on its own branch, with its tests. One heavy job at a time on the graphics card (`npm run check:heavy` takes a lock; so must anything else that is heavy).
@@ -35,7 +35,7 @@ What went wrong before: days on the arithmetic of a shader, while the red path h
 - **A detail nobody can see gets one hour, or one commit.** After that, write what was learnt in the file and come back to what the player sees. Going further needs a measure from a real phone that says it is worth it.
 - **Every visual change is compared with the version online**, place by place, not only with the commit before: `npm run check -- --against origin/main --gpu`. A material chosen to look like the real building never changes on the way to something else. If it must, that is a task of its own, with a source.
 - **Look at the whole pictures, at the size of a phone**, before looking at numbers.
-- **Never stop without a next task.** When fewer than five `ready` tasks can be done without the graphics card, play the whole game again, find its worst faults and write new tasks.
+- **Never stop without a next task.** When fewer than five tasks can be taken without the graphics card, play the whole game again, find its worst faults and write new tasks. When none can be taken because they all wait for one in progress, help that one to its end: review it, test it, or do a part its owner gives you.
 - **Set a wake-up** when you start (every half hour, only when idle) that says "read docs/LOOP.md and go on". Remove it at a stop.
 
 ## Balance

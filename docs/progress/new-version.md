@@ -5,7 +5,7 @@ priority: P1
 domain: harness
 gpu: yes
 assignee: JustinPar
-files: client/render/, client/main.js, client/people.js, client/quality.js, client/bench.js, client/football/, client/objects/, client/assets/, tools/check/, tools/scene/, tools/textures/, maps/, docs/GRAPHICS.md, AGENTS.md, README.md
+files: client/render/, client/main.js, client/people.js, client/quality.js, client/bench.js, client/audio.js, client/index.html, client/style.css, client/football/, client/objects/, crates/server/, crates/football-server/, client/assets/, tools/check/, tools/scene/, tools/textures/, maps/, docs/GRAPHICS.md, AGENTS.md, README.md
 ---
 
 ## What the player will see

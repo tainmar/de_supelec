@@ -5,7 +5,7 @@ priority: P2
 domain: story
 gpu: no
 assignee: none
-files: docs/
+files: docs/campaign.md
 ---
 
 ## What the player will see

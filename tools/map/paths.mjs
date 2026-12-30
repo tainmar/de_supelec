@@ -199,6 +199,30 @@ function straightOn(way) {
   return way;
 }
 const wide = (n) => Math.max(0, space[n]) * G; // free on each side, beyond the body
+// Between two of these values, the one that is furthest from the line through them, by more than far. -1: none.
+function furthest(of, from, to, far, size) {
+  let which = -1;
+  for (let m = from + 1; m < to; m++) { const d = size(of[from] + ((of[to] - of[from]) * (m - from)) / (to - from) - of[m]); if (d > far) { far = d; which = m; } }
+  return which;
+}
+// A way whose points have moved: tells again where there is less room on the way than at its points.
+function measured(way) {
+  const out = [way[0]];
+  for (let i = 1; i < way.length; i++) {
+    const [a, b] = [way[i - 1], way[i]], k = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 8), spots = [a];
+    for (let m = 1, z = a[2]; m < k; m++) {
+      const [x, y] = [0, 1].map((c) => a[c] + ((b[c] - a[c]) * m) / k);
+      z = ground(x, y, z) ?? z;
+      const here = at(x, y, z);
+      spots.push([...written(x, y, z), z, Math.max(0, Math.min(here < 0 ? 0 : wide(here), Math.floor(beside(x, y, z, b[0] - a[0], b[1] - a[1]))))]);
+    }
+    spots.push(b);
+    const room = spots.map((s) => s[3]), less = (from, to) => { const m = furthest(room, from, to, G / 2, Number); if (m > 0) { less(from, m); out.push(spots[m]); less(m, to); } };
+    less(0, spots.length - 1);
+    out.push(b);
+  }
+  return out;
+}
 function line(back, to, between = false) {
   const way = [];
   for (let n = to; n >= 0; n = back[n]) way.push(n);
@@ -222,13 +246,8 @@ function line(back, to, between = false) {
       return Math.min(wide(at(x, y, z)), Math.floor(beside(x, y, z, X[b] - X[a], Y[b] - Y[a])));
     });
     const bend = (from, to) => { // a point where the slope changes most, or else where there is much less room than its two ends tell, then the same on each side of it
-      const furthest = (of, far, size) => {
-        let which = -1;
-        for (let m = from + 1; m < to; m++) { const d = size(of[from] + ((of[to] - of[from]) * (m - from)) / (to - from) - of[m]); if (d > far) { far = d; which = m; } }
-        return which;
-      };
-      let worst = furthest(floor, 4, Math.abs);
-      if (worst < 0) worst = furthest(room, G / 2, Number);
+      let worst = furthest(floor, from, to, 4, Math.abs);
+      if (worst < 0) worst = furthest(room, from, to, G / 2, Number);
       if (worst < 0) return;
       bend(from, worst);
       out.push([...written(...spot(worst), floor[worst]), floor[worst], room[worst]]);
@@ -240,7 +259,7 @@ function line(back, to, between = false) {
   }
   const whole = centred(out.reverse());
   if (between) straightOn(straightOn(whole).reverse()).reverse();
-  return whole.map(([x, y, z, free]) => [x, y, Math.round(z - FEET), free]);
+  return measured(whole).map(([x, y, z, free]) => [x, y, Math.round(z - FEET), free]);
 }
 
 const ok = [], routes = {};

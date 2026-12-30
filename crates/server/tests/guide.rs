@@ -152,6 +152,28 @@ fn however_busy_the_aisle_the_newcomer_opens_the_door_themselves() {
     }
 }
 
+/// The two doors are side by side: whoever had come up to the first stopped there, because of the second, and held it open.
+#[test]
+fn nobody_stops_at_the_door_that_a_newcomer_is_about_to_open() {
+    for from in (200..300).step_by(2) {
+        let (off, mut r) = (f64::from(from), seeded_room("campus", from as u64));
+        quiet(&mut r);
+        let (a, ear) = newcomer(&mut r, "Alice");
+        follow(&mut r, a, Stage::Lead, true);
+        let (_, [x, y]) = door(&r, "aile_est_1");
+        let z = person(&r, a).z;
+        let people = &mut r.campus.as_mut().unwrap().people;
+        let one = people.all.iter().position(|p| p.seated && p.job == Job::Student).unwrap();
+        (people.all[one].seated, people.all[one].z) = (false, z);
+        people.send(one, vec![[x, y - off, z, 16.0], [x, y + 3000.0, z, 16.0]]);
+        follow(&mut r, a, Stage::Run, true);
+        r.steps(9);
+        let there = r.campus.as_ref().unwrap().people.all[one].y - y;
+        assert!(there > 200.0 || there < -140.0, "from {off} before the door, now at {there}"); // through, or well before it
+        assert_eq!(stages(&ear), ["come", "meet", "lead", "door", "run"], "from {off}");
+    }
+}
+
 #[test]
 fn somebody_who_neither_answers_nor_opens_is_shown_the_way_all_the_same() {
     let mut r = room("campus");

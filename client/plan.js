@@ -1,11 +1,15 @@
 // What the large plan shows, and how fingers move it. No drawing here (client/radar.js draws): test/plan.test.mjs runs it in Node.
 
 const MARGIN = 150, CLOSEST = 6;
+const HOLD = 300; // one who walks along the edge does not see the plan change at each step
 const EDGE = -2300; // between the halls of residence, to the west, and the school
 
+// Whether the player is on the side of the halls of residence. was: the last answer, which holds a while past the edge.
+export const atHome = (me, was) => me.x < EDGE + (was === undefined ? 0 : was ? HOLD : -HOLD);
+
 // The part of the campus around the player: the whole school, or all the halls of residence with the sports ground.
-export function areaOf(places, me) {
-  const near = places.filter(([, , , x1]) => (x1 < EDGE) === (me.x < EDGE));
+export function areaOf(places, me, home = atHome(me)) {
+  const near = places.filter(([, , , x1]) => (x1 < EDGE) === home);
   const of = near.length ? near : places;
   return [
     Math.min(me.x, ...of.map((p) => p[1])) - MARGIN, Math.min(me.y, ...of.map((p) => p[2])) - MARGIN,
@@ -41,11 +45,8 @@ export class PlanView {
   // The angle to draw at for a direction of the map, clockwise from the top of the panel. yaw: radians, 0 to the east.
   angle(yaw) { return (this.turned ? Math.PI : Math.PI / 2) - yaw; }
 
-  // The same point, brought back to the edge when it is out of the panel.
-  within(x, y, edge) {
-    const [sx, sy] = this.at(x, y);
-    return [Math.max(edge, Math.min(this.width - edge, sx)), Math.max(edge, Math.min(this.height - edge, sy))];
-  }
+  // What the picture under the marks depends on: drawn again only when this changes.
+  key() { return [this.turned, this.k, this.x, this.y, this.dx, this.dy, this.width, this.height].join(); }
 
   // One finger drags, two zoom around the point between them. from, to: their places before and after, [[x, y], ...] in parts of the panel.
   fingers(from, to) {
@@ -59,6 +60,24 @@ export class PlanView {
     }
     this.dx = bx - (ax - this.dx) * k; this.dy = by - (ay - this.dy) * k;
   }
+}
+
+// Marks that do not lie on each other: the first of the list stays, the next ones make way, along the edge for those that are
+// held there. points: [[x, y], ...]; gap: between two; edge: how near the sides they may come.
+export function apart(points, width, height, edge, gap) {
+  const out = [], free = ([x, y]) => out.every((p) => Math.hypot(p[0] - x, p[1] - y) >= gap - 1e-6);
+  const held = ([x, y]) => [Math.max(edge, Math.min(width - edge, x)), Math.max(edge, Math.min(height - edge, y))];
+  for (const p of points) {
+    const from = held(p), side = from[0] <= edge || from[0] >= width - edge, top = from[1] <= edge || from[1] >= height - edge;
+    const ways = [...(side ? [[0, -1], [0, 1]] : []), ...(top ? [[1, 0], [-1, 0]] : []), [0, -1], [0, 1], [1, 0], [-1, 0]];
+    let best = from;
+    search: for (let far = 0; far < Math.max(width, height); far += gap / 4) for (const [a, b] of ways) {
+      const to = held([from[0] + a * far, from[1] + b * far]);
+      if (free(to)) { best = to; break search; }
+    }
+    out.push(best);
+  }
+  return out;
 }
 
 // Which names to write, the first of the list winning: none runs over another, over what is already there, or out of the panel.

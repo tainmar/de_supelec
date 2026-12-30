@@ -3,7 +3,7 @@
 
 import { FACE_INTS, FACE_FLOATS } from '/shared/mapdata.js';
 import { PLACES, placeAt } from '/shared/places.js';
-import { PlanView, areaOf, placeNames } from './plan.js';
+import { PlanView, apart, areaOf, atHome, placeNames } from './plan.js';
 
 const STOREY = 220, GROUND = 17; // the storeys of the school
 const SPAN = 2300; // units across the small plan
@@ -26,7 +26,7 @@ export class Radar {
   setMap(map, sites, id) {
     this.map = map;
     this.places = PLACES.filter(([, , , x1]) => id === 'campus' || (x1 < -2600) === (id === 'residences'));
-    this.storeys.clear();
+    this.storeys.clear(); this.kept = null; this.home = undefined;
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     const I = map.faceInts, V = map.verts;
     for (let i = 0; i < I.length; i += FACE_INTS) {
@@ -165,21 +165,18 @@ export class Radar {
     if (match) {
       const pts = [me, ...mates, ...this.sites, ...(bomb ? [bomb] : [])], xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
       area = [Math.min(...xs) - 900, Math.min(...ys) - 1200, Math.max(...xs) + 900, Math.max(...ys) + 1200];
-    } else area = areaOf(this.places, me);
+    } else area = areaOf(this.places, me, this.home = atHome(me, this.home));
     const v = this.view.frame(area, c.width, c.height, !match);
     const dot = Math.max(Math.min(c.width, c.height) / 520, (c.width / (c.clientWidth || c.width)) * 0.95); // names stay readable on a phone
     ctx.clearRect(0, 0, c.width, c.height);
-    ctx.save();
-    ctx.translate(...v.at(this.box[0], this.box[3]));
-    ctx.rotate(v.angle(Math.PI / 2)); ctx.scale(this.upp * v.k, this.upp * v.k);
-    ctx.drawImage(picture, 0, 0);
-    ctx.restore();
+    ctx.drawImage(this.ground(v, picture, match), 0, 0);
     ctx.font = `600 ${11 * dot}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     // what is left to do comes first, then the sites and oneself, then the largest places
-    const width = (text) => ctx.measureText(text).width / 2 + 3 * dot, self = v.at(me.x, me.y);
-    const pins = (goals ? goals(me) : []).map(({ text, x, y }) => { const [px, py] = v.within(x, y, 12 * dot); return { text, px, py: px > c.width - 40 * dot ? Math.max(py, 46 * dot) : py }; }); // the north has the corner
+    const width = (text) => ctx.measureText(text).width / 2 + 3 * dot, left = goals ? goals(me) : [], north = [c.width - 15 * dot, 19 * dot];
+    const [, self, ...spots] = apart([north, v.at(me.x, me.y), ...left.map((g) => v.at(g.x, g.y))], c.width, c.height, 15 * dot, 25 * dot);
+    const pins = left.map(({ text }, i) => ({ text, px: spots[i][0], py: spots[i][1] }));
     const taken = [[...self, 12 * dot, 12 * dot], ...pins.map((p) => [p.px, p.py, 9 * dot, 9 * dot]), ...this.sites.map((s) => { const [x, y] = v.at(s.x, s.y); return [x, y - 16 * dot, 11 * dot, 11 * dot]; })];
-    const names = pins.map(({ text, px, py }) => { const half = width(text); return { text, x: Math.max(half, Math.min(c.width - half, px)), y: py + (py > c.height - 26 * dot ? -17 : 17) * dot, half, goal: true }; });
+    const names = pins.map(({ text, px, py }) => { const half = width(text); return { text, x: Math.max(half, Math.min(c.width - half, px)), y: py + (py > c.height - 26 * dot || (py < self[1] && self[1] - py < 34 * dot && Math.abs(px - self[0]) < half + 12 * dot) ? -17 : 17) * dot, half, goal: true }; });
     const size = ([, ax, ay, bx, by]) => (bx - ax) * (by - ay);
     for (const [text, x0, y0, x1, y1, lo = -1e9, hi = 1e9] of this.places.slice().sort((p, q) => size(q) - size(p))) {
       if (me.feet < lo || me.feet >= hi) continue;
@@ -200,6 +197,23 @@ export class Radar {
     this.arrow(ctx, ...self, v.angle(me.yaw), '#ffffff', 9 * dot);
     this.arrow(ctx, c.width - 14 * dot, 26 * dot, v.angle(Math.PI / 2), '#eef1f5', 7 * dot); // the north
     ctx.fillStyle = '#eef1f5'; ctx.font = `700 ${10 * dot}px system-ui, sans-serif`; ctx.fillText('N', c.width - 14 * dot, 10 * dot);
+  }
+
+  // The storey as the view shows it, kept until the view changes: turning it takes the processor longer than all the rest.
+  // From the lower storey of the campus, the one above shows through: one sees where the hall is.
+  ground(v, picture, match) {
+    const key = `${v.key()} ${picture.width}`, over = !match && picture === this.storeys.get(0) ? this.storeys.get(1) : null;
+    if (this.kept?.key === key && this.kept.of === picture && this.kept.over === over) return this.kept.canvas;
+    const canvas = this.kept?.canvas ?? document.createElement('canvas');
+    if (canvas.width !== v.width || canvas.height !== v.height) { canvas.width = v.width; canvas.height = v.height; }
+    const ctx = paint(canvas);
+    ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.translate(...v.at(this.box[0], this.box[3]));
+    ctx.rotate(v.angle(Math.PI / 2)); ctx.scale(this.upp * v.k, this.upp * v.k);
+    if (over) { ctx.globalAlpha = 0.3; ctx.drawImage(over, 0, 0); ctx.globalAlpha = 1; }
+    ctx.drawImage(picture, 0, 0);
+    this.kept = { key, of: picture, over, canvas };
+    return canvas;
   }
 
   fit(c) { // as sharp as the screen allows

@@ -330,7 +330,7 @@ html.touch #radar { left: var(--L); top: calc(var(--Tp) + 48px); width: 96px; }
 html.touch #radarMap { width: 96px; height: 96px; }
 html.touch #placeName { font-size: 10px; padding: 1px 6px; white-space: nowrap; }
 .t-map { position: absolute; left: var(--L); top: calc(var(--Tp) + 48px); width: 96px; height: 96px; border: 0; background: none; border-radius: 50%; pointer-events: auto; }
-html:has(#plan:not(.hidden)) .t-map { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 88vw; height: 78vh; } /* a tap on the large plan closes it */
+html:has(#plan:not(.hidden)) .t-map { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 88vw; height: 78vh; border-radius: 0; } /* the fingers on the large plan, up to its corners: a tap closes it */
 html.touch #roomBadge { left: calc(var(--L) + 106px); top: calc(var(--Tp) + 48px); font-size: 11px; }
 html.touch #netinfo { left: calc(var(--L) + 106px); top: calc(var(--Tp) + 63px); }
 html.touch #moneyBox { left: calc(var(--L) + 106px); top: calc(var(--Tp) + 78px); bottom: auto; display: flex; gap: 8px; align-items: baseline; }

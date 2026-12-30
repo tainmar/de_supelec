@@ -96,6 +96,9 @@ button.link:hover:not(:disabled) { color: var(--text); }
 .teambtn.t2 { border-color: rgba(110, 168, 255, .5); }
 .teambtn span { color: var(--muted); font-size: 13px; }
 .teambtn span::after { content: ' joueur(s)'; }
+.shooting { display: flex; flex-direction: column; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); }
+.shooting h3 { margin: 0; font-size: 14px; }
+.shooting input { flex: none; }
 .invite { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--line); color: var(--muted); font-size: 13px; }
 .invite input { flex: 1; min-width: 160px; font-size: 13px; padding: 7px 10px; }
 .invite b { color: var(--accent); letter-spacing: 2px; }

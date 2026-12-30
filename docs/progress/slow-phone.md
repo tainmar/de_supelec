@@ -29,6 +29,7 @@ Done on the branch `slow-phone`, to be reviewed and tried on a real phone.
 
 **How.** A numbered ping follows what is sent, and its answer says how far the browser has read (`crates/football-server/src/pace.rs`, for football and for the rooms). When more is on its way than what was read in the last moment, the next snapshot is skipped. A connection ends when a ping has had no answer for 60 seconds, instead of 15 to 30. The limits on memory are the same.
 
+- What an answer takes on this network is measured when nothing else is on its way. When answers seem slower for two seconds, the server sends nothing until all is read, less than half a second, and measures again: a phone that goes from the wifi to a train gets everything again after 6 seconds. The QA had found that it kept getting 9 positions a second for the rest of the visit.
 - A snapshot is complete, except for the people of the campus, the doors and the events: whoever skipped some gets these with the next one. Words (chat bubbles, who shot whom, end of a round) are kept for 5 seconds, noises for half a second, what is for one player only until it leaves.
 - Football keeps one state per browser, the last one, apart from the goals and the list of players.
 - In the browser, the people of the campus no longer vanish when news come late.
@@ -41,4 +42,5 @@ Done on the branch `slow-phone`, to be reviewed and tried on a real phone.
 
 - A real phone on a real slow network, and the proxy of the host in between.
 - At a tenth of the rate, a match full of shots is about 4 seconds late.
+- At 4 positions a second, nothing comes for up to 1.4 seconds now and then, every 32 seconds at most.
 - Whoever loses the network now stands still for up to 75 seconds in front of the others, instead of 30: see `reconnection.md`.

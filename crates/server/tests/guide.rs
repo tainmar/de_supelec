@@ -568,6 +568,36 @@ fn wherever_a_newcomer_goes_the_guide_walks_like_anybody() {
     }
 }
 
+/// With the thumb held towards the guide, and nothing else: some paces behind them, and up to them when they stand and wait.
+#[test]
+fn whoever_walks_straight_towards_the_guide_gets_round_the_railing_of_the_stairs() {
+    for (seed, apart) in (1..=4).flat_map(|seed| [60.0, 80.0, 95.0, 110.0].map(|apart| (seed, apart))) {
+        let mut r = seeded_room("campus", seed);
+        let (a, _) = newcomer(&mut r, "Alice");
+        follow(&mut r, a, Stage::Meet, true);
+        let (from, mut watch, mut stood, mut was) = (r.time, Watch::default(), 0, [0.0; 2]);
+        while r.players[&a].sim.origin[2] > 200.0 {
+            let (now, o, p) = (stage(&r, a).unwrap(), r.players[&a].sim.origin, person(&r, a));
+            let (dx, dy, number) = (p.x - o[0], p.y - o[1], p.id);
+            let what = format!("{now:?} at {o:?}, the guide at {:?}, seed {seed}, {apart} apart", (p.x, p.y, p.z));
+            assert!(r.time - from < 70_000.0 && now != Stage::Over, "{what}");
+            stood = if hypot(&[p.x - was[0], p.y - was[1]]) < 0.1 { stood + 1 } else { 0 };
+            was = [p.x, p.y];
+            match now {
+                Stage::Meet => r.say(a, json!({ "t": "talk", "n": number })),
+                Stage::Door => r.press(a, btn::USE, 0.0, 90.0),
+                _ => {
+                    let run = if now == Stage::Run { btn::SPRINT } else { 0 };
+                    let near = if stood > 64 { 45.0 } else { apart };
+                    let keys = if hypot(&[dx, dy]) > near { btn::FORWARD | run } else { 0 };
+                    r.press(a, keys, 0.0, dy.atan2(dx).to_degrees());
+                }
+            }
+            watch.step(&mut r, a);
+        }
+    }
+}
+
 #[test]
 fn when_no_way_leads_to_the_newcomer_the_guide_stands_and_calls_then_gives_up() {
     let mut r = room("campus");

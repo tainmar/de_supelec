@@ -3,7 +3,7 @@
 //! page says so. The student is one of the people of the campus (people.rs) and goes back to their own life afterwards. What
 //! to press is shown by the browser (client/guide.js), told here of each stage.
 use crate::people::{LINES, PATHS, People, Point, SEEN, direction, route};
-use crate::ways::{ASIDE, nearest, round_to, towards};
+use crate::ways::{ASIDE, nearest, round_to, straight, towards};
 use sim::collision::World;
 use sim::math::{V3, hypot};
 use sim::player::Body;
@@ -294,6 +294,10 @@ impl People {
                     b if b < 340.0 => 110.0,
                     _ => 0.0,
                 };
+                // waits past a corner or a railing: whoever walks straight towards them would stay behind it
+                if behind > 90.0 && !straight(world, o, &[p.x, p.y, p.z, ASIDE]) {
+                    want = 0.0;
+                }
                 let shut = tour.door.filter(|_| stage == Stage::Lead && tour.opened(&open).is_none());
                 if let Some((_, at)) = shut {
                     want = want.min((at - p.s).max(0.0) * 4.0 + 8.0); // and does not run into it

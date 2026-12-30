@@ -20,7 +20,7 @@ import { walkable } from './walkable.mjs';
 
 const RAYS = Number(process.env.RAYS ?? 1024), POINTS = Number(process.env.POINTS ?? 48); // a quarter of the points in the open, where a step changes little
 const AIMED = Number(process.env.AIMED ?? 24), TARGETS = 32; // then rays aimed at what has not been seen, and how many places to aim at in each box
-const ROWS = 900;
+const ROWS = 1000;
 const EYES = [28, 46, 64, 92, 122]; // above the feet: crouching, standing, jumping, on a table
 const TURNS = Number(process.env.TURNS ?? 6); // from how many sides the camera looks at the player, at each position
 

@@ -6,7 +6,7 @@ import { test } from 'node:test';
 registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) });
 globalThis.Path2D ??= class {};
 globalThis.document ??= { createElement: () => ({ style: {}, append() {}, remove() {}, offsetWidth: 200, offsetHeight: 60 }) };
-const { Labels } = await import('../client/people.js'), { PerspectiveCamera } = await import('../vendor/three.module.js');
+const { Labels, typeset } = await import('../client/people.js'), { PerspectiveCamera } = await import('../vendor/three.module.js');
 
 test('a bubble hides neither the key one may press, nor another bubble', () => {
   const labels = new Labels({ clientWidth: 1440, clientHeight: 900, append() {} }), camera = new PerspectiveCamera(60, 1.6, 1, 9000), key = { left: 640, right: 800, top: 594, bottom: 622 };
@@ -22,4 +22,10 @@ test('a bubble hides neither the key one may press, nor another bubble', () => {
   labels.update(camera, 0, key);
   assert.ok(!over(box('a'), key) && !over(box('b'), key) && !over(box('a'), box('b')));
   assert.deepEqual(box('c'), aside, 'the one beside it stays above its head');
+});
+
+test('a « ? » does not start a line alone', () => {
+  assert.equal(typeset('Tu cherches le « vieux PC » ? Moi aussi !'), 'Tu cherches le «\u00a0vieux PC\u00a0»\u00a0? Moi aussi\u00a0!');
+  assert.equal(typeset('Oui. Non'), 'Oui. Non');
+  assert.equal(typeset(undefined), '');
 });

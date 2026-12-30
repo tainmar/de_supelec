@@ -1,11 +1,12 @@
 ---
 title: The new dialogues, before they go online
-status: in-progress
+status: done
 priority: P1
 domain: story
 gpu: no
 assignee: JustinPar
-files: crates/server/data/lines.json, crates/server/src/people.rs, client/people.js, client/hud.js, client/main.js, test/lines.test.mjs, test/labels.test.mjs
+files: crates/server/data/lines.json, crates/server/src/people.rs, client/people.js, client/hud.js, client/main.js, shared/lists.js, client/lists.js, client/render/lists.js, test/lines.test.mjs, test/labels.test.mjs
+merged: 2026-12-30 17:45
 ---
 
 ## What the player will see
@@ -27,3 +28,10 @@ Found by the QA of #62, after it was merged.
 - Twenty-two mistakes corrected, and `test/lines.test.mjs` watches over apostrophes, « ... », and the last full stop of every line.
 - On a computer, a bubble goes above « [E] Parler » when it would cover it: in 15 conversations with people seated, at 1440x900, one was hidden before and none now.
 - A teacher in the Janet lecture theatre speaks as a teacher; the students keep the lines of the place.
+- « Choré » and no longer « chorée », which is an illness, everywhere in the game. A « ? » never starts a line of a bubble alone.
+
+## Proof
+
+- `test/lines.test.mjs`, `test/labels.test.mjs`, `a_teacher_speaks_as_one_even_in_janet`.
+- Accepted by the QA: readability 5, fun 4, stability 5. It read the 292 lines and found no other mistake; of 34 bubbles seen in conversations at 1440x900, none covers the key (7 of 33 before).
+- Left for a person: « À la copé, hier soir ? », a word the QA does not know, and the lines that are rude.

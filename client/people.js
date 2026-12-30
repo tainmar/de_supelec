@@ -9,6 +9,9 @@ const LATE = 160;      // ms behind the players: two positions are needed to mov
 const GONE = 700;      // ms without news of them, when there are some of the others: they are out of range
 const DEG = Math.PI / 180;
 
+// As in a French book: a « ? » never starts a line alone.
+export const typeset = (text) => String(text ?? '').replace(/ (?=[?!:;»])|(?<=«) /g, '\u00a0');
+
 // Bubbles and names above heads, drawn by the page over the picture.
 export class Labels {
   constructor(layer) { this.layer = layer; this.all = new Map(); this.v = new THREE.Vector3(); }
@@ -25,7 +28,7 @@ export class Labels {
     if (l.kind !== kind || l.title !== title || l.text !== text) l.w = 0; // to measure again
     if (l.kind !== kind) l.el.className = 'label ' + kind;
     if (l.title !== title) l.b.textContent = title;
-    if (l.text !== text) l.s.textContent = text;
+    if (l.text !== text) l.s.textContent = typeset(text);
     Object.assign(l, { kind, title, text, at, until });
   }
 

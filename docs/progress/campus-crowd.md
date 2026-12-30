@@ -1,6 +1,6 @@
 ---
 title: As many people as the phone can stand
-status: in-progress
+status: check-utilisateur
 priority: P1
 domain: performance
 gpu: no

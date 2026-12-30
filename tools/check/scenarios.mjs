@@ -193,10 +193,23 @@ export const SCENARIOS = {
     await phone.frames(1, 16, { drawn: true });
     await shot('a word with somebody');
 
+    // A tap beside the field closes it and keeps the text, which the button sends
+    const field = phone.page.locator('#chatInput');
     await phone.tap('.t-chat');
-    await phone.page.fill('#chatInput', 'Bonjour tout le monde'); await phone.page.press('#chatInput', 'Enter');
+    await field.fill('Bonjour tout le monde');
+    await shot('a message');
+    for (const beside of ['#chatInput', '#chatSend']) { const { y, height } = await phone.page.locator(beside).boundingBox(); assert.ok(y + height < phone.height * 0.4, `the keyboard would cover ${beside}`); }
+    await phone.page.touchscreen.tap(phone.width * 0.6, phone.height * 0.6);
+    assert.ok(!await phone.visible('#chatInput'));
+    await phone.tap('.t-chat');
+    assert.equal(await field.inputValue(), 'Bonjour tout le monde', 'the text is still there');
+    await phone.tap('#chatSend');
+    assert.ok(!await phone.visible('#chatInput'));
     await phone.frames(20);
-    assert.match(await text(phone, '#chat'), /Bonjour tout le monde/);
+    assert.match(await text(phone, '#chatLog'), /Bonjour tout le monde/);
+    await phone.tap('.t-chat');
+    assert.equal(await field.inputValue(), '', 'what is sent is not left there');
+    await phone.page.touchscreen.tap(phone.width * 0.6, phone.height * 0.6);
     for (const [button, menu, close] of [['.t-menu', '#pauseMenu', '#resumeBtn'], ['.t-quests', '#questMenu', '#questClose']]) {
       await phone.tap(button);
       assert.ok(await phone.visible(menu), `${button} opens ${menu}`);

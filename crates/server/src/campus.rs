@@ -70,15 +70,17 @@ impl Room {
         let Some(campus) = &mut self.campus else { return };
         let players: Vec<_> = self.players.values().filter(|p| p.alive).map(|p| (p.sim.origin, p.sim.velocity)).collect();
         campus.people.step(&players, self.time);
-        campus.people.part_from_gone(|id| self.players.get(&id).is_some_and(|p| p.alive));
+        let world = &self.world;
+        campus.people.part_from_gone(world, |id| self.players.get(&id).is_some_and(|p| p.alive));
+        let visitors: Vec<_> = players.iter().map(|(o, _)| *o).collect();
         for id in campus.people.tours.keys().copied().collect::<Vec<_>>() {
             let Some(p) = self.players.get_mut(&id) else { continue };
             let doors = &self.doors.all;
-            if let Some(stage) = campus.people.lead(id, p.sim.origin, p.sim.velocity, |d| doors[d].is_open()) {
+            if let Some(stage) = campus.people.lead(id, p.sim.origin, p.sim.velocity, world, |d| doors[d].is_open()) {
                 p.tell(json!({ "e": "guide", "s": stage.name() }));
             }
             // nobody shuts a door that a player opened: there would be nothing left to learn after the first newcomer
-            for d in campus.people.doors_to_find_shut(id, p.sim.origin) {
+            for d in campus.people.doors_to_find_shut(id, &visitors) {
                 self.world_version += u64::from(self.doors.let_go(d, self.time));
             }
         }
@@ -106,7 +108,7 @@ impl Room {
         let others: Vec<_> = self.players.values().filter(|p| p.id != id && p.alive).map(|p| p.sim.origin).collect();
         let (Some(campus), Some(p)) = (&mut self.campus, self.players.get_mut(&id)) else { return };
         if no {
-            campus.people.part(id);
+            campus.people.part(id, &self.world);
         } else if let Some(who) = campus.people.meet(id, p.sim.origin, &others, &doors) {
             p.tell(json!({ "e": "guide", "s": "come", "n": who }));
         }

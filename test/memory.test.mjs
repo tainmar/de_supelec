@@ -49,6 +49,40 @@ test('the graphics card is asked once per picture whether it is done, not once p
   assert.equal(calls.early, 0, 'an answer read before it is there makes the page wait, or is wrong');
 });
 
+test('a late answer from before a half turn cannot hide the first frame back', () => {
+  const gl = {
+    QUERY_RESULT_AVAILABLE: 1, QUERY_RESULT: 2, createQuery: () => ({}),
+    beginQuery: (_, q) => { q.done = false; }, endQuery() {},
+    getQueryParameter: (q, what) => what === 1 ? q.done : q.seen,
+  };
+  const occlusion = new Occlusion({ getContext: () => gl });
+  const item = occlusion.add(new THREE.Box3(new THREE.Vector3(-15, 0, -15), new THREE.Vector3(15, 38, 15)));
+  const camera = new THREE.PerspectiveCamera(70, 844 / 390, 1, 4000), frustum = new THREE.Frustum();
+  function picture(back = false) {
+    camera.position.set(occlusion.frame * 5, 55, 500);
+    camera.rotation.y = back ? Math.PI : 0;
+    camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    occlusion.update(camera, frustum);
+    if (item.mesh.visible) { item.mesh.onBeforeRender(null, null, camera); item.mesh.onAfterRender(); }
+  }
+  for (let i = 0; i < 12; i++) picture();
+  assert.ok(item.waiting);
+  picture(true);
+  picture(true);
+  Object.assign(item.query, { done: true, seen: false });
+  picture();
+  assert.ok(!item.hidden, 'the old answer reached us on the way back');
+  for (let i = 0; i < 12 && !item.waiting; i++) picture();
+  assert.ok(item.waiting, 'the new view is tested again');
+  Object.assign(item.query, { done: true, seen: false });
+  picture();
+  assert.ok(item.hidden, 'a wall still hides the object in a steady view');
+  picture(true);
+  picture();
+  assert.ok(!item.hidden, 'an answer already read before the turn is stale too');
+});
+
 test('what the furniture is painted with goes away with its map', async () => {
   globalThis.Path2D ??= class {};
   const { WorldRenderer } = await import('../client/render/world.js'), gone = [], nothing = { dispose() {} };

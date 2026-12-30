@@ -13,7 +13,8 @@ import { ROOT, SHARE, Phone, launch, startServer } from './browser.mjs';
 import { compare } from './compare.mjs';
 import { explore } from './explore.mjs';
 import { passed, whileMoving } from './progress.mjs';
-import { OPTIONS, SCENARIOS } from './scenarios.mjs';
+import { OPTIONS, SCENARIOS as otherScenarios } from './scenarios.mjs';
+import { furniture } from './furniture.mjs';
 import { VIEWS, takeViews } from './views.mjs';
 
 const args = process.argv.slice(2), flag = (name) => args.includes('--' + name), value = (name) => (flag(name) ? args[args.indexOf('--' + name) + 1] : null);
@@ -146,6 +147,7 @@ async function views(root, dir, options = {}) {
   return { views: Object.assign({}, ...done.map((d) => d.views)), bytes: done[0].bytes, requests: done[0].requests, problems: done.flatMap((d) => d.problems) };
 }
 
+const SCENARIOS = { ...otherScenarios, furniture };
 const LONG = ['places', 'quality', 'football', 'mirror']; // played first: nobody waits for them at the end
 const buildServer = async () => (wanted('scenarios') || wanted('views')) && step('the server is built', async () => { await command('cargo', ['build', '--release', '--locked', '-p', 'server']); });
 async function onThePhone() {

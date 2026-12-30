@@ -132,11 +132,16 @@ button.link:hover:not(:disabled) { color: var(--text); }
 
 #toast { position: fixed; left: 50%; bottom: 40px; transform: translateX(-50%); background: var(--panel); border: 1px solid var(--line); padding: 10px 18px; border-radius: 8px; opacity: 0; transition: opacity .25s; z-index: 40; pointer-events: none; }
 #toast.show { opacity: 1; }
-#cut {
-  position: fixed; left: 50%; top: max(12px, env(safe-area-inset-top)); transform: translateX(-50%); z-index: 41; display: flex; align-items: center; gap: 10px;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 9px 16px; font-size: 15px; pointer-events: none;
+#cut { /* below the clock, the score and what one is writing */
+  position: fixed; left: 50%; top: 74px; transform: translateX(-50%); z-index: 41; display: flex; align-items: center; gap: 8px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 12px; font-size: 14px; pointer-events: none;
 }
-#cut i { width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: turn 0.9s linear infinite; }
+html.touch #cut { top: calc(var(--Tp) + 48px); }
+html:has(#cut:not(.hidden)) #gameNotice { top: 116px; }
+html.touch:has(#cut:not(.hidden)) #chat.open #chatLog { margin-top: 42px; }
+html.campus.touch:has(#cut:not(.hidden)) #chat:not(.open) { top: calc(var(--Tp) + 84px); }
+html:has(#cut:not(.hidden)) #footHint { visibility: hidden; }
+#cut i { width: 12px; height: 12px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; animation: turn 0.9s linear infinite; }
 @keyframes turn { to { transform: rotate(1turn); } }
 @media (prefers-reduced-motion: reduce) { #cut i { animation: none; } }
 #gameNotice {

@@ -15,7 +15,7 @@ export class Link {
   // hello: the first message, which says where to go. on: { message(m, or an ArrayBuffer), lost(whether), over(code, gone) }.
   // over: for good, and not by leave(). gone: the server no longer knows this player.
   constructor(path, hello, on) {
-    Object.assign(this, { path, on, key: null, code: null, lost: false, since: 0, tries: 0, due: 0, over: false });
+    Object.assign(this, { path, on, key: null, code: null, lost: false, since: 0, tries: 0, due: 0, over: false, kept: [], fresh: false });
     this.ws = null;   // the connection in use
     this.next = null; // the one that may replace it
     this.heard = this.looked = performance.now();
@@ -27,6 +27,21 @@ export class Link {
 
   send(m) {
     if (this.ws?.readyState === 1) this.ws.send(m instanceof ArrayBuffer ? m : JSON.stringify(m));
+  }
+
+  // For what must arrive even if the network fails meanwhile. after: the number of the last command sent before it.
+  keep(m, after) {
+    this.kept = this.kept.filter((k) => k.m.t !== m.t || m.t === 'chat'); // of two choices, only the last one counts
+    this.kept.push({ m, after, sent: !this.lost });
+    if (!this.lost) this.send(m);
+  }
+
+  // The server has seen the commands up to that one, and all that was sent before them. The rest is said again to a new
+  // connection. No command may leave on it before (fresh), or one could not tell. last: the number of the last command sent.
+  seen(command, last) {
+    this.kept = this.kept.filter((k) => !k.sent || k.after >= command);
+    for (const k of this.kept) if (this.fresh || !k.sent) { this.send(k.m); Object.assign(k, { after: last, sent: true }); }
+    this.fresh = false;
   }
 
   // On purpose: the server is told, and nobody comes back.
@@ -66,7 +81,7 @@ export class Link {
       if (m.t === 'error' && this.key) { this.end(0, true); return; }
       if (m.t === 'welcome') {
         const before = this.ws;
-        Object.assign(this, { ws, next: null, key: m.key ?? null, code: m.code });
+        Object.assign(this, { ws, next: null, key: m.key ?? null, code: m.code, fresh: this.key !== null });
         before?.close(CLOSE_AGAIN);
       }
     }

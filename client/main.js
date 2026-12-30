@@ -231,7 +231,7 @@ const utility = new UtilityEffects(scene, $('blind'));
 const labels = new Labels($('labels'));
 const people = new PeopleView(scene, labels, HANDHELD ? 9 : 24, HANDHELD ? 1500 : 2600, () => ball(1));
 const chase = new ChaseCamera();
-const quests = new Quests({ send: (m) => send(m), onDone: () => audio.notice(), close: () => closeMenus() });
+const quests = new Quests({ send: (m) => sendSurely(m), onDone: () => audio.notice(), close: () => closeMenus() });
 const listsMenu = new ListsMenu({ onSound: (on) => audio.setVolume(on ? 0 : settings.volume), stillHere: () => reportInput(), close: () => closeMenus() });
 
 // ------------------------------------------------------------------ state
@@ -541,11 +541,11 @@ async function connect(mode, button = $(mode + 'Btn'), at = undefined) {
     button.textContent = label;
   }
   const hello = mode === 'campus' ? { t: 'campus', name, at, look } : mode === 'create' ? { t: 'create', name, map: S.mapId, private: $('privateInput').checked } : { t: 'join', code, name };
-  const link = S.link = new Link('/ws', { ...hello, was: lastVisit() }, { message: onMessage, lost: showCut, over });
+  const link = S.link = new Link('/ws', { ...hello, was: lastVisit() }, { message: onMessage, lost: onLost, over });
   function over(ended) {
-    showCut();
     const wasConnected = S.connected, { stroll, code: lost } = S;
     S.connected = false;
+    showCut();
     lobbyBusy(false);
     if (wasConnected) {
       unlockPointer();
@@ -579,6 +579,13 @@ function lastVisit() {
 const isCut = () => !!S.link?.lost;
 function showCut() {
   $('cut').classList.toggle('hidden', !(S.connected && (isCut() || foot.cut)));
+}
+// Nobody walks on alone meanwhile. What is still held when the network is back counts, but not what was only tapped: no late shot.
+function onLost(lost) {
+  if (lost && S.pred) S.pred.velocity = [0, 0, 0];
+  mouseClicks = touch.clicks = 0;
+  useTap = false;
+  showCut();
 }
 
 // Out of the campus or of a game, on the way to another one.
@@ -694,7 +701,7 @@ $('inviteLink').addEventListener('focus', (e) => e.target.select());
 for (const btn of document.querySelectorAll('#teamMenu [data-team]')) {
   btn.addEventListener('click', () => {
     audio.init();
-    send({ t: 'team', team: btn.dataset.team });
+    sendSurely({ t: 'team', team: btn.dataset.team });
     showScreen(null);
     lockPointer();
   });
@@ -705,7 +712,7 @@ $('unstuckBtn').addEventListener('click', () => {
   // also lets go of anything the page believes is still held down
   keys.clear(); touch.reset(); touch.setDuck(false);
   mouseButtons = mouseClicks = 0;
-  send({ t: 'unstuck' });
+  sendSurely({ t: 'unstuck' });
   closeMenus();
 });
 $('projectionClose').addEventListener('click', closeMenus);
@@ -715,7 +722,10 @@ const closeRanks = () => { if (S.connected) closeMenus(); else showScreen('lobby
 $('ranksClose').addEventListener('click', closeRanks);
 $('pauseTeamBtn').addEventListener('click', () => openTeamMenu());
 $('leaveBtn').addEventListener('click', () => {
-  if (S.stroll) { leaveRoom(); location.href = '/'; } else backToCampus();
+  if (!S.stroll) { backToCampus(); return; }
+  const cut = isCut();
+  leaveRoom();
+  if (cut) showScreen('lobby'); else location.href = '/'; // without a network, the browser would only show an error of its own
 });
 
 // ?foot=CODE joins a friend's football match, once on the campus; ?foot alone goes to the pitch.
@@ -817,8 +827,14 @@ function openBuyMenu() {
   if (!S.alive) { hud.chat('', 0, 'Vous devez être en vie pour acheter.', { system: true }); return; }
   unlockPointer();
   S.buyKey = S.team + ':' + S.priv.mn + ':' + S.priv.ar;
-  renderBuyMenu(S.team, S.priv.mn, S.priv.ar, (id) => { send({ t: 'buy', i: id }); audio.ui(); }, S.pred?.slots);
+  renderBuyMenu(S.team, S.priv.mn, S.priv.ar, buy, S.pred?.slots);
   showScreen('buyMenu');
+}
+
+function buy(id) {
+  if (isCut()) { toast('Pas de réseau : achat impossible'); return; }
+  send({ t: 'buy', i: id });
+  audio.ui();
 }
 
 function openQuests() {
@@ -972,7 +988,7 @@ document.addEventListener('keydown', (e) => {
       if (e.repeat) return;
       const key = m ? m[1] : e.key.toUpperCase();
       const it = BUY_LIST.find((b) => b.key === key);
-      if (it) { send({ t: 'buy', i: it.id }); audio.ui(); }
+      if (it) buy(it.id);
       return;
     }
   }
@@ -980,7 +996,7 @@ document.addEventListener('keydown', (e) => {
   if (!$('questMenu').classList.contains('hidden') && (e.code === 'Escape' || e.code === 'KeyO')) { closeMenus(); return; }
   // not in the middle of an exam: the sheet would be lost
   if (!$('projectionMenu').classList.contains('hidden') && (e.code === 'Escape' || e.code === 'KeyE')) { closeMenus(); return; }
-  if (e.code === 'Escape' && !$('examMenu').classList.contains('hidden') && !quests.sheet) { closeMenus(); return; }
+  if (e.code === 'Escape' && !$('examMenu').classList.contains('hidden') && !quests.writing) { closeMenus(); return; }
   if (e.code === 'Escape' && !$('ranksMenu').classList.contains('hidden')) { closeRanks(); return; }
   if (e.code === 'Escape' && !$('listsMenu').classList.contains('hidden')) { closeMenus(); return; }
   if (S.teamOpen) {
@@ -1230,7 +1246,7 @@ function useCampus() {
     audio.ui();
   } else if (action === 'write') writeToMate();
   else if (action === 'talk') {
-    send({ t: 'talk', n: S.person.id });
+    sendSurely({ t: 'talk', n: S.person.id });
     S.faceTo = { pos: S.person.pos, until: performance.now() + 1500 };
   } else return false;
   return true;
@@ -1350,7 +1366,7 @@ function openChat(team) {
 function closeChat(sendIt) {
   const inp = $('chatInput');
   const text = inp.value.trim();
-  if (sendIt && text) send({ t: 'chat', m: text, team: S.chatTeam });
+  if (sendIt && text) sendSurely({ t: 'chat', m: text, team: S.chatTeam });
   inp.blur();
   inp.classList.add('hidden');
   $('chat').classList.remove('open');
@@ -1396,6 +1412,11 @@ function currentButtons() {
 
 function send(obj) {
   S.link?.send(obj);
+}
+// For what the player expects to arrive, now or once the network is back.
+function sendSurely(obj) {
+  S.link?.keep(obj, S.seq);
+  if (isCut()) toast('Ce sera envoyé dès le retour du réseau');
 }
 
 // Tells the server that someone is there: it shows as away, then removes, those who touch nothing (RULES.awayAfter, idleKick).
@@ -1540,7 +1561,9 @@ function onSnapshot(m) {
   while (S.snaps.length > 2 && S.snaps[1].tm < renderTime() - 500) S.snaps.shift();
   if (S.snaps.length > 64) S.snaps.shift();
 
-  const prevPhase = S.game ? S.game.ph : null;
+  S.link?.seen(m.ack, S.seq);
+
+  const before = S.game;
   S.game = m.g;
   S.priv = { hp: m.hp, ar: m.ar, hm: m.hm, mn: m.mn, kit: m.kit, al: m.al, tm2: m.tm2 };
   const wasAlive = S.alive;
@@ -1560,13 +1583,14 @@ function onSnapshot(m) {
 
   utility.sync(m.gr || [], m.tm, S.world);
   for (const ev of m.ev) handleEvent(ev);
-  if (prevPhase !== m.g.ph) onPhase(prevPhase, m.g.ph);
+  if (before?.be !== m.g.be) newRound();
+  if (before?.ph !== m.g.ph) onPhase(before?.ph, m.g.ph);
 
   if (S.buyOpen) {
     const key = S.team + ':' + S.priv.mn + ':' + S.priv.ar;
     if (key !== S.buyKey) {
       S.buyKey = key;
-      renderBuyMenu(S.team, S.priv.mn, S.priv.ar, (id) => { send({ t: 'buy', i: id }); audio.ui(); }, S.pred?.slots);
+      renderBuyMenu(S.team, S.priv.mn, S.priv.ar, buy, S.pred?.slots);
     }
   }
 }
@@ -1637,12 +1661,16 @@ function applyWorldState(ws) {
   for (const [id, obj] of S.items) if (!seen.has(id)) { scene.remove(obj); S.items.delete(id); }
 }
 
+// Corpses and decals disappear, like in CS. Each round has its own end of the purchases (be), which tells it from the others even
+// when the network was away during the freeze time, or the match started again from round 1.
+function newRound() {
+  for (const c of S.corpses) scene.remove(c.root);
+  S.corpses = [];
+  effects.clearDecals();
+}
+
 function onPhase(prev, ph) {
   if (ph === 'freeze') {
-    // New round: corpses and decals disappear, like in CS.
-    for (const c of S.corpses) scene.remove(c.root);
-    S.corpses = [];
-    effects.clearDecals();
     hud.center('Manche ' + S.game.rn, S.touch ? 'Achetez votre équipement' : 'Achetez votre équipement (B)', 2500);
   }
   if (ph === 'live' && prev === 'freeze') audio.radio('go');
@@ -1984,7 +2012,7 @@ function interpolatedBodies(rt) {
       pitch: lerp(5),
       flags: f < 0.5 ? aa[6] : bb[6],
       weapon: WEAPON_IDS[bb[7]] || 'knife',
-      vel: [bb[8], bb[9], bb[10]],
+      vel: rt - b.tm > 250 ? [0, 0, 0] : [bb[8], bb[9], bb[10]], // without news, they stay there: their legs too
       viewOfs: lerp(11),
       stm: b.tm,
     });
@@ -2509,12 +2537,12 @@ function frame(now) {
     updateAimAssist(dt);
     S.acc += dt;
     let n = 0;
-    while (S.acc >= TICK_DT && n < 16) { if (!isCut()) tick(); S.acc -= TICK_DT; n++; }
+    while (S.acc >= TICK_DT && n < 16) { if (!isCut() && !S.link?.fresh) tick(); S.acc -= TICK_DT; n++; }
     if (S.acc > TICK_DT * 4) S.acc = 0;
     if (keys.size || mouseButtons || touch.fingers.size) reportInput(now); // held down: no new event
     if (now - S.lastPingSent > 2000) { S.lastPingSent = now; send({ t: 'ping', c: now, rtt: S.rtt }); }
   }
-  const alpha = Math.min(1, S.acc / TICK_DT);
+  const alpha = isCut() ? 1 : Math.min(1, S.acc / TICK_DT); // or one would tremble between two ticks
 
   if (S.mapReady) {
     updateBodies(dt);
@@ -2578,4 +2606,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Debug hook for testing (state is client-side only; the server stays authoritative).
-if (params.get('debug') === '1') window.__S = Object.assign(S, { leaveOut, people, guide, foot, renderer, composer, camera, setCameraFrom, settings, quality, sharpness });
+if (params.get('debug') === '1') window.__S = Object.assign(S, { leaveOut, people, guide, foot, effects, renderer, composer, camera, setCameraFrom, settings, quality, sharpness });

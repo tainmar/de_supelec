@@ -24,9 +24,27 @@ const misplaced = (phone, root) => phone.page.evaluate((root) => {
   return out;
 }, root);
 
+// Small and large phones, both ways up, and a tablet.
+const SIZES = [[667, 375], [844, 390], [932, 430], [375, 667], [430, 932], [1024, 768]];
+
+// A server whose time passes as the clock does, or faster: a minute goes by while the phone waits a few seconds.
+async function fastServer() {
+  const server = await startServer(), hand = new WebSocket(server.url.replace('http', 'ws') + '/ws'), { stop } = server;
+  await new Promise((ok) => { hand.on('open', ok); });
+  let last = performance.now(), due = 0;
+  const clock = setInterval(() => {
+    const now = performance.now();
+    due += (now - last) * 0.064 * server.speed;
+    last = now;
+    if (due >= 1) hand.send(JSON.stringify({ t: 'test', ticks: Math.floor(due), brief: true }));
+    due %= 1;
+  }, 8);
+  return Object.assign(server, { seed: null, speed: 1, stop() { clearInterval(clock); hand.terminate(); stop(); } });
+}
+
 // Another phone, in real time, on a network that can fail. play(phone, network, server)
-async function onABadNetwork(first, query, play) {
-  const server = await startServer({ seed: null }), network = await wire(server.url);
+async function onABadNetwork(first, query, play, start = () => startServer({ seed: null })) {
+  const server = await start(), network = await wire(server.url);
   try {
     const phone = await Phone.open(first.context.browser(), { ...server, url: network.url }, { query });
     await play(phone, network, server);
@@ -45,6 +63,55 @@ async function cutAndBack(phone, network, { hush = false, seconds = 4, shot } = 
   if (!hush) { await sleep(seconds * 1000); network.mend(); }
   await phone.until(() => !document.getElementById('cut').checkVisibility(), { seconds: 20 });
 }
+
+async function cutOff(phone, network) {
+  network.cut();
+  await phone.until(() => document.getElementById('cut').checkVisibility(), { seconds: 8 });
+}
+async function backAgain(phone, network) {
+  network.mend();
+  await phone.until(() => !document.getElementById('cut').checkVisibility(), { seconds: 20 });
+}
+
+// Without news everybody stands still, and no step is heard. How they stand: the stride of each player, and how many of the
+// inhabitants walk.
+const stance = (phone) => phone.page.evaluate(() => {
+  const { foot, self, pred, bodies, people } = window.__S;
+  const strides = foot.playing ? foot.stage.bodies.map((b) => b.model.gait.phase) : [self, ...[...bodies.values()].map((b) => b.model)].map((m) => m.gait.phase);
+  return { heard: window.__heard, strides, speed: foot.playing ? 0 : Math.hypot(...pred.velocity), walkers: foot.playing ? 0 : [...people.all.values()].filter((p) => p.pos && (p.act === 1 || p.act === 2)).length };
+});
+async function assertStill(phone) {
+  await sleep(700); // the last step ends
+  const before = await stance(phone);
+  await sleep(700);
+  const after = await stance(phone), seen = JSON.stringify([before, after]);
+  assert.equal(after.heard, before.heard, 'no sound');
+  assert.ok(before.strides.length && before.strides.every((s, i) => Math.abs(s - after.strides[i]) < 0.01), seen);
+  assert.deepEqual([before.speed, before.walkers, after.speed, after.walkers], [0, 0, 0, 0], seen);
+}
+const listen = (phone) => phone.page.evaluate(() => {
+  window.__heard = 0;
+  const { prototype } = AudioBufferSourceNode, { start } = prototype;
+  prototype.start = function (...a) { window.__heard++; return start.apply(this, a); };
+});
+
+// Somebody else on the campus, who walks in circles.
+function walker(url, name) {
+  const ws = new WebSocket(url.replace('http', 'ws') + '/ws');
+  let seq = 0, timer;
+  ws.on('open', () => {
+    ws.send(JSON.stringify({ t: 'campus', name }));
+    timer = setInterval(() => ws.send(JSON.stringify({ t: 'c', c: [[++seq, 0, seq * 2 % 360, 128, 0, 0]] })), 1000 / 64);
+  });
+  return () => { clearInterval(timer); ws.close(); };
+}
+
+// What the banner of a lost connection hides among these, at that size of the screen.
+const hiddenByCut = (phone, ...what) => phone.page.evaluate((what) => {
+  const box = document.getElementById('cut').getBoundingClientRect(), all = what.flatMap((s) => [...document.querySelectorAll(s)].filter((e) => e.checkVisibility({ visibilityProperty: true })));
+  if (!box.width || !all.length) return ['nothing to see'];
+  return all.filter((e) => { const r = e.getBoundingClientRect(); return r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top; }).map((e) => `${e.id || e.className} at ${innerWidth}x${innerHeight}`);
+}, what);
 
 export const SCENARIOS = {
   // The first minute: in, up the steps, through the hall, a word with somebody, the menus.
@@ -431,7 +498,7 @@ export const SCENARIOS = {
     assert.deepEqual(empty, []);
   },
 
-  // The phone loses its network on the campus, then during a football match: it comes back in the same place, in the same match.
+  // The phone loses its network on the campus: it comes back in the same place.
   async reconnection(first, { note }) {
     await onABadNetwork(first, '', async (phone, network, server) => {
       const me = () => phone.page.evaluate(() => { const S = window.__S; return { id: S.myId, at: [...S.pred.origin], lobby: !document.getElementById('lobby').classList.contains('hidden') }; });
@@ -439,14 +506,21 @@ export const SCENARIOS = {
       const far = (a, b) => Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]);
       const people = async () => (await (await fetch(server.url + '/health')).json()).players;
       await phone.enter('Camille');
+      await listen(phone);
       const door = await me();
       await walk(90);
+      assert.ok(await phone.page.evaluate(() => window.__heard) > 1, 'one hears oneself walk');
+      const gone = walker(server.url, 'Dominique');
+      await phone.until(() => window.__S.bodies.size === 1, { seconds: 10 });
+      await sleep(500);
+      const seen = [await stance(phone), await sleep(500), await stance(phone)];
+      assert.ok(seen[2].walkers && seen[0].strides[1] !== seen[2].strides[1] && seen[2].heard > seen[0].heard, 'the others walk: ' + JSON.stringify(seen));
       for (const hush of [false, true]) {
         const before = await me();
         if (!hush) assert.ok(far(before, door) > 60, 'they have walked away from where one arrives');
         const start = Date.now();
         await phone.stick(0, 1); // the thumb stays on the stick: without news, one does not walk on alone
-        await cutAndBack(phone, network, { hush, shot: async () => { await phone.stick(); } });
+        await cutAndBack(phone, network, { hush, shot: async () => { await assertStill(phone); await phone.stick(); } });
         await sleep(500);
         const after = await me();
         note(`${hush ? 'silent' : 'cut'}: back after ${((Date.now() - start) / 1000).toFixed(1)} s`);
@@ -455,18 +529,28 @@ export const SCENARIOS = {
         assert.ok(far(after, before) < (hush ? 900 : 250), `${Math.round(far(after, before))} units further`);
         await walk(270);
         assert.ok(far(await me(), after) > 40, 'and they walk again');
-        assert.equal(await people(), 1, 'nobody is left behind');
+        assert.equal(await people(), 2, 'nobody is left behind');
       }
+      gone();
     });
+  },
+
+  // The same during a football match: the same place in the same match, which went on.
+  async stoppage(first) {
     await onABadNetwork(first, 'foot', async (phone, network) => {
       await phone.enter('Zinedine');
       await phone.until(() => window.__S.foot.playing && window.__S.foot.last, { seconds: 30 });
       await sleep(1500);
+      await listen(phone);
+      const pace = () => phone.page.evaluate(() => { const { last } = window.__S.foot, { vx, vy } = last.players[last.me]; return Math.hypot(vx, vy); });
       const match = () => phone.page.evaluate(() => { const { foot, myId } = window.__S; return { playing: foot.playing, code: foot.match?.code, slot: foot.match?.slot, tick: foot.match?.tick, id: myId, people: foot.humans.length }; });
       for (const hush of [false, true]) {
         const before = await match();
-        await cutAndBack(phone, network, { hush });
+        await phone.stick(0.7, -0.7);
+        await cutAndBack(phone, network, { hush, shot: () => assertStill(phone) });
         await sleep(1000);
+        assert.ok(await pace() > 1, 'the thumb that never left the stick still counts');
+        await phone.stick();
         const { tick, ...after } = await match(), { tick: then, ...same } = before;
         assert.deepEqual(after, same);
         assert.ok(tick > then + 120, 'the match went on meanwhile');
@@ -494,6 +578,155 @@ export const SCENARIOS = {
       note(`round ${before.round} goes on`);
       friend.close();
     });
+  },
+
+  // A cut longer than the minute during which the place is kept: the lobby, a new visit, and no banner left on the screen.
+  async overdue(first) {
+    await onABadNetwork(first, '', async (phone, network, server) => {
+      const inside = () => phone.until(() => window.__S.stroll && window.__S.pred, { seconds: 60 });
+      const lobby = () => phone.until(() => document.getElementById('lobby').checkVisibility(), { seconds: 20 });
+      await phone.enter('Camille');
+      const id = await phone.page.evaluate(() => { window.__same = true; return window.__S.myId; });
+      await cutOff(phone, network);
+      server.speed = 20; await sleep(3600); server.speed = 1;
+      network.mend();
+      await lobby();
+      assert.match(await text(phone, '#lobbyMsg'), /Déconnecté/);
+      await sleep(500);
+      assert.ok(!await cutShown(phone), 'no banner in the lobby');
+      await phone.tap('#campusBtn');
+      await inside();
+      await sleep(1000);
+      assert.ok(!await cutShown(phone), 'nor after coming in again');
+      assert.notEqual(await phone.page.evaluate(() => window.__S.myId), id);
+      await cutAndBack(phone, network, { seconds: 1 });
+      // leaving by the menu without a network: the lobby, and not a page of the browser
+      await cutOff(phone, network);
+      await phone.tap('.t-menu');
+      await phone.page.locator('#leaveBtn').scrollIntoViewIfNeeded();
+      await phone.tap('#leaveBtn');
+      await sleep(1000);
+      assert.ok(await phone.page.evaluate(() => window.__same), 'still the same page');
+      assert.ok(await phone.visible('#lobby') && !await cutShown(phone));
+      network.mend();
+      await phone.tap('#campusBtn');
+      await inside();
+      await sleep(500);
+      assert.equal((await (await fetch(server.url + '/health')).json()).players, 1, 'and nobody is left behind');
+    }, fastServer);
+  },
+
+  // What one writes while the network is away arrives afterwards: two exams, a word.
+  async meanwhile(first, { shot }) {
+    await onABadNetwork(first, '', async (phone, network) => {
+      const toast = () => text(phone, '#toast.show');
+      const sit = async (n) => {
+        await phone.page.locator('#examBody button').nth(n).tap();
+        await phone.page.waitForSelector('#examBody fieldset');
+        for (const q of await phone.page.locator('#examBody fieldset').all()) await q.locator('label').first().tap();
+        await cutOff(phone, network);
+        await phone.page.locator('#examButtons .primary').tap();
+        assert.match(await toast(), /dès le retour du réseau/);
+        await sleep(500);
+      };
+      await phone.enter('Camille');
+      await phone.ask({ to: [-768, -1568, 266] });
+      await phone.page.evaluate(() => { window.__S.yaw = 270; });
+      await sleep(500);
+      await phone.tap('.t-action');
+      await sit(0);
+      await backAgain(phone, network);
+      await phone.until(() => /\d+\/20/.test(document.getElementById('examTitle').textContent), { seconds: 5 });
+      assert.equal(await phone.page.locator('#examBody .question').count(), 10, 'each answer is explained');
+      // one may also leave without waiting: the paper counts all the same
+      await phone.page.locator('#examButtons .primary').tap();
+      await sit(1);
+      assert.ok(await phone.page.locator('#examButtons button', { hasText: 'Abandonner' }).isEnabled());
+      await phone.page.keyboard.press('Escape');
+      assert.ok(!await phone.visible('#examMenu'));
+      await backAgain(phone, network);
+      await phone.until(() => Object.keys(JSON.parse(localStorage.getItem('desupelec.quests')).exams).length === 2, { seconds: 5 });
+
+      const said = () => phone.page.locator('#chatLog .chatline', { hasText: 'Vous me recevez' }).count();
+      await cutOff(phone, network);
+      await phone.tap('.t-chat');
+      await phone.page.fill('#chatInput', 'Vous me recevez ?');
+      await shot('writing without a network', phone);
+      await phone.page.press('#chatInput', 'Enter');
+      assert.match(await toast(), /dès le retour du réseau/);
+      assert.equal(await said(), 0);
+      await backAgain(phone, network);
+      await sleep(1500);
+      assert.equal(await said(), 1, 'once');
+    }, fastServer);
+  },
+
+  // A match on a bad network: the team chosen meanwhile is the one that one gets, nothing is shot nor bought late, and the next
+  // round starts clean.
+  async rounds(first, { shot }) {
+    await onABadNetwork(first, 'cs', async (phone, network, server) => {
+      const friend = (code, name) => {
+        const ws = new WebSocket(server.url.replace('http', 'ws') + '/ws'), f = { game: null, team: (team) => ws.send(JSON.stringify({ t: 'team', team })), leave: () => ws.close() };
+        ws.on('message', (d) => { const m = JSON.parse(d); if (m.t === 's') f.game = m.g; });
+        return new Promise((ok) => { ws.on('open', () => { ws.send(JSON.stringify({ t: 'join', code, name })); f.team('CT'); ok(f); }); });
+      };
+      const mine = () => phone.page.evaluate(() => { const S = window.__S; return { team: S.team, money: S.priv.mn, slots: S.pred?.slots, round: S.game.rn, corpses: S.corpses.length, marks: S.effects.decals.length }; });
+      await phone.until(() => !document.getElementById('createBtn').disabled);
+      await phone.page.check('#privateInput');
+      await phone.tap('#createBtn');
+      await phone.until(() => window.__S.connected && window.__S.mapReady && !document.getElementById('teamMenu').classList.contains('hidden'), { seconds: 60 });
+      const code = await phone.page.evaluate(() => window.__S.code), bob = await friend(code, 'Bob'), carl = await friend(code, 'Carl');
+      await cutOff(phone, network);
+      await phone.tap('[data-team="T"]');
+      assert.match(await text(phone, '#toast.show'), /dès le retour du réseau/);
+      await sleep(500);
+      await backAgain(phone, network);
+      await phone.until(() => window.__S.team === 1, { seconds: 5 });
+      assert.ok(!await phone.visible('#teamMenu'));
+
+      await phone.until(() => window.__S.game.ph === 'live' && window.__S.alive, { seconds: 30 });
+      await sleep(300);
+      const before = await mine();
+      await cutOff(phone, network);
+      const covered = [];
+      for (const [width, height] of [...SIZES, [568, 320]]) {
+        await phone.page.setViewportSize({ width, height });
+        await sleep(100);
+        covered.push(...await hiddenByCut(phone, '#topbar'));
+      }
+      await phone.page.setViewportSize({ width: phone.width, height: phone.height });
+      await sleep(100);
+      await shot('cut', phone);
+      assert.deepEqual(covered, []);
+      await phone.tap('.t-fire');
+      await phone.tap('.t-buy');
+      await phone.page.locator('#buyList button:not([disabled])', { hasText: 'Desert Eagle' }).first().tap();
+      assert.match(await text(phone, '#toast.show'), /achat impossible/);
+      await phone.tap('#buyClose');
+      await backAgain(phone, network);
+      await sleep(1000);
+      assert.deepEqual(await mine(), before, 'nothing was shot nor bought');
+
+      await phone.down(5, ...await phone.middle('.t-fire')); await sleep(700); await phone.up(5);
+      carl.team('T'); // which kills him
+      await sleep(700);
+      const { corpses, marks } = await mine();
+      assert.ok(corpses > 0 && marks > 0, `${corpses} corpses, ${marks} marks on the walls`);
+      await cutOff(phone, network);
+      carl.team('CT'); await sleep(300); bob.team('T'); // nobody is left alive against us: the round is won
+      server.speed = 8;
+      for (let i = 0; i < 200 && !(bob.game.rn === before.round + 1 && bob.game.ph === 'live'); i++) await sleep(20);
+      server.speed = 1;
+      await backAgain(phone, network);
+      await sleep(500);
+      const { round, ...after } = await mine();
+      assert.deepEqual([round, after.corpses, after.marks], [before.round + 1, 0, 0]);
+      const at = () => phone.page.evaluate(() => [...window.__S.pred.origin]), [x, y] = await at();
+      await phone.stick(0, 1); await sleep(700); await phone.stick();
+      const [X, Y] = await at();
+      assert.ok(Math.hypot(X - x, Y - y) > 40, 'and one plays on');
+      bob.leave(); carl.leave();
+    }, fastServer);
   },
 
   // The surprise: a match opened from the old computer of the BDE, in its own colours, then the campus again in those of the evening.
@@ -615,7 +848,7 @@ export const SCENARIOS = {
 
   // The buttons on the screens of small and large phones, both ways up, and on a tablet.
   async screens(phone, { shot }) {
-    const SIZES = [[667, 375], [844, 390], [932, 430], [375, 667], [430, 932], [1024, 768]], bad = [];
+    const bad = [];
     const see = async (what, root) => {
       for (const [width, height] of SIZES) {
         await phone.page.setViewportSize({ width, height });
@@ -631,9 +864,35 @@ export const SCENARIOS = {
     await phone.enter();
     await phone.frames(20);
     await see('campus', '#touchPad');
+    // the banner of a lost connection hides neither what one writes, nor the score
+    const banner = (on) => phone.page.evaluate((on) => document.getElementById('cut').classList.toggle('hidden', !on), on);
+    const seeBanner = async (what, ...under) => {
+      await banner(true);
+      for (const [width, height] of [...SIZES, [568, 320]]) {
+        await phone.page.setViewportSize({ width, height });
+        await phone.frames(3);
+        const covered = await hiddenByCut(phone, ...under);
+        if (covered.length) { bad.push(`the banner hides ${covered.join(', ')}`); await phone.frames(1, 16, { drawn: true }); await shot(`${what}, cut ${width}x${height}`); }
+      }
+      await phone.page.setViewportSize({ width: phone.width, height: phone.height });
+      await phone.frames(1, 16, { drawn: true });
+      await shot(`${what}, cut`);
+      await banner(false);
+    };
+    await phone.tap('.t-chat');
+    await phone.page.fill('#chatInput', 'Une phrase assez longue pour aller jusqu’au bout de la ligne, ou presque');
+    await phone.page.press('#chatInput', 'Enter');
+    await phone.frames(20);
+    await seeBanner('campus', '#chatLog .chatline');
+    await phone.tap('.t-chat');
+    await phone.page.fill('#chatInput', 'Une autre');
+    await seeBanner('chat', '#chatInput', '#chatLog .chatline');
+    await phone.page.press('#chatInput', 'Enter');
+    await phone.frames(4);
     await phone.page.evaluate(() => { window.__S.foot.play(); });
     await phone.until(() => window.__S.foot.playing && window.__S.foot.last, { seconds: 30 });
     await see('football', '#foot');
+    await seeBanner('football', '.fscore', '#footHint');
     assert.deepEqual(bad, []);
   },
 };

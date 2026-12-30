@@ -117,7 +117,7 @@ export class FootballMatch {
 
   // What to draw now. Metres; the players in the order of the server.
   scene() {
-    const { was: a, now: b, slide } = this, f = this.acc / DT;
+    const { was: a, now: b, slide } = this, f = this.acc / DT, go = this.link.lost ? 0 : 1; // without news, nobody runs on the spot
     const at = (i, s) => a[i] + (b[i] - a[i]) * f + slide[s];
     return {
       phase: b[1], left: b[2], clock: b[3], half: b[4], score: [b[5], b[6]],
@@ -125,7 +125,7 @@ export class FootballMatch {
       owner: b[10], touched: b[11], target: b[12], me: b[13], charge: b[14], mate: b[16], mark: b[18] < 0 ? null : { y: b[17], z: b[18] }, style: [b[19], b[20]], fire: b[21] > 0, rest: b[22],
       players: Array.from({ length: 10 }, (_, p) => {
         const o = HEAD + p * EACH;
-        return { x: at(o, 3 + p * 2), y: at(o + 1, 4 + p * 2), vx: b[o + 2], vy: b[o + 3], face: b[o + 4], act: b[o + 5], t: b[o + 6] + f * DT, right: b[o + 7], extra: b[o + 8], human: b[o + 9] };
+        return { x: at(o, 3 + p * 2), y: at(o + 1, 4 + p * 2), vx: b[o + 2] * go, vy: b[o + 3] * go, face: b[o + 4], act: b[o + 5], t: b[o + 6] + f * DT, right: b[o + 7], extra: b[o + 8], human: b[o + 9] };
       }),
     };
   }

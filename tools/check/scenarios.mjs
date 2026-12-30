@@ -207,6 +207,39 @@ export const SCENARIOS = {
     assert.equal((await drawn()).level, 'low');
   },
 
+  // A phone that cannot keep up draws a smaller picture and stretches it. It is less sharp, and nothing else: the dark corners
+  // are where they were, without stripes on the slanted walls, and no edge shows.
+  async sharpness(phone, { shot, note }) {
+    await phone.enter();
+    await phone.settle();
+    const see = (part, dark = true) => phone.page.evaluate(([part, dark]) => {
+      const S = window.__S, check = window.__check, gl = S.renderer.getContext(), last = S.composer.passes.at(-1).material;
+      S.sharpness.shown = () => {};
+      if (dark) delete last.defines.PLAIN; else last.defines.PLAIN = 1; // see cornersOff() in client/render/evening.js
+      last.needsUpdate = true;
+      S.sharpness.part = part;
+      check.seen = () => { // the brightness of each pixel
+        const { drawingBufferWidth: w, drawingBufferHeight: h } = gl, px = new Uint8Array(w * h * 4);
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        window.__light = Float32Array.from({ length: w * h }, (_, i) => (px[4 * i] + px[4 * i + 1] + px[4 * i + 2]) / 3);
+      };
+    }, [part, dark]).then(() => phone.frames(2, 0.01, { drawn: true })).then(() => phone.page.evaluate(() => { window.__check.seen = null; return window.__light; }));
+    const mean = (a, b) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length, found = [];
+    for (const [name, at, yaw] of [['cafeteria', [480, -1232, 237], 150], ['hall', [1086, 2303, 237], 93]]) {
+      await phone.stand(at, yaw, 0);
+      await phone.settle();
+      await phone.hide();
+      const corners = async (part) => mean(await see(part), await see(part, false));
+      const whole = await corners(1), small = await corners(0.6);
+      found.push(`${name} ${whole.toFixed(2)} then ${small.toFixed(2)}`);
+      note(found.at(-1));
+      await see(0.6);
+      await shot(name);
+      assert.ok(whole > 0.3, `there are dark corners: ${found.at(-1)}`);
+      assert.ok(small < whole * 1.25, `darker once smaller: ${found.at(-1)}`);
+    }
+  },
+
   // The mirror of the weight room shows the room, whoever stands in it, and leaves the room as it was.
   async mirror(phone, { shot }) {
     await phone.enter();

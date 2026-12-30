@@ -26,6 +26,8 @@ Part of the goal: things that answer to what one does, in the match of the old c
 
 The bottles are only a picture: the server does not know them, they stop no bullet, and each page works out which ones break from the shots it is told of. Somebody who joins in the middle of a round sees them whole.
 
-Tables and other furniture stop bullets with a box larger than they are. A mark there would hang in the air: there are only chips. The marks do not wrap around the edge of a wall: near one, they are smaller.
+Tables and other furniture stop bullets with a box larger than they are. A mark there would hang in the air: there are only chips. The marks do not wrap around the edge of a wall: near one, they are smaller and moved until they hold on it.
+
+The page that shoots does not know whether a pane gives way: what lies behind it is marked when the server tells of the shot. The choice of a mark and the way the pieces fall are drawn from the place, so that all screens show the same.
 
 The marks multiply the colour behind them (grey 0.5 changes nothing), so that no light has to be computed for them.

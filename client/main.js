@@ -2089,8 +2089,9 @@ function updateBodies(dt) {
     seen.add(id);
     let b = S.bodies.get(id);
     if (!b || b.team !== team || (S.rebuildBodies && !b.soldier && ready(team)) || (b.model.standIn && dressed(r?.look))) {
-      if (b) scene.remove(b.model.root);
       const soldier = ready(team);
+      if (S.stroll && !soldier) continue; // the body that stands in for theirs knows nothing but the match
+      if (b) scene.remove(b.model.root);
       b = { model: soldier ? new CharacterModel(team, id, r?.look) : new PlayerModel(team), soldier, team, stepDist: 0, lastPos: null };
       scene.add(b.model.root);
       if (S.stroll) b.model.root.add(footShadow()); else if (soldier) addRim(b.model.root, team);

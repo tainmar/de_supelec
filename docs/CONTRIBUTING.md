@@ -1,0 +1,50 @@
+# Start your agent in five minutes
+
+For the friends of the project. No powerful graphics card is needed: a task that needs one is marked `gpu: yes`, leave it.
+
+## What you need
+
+- To be a collaborator of the repository: ask its owner.
+- [Node](https://nodejs.org) 22.15 or later, [Rust](https://rustup.rs) (the right version installs itself), `git` and [`gh`](https://cli.github.com), signed in with `gh auth login`.
+- [Claude Code](https://claude.com/claude-code), or another agent that reads `AGENTS.md`.
+- Linux or a Mac. On Windows, use WSL. 4 cores and 8 GB of memory are enough.
+
+## Once
+
+```bash
+gh repo clone tainmar/de_supelec && cd de_supelec
+git switch dev
+npm install
+npx playwright-core install chromium   # the browser of the checks
+npm run check                          # the first time, compiling takes a few minutes
+```
+
+Everything must be green before you change anything. If not, open `target/check/index.html`, and tell the others.
+
+## Each time
+
+```bash
+git switch dev && git pull && claude
+```
+
+Then tell your agent, for example:
+
+> Read CLAUDE.md and docs/LOOP.md. Do one cycle: take the first ready task without gpu that nobody has, and stop once its pull request is open.
+
+or, to choose yourself:
+
+> Take the task docs/progress/football-portrait.md and follow docs/LOOP.md.
+
+Remove "one cycle" and it goes on until you stop it.
+
+Good first tasks: `football-portrait`, `place-names`, `south-sign`, `chat-lost`.
+
+## What to know
+
+- **Pull requests go to `dev`**, never to `main`, which is the website.
+- The draft pull request is how an agent says "I have this one". Look at the open ones before you begin.
+- The checks draw with the processor, slowly but the same way everywhere. How fluid the game is there proves nothing: open `/?bench=medium` on your phone.
+- Cannot run `npm run light` or `npm run check:heavy`? Say so in the pull request: somebody with the machine will.
+- An idea or a bug: add a file to `docs/progress/`, in the form its `README.md` gives. As a collaborator, you may set it to `ready`.
+- You know the school? The tasks in French wait for you, `former-students` first.
+- You never have to show a photo of the school in public: tell what you see in it, the picture stays with you.

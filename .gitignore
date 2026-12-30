@@ -1,7 +1,9 @@
 node_modules/
 .DS_Store
 *.log
-.claude/settings.local.json
+# Agents: those of .claude/agents/ are shared, the rest belongs to each computer
+.claude/*
+!.claude/agents/
 
 # Local model library generated from the player’s own files
 /.local/

@@ -26,3 +26,16 @@ test('the trunks go into the ground: on a slope, nobody sees under them', () => 
     assert.ok(foot < -0.05, `${kind}: ${foot}`);
   }
 });
+
+test('a tree a hundred metres away takes less than half the triangles, and has the same shape', () => {
+  const triangles = (parts) => parts.reduce((n, g) => n + g.index.count / 3, 0);
+  for (const kind of Object.keys(KINDS)) for (let v = 0; v < KINDS[kind].variants; v++) {
+    const [near, far] = [6, 18].map((thin) => grow(kind, KINDS[kind], v, thin));
+    assert.ok(triangles(far) < triangles(near) * 0.5, `${kind}: ${triangles(far)} of ${triangles(near)}`);
+    // the end of each limb is where it was: nothing moves when one version takes the place of the other
+    const ends = ([, wood]) => { const { array } = wood.attributes.position, y = array.filter((_, i) => i % 3 === 1); return [Math.min(...y), Math.max(...y)]; };
+    ends(near).forEach((y, i) => assert.ok(Math.abs(y - ends(far)[i]) < 0.02, `${kind} ${v}: ${ends(near)} then ${ends(far)}`));
+    const size = ([leaves]) => { leaves.computeBoundingBox(); return leaves.boundingBox.getSize(leaves.boundingBox.min.clone()).toArray(); };
+    size(near).forEach((s, i) => assert.ok(Math.abs(size(far)[i] / s - 1) < 0.2, `${kind} ${v}: ${size(near)} then ${size(far)}`));
+  }
+});

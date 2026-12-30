@@ -20,4 +20,4 @@ No more chair or tree that appears two pictures late when one turns while sprint
 
 ## Where it stands
 
-Not started. What is hidden is asked to the graphics card, whose answer comes about two pictures late. Widen what is drawn on the side one turns to.
+Not started. Seen once by the QA in high quality, and never again in nine more runs: the logo of the gym missing from the picture. Perhaps the same delay. What is hidden is asked to the graphics card, whose answer comes about two pictures late. Widen what is drawn on the side one turns to.

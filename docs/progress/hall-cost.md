@@ -26,11 +26,15 @@ The old look, online until that day: 59.9 and 48.1 on the same phone, a picture 
 
 **What was found.** Neither the number of objects, nor what is drawn over something else (1.35 times each pixel, there as elsewhere, whatever the order), nor a hidden pass. In the north of the hall, 90 % of the picture worked out a reflection: the floor, but also the slats of the ceiling (29 %) and the raw concrete of the sculpture (26 %), where nobody sees one. Elsewhere in the building, 28 to 53 %.
 
-**What changes.** In low and medium quality, on a phone or a computer, pale ceilings and raw concrete (`MATTE` in `client/render/materials.js`) reflect nothing any more. At first no surface facing down did, and the wooden ceiling of the Janet theatre turned black: the QA saw it from the side, which none of the fixed views shows. Share of the picture that works out a reflection, along the walk of `/?bench`:
+**What changes.** In low and medium quality, on a phone or a computer, pale ceilings and raw concrete (`MATTE` in `client/render/materials.js`) reflect nothing any more. At first no surface facing down did, and the wooden ceiling of the Janet theatre turned black: the QA saw it from the side, which none of the fixed views shows. Share of the picture that works out a reflection along the walk of `/?bench`, counted by the QA on the last version:
 
-| Second of the walk | 8 | 16 | 20 | 28 | 33 | 37 | 38 | 39 |
-|---|---|---|---|---|---|---|---|---|
-| before | 28 % | 40 % | 39 % | 53 % | 40 % | 82 % | 90 % | 88 % |
-| after | 23 % | 27 % | 23 % | 31 % | 27 % | 30 % | 32 % | 26 % |
+| Second of the walk | 16 | 20 | 28 | 33 | 37 | 38 | 39 |
+|---|---|---|---|---|---|---|---|
+| before | 57 % | 41 % | 34 % | 44 % | 92 % | 85 % | 79 % |
+| after | 45 % | 28 % | 30 % | 32 % | 40 % | 37 % | 33 % |
 
-**Still to be known.** In another measure of the same day, the slow passages were at 18, 21 and 33 seconds: a phone that gets hot is slower everywhere. `/?bench=details` now begins and ends in the main hall, which tells one from the other.
+The gain on a whole picture is modest: drawn by the processor, 10 % less time at second 38, 4 % at second 39. Only a phone can tell what it is worth there.
+
+**QA**, on 130 views of 28 places, before and after: graphics 4, smoothness 4, stability 5, controls unchanged. The Janet theatre is as it was; pale ceilings are slightly darker near the walls, and the sculpture loses purple stains.
+
+**Still to be known.** The iPhone has to measure it: until then this task is not done. In another measure of the same day, the slow passages were at 18, 21 and 33 seconds: a phone that gets hot is slower everywhere. `/?bench=details` now begins and ends in the main hall, which tells one from the other.

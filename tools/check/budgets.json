@@ -1,5 +1,5 @@
 {
-  "about": "What a phone is asked to do in medium quality, the one it gets, at worst over the ten views and the tour of the campus. limit: never more, or the check fails. goal: where we are going, from docs/AUDIT.md. When something gets lighter, lower the limit with it; never raise one without the agreement of a collaborator.",
+  "about": "What a phone is asked to do in medium quality, the one it gets, at worst over the eleven views and the tour of the campus. limit: never more, or the check fails. goal: where we are going, from docs/AUDIT.md. When something gets lighter, lower the limit with it; never raise one without the agreement of a collaborator.",
   "draws": { "limit": 320, "goal": 300, "unit": "draw calls in one frame" },
   "triangles": { "limit": 300000, "goal": 300000, "unit": "triangles in one frame" },
   "passes": { "limit": 8, "goal": 8, "unit": "changes of render target in one frame" },

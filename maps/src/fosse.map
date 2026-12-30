@@ -4135,7 +4135,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4083.5 3095 17"
+"origin" "4083.25 3095 17"
 "angles" "0 270 0"
 "height" "36"
 }
@@ -4143,7 +4143,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4083.5 3145 17"
+"origin" "4083.25 3145 17"
 "angles" "0 270 0"
 "height" "34"
 }
@@ -4258,7 +4258,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4083.5 3255 17"
+"origin" "4083.25 3255 17"
 "angles" "0 270 0"
 "height" "35"
 }
@@ -4266,7 +4266,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4083.5 3305 17"
+"origin" "4083.25 3305 17"
 "angles" "0 270 0"
 "height" "36"
 }
@@ -4397,7 +4397,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4083.5 3415 17"
+"origin" "4083.25 3415 17"
 "angles" "0 270 0"
 "height" "37"
 }
@@ -4405,7 +4405,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4083.5 3465 17"
+"origin" "4083.25 3465 17"
 "angles" "0 270 0"
 "height" "35"
 }
@@ -4518,7 +4518,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4083.5 3575 17"
+"origin" "4083.25 3575 17"
 "angles" "0 270 0"
 "height" "34"
 }
@@ -4526,7 +4526,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4083.5 3625 17"
+"origin" "4083.25 3625 17"
 "angles" "0 270 0"
 "height" "37"
 }
@@ -4641,7 +4641,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4083.5 3735 17"
+"origin" "4083.25 3735 17"
 "angles" "0 270 0"
 "height" "36"
 }
@@ -4649,7 +4649,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4083.5 3785 17"
+"origin" "4083.25 3785 17"
 "angles" "0 270 0"
 "height" "34"
 }
@@ -4780,7 +4780,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4083.5 3895 17"
+"origin" "4083.25 3895 17"
 "angles" "0 270 0"
 "height" "35"
 }
@@ -4788,7 +4788,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4083.5 3945 17"
+"origin" "4083.25 3945 17"
 "angles" "0 270 0"
 "height" "36"
 }
@@ -4901,7 +4901,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4097.5 3095 17"
+"origin" "4097.75 3095 17"
 "angles" "0 90 0"
 "height" "37"
 }
@@ -4909,7 +4909,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4097.5 3145 17"
+"origin" "4097.75 3145 17"
 "angles" "0 90 0"
 "height" "35"
 }
@@ -5024,7 +5024,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4097.5 3255 17"
+"origin" "4097.75 3255 17"
 "angles" "0 90 0"
 "height" "34"
 }
@@ -5032,7 +5032,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4097.5 3305 17"
+"origin" "4097.75 3305 17"
 "angles" "0 90 0"
 "height" "37"
 }
@@ -5171,7 +5171,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4097.5 3415 17"
+"origin" "4097.75 3415 17"
 "angles" "0 90 0"
 "height" "36"
 }
@@ -5179,7 +5179,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4097.5 3465 17"
+"origin" "4097.75 3465 17"
 "angles" "0 90 0"
 "height" "34"
 }
@@ -5300,7 +5300,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4097.5 3575 17"
+"origin" "4097.75 3575 17"
 "angles" "0 90 0"
 "height" "35"
 }
@@ -5308,7 +5308,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4097.5 3625 17"
+"origin" "4097.75 3625 17"
 "angles" "0 90 0"
 "height" "36"
 }
@@ -5431,7 +5431,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4097.5 3735 17"
+"origin" "4097.75 3735 17"
 "angles" "0 90 0"
 "height" "37"
 }
@@ -5439,7 +5439,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4097.5 3785 17"
+"origin" "4097.75 3785 17"
 "angles" "0 90 0"
 "height" "35"
 }
@@ -5578,7 +5578,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4097.5 3895 17"
+"origin" "4097.75 3895 17"
 "angles" "0 90 0"
 "height" "34"
 }
@@ -5586,7 +5586,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4097.5 3945 17"
+"origin" "4097.75 3945 17"
 "angles" "0 90 0"
 "height" "37"
 }
@@ -5736,7 +5736,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4427.5 3095 17"
+"origin" "4427.25 3095 17"
 "angles" "0 270 0"
 "height" "36"
 }
@@ -5744,7 +5744,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4427.5 3145 17"
+"origin" "4427.25 3145 17"
 "angles" "0 270 0"
 "height" "34"
 }
@@ -5883,7 +5883,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4427.5 3255 17"
+"origin" "4427.25 3255 17"
 "angles" "0 270 0"
 "height" "35"
 }
@@ -5891,7 +5891,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4427.5 3305 17"
+"origin" "4427.25 3305 17"
 "angles" "0 270 0"
 "height" "36"
 }
@@ -6012,7 +6012,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4427.5 3415 17"
+"origin" "4427.25 3415 17"
 "angles" "0 270 0"
 "height" "37"
 }
@@ -6020,7 +6020,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4427.5 3465 17"
+"origin" "4427.25 3465 17"
 "angles" "0 270 0"
 "height" "35"
 }
@@ -6135,7 +6135,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4427.5 3575 17"
+"origin" "4427.25 3575 17"
 "angles" "0 270 0"
 "height" "34"
 }
@@ -6143,7 +6143,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4427.5 3625 17"
+"origin" "4427.25 3625 17"
 "angles" "0 270 0"
 "height" "37"
 }
@@ -6282,7 +6282,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4427.5 3735 17"
+"origin" "4427.25 3735 17"
 "angles" "0 270 0"
 "height" "36"
 }
@@ -6290,7 +6290,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4427.5 3785 17"
+"origin" "4427.25 3785 17"
 "angles" "0 270 0"
 "height" "34"
 }
@@ -6411,7 +6411,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4427.5 3895 17"
+"origin" "4427.25 3895 17"
 "angles" "0 270 0"
 "height" "35"
 }
@@ -6419,7 +6419,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4427.5 3945 17"
+"origin" "4427.25 3945 17"
 "angles" "0 270 0"
 "height" "36"
 }
@@ -6542,7 +6542,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4441.5 3095 17"
+"origin" "4441.75 3095 17"
 "angles" "0 90 0"
 "height" "37"
 }
@@ -6550,7 +6550,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4441.5 3145 17"
+"origin" "4441.75 3145 17"
 "angles" "0 90 0"
 "height" "35"
 }
@@ -6681,7 +6681,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4441.5 3255 17"
+"origin" "4441.75 3255 17"
 "angles" "0 90 0"
 "height" "34"
 }
@@ -6689,7 +6689,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4441.5 3305 17"
+"origin" "4441.75 3305 17"
 "angles" "0 90 0"
 "height" "37"
 }
@@ -6802,7 +6802,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4441.5 3415 17"
+"origin" "4441.75 3415 17"
 "angles" "0 90 0"
 "height" "36"
 }
@@ -6810,7 +6810,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4441.5 3465 17"
+"origin" "4441.75 3465 17"
 "angles" "0 90 0"
 "height" "34"
 }
@@ -6925,7 +6925,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4441.5 3575 17"
+"origin" "4441.75 3575 17"
 "angles" "0 90 0"
 "height" "35"
 }
@@ -6933,7 +6933,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4441.5 3625 17"
+"origin" "4441.75 3625 17"
 "angles" "0 90 0"
 "height" "36"
 }
@@ -7064,7 +7064,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4441.5 3735 17"
+"origin" "4441.75 3735 17"
 "angles" "0 90 0"
 "height" "37"
 }
@@ -7072,7 +7072,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4441.5 3785 17"
+"origin" "4441.75 3785 17"
 "angles" "0 90 0"
 "height" "35"
 }
@@ -7185,7 +7185,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4441.5 3895 17"
+"origin" "4441.75 3895 17"
 "angles" "0 90 0"
 "height" "34"
 }
@@ -7193,7 +7193,7 @@
 {
 "classname" "env_prop"
 "kind" "labcabinet"
-"origin" "4441.5 3945 17"
+"origin" "4441.75 3945 17"
 "angles" "0 90 0"
 "height" "37"
 }
@@ -7402,7 +7402,7 @@
 {
 "classname" "env_prop"
 "kind" "lockers"
-"origin" "3801 3250 17"
+"origin" "3801.5 3250 17"
 "angles" "0 90 0"
 "look" "4 grey"
 }
@@ -7410,7 +7410,7 @@
 {
 "classname" "env_prop"
 "kind" "lockers"
-"origin" "3801 3302 17"
+"origin" "3801.5 3302 17"
 "angles" "0 90 0"
 "look" "4 grey"
 }
@@ -7418,7 +7418,7 @@
 {
 "classname" "env_prop"
 "kind" "lockers"
-"origin" "3801 3880 17"
+"origin" "3801.5 3880 17"
 "angles" "0 90 0"
 "look" "4 grey"
 }

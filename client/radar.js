@@ -161,12 +161,15 @@ export class Radar {
   // In a match, framed on the sites and the players, north up; on the campus, the whole school or all the halls of residence.
   whole(me, mates, bomb, picture, goals) {
     const c = this.fit(this.large), ctx = paint(c), match = this.sites.length > 0;
-    let area;
+    let area, all;
     if (match) {
       const pts = [me, ...mates, ...this.sites, ...(bomb ? [bomb] : [])], xs = pts.map((p) => p.x), ys = pts.map((p) => p.y);
       area = [Math.min(...xs) - 900, Math.min(...ys) - 1200, Math.max(...xs) + 900, Math.max(...ys) + 1200];
-    } else area = areaOf(this.places, me, this.home = atHome(me, this.home));
-    const v = this.view.frame(area, c.width, c.height, !match);
+    } else {
+      this.home = atHome(me, this.home);
+      area = areaOf(this.places, me, this.home); all = areaOf(this.places, me, this.home, true);
+    }
+    const v = this.view.frame(area, c.width, c.height, !match, all);
     const dot = Math.max(Math.min(c.width, c.height) / 520, (c.width / (c.clientWidth || c.width)) * 0.95); // names stay readable on a phone
     ctx.clearRect(0, 0, c.width, c.height);
     ctx.drawImage(this.ground(v, picture, match), 0, 0);

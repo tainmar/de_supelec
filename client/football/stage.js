@@ -280,7 +280,7 @@ export class Stage {
     this.names = people;
     for (const t of this.tags.values()) { this.group.remove(t); t.material.map.dispose(); t.material.dispose(); }
     this.tags.clear();
-    loadPlayers(this.renderer, { normals: !this.phone, teams: [1], looks, people: true, phone: this.phone }).catch((e) => console.warn('players of the match', e));
+    loadPlayers(this.renderer, { normals: !this.phone, teams: [1], looks, people: true }).catch((e) => console.warn('players of the match', e));
   }
 
   dress(p) {

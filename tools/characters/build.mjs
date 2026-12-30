@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
+import { foldClips } from './fold.mjs';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const LIB = process.argv[2];
@@ -29,6 +30,10 @@ const CAST = {
   eleve1: 'Adults/Male_Adult_04', eleve2: 'Adults/Male_Adult_17', eleve3: 'Adults/Male_Adult_06', eleve4: 'Adults/Female_Adult_01',
   eleve5: 'Adults/Female_Adult_05', eleve6: 'Adults/Female_Adult_08', eleve7: 'Adults/Female_Adult_17',
   prof4: 'Adults/Male_Adult_02', prof5: 'Adults/Female_Adult_09', cuisine: 'Professions/Chef_Female_01', cesal: 'Adults/Male_Adult_05',
+  eleve8: 'Adults/Male_Adult_01', eleve9: 'Adults/Male_Adult_07', eleve10: 'Adults/Male_Adult_09', eleve11: 'Adults/Male_Adult_10',
+  eleve12: 'Adults/Male_Adult_11', eleve13: 'Adults/Male_Adult_18', eleve14: 'Adults/Male_Adult_20', eleve15: 'Adults/Female_Adult_03',
+  eleve16: 'Adults/Female_Adult_04', eleve17: 'Adults/Female_Adult_07', eleve18: 'Adults/Female_Adult_13', eleve19: 'Adults/Female_Adult_15',
+  prof6: 'Adults/Male_Adult_08', prof7: 'Adults/Male_Adult_14', prof8: 'Professions/Business_Male_07', prof9: 'Adults/Female_Adult_14', prof10: 'Adults/Female_Adult_02',
 };
 const STOUT = { cesal: 1 }; // the library only has slim people: a belly, for those who need one
 const BALD = new Set(['cesal']); // loses the hair on top, keeps a crown of it
@@ -37,9 +42,9 @@ const DROP = /pistol|shotgun|machinegun/; // guns they wear: the game draws its 
 
 const buffer = (f) => { const b = fs.readFileSync(f); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
 const fbx = (f) => { const w = console.warn; console.warn = () => {}; try { return new FBXLoader().parse(buffer(f), ''); } finally { console.warn = w; } };
-const write = async (file, scene, animations = []) => {
-  const glb = await new GLTFExporter().parseAsync(scene, { binary: true, animations, onlyVisible: false });
-  fs.writeFileSync(path.join(OUT, file), Buffer.from(glb));
+const write = async (file, scene, clips = null) => {
+  const glb = Buffer.from(await new GLTFExporter().parseAsync(scene, { binary: true, onlyVisible: false, trs: !!clips }));
+  fs.writeFileSync(path.join(OUT, file), clips ? foldClips(glb, clips, (name) => (file === 'gestures.glb' && !/^(brisk|sprint)$/.test(name) ? SLOW : RATE)) : glb);
 };
 
 // The face does not move and fingers bend in two parts: their other bones pass their weight to the parent.
@@ -199,7 +204,7 @@ function reduce(root, mesh, names, { cells, W, H }, { stout = 0, bald = false } 
 
 // ------------------------------------------------------------------ clips
 
-const RATE = 24;
+const RATE = 24, SLOW = 12; // pictures a second, SLOW for people who stay where they are
 const BODY = /^Bip01(_(Pelvis|Spine\d?|Neck|Head|[LR]_(Thigh|Calf|Foot|Toe0|Clavicle|UpperArm|Forearm|Hand)))?$/;
 
 // longest: seconds kept of a long clip, which the game then plays back and forth
@@ -322,7 +327,7 @@ if (wanted('gestures')) {
     talk: 'm_gestic_talk_neutral_02', talk2: 'm_gestic_talk_relaxed_01', talk3: 'f_gestic_talk_excited_01', listen: 'm_gestic_listen_accept_01',
     laugh: 'm_gestic_laugh_low', phone: 'm_cell_phone_talk_01', text: 'm_cell_phone_textmessage', wait: 'm_idle_waiting_01', sit: 'm_sit_chair_idle_neutral_01', wave: 'm_wave_01',
   };
-  const clips = Object.entries(GESTURES).map(([name, file]) => ownClip(name, path.join(A, file + '.max.fbx'), 12, 11));
+  const clips = Object.entries(GESTURES).map(([name, file]) => ownClip(name, path.join(A, file + '.max.fbx'), SLOW, 11));
   for (const [name, file] of [['brisk', 'm_walk_fast_02'], ['sprint', 'm_run_fast_01']]) clips.push(ownClip(name, path.join(A, file + '.max.fbx')));
   const { scene } = await new GLTFLoader().parseAsync(buffer(path.join(OUT, 'moves.glb')), ''); // the same bare skeleton
   await write('gestures.glb', scene, clips);

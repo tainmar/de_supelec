@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { registerHooks } from 'node:module';
-import { ASSETS, LIST, hash, names, origin } from '../tools/textures/pack.mjs';
+import { ASSETS, LIST, hash, names, origin, recipe } from '../tools/textures/pack.mjs';
 
 registerHooks({ resolve: (name, context, next) => next(name.startsWith('/vendor/') ? new URL('..' + name, import.meta.url).href : name, context) }); // the addresses of the page
 const THREE = await import('../vendor/three.module.js'), { fill, packed, unpack, usePacked } = await import('../client/render/packed.js');
@@ -18,8 +18,9 @@ test('every compressed picture was made from the .webp next to it', () => {
 test('the page finds all their sizes, down to one pixel', () => {
   for (const name of names()) {
     const { width, height, mipmaps, format } = unpack(read(name));
-    assert.equal(mipmaps.length, Math.floor(Math.log2(Math.max(width, height))) + 1, name);
     assert.ok(format > THREE.RGBA_ASTC_4x4_Format && format <= THREE.RGBA_ASTC_12x12_Format, name);
+    if (recipe(name).alone) { assert.deepEqual([name, mipmaps.length], ['models/players/regions', 1]); continue; } // several characters side by side: smaller, they would mix
+    assert.equal(mipmaps.length, Math.floor(Math.log2(Math.max(width, height))) + 1, name);
     const last = mipmaps.at(-1);
     assert.deepEqual([last.width, last.height, last.data.length], [1, 1, 16], name);
   }

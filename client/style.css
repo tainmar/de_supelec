@@ -66,10 +66,10 @@ html:not(.touch) .touch-only, html.touch .mouse-only { display: none !important;
 #looks legend { padding: 0; margin-bottom: 6px; color: var(--muted); font-size: 13px; }
 #looks label { display: block; position: relative; cursor: pointer; }
 #looks input { position: absolute; opacity: 0; inset: 0; margin: 0; }
-#looks img { display: block; width: 100%; aspect-ratio: 1; object-fit: cover; object-position: top; border: 2px solid transparent; border-radius: 8px; background: rgba(255, 255, 255, .06); transition: background .12s, border-color .12s; }
-#looks label:hover img { background: rgba(255, 255, 255, .14); }
-#looks input:checked + img { border-color: var(--accent); background: rgba(240, 185, 58, .2); }
-#looks input:focus-visible + img { outline: 2px solid var(--text); outline-offset: 1px; }
+#looks i { display: block; aspect-ratio: 1; border: 2px solid transparent; border-radius: 8px; background: rgba(255, 255, 255, .06) url(/client/assets/looks.webp) calc(var(--at) * 100% / (var(--many) - 1)) 0 / calc(var(--many) * 100%) auto no-repeat; transition: background-color .12s, border-color .12s; }
+#looks label:hover i { background-color: rgba(255, 255, 255, .14); }
+#looks input:checked + i { border-color: var(--accent); background-color: rgba(240, 185, 58, .2); }
+#looks input:focus-visible + i { outline: 2px solid var(--text); outline-offset: 1px; }
 #looks:disabled { opacity: .5; }
 #lobbyMsg { min-height: 20px; color: #ffb3ab; font-size: 14px; }
 #nameBox { display: flex; flex-direction: column; gap: 8px; }

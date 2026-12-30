@@ -12,8 +12,10 @@ import { studioHeld } from './studio.js';
 import { gunMesh } from './character.js';
 import { pictureSentOnce } from './memory.js';
 import { packed, fill } from './packed.js';
-import { evening, dressBody, castShadow } from './evening.js';
+import { evening, dressBody, castShadow, otherColours } from './evening.js';
+import { outfit, build } from './looks.js';
 import { maxSize } from './materials.js';
+import { unfold, unfoldClips } from './folded.js';
 
 const CAST = {
   1: ['etudiant1', 'prof1', 'etudiante', 'prof2', 'etudiant2', 'prof3'],
@@ -40,15 +42,26 @@ function holdOf(id) {
 
 const LOOPS = { idle: 1, walk: 140, run: 307, crouch: 1, crouchwalk: 95, jump: 1, brisk: 200, sprint: 584 }; // speed of the clip, cm/s
 
-// Those one only meets on the campus. Phones make do with the first ones, and the players' bodies.
-const PEOPLE = ['cesal', 'cuisine', 'eleve2', 'eleve6', 'prof4', 'eleve1', 'eleve4', 'eleve3', 'eleve5', 'eleve7', 'prof5'];
-const ON_PHONES = 5;
-const V = '?v=3'; // to change with the files: browsers keep them for an hour
+const V = '?v=5'; // to change with the files: browsers keep them for an hour
 
 // Strides one goes through when speeding up on the campus: clip, its speed (cm/s), and when its left foot is in front (0 to 1)
 const STRIDES = [['walk', 140, 0.2], ['brisk', 200, 0.22], ['run', 307, 0.25], ['sprint', 584, 0.72]];
 
-const cast = { bodies: new Map(), clothes: new Map(), clips: new Map() }, asked = new Map();
+// The bodies with fewer triangles, for those seen from further away (tools/characters/lighter.mjs): other lists of triangles over
+// the same vertices, in the same file.
+async function levelsOf({ parser }, geometry) {
+  const { lighter } = parser.json.extras ?? {};
+  if (!lighter) return [geometry];
+  const lists = new Uint16Array(await parser.getDependency('bufferView', lighter.view));
+  return [geometry, ...lighter.levels.map(([start, count]) => {
+    const g = new THREE.BufferGeometry();
+    g.attributes = geometry.attributes;
+    return g.setIndex(new THREE.BufferAttribute(lists.slice(start, start + count), 1));
+  })];
+}
+
+const cast = { levels: new Map(), bodies: new Map(), clothes: new Map(), clips: new Map(), regions: null, heavy: false }, asked = new Map();
+let later = null; // how the bodies of the campus are loaded: see askBody
 const TALL = 1024; // pixels: the height of the pictures of the clothes. They are scaled down like the photos of the map
 
 export function hasBody(name) { return cast.bodies.has(name); }
@@ -56,7 +69,7 @@ export function hasBody(name) { return cast.bodies.has(name); }
 // The same, clothes included. At full size, those of all the bodies take 270 MB: they are only decoded and sent to the
 // graphics card once somebody is about to be seen in them. Until then nothing shows of the body.
 export function dressed(name) {
-  if (!hasBody(name)) return false;
+  if (!hasBody(name)) { askBody(name); return false; }
   wear(name);
   return cast.clothes.get(name).sent;
 }
@@ -77,11 +90,26 @@ function wear(name) {
   }).catch((e) => { console.warn('clothes unavailable', name, e); cast.bodies.delete(name); asked.delete(name); });
 }
 
+// The bodies of the campus come one at a time, when somebody who has one is near: thirty of them would be long to wait for. On a
+// phone, those of people who are not about to be drawn wait their turn, one after each pause. A phone that has to keep the pictures of the
+// clothes uncompressed makes do with a few.
+const FEW = 10, PAUSE = 2000;
+let coming = null, came = -Infinity;
+// False when this one will not come.
+function askBody(name, soon = true) {
+  if (!name || !later || (cast.heavy && cast.bodies.size >= FEW)) return false;
+  const now = soon || maxSize >= TALL || performance.now() - came >= PAUSE;
+  if (!coming && !asked.has(name) && now) {
+    coming = later(name).catch((e) => { console.warn('body unavailable', name, e); return new Promise((r) => setTimeout(r, 10000)); }).finally(() => { coming = null; came = performance.now(); });
+  }
+  return true;
+}
+
 // there: hasBody, on the campus, where each body waits for its own clothes. In a match nobody may be missing for a moment.
 export function playersReady(team = 2, there = dressed) { return cast.clips.has('walk') && CAST[team === 2 ? 2 : 1].every((n) => there(n)) && CAST[1].every((n) => there(n)); }
 
 // Each file is only loaded once. teams: whose bodies are needed; looks: names of others; people: those of the campus as well.
-export async function loadPlayers(renderer, { normals = true, teams = [1, 2], looks = [], people = false, phone = false } = {}) {
+export async function loadPlayers(renderer, { normals = true, teams = [1, 2], looks = [], people = false } = {}) {
   const gltf = new GLTFLoader();
   const dir = '/client/assets/models/players/';
   const picture = async (file, srgb) => {
@@ -94,20 +122,44 @@ export async function loadPlayers(renderer, { normals = true, teams = [1, 2], lo
     return [t, small ?? await res.blob()];
   };
   const once = (name, work) => { if (!asked.has(name)) asked.set(name, work().catch((e) => { asked.delete(name); throw e; })); return asked.get(name); };
-  const clips = (file) => once(file, async () => { for (const c of (await gltf.loadAsync(dir + file + V)).animations) cast.clips.set(c.name, c); });
+  const binary = async (file) => {
+    const res = await fetch(dir + file + V);
+    if (!res.ok) throw new Error(`${res.status} ${file}`);
+    return res.arrayBuffer();
+  };
+  const clips = (file) => once(file, async () => {
+    for (const { name, duration, tracks } of unfoldClips(await binary(file))) cast.clips.set(name, new THREE.AnimationClip(name, duration, tracks.map((t) => new (t.place ? THREE.VectorKeyframeTrack : THREE.QuaternionKeyframeTrack)(t.name, t.times, t.values))));
+  });
   const body = (name) => once(name, async () => {
-    const [model, ...pictures] = await Promise.all([gltf.loadAsync(dir + name + '.glb' + V), picture(name + '.webp', true), ...(normals ? [picture(name + '_n.webp', false)] : [])]);
+    const [{ scene, parser }, ...pictures] = await Promise.all([binary(name + '.glb').then((file) => gltf.parseAsync(unfold(file), dir)), picture(name + '.webp', true), ...(normals ? [picture(name + '_n.webp', false)] : [])]);
+    cast.heavy ||= maxSize < TALL && !pictures[0][1].mipmaps;
     // without its picture everything is transparent: alphaTest leaves nothing
     const material = new THREE.MeshStandardMaterial({ map: pictures[0][0], normalMap: pictures[1]?.[0] ?? null, alphaTest: 0.5, roughness: 0.78, metalness: 0, envMapIntensity: 0.7 });
-    model.scene.traverse((o) => { if (o.isMesh) { o.material = material; o.frustumCulled = false; } });
+    scene.traverse((o) => { if (o.isMesh) { o.material = material; o.frustumCulled = false; } });
+    cast.levels.set(name, await levelsOf({ parser }, scene.getObjectByProperty('isSkinnedMesh', true).geometry));
     cast.clothes.set(name, { renderer, pictures, sending: null, sent: false });
-    cast.bodies.set(name, model.scene);
+    cast.bodies.set(name, scene);
   });
   // The clothes too, before anybody is seen, when they are scaled down (all of them fit then), or now: the player on the
   // campus, everybody in a game of Counter-Strike.
   const load = (now) => async (name) => { await body(name); if (now || maxSize < TALL) await wear(name); };
   await Promise.all([clips('moves.glb'), ...looks.map(load(people)), ...teams.flatMap((t) => CAST[t]).map(load(!people))]);
-  if (people) await Promise.all([clips('gestures.glb'), ...PEOPLE.slice(0, phone ? ON_PHONES : undefined).map(load(false))]);
+  if (!people) return;
+  // where the clothes and the hair are in the pictures. Without it, everybody has those of the picture
+  const regions = once('regions', async () => {
+    const [res, [sheet, file]] = await Promise.all([fetch(dir + 'regions.json' + V), picture('regions.webp', false)]);
+    if (!res.ok) throw new Error(`${res.status} regions.json`);
+    const known = await res.json(), size = known.rows * 256;
+    const sent = line.then(async () => fill(sheet, file.mipmaps ? file : await createImageBitmap(file, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...(maxSize < TALL && { resizeHeight: size * maxSize / TALL, resizeQuality: 'high' }) })));
+    line = sent.catch(() => {});
+    await sent;
+    sheet.minFilter = THREE.LinearFilter; // no smaller copies: they would mix two characters
+    sheet.generateMipmaps = false;
+    pictureSentOnce(sheet, renderer);
+    cast.regions = { sheet, ...known };
+  }).catch((e) => console.warn('everybody wears the same', e));
+  await Promise.all([clips('gestures.glb'), regions]);
+  later = load(false);
 }
 
 // The body for someone of the campus: theirs, or one that looks the same age when it is not there.
@@ -117,7 +169,12 @@ function bodyOf(name) {
   const list = CAST[1].filter((n) => n.startsWith('prof') === name.startsWith('prof') && cast.bodies.has(n));
   return list[Number(name.at(-1)) % list.length || 0];
 }
-export function personReady(name) { return cast.clips.has('sit') && dressed(bodyOf(name)); }
+// Is there something to draw them with? Asks for their own body too. patient: they can still wait for it; soon: they are about to be drawn.
+export function personReady(name, patient = false, soon = true) {
+  if (!cast.clips.has('sit')) return false;
+  if (!hasBody(name) && askBody(name, soon) && patient) return false;
+  return dressed(bodyOf(name));
+}
 
 const ONCE_BACK = new Set(['talk', 'talk2', 'talk3', 'listen', 'laugh', 'phone', 'text', 'wait', 'sit']); // pieces of clips, played back and forth
 
@@ -239,7 +296,8 @@ export class Person extends Bones {
     const body = bodyOf(name);
     wear(body);
     this.inner = SkeletonUtils.clone(cast.bodies.get(body));
-    this.inner.scale.setScalar(SCALE * (0.96 + ((id * 37) % 9) / 100));
+    const { tall, broad } = build(id);
+    this.inner.scale.set(SCALE * broad, SCALE * tall, SCALE * broad);
     this.inner.rotation.y = Math.PI;
     this.root.add(this.inner, footShadow());
     dressBody(this.root);
@@ -248,6 +306,22 @@ export class Person extends Bones {
     this.standIn = body !== name; // until theirs is loaded
     this.wears = body;
     this.move = null;
+    this.mesh = this.inner.getObjectByProperty('isSkinnedMesh', true);
+    this.colour();
+  }
+
+  // Their own colours, on the clothes of the picture.
+  colour() {
+    const { regions } = cast, known = regions?.people[this.wears];
+    if (!known || !evening) return;
+    const [at, ...was] = known, { columns, rows, sheet } = regions;
+    this.mesh.material = otherColours(this.mesh.material, { sheet, cell: [(at % columns) / columns, Math.floor(at / columns) / rows, 1 / columns, 1 / rows], was, now: outfit(this.id, this.wears, was) });
+  }
+
+  // 0: the whole body. 1 and 2: with fewer triangles.
+  detail(level) {
+    const levels = cast.levels.get(this.wears);
+    this.mesh.geometry = levels[Math.min(level, levels.length - 1)];
   }
 
   do(name, speed) {

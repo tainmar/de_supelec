@@ -1,0 +1,58 @@
+// The clothes of the people of the campus: nobody meets the same person twice in a corridor.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { registerHooks } from 'node:module';
+
+registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) });
+const { outfit, build } = await import('../client/render/looks.js');
+
+const DIR = new URL('../client/assets/models/players/', import.meta.url), has = (f) => fs.existsSync(new URL(f, DIR));
+const { columns, rows, people } = JSON.parse(fs.readFileSync(new URL('regions.json', DIR)));
+// who the server puts on the campus
+const source = fs.readFileSync(new URL('../crates/server/src/people.rs', import.meta.url), 'utf8');
+const [students, teachers] = ['STUDENTS', 'TEACHERS'].map((n) => source.match(new RegExp(`const ${n}: [^=]*= \\[([^\\]]*)\\]`))[1].match(/\w+(?=")/g));
+const written = (colours) => colours.map((c) => c?.getHexString() ?? '-').join();
+
+test('everybody has their files, and a place in the sheet that says where their clothes are', () => {
+  const everybody = [...students, ...teachers];
+  assert.equal(new Set(everybody).size, everybody.length, 'each body once');
+  assert.ok(students.length >= 22 && teachers.length >= 10);
+  for (const name of everybody) {
+    for (const end of ['.glb', '.webp', '.ktx2', '_n.webp']) assert.ok(has(name + end), name + end);
+    assert.ok(people[name], `${name}: run tools/characters/regions.mjs`);
+    const [cell, top, bottom] = people[name];
+    assert.ok(cell < columns * rows && top > 0 && bottom > 0, name);
+  }
+  const cells = Object.values(people).map(([cell]) => cell);
+  assert.equal(new Set(cells).size, cells.length, 'to each their own');
+  assert.ok(has('regions.webp') && has('regions.ktx2'));
+});
+
+test('a hundred people, and no two of them the same', () => {
+  const seen = new Map();
+  for (let id = 1; id <= 100; id++) {
+    const list = id % 7 ? students : teachers, name = list[id % list.length], who = `${name} ${written(outfit(id, name, people[name].slice(1)))}`;
+    assert.ok(!seen.has(who), `${id} and ${seen.get(who)}: ${who}`);
+    seen.set(who, id);
+  }
+});
+
+test('the same person is the same for everybody, and stays the size of a person', () => {
+  for (let id = 1; id <= 200; id++) {
+    const name = students[id % students.length], was = people[name].slice(1);
+    assert.equal(written(outfit(id, name, was)), written(outfit(id, name, was)));
+    const { tall, broad } = build(id);
+    assert.ok(tall >= 0.94 && tall <= 1.06 && broad >= 0.94 && broad <= 1.07 && Math.abs(tall - broad) < 0.12, `${id}: ${tall} ${broad}`);
+    assert.deepEqual(build(id), { tall, broad });
+  }
+});
+
+test('black does not become white, it would show the grain of the picture; nobody has hair where there is none', () => {
+  const light = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+  for (let id = 1; id <= 300; id++) for (const was of [[0.015, 0.012, 0.01], [0.4, 0.1, 0.2], [0.1, 0.05, 0]]) {
+    const now = outfit(id, 'eleve1', was);
+    now.forEach((c, k) => assert.ok(!c || light(c) <= was[k] * 6 + 0.016, `${id}: ${c?.getHexString()} from ${was[k]}`));
+    if (!was[2]) assert.equal(now[2], null);
+  }
+});

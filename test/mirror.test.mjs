@@ -8,7 +8,7 @@ registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.te
 globalThis.Path2D ??= class {};
 const THREE = await import('../vendor/three.module.js');
 const { WorldRenderer, q2t } = await import('../client/render/world.js');
-const { PeopleView } = await import('../client/people.js');
+const { PeopleView, Room } = await import('../client/people.js');
 
 // The renderer of the campus, as far as the mirror goes, and a camera at a place of the map
 const campus = (open) => Object.assign(Object.create(WorldRenderer.prototype), { mirrorDoor: { angle: open ? -90 : 0 }, gymInMirror: open });
@@ -73,9 +73,9 @@ test('its picture leaves out what it cannot show, and everything is as before af
 });
 
 test('somebody behind the player is not drawn for them, but shows in the mirror', () => {
-  const people = new PeopleView(new THREE.Scene(), null, 8, 3000), clear = { traceLine: () => ({ fraction: 1 }) }, camera = eye([-815, 2845, 80], [-867, 2845, 80]);
+  const people = new PeopleView(new THREE.Scene(), null, { room: new Room(8, 8), far: 3000 }), clear = { traceLine: () => ({ fraction: 1 }) }, camera = eye([-815, 2845, 80], [-867, 2845, 80]);
   people.setRoster([[1, 'prof1', 'behind'], [2, 'prof2', 'in the next room']]);
-  for (const p of people.all.values()) p.body = { root: new THREE.Group(), do() {}, update() {} };
+  for (const p of people.all.values()) p.body = { root: new THREE.Group(), do() {}, update() {}, detail() {} };
   people.news(1000, [[1, -695, 2820, 17, 180, 0, 0], [2, -500, 2820, 17, 180, 0, 0]]);
   const [behind, next] = [...people.all.values()].map((p) => p.body.root);
   people.update(1100, 0.016, camera, clear, campus(false));

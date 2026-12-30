@@ -34,7 +34,7 @@ import { loadPlayers, playersReady, hasBody, dressed, footShadow, CharacterModel
 import { Effects } from './render/effects.js';
 import { Audio } from './audio.js';
 import { ChaseCamera } from './chase.js';
-import { Labels, PeopleView } from './people.js';
+import { Labels, PeopleView, Room } from './people.js';
 import { Hud, renderPresent, renderScoreboard, renderBuyMenu, BUY_LIST, WEAPON_LABEL } from './hud.js';
 import { TouchControls, noDefault } from './touch.js';
 import { Account } from './account.js';
@@ -229,7 +229,7 @@ audio.setVolume(settings.volume);
 const effects = new Effects(scene);
 const utility = new UtilityEffects(scene, $('blind'));
 const labels = new Labels($('labels'));
-const people = new PeopleView(scene, labels, HANDHELD ? 9 : 24, HANDHELD ? 1500 : 2600, () => ball(1));
+const people = new PeopleView(scene, labels, { room: HANDHELD ? new Room(9, 24) : new Room(24, 30), far: 2600, phone: HANDHELD, ball: () => ball(1) });
 const chase = new ChaseCamera();
 const quests = new Quests({ send: (m) => sendSurely(m), onDone: () => audio.notice(), close: () => closeMenus() });
 const listsMenu = new ListsMenu({ onSound: (on) => audio.setVolume(on ? 0 : settings.volume), stillHere: () => reportInput(), close: () => closeMenus() });
@@ -292,7 +292,7 @@ async function loadMap(id, show) {
   const armed = !MAPS[id].stroll, normals = bodyNormals();
   audio.loadSamples({ match: armed });
   if (armed) studioReady ??= loadStudio();
-  Promise.all([armed && studioReady.then(loadAssets), loadPlayers(renderer, { normals, phone: HANDHELD, teams: armed ? [1, 2] : [1], looks: armed ? [] : [look], people: !armed })])
+  Promise.all([armed && studioReady.then(loadAssets), loadPlayers(renderer, { normals, teams: armed ? [1, 2] : [1], looks: armed ? [] : [look], people: !armed })])
     .then(() => { S.rebuildBodies = true; S.rebuildItems = true; }).catch((e) => console.warn('character/weapon models unavailable, using fallback', e));
   if (S.worldRenderer) { scene.remove(S.worldRenderer.group); S.worldRenderer.dispose(); S.worldRenderer = worldRenderer = null; }
   S.broken.clear();
@@ -384,12 +384,15 @@ function chooseLook(name) {
   lookChosen = true;
   try { localStorage.setItem('desupelec.look', name); } catch { /* ignore */ }
 }
-$('looks').append(...LOOKS.map(([name, title]) => {
-  const label = document.createElement('label'), input = document.createElement('input'), img = document.createElement('img');
+$('looks').style.setProperty('--many', LOOKS.length);
+$('looks').append(...LOOKS.map(([name, title], i) => {
+  const label = document.createElement('label'), input = document.createElement('input'), face = document.createElement('i'); // its place in looks.webp
   Object.assign(input, { type: 'radio', name: 'look', value: name, checked: name === look });
-  Object.assign(img, { src: `/client/assets/looks/${name}.webp`, alt: title, draggable: false });
+  face.setAttribute('role', 'img');
+  face.setAttribute('aria-label', title);
+  face.style.setProperty('--at', i);
   label.title = title;
-  label.append(input, img);
+  label.append(input, face);
   input.addEventListener('change', () => chooseLook(name));
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('campusBtn').click(); });
   return label;

@@ -23,7 +23,7 @@ The campus makes one of the class when the page opens, with no argument. Then:
 | `score()` | at any time, by the campus and the tests | `null` when one does not play; else `{ points: [one number per side], side: mine, over: whether it is finished }` |
 | `dispose()` | on leaving the campus, after `end('away')` if one was playing | leave nothing: see below. The same object gets `init` again at the next visit |
 
-What the campus reads besides. Only `playing`, `opening` and `play` are needed to be played at all:
+What the campus reads besides. Only `playing`, `opening` and `play` are needed to be played at all. `playing`, `opening`, `news`, `awaits` and `walks` are read before `init` and away from the campus, so they are fields of the class; the rest is only asked of a game that is set up:
 
 | | |
 |---|---|

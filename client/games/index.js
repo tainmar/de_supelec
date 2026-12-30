@@ -28,6 +28,8 @@ export class Games {
   }
 
   get(name) { return this.all.get(name); }
+  // Those that are set up: the others are asked nothing but what they are and whether one plays them.
+  set() { return [...this.lent.keys()].map((name) => this.all.get(name)); }
 
   // The game being played, if any, and the one that is opening.
   get current() { for (const [name, g] of this.all) if (this.lent.has(name) && g.playing) return g; return null; }
@@ -128,6 +130,6 @@ export class Games {
   awaits(name) { return this.all.get(name)?.awaits; }
 
   // Bodies of the campus not to draw: their owner is in a game. Places where the inhabitants must not stand meanwhile.
-  hides(room, id) { for (const g of this.all.values()) if (g.hides?.(room, id)) return true; return false; }
-  clears(pos) { for (const g of this.all.values()) if (g.clears?.(pos)) return true; return false; }
+  hides(room, id) { for (const g of this.set()) if (g.hides?.(room, id)) return true; return false; }
+  clears(pos) { for (const g of this.set()) if (g.clears?.(pos)) return true; return false; }
 }

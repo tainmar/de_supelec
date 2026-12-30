@@ -36,14 +36,19 @@ async function turn(phone, sign, shot) {
   });
 }
 
-export async function furniture(phone, { note, shot, tell }) {
+export async function furniture(phone, report) {
   await phone.enter();
   await phone.settle();
-  await phone.page.evaluate(() => { window.__S.firstPerson = true; });
-  for (const { name, at, yaw, pitch } of [
+  for (const firstPerson of [true, false]) await sprint(phone, report, firstPerson);
+}
+
+async function sprint(phone, { note, shot, tell }, firstPerson) {
+  await phone.page.evaluate((first) => { window.__S.firstPerson = first; }, firstPerson);
+  for (const { name: place, at, yaw, pitch } of [
     { name: 'cafeteria', at: [340, -400, 237], yaw: 200, pitch: 4 },
     VIEWS.find((v) => v.name === 'parvis'),
   ]) {
+    const name = firstPerson ? place : place + ' over the shoulder';
     await phone.stand(at, yaw, pitch);
     await phone.hide();
     await phone.stick(0.9, 0.35);

@@ -27,4 +27,8 @@ Reserved at `2d9fd32`. The full check passed 37 of 39 steps together. Slow arriv
 
 QA played the furniture scenario with `firstPerson = false` on both `04f6a61` and `32dcef4`. At the second turn in the cafeteria, feet at (312, −293, 278), yaw 200, both commits reached 396,585 triangles and 222 draws at 844×390, and 396,621 triangles and 225 draws at 915×412. Six and five frames respectively were over budget. The board stayed visible.
 
-The camera swings around the player during the first turn. Compare its position when the object comes back with where it was tested. Check whether the temporary excursion makes distant objects behind walls lose their answers too soon.
+The camera swings around the player during the first turn. Measuring how far it went while it was facing away discarded the answer for distant scenery behind walls. Measure the distance when the object re-enters the view. Keep showing nearby objects immediately, even if a test is still in flight.
+
+The new unit test failed on the short return before the change. The two sprints now run in both camera modes. With both modes in sequence the cafeteria peak in the default view went from 396,585 to 238,771 triangles at 844×390 and from 399,123 to 238,519 at 915×412. The forecourt costs more in first person in this run, 220,612 and 247,324 instead of 210,551 and 220,451. It costs less in the default view. All four routes are below the same limits.
+
+Next, run the full check against origin/main, play both routes again and get independent QA. Check what differs between the two pictures and whether anything disappears after the return.

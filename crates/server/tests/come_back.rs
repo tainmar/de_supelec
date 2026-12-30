@@ -120,6 +120,20 @@ fn coming_back_does_not_change_the_credit_of_commands() {
 }
 
 #[test]
+fn time_goes_at_the_same_speed_for_whoever_is_cut_off() {
+    let mut room = room("campus");
+    let (alice, _ear, key) = welcomed(&mut room, "Alice");
+    room.p(alice).credit = 0;
+    room.part(alice, 0, false, None);
+    room.steps(100);
+    // a hundred steps have been played in their place: none is left to play again
+    assert_eq!(room.p(alice).credit, 0);
+    come_back(&mut room, &key).unwrap();
+    room.steps(10);
+    assert_eq!(room.p(alice).credit, 10);
+}
+
+#[test]
 fn whoever_is_cut_off_in_the_air_falls_and_stops() {
     let mut room = room("campus");
     let (alice, _ear, key) = welcomed(&mut room, "Alice");

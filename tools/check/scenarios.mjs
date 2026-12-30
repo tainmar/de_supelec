@@ -672,14 +672,15 @@ export const SCENARIOS = {
       await phone.until(() => window.__S.foot.playing && window.__S.foot.last, { seconds: 30 });
       await sleep(1500);
       await listen(phone);
-      const pace = () => phone.page.evaluate(() => { const { last } = window.__S.foot, { vx, vy } = last.players[last.me]; return Math.hypot(vx, vy); });
+      // towards the corner where the thumb is; for half a second at most, a shot or a shove may hold them back
+      const runs = () => phone.until(() => { const { last } = window.__S.foot, { vx, vy } = last.players[last.me]; return vx > 1 && vy < -1; }, { seconds: 3 });
       const match = () => phone.page.evaluate(() => { const { foot, myId } = window.__S; return { playing: foot.playing, code: foot.match?.code, slot: foot.match?.slot, tick: foot.match?.tick, id: myId, people: foot.humans.length }; });
       for (const hush of [false, true]) {
         const before = await match();
         await phone.stick(0.7, -0.7);
         await cutAndBack(phone, network, { hush, shot: () => assertStill(phone) });
         await sleep(1000);
-        assert.ok(await pace() > 1, 'the thumb that never left the stick still counts');
+        await runs(); // the thumb that never left the stick still counts
         await phone.stick();
         const { tick, ...after } = await match(), { tick: then, ...same } = before;
         assert.deepEqual(after, same);

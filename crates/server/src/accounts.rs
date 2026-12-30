@@ -116,7 +116,7 @@ impl fmt::Debug for Accounts {
 
 /// The nickname as rooms show it. They cut at 20 UTF-16 units, as the page does: what is checked must not be cut again.
 pub fn clean_name(name: &str) -> String {
-    let kept: String = name.chars().filter(|c| !c.is_control() && !matches!(c, '<' | '>')).collect();
+    let kept: String = name.chars().filter(|c| !c.is_control() && !matches!(c, '<' | '>') && !turns(*c)).collect();
     let mut units = 0;
     let short = kept.trim().chars().take_while(|c| {
         units += c.len_utf16();
@@ -125,34 +125,42 @@ pub fn clean_name(name: &str) -> String {
     short.collect::<String>().trim_end().to_owned()
 }
 
+/// Marks that nobody sees and that write what follows from right to left.
+fn turns(c: char) -> bool {
+    matches!(c, '\u{61c}' | '\u{200e}' | '\u{200f}' | '\u{202a}'..='\u{202e}' | '\u{2066}'..='\u{2069}')
+}
+
 /// What is left of a nickname without what the eye may miss: capitals, accents, spaces, signs, letters of other
 /// alphabets that look like ours, and i, l and 1, which are the same stroke in many fonts.
 pub fn fold(name: &str) -> String {
-    const ALIKE: [(char, &str); 24] = [
-        ('a', "àáâãäåāăąаα"),
-        ('b', "вβ"),
-        ('c', "çćčсϲ"),
-        ('d', "ďđԁ"),
-        ('e', "èéêëēėęěеεё"),
-        ('g', "ğģ"),
-        ('h', "һн"),
-        ('i', "ìíîïīįıіιїl1łӏ"),
-        ('j', "ј"),
-        ('k', "кκ"),
-        ('m', "мμµ"),
-        ('n', "ñńňη"),
-        ('o', "òóôõöøōőоοσ0"),
-        ('p', "рρ"),
-        ('q', "ԛ"),
-        ('r', "řŕ"),
-        ('s', "śšşșѕ"),
-        ('t', "ţťțтτ"),
-        ('u', "ùúûüūůűųυ"),
-        ('v', "νѵ"),
-        ('w', "ԝ"),
-        ('x', "хχ"),
-        ('y', "ýÿуγү"),
-        ('z', "źżžζ"),
+    // from the tables of Unicode for letters with accents, in circles or as signs, by hand for the other alphabets
+    #[rustfmt::skip]
+    const ALIKE: [(char, &str); 25] = [
+        ('a', "àáâãäåāăąǎǟǡǻȁȃȧɑάαаӑӓḁạảấầẩẫậắằẳẵặἀἁἂἃἄἅἆἇὰάᾀᾁᾂᾃᾄᾅᾆᾇᾰᾱᾲᾳᾴᾶᾷₐⓐ"),
+        ('b', "βϐвḃḅḇℬⓑ"),
+        ('c', "çćĉċčϲсḉℂℭⅽⓒ"),
+        ('d', "ďđԁḋḍḏḑḓⅅⅆⅾⓓ"),
+        ('e', "èéêëēĕėęěȅȇȩέεϵеѐёҽӗḕḗḙḛḝẹẻẽếềểễệἐἑἒἓἔἕὲέₑℯℰⅇⓔ"),
+        ('f', "ƒḟℱⓕ"),
+        ('g', "ĝğġģǧǵɡցḡℊⓖ"),
+        ('h', "ĥȟнһհḣḥḧḩḫẖₕℋℌℍℎⓗ"),
+        ('i', "1i̇lìíîïĩīĭįıĺļľłǐȉȋɩΐίιϊіїӏḭḯḷḹḻḽỉịἰἱἲἳἴἵἶἷὶίιῐῑῒΐῖῗⁱ₁ₗℐℑℒℓℹⅈⅰⅼⓘⓛ"),
+        ('j', "ĵǰјⅉⓙ"),
+        ('k', "ķǩκϰкќḱḳḵₖⓚ"),
+        ('m', "µμмḿṁṃₘℳⅿⓜ"),
+        ('n', "ñńņňǹήηпոṅṇṉṋἠἡἢἣἤἥἦἧὴήᾐᾑᾒᾓᾔᾕᾖᾗῂῃῄῆῇⁿₙℕⓝ"),
+        ('o', "0òóôõöøōŏőơǒǫǭȍȏȫȭȯȱοσόоӧօסᴏṍṏṑṓọỏốồổỗộớờởỡợὀὁὂὃὄὅὸό⁰₀ₒℴⓞ"),
+        ('p', "ρϱрṕṗῤῥₚℙⓟ"),
+        ('q', "ԛզℚⓠ"),
+        ('r', "ŕŗřȑȓгѓṙṛṝṟℛℜℝⓡ"),
+        ('s', "śŝşšſșѕṡṣṥṧṩẛₛⓢꜱ"),
+        ('t', "ţťțτтṫṭṯṱẗₜⓣ"),
+        ('u', "ùúûüũūŭůűųưǔǖǘǚǜȕȗʋΰυϋύϒϓϔսᴜṳṵṷṹṻụủứừửữựὐὑὒὓὔὕὖὗὺύῠῡῢΰῦῧⓤ"),
+        ('v', "νѵѷᴠṽṿⅴⓥ"),
+        ('w', "ŵωώԝᴡẁẃẅẇẉẘὠὡὢὣὤὥὦὧὼώᾠᾡᾢᾣᾤᾥᾦᾧῲῳῴῶῷⓦ"),
+        ('x', "χхẋẍₓⅹⓧ"),
+        ('y', "ýÿŷȳγуўүӯӱӳყẏẙỳỵỷỹⓨ"),
+        ('z', "źżžζᴢẑẓẕℤℨⓩ"),
     ];
     let letters = name.chars().map(plain_form).flat_map(char::to_lowercase);
     let seen = letters.filter(|c| c.is_alphanumeric() && !matches!(c, '\u{115f}' | '\u{1160}' | '\u{3164}' | '\u{ffa0}')); // blank letters
@@ -191,6 +199,30 @@ fn clean_email(email: &str) -> Result<String, No> {
     });
     let plain = email.chars().all(|c| !c.is_whitespace() && !c.is_control() && !"<>,;:\"()[]\\".contains(c));
     if good && plain && email.len() <= 254 { Ok(email) } else { Err(No::Email) }
+}
+
+/// Compares the nicknames reserved by an earlier version as this one does. Of two that have become the same, the older
+/// account answers for both; the other keeps its own when signed in.
+async fn refold(db: &PgPool) -> Result<(), sqlx::Error> {
+    let accounts: Vec<(i64, String, String)> =
+        sqlx::query_as("select id, name, folded from accounts order by id").fetch_all(db).await?;
+    let mut stale: Vec<_> =
+        accounts.into_iter().map(|(id, name, old)| (id, fold(&name), old)).filter(|(_, new, old)| new != old).collect();
+    loop {
+        let before = stale.len();
+        let mut left = vec![];
+        for (id, new, old) in stale {
+            // the place may be free later, when the account that has it has moved
+            let change = "update accounts set folded = $2 where id = $1 and not exists (select from accounts where folded = $2)";
+            if sqlx::query(change).bind(id).bind(&new).execute(db).await?.rows_affected() == 0 {
+                left.push((id, new, old));
+            }
+        }
+        if left.len() == before {
+            return Ok(());
+        }
+        stale = left;
+    }
 }
 
 fn hashed(token: &str) -> Vec<u8> {
@@ -250,6 +282,7 @@ impl Accounts {
             .execute(db)
             .await?;
         sqlx::query("delete from codes where sent_at < now() - interval '1 day'").execute(db).await?;
+        refold(db).await?;
         let names = sqlx::query_as::<_, (String, i64)>("select folded, id from accounts").fetch_all(db).await?;
         *inner.names.write().unwrap_or_else(PoisonError::into_inner) = names.into_iter().collect();
         inner.open.store(true, Relaxed);

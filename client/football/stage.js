@@ -85,6 +85,12 @@ class Body {
     this.lie = new THREE.Quaternion(); this.up = 0;
   }
 
+  // What it made for itself: its bones as a picture, its cloth, the shadow at its feet. The shape of the body belongs to all.
+  dispose() {
+    this.root.removeFromParent();
+    this.root.traverse((o) => { o.skeleton?.dispose(); o.material?.dispose(); if (o === this.spot) o.geometry.dispose(); });
+  }
+
   // Turns a bone, in the space of the model: right, up, towards the back.
   bend(bone, axis, angle) {
     const { model: m } = this, b = m.bones[bone];
@@ -228,7 +234,7 @@ export class Stage {
     let b = this.bodies[p];
     const look = this.looks[p];
     if (b && b.look === look && !(b.standIn && dressed(look))) return b;
-    if (b) this.group.remove(b.root);
+    b?.dispose();
     b = this.bodies[p] = new Body(p, look);
     this.group.add(b.root);
     return b;
@@ -329,7 +335,8 @@ export class Stage {
   dispose() {
     this.floor.dispose(this.scene);
     this.scene.remove(this.group);
-    this.group.traverse((o) => { if (o.material) o.material.dispose(); if (o.isSkinnedMesh) { o.skeleton.dispose(); return; } if (o.isPoints || o.isMesh && !this.bodies.some((b) => b && b.root === o.parent)) o.geometry.dispose(); });
+    for (const b of this.bodies) b?.dispose();
+    this.group.traverse((o) => { o.material?.dispose(); if (o.isPoints || o.isMesh) o.geometry.dispose(); });
     for (const s of [this.arrow, this.mark, ...this.tags.values()]) s.material.map.dispose();
   }
 }

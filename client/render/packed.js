@@ -12,6 +12,9 @@ let usable = false;
 // Once, before the first picture. Without it, or on a card that does not read ASTC, packed() always gives null.
 export function usePacked(renderer) { usable = renderer.extensions.has('WEBGL_compressed_texture_astc'); }
 
+// How to tell that a file did not come: a network that fails (fetch then throws a TypeError) is not a mistake of the page.
+export const cutOrWrong = (e) => e instanceof TypeError ? console.info : console.warn;
+
 // The compressed copy of a .webp of client/assets/, for fill(); null when there is none. most: the widest wanted.
 export async function packed(url, most = Infinity) {
   const [, name, query = ''] = url.match(/^\/client\/assets\/(.+)\.webp(\?.*)?$/) ?? [];
@@ -21,7 +24,7 @@ export async function packed(url, most = Infinity) {
     if (!r.ok) throw new Error(String(r.status));
     return unpack(await r.arrayBuffer(), Math.max(0, Math.log2(SIDE / most)));
   } catch (e) {
-    console.warn('compressed picture unavailable', name, e.message);
+    cutOrWrong(e)('compressed picture unavailable', name, e.message);
     return null;
   }
 }

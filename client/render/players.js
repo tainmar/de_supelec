@@ -11,7 +11,7 @@ import { EQUIPMENT_FLAGS as F, WEAPONS } from '/shared/constants.js';
 import { studioHeld } from './studio.js';
 import { gunMesh } from './character.js';
 import { pictureSentOnce } from './memory.js';
-import { packed, fill } from './packed.js';
+import { packed, fill, cutOrWrong } from './packed.js';
 import { evening, dressBody, castShadow, otherColours } from './evening.js';
 import { outfit, build } from './looks.js';
 import { maxSize } from './materials.js';
@@ -102,7 +102,7 @@ function askBody(name, soon = true) {
   const now = soon || maxSize >= TALL || performance.now() - came >= PAUSE;
   if (coming < (soon ? AT_ONCE : 1) && !asked.has(name) && now) {
     coming++;
-    later(name).catch((e) => { console.warn('body unavailable', name, e); return new Promise((r) => setTimeout(r, 10000)); }).finally(() => { coming--; came = performance.now(); });
+    later(name).catch((e) => { cutOrWrong(e)('body unavailable', name, e); return new Promise((r) => setTimeout(r, 10000)); }).finally(() => { coming--; came = performance.now(); });
   }
   return true;
 }

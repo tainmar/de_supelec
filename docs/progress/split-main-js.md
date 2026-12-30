@@ -6,6 +6,7 @@ domain: harness
 gpu: no
 assignee: none
 files: client/main.js, client/
+after: new-version
 ---
 
 ## What the player will see

@@ -6,6 +6,7 @@ domain: gameplay
 gpu: no
 assignee: none
 files: client/football/stage.js, client/football/index.js, client/audio.js
+after: new-version, football-flow
 ---
 
 ## What the player will see

@@ -20,11 +20,13 @@ Whatever is served or stored here has an origin and a licence that lets us give 
 
 ## Made from the above
 
+What has a star comes with the task `new-version` of `docs/progress/`.
+
 | Files | How | Licence |
 |---|---|---|
-| `tarmac`, `precast`, `emulsion`, `travertine`, `minerals` | `tools/textures/build.mjs`, from asphalt_05, plastered_wall_04, beige_wall_001, marble_01 (Poly Haven) and Concrete040 (ambientCG) | CC0 |
-| `treeline` | `tools/textures/treeline.mjs`: a picture of the trees of the game | ours, bark and leaves CC0 |
-| every `.ktx2` | `npm run pictures`, from the `.webp` beside it | that of its source |
+| `redconcrete`, `precast`, `emulsion`, `stonestrips`, `minerals` * | `tools/textures/build.mjs`, from asphalt_05, plastered_wall_04, beige_wall_001, marble_01 (Poly Haven) and Concrete040 (ambientCG) | CC0 |
+| `treeline` * | `tools/textures/treeline.mjs`: a picture of the trees of the game | ours, bark and leaves CC0 |
+| every `.ktx2` * | `npm run pictures`, from the `.webp` beside it | that of its source |
 | `client/assets/looks/` | `tools/characters/portraits.mjs`, pictures of the avatars | MIT, Microsoft |
 
 ## Made here
@@ -32,7 +34,7 @@ Whatever is served or stored here has an origin and a licence that lets us give 
 | Files | How |
 |---|---|
 | Map, furniture, signs, posters, drawn materials | `maps/src/`, `client/objects/`, `client/render/campus.js` and `textures.js`. The lipdub of 2010 and the clip « Computer Camp Love » were looked at, nothing was copied |
-| `client/assets/light/`, `client/assets/sight.bin.gz` | `npm run light`, `npm run sight` |
+| `client/assets/light/`, `client/assets/sight.bin.gz` * | `npm run light`, `npm run sight` |
 | `client/football/match.wasm` | `npm run football`, from `crates/football/` |
 | Sounds that are not in `sfx/` | computed in `client/audio.js` |
 | `client/assets/icon-*.png` | made for the page |

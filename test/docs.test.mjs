@@ -2,30 +2,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { DOMAINS, FOLDER, PRIORITIES, STATUSES, next, parseTask, readTasks } from '../tools/progress.mjs';
+import { FOLDER, faults, next, parseTask, readTasks } from '../tools/progress.mjs';
 
 const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 
 test('each task of the backlog has its fields, with values that exist, and its sections', () => {
   const tasks = readTasks();
   assert.ok(tasks.length > 0);
-  for (const t of tasks) {
-    const say = (what) => `docs/progress/${t.name}.md: ${what}`;
-    assert.match(t.name, /^[a-z0-9]+(-[a-z0-9]+)*$/, say('name'));
-    assert.ok(t.title?.length > 5, say('title'));
-    assert.ok(STATUSES.includes(t.status), say(`status "${t.status}"`));
-    assert.ok(PRIORITIES.includes(t.priority), say(`priority "${t.priority}"`));
-    assert.ok(t.domain in DOMAINS, say(`domain "${t.domain}"`));
-    assert.ok(['yes', 'no'].includes(t.gpu), say(`gpu "${t.gpu}"`));
-    assert.match(t.assignee ?? '', /^(none|[\w-]+)$/, say('assignee'));
-    assert.ok(t.files, say('files'));
-    for (const section of ['What the player will see', 'Done when', 'Where it stands']) assert.ok(t.sections.includes(section), say(`section "${section}"`));
-    if (t.status === 'in-progress') assert.notEqual(t.assignee, 'none', say('in progress, so somebody has it'));
-    if (t.status === 'done') {
-      assert.match(t.merged ?? '', /^\d{4}-\d\d-\d\d$/, say('merged'));
-      assert.ok(t.sections.includes('Proof'), say('section "Proof"'));
-    }
-  }
+  assert.deepEqual(tasks.flatMap((t) => faults(t, tasks).map((what) => `docs/progress/${t.name}.md: ${what}`)), []);
 });
 
 test('the pictures of the backlog stay small', () => {
@@ -38,14 +22,36 @@ test('what comes next: by priority, then the kind of cycle that is due', () => {
   const done = (name, domain, merged) => task(name, { status: 'done', domain, merged });
   const tasks = [
     task('a'), task('b', { domain: 'graphics' }), task('c', { priority: 'P1', domain: 'story' }), task('d', { gpu: 'yes', priority: 'P3' }), task('e', { assignee: 'somebody' }), task('f', { status: 'blocked' }),
-    done('v', 'bugs', '2026-12-29'), done('w', 'graphics', '2026-12-28'), done('x', 'gameplay', '2026-12-27'), done('y', 'story', '2026-12-30'), done('z', 'performance', '2026-12-31'),
+    done('v', 'bugs', '2026-12-29 10:00'), done('w', 'graphics', '2026-12-28 10:00'), done('x', 'gameplay', '2026-12-27 10:00'), done('z', 'story', '2026-12-31 09:10'), done('y', 'performance', '2026-12-31 18:40'),
   ];
   assert.deepEqual(next(tasks).due, ['graphics']);
   assert.deepEqual(next(tasks).free.map((t) => t.name), ['c', 'b', 'a']);
   assert.deepEqual(next(tasks, true).free.map((t) => t.name), ['c', 'b', 'a', 'd']);
   assert.equal(next(tasks).ask, true);
   assert.equal(next([...tasks, task('check-1', { status: 'check-utilisateur' })]).ask, false);
-  assert.throws(() => parseTask('x', '# no fields'), /no fields/);
+});
+
+test('what has to wait is not offered: a task before it, or the same files as one in progress', () => {
+  const task = (name, fields) => ({ name, status: 'ready', priority: 'P2', domain: 'bugs', gpu: 'no', assignee: 'none', files: `client/${name}.js`, ...fields });
+  const tasks = [
+    task('large', { status: 'in-progress', assignee: 'somebody', files: 'client/render/, maps/' }), task('over', { status: 'done', merged: '2026-12-31 10:00' }),
+    task('free'), task('later', { after: 'over, large' }), task('now', { after: 'over' }), task('beside', { files: 'client/main.js, client/render/world.js' }),
+  ];
+  const { free, wait } = next(tasks);
+  assert.deepEqual(free.map((t) => t.name), ['free', 'now']);
+  assert.deepEqual([...wait].map(([t, why]) => `${t.name}: ${why}`), ['later: after large', 'beside: same files as large']);
+});
+
+test('a task that is badly written is named, instead of vanishing', () => {
+  const text = (fields) => `---\n${Object.entries({ title: 'A task to do', status: 'ready', priority: 'P1', domain: 'bugs', gpu: 'no', assignee: 'none', files: 'client/main.js', ...fields }).filter(([, v]) => v !== null).map(([k, v]) => `${k}: ${v}`).join('\n')}\n---\n\n## What the player will see\n\n## Done when\n\n## Where it stands\n`;
+  const of = (raw) => { const t = parseTask('x', raw); return faults(t, [t]); };
+  assert.deepEqual(of(text({})), []);
+  assert.deepEqual(of('\uFEFF' + text({}).replaceAll('\n', '\r\n')), [], 'written on Windows');
+  assert.deepEqual(of(''), ['no fields between two lines of ---']);
+  assert.deepEqual(of(text({ status: 'todo' })), ['status "todo"']);
+  assert.deepEqual(of(text({ gpu: null, domain: null })), ['domain "undefined"', 'gpu "undefined"']);
+  assert.deepEqual(of(text({ after: 'nothing' })), ['after "nothing": no such task']);
+  assert.equal(of(text({ status: 'done' })).length, 2, 'proof, and when it was merged');
 });
 
 test('CLAUDE.md is short enough to be read, and gives the rules of AGENTS.md', () => {

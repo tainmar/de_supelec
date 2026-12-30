@@ -6,6 +6,7 @@ domain: graphics
 gpu: no
 assignee: none
 files: client/render/trim.js, client/render/fronts.js
+after: new-version, true-materials
 ---
 
 ## What the player will see

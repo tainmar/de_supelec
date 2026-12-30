@@ -6,6 +6,7 @@ domain: performance
 gpu: no
 assignee: none
 files: client/people.js, client/render/players.js, tools/characters/
+after: new-version
 ---
 
 ## What the player will see

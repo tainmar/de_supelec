@@ -6,6 +6,7 @@ domain: gameplay
 gpu: no
 assignee: none
 files: crates/server/src/room.rs, crates/server/src/, crates/sim/
+after: football-flow, football-show
 ---
 
 ## What the player will see

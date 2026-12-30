@@ -7,22 +7,24 @@ How an agent improves the game on its own, one task after the other, without bei
 ## How to resume
 
 1. Read `CLAUDE.md`, `docs/ART.md`, this file, then run `node tools/progress.mjs`: it says what is in progress, what to take next and which kind of cycle is due.
-2. `git fetch`, then look at the open pull requests: a task that has one is taken, whatever its file says.
-3. A task of yours is `in-progress`: go on with it from its *Where it stands* section. Otherwise start a cycle.
+2. `git fetch`, then look at the open pull requests to `dev`. A task that has one is taken, whatever its file says on `dev`: the file only changes there when the work is merged.
+3. **One of them is from the login you work for: that is your task.** Switch to its branch and go on from the *Where it stands* section of its file, there. Otherwise start a cycle.
+   - It moved less than two hours ago, and not by you: another session of the same person has it. Leave it and take another task.
+   - Somebody else's has not moved for three days: it is still theirs. Tell the person you work for, who will ask.
 
 Nothing else holds the state: not the conversation, not a memory. What the next agent has to know is in the file of the task, committed, before you stop.
 
 ## Each cycle
 
-Before the first step, write two lines in the file of the task: **which part of the goal this serves**, and **what the player will see change**. No answer to the second one: take another task, unless it is a repair.
+Before step 4, write two lines in the file of the task: **which part of the goal this serves**, and **what the player will see change**. No answer to the second one: take another task, unless it is a repair.
 
-1. **Start from `dev` up to date** and run `npm run check`. If it fails, repair that first.
+1. **Start from `dev` up to date** and run `npm run check`. If it fails, repair that first. `git cherry -v origin/dev origin/main` shows with a `+` what went straight to `main`: bring it to `dev` with `git cherry-pick`, in a pull request of its own, before anything else.
 2. **The person you work for comes first**: their answers to the `check-utilisateur` tasks, then the pull requests of the collaborators that wait for a review.
-3. **Take a task** that is `ready`, with no assignee, and whose files no open pull request touches. Tasks marked `gpu: yes` that block a friend come first on the machine with the big graphics card, which alone can do them; then by priority. To take it: branch, set `status: in-progress` and `assignee`, push, open a **draft** pull request to `dev` named after the file. Then look at the open pull requests again: if somebody was faster, close yours and choose another one.
+3. **Take a task** that is `ready`, with no assignee, and whose files no open pull request touches. Tasks marked `gpu: yes` that block a friend come first on the machine with the big graphics card, which alone can do them; then by priority. To take it: branch, set `status: in-progress` and `assignee`, push, open a **draft** pull request to `dev` named after the file. Then look at the open pull requests again: when two have the same task, the one with the lower number keeps it, the other is closed.
 4. **Do it** on its own branch, with its tests. One heavy job at a time on the graphics card (`npm run check:heavy` takes a lock; so must anything else that is heavy).
 5. **Have it judged** by the `qa` agent, never by yourself: fun, readability, touch controls, graphics, fluidity, stability, from 1 to 5, with proof. For something one sees, it compares pictures before and after against `docs/ART.md`, and refuses what is not clearly better or goes over a budget of the phone.
 6. **Fix while a grade is under 4**, three attempts at most. Then write what blocks in the file, set it `blocked`, and take the next one.
-7. **Update** the file of the task and the documentation concerned, then mark the pull request ready, with tests, pictures and measures.
+7. **Update** the documentation concerned and the file of the task: `status: done`, `merged:` with the date and time, a *Proof* section. All this in the same pull request, which you then mark ready, with tests, pictures and measures. If it is not merged after all, put the status back.
 8. **Merge into `dev`** if the CI is green, the QA approves and the author is a collaborator. **Never merge into `main`**: only the person in charge does, and it deploys.
 9. **Write a task for each problem found** on the way, then start again.
 

@@ -37,7 +37,7 @@ or, to choose yourself:
 
 Remove "one cycle" and it goes on until you stop it.
 
-Good first tasks: `football-portrait`, `place-names`, `south-sign`, `chat-lost`.
+Good first tasks: `place-names`, `large-plan`, `slow-phone`.
 
 ## What to know
 

@@ -6,6 +6,7 @@ domain: graphics
 gpu: no
 assignee: none
 files: client/render/players.js, client/render/evening.js
+after: new-version
 ---
 
 ## What the player will see

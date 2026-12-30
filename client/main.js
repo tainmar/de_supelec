@@ -1670,6 +1670,7 @@ function newRound() {
   for (const c of S.corpses) scene.remove(c.root);
   S.corpses = [];
   effects.clearDecals();
+  S.worldRenderer?.fragile.mend();
 }
 
 function onPhase(prev, ph) {
@@ -1741,7 +1742,7 @@ function handleEvent(ev, priv = false) {
       break;
     case 'detonation':
       audio.utility(ev.w,ev.at);
-      if (ev.w === 'hegrenade') effects.grenadeBlast(ev.at);
+      if (ev.w === 'hegrenade') { effects.grenadeBlast(ev.at); smashAround(ev.at, 220); }
       if (ev.w === 'flashbang') effects.sprite(effects.flashMat,ev.at,94,0.13);
       break;
     case 'shot': {
@@ -1751,11 +1752,12 @@ function handleEvent(ev, priv = false) {
       const muzzle = b && b.model ? muzzleOf(b) : ev.s;
       if (b && b.soldier) b.model.fired();
       effects.tracer(muzzle, ev.d);
+      smashAlong(ev.s, ev.d);
       if (b && !ev.sl && !ev.pellet) effects.muzzle(muzzle); // silencers hide the flash
       if (ev.h === 1) {
         const dir = norm3([ev.d[0] - ev.s[0], ev.d[1] - ev.s[1], ev.d[2] - ev.s[2]]);
         const tr = S.world.traceLine(ev.s, [ev.d[0] + dir[0] * 4, ev.d[1] + dir[1] * 4, ev.d[2] + dir[2] * 4]);
-        effects.impact(ev.d, tr.fraction < 1 ? tr.normal : [-dir[0], -dir[1], -dir[2]], tr.sky, S.worldRenderer.leafOf(tr.ent));
+        struck(ev.d, tr, tr.fraction < 1 ? tr.normal : [-dir[0], -dir[1], -dir[2]], ev.w, ev.pellet);
         if (!ev.pellet) audio.impact(ev.d);
       }
       break;
@@ -1813,6 +1815,7 @@ function handleEvent(ev, priv = false) {
     case 'bomb': {
       if (ev.s === 'exploded') {
         effects.explosion(ev.p);
+        smashAround(ev.p, 700);
         audio.explosion(ev.p);
         S.shake = 1;
       } else if (ev.s === 'defused') {
@@ -1893,6 +1896,37 @@ function handleEvent(ev, priv = false) {
   }
 }
 
+// The mark of a bullet, as large as the bullet.
+function struck(at, tr, normal, weapon, pellet) {
+  const w = WEAPONS[weapon], kind = tr.sky || tr.fraction === 1 ? null : S.worldRenderer.surfaceAt(tr);
+  // at the edge of a wall, a small one: a large one would hang in the air
+  const [x, y, z] = normal, flat = Math.hypot(x, y), along = flat > 0.1 ? [-y / flat, x / flat, 0] : [1, 0, 0];
+  const up = [y * along[2] - z * along[1], z * along[0] - x * along[2], x * along[1] - y * along[0]];
+  const edge = kind && [[along, 5], [along, -5], [up, 5], [up, -5]].some(([side, d]) => {
+    const past = (off) => at.map((v, k) => v + side[k] * d + normal[k] * off);
+    return S.world.traceLine(past(2), past(-2)).fraction === 1;
+  });
+  const scale = (edge ? 0.55 : 1) * (pellet ? 0.6 : w?.slot === 2 && weapon !== 'deagle' ? 0.8 : weapon === 'awp' ? 1.35 : 1);
+  effects.impact(at, normal, { sky: tr.sky, onto: S.worldRenderer.leafOf(tr.ent), kind, scale });
+}
+
+// The bottles and cups a bullet goes through, or that a blast throws down.
+function smashThings(list, dirOf) {
+  const { fragile } = S.worldRenderer;
+  list.forEach(({ key, thing }, i) => {
+    fragile.smash(key);
+    effects.smash(thing, dirOf(thing), (p) => S.world.traceLine(p, [p[0], p[1], p[2] - 400]).endpos[2]);
+    if (i < 3) audio.glass(thing.base);
+  });
+}
+function smashAlong(from, to) {
+  const dir = norm3(to.map((v, i) => v - from[i]));
+  smashThings(S.worldRenderer.fragile.onRay(from, to), () => dir);
+}
+function smashAround(at, reach) {
+  smashThings(S.worldRenderer.fragile.near(at, reach, (a, b) => S.world.traceLine(a, b).fraction > 0.97), (t) => norm3(t.base.map((v, i) => v - at[i])));
+}
+
 function norm3(v) {
   const l = Math.hypot(v[0], v[1], v[2]) || 1;
   return [v[0] / l, v[1] / l, v[2] / l];
@@ -1919,6 +1953,7 @@ function handlePredicted(evs) {
           const hit = [ev.eye[0] + dir[0] * dist, ev.eye[1] + dir[1] * dist, ev.eye[2] + dir[2] * dist];
           const muzzleStart = viewMuzzleWorld() || [ev.eye[0] + dir[0] * 20, ev.eye[1] + dir[1] * 20, ev.eye[2] + dir[2] * 20 - 4];
           effects.tracer(muzzleStart, hit);
+          smashAlong(ev.eye, hit);
           if (touched) {
             if (S.bloodShown.size > 64) S.bloodShown.clear();
             S.bloodShown.add(ev.seq);
@@ -1927,7 +1962,7 @@ function handlePredicted(evs) {
           if (dist >= tr.fraction * 8192 - 0.01 && tr.fraction < 1) {
             const brush = tr.ent >= 100000 ? S.world.brushEnts[tr.ent - 100000] : null;
             if (!brush || !brush.breakable) {
-              effects.impact(tr.endpos, tr.normal, tr.sky, S.worldRenderer.leafOf(tr.ent));
+              struck(tr.endpos, tr, tr.normal, ev.weapon, !!ev.pellets);
               if (!tr.sky && dir === ev.dir) audio.impact(tr.endpos);
             }
           }

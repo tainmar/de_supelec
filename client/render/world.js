@@ -16,6 +16,8 @@ import { hangLists, TAKEN } from './lists.js';
 import { lookOf, furnishJanet, growPlant } from './interior.js';
 import { hangLamps } from './lamps.js';
 import { furnish } from '../objects/index.js';
+import { Fragile, letGoOfIndexes } from './fragile.js';
+import { Surfaces } from './marks.js';
 import { Grass } from './grass.js';
 import { asked, photos, inShowcase } from './area.js';
 import { trims, STONE } from './trim.js';
@@ -184,6 +186,8 @@ export class WorldRenderer {
     this.map = map;
     this.world = world;
     this.group = new THREE.Group();
+    this.fragile = new Fragile();
+    this.covers = new Surfaces(map);
     this.breakableMeshes = new Map(); // brushEnt index -> Object3D
     this.exposure = { value: 1.05 };
     this.light = light;
@@ -709,6 +713,7 @@ export class WorldRenderer {
       for (const [name, values] of Object.entries({ position: new THREE.BufferAttribute(b.pos, 3), uv: repeats(b.uv), lmuv: places(b.lm), normal: directions(b.nrm) })) g.setAttribute(name, values);
       g.setIndex(new THREE.BufferAttribute(b.idx, 1));
       sentOnce(g);
+      if (!this.sight) this.fragile.add(g.index, b.breaks); // nobody shoots on the campus
       const mesh = new THREE.Mesh(g, materialOf(b.material));
       mesh.visible = false;
       g.computeBoundingBox();
@@ -1088,6 +1093,14 @@ export class WorldRenderer {
   // What the brush hit by a trace moves with, if it is a door.
   leafOf(hit) { return this.leaves.get(hit - 100000) ?? null; }
 
+  // What a bullet met: 'plaster', 'wood', 'metal', 'glass' or 'soft', or null for the box around a piece of
+  // furniture, where a mark would hang in the air. hit: a trace of shared/collision.js
+  surfaceAt(hit) {
+    const brush = this.world.brushEnts[hit.ent - 100000];
+    if (brush?.pivot) return 'wood';
+    return this.covers.at(brush?.model ?? 0, hit.endpos.map((v, i) => v - (brush?.origin[i] ?? 0)), hit.normal);
+  }
+
   setBroken(index, broken) {
     const m = this.breakableMeshes.get(index);
     if (m) m.visible = !broken;
@@ -1099,6 +1112,7 @@ export class WorldRenderer {
   // eye: from where one sees, when the camera is somewhere that nobody can be: behind a wall, for football
   update(camera, cafe, now, eye = camera.position) {
     const { fine } = this;
+    letGoOfIndexes();
     if (this.mirror) this.mirror.visible = false; // not in the reflections and shadows drawn below
     this.cafeView?.update(camera, cafe, now);
     for (const [index, hinge] of this.leaves) hinge.rotation.y = THREE.MathUtils.degToRad(this.world.brushEnts[index].angle);

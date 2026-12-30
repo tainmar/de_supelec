@@ -780,7 +780,7 @@ export const SCENARIOS = {
         ws.on('message', (d) => { const m = JSON.parse(d); if (m.t === 's') f.game = m.g; });
         return new Promise((ok) => { ws.on('open', () => { ws.send(JSON.stringify({ t: 'join', code, name })); f.team('CT'); ok(f); }); });
       };
-      const mine = () => phone.page.evaluate(() => { const S = window.__S; return { team: S.team, money: S.priv.mn, slots: S.pred?.slots, round: S.game.rn, corpses: S.corpses.length, marks: S.effects.decals.length }; });
+      const mine = () => phone.page.evaluate(() => { const S = window.__S; return { team: S.team, money: S.priv.mn, slots: S.pred?.slots, round: S.game.rn, corpses: S.corpses.length, marks: S.effects.marked }; });
       await phone.until(() => !document.getElementById('createBtn').disabled);
       await phone.page.check('#privateInput');
       await phone.tap('#createBtn');

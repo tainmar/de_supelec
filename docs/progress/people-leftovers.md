@@ -24,3 +24,12 @@ No colour that looks like a stain, and the ground of the forecourt in its own co
 ## Where it stands
 
 Found by the QA of `people-looks`.
+
+Its second review adds:
+
+- 24 people placed by hand in the corridor of the clubs make 302,000 triangles, over the limit of 300,000. Seven people together is the most that was seen there: to be looked at before the campus gets more people.
+- At 3 Mbit/s or less, a crowd already in sight on arrival comes as copies of one body in other colours, until one looks away. Take the stand-ins among several bodies.
+- The campus has five teachers, and there are ten bodies for them: five are never seen.
+- From the 25th person in sight on, the lightest body is used at any distance, and its eyes are hollow from eight metres.
+- When `moves.glb` or `gestures.glb` fails to load once, nobody appears: it is not asked for again.
+- Indoors, bodies are too bright until the file of the light is there.

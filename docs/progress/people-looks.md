@@ -1,6 +1,6 @@
 ---
 title: Nobody meets the same person twice in a corridor
-status: in-progress
+status: check-utilisateur
 priority: P1
 domain: graphics
 gpu: no
@@ -32,3 +32,13 @@ Different people: other faces, other clothes, other hair. « C'est toujours les 
 The first review of the QA refused it: on a slow 4G people changed body under one's eyes and lacked their colours, some had lost their eyes from the sixth nearest on, and people vanished when the pictures became slow. The scenario `slow-arrival` and three tests now watch over that. What is left of its list is in `people-leftovers`.
 
 ![The same 24 people in the cafeteria, before and after](img/people-looks.webp)
+
+## Proof
+
+Second review of the QA, on `c1c3cf3`, against `dev`: accepted, 4 out of 5 in everything it could judge.
+
+- 29 bodies for the 46 people of the campus instead of 17, none more than twice instead of four times. Nobody changed nor vanished in sight, from 1 to 10 Mbit/s and with a processor twelve times slower.
+- `npm run check -- --gpu`: 38 steps out of 38. 244 draws, 294,000 triangles, 233 MB of textures, 7.8 MB and 182 files to download.
+- Processor slowed six times, 24 people drawn at 60 pictures a second.
+
+**Still to be confirmed** by `/?bench=medium` on a real phone: that is the only thing this task waits for. What the review found besides is in `people-leftovers`.

@@ -22,7 +22,18 @@ export function surfaceOf(texture) {
 
 // Which texture a bullet met: the trace knows the wall, not what covers it.
 export class Surfaces {
-  constructor(map) { this.map = map; this.models = new Map(); }
+  constructor(map) { this.map = map; this.models = new Map(); this.boards = map.entities.filter((e) => e.kind === 'board' && !/cadre/.test(e.look)); }
+  // The display boards are furniture as flat as a wall: where the hole goes, on their cloth or their frame, or null elsewhere.
+  onBoard(p) {
+    for (const { origin, angles, look = '70x69x28' } of this.boards) {
+      const o = origin.split(' ').map(Number), a = (Number(angles?.split(' ')[1]) || 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a), [w, h, low] = look.split(' ')[0].split('x').map(Number);
+      const x = p[0] - o[0], y = p[1] - o[1], z = p[2] - o[2], along = x * c + y * s, off = y * c - x * s, side = Math.sign(off) || 1;
+      if (Math.abs(along) > w / 2 + 1.6 || Math.abs(off) > 6 || z < low + 2 || z > low + h - 2) continue;
+      const frame = Math.abs(along) > w / 2 - 0.5, depth = side * (frame ? 1.7 : 1.4); // on the papers
+      return { kind: frame ? 'metal' : 'soft', at: [o[0] + along * c - depth * s, o[1] + along * s + depth * c, p[2]], normal: [-side * s, side * c, 0] };
+    }
+    return null;
+  }
   sides(model) {
     let list = this.models.get(model);
     if (list) return list;

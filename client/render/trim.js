@@ -145,6 +145,8 @@ export function trims(map) {
   // Whether a wall carries a sign that comes up to its top, at the height z.
   const signs = walls.filter((w) => w.name.startsWith('sign_'));
   const signed = (w, z) => signs.some((s) => dot(s.n, w.n) > 0.99 && s.out > w.out && s.out < w.out + 4 && s.lo[2] < z && s.hi[2] > z - 6 && s.a0 < w.a1 && s.a1 > w.a0);
+  // The thickness of a sign, which is not a roof.
+  const edgeOfSign = (w) => w.a1 - w.a0 < 6 && signs.some((s) => [0, 1, 2].every((c) => w.lo[c] < s.hi[c] + 0.5 && w.hi[c] > s.lo[c] - 0.5));
   let to, tone, inside = false, when = ALWAYS, seed = 3;
   const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   // Where the next faces go: the square of this point.
@@ -308,7 +310,7 @@ export function trims(map) {
   // Copings along the roofs, sills on what is narrower, and the edge of what hangs over: a drip that stands out under the fascia.
   function roofs() {
     const roof = (f) => f.name.startsWith('roof_') || Math.min(f.hi[0] - f.lo[0], f.hi[1] - f.lo[1]) > 30;
-    const tops = outer.filter((w) => w.hi[2] - w.lo[2] > 8 || !GROUND.has(ground.over(...pointOn(w, (w.a0 + w.a1) / 2, 0, 4).slice(0, 2), w.lo[2], 3)?.name)); // but for the thresholds
+    const tops = outer.filter((w) => !edgeOfSign(w)).filter((w) => w.hi[2] - w.lo[2] > 8 || !GROUND.has(ground.over(...pointOn(w, (w.a0 + w.a1) / 2, 0, 4).slice(0, 2), w.lo[2], 3)?.name)); // but for the thresholds
     use('coping');
     for (const { edges } of chains(tops.flatMap((w) => touching(w, w.hi[2], ground, -1.5, 0.5, roof)))) run(edges, edges.some((e) => signed(byFace.get(e.fi), e.a[2])) ? CAP : COPING);
     run(tops.flatMap((w) => touching(w, w.hi[2], ground, -1.5, 0.5, (f) => !roof(f) && f.name === 'rez_white')), LEDGE);

@@ -17,6 +17,7 @@ Pale walls that stay clean, a stairwell to the weight room where the steps can b
 - At `1400 1400 237`, no dark smear on the pale walls that no object explains.
 - The stairwell to the weight room shows its steps and its walls: no large area at full white.
 - No isolated bright dot on the beams of the gym.
+- No shadow of a door under the signs of the four lecture theatres (two dark upright lines, clearest at Blondel: `950 -1210 237`): the false casings that cast it are gone since.
 - The same ten views as before, compared side by side, have lost nothing.
 
 ## Where it stands

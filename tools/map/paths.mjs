@@ -124,6 +124,31 @@ function beside(x, y, z, dx, dy) {
   const far = 8 * G, k = far / Math.hypot(dx, dy);
   return Math.min(...[k, -k].map((s) => Math.max(...[19, 9, 1].map((up) => { const t = world.playerTrace([x, y, z + up], [x - dy * s, y + dx * s, z + up], 0); return t.startsolid ? 0 : t.fraction * far; }))));
 }
+// Whether a body walks straight from a to b, points as they are written.
+function walks([x0, y0, z0], [x1, y1, z1]) {
+  const k = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 2);
+  let z = z0;
+  for (let i = 1; i <= k; i++) if ((z = ground(x0 + ((x1 - x0) * i) / k, y0 + ((y1 - y0) * i) / k, z)) === null) return false;
+  return Math.abs(z - z1) < 8;
+}
+// Through the middle of a narrow passage, not along its edge: whoever follows straight ahead gets through as well.
+function centred(way) {
+  for (let i = 1; i < way.length - 1; i++) {
+    const [x, y, z, free] = way[i], [before, after] = [way[i - 1], way[i + 1]], dx = after[0] - before[0], dy = after[1] - before[1], l = Math.hypot(dx, dy);
+    if (free >= G / 2 || !l) continue;
+    const side = (s) => { const t = world.playerTrace([x, y, z + 9], [x - (dy / l) * 48 * s, y + (dx / l) * 48 * s, z + 9], 0); return t.startsolid ? 0 : t.fraction * 48; };
+    const by = Math.max(-G, Math.min(G, (side(1) - side(-1)) / 2));
+    for (const s of [by, by / 2]) {
+      const [q, r] = written(x - (dy / l) * s, y + (dx / l) * s, z), floor = ground(q, r, z);
+      if (Math.abs(s) < 2 || floor === null || Math.abs(floor - z) > 4) continue;
+      const to = [q, r, floor, Math.floor(beside(q, r, floor, dx, dy))];
+      if (to[3] <= free || !walks(before, to) || !walks(to, after)) continue;
+      way[i] = to;
+      break;
+    }
+  }
+  return way;
+}
 const wide = (n) => Math.max(0, space[n]) * G; // free on each side, beyond the body
 function line(back, to) {
   const way = [];
@@ -164,7 +189,7 @@ function line(back, to) {
     out.push(point(b));
     i = j;
   }
-  return out.reverse().map(([x, y, z, free]) => [x, y, Math.round(z - FEET), free]);
+  return centred(out.reverse()).map(([x, y, z, free]) => [x, y, Math.round(z - FEET), free]);
 }
 
 const ok = [], routes = {};

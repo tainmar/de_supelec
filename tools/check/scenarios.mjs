@@ -325,13 +325,16 @@ export const SCENARIOS = {
     for (let x = 580; x >= 400; x -= 20) { await phone.move(2, x, 180); await phone.frames(2); }
     await phone.up(2);
 
-    // behind them, as anybody would: towards them, not closer than a few steps
+    // behind them, as anybody would: towards them, not closer than a few steps, but up to them when they stand and wait
     const follow = async (until, seconds) => {
+      let was, stood = 0;
       for (let t = 0; !until.includes(await stage()); t++) {
         assert.ok(t * 8 < seconds * 64, `still ${await stage()} after ${seconds} s, at ${(await phone.at()).map(Math.round)}, the guide at ${(await guide())?.map(Math.round)}`);
         const to = await guide(), at = await phone.at();
         if (to) await face(to);
-        if (to && Math.hypot(to[0] - at[0], to[1] - at[1]) > 95) await phone.stick(0, 1); else await phone.stick();
+        stood = to && was && Math.hypot(to[0] - was[0], to[1] - was[1]) < 0.5 ? stood + 1 : 0;
+        was = to;
+        if (to && Math.hypot(to[0] - at[0], to[1] - at[1]) > (stood > 8 ? 45 : 95)) await phone.stick(0, 1); else await phone.stick();
         await phone.frames(8);
       }
       await phone.stick();

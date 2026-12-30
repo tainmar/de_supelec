@@ -83,7 +83,7 @@ The match game is not in the menu: it is on the old computer in the BDE (student
 | E | hold to defuse, or tap while facing the cafeteria side door or a coffee machine to use it. On the campus walk, also opens and shuts the doors of the school |
 | 1-5, wheel, Q/A | switch weapon, previous weapon |
 | B / M / Tab | buy / team / scores |
-| N | large plan: you, your teammates and the sites (the small one, top left, is always there) |
+| N | large plan: you, the quests left and the whole school, or in a match your teammates and the sites (the small one, top left, is always there) |
 | Enter or Y / U | chat with everyone / with your team |
 | J | join the game that was just announced (press twice to leave a match for it) |
 | Arrow keys | aim with the keyboard (useful if the mouse cannot be captured) |
@@ -111,7 +111,7 @@ The same link works on mobile: the touch controls appear by themselves (`?touch=
 | **AUTO** | auto-fire: shoots as soon as the crosshair is on a visible enemy (on by default, tap to turn it off) |
 | Buttons | shoot, jump, crouch (stays on), reload, scope / silencer / burst, drop the weapon |
 | Bottom bar | tap a weapon to take it |
-| Small plan | tap it to open or close the large one |
+| Small plan | tap it to open the large one: a finger moves it, two zoom, a tap closes it |
 | **Poser** (plant) / **Désamorcer** (defuse) / cart | appear when they are useful; hold to plant or defuse |
 
 - Auto-fire has a reaction time of 0.13 s, shoots in bursts at long range, and never shoots at a teammate or through a wall. Sniper rifles wait until you are scoped in and standing still.

@@ -140,7 +140,8 @@ export function inject({ seed }) {
     if (!window.__S?.connected || !window.__S.mapReady) { served = null; return; }
     if (!served) {
       // however long it took to load, one arrives a minute after the page was opened, and chance starts again
-      pass(Math.max(ms, ARRIVAL - now));
+      now = Math.max(now, ARRIVAL - ms); // at once, as if the page had slept: it must not wonder why nothing arrives
+      pass(ms);
       state = seed;
       served = { from: now - ms, campus: 0, foot: 0 };
     }

@@ -31,7 +31,7 @@ To be confirmed on a real phone: smoothness, heat, sound. Known leftovers: seen 
 
 ## Proof
 
-- `npm run check`: 36 steps, all green on the final tree. During a match: 71 draws and 141,000 triangles, against 98 and 483,000 before. The scenario `football` now measures it against the budgets.
+- `npm run check`: 36 steps, all green. Again after the varied people of dev came in: 34 of 38 at once; `stoppage` and `meanwhile` passed when run again, `newcomer` and `overdue` also fail now and then on dev without this change. During a match: 71 draws and 141,000 triangles, against 98 and 483,000 before. The scenario `football` now measures it against the budgets.
 - Two players, keyboard and thumbs, 40 ms of delay: goals, super shots, the same score on both screens.
 - QA: refused once (clothes of the campus under the strips, reflections like slabs, dashes drawn twice, menu of 42 points), then accepted: 4 everywhere, 5 for the counts of the graphics card.
 

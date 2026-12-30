@@ -1208,6 +1208,38 @@ export const SCENARIOS = {
     }, fastServer);
   },
 
+  // Somebody who comes in the middle of a round watches it: a touch anywhere, under the left thumb too, follows the next player.
+  async watching(first, { shot }) {
+    await onABadNetwork(first, 'cs', async (phone, network, server) => {
+      const friend = (team, message) => {
+        const ws = new WebSocket(server.url.replace('http', 'ws') + '/ws'), f = { code: null, game: null, say: (m) => ws.send(JSON.stringify(m)), leave: () => ws.close() };
+        ws.on('message', (d, binary) => { if (binary) return; const m = JSON.parse(d); if (m.t === 'welcome') f.code = m.code; if (m.t === 's') f.game = m.g; });
+        return new Promise((ok) => { ws.on('open', async () => { f.say(message); for (let i = 0; i < 100 && !f.code; i++) await sleep(50); f.say({ t: 'team', team }); ok(f); }); });
+      };
+      const ann = await friend('CT', { t: 'create', name: 'Ann', private: true }), ben = await friend('CT', { t: 'join', code: ann.code, name: 'Ben' }), foe = await friend('T', { t: 'join', code: ann.code, name: 'Foe' });
+      for (let i = 0; i < 600 && ann.game?.ph !== 'live'; i++) await sleep(50);
+      assert.equal(ann.game.ph, 'live');
+      await phone.until(() => !document.getElementById('joinBtn').disabled);
+      await phone.page.fill('#codeInput', ann.code);
+      await phone.tap('#joinBtn');
+      await phone.until(() => window.__S.connected && window.__S.mapReady && !document.getElementById('teamMenu').classList.contains('hidden'), { seconds: 60 });
+      await phone.tap('[data-team="CT"]');
+      await phone.until(() => !window.__S.alive && window.__S.spectateId && document.getElementById('spectate').textContent.includes('touchez'), { seconds: 20 });
+      const whom = () => phone.page.evaluate(() => window.__S.roster.get(window.__S.spectateId)?.name);
+      const touchAt = async (across, ms) => { await phone.down(3, phone.width * across, phone.height * 0.6); await sleep(ms); await phone.up(3); await sleep(300); return whom(); };
+      const start = await whom(), other = start === 'Ann' ? 'Ben' : 'Ann';
+      await shot('watching', phone);
+      assert.equal(await touchAt(0.75, 60), other, 'on the right');
+      assert.equal(await touchAt(0.2, 60), start, 'on the left, where the stick is when one walks');
+      assert.equal(await touchAt(0.2, 600), other, 'an unhurried thumb');
+      assert.ok(!await phone.visible('#tStick'), 'no stick: there is nobody to move');
+      (other === 'Ann' ? ben : ann).leave();
+      await phone.until(() => !document.getElementById('spectate').textContent.includes('touchez'), { seconds: 10 });
+      assert.match(await text(phone, '#spectate'), new RegExp(other), 'nobody else to follow: nothing is promised');
+      ann.leave(); ben.leave(); foe.leave();
+    });
+  },
+
   // A match on a bad network: the team chosen meanwhile is the one that one gets, nothing is shot nor bought late, and the next
   // round starts clean.
   async rounds(first, { shot }) {

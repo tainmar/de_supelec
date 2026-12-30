@@ -13,8 +13,9 @@ export function noDefault(e) { if (e.cancelable) e.preventDefault(); }
 
 export class TouchControls {
   // onLook(dx, dy, pxPerMs); onPress(name); onRelease(name, heldMs); onTap(): short touch on the look area
-  constructor({ onLook, onPress, onRelease, onTap }) {
-    this.cb = { onLook, onPress, onRelease, onTap };
+  // watching(): somebody else is followed, there is nothing to walk with: the whole screen looks and taps, however slowly
+  constructor({ onLook, onPress, onRelease, onTap, watching = () => false }) {
+    this.cb = { onLook, onPress, onRelease, onTap, watching };
     this.zones = document.getElementById('touchZones');
     this.pad = document.getElementById('touchPad');
     this.stick = document.getElementById('tStick');
@@ -44,7 +45,7 @@ export class TouchControls {
     const el = e.target.closest('[data-t]');
     if (!el) return;
     let role = el.dataset.t;
-    if (role === 'move' && this.held('move')) role = 'look'; // second finger on the left half
+    if (role === 'move' && (this.held('move') || this.cb.watching())) role = 'look'; // or a second finger on the left half
     const f = { role, el, x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: e.timeStamp, t0: e.timeStamp, speed: 0, moved: false };
     this.fingers.set(e.pointerId, f);
     if (role === 'move') {
@@ -91,7 +92,7 @@ export class TouchControls {
     this.fingers.delete(e.pointerId);
     const ms = e.timeStamp - f.t0;
     if (f.role === 'move') this.resetStick();
-    else if (f.role === 'look') { if (!cancelled && !f.moved && ms < TAP_MS) this.cb.onTap(); }
+    else if (f.role === 'look') { if (!cancelled && !f.moved && (ms < TAP_MS || this.cb.watching())) this.cb.onTap(); }
     else {
       f.el.classList.remove('down');
       this.cb.onRelease(f.role, cancelled ? Infinity : ms);

@@ -1,6 +1,7 @@
 ---
 title: A lost connection no longer throws the player out
-status: in-progress
+status: done
+merged: 2026-12-30 16:30
 priority: P1
 domain: bugs
 gpu: no
@@ -27,19 +28,26 @@ Lock the phone, take the lift, change network: « Reconnexion… » for a moment
 
 ## Where it stands
 
-Written and played. The QA refused it a first time; what it found is repaired, and waits for its second look.
+Written, played and accepted.
 
 - The welcome brings a key of 128 random bits. A connection that ends without a goodbye leaves the player in their place for 60 seconds; another connection with the key takes over. The old one has no say any more, even if it still works.
 - Whoever is cut off presses nothing: they fall if they were in the air, stop, and are shown as absent. In football the computer plays for them. As in CS 1.6, their body stays in the round and can be shot.
 - After 3 seconds without news the screen says « Reconnexion… » and the player no longer walks on alone among frozen people; after 6, another connection is tried, then again after 1, 2 and 4 seconds, for a minute and a half.
-- What must arrive (`Link.keep`: an exam, a word, a team, a call for help when stuck, talking to somebody) is kept until the server has seen a command sent after it. The next connection says it again, and no command leaves before the server has told which one it saw last: nothing is lost, and only what left in the very last instant before the cut can be said twice. Without a network, a message says « Ce sera envoyé dès le retour du réseau ». A purchase is refused at once.
+- What must arrive (`Link.keep`: an exam, a word, a team, a call for help when stuck, talking to somebody) is kept until the server has seen a command sent after it. The next connection says it again, and no command leaves before the server has told which one it saw last. A word said just before the network froze for some ten seconds can be heard twice, and of more than five words written in one cut the server only passes five on (see `reconnection-leftovers`). Without a network, a message says « Ce sera envoyé dès le retour du réseau ». A purchase is refused at once.
 - A paper that is handed in locks its answers but not « Abandonner » nor Escape: the grade counts even if one has left the amphi.
 - A round is told from the others by the end of its purchases, not by its freeze time: whoever comes back in a later one finds neither the bodies nor the marks of before.
 - « Quitter le campus » without a network shows the lobby of the page that is there, instead of loading another.
 - The banner is under the clock and the score, and under the box where one writes; the chat and the notices make room for it.
 - Coming in anew takes away the body that the last visit of this page left behind.
+- The student who shows a newcomer around goes on meanwhile: whoever comes back is told what they wait for now.
 - A lost place counts among the 100 connections of its address: breaking connections on purpose does not fill the campus.
 
 Played by the robot through a network that is cut (`tools/check/wire.mjs`). In real time: `reconnection` (campus) and `stoppage` (football), with the network cut then silent: nobody moves, no step is heard, the thumb still counts afterwards; and `dropped` (two in a match, 10 seconds). With a server whose minutes can go by faster: `overdue` (longer than the place is kept, then in again, cut again, and out by the menu without a network), `meanwhile` (two exams and a word written without a network) and `rounds` (a team chosen, a shot and a purchase without a network, then the next round). `screens` checks the place of the banner on seven sizes of screen. Without a browser: `test/link.test.mjs`, `crates/server/tests/come_back.rs`, and on real sockets `crates/server/tests/slow.rs`.
 
 Not done: a page that the phone closed and that is opened again starts from the entrance. Its key is still in the tab, so it could come back too.
+
+## Proof
+
+`npm run check -- --gpu`: 34 steps out of 34. The QA refused it a first time, on nine points, and played them all again: eight are gone, half of the ninth is in `reconnection-leftovers`. Its grades: fun 4, readability 4, touch controls 4, graphics 4, fluidity 4, stability 4. One is back in the same place, match, team and side 0.1 to 2.5 s after the network. No banner by mistake at 10 KB/s, with stalls of 2.8 s, or with a processor 14 times slower.
+
+Not checked: a real phone, a real change of network, the sound by ear.

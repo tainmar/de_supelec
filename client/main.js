@@ -246,7 +246,7 @@ const S = {
   pitch: 0, yaw: 0, slotReq: 0,
   snaps: [], clockOffset: null,
   roster: new Map(), game: null, priv: { hp: 100, ar: 0, hm: 0, mn: 0, kit: 0, al: 0, tm2: 0 },
-  bodies: new Map(), corpses: [], items: new Map(), broken: new Set(), killed: new Map(), bloodShown: new Set(), gap: 4, lastSnapTm: 0, buyKey: '',
+  bodies: new Map(), corpses: [], items: new Map(), broken: new Set(), killed: new Map(), bloodShown: new Set(), paneShots: [], gap: 4, lastSnapTm: 0, buyKey: '',
   spectateId: 0, deathTime: 0, deathPos: null, lastKiller: 0,
   bombMesh: null, lastBeep: 0, stepDist: 0, lastTickRealtime: 0,
   lastPhase: null, rtt: 0, lastPingSent: 0, buyOpen: false, teamOpen: false, chatOpen: false, chatTeam: false,
@@ -1746,7 +1746,13 @@ function handleEvent(ev, priv = false) {
       if (ev.w === 'flashbang') effects.sprite(effects.flashMat,ev.at,94,0.13);
       break;
     case 'shot': {
-      if (ev.p === S.myId) break; // predicted locally
+      if (ev.p === S.myId) { // predicted locally, but for what is behind a pane, which only the server knows to be broken
+        const dir = norm3(ev.d.map((v, i) => v - ev.s[i]));
+        if (!S.paneShots.some((p) => p.seq === ev.q && p.dir[0] * dir[0] + p.dir[1] * dir[1] + p.dir[2] * dir[2] > 0.99999)) break;
+        smashAlong(ev.s, ev.d);
+        if (ev.h === 1) shotMark(ev, dir);
+        break;
+      }
       if (!ev.pellet) audio.shot(ev.w, ev.s, !!ev.sl);
       const b = S.bodies.get(ev.p);
       const muzzle = b && b.model ? muzzleOf(b) : ev.s;
@@ -1756,8 +1762,7 @@ function handleEvent(ev, priv = false) {
       if (b && !ev.sl && !ev.pellet) effects.muzzle(muzzle); // silencers hide the flash
       if (ev.h === 1) {
         const dir = norm3([ev.d[0] - ev.s[0], ev.d[1] - ev.s[1], ev.d[2] - ev.s[2]]);
-        const tr = S.world.traceLine(ev.s, [ev.d[0] + dir[0] * 4, ev.d[1] + dir[1] * 4, ev.d[2] + dir[2] * 4]);
-        struck(ev.d, tr, tr.fraction < 1 ? tr.normal : [-dir[0], -dir[1], -dir[2]], ev.w, ev.pellet);
+        shotMark(ev, dir);
         if (!ev.pellet) audio.impact(ev.d);
       }
       break;
@@ -1896,19 +1901,33 @@ function handleEvent(ev, priv = false) {
   }
 }
 
-// The mark of a bullet, as large as the bullet.
-function struck(at, tr, normal, weapon, pellet) {
-  const w = WEAPONS[weapon], kind = tr.sky || tr.fraction === 1 ? null : S.worldRenderer.surfaceAt(tr);
-  // at the edge of a wall, a small one: a large one would hang in the air
-  const board = kind === null && !tr.sky && tr.fraction < 1 && S.worldRenderer.covers.onBoard(at);
+// The mark of a shot the server tells of.
+function shotMark(ev, dir) {
+  const tr = S.world.traceLine(ev.s, ev.d.map((v, i) => v + dir[i] * 4));
+  struck(ev.s, ev.d, tr, tr.fraction < 1 ? tr.normal : dir.map((v) => -v), ev.w, ev.pellet);
+}
+
+// What a bullet from an eye does where it stops: its mark, as large as the bullet.
+function struck(from, at, tr, normal, weapon, pellet) {
+  const solid = !tr.sky && tr.fraction < 1, brush = S.world.brushEnts[tr.ent - 100000];
+  if (solid && brush?.breakable) return; // a pane that resists for now: its mark would stay in the air once it breaks
+  const w = WEAPONS[weapon], kind = solid ? S.worldRenderer.surfaceAt(tr) : null, board = solid && kind === null && S.worldRenderer.covers.onBoard(at);
+  // the box that stops bullets around a low table is higher than what stands on it
+  if (solid && kind === null && !board) smashAlong(at, at.map((v, i) => v + norm3(at.map((u, k) => u - from[k]))[i] * 30));
   const [x, y, z] = normal, flat = Math.hypot(x, y), along = flat > 0.1 ? [-y / flat, x / flat, 0] : [1, 0, 0];
   const up = [y * along[2] - z * along[1], z * along[0] - x * along[2], x * along[1] - y * along[0]];
-  const edge = kind && [[along, 5], [along, -5], [up, 5], [up, -5]].some(([side, d]) => {
-    const past = (off) => at.map((v, k) => v + side[k] * d + normal[k] * off);
+  const empty = (p, side, d) => {
+    const past = (off) => p.map((v, k) => v + side[k] * d + normal[k] * off);
     return S.world.traceLine(past(2), past(-2)).fraction === 1;
-  });
+  };
+  // at the edge of a wall, a small one, moved until it holds on it: the rest would hang in the air
+  let edge = false, spot = at;
+  if (kind) for (const side of [along, up]) for (const d of [1, -1]) {
+    edge ||= empty(at, side, 5 * d);
+    if (empty(at, side, 2.8 * d)) spot = spot.map((v, k) => v - side[k] * 2.8 * d);
+  }
   const scale = (edge ? 0.55 : 1) * (pellet ? 0.6 : w?.slot === 2 && weapon !== 'deagle' ? 0.8 : weapon === 'awp' ? 1.35 : 1);
-  effects.impact(board ? board.at : at, board ? board.normal : normal, { sky: tr.sky, onto: S.worldRenderer.leafOf(tr.ent), kind: board ? board.kind : kind, scale });
+  effects.impact(board ? board.at : spot, board ? board.normal : normal, { sky: tr.sky, onto: S.worldRenderer.leafOf(tr.ent), kind: board ? board.kind : kind, scale });
 }
 
 // The bottles and cups a bullet goes through, or that a blast throws down.
@@ -1925,7 +1944,14 @@ function smashAlong(from, to) {
   smashThings(S.worldRenderer.fragile.onRay(from, to), () => dir);
 }
 function smashAround(at, reach) {
-  smashThings(S.worldRenderer.fragile.near(at, reach, (a, b) => S.world.traceLine(a, b).fraction > 0.97), (t) => norm3(t.base.map((v, i) => v - at[i])));
+  // also from above: a blast on the floor goes around a table, whose box would hide all that stands on it
+  const above = S.world.traceLine(at, [at[0], at[1], at[2] + 60]).endpos;
+  const open = (a, b) => { // or stopped at the last moment by the box of what it stands on
+    const tr = S.world.traceLine(a, b);
+    return tr.fraction > 0.97 || (Math.hypot(...b.map((v, i) => v - tr.endpos[i])) < 25 && S.worldRenderer.surfaceAt(tr) === null);
+  };
+  const clear = ({ base, top }) => [at, [at[0], at[1], above[2] - 1]].some((a) => open(a, base.map((v, i) => (v + top[i]) / 2)) || open(a, [top[0], top[1], top[2] + 4]));
+  smashThings(S.worldRenderer.fragile.near(at, reach, clear), (t) => norm3(t.base.map((v, i) => v - at[i])));
 }
 
 function norm3(v) {
@@ -1962,8 +1988,8 @@ function handlePredicted(evs) {
           }
           if (dist >= tr.fraction * 8192 - 0.01 && tr.fraction < 1) {
             const brush = tr.ent >= 100000 ? S.world.brushEnts[tr.ent - 100000] : null;
-            if (!brush || !brush.breakable) {
-              struck(tr.endpos, tr, tr.normal, ev.weapon, !!ev.pellets);
+            if (brush?.breakable) { S.paneShots.push({ seq: ev.seq, dir }); if (S.paneShots.length > 40) S.paneShots.shift(); } else {
+              struck(ev.eye, tr.endpos, tr, tr.normal, ev.weapon, !!ev.pellets);
               if (!tr.sky && dir === ev.dir) audio.impact(tr.endpos);
             }
           }

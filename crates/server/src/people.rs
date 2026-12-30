@@ -772,10 +772,11 @@ impl People {
             }
         }
         let p = &self.all[i];
-        for q in &self.kept {
-            let (dx, dy) = (q[0] - p.x, q[1] - p.y);
+        // only the nearest: whoever is at one door already goes through, and does not hold it open because of the one beside it
+        let kept = self.kept.iter().filter(|q| (p.z - q[2]).abs() < 70.0).map(|q| [q[0] - p.x, q[1] - p.y]);
+        if let Some([dx, dy]) = kept.min_by(|a, b| hypot(a).total_cmp(&hypot(b))) {
             let d = hypot(&[dx, dy]);
-            if (150.0..300.0).contains(&d) && (p.z - q[2]).abs() < 70.0 && cos(p.yaw / DEG) * dx + sin(p.yaw / DEG) * dy > 0.5 * d {
+            if (150.0..300.0).contains(&d) && cos(p.yaw / DEG) * dx + sin(p.yaw / DEG) * dy > 0.5 * d {
                 ahead = 0.0;
             }
         }

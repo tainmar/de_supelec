@@ -20,3 +20,5 @@ Someone whose model was downloading when the network went away has their own clo
 ## Where it stands
 
 On `651e303` gameplay resumed but `reconnection` failed on warnings for the body and texture of eleve14. The same scenario passed again. In a separate browser test the first model request was cut and the next returned 200. The clothes loaded.
+
+On `76d63b9` the same two warnings concerned eleve7. The checks of movement, identity and number of players had passed.

@@ -119,6 +119,13 @@ impl Doors {
         true
     }
 
+    /// Whoever opened it has left: it shuts like one that somebody of the campus opened.
+    pub fn let_go(&mut self, i: usize, now: f64) -> bool {
+        let Some(s) = self.all[i].last.as_mut().filter(|s| s.open && s.held.is_none()) else { return false };
+        s.held = Some(now);
+        true
+    }
+
     /// People who walk open the doors in their way, and those shut again behind them.
     pub fn serve<W: Walker>(&mut self, people: &mut [W], now: f64, bodies: &[Body]) -> bool {
         let mut changed = false;

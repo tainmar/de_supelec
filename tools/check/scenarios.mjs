@@ -127,10 +127,11 @@ export const SCENARIOS = {
       await phone.stick();
     };
     await follow(['lead'], 5);
-    await phone.seconds(3); // the guide waits, and whoever goes through the same door is gone
+    await shown('Suis le ballon', 12); // they stop on the way: the guide waits, and it is said what to do
+    await see('4-wait');
     await follow(['door', 'run'], 40);
     assert.equal(await stage(), 'door', 'somebody else holds the door open: wait a little more above');
-    await see('4-door');
+    await see('5-door');
     const door = await phone.page.evaluate(() => { const g = window.__S.people.all.get(window.__S.guide.who).pos, all = [...window.__S.doors.all.values()].map(({ min, max }) => [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2]); return all.sort((a, b) => Math.hypot(a[0] - g[0], a[1] - g[1]) - Math.hypot(b[0] - g[0], b[1] - g[1]))[0]; });
     for (let i = 0; await text(phone, '.t-action').catch(() => '') !== 'Ouvrir la porte'; i++) { assert.ok(i < 60, 'the door is out of reach'); await face(door); await phone.stick(0, 1); await phone.frames(6); }
     await phone.stick();
@@ -139,7 +140,7 @@ export const SCENARIOS = {
     await mark('opened');
     for (let i = 0; await stage() === 'door'; i++) { assert.ok(i < 30, 'the guide does not see the open door'); await phone.frames(16); }
     await shown('courir');
-    await see('5-run');
+    await see('6-run');
     // after them, once they are past the door: well done
     for (let i = 0, runs = false; !await phone.page.evaluate(() => !!document.querySelector('#guideHint.made:not(.hidden)')); i++) {
       assert.ok(i < 60, 'nobody notices that they run');
@@ -153,7 +154,7 @@ export const SCENARIOS = {
     }
     await follow(['there'], 60);
     await mark('there');
-    await see('6-there');
+    await see('7-there');
     for (let i = 0; await text(phone, '.t-action').catch(() => '') !== 'Jouer au foot'; i++) { assert.ok(i < 80, 'no football'); await face([36, 2174]); await phone.stick(0, 1); await phone.frames(8); }
     await phone.stick();
     await shown('jouer', 3);

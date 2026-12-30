@@ -11,9 +11,9 @@ const PATIENCE = { walk: 500, look: 900, talk: 250, join: 1500, follow: 1800, do
 const PRAISE = 900;    // ms that a gesture stays once made
 const OVER = 'over';
 
-// Only those who have never been here, and who came for no other reason.
-export function isNewcomer(store, { name, progress, invited, measuring }) {
-  if (invited || measuring || name) return false;
+// Only those who have never been here. Whoever comes by the link of a match is not asked: they arrive there and not on the campus.
+export function isNewcomer(store, { name, progress, measuring }) {
+  if (measuring || name) return false;
   if (Object.values(progress ?? {}).some((p) => p === true || (p && Object.keys(p).length))) return false;
   try { return !!store && !store.getItem(KEY); } catch { return false; }
 }
@@ -22,9 +22,9 @@ export function isNewcomer(store, { name, progress, invited, measuring }) {
 export class Lesson {
   constructor() { Object.assign(this, { stage: 'come', made: new Set(), way: 0, turned: 0, ran: 0, last: null, wanted: null, since: 0, shown: null, praise: 0 }); }
 
-  // pos, yaw, speed: of the newcomer. away: how far the guide is, null when nobody knows. action: what the button of the
-  // moment does. Returns the gesture to show, or null; made(it) says whether it has just been made.
-  step(dt, { pos, yaw, speed, away = null, action = null }) {
+  // pos, yaw, speed: of the newcomer. away: how far the guide is, null when nobody knows. waits: the guide stands still.
+  // action: what the button of the moment does. Returns the gesture to show, or null; made(it) says whether it has just been made.
+  step(dt, { pos, yaw, speed, away = null, waits = false, action = null }) {
     const { last, made } = this;
     if (last) {
       const d = Math.hypot(pos[0] - last.pos[0], pos[1] - last.pos[1]);
@@ -43,15 +43,15 @@ export class Lesson {
       this.shown = null;
     }
     if (this.shown && this.isMade(this.shown, away)) { this.praise = PRAISE; return this.shown; }
-    const want = this.want(away, action);
+    const want = this.want(away, action, waits);
     if (want !== this.wanted) { this.wanted = want; this.since = 0; }
     this.since += dt * 1000;
     this.shown = want && this.since >= PATIENCE[want] ? want : null;
     return this.shown;
   }
 
-  want(away, action) {
-    const { stage, made } = this, first = ['walk', 'look'].find((g) => !made.has(g)) ?? null, lost = away !== null && away > FAR;
+  want(away, action, waits) {
+    const { stage, made } = this, first = ['walk', 'look'].find((g) => !made.has(g)) ?? null, lost = away !== null && (waits || away > FAR);
     switch (stage) {
       case 'come': return first;
       case 'meet': return action === 'talk' ? 'talk' : first === 'look' && away !== null && away < CLOSE ? first : 'join'; // behind them?
@@ -76,22 +76,22 @@ export class Lesson {
 // What is written, with fingers and with a keyboard: [ ] is a key, [move] the four that move.
 const WORDS = {
   walk: ['Glisse ton pouce ici pour marcher', '[move] pour marcher'],
-  look: ['Glisse de ce côté pour regarder', 'La souris pour regarder autour'],
+  look: ['Glisse de ce côté pour regarder', 'La souris pour regarder autour de toi'],
   join: ['Va voir l’élève au ballon', 'Va voir l’élève au ballon'],
   talk: ['Réponds-lui', '[E] Réponds-lui'],
   follow: ['Suis le ballon', 'Suis le ballon'],
   door: ['Ouvre-lui la porte', '[E] Ouvre-lui la porte'],
   reach: ['Passe devant, jusqu’à la porte', 'Passe devant, jusqu’à la porte'],
-  run: ['Touche ici pour courir', '[Maj] pour courir'],
+  run: ['Touche le coureur pour courir', '[Maj] pour courir'],
   pitch: ['Va sur le terrain', 'Va sur le terrain'],
   play: ['À toi de jouer', '[E] À toi de jouer'],
 };
 const RING = { talk: 'action', door: 'action', play: 'action', run: 'sprint' }; // the button that is meant
 
 export class Guide {
-  // send(message); people, labels: see people.js; ball(): a football; keys(): the letters that move; touch(): with fingers?
-  constructor({ store, send, people, labels, ball, keys, touch }) {
-    Object.assign(this, { store, send, people, labels, ball, keys, touch, lesson: null, who: null, asked: false, v: new THREE.Vector3() });
+  // send(message); people, labels: see people.js; keys(): the letters that move; touch(): with fingers?
+  constructor({ store, send, people, labels, keys, touch }) {
+    Object.assign(this, { store, send, people, labels, keys, touch, lesson: null, who: null, asked: false, v: new THREE.Vector3() });
     const $ = (id) => document.getElementById(id);
     this.el = { hint: $('guideHint'), text: $('guideText'), skip: $('guideSkip'), thumb: $('guideThumb'), mark: $('guideMark') };
     this.el.skip.addEventListener('click', () => this.skip());
@@ -106,7 +106,6 @@ export class Guide {
   stage(name, id) {
     if (id !== undefined && this.lesson) {
       this.who = id;
-      this.people.give(id, this.ball);
       this.never();
     }
     if (!this.lesson) return;
@@ -141,9 +140,9 @@ export class Guide {
     const p = this.who === null ? null : this.people.all.get(this.who), at = p?.pos ?? null;
     const away = at && Math.hypot(at[0] - me.pos[0], at[1] - me.pos[1]);
     const action = me.action === 'talk' && me.person !== p ? null : me.action;
-    const gesture = this.lesson.step(dt, { ...me, away, action });
+    const gesture = this.lesson.step(dt, { ...me, away, waits: !!at && p.speed < 12, action });
     this.show(gesture, this.lesson.praise > 0);
-    this.point(at, camera, this.labels.all.has('p' + this.who));
+    this.point(at, camera, !!this.labels.all.get('p' + this.who)?.on);
     // nobody came: the two first gestures are all there is to say
     if (this.who === null && !gesture && this.lesson.made.has('walk') && this.lesson.made.has('look')) this.end();
   }

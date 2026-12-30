@@ -14,7 +14,6 @@ test('the first minute is for those who have never been here, and came for no ot
   for (const [why, is] of Object.entries({
     'they gave a name another time': { name: 'Zoé', progress: {} },
     'they have been somewhere': { name: '', progress: { places: { bde: true } } },
-    'a friend waits for them': { name: '', progress: {}, invited: true },
     'the phone is being measured': { name: '', progress: {}, measuring: true },
   })) assert.ok(!isNewcomer(store(), is), why);
   assert.ok(!isNewcomer(store({ 'desupelec.guide': 'over' }), { name: '', progress: {} }), 'it never comes back');
@@ -23,11 +22,11 @@ test('the first minute is for those who have never been here, and came for no ot
 });
 
 // Plays the same thing for a while, ten pictures a second. at: moves from the picture before, turn: degrees per second.
-function live(lesson, seconds, { speed = 0, turn = 0, away = 200, action = null } = {}) {
+function live(lesson, seconds, { speed = 0, turn = 0, away = 200, waits = false, action = null } = {}) {
   const me = lesson.me ??= { pos: [0, 0, 0], yaw: 0 }, seen = [];
   for (let t = 0; t < seconds; t += 0.1) {
     me.pos[0] += speed * 0.1; me.yaw = (me.yaw + turn * 0.1 + 360) % 360;
-    const g = lesson.step(0.1, { ...me, speed, away, action });
+    const g = lesson.step(0.1, { ...me, speed, away, waits, action });
     if (seen.at(-1) !== g) seen.push(g);
   }
   return seen;
@@ -45,6 +44,9 @@ test('one gesture at a time, only when it is of use, and gone once made', () => 
   assert.equal(live(l, 3, { turn: 90, away: 100 }).at(-1), null, 'they know: silence');
   assert.equal(live(l, 3, { away: 500 }).at(-1), 'follow', 'the guide is far');
   assert.equal(live(l, 1, { away: 100 }).at(-1), null);
+  assert.equal(live(l, 1.5, { away: 350, waits: true }).at(-1), null, 'they stop for a moment');
+  assert.equal(live(l, 1, { away: 350, waits: true }).at(-1), 'follow', 'the guide waits for them');
+  assert.equal(live(l, 1, { away: 340 }).at(-1), null, 'on their way again');
 });
 
 test('who knows the gestures already is told nothing', () => {
@@ -77,4 +79,21 @@ test('coming back elsewhere, or north again, is neither a walk nor a look around
   l.step(0.1, { pos: [4000, 0, 0], yaw: 1, speed: 0 });
   assert.equal(l.made.size, 0);
   assert.ok(l.turned < 3, `${l.turned} degrees`);
+});
+
+test('everybody sees the ball under the arm of a guide, and their hands empty afterwards', async () => {
+  globalThis.Path2D ??= class {};
+  const { Scene, Group } = await import('../vendor/three.module.js'), { PeopleView } = await import('../client/people.js');
+  const scene = new Scene(), people = new PeopleView(scene, null, 8, 3000, () => 'ball'), held = [], body = { root: new Group(), carry(thing) { held.push(thing); } };
+  people.setRoster([[1, 'eleve1', 'Zoé'], [2, 'eleve2', 'Marc']]);
+  for (const p of people.all.values()) p.body = body;
+  scene.add(body.root);
+  const at = (id, ...ball) => people.news(1000, [[id, 0, 0, 17, 0, 0, 0, ...ball]]);
+  at(1); at(2);
+  assert.deepEqual(held, []);
+  at(1, 1); at(1, 1); at(2);
+  assert.deepEqual(held, ['ball'], 'once, and only for the one who has it');
+  at(1);
+  assert.equal(people.all.get(1).body, null, 'drawn again without it');
+  assert.ok(people.all.get(2).body);
 });

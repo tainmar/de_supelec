@@ -33,20 +33,22 @@ function open(id) {
   return { world, ctx: { world, boxes: [], unarmed: !MAPS[id] || !!MAPS[id].stroll, seed: 1 }, bounds: map.models[0] };
 }
 
-// Everywhere one can stand, and where one can go from there. Drops only go one way.
-export function survey({ world }) {
+// Everywhere one can stand from these places, a step at a time, and where one can go from each. Drops only go one way.
+// Nobody looks further than a place already known to be fine.
+function flood(world, step, starts, fine = () => false) {
   const seen = new Map(), at = [], ways = [];
   const add = (x, y, z) => {
     const t = world.playerTrace([x, y, z], [x, y, z - 600], 0);
     if (t.startsolid || t.fraction === 1) return -1;
-    const k = `${x},${y},${Math.round(t.endpos[2] / 8)}`;
+    const k = key([x, y, t.endpos[2]]);
     if (!seen.has(k)) { seen.set(k, at.length); at.push([x, y, t.endpos[2]]); ways.push([]); }
     return seen.get(k);
   };
-  const starts = [...world.spawns[1], ...world.spawns[2]].map(({ origin: o }) => add(Math.round(o[0] / G) * G, Math.round(o[1] / G) * G, o[2] + 1)).filter((i) => i >= 0);
+  const first = starts.map((o) => add(...o)).filter((i) => i >= 0);
   for (let i = 0; i < at.length; i++) {
     const [x, y, z] = at[i];
-    for (const [dx, dy] of [[G, 0], [-G, 0], [0, G], [0, -G]]) for (const up of [0.1, 18, 44]) {
+    if (fine(at[i])) continue;
+    for (const [dx, dy] of [[step, 0], [-step, 0], [0, step], [0, -step]]) for (const up of [0.1, 18, 44]) {
       const a = [x, y, z + up];
       if (world.playerTrace([x, y, z], a, 0).fraction < 1) break;
       if (world.playerTrace(a, [x + dx, y + dy, a[2]], 0).fraction < 1) continue;
@@ -55,12 +57,33 @@ export function survey({ world }) {
       break;
     }
   }
-  const back = at.map(() => []);
+  return { at, ways, first };
+}
+const key = ([x, y, z]) => `${x},${y},${Math.round(z / 8)}`;
+// Of these places, those from where one can get to one of the goals.
+function reach(ways, goals) {
+  const back = ways.map(() => []), home = new Uint8Array(ways.length), queue = [...goals];
   ways.forEach((list, i) => list.forEach((to) => back[to].push(i)));
-  const home = new Uint8Array(at.length), queue = [...starts];
-  for (const i of starts) home[i] = 1;
+  for (const i of goals) home[i] = 1;
   while (queue.length) for (const i of back[queue.pop()]) if (!home[i]) { home[i] = 1; queue.push(i); }
-  return { at, home, near: (o) => seen.get(`${Math.round(o[0] / G) * G},${Math.round(o[1] / G) * G},${Math.round(o[2] / 8)}`) };
+  return home;
+}
+
+// Everywhere one can stand, and whether one can get back from there to where one starts.
+export function survey({ world }) {
+  const starts = [...world.spawns[1], ...world.spawns[2]].map(({ origin: o }) => [Math.round(o[0] / G) * G, Math.round(o[1] / G) * G, o[2] + 1]);
+  const { at, ways, first } = flood(world, G, starts), home = reach(ways, first);
+  // Such large steps miss a narrow staircase, that falls between two of them: look again, closer and closer, from where there
+  // seems to be no way back. The smallest step finds a passage 40 wide, for a player of 32, wherever it is.
+  for (const step of [G / 3, G / 6]) {
+    const lost = at.filter((_, i) => !home[i]);
+    if (!lost.length) break;
+    const safe = new Set(at.filter((_, i) => home[i]).map(key)), fine = (o) => safe.has(key(o));
+    const closer = flood(world, step, lost, fine), out = reach(closer.ways, closer.at.flatMap((o, i) => (fine(o) ? [i] : [])));
+    const found = new Set(closer.at.filter((_, i) => out[i]).map(key));
+    at.forEach((o, i) => { if (found.has(key(o))) home[i] = 1; });
+  }
+  return { at, home };
 }
 
 function standing(origin) {

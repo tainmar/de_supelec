@@ -526,6 +526,10 @@ mod tests {
             let (id, mut inbox) = enter(&mut live, Some(0));
             let ask = |live: &mut Live| live.hear(ToRoom::Text { id, text: json!({ "t": "test", "ticks": 60 }).to_string() });
             while live.m.phase != Phase::End {
+                // A match can last over five minutes. Answer the idle warning so we stay for every reply.
+                if live.people[&id].still >= WARN {
+                    live.hear(ToRoom::Text { id, text: json!({ "t": "input" }).to_string() });
+                }
                 ask(&mut live);
             }
             let answers =

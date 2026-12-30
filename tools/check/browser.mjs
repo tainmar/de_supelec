@@ -59,10 +59,11 @@ function coresOf(place) {
 // place: a number of its own for each of the browsers that are open together.
 export function launch({ gpu = false, place = 0 } = {}) {
   const apart = !gpu && fs.existsSync('/usr/bin/taskset');
+  const angle = process.platform === 'darwin' ? 'metal' : 'gl-egl';
   return chromium.launch({
     executablePath: apart ? path.join(ROOT, 'tools/check/chrome.sh') : findChrome(),
     env: { ...process.env, ...(apart && { CHECK_CHROME: findChrome(), CHECK_CORES: coresOf(place) }) },
-    args: gpu ? ['--headless=new', '--use-gl=angle', '--use-angle=gl-egl', '--ignore-gpu-blocklist'] : ['--headless=new', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
+    args: gpu ? ['--headless=new', '--use-gl=angle', '--use-angle=' + angle, '--ignore-gpu-blocklist'] : ['--headless=new', '--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'],
     ignoreDefaultArgs: ['--headless'],
   });
 }

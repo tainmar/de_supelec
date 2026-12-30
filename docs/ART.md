@@ -87,7 +87,7 @@ Real places have no grid. Without this, the best materials still look like a pla
 | One strong colour, the panels, against pale walls | A yellow filter over everything |
 | A plain wall where nobody knows | A made-up room, plate or name |
 
-## The ten views
+## The eleven views
 
 Taken by `npm run check` at each change one can see, in medium quality on an emulated phone. `at` is where the feet are; `tools/check/views.json` is the reference.
 
@@ -96,6 +96,7 @@ Taken by `npm run check` at each change one can see, in medium quality on an emu
 | `parvis` | the forecourt and the south entrance | 49, -2500, 201 | 90, -4 |
 | `pizzeria` | the pizza stand and the sculpture, from the south entrance | 49, -1420, 237 | 80, 0 |
 | `cafeteria` | the cafeteria, looking at its tables | 780, -420, 237 | 195, 4 |
+| `hall` | the main hall and its sculpture, from the north | 1100, 3900, 237 | -95, 5 |
 | `assos` | the corridor of the clubs, its lists on both walls | -1060, -215, 237 | 88, 0 |
 | `bde` | the office of the BDE | -1215, 300, 237 | 155, 6 |
 | `janet` | the Janet lecture theatre, from the top | -1123, 4180, 237 | 90, 12 |
@@ -119,7 +120,7 @@ To compare materials with the version online, these places show the most:
 
 ## What a phone can stand
 
-`tools/check/budgets.json` holds the limits, and `npm run check` fails above them. In medium quality, for the worst of the ten views and of the tour of the campus:
+`tools/check/budgets.json` holds the limits, and `npm run check` fails above them. In medium quality, for the worst of the eleven views and of the tour of the campus:
 
 | | Limit | Goal |
 |---|---|---|

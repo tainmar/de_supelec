@@ -1,7 +1,7 @@
 // Everything that can be verified without a human nor a graphics card:  npm run check
-//   build, lint, tests, bots over the maps, scenarios played on an emulated phone, ten views, budgets.
+//   build, lint, tests, bots over the maps, scenarios played on an emulated phone, eleven views, budgets.
 //   -- --only views,scenarios   some of the steps       -- --only scenarios:door   one scenario
-//   -- --against origin/main    also compares the ten views with another commit, drawn on this same computer
+//   -- --against origin/main    also compares the eleven views with another commit, drawn on this same computer
 //   -- --gpu                    draws with the graphics card: faster, same result
 //   -- --heavy                  the long version, for the machine with the big graphics card
 // The report, with its pictures, is in target/check/index.html. What it does not see: a real phone, the sound, the fun.
@@ -138,14 +138,14 @@ async function onThePhone() {
 }
 
 async function allViews() {
-  await step('the ten views', async () => {
+  await step('the eleven views', async () => {
     const r = await views(ROOT, path.join(OUT, 'views'));
     report.views = r.views;
     for (const k of ['draws', 'triangles', 'passes', 'textures', 'buffers', 'programs']) report.measured[k] = Math.max(report.measured[k] ?? 0, ...Object.values(r.views).map((v) => v[k]));
     Object.assign(report.measured, { download: r.bytes, requests: r.requests });
     if (r.problems.length) throw new Error(r.problems.join('\n'));
   });
-  if (HEAVY) await step('the ten views in high quality', async () => {
+  if (HEAVY) await step('the eleven views in high quality', async () => {
     const r = await views(ROOT, path.join(OUT, 'high'), { quality: 'high', sharp: 2 });
     if (r.problems.length) throw new Error(r.problems.join('\n'));
   });
@@ -201,7 +201,7 @@ function page() {
 ${report.steps.map((s) => `<div>${s.ok ? '✔' : '✖'} ${safe(s.name)} <small>${s.seconds.toFixed(0)} s</small></div>${s.error ? `<pre>${safe(s.error)}</pre>` : ''}`).join('\n')}
 ${report.notes.map((n) => `<p>${safe(n)}</p>`).join('')}
 <h2>Budgets of a phone</h2><table><tr><th></th><th>now</th><th>limit</th><th>goal</th></tr>${report.budgets.map((b) => `<tr><td>${b.unit}</td><td>${short(b.value)}</td><td>${short(b.limit)}</td><td>${short(b.goal)}</td></tr>`).join('')}</table>
-<h2>The ten views</h2><div class="g">${views.join('')}</div>
+<h2>The eleven views</h2><div class="g">${views.join('')}</div>
 <h2>Scenarios</h2><div class="g">${report.pictures.map((f) => picture(f, path.basename(f, '.png'))).join('')}</div>`;
 }
 

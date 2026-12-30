@@ -9,7 +9,7 @@ You draw the campus of de_supelec. Read `CLAUDE.md`, `docs/ART.md`, `docs/GRAPHI
 
 In this order: **true** to the real building, then **natural**, then **beautiful**, always within what a phone can stand.
 
-- Take the pictures of the ten views before you begin, and of the places you will change.
+- Take the pictures of the eleven views before you begin, and of the places you will change.
 - A material chosen to look like the building stays. Improving it means better relief, wear and light, not another material. Changing it needs a source.
 - Nothing perfectly aligned, no two neighbours the same, clutter with a reason, a fixed seed: section « Natural » of `docs/ART.md`.
 - Prefer what is computed ahead to an effect paid at every pixel. A detail nobody sees gets one hour at most.

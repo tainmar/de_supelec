@@ -157,7 +157,7 @@ Node ≥ 22.15 is only for the tools: compiling the maps, importing models, and 
 ```bash
 npm install
 npm test           # the server, the rules on both sides, networking, maps, touch aids, weapon pack
-npm run check      # everything that needs no human nor graphics card: build, tests, bots over the maps, scenarios on an emulated phone, ten views, budgets
+npm run check      # everything that needs no human nor graphics card: build, tests, bots over the maps, scenarios on an emulated phone, eleven views, budgets
 npm run playtest   # two browsers play a round against each other (needs Playwright)
 ```
 

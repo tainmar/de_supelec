@@ -38,7 +38,7 @@ The plans of the real building are in `docs/plans/`. Read its `README.md` first:
 npm install        # tools and tests only: the server needs none of it
 npm run dev        # cargo run: http://localhost:3000, /?cs goes straight to the match
 npm test           # cargo test, then the browser side. About 20 s once compiled
-npm run check      # all of it, a phone played by a robot, ten views and the budgets: see tools/check/index.mjs
+npm run check      # all of it, a phone played by a robot, eleven views and the budgets: see tools/check/index.mjs
 npm run playtest   # two browsers play a round; add -- --gpu on a machine with a graphics card
 ```
 

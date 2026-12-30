@@ -1,4 +1,4 @@
-// The ten fixed views of views.json: a picture of each, and what drawing it asks of the graphics card.
+// The eleven fixed views of views.json: a picture of each, and what drawing it asks of the graphics card.
 import fs from 'node:fs';
 import path from 'node:path';
 import { Phone } from './browser.mjs';

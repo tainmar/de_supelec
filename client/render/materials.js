@@ -11,8 +11,9 @@ import { isCampus, drawCampus, TONES, N as DRAWN } from './campus.js';
 
 const PLINTH = { band: [-2, 5], bandColor: [0.72, 0.69, 0.62] }; // white skirting board of the panelled walls
 
-// Raw concrete reflects next to nothing: phones do not work it out (see SHINE in surface.js).
-export const MATTE = new Set(['Concrete034']);
+// Raw concrete and pale ceilings reflect next to nothing: low and medium quality do not work it out (see SHINE in surface.js).
+// The dark wood over the Janet theatre does, and lives by it.
+export const MATTE = new Set(['Concrete034', 'slatCeiling', 'checkCeiling', 'tileCeiling', 'minerals']);
 
 // What a material becomes on the campus (fine: its computed light, see fine.js) or in a match (none).
 export const inLight = (photo, fine) => (fine && photo?.lit ? { ...photo, ...photo.lit } : photo);

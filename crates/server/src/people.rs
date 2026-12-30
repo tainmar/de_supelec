@@ -320,6 +320,12 @@ impl Person {
         points
     }
 
+    /// The place that much further on the way.
+    pub fn further(&mut self, distance: f64) -> Point {
+        let OnWay { x, y, z, .. } = self.on(self.s + distance);
+        [x, y, z, ASIDE]
+    }
+
     /// Are they at the end of their way?
     pub fn arrived(&self) -> bool {
         self.s >= self.length

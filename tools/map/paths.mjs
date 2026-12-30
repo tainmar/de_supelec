@@ -124,11 +124,15 @@ function beside(x, y, z, dx, dy) {
   const far = 8 * G, k = far / Math.hypot(dx, dy);
   return Math.min(...[k, -k].map((s) => Math.max(...[19, 9, 1].map((up) => { const t = world.playerTrace([x, y, z + up], [x - dy * s, y + dx * s, z + up], 0); return t.startsolid ? 0 : t.fraction * far; }))));
 }
-// Whether a body walks straight from a to b, points as they are written.
-function walks([x0, y0, z0], [x1, y1, z1]) {
+// Whether a body walks straight from a to b, points as they are written, over a floor that is nowhere further than `off` from
+// the straight line.
+function walks([x0, y0, z0], [x1, y1, z1], off = Infinity) {
   const k = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 2);
   let z = z0;
-  for (let i = 1; i <= k; i++) if ((z = ground(x0 + ((x1 - x0) * i) / k, y0 + ((y1 - y0) * i) / k, z)) === null) return false;
+  for (let i = 1; i <= k; i++) {
+    z = ground(x0 + ((x1 - x0) * i) / k, y0 + ((y1 - y0) * i) / k, z);
+    if (z === null || Math.abs(z - z0 - ((z1 - z0) * i) / k) > off) return false;
+  }
   return Math.abs(z - z1) < 8;
 }
 // Through the middle of a narrow passage, not along its edge: whoever follows straight ahead gets through as well.
@@ -149,8 +153,53 @@ function centred(way) {
   }
   return way;
 }
+const NARROW = 56; // on both sides of a body together
+// An opening between two posts or jambs, with more room on each side of it, unlike a corridor or a flight of stairs: its
+// middle, and the direction that goes through it.
+function opening([x, y, z]) {
+  const reach = 48, middle = ([px, py, pz], u) => {
+    const [a, b] = [1, -1].map((s) => { const t = world.playerTrace([px, py, pz + 9], [px + u[0] * reach * s, py + u[1] * reach * s, pz + 9], 0); return t.startsolid ? 0 : t.fraction * reach; });
+    return { u, wide: a + b, by: (a - b) / 2 };
+  };
+  const { u, wide: width, by } = Array.from({ length: 8 }, (_, k) => middle([x, y, z], [Math.cos((k * Math.PI) / 8), Math.sin((k * Math.PI) / 8)])).reduce((a, b) => (b.wide < a.wide - 0.1 ? b : a));
+  if (width > NARROW) return null;
+  const q = written(x + u[0] * by, y + u[1] * by, z), floor = ground(...q, z), through = [-u[1], u[0]];
+  if (floor === null || [40, -40].some((s) => middle([q[0] + through[0] * s, q[1] + through[1] * s, floor], u).wide < width + 16)) return null;
+  return { at: [...q, floor, Math.floor(width / 2)], through };
+}
+// Straight on for a few steps past an opening, and only then round the corner: whoever follows some paces behind, straight
+// towards them, would be led against the post.
+const PAST = [128, 120, 112, 104, 96, 88, 80, 72, 64], LONGER = 96;
+// Whether one turns back on the way from a to b to c, rather than round a corner.
+const turnsBack = (a, b, c) => { const p = [b[0] - a[0], b[1] - a[1]], q = [c[0] - b[0], c[1] - b[1]]; return p[0] * q[0] + p[1] * q[1] < -0.4 * Math.hypot(...p) * Math.hypot(...q); };
+const length = (way) => way.slice(1).reduce((sum, q, i) => sum + Math.hypot(q[0] - way[i][0], q[1] - way[i][1]), 0);
+function straightOn(way) {
+  for (let i = 1; i < way.length - 1; i++) {
+    const gate = opening(way[i]), before = way[i - 1];
+    if (!gate) continue;
+    const { at: [x, y, z], through } = gate;
+    let left = 60, k = i; // where the way is a little further
+    while (k < way.length - 2 && (left -= Math.hypot(way[k + 1][0] - way[k][0], way[k + 1][1] - way[k][1])) > 0) k++;
+    const on = [way[k + 1][0] - x, way[k + 1][1] - y], ahead = on[0] * through[0] + on[1] * through[1], v = through.map((c) => (ahead < 0 ? -c : c));
+    const share = Math.abs(ahead) / (Math.hypot(...on) || 1), came = (x - before[0]) * v[0] + (y - before[1]) * v[1];
+    if (share < 0.35 || came <= 0 || (Math.abs(ahead) > PAST[0] && Math.sqrt(1 - Math.min(1, share) ** 2) / share < 0.1)) continue; // it only passes by, or goes straight on already
+    for (const far of PAST) {
+      const q = written(x + v[0] * far, y + v[1] * far, z), floor = ground(...q, z);
+      if (floor === null || Math.abs(floor - z) > 4 || !walks(gate.at, [...q, floor], 5) || !walks(before, gate.at, 5)) continue;
+      const here = at(...q, floor), free = here < 0 ? 0 : wide(here);
+      let next = way.length - 1;
+      while (next > i && (next > i + 6 || !walks([...q, floor], way[next], 5))) next--;
+      if (next === i || length([before, gate.at, [...q, floor], way[next]]) > length(way.slice(i - 1, next + 1)) + LONGER) continue;
+      if (turnsBack(gate.at, q, way[next]) || (way[next + 1] && turnsBack(q, way[next], way[next + 1]))) continue;
+      way.splice(i, next - i, gate.at, [...q, floor, free]);
+      i++;
+      break;
+    }
+  }
+  return way;
+}
 const wide = (n) => Math.max(0, space[n]) * G; // free on each side, beyond the body
-function line(back, to) {
+function line(back, to, between = false) {
   const way = [];
   for (let n = to; n >= 0; n = back[n]) way.push(n);
   const point = (n) => [X[n], Y[n], Z[n], wide(n)], out = [point(way[0])];
@@ -189,7 +238,9 @@ function line(back, to) {
     out.push(point(b));
     i = j;
   }
-  return centred(out.reverse()).map(([x, y, z, free]) => [x, y, Math.round(z - FEET), free]);
+  const whole = centred(out.reverse());
+  if (between) straightOn(straightOn(whole).reverse()).reverse();
+  return whole.map(([x, y, z, free]) => [x, y, Math.round(z - FEET), free]);
 }
 
 const ok = [], routes = {};
@@ -199,7 +250,7 @@ for (const p of places) {
   // not those one has to leave the place to reach
   p.spots = p.spots.filter((n) => w.cost[n] < 120 + (Math.hypot(X[n] - X[p.hub], Y[n] - Y[p.hub]) / G) * 5);
   p.out = p.spots.map((n) => line(w.back, n)); // from the middle to the spot
-  ok.forEach((q, i) => { routes[`${i}-${ok.length}`] = line(w.back, q.hub).reverse(); });
+  ok.forEach((q, i) => { routes[`${i}-${ok.length}`] = line(w.back, q.hub, true).reverse(); });
   ok.push(p);
 }
 const file = new URL('../../maps/campus.paths.json', import.meta.url);

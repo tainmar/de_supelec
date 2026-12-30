@@ -1,6 +1,7 @@
 ---
 title: Furniture is there before one sees it
-status: in-progress
+status: done
+merged: 2026-12-30 22:23
 priority: P3
 domain: bugs
 gpu: no
@@ -35,6 +36,11 @@ both sprints under budget. The unit test covers both an answer in flight and one
 The phone check renders 48 frames per route. On both turns it compares the first frame with the same view 12 draws later
 with the clock nearly stopped. A full cycle keeps the next turn on the same query schedule.
 
-Next, run the full check against origin/main, play the route with the mouse, and have QA check the pictures and budgets.
+The default camera's extra cost on the same turn is tracked in [shoulder-turn](shoulder-turn.md). QA measured the same peak on both commits.
 
-QA once saw the gym logo missing in high quality, then could not reproduce it in nine runs. High quality bypasses the occlusion queries. Check it separately before attributing that report to the same cause.
+## Proof
+
+- Independent QA approved `32dcef4`. Readability, graphics, fluidity and stability scored 4/5. Fun and touch controls are unchanged.
+- `npm run check -- --against origin/main --gpu` passed 40/40 steps, 156 Rust and 216 JavaScript tests, and all eight budgets. Across the suite, the peak was 244 draws and 296,943 triangles.
+- In the first-person sprint, 0.14% of the cafeteria view changed at 844×390 and 0.23% at 915×412. The forecourt measured 0.00% on both phones. At most 242 draws and 247,607 triangles across these runs. QA also played at low quality, tried nearby angles, and saw the logo on the far wall of the gym in high quality.
+- Two visitors walked and turned with keyboard and mouse under about 100 ms of latency. The display boards stayed visible. The private match reached round two on both screens. The existing [view after elimination](death-camera.md) still clips the body. No physical phone measurement.

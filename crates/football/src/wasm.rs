@@ -55,6 +55,7 @@ pub extern "C" fn view(slot: usize) -> *const f32 {
         let m = &p.m;
         let me = m.humans.get(slot).filter(|h| h.used);
         let who = |o: Option<u8>| o.map_or(-1.0, |x| x as f32);
+        let mark = me.and_then(|_| m.shot_mark(slot));
         let v = &mut p.view;
         v.clear();
         v.extend([
@@ -74,6 +75,13 @@ pub extern "C" fn view(slot: usize) -> *const f32 {
             me.map_or(-1.0, |h| h.player as f32),
             me.map_or(0.0, |_| m.charge(slot)),
             m.events.len() as f32,
+            who(me.and_then(|_| m.pass_mate(slot))),
+            mark.map_or(0.0, |a| a.0),
+            mark.map_or(-1.0, |a| a.1),
+            m.style[0],
+            m.style[1],
+            m.ball.fire as u8 as f32,
+            me.map_or(0.0, |h| m.players[h.player as usize].rest.max(0.0)),
         ]);
         for (i, pl) in m.players.iter().enumerate() {
             v.extend([
@@ -84,7 +92,8 @@ pub extern "C" fn view(slot: usize) -> *const f32 {
                 pl.face,
                 pl.act as u8 as f32,
                 pl.act_t,
-                pl.act_dir.0 * pl.face.sin() - pl.act_dir.1 * pl.face.cos(), // a dive: to the right of the player, or to the left
+                // a dive or a move: to the right of the player, or to the left
+                if pl.act == Act::Dive { pl.act_dir.0 * pl.face.sin() - pl.act_dir.1 * pl.face.cos() } else { -pl.act_z },
                 if pl.act == Act::Dive { pl.act_z } else { pl.stamina },
                 m.human_of(i).map_or(-1.0, |h| h as f32),
             ]);
@@ -101,6 +110,8 @@ pub extern "C" fn view(slot: usize) -> *const f32 {
                 Event::Goal { team, scorer, .. } => [7.0, scorer as f32, team as f32],
                 Event::HalfTime => [8.0, 0.0, 0.0],
                 Event::End => [9.0, 0.0, 0.0],
+                Event::Trick { player, act, beaten } => [10.0, player as f32, (act as u8 as f32) + 100.0 * beaten as f32],
+                Event::Super { player } => [11.0, player as f32, 0.0],
             });
         }
         v.as_ptr()

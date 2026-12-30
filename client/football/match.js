@@ -2,11 +2,11 @@
 // crates/football by `npm run football`) played here ahead of it. Each state from the server is loaded, the inputs it had not seen yet are played
 // again on top, and what moved because of that is hidden by sliding to the new place instead of jumping there.
 
-export const BUTTON = { PASS: 1, SHOOT: 2, THROUGH: 4, SPRINT: 8 };
+export const BUTTON = { PASS: 1, SHOOT: 2, THROUGH: 4, SPRINT: 8, TRICK: 16 };
 export const PHASE = { KICKOFF: 0, PLAY: 1, GOAL: 2, HALF_TIME: 3, END: 4, WARMUP: 5 };
-export const ACT = { NONE: 0, KICK: 1, TACKLE: 2, SLIDE: 3, STUMBLE: 4, FALL: 5, DIVE: 6, HOLD: 7 };
-const EVENTS = ['whistle', 'kick', 'bounce', 'post', 'net', 'save', 'tackle', 'goal', 'halftime', 'end'];
-const HEAD = 16, EACH = 10; // the layout of view() in crates/football/src/wasm.rs
+export const ACT = { NONE: 0, KICK: 1, TACKLE: 2, SLIDE: 3, STUMBLE: 4, FALL: 5, DIVE: 6, HOLD: 7, NUTMEG: 8, ELASTICO: 9, ROULETTE: 10, FLICK: 11, BEATEN: 12 };
+const EVENTS = ['whistle', 'kick', 'bounce', 'post', 'net', 'save', 'tackle', 'goal', 'halftime', 'end', 'trick', 'super'];
+const HEAD = 23, EACH = 10; // the layout of view() in crates/football/src/wasm.rs
 const DT = 1 / 60, NOBODY = 99, FAR = 2.5;
 
 let code = null;
@@ -125,7 +125,7 @@ export class FootballMatch {
     return {
       phase: b[1], left: b[2], clock: b[3], half: b[4], score: [b[5], b[6]],
       ball: { x: at(7, 0), y: at(8, 1), z: Math.max(0.11, at(9, 2)) },
-      owner: b[10], touched: b[11], target: b[12], me: b[13], charge: b[14],
+      owner: b[10], touched: b[11], target: b[12], me: b[13], charge: b[14], mate: b[16], mark: b[18] < 0 ? null : { y: b[17], z: b[18] }, style: [b[19], b[20]], fire: b[21] > 0, rest: b[22],
       players: Array.from({ length: 10 }, (_, p) => {
         const o = HEAD + p * EACH;
         return { x: at(o, 3 + p * 2), y: at(o + 1, 4 + p * 2), vx: b[o + 2], vy: b[o + 3], face: b[o + 4], act: b[o + 5], t: b[o + 6] + f * DT, right: b[o + 7], extra: b[o + 8], human: b[o + 9] };

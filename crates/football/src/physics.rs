@@ -132,6 +132,16 @@ impl Match {
             b.vel = pl.vel;
             return;
         }
+        if let Some((at, z)) = self.trick_ball(p) {
+            let b = &mut self.ball;
+            b.vel = (at - b.pos) * (1.0 / DT);
+            b.vel = b.vel.cap(16.0);
+            b.pos += b.vel * DT;
+            (b.z, b.vz) = (z, 0.0);
+            self.keep_in(p);
+            return;
+        }
+        let b = &mut self.ball;
         let speed = pl.vel.len();
         let stride = 0.5 + 0.5 * (pl.held * 9.0).sin();
         let want = pl.pos + f * (0.42 + speed * (0.035 + 0.035 * stride));
@@ -139,6 +149,12 @@ impl Match {
         b.pos += b.vel * DT;
         b.z = (b.z - 4.0 * DT).max(BALL_R);
         b.vz = 0.0;
+        self.keep_in(p);
+    }
+
+    /// A ball at somebody's feet stays on the pitch and out of the goals.
+    fn keep_in(&mut self, p: usize) {
+        let (pl, b) = (self.players[p], &mut self.ball);
         b.pos.0 = b.pos.0.clamp(-WALL_X + BALL_R, WALL_X - BALL_R);
         b.pos.1 = b.pos.1.clamp(-WALL_Y + BALL_R, WALL_Y - BALL_R);
         // not into the goal, nor through its side

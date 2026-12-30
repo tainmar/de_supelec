@@ -442,7 +442,12 @@ export class Audio {
     else if (kind === 'whistle') {
       const all = this.out(null, 0.3);
       for (let i = 0; i < v; i++) for (const f of [2350, 2420]) this.tone(all, { t0: i * 0.32, dur: i === v - 1 ? 0.5 : 0.2, freq: f, gain: 0.3, type: 'square' });
-    } else if (kind === 'crowd') { // people at the railings
+    } else if (kind === 'trick') this.noiseBurst(d, { dur: 0.2, type: 'bandpass', freq: 700, freqEnd: 2600, q: 1.4, gain: 0.55 }); // the sole on the ball
+    else if (kind === 'super') {
+      this.tone(d, { dur: 0.5, freq: 150, freqEnd: 36, gain: 1, type: 'sine' });
+      this.noiseBurst(d, { dur: 0.7, type: 'bandpass', freq: 2400, freqEnd: 320, q: 0.8, gain: 0.9 });
+    } else if (kind === 'ooh') this.noiseBurst(this.out(null, 0.35), { dur: 0.8, type: 'bandpass', freq: 520, freqEnd: 760, q: 2.2, gain: 0.8 });
+    else if (kind === 'crowd') { // people at the railings
       const all = this.out(null, 0.5);
       this.noiseBurst(all, { dur: 2.6, type: 'bandpass', freq: 900, freqEnd: 600, q: 0.7, gain: 0.9 });
       this.noiseBurst(all, { dur: 1.7, type: 'bandpass', freq: 1700, freqEnd: 1100, q: 1.2, gain: 0.4 });

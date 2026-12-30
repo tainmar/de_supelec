@@ -27,7 +27,10 @@ impl Match {
                 self.humans[slot].charge = Kick::None;
                 self.wants[p].0 = Kick::None;
                 if down & button::SHOOT != 0 {
-                    self.tackle(p, h.input);
+                    self.tackle(p, h.input, false);
+                }
+                if down & button::TRICK != 0 {
+                    self.tackle(p, h.input, true);
                 }
                 if down & button::PASS != 0 {
                     self.change_player(slot);
@@ -43,6 +46,10 @@ impl Match {
                     self.change_player(slot);
                 }
                 continue;
+            }
+            if down & button::TRICK != 0 && owner == Some(p) {
+                self.humans[slot].charge = Kick::None; // a shot held then let go of: a feint
+                self.trick(p, h.input.dir, now & button::SPRINT != 0);
             }
             for (bit, kick) in [(button::PASS, Kick::Pass), (button::THROUGH, Kick::Through), (button::SHOOT, Kick::Shoot)] {
                 let h = &mut self.humans[slot];
@@ -145,9 +152,12 @@ impl Match {
         let has_ball = self.ball.owner == Some(p as u8);
         let ball = self.ball.pos;
         let bot = self.human_of(p).is_none();
+        let shield = if has_ball && !bot { self.closest_foe(p, 2.2).map(|q| self.players[q].pos) } else { None };
         let pl = &mut self.players[p];
         pl.act_t += DT;
         pl.hands_off -= DT;
+        pl.safe -= DT;
+        pl.rest -= DT;
         pl.held = if has_ball { pl.held + DT } else { 0.0 };
         let t = pl.act_t;
         let end = match pl.act {
@@ -158,6 +168,8 @@ impl Match {
             Act::Stumble => 0.45,
             Act::Fall => 1.0,
             Act::Dive => 0.95,
+            Act::Beaten => 0.8,
+            trick => crate::street::lasts(trick),
         };
         if t > end || (pl.act == Act::Hold && !has_ball) {
             (pl.act, pl.act_t) = (Act::None, 0.0);
@@ -182,10 +194,14 @@ impl Match {
                 let v = 3.6 * (1.0 - (t - 0.3).max(0.0) / 0.3).max(0.0);
                 push(pl, pl.act_dir * v, 80.0);
             }
+            Act::Nutmeg | Act::Elastico | Act::Roulette | Act::Flick => {
+                push(pl, pl.act_dir * crate::street::speed(pl.act), 70.0);
+            }
             _ => {
                 let mut top = if running { SPRINT } else { JOG };
                 top *= match pl.act {
                     Act::Stumble => 0.4,
+                    Act::Beaten => 0.15,
                     Act::Kick => 0.75,
                     Act::Hold => 0.5,
                     _ => 1.0,
@@ -195,13 +211,16 @@ impl Match {
                 if has_ball && want > 0.1 {
                     // with the ball one turns first, then goes: slower at a sprint
                     let off = turn(pl.face, input.dir.to_angle());
-                    let rate = if running { 6.0 } else { 10.0 } * DT;
+                    let rate = if running { 8.0 } else { 15.0 } * DT;
                     pl.face += off.clamp(-rate, rate);
-                    push(pl, V2::angle(pl.face) * (top * want * off.cos().max(0.3)), 24.0);
+                    push(pl, V2::angle(pl.face) * (top * want * off.cos().max(0.3)), 32.0);
                 } else {
                     push(pl, input.dir * top, if want < 0.1 { 20.0 } else { 27.0 });
                     let look = if pl.vel.len() > 1.2 { pl.vel.to_angle() } else { (ball - pl.pos).to_angle() };
-                    if !has_ball {
+                    if let Some(from) = shield {
+                        // the ball on the far side of whoever wants it
+                        pl.face += turn(pl.face, (pl.pos - from).to_angle()).clamp(-9.0 * DT, 9.0 * DT);
+                    } else if !has_ball {
                         pl.face += turn(pl.face, look).clamp(-12.0 * DT, 12.0 * DT);
                     }
                 }
@@ -210,7 +229,7 @@ impl Match {
         pl.pos += pl.vel * DT;
     }
 
-    fn act(&mut self, p: usize, act: Act, dir: V2) {
+    pub(crate) fn act(&mut self, p: usize, act: Act, dir: V2) {
         let pl = &mut self.players[p];
         (pl.act, pl.act_t, pl.act_dir) = (act, 0.0, dir);
         if dir != V2::ZERO {
@@ -218,8 +237,8 @@ impl Match {
         }
     }
 
-    /// Standing, or sliding when sprinting. It goes for the ball when it is near, or a phone could never aim it.
-    pub(crate) fn tackle(&mut self, p: usize, input: Input) {
+    /// Standing or sliding. It goes for the ball when it is near, or a phone could never aim it.
+    pub(crate) fn tackle(&mut self, p: usize, input: Input, slide: bool) {
         let pl = self.players[p];
         if !matches!(pl.act, Act::None | Act::Kick) {
             return;
@@ -227,7 +246,6 @@ impl Match {
         let ball = self.ball.pos + self.ball.vel * 0.1 - pl.pos;
         let ahead = if input.dir.len() > 0.3 { input.dir.unit() } else { V2::angle(pl.face) };
         let dir = if ball.len() < 2.6 { ball.unit() } else { ahead };
-        let slide = input.buttons & button::SPRINT != 0 && pl.vel.len() > 4.5;
         self.act(p, if slide { Act::Slide } else { Act::Tackle }, dir);
     }
 
@@ -245,7 +263,7 @@ impl Match {
         if old != new {
             b.assist = (team_of(old as usize) == team_of(p)).then_some(old);
         }
-        (b.owner, b.touched, b.target, b.shot) = (Some(new), new, None, false);
+        (b.owner, b.touched, b.target, b.shot, b.fire) = (Some(new), new, None, false, false);
         self.players[p].held = 0.0;
         let team = team_of(p);
         if let Some(s) = self.alone(team).filter(|_| !is_keeper(p)) {
@@ -280,6 +298,18 @@ impl Match {
             }
             match self.ball.owner.map(|o| o as usize) {
                 Some(q) if team_of(q) != team_of(p) && self.players[q].act != Act::Hold => {
+                    let owner = self.players[q];
+                    if owner.safe > 0.0 {
+                        self.leave_behind(p);
+                        self.add_style(q, 0.12);
+                        self.events.push(Event::Tackle { player: p as u8, won: false });
+                        continue;
+                    }
+                    // a body in between: one has to go round it, or to slide
+                    if pl.act == Act::Tackle && (self.ball.pos - owner.pos).unit().dot((pl.pos - owner.pos).unit()) < -0.6 {
+                        continue;
+                    }
+                    self.add_style(p, 0.1);
                     self.lose_ball(q, if pl.act == Act::Slide { Act::Fall } else { Act::Stumble });
                     self.events.push(Event::Tackle { player: p as u8, won: true });
                 }
@@ -304,25 +334,19 @@ impl Match {
         }
     }
 
-    /// Someone who stands closer to the ball than its owner ends up taking it.
+    /// A goalkeeper takes the ball from the feet of whoever comes too close. The others have to tackle.
     fn wrestle(&mut self, q: usize) {
-        if self.players[q].act == Act::Hold {
+        if self.players[q].act == Act::Hold || self.players[q].safe > 0.0 {
             return;
         }
         let ball = self.ball.pos;
-        let own = self.players[q].pos.dist(ball);
-        for p in 0..PLAYERS {
-            let pl = self.players[p];
-            let d = pl.pos.dist(ball);
-            if team_of(p) == team_of(q) || pl.act != Act::None || pl.hands_off > 0.0 || d > 0.55 || d > own + 0.05 {
-                continue;
-            }
-            let quick = if is_keeper(p) { 0.3 } else { 0.06 };
-            if self.random() < quick {
-                self.lose_ball(q, Act::Stumble);
-                self.take_ball(p);
-                return;
-            }
+        let p = (1 - team_of(q)) * 5;
+        let pl = self.players[p];
+        let d = pl.pos.dist(ball);
+        let first = d <= self.players[q].pos.dist(ball) + 0.05;
+        if pl.act == Act::None && pl.hands_off <= 0.0 && d <= 0.55 && first && self.random() < 0.3 {
+            self.lose_ball(q, Act::Stumble);
+            self.take_ball(p);
         }
     }
 
@@ -354,6 +378,12 @@ impl Match {
         let speed = (b.vel - self.players[p].vel).len();
         if is_keeper(p) {
             self.save(p, speed);
+        } else if b.fire && speed > 13.0 {
+            // nobody stops that one with their legs
+            self.act(p, Act::Fall, V2::ZERO);
+            self.players[p].hands_off = 0.5;
+            self.ball.vel = b.vel * 0.93;
+            self.events.push(Event::Bounce { speed });
         } else if speed > 13.0 && b.target != Some(p as u8) {
             // too fast to control: it bounces off the legs
             let a = self.wobble() * 1.4;
@@ -372,7 +402,9 @@ impl Match {
         let own = side(team_of(p));
         let pl = self.players[p];
         let from_mate = team_of(self.ball.touched as usize) == team_of(p) && self.ball.touched as usize != p && !self.ball.shot;
-        let slip = ((speed - 11.0) * 0.055).clamp(0.0, 0.75) + if pl.act == Act::Dive { 0.12 } else { 0.0 };
+        let slip = ((speed - 11.0) * 0.055).clamp(0.0, 0.75)
+            + if pl.act == Act::Dive { 0.12 } else { 0.0 }
+            + if self.ball.fire { 0.2 } else { 0.0 };
         if self.ball.shot && speed > 8.0 {
             self.events.push(Event::Save { player: p as u8 });
         }
@@ -381,7 +413,7 @@ impl Match {
             let out = V2(own * (0.4 + 0.5 * self.random()), if self.ball.pos.1 > pl.pos.1 { 1.0 } else { -1.0 }).unit();
             self.ball.vel = out * (4.0 + 0.2 * speed);
             self.ball.vz = 2.0 * self.random();
-            self.ball.shot = false;
+            (self.ball.shot, self.ball.fire) = (false, false);
             self.ball.target = None;
             self.players[p].hands_off = 0.45;
             return;
@@ -439,8 +471,9 @@ impl Match {
         let from = self.ball.pos;
         let z = self.ball.z;
         let (vel, vz, target);
+        let fire = kick == Kick::Shoot && power >= 0.5 && self.style[team_of(p)] >= 1.0 && !is_keeper(p);
         if kick == Kick::Shoot {
-            (vel, vz) = self.aim_shot(p, power, stick);
+            (vel, vz) = self.aim_shot(p, power, stick, fire);
             target = None;
         } else if let Some(q) = self.mate_towards(p, aim, !pushed) {
             let mate = self.players[q];
@@ -474,11 +507,16 @@ impl Match {
         if b.touched as usize != p {
             b.assist = (team_of(b.touched as usize) == team_of(p)).then_some(b.touched);
         }
-        (b.owner, b.vel, b.vz, b.target, b.touched, b.shot, b.loose) = (None, vel, vz, target, p as u8, kick == Kick::Shoot, 0.0);
+        (b.owner, b.vel, b.vz, b.target, b.touched, b.shot, b.fire, b.loose) =
+            (None, vel, vz, target, p as u8, kick == Kick::Shoot, fire, 0.0);
         b.z = b.z.min(1.2);
         self.act(p, Act::Kick, vel.unit());
         self.players[p].hands_off = 0.35;
         self.events.push(Event::Kick { player: p as u8, power: (vel.len() / 24.0).min(1.0) });
+        if fire {
+            self.style[team_of(p)] = 0.0;
+            self.events.push(Event::Super { player: p as u8 });
+        }
         // the one who passed becomes the one who receives
         if let (Some(q), Some(slot)) = (target.filter(|&q| !is_keeper(q as usize)), self.alone(team_of(p)))
             && !self.humans[slot].away
@@ -487,14 +525,14 @@ impl Match {
         }
     }
 
-    fn aim_shot(&mut self, p: usize, power: f32, stick: V2) -> (V2, f32) {
+    /// The place in the goal a shot goes for: across, and how high. None when turned away from the goal.
+    fn shot_goal(&self, p: usize, power: f32, stick: V2) -> Option<(f32, f32)> {
         let s = side(team_of(p));
         let from = self.ball.pos;
         let keeper = self.players[(1 - team_of(p)) * 5].pos;
         let away = V2(from.0 - GOAL_X * s, from.1);
-        // turned away from the goal, one just kicks where the stick says
         if stick.len() > 0.3 && stick.unit().dot(-away.unit()) < -0.2 {
-            return (stick.unit() * (12.0 + 8.0 * power), 1.0 + 3.0 * power);
+            return None;
         }
         // the stick chooses the corner; without it, the one the goalkeeper leaves
         let corner = if stick.1.abs() > 0.3 {
@@ -504,16 +542,61 @@ impl Match {
         } else {
             1.0
         };
-        let y = corner * (GOAL_Y - 0.4);
+        Some((corner * (GOAL_Y - 0.4), 0.25 + 1.45 * power))
+    }
+
+    fn aim_shot(&mut self, p: usize, power: f32, stick: V2, fire: bool) -> (V2, f32) {
+        let Some((y, height)) = self.shot_goal(p, power, stick) else {
+            // one just kicks where the stick says
+            return (stick.unit() * (12.0 + 8.0 * power), 1.0 + 3.0 * power);
+        };
+        let s = side(team_of(p));
+        let from = self.ball.pos;
         let d = from.dist(V2(GOAL_X * s, y));
         let pressure = (1.4 - self.clearance_around(p)).clamp(0.0, 1.0);
         let moving = self.players[p].vel.len() / SPRINT;
-        let spread = 0.12 + 0.025 * d + 0.35 * pressure + 0.18 * moving + 0.35 * (power - 0.75).max(0.0);
+        // someone who aims gets what they aimed at, more or less
+        let hand = if fire {
+            0.3
+        } else if self.human_of(p).is_some_and(|h| !self.humans[h].away) {
+            0.8
+        } else {
+            1.0
+        };
+        let spread = (0.12 + 0.025 * d + 0.35 * pressure + 0.18 * moving + 0.35 * (power - 0.75).max(0.0)) * hand;
         let y = y + self.wobble() * spread * 1.3;
-        let height = (0.25 + 1.45 * power + self.wobble() * (0.15 + spread * 0.8)).max(BALL_R);
-        let speed = 14.5 + 9.0 * power;
+        let height = (height + self.wobble() * (0.15 * hand + spread * 0.8)).max(BALL_R);
+        let speed = (14.5 + 9.0 * power) * if fire { 1.3 } else { 1.0 };
         let t = d / speed;
         ((V2(GOAL_X * s, y) - from) * (1.0 / t), rise(self.ball.z, height, t))
+    }
+
+    /// Whom a pass would go to if it was let go of now, for the mark on the pitch.
+    pub fn pass_mate(&self, slot: usize) -> Option<u8> {
+        let h = &self.humans[slot];
+        let p = h.player as usize;
+        if self.ball.owner != Some(h.player) {
+            return None;
+        }
+        let pushed = h.input.dir.len() > 0.3;
+        let aim = if pushed { h.input.dir.unit() } else { V2::angle(self.players[p].face) };
+        self.mate_towards(p, aim, !pushed).map(|q| q as u8)
+    }
+
+    /// Where the shot being held aims at, for the mark in the goal.
+    pub fn shot_mark(&self, slot: usize) -> Option<(f32, f32)> {
+        let h = &self.humans[slot];
+        if h.charge != Kick::Shoot {
+            return None;
+        }
+        self.shot_goal(h.player as usize, self.charge(slot), h.input.dir)
+    }
+
+    /// The closest opponent, goalkeeper aside, when they are that near.
+    pub(crate) fn closest_foe(&self, p: usize, within: f32) -> Option<usize> {
+        let them = (1 - team_of(p)) * 5;
+        let far = |q: &usize| self.players[*q].pos.dist(self.players[p].pos);
+        (them + 1..them + 5).filter(|q| far(q) < within).min_by(|a, b| far(a).total_cmp(&far(b)))
     }
 
     /// Distance of the closest opponent.

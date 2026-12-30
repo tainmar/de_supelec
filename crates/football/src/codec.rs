@@ -93,7 +93,7 @@ macro_rules! kinds { ($t:ty: $($v:ident),*) => { impl Field for $t {
     }
 } } }
 kinds!(Phase: Kickoff, Play, Goal, HalfTime, End, Warmup);
-kinds!(Act: None, Kick, Tackle, Slide, Stumble, Fall, Dive, Hold);
+kinds!(Act: None, Kick, Tackle, Slide, Stumble, Fall, Dive, Hold, Nutmeg, Elastico, Roulette, Flick, Beaten);
 kinds!(Kick: None, Pass, Shoot, Through);
 
 macro_rules! fields { ($t:ty: $($f:ident),*; $($rest:tt)*) => { impl Field for $t {
@@ -101,10 +101,10 @@ macro_rules! fields { ($t:ty: $($f:ident),*; $($rest:tt)*) => { impl Field for $
     fn take(r: &mut Reader) -> Option<Self> { $(let $f = Field::take(r)?;)* Some(Self { $($f,)* $($rest)* }) }
 } } }
 fields!(Input: dir, buttons;);
-fields!(Player: pos, vel, face, act, act_t, act_dir, act_z, hands_off, stamina, winded, held, think, goal, fast;);
+fields!(Player: pos, vel, face, act, act_t, act_dir, act_z, hands_off, stamina, winded, held, safe, rest, last, think, goal, fast;);
 fields!(Human: used, team, player, away, input, was, charge, charge_t;);
-fields!(Ball: pos, z, vel, vz, owner, touched, assist, target, loose, shot;);
-fields!(Match: tick, phase, phase_t, clock, half, score, kicking, ball, players, humans, wants, call, rng; events: Vec::new());
+fields!(Ball: pos, z, vel, vz, owner, touched, assist, target, loose, shot, fire;);
+fields!(Match: tick, phase, phase_t, clock, half, score, kicking, style, ball, players, humans, wants, call, rng; events: Vec::new());
 
 impl Match {
     pub fn write(&self, out: &mut Vec<u8>) {

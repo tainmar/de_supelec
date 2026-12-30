@@ -124,6 +124,17 @@ impl Match {
                 return;
             }
         }
+        // a move, when somebody is right there
+        if near < 1.6 && pl.rest <= 0.0 && self.random() < 0.09 {
+            let ahead = (goal - pl.pos).unit();
+            let stick = match (self.random() * 3.0) as u32 {
+                0 => V2::ZERO,
+                1 => ahead,
+                _ => ahead.left() * if pl.pos.1 * s > 0.0 { -1.0 } else { 1.0 },
+            };
+            self.trick(p, stick, false);
+            return;
+        }
         if let Some((q, worth)) = self.best_pass(p) {
             let need = if near < 1.2 {
                 0.1
@@ -219,7 +230,10 @@ impl Match {
         // they have it: the closest one goes, unless someone at a keyboard is already on it
         let goal = V2(-GOAL_X * s, 0.0);
         let cost = |q: usize| {
-            self.players[q].pos.dist(ball.pos) + if self.players[q].pos.dist(goal) > ball.pos.dist(goal) + 0.5 { 1.5 } else { 0.0 }
+            // someone on the ground, or left behind, cannot go: the next one covers
+            self.players[q].pos.dist(ball.pos)
+                + if self.players[q].pos.dist(goal) > ball.pos.dist(goal) + 0.5 { 1.5 } else { 0.0 }
+                + if matches!(self.players[q].act, Act::Beaten | Act::Fall | Act::Slide) { 5.0 } else { 0.0 }
         };
         let mine = cost(p);
         let people = mates.clone().any(|q| q != p && self.human_of(q).is_some() && cost(q) < mine.min(3.0));
@@ -231,8 +245,8 @@ impl Match {
             // stay goal side, then go in when close
             self.players[p].goal = ball.pos + carrier.vel * 0.3 + block * if mine > 2.0 { 0.9 } else { 0.1 };
             self.players[p].fast = mine > 1.5;
-            if pos.dist(ball.pos) < 1.35 && self.random() < 0.14 {
-                self.tackle(p, Input::default());
+            if pos.dist(ball.pos) < 1.35 && self.random() < 0.2 {
+                self.tackle(p, Input::default(), false);
             }
             return;
         }

@@ -311,13 +311,16 @@
   <!-- ============================== Football in the Cratère -->
   <div id="foot" class="hidden">
     <div class="fscore"><b class="f0" id="footA"></b><span id="footGoals">0 – 0</span><b class="f1" id="footB"></b><i id="footClock">2:00</i></div>
+    <div class="fstyle" id="footStyle"><i></i><b>STYLE</b><i></i></div>
     <div id="footSay"><b></b><span></span></div>
+    <div id="footFlair"></div>
     <div id="footHint"></div>
     <div id="footNet"></div>
     <button class="fmenu" id="footMenu" aria-label="Menu"><svg viewBox="0 0 24 24"><use href="#i-menu"/></svg></button>
     <div class="fstick touch-only"><i></i></div>
     <div class="fpad touch-only">
       <button data-b="8" class="b-run">Sprint</button>
+      <button data-b="16" class="b-trick"></button>
       <button data-b="4" class="b-through"></button>
       <button data-b="2" class="b-shoot"></button>
       <button data-b="1" class="b-pass"></button>
@@ -329,21 +332,27 @@
         <p class="hint">Le match continue pendant ce temps : l’ordinateur joue pour toi.</p>
         <button id="footResume" class="primary">Reprendre</button>
         <button id="footInvite">Copier le lien pour inviter</button>
+        <button id="footLeave" class="danger">Quitter le match</button>
         <ul class="touch-only">
           <li><b>Pouce gauche</b> courir ; pousser plus loin pour sprinter</li>
           <li><b>Passe</b> vers le joueur que montre le pouce gauche ; tenir le bouton pour lober</li>
           <li><b>Tir</b> tenir pour tirer plus fort et plus haut ; le pouce gauche choisit le côté</li>
           <li><b>Profondeur</b> passe dans la course</li>
-          <li>Sans le ballon : <b>Changer</b> de joueur, <b>Tacle</b> (glissé en sprintant), <b>Presser</b> à tenir</li>
+          <li><b>Geste</b> devant un adversaire. Pouce vers lui : petit pont ; de côté : crochet ; lâché : roulette ; en sprintant : sombrero</li>
+          <li>Les gestes et les tacles remplissent la jauge de <b>style</b>. Pleine, un tir bien appuyé devient un <b>super tir</b></li>
+          <li>Lâche le pouce pour protéger le ballon de ton corps</li>
+          <li>Sans le ballon : <b>Changer</b> de joueur, <b>Tacle</b>, <b>Glissade</b> (plus loin, mais on reste par terre), <b>Presser</b> à tenir</li>
         </ul>
         <ul class="mouse-only">
           <li><b data-key="move">ZQSD</b> ou <b>flèches</b> courir · <b>Maj</b> sprinter</li>
           <li><b>J, Espace ou clic gauche</b> passe (tenir pour lober) ; sans le ballon : changer de joueur</li>
-          <li><b>K ou clic droit</b> tir (tenir pour tirer plus fort) ; sans le ballon : tacle, glissé en sprintant</li>
+          <li><b>K ou clic droit</b> tir (tenir pour tirer plus fort) ; sans le ballon : tacle</li>
+          <li><b>I, F ou clic du milieu</b> geste, devant un adversaire. En allant vers lui : petit pont ; de côté : crochet ; sans direction : roulette ; en sprintant : sombrero. Sans le ballon : glissade</li>
+          <li>Les gestes et les tacles remplissent la jauge de <b>style</b>. Pleine, un tir bien appuyé devient un <b>super tir</b></li>
+          <li>Arrête-toi pour protéger le ballon de ton corps</li>
           <li><b>L ou E</b> passe en profondeur ; sans le ballon : presser, à tenir</li>
           <li>Une manette fonctionne aussi.</li>
         </ul>
-        <button id="footLeave" class="danger">Quitter le match</button>
       </div>
     </div>
   </div>

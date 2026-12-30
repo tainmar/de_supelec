@@ -8,6 +8,25 @@ import { Person, personReady, dressed } from './render/players.js';
 const LATE = 160;      // ms behind the players: two positions are needed to move between them
 const GONE = 700;      // ms without news of them, when there are some of the others: they are out of range
 const DEG = Math.PI / 180;
+// Units from the eye, 10 and 25 metres, from which a lighter body is enough. On a computer, where they are seen larger, twice that.
+const LIGHTER = [394, 984];
+const SPARE = 6;       // more than the room there is, for those already in sight when nearer ones arrive
+const BACK = 0.9;      // one takes the fuller body again a little nearer, not to go back and forth at the limit
+const PATIENT = 5;     // seconds during which somebody one should see is awaited in their own body, rather than seen in that of another
+const WHOLE = 5;       // in a crowd, only that many of the nearest have the whole body, and one more keeps it
+
+// How many people are drawn: as many as the pictures leave time for. A phone starts from few, and they come one by one.
+export class Room {
+  constructor(least, most) { Object.assign(this, { least, most, now: least, dt: 1 / 60, wait: 0 }); }
+
+  // dt: seconds since the last picture
+  picture(dt) {
+    this.dt += (Math.min(dt, 0.1) - this.dt) * 0.03; // over half a second or so
+    this.wait -= dt;
+    if (this.wait > 0) return;
+    if (this.dt > 1 / 52 && this.now > this.least) { this.now--; this.wait = 1; } else if (this.dt < 1 / 57 && this.now < this.most) { this.now++; this.wait = this.dt < 1 / 58 ? 0.5 : 2; }
+  }
+}
 
 // As in a French book: a « ? » never starts a line alone.
 export const typeset = (text) => String(text ?? '').replace(/ (?=[?!:;»])|(?<=«) /g, '\u00a0');
@@ -64,9 +83,10 @@ export class Labels {
 }
 
 export class PeopleView {
-  // most: bodies drawn at once. ball(): a football, for those who have one under the arm
-  constructor(scene, labels, most, far, ball) {
-    Object.assign(this, { scene, labels, most, far, ball });
+  // room: how many bodies are drawn at once. far: units, nobody is drawn beyond. phone: a small screen. ball(): a football, for
+  // those who have one under the arm
+  constructor(scene, labels, { room, far, phone = false, ball }) {
+    Object.assign(this, { scene, labels, room, far, ball, lighter: LIGHTER.map((d) => d * (phone ? 1 : 2)) });
     this.all = new Map();
     this.frustum = new THREE.Frustum(); this.m = new THREE.Matrix4(); this.sphere = new THREE.Sphere(new THREE.Vector3(), 46); this.box = new THREE.Box3();
     this.frame = 0;
@@ -76,7 +96,7 @@ export class PeopleView {
   // list: [id, model, name]
   setRoster(list) {
     this.clear();
-    for (const [id, model, name] of list) this.all.set(id, { id, model, name, news: [], body: null, pos: null, yaw: 0, seen: true, wait: 0 });
+    for (const [id, model, name] of list) this.all.set(id, { id, model, name, news: [], body: null, pos: null, yaw: 0, seen: true, wait: 0, level: -1 });
   }
 
   clear() {
@@ -131,6 +151,7 @@ export class PeopleView {
     const t = time - LATE, eye = [camera.position.x, -camera.position.z, camera.position.y];
     this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const near = [], cut = t - this.latest > 250; // without news of anybody, nobody walks on the spot
+    this.room.picture(dt);
     for (const p of this.all.values()) {
       const { news } = p, last = news.at(-1);
       if (!last || this.latest - last.time > GONE) { p.pos = null; this.hide(p); continue; }
@@ -145,9 +166,8 @@ export class PeopleView {
     near.sort((a, b) => a.d - b.d);
     this.frame++;
     this.behind = [];
-    let built = false;
-    near.forEach((p, rank) => {
-      if (rank >= this.most) { this.hide(p); return; }
+    let built = false, drawn = 0;
+    for (const p of near) {
       this.sphere.center.set(p.pos[0], p.pos[2] + 36, -p.pos[1]);
       // behind a wall? looked at now and then
       p.wait -= dt;
@@ -157,13 +177,21 @@ export class PeopleView {
         p.seen = p.d < 160 || to(62, 0) || to(40, 1) || to(40, -1);
       }
       const behind = mirror?.inMirror(this.sphere.getBoundingBox(this.box)), inView = p.seen && this.frustum.intersectsSphere(this.sphere);
-      const ready = p.body || (p.seen || behind) && personReady(p.model); // asks for their clothes before they come into view
-      if (!inView && !behind) { this.hide(p); return; }
-      if (p.body?.standIn && !built && dressed(p.model)) { this.scene.remove(p.body.root); p.body = null; }
+      // asks for their body and their clothes before they come into view. There is no hurry for those the phone cannot draw yet
+      const soon = inView && drawn < this.room.now;
+      if (soon || behind) p.patience = (p.patience ?? PATIENT) - dt;
+      const ready = p.body || (p.seen || behind) && personReady(p.model, !(p.patience <= 0), soon || behind);
+      if (p.body?.standIn) personReady(p.model, false, soon);
+      if (!inView && !behind) { this.hide(p); continue; }
+      // full: those one already sees stay, nobody vanishes under one's eyes. The others wait
+      if (drawn >= this.room.now + (p.shown ? SPARE : 0)) { this.hide(p); continue; }
+      drawn++;
+      if (p.body?.standIn && !built && dressed(p.model) && (!p.shown || p.d > this.lighter[0])) { this.scene.remove(p.body.root); p.body = null; } // never under one's eyes
       if (!p.body) {
-        if (built || !ready) return; // one at a time: a new body takes a few ms
+        if (built || !ready) continue; // one at a time: a new body takes a few ms
         built = true;
         p.body = new Person(p.model, p.id);
+        p.level = -1; // not chosen yet
         if (p.ball) p.body.carry(this.ball());
         p.yaw = p.want;
         this.scene.add(p.body.root);
@@ -175,10 +203,12 @@ export class PeopleView {
       p.body.root.position.set(p.pos[0], p.pos[2], -p.pos[1]);
       p.body.root.rotation.y = (p.yaw - 90) * DEG;
       p.body.do(ACTS[p.act], p.speed);
+      const far = this.lighter.filter((d, i) => p.d > d * (p.level > i ? BACK : 1)).length, level = drawn > WHOLE + (p.level ? 0 : 1) ? Math.max(1, far) : far;
+      if (level !== p.level) p.body.detail(p.level = level);
       p.late = (p.late || 0) + dt;
-      const every = p.d < 700 ? 1 : p.d < 1500 ? 2 : 4;
+      const every = [1, 2, 4][level];
       if ((this.frame + p.id) % every === 0) { p.body.update(p.late); p.late = 0; }
-    });
+    }
   }
 
   hide(p) { p.shown = false; if (p.body) p.body.root.visible = false; }

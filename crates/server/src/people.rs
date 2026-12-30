@@ -84,9 +84,32 @@ pub enum Job {
     Manager,
 }
 
-const STUDENTS: [&str; 10] =
-    ["etudiant1", "eleve1", "eleve4", "etudiant2", "eleve2", "eleve5", "etudiante", "eleve3", "eleve6", "eleve7"];
-const TEACHERS: [&str; 5] = ["prof1", "prof4", "prof5", "prof2", "prof3"];
+// about as many women as the library has: two for three men
+const STUDENTS: [&str; 22] = [
+    "etudiant1",
+    "eleve1",
+    "eleve4",
+    "etudiant2",
+    "eleve15",
+    "eleve8",
+    "eleve2",
+    "eleve5",
+    "eleve11",
+    "etudiante",
+    "eleve3",
+    "eleve16",
+    "eleve9",
+    "eleve6",
+    "eleve10",
+    "eleve17",
+    "eleve12",
+    "eleve7",
+    "eleve13",
+    "eleve18",
+    "eleve14",
+    "eleve19",
+];
+const TEACHERS: [&str; 10] = ["prof1", "prof4", "prof5", "prof2", "prof3", "prof6", "prof9", "prof7", "prof10", "prof8"];
 const YEARS: [&str; 6] = ["Élève de 1A", "Élève de 2A", "Élève de 3A", "Élève de 1A", "Élève de 2A", "Doctorant"];
 const COURSES: [&str; 5] = ["Prof d’automatique", "Prof de signal", "Prof d’électronique", "Prof de physique", "Prof de maths"];
 

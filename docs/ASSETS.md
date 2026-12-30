@@ -25,7 +25,9 @@ Whatever is served or stored here has an origin and a licence that lets us give 
 | `redconcrete`, `precast`, `emulsion`, `stonestrips`, `minerals` | `tools/textures/build.mjs`, from asphalt_05, plastered_wall_04, beige_wall_001, marble_01 (Poly Haven) and Concrete040 (ambientCG) | CC0 |
 | `treeline` | `tools/textures/treeline.mjs`: a picture of the trees of the game | ours, bark and leaves CC0 |
 | every `.ktx2` | `npm run pictures`, from the `.webp` beside it | that of its source |
-| `client/assets/looks/` | `tools/characters/portraits.mjs`, pictures of the avatars | MIT, Microsoft |
+| the lighter triangles in each `.glb` of `client/assets/models/players/` | `tools/characters/lighter.mjs`, from the same body | MIT, Microsoft |
+| `client/assets/models/players/regions.webp` | `tools/characters/regions.mjs`: where the clothes and the hair are in the picture of each avatar | MIT, Microsoft |
+| `client/assets/looks.webp` | `tools/characters/portraits.mjs`, pictures of the avatars | MIT, Microsoft |
 
 ## Made here
 

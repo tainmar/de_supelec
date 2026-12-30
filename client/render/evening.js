@@ -140,6 +140,29 @@ function eveningBody(material) {
   worn.set(material, m);
   return m;
 }
+// The same body in other colours. sheet: where its clothes and hair are, those of everybody side by side; cell: where theirs is
+// in it (from, size); was: how light each of the three is in the picture; now: their colours, null to leave one as it is.
+export function otherColours(material, { sheet, cell, was, now }) {
+  const m = material.clone(), own = {
+    sheet: { value: sheet }, cell: { value: new THREE.Vector4(...cell) }, was: { value: new THREE.Vector3(...was) },
+    changed: { value: new THREE.Vector3(...now.map((c) => (c ? 1 : 0))) }, cloth: { value: now.map((c) => c ?? new THREE.Color()) },
+  };
+  m.onBeforeCompile = (shader) => {
+    material.onBeforeCompile(shader);
+    Object.assign(shader.uniforms, own);
+    shader.fragmentShader = 'uniform sampler2D sheet;\nuniform vec4 cell;\nuniform vec3 was, changed;\nuniform vec3 cloth[3];\n' + shader.fragmentShader.replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
+      {
+        // all or nothing, but for the edges: a tenth of a white shirt is a lot on a black one
+        vec3 where = clamp(texture2D(sheet, cell.xy + vMapUv * cell.zw).rgb * 1.5 - 0.25, 0.0, 1.0) * changed;
+        vec3 folds = (dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) + 0.006) / (was + 0.006);
+        diffuseColor.rgb = min(mix(diffuseColor.rgb, cloth[0] * folds.x, where.x), 1.0);
+        diffuseColor.rgb = min(mix(diffuseColor.rgb, cloth[1] * folds.y, where.y), 1.0);
+        diffuseColor.rgb = min(mix(diffuseColor.rgb, cloth[2] * folds.z, where.z), 1.0);
+      }`);
+  };
+  m.customProgramCacheKey = () => 'other colours ' + material.customProgramCacheKey();
+  return m;
+}
 // A body that has just been made, or that comes back from a match.
 export function dressBody(root) {
   if (evening) root.traverse((o) => { if (o.isMesh && o.material.isMeshStandardMaterial) o.material = eveningBody(o.material); });

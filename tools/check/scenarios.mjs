@@ -114,6 +114,48 @@ const hiddenByCut = (phone, ...what) => phone.page.evaluate((what) => {
 }, what);
 
 export const SCENARIOS = {
+  // Twenty-four people in the cafeteria, all in sight: what a phone draws then, and whether they are all there.
+  async crowd(phone, { shot, note, tell }) {
+    await phone.enter();
+    await phone.settle();
+    await phone.page.evaluate(() => { window.__S.firstPerson = true; });
+    await phone.stand([780, -420, 237], 195, 0);
+    // places in sight, far enough from one another, the nearest first: whoever is around goes there
+    const stand = (from, to, most) => phone.page.evaluate(([from, to, most]) => {
+      const S = window.__S, eye = [S.camera.position.x, -S.camera.position.z, S.camera.position.y], spots = [], clear = (a, b) => S.world.traceLine(a, b).fraction > 0.995;
+      for (let d = from; d < to && spots.length < most; d += 36) for (let a = -34; a <= 34 && spots.length < most; a += Math.max(3, 2900 / d)) {
+        const w = (S.yaw + a) * Math.PI / 180, x = eye[0] + Math.cos(w) * d, y = eye[1] + Math.sin(w) * d;
+        if (clear(eye, [x, y, 299]) && clear(eye, [x, y, 255]) && !clear([x, y, 250], [x, y, 230]) && spots.every((p) => Math.hypot(p[0] - x, p[1] - y) > 44)) spots.push([x, y, Math.round(d)]);
+      }
+      const { people } = S, ids = [...people.all.keys()].slice(0, spots.length);
+      people.told ??= people.news;
+      people.news = (time) => people.told.call(people, time, ids.map((id, i) => [id, spots[i][0], spots[i][1], 237, (S.yaw + 180 + i * 47) % 360, i % 3 ? 0 : 1, i % 3 ? 0 : 60]));
+      return spots.map((p) => p[2]);
+    }, [from, to, most]);
+    const drawn = () => phone.page.evaluate(() => [...window.__S.people.all.values()].filter((p) => p.shown).map((p) => p.level));
+    const many = await stand(110, 1500, 24);
+    assert.equal(many.length, 24, 'the cafeteria has room for them');
+    await phone.unhurried(16); // as they come: one more every half second, as long as the phone follows
+    const levels = await drawn();
+    assert.equal(levels.length, 24, 'all of them');
+    // each in their own body, not in that of somebody else who was already there
+    const who = await phone.page.evaluate(() => [...window.__S.people.all.values()].filter((p) => p.shown).map((p) => [p.model, p.body.standIn ? 'stand-in' : p.body.wears]));
+    assert.deepEqual(who.filter(([model, wears]) => model !== wears), [], 'their own bodies have come');
+    assert.ok(new Set(who.map(([model]) => model)).size >= 16, 'not the same faces again and again');
+    await phone.frames(1, 16, { drawn: true });
+    await shot('crowd');
+    const most = await phone.hide();
+    for (const [k, v] of Object.entries(most)) tell(k, v);
+    note(`${[0, 1, 2].map((l) => levels.filter((x) => x === l).length).join(' + ')} people, whole and lighter: ${most.draws} draws, ${most.triangles} triangles`);
+    // a phone that no longer follows: nobody in sight goes away, and once one has looked elsewhere, fewer are drawn
+    await phone.page.evaluate(() => { const { room } = window.__S.people; room.picture = () => { room.now = room.least; }; });
+    await phone.seconds(1);
+    assert.ok((await drawn()).length >= 15, 'nobody vanishes, but for the furthest');
+    await phone.page.evaluate(() => { window.__S.yaw = (window.__S.yaw + 180) % 360; }); await phone.seconds(1);
+    await phone.page.evaluate(() => { window.__S.yaw = (window.__S.yaw + 180) % 360; }); await phone.seconds(3);
+    assert.equal((await drawn()).length, 9);
+  },
+
   // The first minute: in, up the steps, through the hall, a word with somebody, the menus.
   async arrival(phone, { shot }) {
     await phone.enter('Camille');

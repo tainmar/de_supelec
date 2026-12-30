@@ -1,0 +1,37 @@
+// What the people of the campus wear, so that two of them with the same body are not the same person: a colour for what is
+// above the belt, one for what is below, one for their hair, and a build. tools/characters/regions.mjs says where each is in
+// the picture of a character, and how light. All of it comes from their number: everybody sees them in the same clothes.
+import * as THREE from '/vendor/three.module.js';
+
+// Written several times: more of them. The wardrobe of a campus around 2010.
+const TOPS = ['#27324a', '#27324a', '#1f2022', '#1f2022', '#3d4045', '#8b8d90', '#8b8d90', '#c9c9c3', '#c9c9c3', '#8fabc9', '#5f1f2b', '#a2322f', '#2f4a38', '#6b6a4a', '#b9a888', '#b98a33',
+  '#2b5a66', '#56406f', '#c48a98', '#54402f', '#2b4c96', '#7fa897', '#b0603a'];
+const SOBER = TOPS.filter((c) => !['#a2322f', '#56406f', '#c48a98', '#2b4c96', '#b0603a', '#b98a33'].includes(c)); // teachers
+const BOTTOMS = ['#2a3444', '#2a3444', '#2a3444', '#4a6078', '#4a6078', '#8197ad', '#222327', '#222327', '#55575b', '#a08f70', '#4d4136', '#55553f'];
+const HAIR = ['#17130f', '#2c1d14', '#2c1d14', '#4a3020', '#4a3020', '#6a4426', '#6a4426', '#8c6a42', '#a98b5c', '#5a3222'];
+const GREY = ['#2c1d14', '#4a3020', '#6e6a64', '#8f8b85', '#aeaba5']; // teachers
+
+// A number from 0 to 1 for each thing to choose
+function lot(id, n) {
+  let h = Math.imul(id + 1, 0x9e3779b1) ^ Math.imul(n + 1, 0x85ebca6b);
+  h = Math.imul(h ^ (h >>> 15), 0x2c1b3c6d); h = Math.imul(h ^ (h >>> 12), 0x297a2d39);
+  return ((h ^ (h >>> 15)) >>> 0) / 2 ** 32;
+}
+
+const lightOf = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+// The colour of a cloth is multiplied by what is light and dark in the picture: black cannot become white, it would show its
+// grain, nor dark hair blond. most: how many times lighter at most
+function among(colours, r, was, most) {
+  const can = colours.map((c) => new THREE.Color(c)).filter((c) => lightOf(c) <= was * most + 0.015);
+  return can[Math.floor(r * can.length)] ?? null;
+}
+
+// name: whose body. was: how light their top, bottom and hair are in the picture, 0 when there is none.
+// The three colours, null for what stays as it is.
+export function outfit(id, name, was) {
+  const teacher = name.startsWith('prof'), lists = [teacher ? SOBER : TOPS, BOTTOMS, teacher ? GREY : HAIR], most = [6, 6, 5], asItIs = [0.15, 0.2, 0.25];
+  return lists.map((list, k) => (was[k] && lot(id, k) >= asItIs[k] ? among(list, lot(id, 10 + k), was[k], most[k]) : null));
+}
+
+// How tall and how broad they are, compared with the body they have.
+export const build = (id) => ({ tall: 0.95 + 0.1 * lot(id, 20), broad: 0.95 + 0.11 * lot(id, 21) });

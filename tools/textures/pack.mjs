@@ -24,11 +24,12 @@ const FINE = new Set(['redconcrete_color', 'redconcrete_relief', 'lawn_color', '
 const SMOOTH = new Set(['Concrete034_color', 'Metal032_color', 'Metal032_relief', 'Tiles043_relief', 'WoodFloor051_relief', 'corrugated_iron_relief', 'emulsion_color', 'emulsion_relief',
   'minerals_relief', 'precast_color', 'precast_relief', 'stonestrips_color', 'stonestrips_relief', 'treeline_color']);
 export function recipe(name) {
-  const relief = name.endsWith('_relief'), photo = name.startsWith('tex/'), file = path.basename(name);
+  const file = path.basename(name), regions = file === 'regions', relief = regions || name.endsWith('_relief'), photo = name.startsWith('tex/');
   return {
     // As the game shows them: photos upside down, nothing larger than phones take it.
-    flip: photo, wide: photo && !LARGE.has(file.split('_')[0]) ? SIDE : Infinity, tall: photo ? Infinity : SIDE, srgb: !relief,
-    block: FINE.has(file) ? '8x6' : SMOOTH.has(file) ? '10x10' : photo ? '8x8' : '10x8', quality: 'thorough',
+    flip: photo, wide: photo && !LARGE.has(file.split('_')[0]) ? SIDE : Infinity, tall: photo || regions ? Infinity : SIDE, srgb: !relief,
+    block: FINE.has(file) ? '8x6' : SMOOTH.has(file) ? '10x10' : photo ? '8x8' : regions ? '10x10' : '10x8', quality: 'thorough',
+    ...(regions && { alone: true }), // no smaller sizes: they would mix two characters
   };
 }
 
@@ -88,7 +89,7 @@ async function main() {
       fs.writeFileSync(input, png({ ...picture, pixels: Buffer.from(picture.pixels, 'base64') }));
       // box: the smaller sizes, as graphics cards make them
       await run(ktx, ['create', '--format', `ASTC_${r.block}_${r.srgb ? 'SRGB' : 'UNORM'}_BLOCK`, '--astc-quality', r.quality, '--assign-tf', r.srgb ? 'srgb' : 'linear', '--assign-primaries', r.srgb ? 'bt709' : 'none',
-        '--generate-mipmap', '--mipmap-filter', 'box', '--mipmap-wrap', r.flip ? 'wrap' : 'clamp', input, output]);
+        ...(r.alone ? [] : ['--generate-mipmap', '--mipmap-filter', 'box', '--mipmap-wrap', r.flip ? 'wrap' : 'clamp']), input, output]);
       const file = fs.readFileSync(output);
       made[name] = { from, how, to: hash(file) };
       save();

@@ -18,7 +18,7 @@ function page() {
   let now = 0;
   globalThis.fetch = async (address) => {
     const file = new URL(address.url ?? address, 'http://game').pathname, data = fs.readFileSync(new URL('..' + file, import.meta.url));
-    return { ok: true, status: 200, blob: async () => file, arrayBuffer: async () => data.buffer.slice(data.byteOffset, data.byteOffset + data.length) };
+    return { ok: true, status: 200, blob: async () => file, json: async () => JSON.parse(data), arrayBuffer: async () => data.buffer.slice(data.byteOffset, data.byteOffset + data.length) };
   };
   globalThis.createImageBitmap = async (file, { resizeHeight = 1024 } = {}) => {
     assert.equal(++now, 1, 'one at a time');
@@ -31,33 +31,50 @@ function page() {
   return { decoded, megabytes, renderer: { initTexture: (t) => sent.push(t.image) } };
 }
 
+const later = () => new Promise((r) => setTimeout(r, 30));
+// The same, or longer on a computer that does ten other things.
+const until = async (there) => { do await later(); while (!there() && performance.now() < 60000); };
+
 test('a phone gets the clothes of everybody before it sees them, scaled down', async () => {
   for (const [size, most] of [[512, 26], [256, 7]]) {
     limitTextureSize(size);
     const { decoded, megabytes, renderer } = page(), players = await import('../client/render/players.js?phone' + size);
-    await players.loadPlayers(renderer, { normals: false, teams: [1], looks: ['eleve3'], people: true, phone: true });
-    assert.equal(decoded.length, 12);
+    await players.loadPlayers(renderer, { normals: false, teams: [1], looks: ['eleve3'], people: true });
+    assert.equal(decoded.length, 7 + 1, 'and where the clothes are');
     assert.equal(decoded[0], 'eleve3', 'the player first');
-    assert.ok(megabytes() < most, `${megabytes()} MB`);
-    assert.ok(decoded.every((name) => players.dressed(name)));
+    assert.ok(decoded.filter((name) => name !== 'regions').every((name) => players.dressed(name)));
+    // somebody comes near: one waits a little for their own body, or sees them in the clothes of somebody else
+    assert.ok(!players.personReady('prof5', true));
     assert.ok(players.personReady('prof5'), 'in the clothes of somebody else');
+    await until(() => players.personReady('prof5', true));
+    assert.ok(players.personReady('prof5', true) && players.hasBody('prof5'));
+    // the whole campus goes by: with pictures that are not compressed, the phone stops before it has too many
+    for (let i = 1; i <= 19; i++) { assert.ok(players.personReady('eleve' + i), 'nobody is missing'); await until(() => players.personReady('eleve' + i, true)); }
+    assert.ok(players.personReady('eleve19', true), 'no use waiting for one that will not come');
+    assert.equal(decoded.length, 10 + 1);
+    assert.ok(megabytes() < most, `${megabytes()} MB`);
   }
 });
 
 test('a computer only gets the clothes of those it is about to see, at full size', async () => {
   limitTextureSize(Infinity);
-  const { decoded, megabytes, renderer } = page(), { loadPlayers, personReady, playersReady, hasBody, Person } = await import('../client/render/players.js?computer');
+  const { decoded, megabytes, renderer } = page(), { dressed, loadPlayers, personReady, playersReady, hasBody } = await import('../client/render/players.js?computer');
   await loadPlayers(renderer, { teams: [1], looks: ['prof2'], people: true });
-  assert.deepEqual(decoded, ['prof2', 'prof2_n']);
-  assert.ok(LOOKS.every(([name]) => hasBody(name)));
+  assert.deepEqual(decoded, ['prof2', 'prof2_n', 'regions']);
   assert.ok(playersReady(1, hasBody));
-  assert.ok(!personReady('eleve1'), 'asked for, not there yet');
+  assert.ok(!personReady('eleve1', true), 'asked for, not there yet');
   const before = megabytes();
-  await new Promise((r) => setTimeout(r, 50));
-  assert.ok(personReady('eleve1'));
-  assert.deepEqual(decoded.slice(2), ['eleve1', 'eleve1_n']);
+  await until(() => hasBody('eleve1'));
+  assert.ok(hasBody('eleve1') && !hasBody('eleve2'), 'only those who are near');
+  assert.ok(!personReady('eleve1', true));
+  await until(() => personReady('eleve1', true));
+  assert.ok(personReady('eleve1', true));
+  assert.deepEqual(decoded.slice(3), ['eleve1', 'eleve1_n']);
   assert.ok(megabytes() - before > 16);
+  // another visitor: whatever character they have chosen comes too
+  for (const [name] of LOOKS) { if (!dressed(name)) await until(() => dressed(name)); assert.ok(dressed(name), name); }
+  assert.equal(decoded.length, 1 + 2 * LOOKS.length);
   await loadPlayers(renderer, { teams: [1, 2] }); // a match: everybody at once
   assert.ok(playersReady(2));
-  assert.equal(decoded.length, 2 * 9, 'each of them once');
+  assert.equal(decoded.length, 1 + 2 * (LOOKS.length + 2), 'each of them once');
 });

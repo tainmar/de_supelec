@@ -73,7 +73,7 @@ export class Phone {
   static async open(browser, server, { query = '', width = 844, height = 390, sharp = 1, quality = 'medium', touch = true, newcomer = false } = {}) {
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: sharp, isMobile: touch, hasTouch: touch, locale: 'fr-FR' });
     const page = await context.newPage(), phone = new Phone();
-    Object.assign(phone, { context, page, server, width, height, fingers: new Map(), problems: [], bytes: 0, requests: 0 });
+    Object.assign(phone, { context, page, server, width, height, fingers: new Map(), problems: [], bytes: 0, requests: 0, coming: new Set() });
     page.on('dialog', (d) => d.accept().catch(() => {})); // "Leave this page?" Yes
     page.on('pageerror', (e) => phone.problems.push('error: ' + (e.stack ?? e.message)));
     // the last one: a slow computer took more than five seconds to load after the finger, too long for a full screen
@@ -82,7 +82,9 @@ export class Phone {
     page.on('response', (r) => r.status() >= 400 && phone.problems.push(`${r.status()} ${new URL(r.url()).pathname}`));
     phone.cdp = await context.newCDPSession(page);
     await phone.cdp.send('Network.enable');
-    phone.cdp.on('Network.loadingFinished', (e) => { phone.bytes += e.encodedDataLength; phone.requests++; });
+    phone.cdp.on('Network.requestWillBeSent', (e) => { if (e.type !== 'Script') phone.coming.add(e.requestId); }); // nobody says when that of a worker has come
+    phone.cdp.on('Network.loadingFailed', (e) => { phone.coming.delete(e.requestId); });
+    phone.cdp.on('Network.loadingFinished', (e) => { phone.coming.delete(e.requestId); phone.bytes += e.encodedDataLength; phone.requests++; });
     await page.addInitScript(inject, { seed: server.seed });
     await page.addInitScript((q) => { if (!q || sessionStorage.checked) return; sessionStorage.checked = 1; localStorage.setItem('desupelec.graphics', q); localStorage.setItem('desupelec.settings', JSON.stringify({ quality: q === 'high' ? 'high' : 'low' })); }, quality);
     if (!newcomer) await page.addInitScript(() => localStorage.setItem('desupelec.guide', 'over'));
@@ -116,6 +118,13 @@ export class Phone {
     }, [n, ms, drawn, small]);
   }
   seconds(s) { return this.frames(Math.round(s * 64)); }
+  // The same, but what the page asks for on the way has the time to come: by hand, seconds go by faster than files do.
+  async unhurried(s) {
+    for (let i = 0; i < s * 4; i++) {
+      await this.seconds(0.25);
+      for (let t = 0; t < 500 && this.coming.size; t++) await sleep(10);
+    }
+  }
 
   // Until that many seconds after the arrival on the campus, however long it took to load: its people are always in the
   // same place then.

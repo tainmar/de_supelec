@@ -24,7 +24,7 @@ Measured on 2026-12-30, medium quality, https, picture of 1398 x 549. From 30 to
 
 The old look, online until that day: 59.9 and 48.1 on the same phone, a picture of 1398 x 480.
 
-**What was found.** Neither the number of objects, nor what is drawn over something else (1.35 times each pixel, there as elsewhere, whatever the order), nor a hidden pass. In the north of the hall, 90 % of the picture worked out a reflection: the floor, but also the slats of the ceiling (29 %) and the raw concrete of the sculpture (26 %), where nobody sees one. Elsewhere in the building, 25 to 50 %.
+**What was found.** Neither the number of objects, nor what is drawn over something else (1.35 times each pixel, there as elsewhere, whatever the order), nor a hidden pass. In the north of the hall, 90 % of the picture worked out a reflection: the floor, but also the slats of the ceiling (29 %) and the raw concrete of the sculpture (26 %), where nobody sees one. Elsewhere in the building, 28 to 53 %.
 
 **What changes.** On phones, ceilings and raw concrete (`MATTE` in `client/render/materials.js`) reflect nothing any more. Share of the picture that works out a reflection, along the walk of `/?bench`:
 

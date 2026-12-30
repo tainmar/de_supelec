@@ -180,8 +180,6 @@ export default class Football {
   stop() {
     this.turn++;
     this.match?.close();
-    // what each body made for itself, and Stage.dispose leaves: its bones as a picture, the shadow at its feet
-    for (const b of this.stage?.bodies ?? []) b?.root.traverse((o) => { o.skeleton?.dispose(); if (o.parent === b.root && o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
     this.stage?.dispose();
     this.match = this.stage = this.last = null;
     this.humans = [];

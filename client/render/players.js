@@ -405,6 +405,7 @@ export class Person extends Bones {
 
 const packMat = new THREE.MeshStandardMaterial({ color: '#4a4f3a', roughness: 0.9 });
 const kitMat = new THREE.MeshStandardMaterial({ color: '#2d3a55', roughness: 0.8 });
+const PACK = new RoundedBoxGeometry(11, 15, 6, 3, 1.4), KIT = new RoundedBoxGeometry(6, 5, 3.4, 3, 1.4); // the same for all
 
 export class CharacterModel extends Bones {
   // look: the character to be, on the campus; otherwise one of the team
@@ -440,15 +441,15 @@ export class CharacterModel extends Bones {
     this.legYaw = 0; this.backwards = false; this.quickest = 1.7; // how much faster than the clip the legs may go
     this.kick = 0; this.flinch = 0; this.flinchSide = 1; this.reload = 0; this.crouched = 0;
 
-    const pack = (w, h, d, mat, bone, at) => {
-      const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, 1.4), mat);
+    const pack = (shape, mat, bone, at) => {
+      const m = new THREE.Mesh(shape, mat);
       m.position.set(...at); this.root.add(m); this.root.updateMatrixWorld(true);
       this.bones[bone].attach(m);
       m.visible = false;
       return m;
     };
-    this.bombPack = pack(11, 15, 6, packMat, 'Spine2', [0, 50, 7.5]);
-    this.kitPack = pack(6, 5, 3.4, kitMat, 'Pelvis', [6.5, 37, 4]);
+    this.bombPack = pack(PACK, packMat, 'Spine2', [0, 50, 7.5]);
+    this.kitPack = pack(KIT, kitMat, 'Pelvis', [6.5, 37, 4]);
   }
 
   play(name, fade = 0.18) {

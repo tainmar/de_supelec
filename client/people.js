@@ -57,9 +57,9 @@ export class Labels {
 }
 
 export class PeopleView {
-  // most: bodies drawn at once
-  constructor(scene, labels, most, far) {
-    Object.assign(this, { scene, labels, most, far });
+  // most: bodies drawn at once. ball(): a football, for those who have one under the arm
+  constructor(scene, labels, most, far, ball) {
+    Object.assign(this, { scene, labels, most, far, ball });
     this.all = new Map();
     this.frustum = new THREE.Frustum(); this.m = new THREE.Matrix4(); this.sphere = new THREE.Sphere(new THREE.Vector3(), 46); this.box = new THREE.Box3();
     this.frame = 0;
@@ -77,23 +77,22 @@ export class PeopleView {
     this.all.clear();
   }
 
-  // Positions received: [id, x, y, z, yaw, act, speed]
+  // Positions received: [id, x, y, z, yaw, act, speed], and 1 with a ball under the arm
   news(time, list) {
     this.latest = time;
-    for (const [id, x, y, z, yaw, act, speed] of list) {
+    for (const [id, x, y, z, yaw, act, speed, ball] of list) {
       const p = this.all.get(id);
       if (!p) continue;
+      if (!!ball !== !!p.ball) this.give(p, !!ball);
       p.news.push({ time, x, y, z, yaw, act, speed });
       if (p.news.length > 5) p.news.shift();
     }
   }
 
-  // Something under their arm. thing(): makes one
-  give(id, thing) {
-    const p = this.all.get(id);
-    if (!p) return;
-    p.load = thing;
-    p.body?.carry(thing());
+  give(p, ball) {
+    p.ball = ball;
+    if (ball) p.body?.carry(this.ball());
+    else if (p.body) { this.scene.remove(p.body.root); p.body = null; } // empty hands: another body, when they are next seen
   }
 
   say(id, text, more) {
@@ -158,7 +157,7 @@ export class PeopleView {
         if (built || !ready) return; // one at a time: a new body takes a few ms
         built = true;
         p.body = new Person(p.model, p.id);
-        if (p.load) p.body.carry(p.load());
+        if (p.ball) p.body.carry(this.ball());
         p.yaw = p.want;
         this.scene.add(p.body.root);
       }

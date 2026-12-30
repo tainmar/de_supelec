@@ -228,7 +228,7 @@ audio.setVolume(settings.volume);
 const effects = new Effects(scene);
 const utility = new UtilityEffects(scene, $('blind'));
 const labels = new Labels($('labels'));
-const people = new PeopleView(scene, labels, HANDHELD ? 9 : 24, HANDHELD ? 1500 : 2600);
+const people = new PeopleView(scene, labels, HANDHELD ? 9 : 24, HANDHELD ? 1500 : 2600, () => ball(1));
 const chase = new ChaseCamera();
 const quests = new Quests({ send: (m) => send(m), onDone: () => audio.notice(), close: () => closeMenus() });
 const listsMenu = new ListsMenu({ onSound: (on) => audio.setVolume(on ? 0 : settings.volume), stillHere: () => reportInput(), close: () => closeMenus() });
@@ -517,7 +517,6 @@ async function connect(mode, button = $(mode + 'Btn'), at = undefined) {
   if ($('createBtn').disabled) return; // already on its way
   audio.init();
   const name = $('nameInput').value.trim().slice(0, 20) || 'Joueur';
-  try { localStorage.setItem('desupelec.name', name); } catch { /* ignore */ }
   const code = $('codeInput').value.trim().toUpperCase();
   if (mode === 'join' && !code) { lobbyMsg('Entrez un code de partie.'); return; }
   if (mode === 'campus') { chooseLook(look); arriveAt = undefined; }
@@ -1441,6 +1440,8 @@ function onMessage(m) {
 
 function onWelcome(m) {
   S.connected = true;
+  // only now: whoever left while it loaded has never been here
+  try { localStorage.setItem('desupelec.name', $('nameInput').value.trim().slice(0, 20) || 'Joueur'); } catch { /* ignore */ }
   inputSent = -Infinity; S.idleWarned = false;
   reportInput();
   S.myId = m.id;
@@ -2407,7 +2408,7 @@ function updateHud(now, dt) {
 }
 
 // The first minute of a newcomer, see guide.js.
-const guide = new Guide({ store, send: (m) => send(m), people, labels, ball: () => ball(1), keys: () => LAYOUTS[layout].move, touch: () => S.touch });
+const guide = new Guide({ store, send: (m) => send(m), people, labels, keys: () => LAYOUTS[layout].move, touch: () => S.touch });
 
 // ------------------------------------------------------------------ main loop
 

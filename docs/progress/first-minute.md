@@ -10,7 +10,7 @@ files: client/guide.js, client/main.js, client/people.js, client/render/players.
 
 ## What the player will see
 
-A student with a football under their arm comes to meet whoever has never been here: « Toi ! T’as deux jambes ? Il nous manque quelqu’un au foot. » They lead the way to the gym through the cafeteria and the big hall. Each gesture is shown when it is of use: walk, answer, look around, open the door for somebody whose hands are full, run. A minute later, one is on the court.
+A student with a football under their arm comes to meet whoever has never been here: « Toi ! T’as cinq minutes ? Il nous manque quelqu’un au foot. » They lead the way to the gym through the cafeteria and the big hall. Each gesture is shown when it is of use: walk, answer, look around, open the door for somebody who carries a ball, run. A minute later, one is on the court.
 
 ## Done when
 
@@ -22,8 +22,9 @@ A student with a football under their arm comes to meet whoever has never been h
 ## Where it stands
 
 - The server leads the walk (`crates/server/src/guide.rs`): the student stops in front of the newcomer, waits for whoever lags, calls them, and gives up after a while. Six at a time at most.
-- The page shows the gestures (`client/guide.js`): one at a time, gone once made, and none to somebody who makes them without being told. « Passer », or X, ends it all. The browser remembers it (`desupelec.guide`).
-- The others do not open the door that the newcomer is about to open.
+- The page shows the gestures (`client/guide.js`): one at a time, gone once made, and none to somebody who makes them without being told. « Passer », beside each of them, or X at any moment, ends it all. The browser remembers it (`desupelec.guide`).
+- The others do not open the door that the newcomer is about to open. One that a player left open shuts again before the newcomer gets near it, or only the first one would ever learn. Either of the two doors side by side will do.
+- Everybody sees the ball, and whoever speaks to a guide who is not theirs gets an answer.
 - A fault of the doors came out of it, repaired on both sides: right in the middle of a double door, the look passed between the two leaves, and « Ouvrir la porte » went away.
 - `tools/check/browser.mjs`: lifting one finger lifted the other. The scenarios that use two thumbs do so now.
 

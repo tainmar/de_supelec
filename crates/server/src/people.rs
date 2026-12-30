@@ -18,6 +18,7 @@ const EVERY: u64 = 4;
 const DT: f64 = EVERY as f64 / 64.0; // moved 16 times a second
 pub const SEEN: f64 = 2600.0; // sent to a player: how far, how many
 const MOST: usize = 32;
+const PUT_AWAY: f64 = 1200.0; // nobody nearer: one puts the ball away
 const DEG: f64 = 180.0 / std::f64::consts::PI;
 const NEVER: f64 = -1e9;
 
@@ -56,6 +57,8 @@ pub struct Lines {
 pub struct GuideLines {
     pub meet: Vec<String>,
     pub go: Vec<String>,
+    /// to somebody else who speaks to them
+    pub busy: Vec<String>,
     pub cafe: Vec<String>,
     pub door: Vec<String>,
     pub thanks: Vec<String>,
@@ -172,6 +175,8 @@ pub struct Person {
     pub until: f64,
     /// shows a newcomer around: guide.rs says where they go
     pub guide: bool,
+    /// has a football under the arm, as long as somebody sees them
+    pub ball: bool,
     pub place: usize,
     spot: usize,
     seat: usize,
@@ -260,6 +265,18 @@ impl Person {
     /// Length of the last points of the way.
     pub fn last_points(&self, n: usize) -> f64 {
         self.way.as_ref().map_or(0.0, |w| self.length - w.at[w.at.len().saturating_sub(n + 1)])
+    }
+
+    /// What is left of the way, through this door instead of the one `from` that it goes through.
+    pub fn way_through(&mut self, door: Point, from: Point) -> Vec<Point> {
+        let mut points = vec![[self.x, self.y, self.z, 20.0]];
+        let on = self.on(self.s);
+        let Some(way) = &self.way else { return points };
+        let ahead = |q: &Point| (q[0] - from[0]) * on.dx + (q[1] - from[1]) * on.dy;
+        let past = (0..way.points.len()).find(|k| way.at[*k] > self.s && ahead(&way.points[*k]) > 80.0);
+        points.extend([-50.0, 60.0].map(|d| [door[0] + on.dx * d, door[1] + on.dy * d, self.z, 16.0]));
+        points.extend(&way.points[past.unwrap_or(way.points.len())..]);
+        points
     }
 
     /// Goes on for one step, at that speed after a moment.
@@ -442,6 +459,7 @@ impl People {
             posted: None,
             until: 0.0,
             guide: false,
+            ball: false,
             place,
             spot: 0,
             seat: 0,
@@ -571,6 +589,8 @@ impl People {
             .collect();
         self.kept = self.doors_kept();
         for i in 0..self.all.len() {
+            let p = &mut self.all[i];
+            p.ball &= p.guide || near.iter().any(|q| hypot(&[q.x - p.x, q.y - p.y]) < PUT_AWAY);
             if let Some(rest) = self.all[i].posted {
                 self.lecture(i, rest, &near);
             } else if !self.all[i].seated && !self.all[i].guide {
@@ -832,21 +852,28 @@ impl People {
         let Some(i) = usize::try_from(id).ok().and_then(|id| id.checked_sub(1)).filter(|i| *i < self.all.len()) else { return };
         let time = self.time;
         let p = &mut self.all[i];
-        if time - p.spoke < 700.0 || time < p.fear {
-            return;
-        }
         if hypot(&[p.x - o[0], p.y - o[1]]) > TALK_REACH + 20.0 || (p.z + 36.0 - o[2]).abs() > 70.0 {
             return;
         }
-        if p.guide {
-            if let Some(tour) = self.tours.get_mut(&player).filter(|t| t.person == i) {
-                let answer = tour.stage != Stage::Meet;
-                tour.talked = true;
-                if answer {
-                    self.speak(i, &LINES.guide.go);
-                }
-            }
+        let tour = self.tours.get_mut(&player).filter(|t| t.person == i && t.stage == Stage::Meet);
+        if let Some(tour) = tour {
+            tour.talked = true; // however fast they answer
             return;
+        }
+        if time - p.spoke < 700.0 || time < p.fear {
+            return;
+        }
+        if p.guide {
+            let theirs = self.tours.get(&player).filter(|t| t.person == i).map(|t| t.stage);
+            return self.speak(
+                i,
+                match theirs {
+                    None => &LINES.guide.busy,
+                    Some(Stage::Door) => &LINES.guide.door,
+                    Some(Stage::There) => &LINES.guide.there,
+                    Some(_) => &LINES.guide.go,
+                },
+            );
         }
         let rest = if time < p.answer { p.more } else { &[] };
         p.answer = time + 4200.0;
@@ -882,7 +909,7 @@ impl People {
         self.say(i, &lines[0]);
     }
 
-    /// Those around a player, as sent to them: [id, x, y, z, yaw, act, speed].
+    /// Those around a player, as sent to them: [id, x, y, z, yaw, act, speed], and 1 for whoever has a ball under the arm.
     pub fn around(&self, o: V3) -> Value {
         let mut list: Vec<(f64, &Person)> =
             self.all.iter().map(|p| (hypot(&[p.x - o[0], p.y - o[1]]), p)).filter(|(d, _)| *d < SEEN).collect();
@@ -894,7 +921,10 @@ impl People {
             .map(|(_, p)| {
                 let act = ACTS.iter().position(|a| *a == p.act).unwrap_or(0);
                 let speed = if p.walking() { round(p.speed.unwrap_or(0.0)) } else { 0.0 };
-                json!([p.id, num(round(p.x)), num(round(p.y)), num(r1(p.z)), num(round(p.yaw)), act, num(speed)])
+                let mut one =
+                    vec![json!(p.id), num(round(p.x)), num(round(p.y)), num(r1(p.z)), num(round(p.yaw)), json!(act), num(speed)];
+                one.extend(p.ball.then(|| json!(1)));
+                Value::Array(one)
             })
             .collect()
     }

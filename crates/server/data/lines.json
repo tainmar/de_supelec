@@ -211,18 +211,22 @@
   ],
   "guide": {
     "meet": [
-      "Toi ! T’as deux jambes ? Il nous manque quelqu’un au foot.",
-      "Nouvelle tête ? Parfait, t’as pas encore d’excuse. Viens faire le nombre au foot."
+      "Toi ! T’as cinq minutes ? Il nous manque quelqu’un au foot.",
+      "Nouvelle tête ? Parfait, t’as pas encore d’excuse. Viens faire nombre au foot."
     ],
     "go": [
       "Suis-moi, c’est au Cratère. Le gymnase, quoi.",
-      "Viens, c’est à l’autre bout. Évidemment."
+      "Viens, le gymnase est à l’autre bout. Évidemment."
+    ],
+    "busy": [
+      "Pas le temps, j’emmène quelqu’un au foot.",
+      "Plus tard ! J’ai un ballon et un nouveau à livrer au gymnase."
     ],
     "cafe": [
-      "La cafét’. On y entre pour un café, on en ressort en 3A."
+      "La cafèt’. On y entre pour un café, on en ressort en 3A."
     ],
     "door": [
-      "Tu m’ouvres ? J’ai les mains prises."
+      "Tu m’ouvres ? J’ai le ballon."
     ],
     "thanks": [
       "Merci. Avec ça, t’as déjà validé le premier semestre."
@@ -242,10 +246,10 @@
       "T’as pas pris l’option orientation, toi."
     ],
     "there": [
-      "Voilà le Cratère. Les autres s’échauffent. Enfin, ils sont assis."
+      "Voilà le Cratère. Les autres s’échauffent. Enfin, ils discutent."
     ],
     "lost": [
-      "Bon. Si tu changes d’avis, le foot, c’est au Cratère."
+      "Bon. Si tu changes d’avis, le foot, c’est au Cratère, le gymnase."
     ]
   }
 }

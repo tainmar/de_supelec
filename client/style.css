@@ -437,10 +437,10 @@ html.touch .label.speech span { font-size: 12px; }
 #guideSkip { pointer-events: auto; padding: 5px 12px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .14); color: rgba(255, 255, 255, .8); font-size: 13px; font-weight: 600; }
 #guideSkip kbd { margin: 0 0 0 6px; }
 html.touch #guideHint { bottom: var(--B); font-size: 15px; }
-html.touch #guideSkip { min-height: 34px; }
+html.touch #guideSkip { min-height: 44px; padding: 5px 16px; }
 html.touch #guideSkip kbd { display: none; }
 #guideMark, #guideThumb { position: fixed; left: 0; top: 0; z-index: 8; pointer-events: none; }
-#guideMark i { position: absolute; left: -13px; bottom: 0; width: 26px; height: 22px; background: var(--accent); clip-path: polygon(0 0, 100% 0, 50% 100%); animation: guide-bob .9s ease-in-out infinite alternate; }
+#guideMark i { position: absolute; left: -11px; bottom: 0; width: 22px; height: 32px; background: var(--accent); clip-path: polygon(0 0, 50% 24%, 100% 0, 50% 100%); animation: guide-bob .9s ease-in-out infinite alternate; }
 #guideMark { filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .7)); }
 #guideThumb { z-index: 12; }
 #guideThumb.walk { left: calc(var(--L) + var(--s) * 1.8); top: auto; bottom: calc(var(--B) + var(--s) * 1.8); }

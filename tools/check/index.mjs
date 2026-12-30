@@ -69,7 +69,8 @@ async function tests(built) {
     await step('tests in rust', async () => `${[...(await command('cargo', ['test', '--locked'])).matchAll(/(\d+) passed/g)].reduce((a, m) => a + Number(m[1]), 0)} passed`);
     await step('tests in javascript', async () => {
       const files = fs.readdirSync(path.join(ROOT, 'test')).filter((f) => f.endsWith('.test.mjs')).map((f) => 'test/' + f);
-      return `${passed(await command('node', ['--test', ...files]))} passed`;
+      // As in npm test, leave the four WebSocket players alone during their ten seconds of real time.
+      return `${passed(await command('node', ['--test', '--test-concurrency=1', ...files]))} passed`;
     });
   }
   await step('football in the browser is the one of the sources', async () => {

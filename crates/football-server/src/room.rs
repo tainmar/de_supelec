@@ -1,8 +1,10 @@
 //! One match and the people in it.
-use crate::{Announce, Keep, MAX_WATCHERS, Played, Summary};
-use axum::extract::ws::Message;
+use crate::{Announce, Held, Keep, MAX_WATCHERS, Played, Summary};
+use axum::extract::ws::{CloseFrame, Message};
 use football::{Event, HALF_TIME, HUMANS, Input, Match, PLAYERS, Phase, TICK_RATE, V2, is_keeper};
+use rand::RngExt;
 use serde_json::{Value, json};
+use sim::constants::{CLOSE_AGAIN, rules};
 use std::collections::{HashMap, VecDeque};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
@@ -14,6 +16,7 @@ const QUEUE: usize = 8; // inputs kept ahead: more would only be delay
 const DOZE: u32 = 10 * TICK_RATE; // nothing touched: the computer plays for them until they come back
 const WARN: u32 = (5 * 60 - 30) * TICK_RATE;
 const KICK: u32 = 5 * 60 * TICK_RATE; // as IDLE_KICK in crates/sim
+const COME_BACK: u32 = rules::COME_BACK as u32 * TICK_RATE;
 const MOST_BY_HAND: u64 = TICK_RATE as u64; // ticks at once: a browser has to follow
 const PLAYED_TO_WIN: u32 = HALF_TIME as u32 * TICK_RATE; // hands on the match for as long as a half: the win is theirs
 const LETTERS: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -39,6 +42,8 @@ pub const LOOKS: [(&str, &str); 15] = [
 
 pub struct Join {
     pub watch: bool,
+    /// The key of a player who is already there and whose connection broke.
+    pub back: Option<String>,
     pub name: String,
     pub look: String,
     pub team: Option<u8>,
@@ -55,8 +60,19 @@ pub struct Join {
 pub enum ToRoom {
     Join(Join),
     Leave(u32),
-    Input { id: u32, number: u32, x: i8, y: i8, buttons: u8 },
-    Text { id: u32, text: String },
+    /// The connection broke, nobody said goodbye. With what the player keeps until they are back.
+    Lose(u32, Option<Held>),
+    Input {
+        id: u32,
+        number: u32,
+        x: i8,
+        y: i8,
+        buttons: u8,
+    },
+    Text {
+        id: u32,
+        text: String,
+    },
 }
 
 /// The way to a match, held by every connection.
@@ -103,6 +119,10 @@ pub fn new_code() -> String {
 }
 
 struct Person {
+    /// what their browser shows to come back, and nobody else ever sees
+    key: String,
+    /// without a connection since that many ticks: the computer plays for them
+    lost: Option<(u32, Option<Held>)>,
     name: String,
     campus: Option<(String, u32)>,
     account: Option<i64>,
@@ -187,6 +207,7 @@ impl Live {
         match m {
             ToRoom::Join(j) => self.join(j),
             ToRoom::Leave(id) => self.remove(id),
+            ToRoom::Lose(id, held) => self.lose(id, held),
             ToRoom::Input { id, number, x, y, buttons } => {
                 let Some(p) = self.people.get_mut(&id).filter(|p| p.slot.is_some()) else { return };
                 // in order, whatever happens
@@ -219,7 +240,38 @@ impl Live {
         }
     }
 
-    fn join(&mut self, j: Join) {
+    /// The same player, under another number: what the old connection still says is about nobody.
+    fn come_back(&mut self, key: &str, j: Join) {
+        let Some(id) = self.people.iter().find(|(_, p)| p.slot.is_some() && p.key == key).map(|(id, _)| *id) else { return };
+        let Some(mut p) = self.people.remove(&id) else { return };
+        let again = CloseFrame { code: CLOSE_AGAIN, reason: "again".into() };
+        let _ = p.out.try_send(Message::Close(Some(again)));
+        (p.out, p.state, p.lost, p.still) = (j.out, j.state, None, 0);
+        self.last_id += 1;
+        let id = self.last_id;
+        let welcome = json!({ "t": "welcome", "slot": p.slot, "code": self.code, "key": p.key, "back": true });
+        self.people.insert(id, p);
+        if j.answer.send(id).is_err() {
+            return self.lose(id, None);
+        }
+        self.tell(id, welcome);
+        self.dirty = true;
+    }
+
+    fn lose(&mut self, id: u32, held: Option<Held>) {
+        match self.people.get_mut(&id) {
+            Some(p) if p.slot.is_some() => {
+                p.lost = Some((0, held));
+                p.inputs.clear();
+            }
+            _ => self.remove(id),
+        }
+    }
+
+    fn join(&mut self, mut j: Join) {
+        if let Some(key) = j.back.take() {
+            return self.come_back(&key, j);
+        }
         let mut fresh = false;
         let slot = if j.watch {
             if self.people.values().filter(|p| p.slot.is_none()).count() >= MAX_WATCHERS {
@@ -248,7 +300,10 @@ impl Live {
             let mut s = self.summary.lock().unwrap_or_else(|e| e.into_inner());
             (s.host, s.from) = (j.name.clone(), j.campus.clone());
         }
+        let key: String = rand::rng().random::<[u8; 16]>().iter().map(|b| format!("{b:02x}")).collect();
         let person = Person {
+            key: key.clone(),
+            lost: None,
             name: j.name,
             campus: j.campus,
             account: j.account,
@@ -267,7 +322,7 @@ impl Live {
             self.remove(id);
             return;
         }
-        self.tell(id, json!({ "t": "welcome", "slot": slot, "code": self.code }));
+        self.tell(id, json!({ "t": "welcome", "slot": slot, "code": self.code, "key": slot.map(|_| key) }));
         self.dirty = true;
         if fresh {
             let news = self.summary.lock().unwrap_or_else(|e| e.into_inner()).clone();
@@ -338,11 +393,20 @@ impl Live {
         let mut gone = Vec::new();
         let mut warned = Vec::new();
         for (&id, p) in &mut self.people {
-            if p.out.is_closed() {
+            if p.out.is_closed() && p.lost.is_none() {
                 gone.push(id);
                 continue;
             }
             let Some(slot) = p.slot else { continue };
+            if let Some((since, _)) = &mut p.lost {
+                *since += 1;
+                if *since > COME_BACK {
+                    gone.push(id);
+                }
+                self.m.set_input(slot, Input::default());
+                self.m.humans[slot].away = true;
+                continue;
+            }
             let before = self.m.humans[slot].input;
             if let Some((number, input)) = p.inputs.pop_front() {
                 p.used = number;
@@ -430,6 +494,7 @@ mod tests {
         let state = watch::channel(vec![]).0;
         live.join(Join {
             watch: team.is_none(),
+            back: None,
             name: "A".into(),
             look: String::new(),
             team,

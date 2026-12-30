@@ -106,6 +106,7 @@ struct Phone {
     first: Option<(Instant, f64)>,
     last: f64,
     news: usize,
+    welcome: Option<Value>,
 }
 
 impl Phone {
@@ -122,7 +123,7 @@ impl Phone {
             answer.push(socket.read_u8().await.unwrap());
         }
         assert!(answer.starts_with(b"HTTP/1.1 101"));
-        let mut phone = Phone { socket, bytes: vec![], read: 0, first: None, last: 0.0, news: 0 };
+        let mut phone = Phone { socket, bytes: vec![], read: 0, first: None, last: 0.0, news: 0, welcome: None };
         assert!(phone.send(1, place.hello.to_string().as_bytes()).await);
         phone
     }
@@ -174,7 +175,14 @@ impl Phone {
     /// The time of a snapshot, or of a state of the football.
     fn look(&mut self, kind: u8, message: &[u8]) {
         let time = match kind {
-            1 => serde_json::from_slice::<Value>(message).unwrap()["tm"].as_f64().map(|ms| ms / 1000.0),
+            1 => {
+                let m = serde_json::from_slice::<Value>(message).unwrap();
+                let time = m["tm"].as_f64().map(|ms| ms / 1000.0);
+                if m["t"] == "welcome" {
+                    self.welcome = Some(m);
+                }
+                time
+            }
             2 => Some(f64::from(u32::from_le_bytes(message[4..8].try_into().unwrap())) / 60.0),
             _ => None,
         };
@@ -187,6 +195,18 @@ impl Phone {
     /// How old the picture on the screen is, in seconds.
     fn late(&self) -> f64 {
         self.first.map_or(0.0, |(at, time)| at.elapsed().as_secs_f64() - (self.last - time))
+    }
+
+    /// What the server says of the visit, once it has.
+    async fn welcome(&mut self) -> Value {
+        for _ in 0..100 {
+            sleep(EVERY).await;
+            assert!(self.take(1 << 20).await);
+            if let Some(welcome) = self.welcome.take() {
+                return welcome;
+            }
+        }
+        panic!("no welcome");
     }
 
     /// Reads at that many bytes a second for so long. How old the picture was at worst.
@@ -268,6 +288,56 @@ async fn whoever_never_reads_is_let_go() {
             phone.send(1, br#"{"t":"input"}"#).await; // it still talks
         }
         assert_eq!(place.phones(), 0, "{name}");
+    }
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_broken_connection_leaves_a_minute_to_come_back_and_a_goodbye_none() {
+    for name in PLACES {
+        let mut place = open(name).await;
+        let mut phone = Phone::new(&place).await;
+        let before = phone.welcome().await;
+        drop(phone); // the network is gone, not a word
+        sleep(Duration::from_secs(50)).await;
+        assert_eq!(place.phones(), 1, "{name}: the place is kept");
+
+        place.hello = json!({ "t": "back", "code": before["code"], "key": before["key"] });
+        let mut phone = Phone::new(&place).await;
+        let after = phone.welcome().await;
+        for what in ["id", "slot", "code", "name", "key"] {
+            assert_eq!(after[what], before[what], "{name}: {what}");
+        }
+        phone.follow(FAST, 70.0).await;
+        assert_eq!(place.phones(), 1, "{name}: and nobody else");
+
+        // another connection takes over while the first still seems to work
+        let mut next = Phone::new(&place).await;
+        next.welcome().await;
+        sleep(Duration::from_secs(1)).await;
+        while phone.take(1 << 20).await {
+            sleep(EVERY).await;
+        }
+        drop(phone);
+        next.follow(FAST, 70.0).await;
+        assert_eq!(place.phones(), 1, "{name}");
+
+        next.send(8, &4002_u16.to_be_bytes()).await; // replaced by another one, that never came
+        sleep(Duration::from_secs(50)).await;
+        assert_eq!(place.phones(), 1, "{name}");
+        sleep(Duration::from_secs(12)).await;
+        assert_eq!(place.phones(), 0, "{name}: after a minute, nobody");
+
+        let mut late = Phone::new(&place).await;
+        sleep(Duration::from_secs(1)).await;
+        late.take(1 << 20).await;
+        assert!(late.welcome.is_none() && place.phones() == 0, "{name}");
+
+        let place = open(name).await;
+        let mut phone = Phone::new(&place).await;
+        phone.welcome().await;
+        phone.send(8, &1001_u16.to_be_bytes()).await; // the page is closed
+        sleep(Duration::from_secs(1)).await;
+        assert_eq!(place.phones(), 0, "{name}: gone at once");
     }
 }
 

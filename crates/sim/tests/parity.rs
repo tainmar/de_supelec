@@ -81,7 +81,7 @@ fn constants() -> Value {
     let place =
         |p: &campus::Place| json!([p.name, p.min[0], p.min[1], p.max[0], p.max[1], p.feet[0].max(-1e9), p.feet[1].min(1e9)]);
     let mut all = json!({
-        "TICK_RATE": TICK_RATE, "SNAPSHOT_EVERY": SNAPSHOT_EVERY, "MAX_UNLAG_MS": MAX_UNLAG_MS, "CLOSE_IDLE": CLOSE_IDLE, "SMOKE_LIFE": SMOKE_LIFE,
+        "TICK_RATE": TICK_RATE, "SNAPSHOT_EVERY": SNAPSHOT_EVERY, "MAX_UNLAG_MS": MAX_UNLAG_MS, "CLOSE_IDLE": CLOSE_IDLE, "CLOSE_AGAIN": CLOSE_AGAIN, "SMOKE_LIFE": SMOKE_LIFE,
         "VIEW": [VIEW_STAND, VIEW_DUCK], "HULLS": [PLAYER_MINS, PLAYER_MAXS], "HITGROUP_MULT": groups.map(HitGroup::multiplier),
         "DIST_EPSILON": DIST_EPSILON, "POUR_MS": sim::cafeteria::POUR_MS, "TALK_REACH": campus::TALK_REACH,
         "THROW": [THROW_WINDUP, THROW_RECOVERY, SHIELD_TIME],
@@ -102,7 +102,7 @@ fn constants() -> Value {
     });
     all["RULES"] = json!({
         "maxPlayers": rules::MAX_PLAYERS, "maxPerTeam": rules::MAX_PER_TEAM, "awayAfter": rules::AWAY_AFTER, "idleKick": rules::IDLE_KICK,
-        "idleWarning": rules::IDLE_WARNING, "startMoney": rules::START_MONEY, "maxMoney": rules::MAX_MONEY, "warmupMoney": rules::WARMUP_MONEY,
+        "idleWarning": rules::IDLE_WARNING, "comeBack": rules::COME_BACK, "startMoney": rules::START_MONEY, "maxMoney": rules::MAX_MONEY, "warmupMoney": rules::WARMUP_MONEY,
         "freezeTime": rules::FREEZE_TIME, "roundTime": rules::ROUND_TIME, "buyTime": rules::BUY_TIME, "roundEndTime": rules::ROUND_END_TIME,
         "bombTimer": rules::BOMB_TIMER, "plantTime": rules::PLANT_TIME, "defuseTime": rules::DEFUSE_TIME, "defuseTimeKit": rules::DEFUSE_TIME_KIT,
         "winRounds": rules::WIN_ROUNDS, "killReward": rules::KILL_REWARD, "winElim": rules::WIN_ELIM, "winBomb": rules::WIN_BOMB, "winTime": rules::WIN_TIME,

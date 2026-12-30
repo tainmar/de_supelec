@@ -21,6 +21,11 @@ pub fn seeded(seed: u64) -> Random {
     })
 }
 
+/// What only one visitor knows, to come back in their own place.
+pub fn key() -> String {
+    rand::rng().random::<[u8; 16]>().iter().map(|b| format!("{b:02x}")).collect()
+}
+
 /// A whole number from 0 to `below`, excluded.
 pub fn whole(random: &Random, below: usize) -> usize {
     (random() * below as f64) as usize

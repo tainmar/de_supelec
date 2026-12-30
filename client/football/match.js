@@ -1,6 +1,7 @@
 // A football match seen from this browser: the connection to the Rust server, and the same match (match.wasm, compiled from
 // crates/football by `npm run football`) played here ahead of it. Each state from the server is loaded, the inputs it had not seen yet are played
 // again on top, and what moved because of that is hidden by sliding to the new place instead of jumping there.
+import { Link } from '../link.js';
 
 export const BUTTON = { PASS: 1, SHOOT: 2, THROUGH: 4, SPRINT: 8, TRICK: 16 };
 export const PHASE = { KICKOFF: 0, PLAY: 1, GOAL: 2, HALF_TIME: 3, END: 4, WARMUP: 5 };
@@ -16,7 +17,7 @@ const compiled = () => (code ??= fetch('/client/football/match.wasm').then(async
 }).catch((e) => { code = null; throw e; }));
 
 export class FootballMatch {
-  // hello: { t: 'play' or 'watch', name, look, code, campus }. on: { text(message), event(kind, player, value), close(code) }
+  // hello: { t: 'play' or 'watch', name, look, code, campus }. on: { text(message), event(kind, player, value), lost(whether), close(code) }
   static async open(hello, on) {
     const { exports } = await WebAssembly.instantiate(await compiled(), {});
     return new FootballMatch(exports, hello, on);
@@ -26,26 +27,24 @@ export class FootballMatch {
     Object.assign(this, { rust, on, slot: null, code: '', number: 0, pending: [], news: null, now: null, was: null, acc: 0, tick: 0, rtt: 0, ready: false });
     this.slide = new Float32Array(3 + 10 * 2); // what is left to hide: the ball, then the players
     this.sent = [0, 0, 0];
-    const ws = this.ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/foot`);
-    ws.binaryType = 'arraybuffer';
-    ws.onopen = () => ws.send(JSON.stringify(hello));
-    ws.onmessage = ({ data }) => {
-      if (typeof data !== 'string') { this.news = data; return; } // only the last one counts
-      const m = JSON.parse(data);
-      if (m.t === 'welcome') { this.slot = m.slot; this.code = m.code; }
-      if (m.t === 'pong') this.rtt = performance.now() - m.c;
-      on.text(m);
-    };
-    ws.onclose = (e) => { if (!this.closed) { this.closed = true; on.close(e.code); } };
+    this.link = new Link('/foot', hello, {
+      message: (m) => {
+        if (m instanceof ArrayBuffer) { this.news = m; return; } // only the last one counts
+        if (m.t === 'welcome') { this.slot = m.slot; this.code = m.code; this.pending = []; }
+        if (m.t === 'pong') this.rtt = performance.now() - m.c;
+        on.text(m);
+      },
+      lost: on.lost,
+      over: (code) => { clearInterval(this.pinger); on.close(code); },
+    });
     this.pinger = setInterval(() => this.send({ t: 'ping', c: performance.now() }), 2000);
   }
 
-  send(m) { if (this.ws.readyState === 1) this.ws.send(JSON.stringify(m)); }
+  send(m) { this.link.send(m); }
 
   close() {
-    this.closed = true;
     clearInterval(this.pinger);
-    this.ws.close();
+    this.link.leave();
   }
 
   view() {
@@ -94,18 +93,16 @@ export class FootballMatch {
   // read(): { x, y, buttons } of the player now, x and y between -1 and 1
   update(dt, read) {
     this.catchUp();
-    if (!this.ready) return;
+    if (!this.ready || this.link.lost) return; // without news, everything stands still
     this.acc = Math.min(this.acc + dt, 0.25);
     for (; this.acc >= DT; this.acc -= DT) {
       if (this.slot !== null) {
         const i = read(), x = Math.round(i.x * 127), y = Math.round(i.y * 127), n = ++this.number;
         this.pending.push([n, x, y, i.buttons]);
         if (this.pending.length > 90) this.pending.shift(); // a second and a half without news
-        if (this.ws.readyState === 1) {
-          const b = new DataView(new ArrayBuffer(7));
-          b.setUint32(0, n, true); b.setInt8(4, x); b.setInt8(5, y); b.setUint8(6, i.buttons);
-          this.ws.send(b.buffer);
-        }
+        const b = new DataView(new ArrayBuffer(7));
+        b.setUint32(0, n, true); b.setInt8(4, x); b.setInt8(5, y); b.setUint8(6, i.buttons);
+        this.send(b.buffer);
         this.rust.input(this.slot, x / 127, y / 127, i.buttons);
       }
       this.was = this.now;

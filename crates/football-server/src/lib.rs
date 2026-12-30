@@ -17,7 +17,7 @@ use axum::{Json, Router};
 pub use pace::{GONE, Pace};
 use room::{Join, Room, ToRoom};
 use serde::{Deserialize, Serialize};
-use sim::constants::CLOSE_IDLE;
+use sim::constants::{CLOSE_AGAIN, CLOSE_IDLE};
 use std::any::Any;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
@@ -126,7 +126,10 @@ impl Football {
         let mut rooms = self.rooms();
         rooms.retain(|_, r| !r.is_over());
         if let Some(code) = hello.code.as_deref().map(str::to_uppercase) {
-            return rooms.get(&code).cloned().ok_or("notfound");
+            return rooms.get(&code).cloned().ok_or(if hello.t == Kind::Back { "gone" } else { "notfound" });
+        }
+        if hello.t == Kind::Back {
+            return Err("gone");
         }
         if hello.t == Kind::Watch {
             return rooms
@@ -155,6 +158,8 @@ impl Football {
 enum Kind {
     Play,
     Watch,
+    /// The connection of a player broke: this one takes over, with the code of the match and their key.
+    Back,
 }
 
 #[derive(Deserialize)]
@@ -166,6 +171,7 @@ struct Hello {
     look: String,
     code: Option<String>,
     team: Option<u8>,
+    key: Option<String>,
     /// Who they are on the campus: [room code, player id]. The others hide that body while its owner plays.
     campus: Option<(String, u32)>,
 }
@@ -186,8 +192,7 @@ async fn connect(
 ) -> Response {
     ws.max_message_size(MAX_MESSAGE).max_frame_size(MAX_MESSAGE).max_write_buffer_size(MAX_WRITTEN).on_upgrade(
         async move |socket| {
-            serve(socket, football, visitor.map(|v| v.0)).await;
-            drop(held);
+            serve(socket, football, visitor.map(|v| v.0), held.map(|h| h.0)).await;
         },
     )
 }
@@ -196,7 +201,8 @@ fn clean(text: &str, max: usize) -> String {
     text.chars().filter(|c| !c.is_control()).take(max).collect::<String>().trim().to_string()
 }
 
-async fn serve(mut ws: WebSocket, football: Football, visitor: Option<Visitor>) {
+/// held: the place of this connection, given back with it, or with the player if they may still come back.
+async fn serve(mut ws: WebSocket, football: Football, visitor: Option<Visitor>, held: Option<Held>) {
     let hello = tokio::time::timeout(Duration::from_secs(10), ws.recv()).await;
     let Ok(Some(Ok(Message::Text(text)))) = hello else { return };
     let Ok(mut hello) = serde_json::from_str::<Hello>(&text) else { return };
@@ -224,6 +230,7 @@ async fn serve(mut ws: WebSocket, football: Football, visitor: Option<Visitor>) 
         let (answer, accepted) = oneshot::channel();
         let join = Join {
             watch: hello.t == Kind::Watch,
+            back: hello.key.clone().filter(|_| hello.t == Kind::Back),
             name: Some(clean(&hello.name, 20)).filter(|n| !n.is_empty()).unwrap_or("Joueur".into()),
             look: clean(&hello.look, 20),
             team: hello.team,
@@ -240,7 +247,7 @@ async fn serve(mut ws: WebSocket, football: Football, visitor: Option<Visitor>) 
             break;
         }
         if hello.code.is_some() {
-            entered = Err("roomfull");
+            entered = Err(if hello.t == Kind::Back { "gone" } else { "roomfull" });
             break;
         }
     }
@@ -255,6 +262,7 @@ async fn serve(mut ws: WebSocket, football: Football, visitor: Option<Visitor>) 
     let mut pace = Pace::default();
     let mut heard = tokio::time::Instant::now();
     let mut tokens = BURST;
+    let mut goodbye = false; // they said it themselves
     loop {
         tokio::select! {
             biased; // what is rare goes first, and what they answer before one more state
@@ -293,7 +301,11 @@ async fn serve(mut ws: WebSocket, football: Football, visitor: Option<Visitor>) 
                         pace.answered(&ping);
                         Ok(())
                     }
-                    Some(Ok(Message::Close(_))) | None | Some(Err(_)) => break,
+                    Some(Ok(Message::Close(why))) => {
+                        goodbye = why.is_none_or(|why| why.code != CLOSE_AGAIN);
+                        break;
+                    }
+                    None | Some(Err(_)) => break,
                     _ => Ok(()),
                 };
                 if sent.is_err() {
@@ -312,7 +324,9 @@ async fn serve(mut ws: WebSocket, football: Football, visitor: Option<Visitor>) 
             }
         }
     }
-    let _ = room.send(ToRoom::Leave(id)).await;
+    // silent for so long, they had the time to come back
+    let gone = goodbye || pace.is_gone();
+    let _ = room.send(if gone { ToRoom::Leave(id) } else { ToRoom::Lose(id, held) }).await;
 }
 
 /// Whether it left. A phone that fell off the network must not hold the task for ever.

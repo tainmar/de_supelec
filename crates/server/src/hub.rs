@@ -51,6 +51,8 @@ pub struct Hub {
 pub struct Seat {
     pub room: SharedRoom,
     pub id: u32,
+    /// which of their connections
+    pub visit: u32,
     pub players: usize,
 }
 
@@ -125,6 +127,13 @@ impl Hub {
     pub fn enter(&self, msg: &Value, account: Option<i64>, link: Box<dyn Link>) -> Result<Seat, &'static str> {
         let text = |key: &str| msg[key].as_str();
         let mut rooms = lock(&self.rooms);
+        if text("t") == Some("back") {
+            return Self::come_back(&rooms, text("key").unwrap_or(""), link).ok_or("gone");
+        }
+        // their last visit, when it ended without a goodbye
+        if let Some(key) = text("was") {
+            rooms.all.iter().for_each(|room| lock(room).forget(key));
+        }
         let room = match text("t") {
             Some("create") => {
                 let map = text("map").and_then(map_named).unwrap_or(0);
@@ -160,7 +169,19 @@ impl Hub {
         } else {
             drop(r);
         }
-        Ok(Seat { room, id, players })
+        Ok(Seat { room, id, visit: 0, players })
+    }
+
+    /// Their connection broke: the same player goes on with this one, where they were.
+    fn come_back(rooms: &Rooms, key: &str, link: Box<dyn Link>) -> Option<Seat> {
+        let mut link = Some(link);
+        rooms.all.iter().find_map(|room| {
+            let mut r = lock(room);
+            let id = r.come_back(key, &mut link)?;
+            let p = &r.players[&id];
+            p.link.send(r.welcome(id).to_string());
+            Some(Seat { room: room.clone(), id, visit: p.visit, players: r.players.len() })
+        })
     }
 
     /// A football match starts in half a minute. from: the room and the number of who starts it.

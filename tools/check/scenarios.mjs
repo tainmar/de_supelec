@@ -1,6 +1,9 @@
 // What a visitor does on a phone, played by a robot with real touches. Each scenario has its own page and its own server.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { WebSocket } from 'ws';
+import { Phone, sleep, startServer } from './browser.mjs';
+import { wire } from './wire.mjs';
 
 const PATHS = JSON.parse(fs.readFileSync(new URL('../../maps/campus.paths.json', import.meta.url), 'utf8'));
 const text = (phone, selector) => phone.page.locator(selector).first().innerText();
@@ -20,6 +23,28 @@ const misplaced = (phone, root) => phone.page.evaluate((root) => {
   }
   return out;
 }, root);
+
+// Another phone, in real time, on a network that can fail. play(phone, network, server)
+async function onABadNetwork(first, query, play) {
+  const server = await startServer({ seed: null }), network = await wire(server.url);
+  try {
+    const phone = await Phone.open(first.context.browser(), { ...server, url: network.url }, { query });
+    await play(phone, network, server);
+    // what Chrome says of a network that fails is not a mistake of the page
+    first.problems.push(...phone.problems.filter((p) => !/WebSocket connection to|ERR_(CONNECTION|EMPTY|NETWORK|SOCKET)/.test(p)), ...server.said);
+    await phone.close();
+  } finally { network.close(); server.stop(); }
+}
+const cutShown = (phone) => phone.visible('#cut');
+async function cutAndBack(phone, network, { hush = false, seconds = 4, shot } = {}) {
+  assert.ok(!await cutShown(phone));
+  if (hush) network.hush(); else network.cut();
+  await phone.until(() => document.getElementById('cut').checkVisibility(), { seconds: 8 });
+  assert.equal(await text(phone, '#cut'), 'Reconnexion…');
+  await shot?.();
+  if (!hush) { await sleep(seconds * 1000); network.mend(); }
+  await phone.until(() => !document.getElementById('cut').checkVisibility(), { seconds: 20 });
+}
 
 export const SCENARIOS = {
   // The first minute: in, up the steps, through the hall, a word with somebody, the menus.
@@ -404,6 +429,71 @@ export const SCENARIOS = {
     await shot('the last one');
     note(`${buttons} objects`);
     assert.deepEqual(empty, []);
+  },
+
+  // The phone loses its network on the campus, then during a football match: it comes back in the same place, in the same match.
+  async reconnection(first, { note }) {
+    await onABadNetwork(first, '', async (phone, network, server) => {
+      const me = () => phone.page.evaluate(() => { const S = window.__S; return { id: S.myId, at: [...S.pred.origin], lobby: !document.getElementById('lobby').classList.contains('hidden') }; });
+      const walk = async (yaw) => { await phone.page.evaluate((yaw) => { window.__S.yaw = yaw; }, yaw); await phone.stick(0, 1); await sleep(1500); await phone.stick(); await sleep(700); };
+      const far = (a, b) => Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]);
+      const people = async () => (await (await fetch(server.url + '/health')).json()).players;
+      await phone.enter('Camille');
+      const door = await me();
+      await walk(90);
+      for (const hush of [false, true]) {
+        const before = await me();
+        if (!hush) assert.ok(far(before, door) > 60, 'they have walked away from where one arrives');
+        const start = Date.now();
+        await phone.stick(0, 1); // the thumb stays on the stick: without news, one does not walk on alone
+        await cutAndBack(phone, network, { hush, shot: async () => { await phone.stick(); } });
+        await sleep(500);
+        const after = await me();
+        note(`${hush ? 'silent' : 'cut'}: back after ${((Date.now() - start) / 1000).toFixed(1)} s`);
+        assert.equal(after.id, before.id);
+        assert.ok(!after.lobby);
+        assert.ok(far(after, before) < (hush ? 900 : 250), `${Math.round(far(after, before))} units further`);
+        await walk(270);
+        assert.ok(far(await me(), after) > 40, 'and they walk again');
+        assert.equal(await people(), 1, 'nobody is left behind');
+      }
+    });
+    await onABadNetwork(first, 'foot', async (phone, network) => {
+      await phone.enter('Zinedine');
+      await phone.until(() => window.__S.foot.playing && window.__S.foot.last, { seconds: 30 });
+      await sleep(1500);
+      const match = () => phone.page.evaluate(() => { const { foot, myId } = window.__S; return { playing: foot.playing, code: foot.match?.code, slot: foot.match?.slot, tick: foot.match?.tick, id: myId, people: foot.humans.length }; });
+      for (const hush of [false, true]) {
+        const before = await match();
+        await cutAndBack(phone, network, { hush });
+        await sleep(1000);
+        const { tick, ...after } = await match(), { tick: then, ...same } = before;
+        assert.deepEqual(after, same);
+        assert.ok(tick > then + 120, 'the match went on meanwhile');
+      }
+    });
+  },
+
+  // Two in a match, one drops for a few seconds: the round goes on, with their team, their money and the score.
+  async dropped(first, { note }) {
+    await onABadNetwork(first, 'cs', async (phone, network, server) => {
+      await phone.until(() => !document.getElementById('createBtn').disabled);
+      await phone.page.check('#privateInput');
+      await phone.tap('#createBtn');
+      await phone.until(() => window.__S.connected && window.__S.mapReady && !document.getElementById('teamMenu').classList.contains('hidden'), { seconds: 60 });
+      await phone.tap('[data-team="T"]');
+      const code = await phone.page.evaluate(() => window.__S.code), friend = new WebSocket(server.url.replace('http', 'ws') + '/ws');
+      friend.on('open', () => { friend.send(JSON.stringify({ t: 'join', code, name: 'Bob' })); friend.send(JSON.stringify({ t: 'team', team: 'CT' })); });
+      await phone.until(() => window.__S.game?.ph === 'live' && window.__S.alive, { seconds: 30 });
+      const mine = () => phone.page.evaluate(() => { const S = window.__S; return { id: S.myId, team: S.team, money: S.priv.mn, round: S.game.rn, score: S.game.sc, phase: S.game.ph, alive: S.alive, menu: S.teamOpen }; });
+      const before = await mine();
+      assert.ok(before.round >= 1);
+      await cutAndBack(phone, network, { seconds: 10 });
+      await sleep(500);
+      assert.deepEqual(await mine(), before);
+      note(`round ${before.round} goes on`);
+      friend.close();
+    });
   },
 
   // The surprise: a match opened from the old computer of the BDE, in its own colours, then the campus again in those of the evening.

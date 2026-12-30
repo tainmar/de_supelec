@@ -72,12 +72,11 @@ async fn enter(
     upgrade: WebSocketUpgrade,
 ) -> Response {
     let hub = site.hub.clone();
-    upgrade.max_message_size(MAX_MESSAGE).max_frame_size(MAX_MESSAGE).max_write_buffer_size(MAX_WRITTEN).on_upgrade(
-        async move |socket| {
-            connection::serve(socket, hub, visitor, headers).await;
-            drop(place);
-        },
-    )
+    upgrade
+        .max_message_size(MAX_MESSAGE)
+        .max_frame_size(MAX_MESSAGE)
+        .max_write_buffer_size(MAX_WRITTEN)
+        .on_upgrade(async move |socket| connection::serve(socket, hub, visitor, headers, place).await)
 }
 
 async fn file(State(site): State<Arc<Site>>, req: Request) -> Response {

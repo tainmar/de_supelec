@@ -52,6 +52,7 @@ pub const T: Team = 1;
 pub const CT: Team = 2;
 
 pub const CLOSE_IDLE: u16 = 4001; // WebSocket close code of a player removed for doing nothing
+pub const CLOSE_AGAIN: u16 = 4002; // of a connection that another one replaces: the player is not leaving
 
 pub mod rules {
     pub const MAX_PLAYERS: usize = 12;
@@ -59,6 +60,7 @@ pub mod rules {
     pub const AWAY_AFTER: f64 = 60.0; // s without touching anything: shown as away to the others
     pub const IDLE_KICK: f64 = 300.0; // out of the campus or of the game
     pub const IDLE_WARNING: f64 = 30.0; // s before that
+    pub const COME_BACK: f64 = 60.0; // s during which a player whose connection broke keeps their place
     pub const START_MONEY: i32 = 800;
     pub const MAX_MONEY: i32 = 16000;
     pub const WARMUP_MONEY: i32 = 16000;

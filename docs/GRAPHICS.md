@@ -52,7 +52,7 @@ Nothing breaks until then, but it shows. When walls have moved, the tests fail, 
 
 ## Limits
 
-`npm run check` measures ten views and a tour of the campus, the way a phone draws them in medium quality, and fails above the limits of `tools/check/budgets.json`. Something new has to fit in what is left, or to make room for itself. Real fluidity is only known from real phones: `/?bench=medium`.
+`npm run check` measures eleven views and a tour of the campus, the way a phone draws them in medium quality, and fails above the limits of `tools/check/budgets.json`. Something new has to fit in what is left, or to make room for itself. Real fluidity is only known from real phones: `/?bench=medium`.
 
 ## What comes next
 

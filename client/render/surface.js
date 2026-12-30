@@ -446,7 +446,7 @@ void main() {
   vec3 c = albedo * (1.0 - metal) * (lm * shade + direct) + spec;
 #if defined(SHINE) && !defined(HIGH)
   // last of all: a phone then has little to keep in mind while it works out the reflection, and none of it goes through its memory
-  if (rough < 0.7 && matte < 0.5 && Nf.y > -0.7) { // nor on a ceiling
+  if (rough < 0.7 && matte < 0.5) {
     vec4 room = probeShine(vWorld, Nf, reflect(-V, normalize(mix(Nf, N, 0.6))), rough, outdoor());
     c += (room.rgb - pr.specular) * share * (room.a * smoothstep(0.7, 0.55, rough) * smoothstep(0.0, 0.12, lum(lm)));
   }

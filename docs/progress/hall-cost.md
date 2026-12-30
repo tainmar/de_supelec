@@ -16,7 +16,7 @@ A sharp picture in the main hall, as everywhere else: today the phone draws it a
 
 - `/?bench=medium` on the iPhone 14 Pro Max: 60 images a second on average, 40 for the slowest 1 %, and a sharpness of 90 % or more in each group of three seconds.
 - `/?bench=details` also stands in the main hall, so that it says what each effect costs there.
-- The view `hall` of the ten views does not lose anything.
+- The view `hall`, added to the fixed views, does not lose anything, nor does any other place.
 
 ## Where it stands
 
@@ -26,7 +26,7 @@ The old look, online until that day: 59.9 and 48.1 on the same phone, a picture 
 
 **What was found.** Neither the number of objects, nor what is drawn over something else (1.35 times each pixel, there as elsewhere, whatever the order), nor a hidden pass. In the north of the hall, 90 % of the picture worked out a reflection: the floor, but also the slats of the ceiling (29 %) and the raw concrete of the sculpture (26 %), where nobody sees one. Elsewhere in the building, 28 to 53 %.
 
-**What changes.** On phones, ceilings and raw concrete (`MATTE` in `client/render/materials.js`) reflect nothing any more. Share of the picture that works out a reflection, along the walk of `/?bench`:
+**What changes.** In low and medium quality, on a phone or a computer, pale ceilings and raw concrete (`MATTE` in `client/render/materials.js`) reflect nothing any more. At first no surface facing down did, and the wooden ceiling of the Janet theatre turned black: the QA saw it from the side, which none of the fixed views shows. Share of the picture that works out a reflection, along the walk of `/?bench`:
 
 | Second of the walk | 8 | 16 | 20 | 28 | 33 | 37 | 38 | 39 |
 |---|---|---|---|---|---|---|---|---|

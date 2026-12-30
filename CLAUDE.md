@@ -23,9 +23,9 @@ The rules above come first. What follows is for agents that work here on their o
 ```bash
 npm run dev                             # the game on http://localhost:3000
 npm test                                # tests, Rust then JavaScript
-npm run check                           # everything without a graphics card: build, lint, tests, bots, played scenarios, ten views, budgets
+npm run check                           # everything without a graphics card: build, lint, tests, bots, played scenarios, eleven views, budgets
 npm run check -- --only scenarios:door  # one step, or one scenario
-npm run check -- --against origin/main  # the ten views beside those of another commit
+npm run check -- --against origin/main  # the eleven views beside those of another commit
 npm run check:heavy                     # many bots, high quality, long walks: only with a big graphics card
 node tools/progress.mjs                 # what to do next; --gpu on the machine that can do the tasks marked gpu
 ```

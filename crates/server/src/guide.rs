@@ -21,6 +21,8 @@ const RAN_PAST: f64 = 2000.0; // the same, or from the guide, for somebody who h
 const REACH: f64 = 60.0; // over a table or a railing, one is close enough
 const SIDE_BY_SIDE: f64 = 130.0; // two doors of the same wall that lead to the same place
 const AT_THE_DOOR: f64 = 700.0; // whoever is that near may have opened it just now, or get there before it has shut
+const AHEAD: f64 = 25.0; // they stop that much before a corner hides them
+const PATIENCE: f64 = 2500.0; // ms, for somebody they are about to lose sight of
 const BEFORE_DOOR: f64 = 118.0; // further than the people reach for a door
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -73,6 +75,8 @@ pub struct Tour {
     opened_it: bool,
     /// where on the way the pitch is
     end: f64,
+    /// since when a corner is between them
+    hidden: Option<f64>,
     /// since when one waits for them, and when one last called
     waiting: Option<f64>,
     called: f64,
@@ -134,6 +138,7 @@ impl People {
             doorways: door.map_or(vec![], |(d, _)| beside(doors, d)),
             opened_it: false,
             end: 0.0,
+            hidden: None,
             waiting: None,
             called: 0.0,
             remarks: [false; 2],
@@ -255,6 +260,7 @@ impl People {
         if matches!(stage, Stage::Come | Stage::Meet) {
             self.seek(player, i, o, world);
         }
+        let ahead = self.all[i].further(AHEAD);
         let tour = self.tours.get_mut(&player)?;
         let p = &self.all[i];
         let d = hypot(&[o[0] - p.x, o[1] - p.y]);
@@ -294,9 +300,12 @@ impl People {
                     b if b < 340.0 => 110.0,
                     _ => 0.0,
                 };
-                // waits past a corner or a railing: whoever walks straight towards them would stay behind it
-                if behind > 90.0 && !straight(world, o, &[p.x, p.y, p.z, ASIDE]) {
-                    want = 0.0;
+                // before a corner or a railing gets in between, they wait for a moment, then go on slowly: whoever walks straight
+                // towards them would stay behind it, or go up the stairs they have just come down
+                let hidden = behind > 100.0 && !straight(world, o, &ahead);
+                tour.hidden = hidden.then(|| tour.hidden.unwrap_or(time));
+                if let Some(since) = tour.hidden {
+                    want = want.min(if time - since < PATIENCE { 0.0 } else { 70.0 });
                 }
                 let shut = tour.door.filter(|_| stage == Stage::Lead && tour.opened(&open).is_none());
                 if let Some((_, at)) = shut {

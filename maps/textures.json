@@ -162,5 +162,9 @@
   "sign_garnitures": {"size": [384, 72]},
   "sign_desserts": {"size": [384, 72]},
   "sign_plateaux": {"size": [384, 72]},
-  "carrelage_blanc": {"size": [64, 64], "reflect": [0.78, 0.78, 0.74]}
+  "carrelage_blanc": {"size": [64, 64], "reflect": [0.78, 0.78, 0.74]},
+  "lab_floor": {"size": [128, 128], "reflect": [0.1, 0.12, 0.15]},
+  "lab_green": {"size": [64, 64], "reflect": [0.08, 0.4, 0.2]},
+  "lab_beam": {"size": [64, 64], "reflect": [0.5, 0.28, 0.13]},
+  "{lab_rail": {"size": [32, 38], "reflect": [0.75, 0.73, 0.68]}
 }

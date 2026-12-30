@@ -83,6 +83,15 @@ function act(s, ctx, buttons, yaw, ticks, seq) {
 const WAYS_OUT = [0, BTN.JUMP, BTN.JUMP | BTN.DUCK, BTN.DUCK, BTN.SPRINT | BTN.JUMP];
 const caught = (s, ctx) => !WAYS_OUT.some((b) => [0, 45, 90, 135, 180, 225, 270, 315].some((yaw) => act(cloneSimState(s), ctx, BTN.FORWARD | b, yaw, 96, 1) > 24));
 
+// Whether who gets there, standing or crouched, stays there. False where there is no room for anybody.
+export function staysAt(map, origin, crouched = false) {
+  const { ctx, world } = open(map), s = standing(origin);
+  if (world.playerTrace(origin, origin, crouched ? 1 : 0).startsolid) return false;
+  if (crouched) s.usehull = 1;
+  act(s, ctx, crouched ? BTN.DUCK : 0, 0, 40, 1);
+  return caught(s, ctx);
+}
+
 function wander({ map: id, seed, bots, minutes, places, pits }) {
   const map = open(id), { world, ctx, bounds } = map, found = [];
   let ticks = 0, metres = 0;

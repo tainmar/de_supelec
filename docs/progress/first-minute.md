@@ -1,6 +1,7 @@
 ---
 title: A first minute that shows the gestures and gives a reason to stay
-status: in-progress
+status: done
+merged: 2026-12-30 15:30
 priority: P1
 domain: gameplay
 gpu: no
@@ -30,4 +31,12 @@ A student with a football under their arm comes to meet whoever has never been h
 - A fault of the doors came out of it, repaired on both sides: right in the middle of a double door, the look passed between the two leaves, and « Ouvrir la porte » went away.
 - `tools/check/browser.mjs`: lifting one finger lifted the other. The scenarios that use two thumbs do so now.
 
-Left for later: the guide always goes to the gym, whatever the hour or the people there. Several guides who wait at the same door stand inside one another.
+Left for later: `first-minute-crowd`, and the guide always goes to the gym, whatever the hour or the people there.
+
+## Proof
+
+- Refused twice by the QA, then accepted: fun 4, readability 4, mobile controls 4, graphics 4, smoothness 4 (as before), stability 4.
+- With thumbs only, at 844x390 and 915x412: one newcomer is on the court 40 to 56 seconds after entering; two, three or four at once, after 53 to 63.
+- 21 walks past the student without a word, 10 that fool around, 30 to odd places: no wall crossed, no jump, never more than 0.1 s of running on the spot.
+- `npm run check -- --gpu`: 29 steps of 29. The fixed views are the same, to the byte, as before.
+- To confirm: a real phone, and somebody who has never seen the game.

@@ -33,7 +33,7 @@ function triangles({ json, part, bytes, position, normal, uv, corners, lighter }
   const [J, W] = ['JOINTS_0', 'WEIGHTS_0'].map((k) => new Uint8Array(bytes(json.accessors[part.attributes[k]].bufferView)));
   const corner = (v) => [...[0, 1, 2].map((k) => Math.round(position.get(v, k) * 20)), ...[0, 1, 2].map((k) => normal.get(v, k)), uv.get(v, 0), uv.get(v, 1), ...J.subarray(v * 4, v * 4 + 4), ...W.subarray(v * 4, v * 4 + 4)].join();
   const all = (list) => Array.from({ length: list.length / 3 }, (_, t) => [0, 1, 2].map((k) => corner(list[t * 3 + k])).join(' ')).sort();
-  return [corners, ...lighter.levels.map(([start, count]) => lighter.list.subarray(start, start + count))].map(all);
+  return [corners, ...(lighter?.levels ?? []).map(([start, count]) => lighter.list.subarray(start, start + count))].map(all);
 }
 
 test('folding again what was unfolded changes nothing: triangles, clothes, bones', () => {

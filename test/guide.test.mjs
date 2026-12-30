@@ -38,6 +38,7 @@ test('one gesture at a time, only when it is of use, and gone once made', () => 
   assert.deepEqual(live(l, 3, { speed: 190 }), ['walk', null, 'look'], 'well done for a moment, then the next one');
   assert.ok(l.made.has('walk') && !l.made.has('look'));
   l.stage = 'meet';
+  assert.equal(live(l, 2, { away: null }).at(-1), 'look', 'nobody to go to as long as one cannot see them');
   assert.deepEqual(live(l, 2, { away: 60, action: 'talk' }).at(-1), 'talk', 'somebody speaks to them: first things first');
   l.stage = 'lead';
   assert.equal(live(l, 3, { away: 100 }).at(-1), 'look');

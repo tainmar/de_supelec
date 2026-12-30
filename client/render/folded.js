@@ -51,14 +51,16 @@ export function unfold(file) {
   const view = (i) => ({ offset: start + (bufferViews[i].byteOffset ?? 0), length: bufferViews[i].byteLength, stride: bufferViews[i].byteStride });
   const into = (name) => { const a = accessors[attributes[name]]; return { count: a.count, ...view(a.bufferView) }; };
 
-  // triangles: how far each corner is behind the newest one so far. In the lighter bodies, how far from the corner before
+  // triangles: how far each corner is behind the newest one so far. In the lighter bodies, how far from the corner before. The first of
+  // these begins with triangles of the whole body, as many as shared says
   const { count, bufferView } = accessors[indices], corners = new Uint16Array(glb, view(bufferView).offset, count);
   let next = 0;
   numbers(count).forEach((back, i) => { corners[i] = next - back; if (!back) next++; });
-  if (json.extras.lighter) {
-    const { offset, length } = view(json.extras.lighter.view), list = new Uint16Array(glb, offset, length / 2);
+  if (json.extras?.lighter) {
+    const { offset, length } = view(json.extras.lighter.view), list = new Uint16Array(glb, offset, length / 2), { shared = 0 } = folded;
     let last = 0;
-    numbers(list.length).forEach((step, i) => { list[i] = last += step; });
+    list.set(corners.subarray(0, shared));
+    numbers(list.length - shared).forEach((step, i) => { list[shared + i] = last += step; });
   }
   // one coordinate after the other
   const each = (name, items, put) => {

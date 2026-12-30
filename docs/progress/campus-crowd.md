@@ -22,9 +22,9 @@ Fifteen to thirty people in sight on a phone, instead of nine at most.
 
 ## Where it stands
 
-- `tools/characters/lighter.mjs` takes edges away one by one, those that change the shape, the clothes and the face least, and first the triangles that nobody can see. 17 bodies in ten seconds: 2,500 and 600 triangles, over the same vertices, 20 KB for each body, in its own file.
-- On a phone, 2,500 triangles from 10 metres on and 600 from 25; twice as far on a computer. In a crowd only the five nearest have the whole body.
-- `Room` in `client/people.js`: 9 people at first, one more every half second as long as the pictures come at 57 a second or more, up to 24; one less every second under 52. People behind a wall or behind the player no longer count. Whoever is in sight stays when nearer ones arrive, six at most above the number.
-- The scenario `crowd` puts 24 people in the cafeteria, all in sight: 244 draws, 294,000 triangles.
+- `tools/characters/lighter.mjs` takes edges away one by one, those that change the shape, the clothes and the face least, and first the triangles that nobody can see. For each body: the head whole and the rest in 1,500 triangles, 2,500 in all, and 600, over the same vertices, in its own file. The head is looked at from nearby on its own, or the eyes would go.
+- On a phone, 2,500 triangles from 10 metres on and 600 from 25; twice as far on a computer. On a phone only the two nearest have the whole body, and the eight after them a whole head.
+- `Room` in `client/people.js`: 9 people at first, one more every half second as long as the pictures come at 57 a second or more, up to 24; one less every second under 52. People behind a wall or behind the player no longer count. Whoever is in sight stays, even when the pictures become slow: they then move at one picture in four. Six more at most when nearer ones arrive.
+- The scenario `crowd` puts 24 people in the cafeteria, all in sight: 244 draws, 297,000 triangles. With thirty, 254 and 297,000.
 
 Still 46 people on the whole campus: how many there are and where they gather is `campus-routines`.

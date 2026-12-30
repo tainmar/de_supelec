@@ -15,17 +15,17 @@ const { PeopleView, Room } = await import('../client/people.js');
 const DIR = new URL('../client/assets/models/players/', import.meta.url);
 const model = (file) => { const b = Buffer.from(read(new URL(file, DIR))), head = b.readUInt32LE(12); return { json: JSON.parse(b.subarray(20, 20 + head)), data: b.subarray(28 + head) }; };
 
-test('each body has its lighter ones, made from it', () => {
-  const bodies = fs.readdirSync(DIR).filter((f) => f.endsWith('.glb') && !/^(moves|gestures)/.test(f));
+test('each body of the campus has its lighter ones, made from it', () => {
+  const bodies = fs.readdirSync(DIR).filter((f) => f.endsWith('.glb') && !/^(moves|gestures|police)/.test(f));
   assert.ok(bodies.length >= 34);
   for (const file of bodies) {
     const { json: { meshes, accessors, bufferViews, extras }, data } = model(file), [part] = meshes[0].primitives, vertices = accessors[part.attributes.POSITION].count, whole = accessors[part.indices].count / 3;
     assert.ok(extras?.lighter, file + ' was built again: run tools/characters/lighter.mjs');
     const { view, levels } = extras.lighter, { byteOffset: from = 0, byteLength } = bufferViews[view], list = (start, count) => Array.from({ length: count }, (_, i) => data.readUInt16LE(from + (start + i) * 2));
-    assert.equal(levels.length, 2);
+    assert.equal(levels.length, 3);
     let before = whole;
     levels.forEach(([start, count], i) => {
-      assert.ok(count % 3 === 0 && count / 3 <= [2500, 600][i] && count / 3 < before, `${file}: ${count / 3} triangles`);
+      assert.ok(count % 3 === 0 && count / 3 <= [5200, 2500, 600][i] && count / 3 < before, `${file}: ${count / 3} triangles`);
       before = count / 3;
       assert.ok((start + count) * 2 <= byteLength, file);
       for (const v of list(start, count)) assert.ok(v < vertices);
@@ -76,6 +76,21 @@ test('those behind take nobody’s place, and whoever is in sight stays there wh
   assert.deepEqual(later(), [0, 2], 'after looking elsewhere, the nearest again');
 });
 
+test('nobody vanishes under one’s eyes when the pictures become slow', () => {
+  const people = Array.from({ length: 24 }, (_, i) => [300 + 20 * i, 0]), room = new Room(9, 24), v = view(people, room);
+  room.now = 24;
+  v.picture();
+  assert.equal(v.shown().length, 24);
+  room.picture = () => { room.now = room.least; };
+  for (let i = 0; i < 200; i++) { v.picture(); assert.equal(v.shown().length, 24); }
+  const moved = () => [...v.all.values()].map((p) => p.body.moved), before = moved();
+  for (let i = 0; i < 40; i++) v.picture();
+  assert.deepEqual(moved().map((n, i) => n - before[i]).slice(9), Array(15).fill(10), 'but they cost less');
+  for (let i = 0; i < 30; i++) v.picture(Math.PI);
+  for (let i = 0; i < 30; i++) v.picture();
+  assert.equal(v.shown().length, 9, 'fewer once one has looked elsewhere');
+});
+
 test('a slow phone never draws everybody', () => {
   const people = Array.from({ length: 30 }, (_, i) => [900 + i, 0]), v = view(people, new Room(2, 2));
   for (let n = 29; n >= 0; n--) { // one after the other, each nearer than those before
@@ -87,21 +102,26 @@ test('a slow phone never draws everybody', () => {
 });
 
 test('lighter bodies with the distance, that move less often', () => {
-  const people = [[200, 0], [600, 0], [1500, 0]], v = view(people, new Room(9, 9)), levels = () => [...v.all.values()].map((p) => p.body.level);
+  const people = [[150, 0], [300, 0], [600, 0], [1500, 0]], v = view(people, new Room(9, 9)), levels = () => [...v.all.values()].map((p) => p.body.level);
   for (let i = 0; i < 40; i++) v.picture();
-  assert.deepEqual(levels(), [0, 1, 2]);
+  assert.deepEqual(levels(), [0, 1, 2, 3]);
   const moved = [...v.all.values()].map((p) => p.body.moved);
-  assert.ok(moved[0] === 40 && Math.abs(moved[1] - 20) < 2 && Math.abs(moved[2] - 10) < 2, moved.join());
-  people[1] = [385, 0];
+  assert.ok(moved[0] === 40 && moved[1] === 40 && Math.abs(moved[2] - 20) < 2 && Math.abs(moved[3] - 10) < 2, moved.join());
+  people[2] = [385, 0];
   for (let i = 0; i < 40; i++) v.picture();
-  assert.equal(levels()[1], 1, 'not back and forth at the limit');
-  people[1] = [340, 0];
+  assert.equal(levels()[2], 2, 'not back and forth at the limit');
+  people[2] = [340, 0];
   for (let i = 0; i < 40; i++) v.picture();
-  assert.equal(levels()[1], 0);
-  const crowd = view(Array.from({ length: 14 }, (_, i) => [150 + 10 * i, 0]), new Room(20, 20)), whole = () => [...crowd.all.values()].filter((p) => p.level === 0).length;
+  assert.equal(levels()[2], 1);
+  // side by side, a few steps away
+  const count = (v, level) => [...v.all.values()].filter((p) => p.shown && p.level === level).length, row = (n) => Array.from({ length: n }, (_, i) => [150 + i, 0]);
+  const crowd = view(row(30), new Room(24, 24));
   crowd.picture();
-  assert.equal(whole(), 5, 'in a crowd, the whole body for the nearest ones only');
-  const computer = view([[600, 0], [900, 0]], new Room(9, 9), false);
+  assert.deepEqual([0, 1, 2, 3].map((l) => count(crowd, l)), [2, 8, 14, 0], 'in a crowd, the whole body and the whole head for the nearest ones');
+  const computer = view(row(20), new Room(24, 24), false);
   computer.picture();
-  assert.deepEqual([...computer.all.values()].map((p) => p.body.level), [0, 1], 'later on a computer');
+  assert.equal(count(computer, 0), 20, 'a computer has time for them all');
+  const far = view([[600, 0], [900, 0]], new Room(9, 9), false);
+  far.picture();
+  assert.deepEqual([...far.all.values()].map((p) => p.body.level), [1, 2], 'later on a computer');
 });

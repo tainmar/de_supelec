@@ -43,10 +43,10 @@ async function fastServer() {
 }
 
 // Another phone, in real time, on a network that can fail. play(phone, network, server)
-async function onABadNetwork(first, query, play, start = () => startServer({ seed: null })) {
+async function onABadNetwork(first, query, play, start = () => startServer({ seed: null }), options = {}) {
   const server = await start(), network = await wire(server.url);
   try {
-    const phone = await Phone.open(first.context.browser(), { ...server, url: network.url }, { query });
+    const phone = await Phone.open(first.context.browser(), { ...server, url: network.url }, { query, ...options });
     await play(phone, network, server);
     // what Chrome says of a network that fails is not a mistake of the page
     first.problems.push(...phone.problems.filter((p) => !/WebSocket connection to|ERR_(CONNECTION|EMPTY|NETWORK|SOCKET)/.test(p)), ...server.said);
@@ -175,11 +175,18 @@ export const SCENARIOS = {
     assert.ok((await phone.at())[2] > 280, 'one jumps');
     await phone.up(3); await phone.seconds(1);
 
-    const people = (await phone.ask()).people, someone = people.findIndex((p) => p.name.startsWith('Prof') || p.act === 'sit'), [px, py, pz] = people[someone].at;
-    for (const [dx, dy] of [[50, 0], [-50, 0], [0, 50], [0, -50]]) {
-      await phone.stand([px + dx, py + dy, pz + 1], angle([dx, dy], [0, 0]));
-      if ((await text(phone, '.t-action').catch(() => '')).startsWith('Parler')) break;
+    // the button keeps its last words when it is hidden: seen as well as read
+    const speaks = async () => await phone.visible('.t-action') && (await text(phone, '.t-action')).startsWith('Parler');
+    // whoever gets up as one arrives is let go, for somebody else
+    for (let i = 0, found = false; i < 5 && !found; i++) {
+      const [px, py, pz] = (await phone.ask()).people.filter((p) => p.name.startsWith('Prof') || p.act === 'sit')[i].at;
+      for (const [dx, dy] of [[50, 0], [-50, 0], [0, 50], [0, -50]]) {
+        await phone.stand([px + dx, py + dy, pz + 1], angle([dx, dy], [0, 0]));
+        await phone.frames(8); // the news of those who are here now
+        if (found = await speaks()) break;
+      }
     }
+    assert.ok(await speaks(), 'nobody to talk to');
     assert.match(await text(phone, '.t-action'), /^Parler/);
     await phone.tap('.t-action');
     await phone.until(() => [...document.querySelectorAll('#labels *')].some((e) => e.className.includes('speech') && e.textContent.length > 8), { seconds: 10 });
@@ -213,6 +220,45 @@ export const SCENARIOS = {
     come();
     await phone.until(() => [...window.__S.bodies.values()].some((b) => b.soldier && b.visible), { seconds: 30 });
     gone();
+  },
+
+  // A newcomer on a slow 4G: whoever comes to meet them is themselves from the first to the last picture, and so is everybody.
+  async 'slow-arrival'(first, { shot, note }) {
+    await onABadNetwork(first, '', async (phone) => {
+      await phone.cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 100, downloadThroughput: 5e6 / 8, uploadThroughput: 2e6 / 8 });
+      await phone.enter('Camille');
+      await phone.page.evaluate(async () => {
+        const { outfit } = await import('/client/render/looks.js'), S = window.__S, { people } = S, update = people.update, seen = window.__seen = { wrong: [], met: new Set(), guide: 0 };
+        people.update = function (...a) {
+          const before = [...this.all.values()].filter((p) => p.shown).map((p) => [p, p.body]);
+          update.apply(this, a);
+          for (const [p, body] of before) {
+            if (p.shown && p.body !== body && p.d < 984) seen.wrong.push(`${p.id} became ${p.body.wears} at ${Math.round(p.d)}`);
+            this.sphere.center.set(p.pos?.[0] ?? 0, (p.pos?.[2] ?? 0) + 36, -(p.pos?.[1] ?? 0));
+            if (!p.shown && p.pos && p.seen && this.frustum.intersectsSphere(this.sphere)) seen.wrong.push(`${p.id} vanished at ${Math.round(p.d)}`);
+          }
+          for (const p of this.all.values()) if (p.shown && !seen.met.has(p.id)) {
+            seen.met.add(p.id);
+            const was = [0.1, 0.1, 0.1], theirs = outfit(p.id, p.body.wears, was).some(Boolean), coloured = /^other colours/.test(p.body.mesh.material.customProgramCacheKey());
+            if (theirs && !coloured && !/^(cesal|cuisine)$/.test(p.body.wears)) seen.wrong.push(`${p.id} has no colours`);
+          }
+          const guide = this.all.get(S.guide.who), hint = document.getElementById('guideHint');
+          this.sphere.center.set(guide?.pos?.[0] ?? 0, (guide?.pos?.[2] ?? 0) + 36, -(guide?.pos?.[1] ?? 0));
+          const missing = guide?.pos && guide.seen && !guide.shown && this.frustum.intersectsSphere(this.sphere);
+          seen.missing = missing && !hint.classList.contains('hidden') && /Réponds|Va voir/.test(hint.textContent) ? (seen.missing ?? 0) + 1 : 0;
+          if (seen.missing > 10) seen.wrong.push('one is told of a guide who is not there');
+          if (guide?.shown) { seen.guide++; if (guide.body.standIn) seen.wrong.push('the guide is not themselves'); }
+        };
+      });
+      await phone.until(() => window.__S.guide.lesson?.stage === 'meet', { seconds: 30 });
+      await sleep(1000);
+      await shot('slow-arrival', phone);
+      await sleep(15000);
+      const { wrong, met, guide } = await phone.page.evaluate(() => ({ ...window.__seen, met: window.__seen.met.size }));
+      assert.deepEqual([...new Set(wrong)], []);
+      assert.ok(guide > 60 && met > 3, `the guide in ${guide} pictures, ${met} people in all`);
+      note(`${met} people met`);
+    }, undefined, { newcomer: true });
   },
 
   // A door is opened with the yellow button, and walked through.

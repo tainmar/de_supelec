@@ -5,8 +5,8 @@
 
 import { WEAPONS } from '../shared/constants.js';
 
-const SAMPLES = ['ak47', 'm4a1', 'awp', 'mp5', 'glock', 'usp', 'deagle', 'reload_rifle', 'reload_pistol', 'dry', 'deploy',
-  'glass', 'explosion', 'knifehit', 'step1', 'step2', 'step3', 'step4', 'step5', 'step6'];
+const STEPS = ['step1', 'step2', 'step3', 'step4', 'step5', 'step6'];
+const MATCH = ['ak47', 'm4a1', 'awp', 'mp5', 'glock', 'usp', 'deagle', 'reload_rifle', 'reload_pistol', 'dry', 'deploy', 'glass', 'explosion', 'knifehit'];
 
 export class Audio {
   constructor() {
@@ -14,6 +14,7 @@ export class Audio {
     this.volume = 0.7;
     this.enabled = true;
     this.buffers = new Map();
+    this.asked = new Set();
     this.listenerPos = [0, 0, 0];
     this.lastStep = 0;
   }
@@ -43,9 +44,11 @@ export class Audio {
     if (this.ensureContext() && this.ctx.state === 'suspended') this.ctx.resume();
   }
 
-  async loadSamples(base = '/client/assets/sfx/') {
+  // Once each: the steps for a walk on the campus, everything for a match.
+  async loadSamples({ match = false } = {}, base = '/client/assets/sfx/') {
     if (!this.ensureContext()) return;
-    await Promise.all(SAMPLES.map(async (n) => {
+    await Promise.all((match ? [...STEPS, ...MATCH] : STEPS).filter((n) => !this.asked.has(n)).map(async (n) => {
+      this.asked.add(n);
       try {
         const res = await fetch(base + n + '.wav');
         if (!res.ok) return;

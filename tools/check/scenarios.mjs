@@ -1,0 +1,404 @@
+// What a visitor does on a phone, played by a robot with real touches. Each scenario has its own page and its own server.
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const PATHS = JSON.parse(fs.readFileSync(new URL('../../maps/campus.paths.json', import.meta.url), 'utf8'));
+const text = (phone, selector) => phone.page.locator(selector).first().innerText();
+const angle = (from, to) => (Math.atan2(to[1] - from[1], to[0] - from[0]) * 180) / Math.PI;
+
+// Buttons that leave the screen, are too small for a thumb, or cover one another.
+const misplaced = (phone, root) => phone.page.evaluate((root) => {
+  const shown = [...document.querySelectorAll(`${root} button, ${root} select, ${root} input:not([type=radio]):not([type=checkbox])`)].filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+  const boxes = shown.map((e) => ({ name: e.id || e.dataset.t || e.className || e.textContent.trim(), r: e.getBoundingClientRect() })).filter(({ r }) => r.width && r.height), out = [];
+  for (const [i, { name, r }] of boxes.entries()) {
+    if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push(`${name} leaves the screen`);
+    if (Math.min(r.width, r.height) < 28) out.push(`${name} is only ${Math.round(r.width)}x${Math.round(r.height)}`);
+    for (const { name: other, r: q } of boxes.slice(i + 1)) {
+      const w = Math.min(r.right, q.right) - Math.max(r.left, q.left), h = Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top);
+      if (w > 0 && h > 0 && w * h > 0.2 * Math.min(r.width * r.height, q.width * q.height)) out.push(`${name} covers ${other}`);
+    }
+  }
+  return out;
+}, root);
+
+export const SCENARIOS = {
+  // The first minute: in, up the steps, through the hall, a word with somebody, the menus.
+  async arrival(phone, { shot }) {
+    await phone.enter('Camille');
+    await phone.settle();
+    await phone.frames(1, 16, { drawn: true });
+    await shot('arrival');
+    await phone.walk([[49, -2300], [49, -1640], [130, -1492], [130, -1420]]);
+    const [, y] = (await phone.ask()).me.at;
+    assert.ok(y > -1500, `in the south entrance, and the server agrees: ${y}`);
+    // the thumb on the right turns the view
+    const before = await phone.page.evaluate(() => window.__S.yaw);
+    await phone.down(2, 600, 200); await phone.move(2, 560, 200); await phone.frames(2); await phone.move(2, 500, 200); await phone.frames(2); await phone.up(2);
+    const turned = ((await phone.page.evaluate(() => window.__S.yaw)) - before + 540) % 360 - 180;
+    assert.ok(turned > 5 && turned < 120, `the view turned by ${turned}`);
+    // jump
+    await phone.down(3, ...await phone.middle('.t-jump')); await phone.frames(12);
+    assert.ok((await phone.at())[2] > 280, 'one jumps');
+    await phone.up(3); await phone.seconds(1);
+
+    const people = (await phone.ask()).people, someone = people.findIndex((p) => p.name.startsWith('Prof') || p.act === 'sit'), [px, py, pz] = people[someone].at;
+    for (const [dx, dy] of [[50, 0], [-50, 0], [0, 50], [0, -50]]) {
+      await phone.stand([px + dx, py + dy, pz + 1], angle([dx, dy], [0, 0]));
+      if ((await text(phone, '.t-action').catch(() => '')).startsWith('Parler')) break;
+    }
+    assert.match(await text(phone, '.t-action'), /^Parler/);
+    await phone.tap('.t-action');
+    await phone.until(() => [...document.querySelectorAll('#labels *')].some((e) => e.className.includes('speech') && e.textContent.length > 8), { seconds: 10 });
+    await phone.frames(1, 16, { drawn: true });
+    await shot('a word with somebody');
+
+    await phone.tap('.t-chat');
+    await phone.page.fill('#chatInput', 'Bonjour tout le monde'); await phone.page.press('#chatInput', 'Enter');
+    await phone.frames(20);
+    assert.match(await text(phone, '#chat'), /Bonjour tout le monde/);
+    for (const [button, menu, close] of [['.t-menu', '#pauseMenu', '#resumeBtn'], ['.t-quests', '#questMenu', '#questClose']]) {
+      await phone.tap(button);
+      assert.ok(await phone.visible(menu), `${button} opens ${menu}`);
+      await phone.tap(close);
+      assert.ok(!await phone.visible(menu), `${close} closes it`);
+    }
+  },
+
+  // A door is opened with the yellow button, and walked through.
+  async door(phone) {
+    await phone.enter();
+    const doors = await phone.page.evaluate(() => [...window.__S.doors.all.values()].map(({ name, min, max }) => ({ name, min, max })));
+    assert.ok(doors.length > 5);
+    let opened = 0;
+    for (const { min, max } of doors.slice(0, 12)) {
+      const across = max[0] - min[0] < max[1] - min[1] ? 0 : 1, middle = [(min[0] + max[0]) / 2, (min[1] + max[1]) / 2];
+      const side = (s) => middle.map((v, k) => v + (k === across ? s * 62 : 0));
+      await phone.stand([...side(-1), min[2] + 1], angle(side(-1), side(1)));
+      if (await text(phone, '.t-action').catch(() => '') !== 'Ouvrir la porte') continue; // furniture stands there
+      await phone.tap('.t-action');
+      await phone.seconds(1);
+      const at = await phone.at();
+      await phone.walk([side(1)]).catch(() => {});
+      const now = await phone.at();
+      if ((now[across] - middle[across]) * (at[across] - middle[across]) < 0) opened++;
+      if (opened === 3) return;
+    }
+    assert.fail(`only ${opened} doors could be walked through`);
+  },
+
+  // An exam from the first question to the grade.
+  async exam(phone, { shot }) {
+    await phone.enter();
+    await phone.stand([-1120, 5008, 78], -90);
+    assert.equal(await text(phone, '.t-action'), 'Passer un examen');
+    await phone.tap('.t-action');
+    await phone.page.locator('#examBody button').first().tap();
+    await phone.frames(10);
+    await shot('exam');
+    const questions = phone.page.locator('#examBody fieldset');
+    assert.equal(await questions.count(), 10);
+    for (const q of await questions.all()) await q.locator('label').first().tap();
+    assert.equal(await text(phone, '#examButtons .primary'), 'Rendre la copie');
+    await phone.page.locator('#examButtons .primary').tap();
+    await phone.until(() => /\d+\/20/.test(document.getElementById('examTitle').textContent), { seconds: 10 });
+    assert.equal(await phone.page.locator('#examBody .question').count(), 10, 'each answer is explained');
+    await shot('grade');
+  },
+
+  // A whole football match against the computer, from the link to the final whistle, then back to the campus.
+  async football(phone, { shot, note }) {
+    await phone.enter('Zinedine');
+    await phone.until(() => window.__S.foot.playing && window.__S.foot.last, { seconds: 30 });
+    const step = 1000 / 30;
+    let last = null, goals = 0, shooting = false, half = false;
+    for (let i = 0; i < 2400; i++) {
+      await phone.frames(9, step);
+      const now = await phone.page.evaluate(() => { const { last: s } = window.__S.foot, m = window.__check.match; return s && m && { server: m, me: s.players[s.me], team: s.me < 5 ? 0 : 1, mine: s.owner === s.me, ball: s.ball }; });
+      if (!now) break;
+      last = now;
+      const { me, ball, team, mine, server } = now, goal = [team ? -20 : 20, 0];
+      if (server.phase === 'End') break;
+      if (server.score[0] + server.score[1] > goals) { goals = server.score[0] + server.score[1]; if (goals === 1) { await phone.frames(1, step, { drawn: true }); await shot('goal'); } }
+      if (server.half && !half) { half = true; await phone.frames(1, step, { drawn: true }); await shot('second half'); }
+      const to = mine ? goal : [ball.x, ball.y], d = Math.hypot(to[0] - me.x, to[1] - me.y) || 1;
+      await phone.stick((to[0] - me.x) / d, (to[1] - me.y) / d);
+      if (shooting) { await phone.up(4); shooting = false; } else if (mine && d < 11) { await phone.down(4, ...await phone.middle('#foot .b-shoot')); shooting = true; }
+    }
+    await phone.stick();
+    assert.equal(last?.server.phase, 'End', 'the match goes to its end');
+    const unlit = await phone.page.evaluate(() => window.__S.foot.stage.bodies.filter((b) => { let lit = false; b?.root.traverse((o) => { lit ||= o.isSkinnedMesh && /bib evening/.test(o.material.customProgramCacheKey()); }); return !lit; }).length);
+    assert.equal(unlit, 0, 'players in bibs have the light of the evening');
+    await phone.frames(10, step); await phone.frames(1, step, { drawn: true });
+    await shot('final whistle');
+    assert.match(await text(phone, '#footSay'), /Victoire|nul/i);
+    note(`${last.server.score.join(' - ')} after ${Math.round(last.server.tick / 60)} s of play`);
+    assert.equal(await text(phone, '#footGoals'), last.server.score.join(' – '));
+    await phone.tap('#footMenu'); await phone.tap('#footLeave');
+    await phone.frames(20);
+    const from = await phone.at();
+    await phone.stick(0, 1); await phone.seconds(1); await phone.stick();
+    assert.ok(Math.hypot(...(await phone.at()).map((v, i) => v - from[i])) > 50, 'one walks again on the campus');
+  },
+
+  // Alone in a match of Counter-Strike: a team, a weapon, shots, the magazine changed.
+  async match(phone, { shot }) {
+    await phone.until(() => !document.getElementById('createBtn').disabled);
+    await phone.page.check('#privateInput');
+    await phone.tap('#createBtn');
+    await phone.until(() => window.__S.connected && window.__S.mapReady && !document.getElementById('teamMenu').classList.contains('hidden'), { seconds: 120 });
+    await phone.tap('[data-team="T"]');
+    await phone.until(() => window.__S.alive && window.__S.pred, { seconds: 20 });
+    await phone.seconds(2);
+    await phone.tap('.t-buy');
+    await phone.page.locator('#buyList button:not([disabled])', { hasText: 'AK-47' }).first().tap();
+    await phone.tap('#buyClose');
+    await phone.seconds(2);
+    const ammo = () => phone.page.evaluate(() => ({ weapon: window.__S.pred.weapon, clip: window.__S.pred.slots[1]?.clip }));
+    assert.deepEqual(await ammo(), { weapon: 'ak47', clip: 30 });
+    await phone.frames(2, 16, { drawn: true });
+    await shot('match');
+    await phone.down(5, ...await phone.middle('.t-fire')); await phone.seconds(1); await phone.up(5);
+    const { clip } = await ammo();
+    assert.ok(clip < 26, `a second of fire leaves ${clip} bullets of 30`);
+    await phone.tap('.t-reload'); await phone.seconds(4);
+    assert.equal((await ammo()).clip, 30);
+  },
+
+  // The quality chosen before entering, then in the menu; and what is left of it after a visit that the phone closed.
+  async quality(phone, { shot }) {
+    const drawn = () => phone.page.evaluate(() => { const { quality: q, renderer } = window.__S; return { level: q.level, loaded: q.start, sharp: renderer.getPixelRatio() }; });
+    const choose = (menu, level) => phone.page.selectOption(`${menu} .qualityInput`, level);
+    const arrive = async () => { await phone.enter(); await phone.settle(); };
+    await phone.until(() => !document.getElementById('campusBtn').disabled);
+    assert.match(await text(phone, '#lobby .qualityInput option'), /^Automatique \(moyenne\)$/);
+    await choose('#lobby', 'low');
+    await arrive();
+    assert.deepEqual(await drawn(), { level: 'low', loaded: 'low', sharp: 1 });
+    await phone.tap('.t-menu');
+    for (const [level, sharp] of [['high', 2], ['medium', 1.5]]) {
+      await choose('#pauseMenu', level);
+      await phone.settle();
+      assert.deepEqual(await drawn(), { level, loaded: 'low', sharp });
+      await phone.tap('#resumeBtn');
+      // in high quality, each frame adds the reflections of one more place: the eight nearest are enough here
+      await phone.frames(6, 16, { drawn: true, small: true }); await phone.frames(2, 16, { drawn: true });
+      await shot(level);
+      await phone.tap('.t-menu');
+    }
+    // Closed while it loads: a mark is left, which a page that ends well takes away. The next visit is a light one, and says so
+    const mark = () => phone.page.evaluate(() => localStorage.getItem('desupelec.arriving'));
+    const again = async () => { await phone.page.goto(`${phone.server.url}/?debug=1`); await phone.until(() => !document.getElementById('campusBtn').disabled); };
+    await again();
+    await phone.tap('#campusBtn');
+    assert.ok(await mark());
+    await again();
+    assert.equal(await mark(), null);
+    await phone.page.evaluate(() => localStorage.setItem('desupelec.arriving', 1));
+    await again();
+    assert.equal(await phone.page.locator('#lobby .qualityInput').inputValue(), 'auto');
+    assert.match(await text(phone, '#lobby .qualityInput option'), /basse/);
+    await arrive();
+    assert.equal((await drawn()).level, 'low');
+  },
+
+  // The mirror of the weight room shows the room, whoever stands in it, and leaves the room as it was.
+  async mirror(phone, { shot }) {
+    await phone.enter();
+    await phone.settle();
+    // the camera comes to rest behind the player: what is at the very edge of the picture depends on it
+    const see = async (at, yaw) => { await phone.stand(at, yaw, 3); await phone.settle(); await phone.frames(64); await phone.hide(); await phone.frames(1, 16, { drawn: true }); };
+    const colours = () => phone.page.evaluate(() => {
+      const { worldRenderer: { mirror }, renderer } = window.__S, target = mirror.getRenderTarget(), { width, height } = target, px = new Uint16Array(width * height * 4);
+      renderer.readRenderTargetPixels(target, 0, 0, width, height, px);
+      const seen = new Set();
+      for (let i = 0; i < px.length; i += 4 * 7) seen.add((px[i] >> 6) * 1e6 + (px[i + 1] >> 6) * 1e3 + (px[i + 2] >> 6));
+      return seen.size;
+    });
+    const hidden = () => phone.page.evaluate(() => { const w = window.__S.worldRenderer; return [...w.shown, ...w.details].filter(({ mesh }) => !mesh.visible).length; });
+    await see([-740, 2845, 17], 0); // the back to the mirror
+    const away = await hidden();
+    assert.ok(away > 0, 'what stands behind is not drawn');
+    await see([-740, 2845, 17], 180);
+    await shot('mirror');
+    assert.ok(await phone.page.evaluate(() => window.__S.worldRenderer.mirror.visible));
+    assert.ok(await colours() > 150, `only ${await colours()} colours in the mirror`);
+    assert.ok(await hidden() > 0, 'what the mirror alone shows is hidden again');
+    await see([-740, 2845, 17], 0);
+    assert.equal(await hidden(), away, 'the room is as before');
+  },
+
+  // The measure of a phone, to its last screen: /?bench
+  async bench(phone, { shot }) {
+    await phone.until(() => window.__S?.stroll && window.__S.mapReady && window.__S.pred, { seconds: 120 });
+    await phone.until(() => /encore/.test(document.getElementById('benchNote').textContent), { seconds: 120 });
+    await phone.frames(1, 16, { drawn: true });
+    await shot('measuring');
+    await phone.until(() => document.getElementById('bench').dataset.result, { seconds: 120, ms: 50 });
+    await shot('measured');
+    const r = JSON.parse(await phone.page.evaluate(() => document.getElementById('bench').dataset.result));
+    assert.ok(Math.abs(r.average - 20) < 1, `one picture every 50 ms, measured as ${r.average} per second`);
+    assert.match(await text(phone, '#benchText'), /images\/s en moyenne/);
+    phone.problems = phone.problems.filter((p) => !p.includes('AudioContext')); // nobody has touched the page
+  },
+
+  // The catalogue draws each object.
+  async objects(phone, { shot, note }) {
+    await phone.page.goto(phone.server.url + '/client/objets.html');
+    await phone.page.waitForLoadState('networkidle');
+    await phone.frames(4);
+    const buttons = await phone.page.locator('nav button').count(), empty = [];
+    assert.ok(buttons > 50, `${buttons} objects`);
+    for (let i = 0; i < buttons; i++) {
+      const name = await phone.page.evaluate((i) => { const b = document.querySelectorAll('nav button')[i]; b.click(); return b.textContent; }, i);
+      await phone.page.evaluate(() => window.__check.count());
+      await phone.frames(1);
+      const { triangles } = await phone.page.evaluate(() => window.__check.count());
+      if (triangles < 10) empty.push(name);
+    }
+    await shot('the last one');
+    note(`${buttons} objects`);
+    assert.deepEqual(empty, []);
+  },
+
+  // The surprise: a match opened from the old computer of the BDE, in its own colours, then the campus again in those of the evening.
+  async surprise(phone, { shot }) {
+    await phone.enter();
+    await phone.settle();
+    // Whose shader turns light into colours, and whether it was told how to: without its tone mapping, everything is too bright.
+    const colours = () => phone.page.evaluate(() => { const { fragmentShader, defines } = window.__S.composer.passes.at(-1).material; return [/uniform vec2 planes/.test(fragmentShader) ? 'evening' : 'usual', ...Object.keys(defines ?? {}).filter((k) => /TONE_MAPPING/.test(k))].join(' '); });
+    const { at, yaw } = await phone.page.evaluate(() => ({ at: [...window.__S.pc.at], yaw: window.__S.pc.yaw }));
+    await phone.stand(at, yaw);
+    await phone.frames(20, 16, { drawn: true });
+    assert.match(await colours(), /^evening/);
+    await phone.tap('.t-action');
+    await phone.frames(5);
+    await phone.page.check('#privateInput');
+    await phone.page.locator('#createBtn').scrollIntoViewIfNeeded();
+    await phone.tap('#createBtn');
+    await phone.until(() => window.__S.connected && window.__S.mapReady && !window.__S.stroll && !document.getElementById('teamMenu').classList.contains('hidden'), { seconds: 120 });
+    await phone.tap('[data-team="CT"]');
+    await phone.until(() => window.__S.alive && window.__S.pred, { seconds: 20 });
+    await phone.seconds(2);
+    await phone.frames(2, 16, { drawn: true });
+    await shot('match');
+    assert.match(await colours(), /^usual \w+/);
+    await phone.tap('.t-menu');
+    await phone.page.locator('#leaveBtn').scrollIntoViewIfNeeded();
+    await phone.tap('#leaveBtn');
+    await phone.until(() => window.__S.stroll && window.__S.mapReady && window.__S.pred, { seconds: 120 });
+    await phone.settle();
+    await phone.frames(4, 16, { drawn: true });
+    await shot('campus again');
+    assert.match(await colours(), /^evening/);
+  },
+
+  // The map cuts walls into narrow faces: side by side, they get light of the same tint and strength, or the wall has stripes.
+  async stripes(phone, { note }) {
+    await phone.enter();
+    const { walls, tint, strength } = await phone.page.evaluate(async () => {
+      const { map } = window.__S, { fineLayout, WIDTH } = await import('/client/render/fine-layout.js'), { lightOf } = await import('/client/render/fine.js'), { FACE_INTS, FACE_FLOATS } = await import('/shared/mapdata.js');
+      const image = await createImageBitmap(await (await fetch('/client/assets/light/walls.webp')).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+      const x = new OffscreenCanvas(image.width, image.height).getContext('2d', { willReadFrequently: true });
+      x.drawImage(image, 0, 0);
+      const { data } = x.getImageData(0, 0, image.width, image.height), walls = new Map();
+      for (const f of fineLayout(map).faces.values()) {
+        if (Math.min(f.w, f.h) > 10) continue;
+        const sum = [0, 0, 0], n = map.faceFloats.subarray(f.fi * FACE_FLOATS, f.fi * FACE_FLOATS + 3), from = map.faceInts[f.fi * FACE_INTS], at = [0, 1, 2].map((c) => map.verts[from * 3 + c]);
+        for (let j = 0; j < f.h; j++) for (let i = 0; i < f.w; i++) { const p = ((f.y + j) * WIDTH + f.x + i) * 4; lightOf(data[p], data[p + 1], data[p + 2]).forEach((v, c) => { sum[c] += v / f.w / f.h; }); }
+        const key = [...n, at[0] * n[0] + at[1] * n[1] + at[2] * n[2], ...at.map((v) => v / 96)].map(Math.round).join();
+        if (!walls.has(key)) walls.set(key, []);
+        walls.get(key).push(sum);
+      }
+      const mean = (list) => list.reduce((a, b) => a + b, 0) / list.length, middle = (list) => list.sort((a, b) => a - b)[list.length >> 1], tint = [], strength = [];
+      for (const parts of walls.values()) if (parts.length > 2) {
+        const all = parts.map(mean), red = parts.map((p, i) => p[0] / all[i]), blue = parts.map((p, i) => p[2] / all[i]), off = (list) => mean(list.map((v) => Math.abs(v / mean(list) - 1)));
+        tint.push(Math.max(off(red), off(blue)));
+        strength.push(off(all));
+      }
+      return { walls: tint.length, tint: middle(tint), strength: middle(strength) };
+    });
+    note(`${walls} walls cut into narrow faces: from one to the next, their tint changes by ${(tint * 100).toFixed(1)} % and their light by ${(strength * 100).toFixed(1)} %`);
+    assert.ok(walls > 100, `${walls} walls`);
+    assert.ok(tint < 0.027, `the tint changes by ${(tint * 100).toFixed(1)} %`);
+  },
+
+  // Outdoors the baked sun only says where the sun map is not to be trusted: from one face of the ground to the next it must say
+  // the same, or the shadows of the trees stop along a straight line.
+  async shadows(phone, { note }) {
+    await phone.enter();
+    const { places, cut } = await phone.page.evaluate(async () => {
+      const { map, world } = window.__S, { fineLayout, WIDTH } = await import('/client/render/fine-layout.js'), { FACE_INTS, FACE_FLOATS } = await import('/shared/mapdata.js');
+      const image = await createImageBitmap(await (await fetch('/client/assets/light/sun.webp')).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+      const x = new OffscreenCanvas(image.width, image.height).getContext('2d', { willReadFrequently: true });
+      x.drawImage(image, 0, 0);
+      const { data } = x.getImageData(0, 0, image.width, image.height), F = map.faceFloats, I = map.faceInts, cells = new Map();
+      for (const f of fineLayout(map).faces.values()) {
+        const o = f.fi * FACE_FLOATS, q = f.fi * FACE_INTS;
+        if (f.sharp || F[o + 2] < 0.9 || !F[o + 11] || !F[o + 16]) continue;
+        const pts = Array.from({ length: I[q + 1] }, (_, i) => map.verts.subarray((I[q] + i) * 3, (I[q] + i) * 3 + 3));
+        const inside = ([a, b]) => new Set(pts.map((p, i) => { const e = pts[(i + 1) % pts.length]; return Math.sign((e[0] - p[0]) * (b - p[1]) - (e[1] - p[1]) * (a - p[0])); })).size === 1;
+        for (let j = 0; j < f.h; j++) for (let i = 0; i < f.w; i++) {
+          const at = [(i / f.k - F[o + 14]) / F[o + 11], (j / f.k - F[o + 18]) / F[o + 16]];
+          const z = pts[0][2] - (F[o] * (at[0] - pts[0][0]) + F[o + 1] * (at[1] - pts[0][1])) / F[o + 2];
+          if (!inside(at) || !world.traceLine([...at, z + 1], [...at, z + 8000]).sky) continue; // in a room, or under a wall
+          const t = Math.min(Math.max((data[((f.y + j) * WIDTH + f.x + i) * 4] / 255 - 0.02) / 0.1, 0), 1), key = `${at.map((v) => Math.floor(v / 40))} ${Math.round(z / 40)}`; // as in surface.js
+          if (!cells.has(key)) cells.set(key, new Map());
+          const by = cells.get(key), seen = by.get(f.fi) ?? [0, 0];
+          by.set(f.fi, [seen[0] + t * t * (3 - 2 * t), seen[1] + 1]);
+        }
+      }
+      let places = 0, cut = 0;
+      for (const by of cells.values()) if (by.size > 1) { const all = [...by.values()].map(([sum, n]) => sum / n); places++; if (Math.max(...all) - Math.min(...all) > 0.5) cut++; }
+      return { places, cut };
+    });
+    note(`${places} places where two faces of the ground meet; the shadows stop between them in ${(cut / places * 100).toFixed(1)} %`);
+    assert.ok(places > 300, `${places} places`);
+    assert.ok(cut < places * 0.005, `the shadows are cut in ${(cut / places * 100).toFixed(1)} % of the places`);
+  },
+
+  // Every place of the campus, in four directions, as one sees it when one plays: nothing black, nothing empty.
+  async places(phone, { shot, note, tell }) {
+    await phone.enter();
+    await phone.settle();
+    await phone.page.evaluate(() => { window.__check.size(0.25, 0); });
+    const bad = [];
+    for (const { name, spots } of PATHS.places) for (const way of spots.slice(0, 2)) {
+      const [x, y, z] = way.at(-1);
+      for (const yaw of [0, 90, 180, 270]) {
+        await phone.stand([x, y, z + 1], yaw, 5);
+        await phone.frames(16);
+        const { black, same } = await phone.look();
+        if (black > 0.45 || same > 0.85) { bad.push(`${name} at ${[x, y, z].map(Math.round)}, looking to ${yaw}: ${Math.round(black * 100)} % black, ${Math.round(same * 100)} % of one colour`); await shot(`${name} ${yaw}`); }
+      }
+    }
+    const { textures, buffers, programs } = await phone.page.evaluate(() => window.__check.count());
+    for (const [k, v] of Object.entries({ textures, buffers, programs })) tell(k, v);
+    note(`after the tour: ${Math.round(textures / 1e6)} MB of textures, ${Math.round(buffers / 1e6)} MB of geometry`);
+    assert.deepEqual(bad, []);
+  },
+
+  // The buttons on the screens of small and large phones, both ways up, and on a tablet.
+  async screens(phone, { shot }) {
+    const SIZES = [[667, 375], [844, 390], [932, 430], [375, 667], [430, 932], [1024, 768]], bad = [];
+    const see = async (what, root) => {
+      for (const [width, height] of SIZES) {
+        await phone.page.setViewportSize({ width, height });
+        await phone.frames(3);
+        const wrong = await misplaced(phone, root);
+        if (wrong.length) { bad.push(`${what}, ${width}x${height}: ${wrong.join('; ')}`); await phone.frames(1, 16, { drawn: true }); await shot(`${what} ${width}x${height}`); }
+      }
+      await phone.page.setViewportSize({ width: phone.width, height: phone.height });
+      await phone.frames(3);
+    };
+    await phone.until(() => !document.getElementById('campusBtn').disabled);
+    await see('lobby', '#lobby');
+    await phone.enter();
+    await phone.frames(20);
+    await see('campus', '#touchPad');
+    await phone.page.evaluate(() => { window.__S.foot.play(); });
+    await phone.until(() => window.__S.foot.playing && window.__S.foot.last, { seconds: 30 });
+    await see('football', '#foot');
+    assert.deepEqual(bad, []);
+  },
+};
+export const OPTIONS = { football: { query: 'foot' }, match: { query: 'cs' }, bench: { query: 'bench', sharp: 2 }, quality: { quality: '', sharp: 3 }, objects: { touch: false } };

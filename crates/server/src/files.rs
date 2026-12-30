@@ -46,6 +46,7 @@ fn kind(extension: &str) -> &'static str {
         "ico" => "image/x-icon",
         "jpg" => "image/jpeg",
         "webp" => "image/webp",
+        "ktx2" => "image/ktx2",
         "glb" => "model/gltf-binary",
         "wasm" => "application/wasm",
         "wav" => "audio/wav",
@@ -89,7 +90,12 @@ impl Files {
             _ => {}
         }
         if let Some(file) = url.strip_prefix("/maps/") {
-            return file.strip_suffix(".dsm").filter(|f| map(f)).map(|_| self.root.join("maps").join(file));
+            // the light of the campus is apart: most of the time, nobody needs it
+            return file
+                .strip_suffix(".dsm")
+                .or(file.strip_suffix(".light"))
+                .filter(|f| map(f))
+                .map(|_| self.root.join("maps").join(file));
         }
         let parts: Vec<&str> = url.strip_prefix('/')?.split('/').collect();
         let plain = |p: &&str| !p.is_empty() && !p.starts_with('.') && !p.contains(['\\', ':', '%', '\0']);
@@ -124,7 +130,7 @@ impl Files {
         let mut res = Response::new(Body::empty());
         let out = res.headers_mut();
         // code always revalidates (ETag -> 304); heavy assets that hardly change may be cached for an hour
-        let heavy = [".jpg", ".png", ".webp", ".glb", ".wav"].iter().any(|e| url.ends_with(e));
+        let heavy = [".jpg", ".png", ".webp", ".ktx2", ".glb", ".wav"].iter().any(|e| url.ends_with(e));
         let cache = if heavy { "public, max-age=3600" } else { "no-cache" };
         out.insert(header::CONTENT_TYPE, HeaderValue::from_static(file.kind));
         out.insert(header::ETAG, file.etag.clone());

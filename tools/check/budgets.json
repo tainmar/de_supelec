@@ -1,0 +1,11 @@
+{
+  "about": "What a phone is asked to do in medium quality, the one it gets, at worst over the ten views and the tour of the campus. limit: never more, or the check fails. goal: where we are going, from docs/AUDIT.md. When something gets lighter, lower the limit with it; never raise one without the agreement of a collaborator.",
+  "draws": { "limit": 320, "goal": 300, "unit": "draw calls in one frame" },
+  "triangles": { "limit": 300000, "goal": 300000, "unit": "triangles in one frame" },
+  "passes": { "limit": 8, "goal": 8, "unit": "changes of render target in one frame" },
+  "textures": { "limit": 260000000, "goal": 128000000, "unit": "bytes of textures in memory" },
+  "buffers": { "limit": 115000000, "goal": 80000000, "unit": "bytes of geometry in memory" },
+  "programs": { "limit": 54, "goal": 40, "unit": "shader programs compiled" },
+  "download": { "limit": 10800000, "goal": 6000000, "unit": "bytes downloaded to walk on the campus" },
+  "requests": { "limit": 220, "goal": 100, "unit": "files downloaded to walk on the campus" }
+}

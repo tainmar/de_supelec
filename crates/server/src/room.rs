@@ -1608,6 +1608,32 @@ impl Room {
         }
     }
 
+    /// Feet there, at rest. For the tests.
+    pub fn set_down(&mut self, id: u32, feet: V3) {
+        if let Some(p) = self.players.get_mut(&id) {
+            p.sim.origin = [feet[0], feet[1], feet[2] + 36.0];
+            p.sim.velocity = [0.0; 3];
+            p.trail.clear();
+        }
+    }
+
+    /// How things stand, for the tests.
+    pub fn state(&self, id: u32) -> Value {
+        let around = |v: V3| json!(v.map(|v| num(r2(v))));
+        let people = self.campus.iter().flat_map(|c| &c.people.all);
+        let people: Value = people.map(|p| json!({ "name": p.name, "at": around([p.x, p.y, p.z]), "act": p.act })).collect();
+        let me = self.players.get(&id).map(|p| {
+            json!({
+                "alive": p.alive, "team": p.team, "at": around(p.sim.origin), "velocity": around(p.sim.velocity),
+                "health": p.health, "money": p.money,
+            })
+        });
+        json!({
+            "tick": self.tick, "time": num(self.time), "map": self.map_id, "phase": self.phase.name(), "round": self.round,
+            "score": [self.score[CT], self.score[T]], "players": self.players.len(), "me": me, "people": people,
+        })
+    }
+
     pub fn welcome(&self, id: u32) -> Value {
         let Some(p) = self.players.get(&id) else { return Value::Null };
         let mut out = json!({

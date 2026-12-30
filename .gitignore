@@ -8,3 +8,4 @@ node_modules/
 # Local model library generated from the player’s own files
 /.local/
 /target/
+__pycache__/

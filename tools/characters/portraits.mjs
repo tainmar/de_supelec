@@ -19,8 +19,8 @@ try {
   const pictures = await page.evaluate(async (names) => {
     const THREE = await import('/vendor/three.module.js');
     const { loadPlayers, CharacterModel } = await import('/client/render/players.js');
-    await loadPlayers({ teams: [1], people: true });
     const W = 192, H = 256, renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+    await loadPlayers(renderer, { teams: [1], looks: names, people: true });
     renderer.setSize(W * 2, H * 2);
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(20, W / H, 1, 1000);

@@ -22,6 +22,7 @@ const CODE_ALPHABET: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 // One allowance of announcements for all creators: a script creating rooms in a loop cannot flood every screen.
 const ANNOUNCE_BURST: f64 = 5.0;
 const ANNOUNCE_EVERY: f64 = 5.0; // s
+const MOST_BY_HAND: u64 = 64 * 600; // ticks at once
 
 pub type SharedRoom = Arc<Mutex<Room>>;
 
@@ -43,6 +44,7 @@ pub struct Hub {
     rooms: Mutex<Rooms>,
     random: Random,
     diary: Diary,
+    by_hand: bool,
 }
 
 /// Somebody in a room.
@@ -65,7 +67,34 @@ impl Hub {
         };
         let maps = MAPS.iter().map(|m| load(m.file)).collect::<Result<_, _>>()?;
         let rooms = Rooms { all: vec![], announcements: ANNOUNCE_BURST, announced: Instant::now() };
-        Ok(Self { maps, rooms: Mutex::new(rooms), random: random::secret(), diary })
+        Ok(Self { maps, rooms: Mutex::new(rooms), random: random::secret(), diary, by_hand: false })
+    }
+
+    /// For the tests of tools/check: nothing is left to chance, and time only goes on when `test` is told so.
+    pub fn by_hand(root: &Path, seed: u64, diary: Diary) -> Result<Self, String> {
+        Ok(Self { random: random::seeded(seed), by_hand: true, ..Self::new(root, diary)? })
+    }
+
+    pub fn is_by_hand(&self) -> bool {
+        self.by_hand
+    }
+
+    /// { t: "test", to: [x, y, z] of the feet, ticks, brief }: moves whoever asks there, lets that much time pass, and unless
+    /// brief tells how things stand.
+    /// Nothing at all in the real game.
+    pub fn test(&self, seat: Option<&Seat>, msg: &Value) -> Option<Value> {
+        if !self.by_hand {
+            return None;
+        }
+        let to: Vec<f64> = msg["to"].as_array().into_iter().flatten().filter_map(Value::as_f64).collect();
+        if let (Some(seat), Some(&[x, y, z])) = (seat, to.first_chunk()) {
+            lock(&seat.room).set_down(seat.id, [x, y, z]);
+        }
+        for _ in 0..msg["ticks"].as_u64().unwrap_or(0).min(MOST_BY_HAND) {
+            self.step();
+        }
+        let told = seat.filter(|_| msg["brief"] != true);
+        Some(json!({ "t": "test", "state": told.map(|s| lock(&s.room).state(s.id)) }))
     }
 
     fn new_code(&self, rooms: &Rooms) -> Option<String> {

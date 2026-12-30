@@ -69,6 +69,7 @@ pub struct Football {
     rooms: Arc<Mutex<HashMap<String, Room>>>,
     announce: Announce,
     keep: Keep,
+    seed: Option<u64>,
 }
 
 /// A match as the campus shows it.
@@ -87,12 +88,17 @@ pub struct Summary {
 impl Football {
     /// announce: called when somebody starts a match, which begins half a minute later.
     pub fn new(announce: impl Fn(&Summary) + Send + Sync + 'static) -> Self {
-        Self { rooms: Arc::default(), announce: Arc::new(announce), keep: Arc::new(|_| {}) }
+        Self { rooms: Arc::default(), announce: Arc::new(announce), keep: Arc::new(|_| {}), seed: None }
     }
 
     /// keep: called at the end of a match for each player who is signed in.
     pub fn keeping(self, keep: impl Fn(Played) + Send + Sync + 'static) -> Self {
         Self { keep: Arc::new(keep), ..self }
+    }
+
+    /// For the tests of tools/check: the same match each time, which only goes on when a player sends { t: "test", ticks }.
+    pub fn by_hand(self, seed: u64) -> Self {
+        Self { seed: Some(seed), ..self }
     }
 
     /// Matches with at least one person in them: what a deployment waits for.
@@ -135,7 +141,7 @@ impl Football {
             return Err("full");
         }
         let code = (0..50).map(|_| room::new_code()).find(|c| !rooms.contains_key(c)).ok_or("full")?;
-        let room = Room::open(code.clone(), self.announce.clone(), self.keep.clone());
+        let room = Room::open(code.clone(), self.announce.clone(), self.keep.clone(), self.seed);
         rooms.insert(code, room.clone());
         Ok(room)
     }
@@ -260,7 +266,7 @@ async fn serve(mut ws: WebSocket, football: Football, visitor: Option<Visitor>) 
             message = ws.recv() => {
                 tokens = (tokens + heard.elapsed().as_secs_f64() * PER_SECOND).min(BURST);
                 heard = tokio::time::Instant::now();
-                let heeded = tokens >= 1.0;
+                let heeded = tokens >= 1.0 || football.seed.is_some();
                 if heeded {
                     tokens -= 1.0;
                 }

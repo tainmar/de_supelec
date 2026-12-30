@@ -1,0 +1,23 @@
+[
+  {
+    "map": "residences",
+    "kind": "caught",
+    "x": [-3250, -3240],
+    "y": [-1000, 2000],
+    "why": "Between the slanted top of a block and the invisible wall of the eastern edge of the map: one hangs there, crouched, and only \"Je suis coincé\" helps. Found 29 December 2026."
+  },
+  {
+    "map": "campus",
+    "kind": "caught",
+    "x": [880, 920],
+    "y": [3315, 3352],
+    "why": "In the hollow of the sculpture of the hall, crouched: only \"Je suis coincé\" helps. Found 30 December 2026, filled in the branch of the lab (B1-57), whose maps are compiled again."
+  },
+  {
+    "map": "ecole",
+    "kind": "caught",
+    "x": [880, 920],
+    "y": [3315, 3352],
+    "why": "In the hollow of the sculpture of the hall, crouched: only \"Je suis coincé\" helps. Found 30 December 2026, filled in the branch of the lab (B1-57), whose maps are compiled again."
+  }
+]

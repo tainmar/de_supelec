@@ -1,4 +1,5 @@
 //! Run from the root of the repository: `cargo run --release -p server`. PORT is 3000 unless set.
+//! `-- --test SEED` for the tests of tools/check: the time only goes on when they say so, and nobody outside this computer gets in.
 use axum::serve::ListenerExt;
 use football_server::Football;
 use server::accounts::Accounts;
@@ -19,29 +20,44 @@ use tokio::signal::unix::{SignalKind, signal};
 fn main() -> Result<(), Box<dyn Error>> {
     let traces = telemetry::start();
     let root = PathBuf::from(".");
+    let args: Vec<String> = env::args().skip(1).collect();
+    let seed = match &args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
+        [] => None,
+        ["--test", seed] => Some(seed.parse::<u64>()?),
+        _ => return Err("usage: server [--test SEED]".into()),
+    };
     let (diary, feats) = Diary::new();
-    let hub = Arc::new(Hub::new(&root, diary.clone())?);
+    let hub = Arc::new(match seed {
+        None => Hub::new(&root, diary.clone())?,
+        Some(seed) => Hub::by_hand(&root, seed, diary.clone())?,
+    });
     let told = hub.clone();
     let football = Football::new(move |m| told.announce_football(&m.code, &m.host, m.from.as_ref())).keeping(move |p| {
         diary.write(Some(p.account), Feat::Match { game: "foot", won: p.won, points: p.goals, against: p.against })
     });
+    let football = if let Some(seed) = seed { football.by_hand(seed) } else { football };
     let site = Arc::new(Site { hub, football, files: Arc::new(Files::new(root.clone())), root });
     let port = env::var("PORT").ok().and_then(|p| p.parse().ok()).unwrap_or(3000);
     let (hub, files) = (site.hub.clone(), site.files.clone());
 
     let runtime = tokio::runtime::Runtime::new()?;
     runtime.block_on(async {
-        let accounts = Accounts::from_env();
+        // the tests never write to a database
+        let accounts = if seed.is_some() { Accounts::default() } else { Accounts::from_env() };
         tokio::spawn(accounts.clone().prepare_until_done());
         tokio::spawn(keep_all(accounts.clone(), feats));
         let mut stop = signal(SignalKind::terminate())?;
-        let listener = match TcpListener::bind(("::", port)).await {
+        let everywhere = if seed.is_some() { "127.0.0.1" } else { "::" };
+        let listener = match TcpListener::bind((everywhere, port)).await {
             Ok(both) => both,
+            Err(e) if seed.is_some() => return Err(e),
             Err(_) => TcpListener::bind(("0.0.0.0", port)).await?, // a machine without IPv6
         };
         // Snapshots are small and must leave at once.
         let listener = listener.tap_io(|io| drop(io.set_nodelay(true)));
-        thread::Builder::new().name("game".into()).spawn(move || hub.run())?;
+        if seed.is_none() {
+            thread::Builder::new().name("game".into()).spawn(move || hub.run())?;
+        }
         thread::Builder::new().name("warm up".into()).spawn(move || files.warm_up())?;
         println!("de_supelec server listening on http://localhost:{port}");
         let app = router(site, accounts).into_make_service_with_connect_info::<SocketAddr>();

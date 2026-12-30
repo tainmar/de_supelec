@@ -1,0 +1,12 @@
+[
+  { "name": "parvis", "about": "the forecourt and the south entrance", "at": [49, -2500, 201], "yaw": 90, "pitch": -4 },
+  { "name": "pizzeria", "about": "the pizza stand and the sculpture, from the south entrance", "at": [49, -1420, 237], "yaw": 80, "pitch": 0 },
+  { "name": "cafeteria", "about": "the cafeteria, looking at its tables", "at": [780, -420, 237], "yaw": 195, "pitch": 4 },
+  { "name": "assos", "about": "the corridor of the clubs, its lists on both walls", "at": [-1060, -215, 237], "yaw": 88, "pitch": 0 },
+  { "name": "bde", "about": "the office of the BDE", "at": [-1215, 300, 237], "yaw": 155, "pitch": 6 },
+  { "name": "janet", "about": "the Janet lecture theatre, from the top", "at": [-1123, 4180, 237], "yaw": 90, "pitch": 12 },
+  { "name": "cratere", "about": "the gym, on the court", "at": [300, 1400, 16], "yaw": 110, "pitch": 0 },
+  { "name": "entree-nord", "about": "the north entrance and its stairs", "at": [1180, 5200, 98], "yaw": -90, "pitch": -6 },
+  { "name": "residences", "about": "residence B, from the path", "at": [-5350, 560, 62], "yaw": 12, "pitch": -4 },
+  { "name": "terrains", "about": "trees, tennis and basketball courts, far away", "at": [-2500, -2480, 201], "yaw": 180, "pitch": 4 }
+]

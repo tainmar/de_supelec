@@ -123,11 +123,17 @@ async fn read(
         };
         tokens = (tokens + refilled.elapsed().as_secs_f64() * PER_SECOND).min(BURST);
         refilled = Instant::now();
-        if tokens < 1.0 {
+        if tokens < 1.0 && !hub.is_by_hand() {
             continue;
         }
         tokens -= 1.0;
         let Ok(msg) = serde_json::from_str::<Value>(&text) else { continue };
+        if msg["t"] == "test"
+            && let Some(answer) = hub.test(player.0.as_ref(), &msg)
+        {
+            outbox.send(answer.to_string());
+            continue;
+        }
         // One player's message must never stop the server, which holds everyone's games.
         let handled = catch_unwind(AssertUnwindSafe(|| match &player.0 {
             Some(seat) => lock(&seat.room).on_message(seat.id, &msg),

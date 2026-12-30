@@ -14,6 +14,7 @@ const QUEUE: usize = 8; // inputs kept ahead: more would only be delay
 const DOZE: u32 = 10 * TICK_RATE; // nothing touched: the computer plays for them until they come back
 const WARN: u32 = (5 * 60 - 30) * TICK_RATE;
 const KICK: u32 = 5 * 60 * TICK_RATE; // as IDLE_KICK in crates/sim
+const MOST_BY_HAND: u64 = TICK_RATE as u64; // ticks at once: a browser has to follow
 const PLAYED_TO_WIN: u32 = HALF_TIME as u32 * TICK_RATE; // hands on the match for as long as a half: the win is theirs
 const LETTERS: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -63,11 +64,12 @@ pub struct Room {
 }
 
 impl Room {
-    pub fn open(code: String, announce: Announce, keep: Keep) -> Room {
+    /// seed: for the tests, see Football::by_hand.
+    pub fn open(code: String, announce: Announce, keep: Keep, seed: Option<u64>) -> Room {
         let (to, inbox) = mpsc::channel(1024);
         let summary = Summary { code, host: String::new(), players: 0, max: HUMANS, score: [0, 0], from: None };
         let summary = Arc::new(Mutex::new(summary));
-        tokio::spawn(Live::new(summary.clone(), announce, keep).run(inbox));
+        tokio::spawn(Live::new(summary.clone(), announce, keep, seed).run(inbox));
         Room { to, summary }
     }
 
@@ -120,11 +122,12 @@ struct Live {
     announce: Announce,
     keep: Keep,
     dirty: bool, // who plays has changed
+    seed: Option<u64>,
 }
 
 impl Live {
-    fn new(summary: Arc<Mutex<Summary>>, announce: Announce, keep: Keep) -> Live {
-        let seed = random();
+    fn new(summary: Arc<Mutex<Summary>>, announce: Announce, keep: Keep, by_hand: Option<u64>) -> Live {
+        let seed = by_hand.unwrap_or_else(random);
         // everyone wears something else
         let mut looks: [usize; 15] = std::array::from_fn(|i| i);
         for i in (1..15).rev() {
@@ -141,6 +144,7 @@ impl Live {
             keep,
             code,
             dirty: true,
+            seed: by_hand,
         }
     }
 
@@ -156,7 +160,7 @@ impl Live {
                     Some(m) => self.hear(m),
                     None => return,
                 },
-                late = clock.tick() => {
+                late = clock.tick(), if self.seed.is_none() => {
                     if late.elapsed() > Duration::from_millis(250) {
                         clock.reset();
                     }
@@ -194,6 +198,12 @@ impl Live {
                 let Ok(v) = serde_json::from_str::<Value>(&text) else { return };
                 match v["t"].as_str() {
                     Some("ping") => self.tell(id, json!({ "t": "pong", "c": v["c"] })),
+                    Some("test") if self.seed.is_some() => {
+                        for _ in 0..v["ticks"].as_u64().unwrap_or(0).min(MOST_BY_HAND) {
+                            self.tick();
+                        }
+                        self.tell(id, json!({ "t": "test", "state": self.state() }));
+                    }
                     Some("input") => {
                         if let Some(p) = self.people.get_mut(&id) {
                             p.still = 0;
@@ -215,7 +225,7 @@ impl Live {
         } else {
             fresh = self.players() == 0;
             if fresh {
-                self.m = Match::new(random() as u32);
+                self.m = Match::new(self.seed.unwrap_or_else(random) as u32);
             }
             let Some(slot) = self.m.join(j.team) else { return };
             // they keep the clothes they wear on the campus; whoever wore them takes theirs
@@ -304,6 +314,13 @@ impl Live {
                 self.tell(id, json!({ "t": "quest", "q": "foot" }));
             }
         }
+    }
+
+    /// How things stand, for the tests.
+    fn state(&self) -> Value {
+        let m = &self.m;
+        let players: Vec<_> = m.players.iter().map(|p| [p.pos.0, p.pos.1]).collect();
+        json!({ "tick": m.tick, "phase": format!("{:?}", m.phase), "left": m.phase_t, "clock": m.clock, "half": m.half, "score": m.score, "players": players, "ball": [m.ball.pos.0, m.ball.pos.1, m.ball.z], "people": self.people.len() })
     }
 
     /// What the others see of this match.
@@ -437,7 +454,7 @@ mod tests {
 
     fn live() -> Live {
         let summary = Summary { code: "ABCDE".into(), host: String::new(), players: 0, max: HUMANS, score: [0, 0], from: None };
-        Live::new(Arc::new(Mutex::new(summary)), Arc::new(|_| {}), Arc::new(|_| {}))
+        Live::new(Arc::new(Mutex::new(summary)), Arc::new(|_| {}), Arc::new(|_| {}), None)
     }
 
     #[tokio::test]
@@ -483,6 +500,30 @@ mod tests {
         play(&mut live, [0, 0], &[a, b, c], |m| m.phase == Phase::Play);
         play(&mut live, [0, 3], &[a, b, c], over);
         assert_eq!([&mut winner, &mut loser, &mut late].map(quests), [0, 1, 0]);
+    }
+
+    #[tokio::test]
+    async fn by_hand_the_match_waits_to_be_asked_and_is_the_same_each_time() {
+        let mut ends = vec![];
+        for _ in 0..2 {
+            let mut live = live();
+            live.seed = Some(7);
+            let (id, mut inbox) = enter(&mut live, Some(0));
+            let ask = |live: &mut Live| live.hear(ToRoom::Text { id, text: json!({ "t": "test", "ticks": 60 }).to_string() });
+            while live.m.phase != Phase::End {
+                ask(&mut live);
+            }
+            let answers =
+                std::iter::from_fn(|| inbox.try_recv().ok()).filter(|m| matches!(m, Message::Text(t) if t.contains("\"test\"")));
+            assert_eq!(answers.count() as u32, live.m.tick / 60);
+            ends.push(live.state());
+        }
+        assert_eq!(ends[0], ends[1]);
+
+        let mut real = live();
+        let (id, _inbox) = enter(&mut real, Some(0));
+        real.hear(ToRoom::Text { id, text: json!({ "t": "test", "ticks": 60 }).to_string() });
+        assert_eq!(real.m.tick, 0, "only for the tests");
     }
 
     #[test]

@@ -1,0 +1,42 @@
+// The bots of tools/check/explore.mjs find what they look for, in rooms made for them.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { packMap } from '../shared/mapdata.js';
+import { build } from '../tools/map/compile.mjs';
+import { explore } from '../tools/check/explore.mjs';
+
+const textures = JSON.parse(fs.readFileSync(new URL('../maps/textures.json', import.meta.url), 'utf8')), PAINT = Object.keys(textures)[0];
+const side = (...points) => `${points.map((p) => `( ${p.join(' ')} )`).join(' ')} ${PAINT} [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1`;
+// more: other sides that cut the box
+function box(lo, hi, ...more) {
+  const sides = [0, 1, 2].flatMap((k) => [lo, hi].map((corner, high) => {
+    const step = (axis) => corner.map((v, i) => (i === axis ? v + 1 : v)), a = step((k + 1) % 3), b = step((k + 2) % 3);
+    return high ? side(corner, b, a) : side(corner, a, b);
+  }));
+  return `{\n${[...sides, ...more].join('\n')}\n}`;
+}
+// A closed room of 1000 by 1000, 300 high, its floor at 0.
+function room(floor, ...things) {
+  const walls = [box([-500, -500, 300], [500, 500, 320]), ...[[-520, -500, -500, 500], [500, -500, 520, 500], [-500, -520, 500, -500], [-500, 500, 500, 520]].map(([x0, y0, x1, y1]) => box([x0, y0, -200], [x1, y1, 320]))];
+  const start = '{\n"classname" "info_player_start"\n"origin" "-300 -300 37"\n"angles" "0 0 0"\n}';
+  const map = build([{ file: 'room.map', text: `{\n"classname" "worldspawn"\n${[...walls, ...floor, ...things].join('\n')}\n}\n${start}\n` }], textures);
+  const { entities, textures: names, models, ...arrays } = map;
+  return packMap({ entities, textures: names, models }, arrays);
+}
+const FLAT = [box([-500, -500, -20], [500, 500, 0])];
+const look = async (map) => (await explore({ map, bots: 4, minutes: 8, threads: 2 })).found.map((f) => f.kind);
+
+test('nothing to say about an ordinary room, with a table one can climb', async () => {
+  assert.deepEqual(await look(room(FLAT, box([100, 100, 0], [200, 200, 40]))), []);
+});
+
+test('a hole too deep to climb out of is found', async () => {
+  const around = [box([-500, -500, -200], [100, 500, 0]), box([300, -500, -200], [500, 500, 0]), box([100, -500, -200], [300, 100, 0]), box([100, 300, -200], [300, 500, 0]), box([100, 100, -200], [300, 300, -180])];
+  assert.deepEqual(await look(room(around)), ['no way back']);
+});
+
+test('a slanted edge that holds a player against the wall is found', async () => {
+  const slant = side([455, 0, 40], [455, 1, 40], [480, 0, -3]); // steeper than one can stand on
+  assert.ok((await look(room(FLAT, box([300, -500, 0], [480, 500, 40], slant)))).includes('caught'));
+});

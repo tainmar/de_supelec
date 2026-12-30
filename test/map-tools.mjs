@@ -7,7 +7,7 @@ import { MAPS } from '../shared/maps.js';
 import { World, DIST_EPSILON } from '../shared/collision.js';
 import { BTN } from '../shared/constants.js';
 import { newPlayerState, playerMove, moveFromButtons } from '../shared/pmove.js';
-import { build, readSources } from '../tools/map/compile.mjs';
+import { build, faceLight, readSources } from '../tools/map/compile.mjs';
 
 export function openMap(id) {
   const map = parseMap(fs.readFileSync(new URL(`../maps/${MAPS[id].file}.dsm`, import.meta.url)));
@@ -20,6 +20,9 @@ export function assertUpToDate({ id, map }) {
   // not assert.deepEqual: on buffers this large, writing out the differences takes tens of gigabytes
   const stale = ['planes', 'brushes', 'verts', 'faceInts', 'faceFloats'].filter((k) => !Buffer.from(map[k].buffer).equals(Buffer.from(fresh[k].buffer)));
   if (!isDeepStrictEqual(map.entities, fresh.entities)) stale.push('entities');
+  const lighting = map.lighting ?? fs.readFileSync(new URL(`../maps/${MAPS[id].file}.light`, import.meta.url)); // apart for the campus
+  if (lighting.length !== fresh.lighting.length) stale.push('lighting');
+  else if (!Buffer.from(map.faceLight).equals(Buffer.from(faceLight({ faceInts: map.faceInts, lighting })))) stale.push('faceLight');
   assert.equal(stale.join(', '), '', 'the compiled map differs from its sources: run npm run map');
 }
 

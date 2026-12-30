@@ -34,4 +34,6 @@ The two full checks on `cc2c6de` passed 38 of 39 steps each, including the eight
 
 Keep #91 in draft. In a separate local combination with #76 at `c8579b4`, the reconnection and message checks passed. The two returns took 8.9 and 6.7 seconds and all 18 messages arrived once. The combined check did not change either branch.
 
-Next, check whether [load-after-cut](load-after-cut.md) and [slow-arrival-crowd](slow-arrival-crowd.md) have moved forward. The latter shares its file with #76, #86, #87 and #88. Check the latest dev with these changes and get independent QA again before marking this ready. Keep the thresholds and report any failure.
+An isolated diagnostic for [slow-arrival-crowd](slow-arrival-crowd.md) used the existing `fastServer` clock at speed 1 for the second phone. With server seeds 1 and 2, the visitor met only two people. With seed 2010, ten consecutive visits met four people each and saw the guide for 809 to 813 frames. The 4G settings and every assertion were unchanged. This experiment ran outside the regular check. Keep other scenarios on their own seed and retest after any change to the population.
+
+Next, check whether [load-after-cut](load-after-cut.md) and [slow-arrival-crowd](slow-arrival-crowd.md) have moved forward. The latter shares its file with #76, #84, #86, #87 and #88. Check the latest dev with these changes and get independent QA again before marking this ready. Keep the thresholds and report any failure.

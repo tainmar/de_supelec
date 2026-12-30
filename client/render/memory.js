@@ -70,4 +70,6 @@ const bytes = (list, n, stride, of, scale) => {
 };
 // Unit vectors on four bytes instead of twelve; places in the lightmap, from 0 to 1, on four instead of eight.
 export const directions = (list) => new THREE.BufferAttribute(bytes(list, list.length / 3, 4, Int8Array, 127), 4, true);
+// Places in a picture that repeats: half as many bytes, exact to a tenth of a unit up to 256.
+export const repeats = (list) => new THREE.Float16BufferAttribute(Uint16Array.from(list, THREE.DataUtils.toHalfFloat), 2);
 export const places = (list) => new THREE.BufferAttribute(bytes(list, list.length / 2, 2, Uint16Array, 65535), 2, true);

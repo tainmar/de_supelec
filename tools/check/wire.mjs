@@ -3,14 +3,14 @@ import net from 'node:net';
 
 export async function wire(url) {
   const pairs = new Set();
-  let down = false;
+  let down = false, held = null;
   const proxy = net.createServer((phone) => {
     if (down) { phone.destroy(); return; }
     const server = net.connect(Number(new URL(url).port), '127.0.0.1'), pair = { ends: [phone, server], silent: false };
     pairs.add(pair);
     for (const [from, to] of [[phone, server], [server, phone]]) {
       from.setNoDelay(true);
-      from.on('data', (d) => { if (!pair.silent) to.write(d); });
+      from.on('data', (d) => { if (pair.silent) return; if (held) held.push(() => to.write(d)); else to.write(d); });
       from.on('error', () => {});
       from.on('close', () => { if (!pair.silent) to.destroy(); pairs.delete(pair); });
     }
@@ -22,6 +22,9 @@ export async function wire(url) {
     cut() { down = true; for (const { ends } of pairs) for (const end of ends) end.destroy(); },
     // Nothing goes through any more, and nobody is told. New connections work.
     hush() { for (const pair of pairs) pair.silent = true; },
+    // Everything waits, then arrives at once.
+    hold() { held ??= []; },
+    release() { const all = held ?? []; held = null; for (const send of all) send(); },
     mend() { down = false; },
     close() { this.cut(); proxy.close(); },
   };

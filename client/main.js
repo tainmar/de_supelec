@@ -584,8 +584,10 @@ function lastVisit() {
 
 // No news from the server, for now: nothing moves, and the screen says why.
 const isCut = () => !!S.link?.lost;
+let cutBox = null; // where it says so: the bubbles leave that place free
 function showCut() {
   $('cut').classList.toggle('hidden', !(S.connected && (isCut() || foot.cut)));
+  cutBox = $('cut').classList.contains('hidden') ? null : $('cut').getBoundingClientRect();
 }
 // Nobody walks on alone meanwhile. What is still held when the network is back counts, but not what was only tapped: no late shot.
 function onLost(lost) {
@@ -1428,8 +1430,8 @@ function send(obj) {
 }
 // For what the player expects to arrive, now or once the network is back.
 function sendSurely(obj) {
-  const told = S.link?.keep(obj, S.seq) ?? true;
-  if (isCut()) toast(told ? 'Ce sera envoyé dès le retour du réseau' : 'Trop de messages en attente : celui-ci ne partira pas');
+  if (!(S.link?.keep(obj) ?? true)) toast('Trop de messages en attente : celui-ci ne partira pas');
+  else if (isCut()) toast('Ce sera envoyé dès le retour du réseau');
 }
 
 // Tells the server that someone is there: it shows as away, then removes, those who touch nothing (RULES.awayAfter, idleKick).
@@ -1460,9 +1462,12 @@ function onMessage(m) {
     }
     case 's': onSnapshot(m); break;
     case 'r': onRoster(m); break;
+    case 'heard': if (m.no) toast('Trop de messages d’un coup : le dernier n’est pas parti'); break;
     case 'chat': {
+      if (m.c <= S.said) break; // told again after a cut, in case it had not arrived
+      S.said = m.c;
       const p = { name: m.n, team: m.tm };
-      if (S.stroll) sayAloud(m.id, p.name, m.m);
+      if (S.stroll && !m.old) sayAloud(m.id, p.name, m.m);
       hud.chat(p.name, S.stroll ? 0 : p.team, m.m, { teamOnly: !!m.to, dead: !!m.d });
       break;
     }
@@ -1493,6 +1498,7 @@ function onWelcome(m) {
   reportInput();
   S.myId = m.id;
   S.seed = m.seed;
+  S.said = m.c;
   S.code = m.code;
   S.name = m.name;
   S.stroll = !!m.stroll;
@@ -1573,8 +1579,6 @@ function onSnapshot(m) {
   S.snaps.push({ tm: m.tm, bodies });
   while (S.snaps.length > 2 && S.snaps[1].tm < renderTime() - 500) S.snaps.shift();
   if (S.snaps.length > 64) S.snaps.shift();
-
-  S.link?.seen(m.ack, S.seq);
 
   const before = S.game;
   S.game = m.g;
@@ -2509,7 +2513,7 @@ function updateHud(now, dt) {
 }
 
 // The first minute of a newcomer, see guide.js.
-const guide = new Guide({ store, send: (m) => S.link?.keep(m, S.seq), people, labels, keys: () => LAYOUTS[layout].move, touch: () => S.touch });
+const guide = new Guide({ store, send: (m) => S.link?.keep(m), people, labels, keys: () => LAYOUTS[layout].move, touch: () => S.touch });
 
 // ------------------------------------------------------------------ main loop
 
@@ -2598,7 +2602,7 @@ function frame(now) {
     updateAimAssist(dt);
     S.acc += dt;
     let n = 0;
-    while (S.acc >= TICK_DT && n < 16) { if (!isCut() && !S.link?.fresh) tick(); S.acc -= TICK_DT; n++; }
+    while (S.acc >= TICK_DT && n < 16) { if (!isCut()) tick(); S.acc -= TICK_DT; n++; }
     if (S.acc > TICK_DT * 4) S.acc = 0;
     if (keys.size || mouseButtons || touch.fingers.size) reportInput(now); // held down: no new event
     if (now - S.lastPingSent > 2000) { S.lastPingSent = now; send({ t: 'ping', c: now, rtt: S.rtt }); }
@@ -2622,7 +2626,7 @@ function frame(now) {
     }
     if (S.stroll) people.update(renderTime(), dt, camera, S.world, S.worldRenderer.mirror?.visible ? S.worldRenderer : null);
     openEye(outputPass, S.worldRenderer.fineLight, foot.playing ? foot.stage.middle() : camera.position, dt, now); // the camera of a match is behind a wall
-    labels.update(camera, now, hud.hintBox);
+    labels.update(camera, now, hud.hintBox, cutBox);
     utility.update(serverNow(), camera, S.world);
     effects.update(dt);
     S.worldRenderer.update(camera, S.cafe, serverNow(), foot.playing ? foot.stage.middle() : undefined);
@@ -2667,4 +2671,4 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Debug hook for testing (state is client-side only; the server stays authoritative).
-if (params.get('debug') === '1') window.__S = Object.assign(S, { leaveOut, people, guide, foot, effects, renderer, composer, camera, setCameraFrom, settings, quality, sharpness });
+if (params.get('debug') === '1') window.__S = Object.assign(S, { leaveOut, people, guide, quests, foot, effects, renderer, composer, camera, setCameraFrom, settings, quality, sharpness });

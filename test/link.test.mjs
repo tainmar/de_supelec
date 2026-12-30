@@ -95,50 +95,61 @@ test('when nothing arrives for three seconds one is told, and three seconds late
   assert.deepEqual(heard(), ['found', 'welcome']);
 });
 
+const back = (heard = 0) => ({ t: 'welcome', code: 'ABCDE', key: KEY, back: 1, heard });
+const say = (m) => ({ t: 'chat', m });
+const told = (n) => sockets[n].sent.filter((m) => m.t !== 'campus' && m.t !== 'back').map((m) => [m.k, m.m ?? m.team]);
+
 test('of the words written during a cut, one knows which will not leave', () => {
-  const link = enter(), say = (m) => ({ t: 'chat', m });
+  const link = enter();
+  link.keep(say('a')); link.keep(say('b')); // sent, but nothing says that they have arrived
   sockets[0].cut();
-  assert.deepEqual([1, 2, 3, 4, 5, 6, 7].map((n) => link.keep(say(n), 10)), [true, true, true, true, true, false, false], 'as many as the server hears at once');
-  assert.ok(link.keep({ t: 'team', team: 'T' }, 10), 'the rest is not counted with them');
+  assert.deepEqual(Array.from({ length: 10 }, (_, n) => link.keep(say(n))), [...Array(8).fill(true), false, false], 'as many as may wait on the server');
+  assert.ok(link.keep({ t: 'team', team: 'T' }), 'the rest is not counted with them');
   sockets[1].open();
-  sockets[1].say({ t: 'welcome', code: 'ABCDE', key: KEY, back: 1 });
-  link.seen(10, 11);
-  assert.equal(sockets[1].sent.filter((m) => m.t === 'chat').length, 5);
-  assert.ok(link.keep(say(8), 12), 'and one speaks again');
+  sockets[1].say(back());
+  assert.equal(sockets[1].sent.filter((m) => m.t === 'chat').length, 10);
+  sockets[1].say({ t: 'heard', k: 4 });
+  assert.ok(link.keep(say('c')), 'and one speaks again');
 });
 
 test('what must arrive is said again by the next connection, unless the server had it', () => {
-  const link = enter(), told = (n) => sockets[n].sent.filter((m) => m.t !== 'campus' && m.t !== 'back'), say = (m) => ({ t: 'chat', m });
-  link.keep(say('one'), 10);
-  link.seen(10, 12); // of the commands sent since, none has arrived: nothing is known of the word
-  link.keep(say('two'), 12);
-  link.seen(12, 14); // the first one was before the command 12
-  assert.deepEqual(told(0), [say('one'), say('two')]);
+  const link = enter();
+  link.keep(say('one')); link.keep(say('two'));
+  assert.deepEqual(told(0), [[1, 'one'], [2, 'two']]);
+  sockets[0].say({ t: 'heard', k: 1 });
   sockets[0].cut();
-  link.keep(say('three'), 14);
-  for (const team of ['T', 'CT']) link.keep({ t: 'team', team }, 14); // they changed their mind
+  link.keep(say('three'));
+  for (const team of ['T', 'CT']) link.keep({ t: 'team', team }); // they changed their mind
   sockets[1].open();
-  sockets[1].say({ t: 'welcome', code: 'ABCDE', key: KEY, back: 1 });
   assert.deepEqual(told(1), [], 'not before the server says what it had');
-  link.seen(13, 14); // the word was before a command that it saw
-  assert.deepEqual(told(1), [say('three'), { t: 'team', team: 'CT' }]);
-  link.seen(14, 15); link.seen(15, 16);
+  sockets[1].say(back(2)); // the second one had arrived, though nobody could say so
+  assert.deepEqual(told(1), [[3, 'three'], [5, 'CT']]);
+  sockets[1].say({ t: 's' }); sockets[1].say({ t: 's' });
   assert.equal(told(1).length, 2, 'once');
-  // cut again: all of it had arrived
+  sockets[1].say({ t: 'heard', k: 3 }); sockets[1].say({ t: 'heard', k: 5 });
   sockets[1].cut();
   sockets[2].open();
-  sockets[2].say({ t: 'welcome', code: 'ABCDE', key: KEY, back: 1 });
-  link.seen(15, 20);
+  sockets[2].say(back(5));
   assert.deepEqual(told(2), []);
   // silent, then it speaks again: only what was written meanwhile leaves
-  link.keep(say('four'), 20);
+  link.keep(say('four'));
   pass(4000);
-  link.keep(say('five'), 20);
-  assert.deepEqual(told(2), [say('four')]);
+  link.keep(say('five'));
+  assert.deepEqual(told(2), [[6, 'four']]);
   sockets[2].say({ t: 'pong' });
-  link.seen(22, 24);
-  link.seen(23, 25);
-  assert.deepEqual(told(2), [say('four'), say('five')]);
+  assert.deepEqual(told(2), [[6, 'four'], [7, 'five']]);
+});
+
+test('a word that left on the old connection as the new one took over leaves again under the same number', () => {
+  const link = enter();
+  pass(3500);
+  link.keep(say('one')); // the network holds everything back
+  pass(3500);
+  sockets[1].open();
+  sockets[0].say({ t: 's' }); // then lets go: the first one speaks again
+  assert.deepEqual(told(0), [[1, 'one']]);
+  sockets[1].say(back(0)); // but the server had given the place to the second one before the word came
+  assert.deepEqual(told(1), [[1, 'one']], 'the server listens to it once');
 });
 
 test('the connection that is replaced does not say goodbye', () => {

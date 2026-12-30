@@ -55,6 +55,9 @@ const UNSTUCK_AGAIN: f64 = 60000.0;
 /// Bytes waiting for a browser too slow to read them, above which snapshots are skipped.
 const TOO_SLOW: usize = 1 << 20;
 const MOST_EVENTS: usize = 500; // that wait for the next snapshot of one player
+const WORDS_AT_ONCE: f64 = 5.0; // then one a second
+const WORDS_WAITING: usize = 10; // for that second to pass, of each player: see WORDS in client/link.js
+const WORDS_KEPT: usize = 30; // for whoever comes back after a cut
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Planted {
@@ -150,6 +153,10 @@ pub struct Player {
     roster_due: bool,
     last_chat: Option<f64>,
     chat_tokens: f64,
+    /// what they wrote faster than one may speak, and is said as soon as they may: in which team, and whether only for it
+    to_say: VecDeque<(String, Team, bool)>,
+    /// number of the last message dealt with, among those that their page says again until it knows that it arrived
+    heard: u64,
     /// sheets of an exam they may still ask for, and when that was counted
     pub exam_tokens: (f64, f64),
     /// last time a key, the mouse or the screen was touched, as told by the client. None: a page too old to tell it
@@ -167,6 +174,8 @@ pub struct Player {
     pub grade: Option<(f64, String)>,
     /// the exam they are sitting
     pub sheet: Option<Sheet>,
+    /// how many they were given
+    pub sheets: u32,
     /// none for someone who is not signed in
     pub account: Option<i64>,
 }
@@ -260,6 +269,9 @@ pub struct Room {
     pub events: Vec<Value>,
     /// those of the last snapshots, with their tick, for whoever skipped one
     past_events: Vec<(u64, Value)>,
+    /// the last words of the players and when they were said, for whoever was cut off. How many were ever said: each has a number
+    words: VecDeque<(f64, Value)>,
+    said: u64,
     pub roster_dirty: bool,
     last_roster_sent: f64,
     pub empty_since: Option<Instant>,
@@ -331,6 +343,8 @@ impl Room {
             world_version: 1,
             events: vec![],
             past_events: vec![],
+            words: VecDeque::new(),
+            said: 0,
             roster_dirty: true,
             last_roster_sent: f64::NEG_INFINITY,
             empty_since: Some(Instant::now()),
@@ -402,7 +416,9 @@ impl Room {
             last_people: 0,
             roster_due: true,
             last_chat: None,
-            chat_tokens: 5.0,
+            chat_tokens: WORDS_AT_ONCE,
+            to_say: VecDeque::new(),
+            heard: 0,
             exam_tokens: (EXAM_BURST, self.time),
             grade: None,
             last_input: None,
@@ -414,6 +430,7 @@ impl Room {
             look: None,
             rounds: 0,
             sheet: None,
+            sheets: 0,
             account: None,
         };
         self.players.insert(id, p);
@@ -471,8 +488,14 @@ impl Room {
         if let Some((people, tour)) = self.campus.as_ref().and_then(|c| Some((&c.people, c.people.tours.get(&p.id)?))) {
             p.tell(json!({ "e": "guide", "s": tour.stage.name(), "n": people.all[tour.person].id }));
         }
-        if let Some((_, grade)) = p.grade.as_ref().filter(|(at, _)| self.time - at < rules::COME_BACK * 1000.0) {
+        let lately = |at: f64| self.time - at < rules::COME_BACK * 1000.0;
+        if let Some((_, grade)) = p.grade.as_ref().filter(|(at, _)| lately(*at)) {
             p.link.send(grade.clone());
+        }
+        for (_, words) in self.words.iter().filter(|(at, words)| lately(*at) && may_hear(p.team, words)) {
+            let mut again = words.clone();
+            again["old"] = json!(1);
+            p.link.send(again.to_string()); // the page knows by their number those that it has shown
         }
         self.roster_dirty = true;
         Some(p.id)
@@ -1420,6 +1443,7 @@ impl Room {
         }
         self.check_idle();
         self.wait_for_lost();
+        self.ids().into_iter().for_each(|id| self.speak(id));
         let bodies = self.player_bodies();
         let reopened = self.cafe.step(&mut self.world, self.time, &bodies);
         let bodies = self.bodies();
@@ -1674,6 +1698,19 @@ impl Room {
     pub fn on_message(&mut self, id: u32, msg: &Value) {
         let time = self.time;
         let Some(p) = self.players.get_mut(&id) else { return }; // removed, but the connection is not closed yet
+        // the page says it again when a cut leaves it in doubt (client/link.js): once is enough
+        if let Some(number) = msg["k"].as_u64() {
+            let known = number <= p.heard;
+            p.heard = p.heard.max(number);
+            let mut answer = json!({ "t": "heard", "k": number });
+            if !known && msg["t"] == "chat" && p.to_say.len() >= WORDS_WAITING {
+                answer["no"] = json!(1); // it will not be said
+            }
+            p.link.send(answer.to_string());
+            if known {
+                return;
+            }
+        }
         let text = |key: &str| msg[key].as_str();
         match text("t").unwrap_or("") {
             "c" => self.commands(id, &msg["c"]),
@@ -1706,24 +1743,35 @@ impl Room {
 
     fn chat(&mut self, id: u32, text: &str, team_only: bool) {
         let Some(p) = self.players.get_mut(&id) else { return };
+        let text = clean(text, &[]);
+        if !text.is_empty() && p.to_say.len() < WORDS_WAITING {
+            p.to_say.push_back((cut(&text, 120).to_owned(), p.team, team_only));
+            self.speak(id);
+        }
+    }
+
+    // Says what they wrote, five words at once and then one a second.
+    fn speak(&mut self, id: u32) {
+        let Some(p) = self.players.get_mut(&id).filter(|p| !p.to_say.is_empty()) else { return };
         let since = p.last_chat.map_or(0.0, |t| self.time - t);
         p.last_chat = Some(self.time);
-        p.chat_tokens = (p.chat_tokens + since / 1000.0).min(5.0);
+        p.chat_tokens = (p.chat_tokens + since / 1000.0).min(WORDS_AT_ONCE);
         if p.chat_tokens < 1.0 {
             return;
         }
+        let Some((text, team, team_only)) = p.to_say.pop_front() else { return };
         p.chat_tokens -= 1.0;
-        let text = clean(text, &[]);
-        if text.is_empty() {
-            return;
-        }
-        let team = p.team;
-        let out = json!({
-            "t": "chat", "id": id, "n": p.name, "tm": team, "m": cut(&text, 120), "to": i32::from(team_only), "d": i32::from(!p.alive),
-        })
-        .to_string();
-        for q in self.players.values().filter(|q| !team_only || q.team == team) {
+        self.said += 1;
+        let words = json!({
+            "t": "chat", "c": self.said, "id": id, "n": p.name, "tm": team, "m": text, "to": i32::from(team_only), "d": i32::from(!p.alive),
+        });
+        let out = words.to_string();
+        for q in self.players.values().filter(|q| may_hear(q.team, &words)) {
             q.link.send(out.clone());
+        }
+        self.words.push_back((self.time, words));
+        if self.words.len() > WORDS_KEPT {
+            self.words.pop_front();
         }
     }
 
@@ -1758,12 +1806,18 @@ impl Room {
         let mut out = json!({
             "t": "welcome", "id": id, "code": self.code, "seed": p.seed, "tm": num(self.time), "tk": self.tick,
             "name": p.name, "map": self.map_id, "stroll": i32::from(self.campus.is_some()), "key": p.key, "back": i32::from(p.visit > 0),
+            "heard": p.heard, "c": self.said,
         });
         if let Some(campus) = &self.campus {
             out["people"] = campus.people.roster();
         }
         out
     }
+}
+
+/// Some words are for a team only.
+fn may_hear(team: Team, words: &Value) -> bool {
+    words["to"] == 0 || words["tm"] == team
 }
 
 /// Is it true for JavaScript?

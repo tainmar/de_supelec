@@ -24,6 +24,22 @@ test('a bubble hides neither the key one may press, nor another bubble', () => {
   assert.deepEqual(box('c'), aside, 'the one beside it stays above its head');
 });
 
+test('while the network is away, no bubble goes behind the banner that says so', () => {
+  const labels = new Labels({ clientWidth: 844, clientHeight: 390, append() {} }), camera = new PerspectiveCamera(60, 844 / 390, 1, 9000), banner = { left: 340, right: 505, top: 54, bottom: 82 };
+  camera.updateMatrixWorld();
+  const box = (id) => { const l = labels.all.get(id); return { left: l.x - l.w * l.k / 2, right: l.x + l.w * l.k / 2, top: l.y - l.h * l.k, bottom: l.y }; };
+  const over = (p, q) => p.left < q.right && p.right > q.left && p.top < q.bottom && p.bottom > q.top;
+  // a group that talks, close by: their bubbles are one above the other, up to the banner
+  for (const [id, x, y] of [['a', 0, 20], ['b', 4, 23], ['c', -6, 26], ['d', 95, 30]]) labels.set(id, 'speech', 'Élève', 'Salut !', (v) => v.set(x, y, -100));
+  labels.update(camera, 0);
+  assert.ok(['a', 'b', 'c'].some((id) => over(box(id), banner)), 'one would');
+  const aside = box('d');
+  labels.update(camera, 0, null, banner);
+  for (const id of ['a', 'b', 'c']) assert.ok(!over(box(id), banner) && box(id).top > banner.bottom, id);
+  for (const [p, q] of [['a', 'b'], ['b', 'c'], ['a', 'c']]) assert.ok(!over(box(p), box(q)), p + q);
+  assert.deepEqual(box('d'), aside, 'the one beside it stays above its head');
+});
+
 test('a « ? » does not start a line alone', () => {
   assert.equal(typeset('Tu cherches le « vieux PC » ? Moi aussi !'), 'Tu cherches le «\u00a0vieux PC\u00a0»\u00a0? Moi aussi\u00a0!');
   assert.equal(typeset('Oui. Non'), 'Oui. Non');

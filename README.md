@@ -18,7 +18,7 @@ The game's interface is in French; its labels are quoted below as they appear on
 
 Open [the website](https://supelec.procrastination.land), choose a nickname and one of the 15 characters, and enter. The others see you as that character, and you keep it when you come back from a match or on your next visit. In a match, the teams keep their own looks. Everyone arrives on the same campus, with no team and no weapon (a second campus opens when 24 players are on the first).
 
-Whoever has never been here is met by a student with a football, who shows them the way to the gym and, on the way, each gesture when it is of use (`client/guide.js`, `crates/server/src/guide.rs`). **Passer**, beside each gesture, or X ends it, and it never comes back. Somebody who opens an invite link goes straight to the match and meets nobody.
+Whoever has never been here is met by a student with a football, who shows them the way to the gym and, on the way, each gesture when it is of use (`client/guide.js`, `crates/server/src/guide.rs`). **Passer**, beside each gesture, or X ends it, and it never comes back. The invite link of a match goes straight to it: the student comes afterwards, on the first walk on the campus. The link of a football match leads to the court without the student.
 
 | Key | Action |
 |---|---|

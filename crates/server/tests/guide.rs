@@ -1,11 +1,14 @@
 //! The student who meets a newcomer and takes them to the gym: crates/server/src/guide.rs.
 mod common;
-use common::{Drive, Ear, join, room};
+use common::{Drive, Ear, join, room, seeded_room};
 use serde_json::{Value, json};
 use server::guide::Stage;
-use server::people::{LINES, Person};
+use server::people::{Job, LINES, PATHS, Person, Point, route};
+use server::random::{seeded, whole};
 use server::room::Room;
-use sim::campus::{SPEED, SPRINT, TALK_REACH};
+use server::ways::round_to;
+use sim::campus::{SPEED, SPRINT, TALK_REACH, WALK};
+use sim::collision::PART;
 use sim::constants::btn;
 use sim::doors::Swing;
 use sim::math::hypot;
@@ -352,6 +355,9 @@ fn the_others_see_the_ball_and_get_an_answer_too() {
     let (a, _) = newcomer(&mut r, "Alice");
     follow(&mut r, a, Stage::Lead, true);
     r.seconds(5.0);
+    while r.time - person(&r, a).spoke < 1000.0 {
+        r.step(); // they do not speak to two people at once
+    }
     let (x, y, z, number) = (person(&r, a).x, person(&r, a).y, person(&r, a).z, person(&r, a).id);
     r.put(bob, [x + 40.0, y, z + 36.0]);
     r.say(bob, json!({ "t": "talk", "n": number }));
@@ -411,4 +417,226 @@ fn the_sculpture_is_spoken_of_in_front_of_it() {
         follow_a_little(&mut r, a);
     }
     assert!(person(&r, a).y > 2600.0 && person(&r, a).y < 3330.0, "{}", person(&r, a).y);
+}
+
+/// Looks at the guide while the others live, and at how they move.
+#[derive(Default)]
+struct Watch {
+    /// for half a second: where they were, and whether they seemed to walk or run
+    past: VecDeque<([f64; 3], bool)>,
+}
+
+impl Watch {
+    fn step(&mut self, r: &mut Room, id: u32) {
+        r.step();
+        if !r.tick.is_multiple_of(4) || stage(r, id) == Some(Stage::Over) {
+            return;
+        }
+        let (p, now) = (person(r, id), stage(r, id).unwrap());
+        let at = [p.x, p.y, p.z];
+        // from the shins to the head, and from one shoulder to the other. A leaf of a door makes way
+        let shoulders = [[0.0, 0.0], [8.0, 0.0], [-8.0, 0.0], [0.0, 8.0], [0.0, -8.0]];
+        for (up, [dx, dy]) in [30.0, 45.0, 60.0].into_iter().flat_map(|up| shoulders.map(|s| (up, s))) {
+            let there = |q: [f64; 3]| [q[0] + dx, q[1] + dy, q[2] + up];
+            let t = r.world.trace_line(there(self.past.back().map_or(at, |(q, _)| *q)), there(at));
+            let leaf = t.ent >= PART && r.world.parts[(t.ent - PART) as usize].hinge.is_some();
+            assert!(leaf || !t.startsolid && t.fraction == 1.0, "through a wall at {at:?}, {now:?}");
+        }
+        let under = |[dx, dy]: [f64; 2]| {
+            let [x, y] = [p.x + dx * 1.75, p.y + dy * 1.75];
+            r.world.trace_line([x, y, p.z + 30.0], [x, y, p.z - 60.0]).endpos[2]
+        };
+        let floor = shoulders.map(under).into_iter().fold(f64::NEG_INFINITY, f64::max);
+        // less than a step
+        assert!((-10.0..18.0).contains(&(p.z - floor)), "the floor is at {floor} under {at:?}, {now:?}");
+        self.past.push_back((at, p.act == "walk" || p.act == "run"));
+        if self.past.len() > 8 {
+            self.past.pop_front();
+            let legs = self.past.iter().zip(self.past.iter().skip(1));
+            let gone: f64 = legs.map(|((a, _), (b, _))| hypot(&[b[0] - a[0], b[1] - a[1]])).sum();
+            let walks = self.past.iter().all(|(_, walks)| *walks);
+            assert!(gone > 5.0 || !walks, "a {} on the spot at {at:?}, {now:?}", p.act);
+        }
+    }
+
+    /// The newcomer goes through these places, with the keys.
+    fn walk(&mut self, r: &mut Room, id: u32, keys: i32, way: &[[f64; 2]]) {
+        for [x, y] in way {
+            let from = r.time;
+            loop {
+                let o = r.players[&id].sim.origin;
+                if hypot(&[x - o[0], y - o[1]]) < 40.0 {
+                    break;
+                }
+                assert!(r.time - from < 20_000.0, "stuck at {o:?} on the way to {x} {y}");
+                r.press(id, btn::FORWARD | keys, 0.0, (y - o[1]).atan2(x - o[0]).to_degrees());
+                self.step(r, id);
+            }
+        }
+    }
+}
+
+const PAST_THE_DOORS: [[f64; 2]; 3] = [[49.0, -2000.0], [49.0, -1640.0], [130.0, -1450.0]];
+
+#[test]
+fn whoever_goes_past_without_a_word_is_followed_round_the_walls_and_joined() {
+    let cafeteria = [&PAST_THE_DOORS[..], &[[330.0, -1290.0]]].concat();
+    let east_wing = [&PAST_THE_DOORS[..], &[[500.0, -1264.0], [1000.0, -1100.0], [1115.0, -330.0]]].concat();
+    let west = [&PAST_THE_DOORS[..], &[[-48.0, -1280.0], [-976.0, -1248.0]]].concat();
+    let forecourt = vec![[60.0, -2700.0], [80.0, -3300.0]];
+    for (seed, keys) in (1..=5).flat_map(|seed| [(seed, 0), (seed, btn::SPRINT)]) {
+        for way in [&cafeteria, &east_wing, &west, &forecourt] {
+            let mut r = seeded_room("campus", seed);
+            let (a, _) = newcomer(&mut r, "Alice");
+            let mut watch = Watch::default();
+            watch.walk(&mut r, a, keys, way);
+            r.press(a, 0, 0.0, 0.0);
+            r.p(a).sim.velocity = [0.0; 3];
+            let from = r.time;
+            let o = r.players[&a].sim.origin;
+            let apart = |r: &Room| hypot(&[person(r, a).x - o[0], person(r, a).y - o[1]]);
+            while stage(&r, a) == Some(Stage::Come) || apart(&r) > TALK_REACH {
+                watch.step(&mut r, a);
+                assert!(r.time - from < 15_000.0, "{:?} at {:?}, not at {o:?}", stage(&r, a), (person(&r, a).x, person(&r, a).y));
+            }
+            r.say(a, json!({ "t": "talk", "n": person(&r, a).id }));
+            for _ in 0..64 * 12 {
+                watch.step(&mut r, a); // and away with them
+            }
+            assert!(!matches!(stage(&r, a), Some(Stage::Come | Stage::Meet)), "they heard the answer");
+        }
+    }
+}
+
+#[test]
+fn wherever_a_newcomer_goes_the_guide_walks_like_anybody() {
+    let parvis = PATHS.places.iter().position(|p| p.name == "Parvis").unwrap();
+    for seed in 1..=30 {
+        let (mut r, random) = (seeded_room("campus", seed), seeded(seed + 100));
+        let (a, _) = newcomer(&mut r, "Alice");
+        let mut way: VecDeque<Point> = VecDeque::new();
+        let mut from = parvis;
+        for _ in 0..4 {
+            let to = whole(&random, PATHS.places.len());
+            let spot = &PATHS.places[to].spots[whole(&random, PATHS.places[to].spots.len())];
+            way.extend(route(from, to).iter().chain(spot).chain(spot.iter().rev()));
+            from = to;
+        }
+        let (speed, walks) = ([WALK, SPEED, SPRINT][whole(&random, 3)], random() * 40_000.0);
+        let mut watch = Watch::default();
+        while r.time < 60_000.0 {
+            let mut left = if r.time < walks { speed / 64.0 } else { 0.0 };
+            while let Some(q) = way.front().filter(|_| left > 0.0) {
+                let o = r.players[&a].sim.origin;
+                let to = [q[0] - o[0], q[1] - o[1], q[2] + 36.0 - o[2]];
+                let d = hypot(&[to[0], to[1]]);
+                let k = if d <= left { 1.0 } else { left / d };
+                r.put(a, std::array::from_fn(|i| o[i] + to[i] * k));
+                r.p(a).sim.velocity = [to[0] / d.max(1.0) * speed, to[1] / d.max(1.0) * speed, 0.0];
+                left -= d;
+                if k == 1.0 {
+                    way.pop_front();
+                }
+            }
+            if r.time >= walks {
+                r.p(a).sim.velocity = [0.0; 3];
+            }
+            watch.step(&mut r, a);
+        }
+    }
+}
+
+#[test]
+fn when_no_way_leads_to_the_newcomer_the_guide_stands_and_calls_then_gives_up() {
+    let mut r = room("campus");
+    quiet(&mut r);
+    let (a, ear) = newcomer(&mut r, "Alice");
+    r.put(a, [0.0, -1700.0, 507.0]); // on the roof of the entrance
+    let mut watch = Watch::default();
+    (0..64 * 15).for_each(|_| watch.step(&mut r, a));
+    let (x, y) = (person(&r, a).x, person(&r, a).y);
+    (0..64 * 10).for_each(|_| watch.step(&mut r, a));
+    assert_eq!((person(&r, a).x, person(&r, a).y), (x, y), "they stay there");
+    assert!(["wave", "talk"].contains(&person(&r, a).act), "{}", person(&r, a).act);
+    r.steps(9);
+    assert!(said(&ear, &LINES.guide.wait) && !said(&ear, &LINES.guide.lost));
+    r.seconds(40.0);
+    assert_eq!(stage(&r, a), Some(Stage::Over));
+    assert!(said(&ear, &LINES.guide.lost));
+}
+
+#[test]
+fn from_anywhere_one_can_go_round_to_the_forecourt() {
+    let parvis = PATHS.places.iter().position(|p| p.name == "Parvis").unwrap();
+    let way = &PATHS.routes["5-19"]; // from the gym to the cafeteria
+    let q = way[way.len() / 2];
+    let back = [[q[0] + 20.0, q[1], q[2], -1.0], q];
+    let round = round_to(&back, parvis);
+    assert_eq!((&round[..2], round.last()), (&back[..], route(5, parvis).last()));
+    let known = |a: &Point, b: &Point| {
+        let legs = PATHS.routes.values().flat_map(|w| w.windows(2)).chain([&back[..]]);
+        a == b || legs.into_iter().any(|l| (l[0], l[1]) == (*a, *b) || (l[1], l[0]) == (*a, *b))
+    };
+    assert!(round.windows(2).all(|w| known(&w[0], &w[1])), "only by the ways of the campus");
+}
+
+#[test]
+fn a_door_does_not_shut_in_the_face_of_whoever_opened_it_because_another_newcomer_comes() {
+    let mut r = room("campus");
+    quiet(&mut r);
+    let (a, _) = newcomer(&mut r, "Alice");
+    follow(&mut r, a, Stage::Run, true);
+    r.say(a, json!({ "t": "guide", "no": true }));
+    let (i, [x, y]) = door(&r, "aile_est_1");
+    assert!(r.doors.all[i].is_open());
+    let (b, _) = newcomer(&mut r, "Bob");
+    assert_eq!(stage(&r, b), Some(Stage::Come));
+    let z = r.players[&a].sim.origin[2];
+    for away in [60.0, 300.0, 500.0] {
+        r.put(a, [x, y - away, z]);
+        r.seconds(5.0);
+        assert!(r.doors.all[i].is_open(), "Alice is {away} away");
+    }
+    r.put(a, [x, y + 1500.0, z]);
+    r.seconds(4.0);
+    assert!(!r.doors.all[i].is_open(), "and Bob will have it to open");
+}
+
+#[test]
+fn only_the_one_who_opened_the_door_is_thanked() {
+    let mut r = room("campus");
+    quiet(&mut r);
+    // each needs a student
+    let second = r.campus.as_ref().unwrap().people.all.iter().rposition(|p| p.job == Job::Student && p.z == -5000.0).unwrap();
+    r.campus.as_mut().unwrap().people.all[second].seated = false;
+    let (a, ear_a) = newcomer(&mut r, "Alice");
+    let (b, ear_b) = newcomer(&mut r, "Bob");
+    follow(&mut r, a, Stage::Lead, true);
+    follow(&mut r, b, Stage::Lead, true);
+    while [a, b].iter().any(|id| stage(&r, *id) != Some(Stage::Door)) {
+        assert!([a, b].iter().all(|id| matches!(stage(&r, *id), Some(Stage::Lead | Stage::Door))), "both wait at the door");
+        [a, b].iter().for_each(|id| follow_a_little(&mut r, *id));
+    }
+    let (_, [x, y]) = door(&r, "aile_est_1");
+    let z = r.players[&a].sim.origin[2];
+    r.put(a, [x, y - 60.0, z]);
+    r.press(a, btn::USE, 0.0, 90.0);
+    r.steps(12);
+    assert_eq!((stage(&r, a), stage(&r, b)), (Some(Stage::Run), Some(Stage::Run)));
+    // everybody hears both of them
+    let words = |ear: &Ear, id: u32| -> Vec<Value> {
+        ear.events("ev", "say").into_iter().filter(|e| e["n"] == person(&r, id).id).map(|e| e["s"].clone()).collect()
+    };
+    let thanked = |words: Vec<Value>| words.iter().any(|w| LINES.guide.thanks.iter().any(|l| w == l.as_str()));
+    assert!(thanked(words(&ear_a, a)) && !thanked(words(&ear_b, b)));
+}
+
+#[test]
+fn what_a_guide_says_fits_in_a_bubble_and_fits_everybody() {
+    let g = &LINES.guide;
+    let all = [&g.meet, &g.go, &g.busy, &g.cafe, &g.door, &g.thanks, &g.push, &g.run, &g.hall, &g.wait, &g.there, &g.lost];
+    for line in all.into_iter().flatten() {
+        assert!(!line.trim().is_empty() && line.chars().count() < 110, "{line}");
+        assert!(!line.contains("un nouveau") && !line.contains("une nouvelle"), "{line}");
+    }
 }

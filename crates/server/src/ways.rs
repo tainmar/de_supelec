@@ -1,0 +1,141 @@
+//! How one of the people reaches somebody who may stand anywhere (guide.rs): along the ways of maps/campus.paths.json, which
+//! go round the walls and the furniture, then the last steps over the floor, if nothing is in between.
+use crate::people::{PATHS, Point, route};
+use sim::collision::World;
+use sim::math::{V3, hypot};
+
+/// Instead of the free space around, for a point aside of the ways: whoever goes there comes back by the same steps.
+pub const ASIDE: f64 = -1.0;
+const FEET: f64 = 36.0; // under the middle of a body
+const STRIDE: f64 = 16.0;
+const STEP: f64 = 18.0; // as high as one goes up without a jump
+const FAR: f64 = 900.0; // from a way: nobody goes there
+const TRIES: usize = 24;
+
+fn middle(q: &Point) -> V3 {
+    [q[0], q[1], q[2] + FEET]
+}
+pub fn length(way: &[Point]) -> f64 {
+    way.windows(2).map(|w| hypot(&[w[1][0] - w[0][0], w[1][1] - w[0][1]])).sum()
+}
+
+/// The place of a way nearest to somebody.
+pub struct Near {
+    /// after which of its points, and how far from there
+    pub leg: usize,
+    pub along: f64,
+    pub at: Point,
+    pub far: f64,
+}
+
+/// o: the middle of a body. Another floor is far.
+pub fn nearest(way: &[Point], o: V3) -> Near {
+    let mut best = Near { leg: 0, along: 0.0, at: way[0], far: f64::INFINITY };
+    for (leg, w) in way.windows(2).enumerate() {
+        let (dx, dy) = (w[1][0] - w[0][0], w[1][1] - w[0][1]);
+        let l = hypot(&[dx, dy]).max(1.0);
+        let along = (((o[0] - w[0][0]) * dx + (o[1] - w[0][1]) * dy) / l).clamp(0.0, l);
+        let at: Point = std::array::from_fn(|k| w[0][k] + (w[1][k] - w[0][k]) * along / l);
+        let far = hypot(&[at[0] - o[0], at[1] - o[1], ((at[2] + FEET - o[2]).abs() - 40.0).max(0.0) * 6.0]);
+        if far < best.far {
+            best = Near { leg, along, at, far };
+        }
+    }
+    best
+}
+
+// Straight over the floor from a to b, with the height of the floor at each stride. None when something is in the way, unless
+// it is less than `reach` before b and one sees over it: a table, a railing.
+fn steps(world: &World, a: &Point, b: &Point, reach: f64) -> Option<Vec<Point>> {
+    let l = hypot(&[b[0] - a[0], b[1] - a[1]]);
+    let n = (l / STRIDE).ceil().max(1.0);
+    let mut way = vec![*a];
+    for k in 1..=n as usize {
+        let [x, y, z, _] = way[k - 1];
+        let k = k as f64 / n;
+        let (tx, ty) = (a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k);
+        // lifted less under a low lintel
+        let floor = [STEP, STEP / 2.0, 1.0].into_iter().find_map(|up| {
+            let z = z + FEET;
+            let ahead = world.player_trace([x, y, z + up], [tx, ty, z + up], 0, &[]);
+            let down = world.player_trace([tx, ty, z + up], [tx, ty, z - STEP - 1.0], 0, &[]);
+            let clear = !ahead.startsolid && ahead.fraction == 1.0 && !down.startsolid && down.fraction < 1.0;
+            clear.then_some(down.endpos[2] - FEET)
+        });
+        let Some(floor) = floor else {
+            let near = hypot(&[b[0] - x, b[1] - y]) < reach && (b[2] - z).abs() < 60.0;
+            let seen = || world.trace_line([x, y, z + 60.0], [b[0], b[1], b[2] + 60.0]).fraction == 1.0;
+            return (near && seen()).then_some(way);
+        };
+        way.push([tx, ty, floor, ASIDE]);
+    }
+    ((b[2] - way[way.len() - 1][2]).abs() < 60.0).then_some(way)
+}
+
+// By the shortest of the ways that pass near both.
+fn by_a_way(world: &World, from: &Point, to: &Point, reach: f64) -> Option<Vec<Point>> {
+    let mut all: Vec<_> = PATHS
+        .routes
+        .values()
+        .map(|way| (way, nearest(way, middle(from)), nearest(way, middle(to))))
+        .filter(|(_, on, off)| on.far < FAR && off.far < FAR)
+        .map(|(way, on, off)| {
+            let (a, b) = (length(&way[..=on.leg]) + on.along, length(&way[..=off.leg]) + off.along);
+            // twice as long aside of the ways, or one would leave them too early
+            ((b - a).abs() + (on.far + off.far) * 2.0, b < a, way, on, off)
+        })
+        .collect();
+    all.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let mut blocked: Vec<Point> = vec![]; // many ways pass by the same places
+    for (_, back, way, on, off) in all {
+        let known = |q: &Point| blocked.iter().any(|b| hypot(&[b[0] - q[0], b[1] - q[1], b[2] - q[2]]) < 12.0);
+        if blocked.len() >= TRIES {
+            return None;
+        }
+        if known(&on.at) || known(&off.at) {
+            continue;
+        }
+        let Some(last) = steps(world, &off.at, to, reach) else {
+            blocked.push(off.at);
+            continue;
+        };
+        let Some(mut whole) = steps(world, from, &on.at, 0.0) else {
+            blocked.push(on.at);
+            continue;
+        };
+        if let Some(there) = whole.last_mut() {
+            *there = on.at;
+        }
+        if back {
+            whole.extend(way[off.leg + 1..=on.leg].iter().rev());
+        } else {
+            whole.extend(&way[on.leg + 1..=off.leg]);
+        }
+        whole.extend(last);
+        return Some(whole);
+    }
+    None
+}
+
+/// To somebody whose middle is at `o`, or as near as `reach`. back: from where one stands, the steps back to one of the ways.
+/// None when nobody gets there: behind a counter, between two rows of seats, on a roof.
+pub fn towards(world: &World, back: &[Point], o: V3, reach: f64) -> Option<Vec<Point>> {
+    let (from, anchor) = (back.first()?, back.last()?);
+    let to = [o[0], o[1], o[2] - FEET, ASIDE];
+    steps(world, from, &to, reach).or_else(|| by_a_way(world, from, &to, reach)).or_else(|| {
+        let way = by_a_way(world, anchor, &to, reach).filter(|_| back.len() > 1)?;
+        Some([back, &way].concat())
+    })
+}
+
+/// To the middle of a place, by one end of the way they are on: long, but always there.
+pub fn round_to(back: &[Point], place: usize) -> Vec<Point> {
+    let Some(anchor) = back.last() else { return vec![] };
+    let on = PATHS.routes.iter().map(|(name, way)| (name, way, nearest(way, middle(anchor))));
+    let Some((name, way, on)) = on.min_by(|a, b| a.2.far.total_cmp(&b.2.far)) else { return back.to_vec() };
+    let end = name.split('-').next().and_then(|n| n.parse().ok()).unwrap_or(place);
+    let mut whole = back.to_vec();
+    whole.extend(way[..=on.leg].iter().rev());
+    whole.extend(route(end, place));
+    whole
+}

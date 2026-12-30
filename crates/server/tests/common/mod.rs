@@ -17,8 +17,15 @@ static LOADED: LazyLock<Vec<Arc<Map>>> = LazyLock::new(|| {
 });
 
 pub fn room(map: &str) -> Room {
+    drawn(map, random::secret())
+}
+/// The same people at the same places each time.
+pub fn seeded_room(map: &str, seed: u64) -> Room {
+    drawn(map, random::seeded(seed))
+}
+fn drawn(map: &str, random: random::Random) -> Room {
     let i = map_named(map).unwrap();
-    Room::new("TEST".into(), LOADED[i].clone(), MAPS[i].id, false, MAPS[i].stroll, random::secret())
+    Room::new("TEST".into(), LOADED[i].clone(), MAPS[i].id, false, MAPS[i].stroll, random)
 }
 
 /// A browser that keeps all it receives.

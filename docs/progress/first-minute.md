@@ -5,7 +5,7 @@ priority: P1
 domain: gameplay
 gpu: no
 assignee: JustinPar
-files: client/guide.js, client/main.js, client/people.js, client/render/players.js, client/index.html, client/style.css, crates/server/src/guide.rs, crates/server/src/people.rs, crates/server/data/lines.json, shared/doors.js, crates/sim/src/doors.rs
+files: client/guide.js, client/main.js, client/people.js, client/render/players.js, client/index.html, client/style.css, crates/server/src/guide.rs, crates/server/src/ways.rs, crates/server/src/people.rs, crates/server/data/lines.json, shared/doors.js, crates/sim/src/doors.rs
 ---
 
 ## What the player will see
@@ -22,10 +22,12 @@ A student with a football under their arm comes to meet whoever has never been h
 ## Where it stands
 
 - The server leads the walk (`crates/server/src/guide.rs`): the student stops in front of the newcomer, waits for whoever lags, calls them, and gives up after a while. Six at a time at most.
+- Somebody who walks or sprints past without a word is followed, by the ways of the campus and then over the floor if nothing is in between (`crates/server/src/ways.rs`). Where nobody can go, the student stays at the end of the last way, calls, and gives up after 40 seconds. `crates/server/tests/guide.rs` looks at each of their steps, for newcomers who go anywhere: no wall, feet on the floor, no running on the spot.
 - The page shows the gestures (`client/guide.js`): one at a time, gone once made, and none to somebody who makes them without being told. « Passer », beside each of them, or X at any moment, ends it all. The browser remembers it (`desupelec.guide`).
-- The others do not open the door that the newcomer is about to open. One that a player left open shuts again before the newcomer gets near it, or only the first one would ever learn. Either of the two doors side by side will do.
+- The others do not open the door that the newcomer is about to open. One that a player left open shuts again before the newcomer gets near it, or only the first one would ever learn. Either of the two doors side by side will do. It does not shut as long as any player is within 700 units of it, and only the one who opened it is thanked.
+- In the gym, once on the court, the button plays football, even right in front of the student or of another player.
 - Everybody sees the ball, and whoever speaks to a guide who is not theirs gets an answer.
 - A fault of the doors came out of it, repaired on both sides: right in the middle of a double door, the look passed between the two leaves, and « Ouvrir la porte » went away.
 - `tools/check/browser.mjs`: lifting one finger lifted the other. The scenarios that use two thumbs do so now.
 
-Left for later: the guide always goes to the gym, whatever the hour or the people there.
+Left for later: the guide always goes to the gym, whatever the hour or the people there. Several guides who wait at the same door stand inside one another.

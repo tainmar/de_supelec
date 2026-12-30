@@ -10,7 +10,7 @@ use sim::cafeteria::{self, Cafeteria};
 use sim::campus;
 use sim::collision::{Map, PART, PlayerBox, World, player_box};
 use sim::constants::*;
-use sim::doors::Doors;
+use sim::doors::{Door, Doors, Swing};
 use sim::hitzones::ray_player;
 use sim::math::{V3, along, cos, dist, hypot, pow, r2, round, rv2, sin};
 use sim::player;
@@ -937,7 +937,7 @@ impl Room {
         let hands_free = !p.sim.defusing && p.sim.plant_start == 0.0;
         if use_pressed && hands_free && (live || self.phase == Phase::Warmup) {
             let eye = p.sim.eye();
-            self.use_ahead(eye, cmd);
+            self.use_ahead(id, eye, cmd);
         }
         for event in events {
             self.happened(id, event, cmd, rt);
@@ -958,7 +958,7 @@ impl Room {
     }
 
     // The coffee machines or the door in front of the eyes.
-    fn use_ahead(&mut self, eye: V3, cmd: &Cmd) {
+    fn use_ahead(&mut self, id: u32, eye: V3, cmd: &Cmd) {
         let done = match self.cafe.action(&self.world, eye, cmd.pitch, cmd.yaw, self.time) {
             Some(action) => {
                 let bodies = self.player_bodies();
@@ -966,7 +966,12 @@ impl Room {
             }
             None => {
                 let bodies = self.bodies();
-                self.doors.activate(&mut self.world, eye, cmd.pitch, cmd.yaw, self.time, &bodies)
+                let moved = self.doors.activate(&mut self.world, eye, cmd.pitch, cmd.yaw, self.time, &bodies);
+                let now = |d: &Door| d.last == Some(Swing { open: true, at: self.time, held: None });
+                if let (true, Some(door), Some(campus)) = (moved, self.doors.all.iter().position(now), &mut self.campus) {
+                    campus.people.opened(id, door);
+                }
+                moved
             }
         };
         if done {

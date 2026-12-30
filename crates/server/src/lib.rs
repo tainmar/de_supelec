@@ -16,4 +16,5 @@ pub mod random;
 pub mod results;
 pub mod room;
 pub mod telemetry;
+pub mod ways;
 pub mod web;

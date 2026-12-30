@@ -3,6 +3,7 @@
 //! collision test, and they are not obstacles. Positions are on the floor, in game units; everything is decided here.
 use crate::guide::{Stage, Tour};
 use crate::random::Random;
+use crate::ways::{ASIDE, length, nearest};
 use serde::Deserialize;
 use serde_json::{Value, json};
 use sim::campus::{ACTS, TALK_REACH, place_at};
@@ -22,7 +23,7 @@ const PUT_AWAY: f64 = 1200.0; // nobody nearer: one puts the ball away
 const DEG: f64 = 180.0 / std::f64::consts::PI;
 const NEVER: f64 = -1e9;
 
-/// x, y, floor, and free space around
+/// x, y, floor, and free space around, or ways::ASIDE
 pub type Point = [f64; 4];
 
 #[derive(Deserialize)]
@@ -35,7 +36,7 @@ pub struct PlacePaths {
 #[derive(Deserialize)]
 pub struct Paths {
     pub places: Vec<PlacePaths>,
-    pub routes: HashMap<String, Vec<Point>>,
+    pub routes: BTreeMap<String, Vec<Point>>,
 }
 
 #[derive(Deserialize)]
@@ -225,18 +226,20 @@ impl Person {
         OnWay { x: mix(0), y: mix(1), z: mix(2), free: mix(3), dx: (b[0] - a[0]) / l, dy: (b[1] - a[1]) / l }
     }
 
-    // Moves towards where the way says one should be: on its right side, and out of the way of a player.
+    // Moves towards where the way says one should be: on its right side, and out of the way of a player. In the middle for a
+    // guide, who hurries through narrow places.
     pub fn follow(&mut self, share: f64) {
         let OnWay { x, y, free, dx, dy, .. } = self.on(self.s);
-        let side = self.side.min(free - 6.0).max(0.0);
+        let side = if self.guide { 0.0 } else { self.side.min(free - 6.0).max(0.0) };
         let l = hypot(&self.push);
         let pushed = ((free - 2.0).max(0.0) / if l == 0.0 { 1.0 } else { l }).min(1.0);
         let wx = x + dy * side + self.push[0] * pushed;
         let wy = y - dx * side + self.push[1] * pushed;
         self.x += (wx - self.x) * share;
         self.y += (wy - self.y) * share;
-        let late = if share < 1.0 { self.speed.unwrap_or(0.0) / 5.0 } else { 0.0 };
-        self.z = self.on(self.s - late).z; // it lags behind by that much
+        // it lags behind by that much, on the stairs as well
+        let late = self.speed.unwrap_or(0.0) * DT * (1.0 - share) / share;
+        self.z = self.on(self.s - late).z;
         self.yaw = direction(dy, dx);
     }
 }
@@ -257,11 +260,6 @@ impl Person {
         self.speed.unwrap_or(0.0)
     }
 
-    /// Where the way leads.
-    pub fn end(&self) -> Option<Point> {
-        self.way.as_ref().and_then(|w| w.points.last().copied())
-    }
-
     /// Length of the last points of the way.
     pub fn last_points(&self, n: usize) -> f64 {
         self.way.as_ref().map_or(0.0, |w| self.length - w.at[w.at.len().saturating_sub(n + 1)])
@@ -279,31 +277,38 @@ impl Person {
         points
     }
 
-    /// Goes on for one step, at that speed after a moment.
+    /// Are they at the end of their way?
+    pub fn arrived(&self) -> bool {
+        self.s >= self.length
+    }
+
+    /// From the place of their way where they are (their body is a little behind it, and on its right side) back to where they
+    /// last left the ways of the campus: only one point as long as they are on them.
+    pub fn back(&mut self) -> Vec<Point> {
+        let OnWay { x, y, z, free, .. } = self.on(self.s);
+        let Some(Way { points, .. }) = &self.way else { return vec![[x, y, z, ASIDE]] };
+        if points[self.leg][3] != ASIDE && points[self.leg + 1][3] != ASIDE {
+            return vec![[x, y, z, free]];
+        }
+        let left = points[..=self.leg].iter().rposition(|q| q[3] != ASIDE).unwrap_or(0);
+        [vec![[x, y, z, ASIDE]], points[left..=self.leg].iter().rev().copied().collect()].concat()
+    }
+
+    /// Goes on for one step, at that speed after a moment, and stops at the end of the way.
     pub fn go(&mut self, want: f64) {
+        let want = want.min((self.length - self.s) * 4.0 + 8.0);
         let before = self.speed.unwrap_or(want);
         let speed = before + (want - before) * 0.35;
-        self.speed = Some(speed);
         self.s = (self.s + speed * DT).min(self.length);
+        self.speed = Some(if self.arrived() { 0.0 } else { speed });
         self.follow(1.0 - exp(-DT * 9.0));
     }
 
     /// How far behind them on the way somebody is (negative: ahead), and how far aside.
     pub fn behind(&self, o: V3) -> (f64, f64) {
         let Some(Way { points, at }) = &self.way else { return (0.0, 0.0) };
-        let mut best = (0.0, f64::INFINITY);
-        for (w, s) in points.windows(2).zip(at) {
-            let (dx, dy) = (w[1][0] - w[0][0], w[1][1] - w[0][1]);
-            let l = hypot(&[dx, dy]).max(1.0);
-            let t = (((o[0] - w[0][0]) * dx + (o[1] - w[0][1]) * dy) / l).clamp(0.0, l);
-            let mix = |k: usize| w[0][k] + (w[1][k] - w[0][k]) * t / l;
-            // another floor is far
-            let d = hypot(&[mix(0) - o[0], mix(1) - o[1], ((mix(2) + 36.0 - o[2]).abs() - 40.0).max(0.0) * 6.0]);
-            if d < best.1 {
-                best = (self.s - (s + t), d);
-            }
-        }
-        best
+        let near = nearest(points, o);
+        (self.s - at[near.leg] - near.along, near.far)
     }
 }
 
@@ -572,6 +577,13 @@ impl People {
         p.length = at[at.len() - 1];
         p.way = Some(Way { points: way, at });
         (p.s, p.leg, p.act) = (0.0, 0, "walk");
+    }
+
+    /// On another way, without a break in their pace. past: how they came to its start, where they are.
+    pub fn turn_to(&mut self, i: usize, past: &[Point], way: &[Point]) {
+        let s = length(past);
+        self.send(i, [past, way].concat());
+        self.all[i].s = s;
     }
 
     // ---- every tick of the room

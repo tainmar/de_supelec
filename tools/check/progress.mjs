@@ -1,3 +1,10 @@
+// Only the summary counts. Test names can contain words like "pass 90 seconds".
+export function passed(output) {
+  const summary = /^(?:#|ℹ) pass (\d+)\r?$/m.exec(output);
+  if (!summary) throw new Error('Missing pass count in the Node test summary');
+  return Number(summary[1]);
+}
+
 // Give a slow game time to finish. A page that no longer answers cannot stop the clock watching it.
 export async function whileMoving(played, page, seconds) {
   const ms = seconds * 1000;

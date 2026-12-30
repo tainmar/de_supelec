@@ -12,7 +12,7 @@ import path from 'node:path';
 import { ROOT, SHARE, Phone, launch, startServer } from './browser.mjs';
 import { compare } from './compare.mjs';
 import { explore } from './explore.mjs';
-import { whileMoving } from './progress.mjs';
+import { passed, whileMoving } from './progress.mjs';
 import { OPTIONS, SCENARIOS } from './scenarios.mjs';
 import { VIEWS, takeViews } from './views.mjs';
 
@@ -66,7 +66,10 @@ async function tests(built) {
   if (!wanted('code')) return;
   if (built) {
     await step('tests in rust', async () => `${[...(await command('cargo', ['test', '--locked'])).matchAll(/(\d+) passed/g)].reduce((a, m) => a + Number(m[1]), 0)} passed`);
-    await step('tests in javascript', async () => `${/pass (\d+)/.exec(await command('node', ['--test', ...fs.readdirSync(path.join(ROOT, 'test')).filter((f) => f.endsWith('.test.mjs')).map((f) => 'test/' + f)]))[1]} passed`);
+    await step('tests in javascript', async () => {
+      const files = fs.readdirSync(path.join(ROOT, 'test')).filter((f) => f.endsWith('.test.mjs')).map((f) => 'test/' + f);
+      return `${passed(await command('node', ['--test', ...files]))} passed`;
+    });
   }
   await step('football in the browser is the one of the sources', async () => {
     const file = path.join(ROOT, 'client/football/match.wasm'), before = fs.readFileSync(file);

@@ -1,11 +1,11 @@
 ---
 title: Two windows are not a crash
-status: ready
+status: in-progress
 priority: P2
 domain: bugs
 gpu: no
-assignee: none
-files: client/quality.js, client/main.js, test/quality.test.mjs
+assignee: JustinPar
+files: client/quality.js, client/main.js, test/quality.test.mjs, tools/check/scenarios.mjs
 ---
 
 ## What the player will see
@@ -20,4 +20,10 @@ No more « Ton téléphone a coupé la dernière visite », nor low quality for 
 
 ## Where it stands
 
-Not started. The mark a visit leaves while it arrives is shared by all the windows of a browser: it has to say whose it is, and whether that one is still alive.
+The mark that a visit leaves while it arrives was one for the whole browser: a second window took that of the first one for a crash. Each window now writes its own, and holds a lock of the browser as long as it arrives. The browser gives the lock back when the page is gone, whatever took it. A mark whose lock is held is that of a visit going on.
+
+Browsers only have these locks on a safe address (https, or this computer). Elsewhere, a mark means a crash, as before.
+
+The page asks for the locks before anything else: it waits for the answer 300 ms at most, and does as before without one.
+
+Next: the scenario `quality`, which opens a second window while the first one arrives, then the QA.

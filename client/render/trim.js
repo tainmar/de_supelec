@@ -29,7 +29,7 @@ const STYLES = {
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const GROUND = new Set(['grass', 'red_concrete', 'asphalt', 'path_dirt', 'pave_rose', 'kerb']);
-const FLOORS = new Set(['tnnl_crt1b', 'tk_fabricblu', 'bib_wood', 'bib_table', 'ikgrndte', 'inox', 'janet_stage']), CEILINGS = new Set(['core_urban_027', 'flat_ceiling']); // of rooms
+const FLOORS = new Set(['lab_floor', 'tnnl_crt1b', 'tk_fabricblu', 'bib_wood', 'bib_table', 'ikgrndte', 'inox', 'janet_stage']), CEILINGS = new Set(['core_urban_027', 'flat_ceiling']); // of rooms
 // Inside the school: the painted walls, those whose panels stand on a pale skirting, and what people walk on there. The gym, the
 // kitchens and the lecture theatre have floors of their own.
 const PLASTER = new Set(['fifties_wall03', 'generic99', 'murblanc', 'lab1_skr3', 'c3a2a_tnk1b', 'bib_yellow', 'logo', 'logoblak']), PANELS = new Set(['murrouge', 'murorange', 'murvert', 'bib_panel']);

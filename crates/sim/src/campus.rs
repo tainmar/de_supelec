@@ -60,7 +60,7 @@ pub struct Place {
     pub feet: [f64; 2],
 }
 
-pub static PLACES: [Place; 45] = [
+pub static PLACES: [Place; 46] = [
     Place { name: "Entrée nord", min: [616.0, 3990.0], max: [1746.0, 4460.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
     Place { name: "Parvis nord", min: [0.0, 4000.0], max: [1960.0, 5680.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
     Place { name: "Self du RU", min: [-334.0, -545.0], max: [421.0, -224.0], feet: [-1000000000.0, 130.0] },
@@ -95,6 +95,7 @@ pub static PLACES: [Place; 45] = [
     Place { name: "Aile est", min: [669.0, -1400.0], max: [1626.0, 490.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
     Place { name: "Grand hall", min: [671.0, 490.0], max: [1619.0, 3997.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
     Place { name: "Hall nord", min: [-1521.0, 3240.0], max: [671.0, 4100.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
+    Place { name: "La fosse", min: [3800.0, 2916.0], max: [4725.0, 4244.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
     Place { name: "Galerie du gymnase", min: [-651.0, 740.0], max: [671.0, 1148.0], feet: [130.0, f64::INFINITY] },
     Place { name: "Cour intérieure", min: [-651.0, -245.0], max: [671.0, 1148.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
     Place { name: "Court de tennis", min: [-5560.0, -4400.0], max: [-4500.0, -3450.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },

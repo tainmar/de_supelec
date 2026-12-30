@@ -73,8 +73,10 @@ impl Room {
         let answered = |i: usize| answers.get(i).and_then(Value::as_f64);
         let grade = sheet.right.iter().enumerate().filter(|(i, r)| answered(*i) == Some(**r as f64)).count() * EXAM_POINTS;
         let out =
-            json!({ "t": "grade", "s": sheet.subject, "g": grade, "ok": grade > PASS_ABOVE, "r": sheet.right, "w": sheet.why });
-        p.link.send(out.to_string());
+            json!({ "t": "grade", "s": sheet.subject, "g": grade, "ok": grade > PASS_ABOVE, "r": sheet.right, "w": sheet.why })
+                .to_string();
+        p.link.send(out.clone());
+        p.grade = Some((self.time, out));
         self.diary.write(p.account, Feat::Exam { subject: sheet.subject, grade });
     }
 

@@ -163,6 +163,8 @@ pub struct Player {
     pub look: Option<&'static str>,
     /// rounds played in this team against someone, see quests.rs
     pub rounds: u32,
+    /// their last grade and when it was given: it may not have reached them
+    pub grade: Option<(f64, String)>,
     /// the exam they are sitting
     pub sheet: Option<Sheet>,
     /// none for someone who is not signed in
@@ -402,6 +404,7 @@ impl Room {
             last_chat: None,
             chat_tokens: 5.0,
             exam_tokens: (EXAM_BURST, self.time),
+            grade: None,
             last_input: None,
             away: false,
             warned: 0,
@@ -467,6 +470,9 @@ impl Room {
         // the one who shows them around went on meanwhile, or gave up
         if let Some((people, tour)) = self.campus.as_ref().and_then(|c| Some((&c.people, c.people.tours.get(&p.id)?))) {
             p.tell(json!({ "e": "guide", "s": tour.stage.name(), "n": people.all[tour.person].id }));
+        }
+        if let Some((_, grade)) = p.grade.as_ref().filter(|(at, _)| self.time - at < rules::COME_BACK * 1000.0) {
+            p.link.send(grade.clone());
         }
         self.roster_dirty = true;
         Some(p.id)
@@ -956,12 +962,15 @@ impl Room {
             let &[seq, pitch, yaw, buttons, slot, rt, ..] = c.as_slice() else { continue };
             let Some(p) = self.players.get_mut(&id) else { return };
             let seq = int32(seq);
+            if seq <= p.last_seq {
+                continue;
+            }
+            p.last_seq = seq; // even if it is dropped: the page must know that it has arrived, with all that was said before it
             // more commands than real time allows: drop
-            if seq <= p.last_seq || p.credit < 1 {
+            if p.credit < 1 {
                 continue;
             }
             p.credit -= 1;
-            p.last_seq = seq;
             let slot = usize::try_from(int32(slot)).ok().filter(|s| *s <= 5).unwrap_or(0);
             let cmd = Cmd {
                 seq,

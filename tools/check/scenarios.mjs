@@ -49,7 +49,7 @@ async function onABadNetwork(first, query, play, start = () => startServer({ see
     const phone = await Phone.open(first.context.browser(), { ...server, url: network.url }, { query, ...options });
     await play(phone, network, server);
     // what Chrome says of a network that fails is not a mistake of the page
-    first.problems.push(...phone.problems.filter((p) => !/WebSocket connection to|ERR_(CONNECTION|EMPTY|NETWORK|SOCKET)/.test(p)), ...server.said);
+    first.problems.push(...phone.problems.filter((p) => !/WebSocket connection to|ERR_(CONNECTION|EMPTY|INTERNET|NETWORK|SOCKET)/.test(p)), ...server.said);
     await phone.close();
   } finally { network.close(); server.stop(); }
 }
@@ -688,6 +688,41 @@ export const SCENARIOS = {
     });
   },
 
+  // A football match that ends during the cut: whoever comes back is told how, once.
+  async 'last-whistle'(first, { shot }) {
+    await onABadNetwork(first, 'foot', async (phone, network, server) => {
+      const end = () => text(phone, '#footSay.on');
+      await phone.enter('Zinedine');
+      let code, state = {}, speed = 1;
+      while (!code) { code = (await (await fetch(server.url + '/foot/matches')).json())[0]?.code; await sleep(100); }
+      const hand = new WebSocket(server.url.replace('http', 'ws') + '/foot');
+      hand.on('open', () => hand.send(JSON.stringify({ t: 'watch', code })));
+      hand.on('message', (d, binary) => { const m = !binary && JSON.parse(d); if (m.t === 'test') state = m.state; });
+      const clock = setInterval(() => { if (hand.readyState === 1) hand.send(JSON.stringify({ t: 'test', ticks: speed })); }, 1000 / 60);
+      try {
+        await phone.until(() => window.__S.foot.playing && window.__S.foot.last, { seconds: 30 });
+        speed = 30;
+        for (let i = 0; !(state.half === 1 && state.clock < 10); i++) { assert.ok(i < 400, JSON.stringify(state)); await phone.stick(i % 2 ? 0.8 : -0.8, 0); await sleep(100); }
+        speed = 1;
+        await phone.stick();
+        await cutOff(phone, network);
+        speed = 10;
+        while (state.phase !== 'End') await sleep(20);
+        speed = 1;
+        await sleep(300);
+        await backAgain(phone, network);
+        await phone.until(() => /Match nul|Victoire/.test(document.querySelector('#footSay.on')?.textContent), { seconds: 5 });
+        assert.doesNotMatch(await end(), /revanche/, 'too late to say when');
+        await shot('told afterwards', phone);
+        await phone.page.evaluate(() => document.getElementById('footSay').classList.remove('on'));
+        await cutOff(phone, network);
+        await backAgain(phone, network);
+        await sleep(500);
+        assert.doesNotMatch(await end().catch(() => ''), /Match nul|Victoire/, 'once');
+      } finally { clearInterval(clock); hand.terminate(); }
+    }, fastServer);
+  },
+
   // Two in a match, one drops for a few seconds: the round goes on, with their team, their money and the score.
   async dropped(first, { note }) {
     await onABadNetwork(first, 'cs', async (phone, network, server) => {
@@ -823,6 +858,13 @@ export const SCENARIOS = {
         await phone.page.setViewportSize({ width, height });
         await sleep(100);
         covered.push(...await hiddenByCut(phone, '#topbar'));
+        if (width < height) continue; // the phone asks to be turned
+        await phone.tap('.t-buy');
+        await phone.until(() => document.getElementById('buyMenu').checkVisibility(), { seconds: 5 });
+        covered.push(...await hiddenByCut(phone, '#buyMenu .panel'));
+        await phone.page.locator('#buyClose').scrollIntoViewIfNeeded();
+        await phone.tap('#buyClose');
+        await phone.until(() => !document.getElementById('buyMenu').checkVisibility(), { seconds: 5 });
       }
       await phone.page.setViewportSize({ width: phone.width, height: phone.height });
       await sleep(100);
@@ -856,6 +898,15 @@ export const SCENARIOS = {
       const [X, Y] = await at();
       assert.ok(Math.hypot(X - x, Y - y) > 40, 'and one plays on');
       bob.leave(); carl.leave();
+      // without a network one can still leave the match, and is told in French why the campus does not come
+      await cutOff(phone, network);
+      await phone.page.context().setOffline(true);
+      await phone.tap('.t-menu');
+      await phone.page.locator('#leaveBtn').scrollIntoViewIfNeeded();
+      await phone.tap('#leaveBtn');
+      await phone.until(() => document.getElementById('campusBtn').checkVisibility(), { seconds: 5 });
+      await phone.tap('#campusBtn');
+      await phone.until(() => /Pas de réseau/.test(document.getElementById('lobbyMsg').textContent), { seconds: 10 });
     }, fastServer);
   },
 
@@ -1043,6 +1094,13 @@ export const SCENARIOS = {
       await shot(`${what}, cut`);
       await banner(false);
     };
+    // nor anything of a menu
+    await phone.tap('.t-menu');
+    await seeBanner('pause', '#pauseMenu .panel');
+    await phone.tap('#resumeBtn');
+    await phone.tap('.t-quests');
+    await seeBanner('quests', '#questMenu .panel');
+    await phone.tap('#questClose');
     await phone.tap('.t-chat');
     await phone.page.fill('#chatInput', 'Une phrase assez longue pour aller jusqu’au bout de la ligne, ou presque');
     await phone.page.press('#chatInput', 'Enter');

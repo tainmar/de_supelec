@@ -134,6 +134,8 @@ struct Person {
     still: u32, // ticks since they touched something
     goals: u32,
     played: u32, // ticks of this match with the ball in play and hands on it
+    /// what was said to them at the end of the last match, and when: it may not have reached them
+    ended: Option<(u32, Vec<Value>)>,
 }
 
 struct Live {
@@ -255,6 +257,11 @@ impl Live {
             return self.lose(id, None);
         }
         self.tell(id, welcome);
+        let ended = self.people[&id].ended.clone().filter(|(at, _)| self.m.tick.wrapping_sub(*at) < COME_BACK);
+        for mut words in ended.into_iter().flat_map(|(_, all)| all) {
+            words["again"] = json!(true);
+            self.tell(id, words);
+        }
         self.dirty = true;
     }
 
@@ -315,6 +322,7 @@ impl Live {
             still: 0,
             goals: 0,
             played: 0,
+            ended: None,
         };
         self.people.insert(id, person);
         self.publish(); // before the answer reaches them: the next one to come must see the place taken
@@ -360,8 +368,9 @@ impl Live {
     }
 
     /// The quest of shared/quests.js. Beating the computer counts: that is what someone alone plays against.
-    fn reward_winners(&self) {
+    fn reward_winners(&mut self) {
         let [a, b] = self.m.score;
+        let mut won = Vec::new();
         let side = |p: &Person| p.slot.map(|slot| self.m.humans[slot].team);
         for (&id, p) in &self.people {
             let Some(slot) = p.slot.filter(|_| p.played >= PLAYED_TO_WIN) else { continue };
@@ -371,7 +380,14 @@ impl Live {
                 (self.keep)(Played { account, won: ours > theirs, goals: p.goals, against });
             }
             if ours > theirs {
-                self.tell(id, json!({ "t": "quest", "q": "foot" }));
+                won.push(id);
+            }
+        }
+        let quest = json!({ "t": "quest", "q": "foot" });
+        for id in won {
+            self.tell(id, quest.clone());
+            if let Some((_, words)) = self.people.get_mut(&id).and_then(|p| p.ended.as_mut()) {
+                words.push(quest.clone());
             }
         }
     }
@@ -449,7 +465,9 @@ impl Live {
                 Event::End => {
                     let mut best: Vec<_> = self.people.values().filter(|p| p.goals > 0).map(|p| (&p.name, p.goals)).collect();
                     best.sort_by_key(|b| std::cmp::Reverse(b.1));
-                    self.tell_all(json!({ "t": "end", "score": self.m.score, "scorers": best }));
+                    let end = json!({ "t": "end", "n": self.m.tick, "score": self.m.score, "scorers": best });
+                    self.tell_all(end.clone());
+                    self.people.values_mut().for_each(|p| p.ended = Some((self.m.tick, vec![end.clone()])));
                     self.reward_winners();
                     self.people.values_mut().for_each(|p| (p.goals, p.played) = (0, 0));
                 }
@@ -489,12 +507,15 @@ mod tests {
         enter_as(live, team, None)
     }
     fn enter_as(live: &mut Live, team: Option<u8>, account: Option<i64>) -> (u32, mpsc::Receiver<Message>) {
+        enter_with(live, team, account, None)
+    }
+    fn enter_with(live: &mut Live, team: Option<u8>, account: Option<i64>, back: Option<String>) -> (u32, mpsc::Receiver<Message>) {
         let (out, inbox) = mpsc::channel(100_000);
         let (answer, mut id) = oneshot::channel();
         let state = watch::channel(vec![]).0;
         live.join(Join {
             watch: team.is_none(),
-            back: None,
+            back,
             name: "A".into(),
             look: String::new(),
             team,
@@ -580,6 +601,33 @@ mod tests {
         play(&mut live, [0, 0], &[a, b, c], |m| m.phase == Phase::Play);
         play(&mut live, [0, 3], &[a, b, c], over);
         assert_eq!([&mut winner, &mut loser, &mut late].map(quests), [0, 1, 0]);
+    }
+
+    #[tokio::test]
+    async fn a_match_that_ends_during_a_cut_is_told_to_whoever_comes_back() {
+        let heard = |inbox: &mut mpsc::Receiver<Message>| -> Vec<Value> {
+            let texts =
+                std::iter::from_fn(|| inbox.try_recv().ok()).filter_map(|m| if let Message::Text(t) = m { Some(t) } else { None });
+            texts.map(|t| serde_json::from_str(&t).unwrap()).filter(|v: &Value| v["t"] == "end" || v["t"] == "quest").collect()
+        };
+        let mut live = live();
+        let (a, _cut) = enter(&mut live, Some(0));
+        let (b, mut other) = enter(&mut live, Some(1));
+        play(&mut live, [2, 1], &[a, b], |m| m.half == 1 && m.clock < 1.0);
+        let key = live.people[&a].key.clone();
+        live.lose(a, None);
+        play(&mut live, [2, 1], &[b], |m| m.phase == Phase::End);
+        let said = heard(&mut other);
+        assert_eq!((said.len(), &said[0]["score"]), (1, &json!([2, 1])));
+        let (_, mut back) = enter_with(&mut live, Some(0), None, Some(key.clone()));
+        let told = heard(&mut back);
+        assert_eq!(told.iter().map(|v| v["t"].as_str().unwrap()).collect::<Vec<_>>(), ["end", "quest"]);
+        assert_eq!((&told[0]["n"], &told[0]["score"], &told[0]["again"]), (&said[0]["n"], &json!([2, 1]), &json!(true)));
+        // it is old news a minute later
+        let at = live.m.tick;
+        play(&mut live, [0, 0], &[b], |m| m.tick > at + COME_BACK);
+        let (_, mut later) = enter_with(&mut live, Some(0), None, Some(key));
+        assert!(heard(&mut later).is_empty());
     }
 
     #[tokio::test]

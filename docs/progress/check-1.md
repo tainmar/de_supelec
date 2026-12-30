@@ -38,4 +38,4 @@ Trois questions :
 2. **Les mini-jeux** : lesquels des huit de `mini-game-ideas.md`, et dans quel ordre ? Conseil : fléchettes, puis cache-cache géant.
 3. **L'image du campus** : la lumière de fin d'après-midi partout, et le désordre (chaises tirées, vestes, sacs), on garde comme ça ?
 
-Déjà connu, inutile de le signaler : le gardien et les tacles au foot (`football-gestures`, pour Robin), et les personnages qui se ressemblent (#69, en relecture).
+Déjà connu, inutile de le signaler : le gardien et les tacles au foot (`football-gestures`, pour Robin). Les personnages plus variés (#69) sont dans `dev` depuis le 30 décembre au soir, pas encore en ligne.

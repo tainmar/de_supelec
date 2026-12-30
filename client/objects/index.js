@@ -38,7 +38,7 @@ for (const [kind, card] of Object.values(FAMILIES).flatMap(Object.entries)) {
 const REACH = { car: 62, bed: 36, table: 60, rug: 70, sofa: 36, lecture: 30, reading: 66, stack: 40, counter: 45, bench: 30, bistro: 28, coffeeBar: 45, oven: 66, prep: 40, bar: 60, slices: 50, till: 40, board: 30, stall: 40, lecturer: 40, podium: 36, crate: 36, lockers: 30, gymbench: 30, balls: 30, canteen: 66, selfCounter: 52, trayStand: 34, cashDesk: 26, trayReturn: 76, trolley: 20, range: 76, benchPress: 40, legPress: 46, pecDeck: 44, chestPress: 44, legExtension: 44 };
 
 // The random draws of an object: the same few everywhere, so that each is modelled only once.
-const DRAWS = 4, MORE = { seat: 8, bin: 7, posters: 9, frame: 9, lecture: 7, stack: 7 }; // more of what one sees rows of
+const DRAWS = 4, MORE = { seat: 23, bin: 7, posters: 9, frame: 9, lecture: 7, stack: 7 }; // more of what one sees rows of
 const SIDE = 500, HIGH = 110; // of the part of the map whose objects are drawn together: those of the floor below are not seen from here
 
 // One object alone, around the origin: a list of triangles per material.

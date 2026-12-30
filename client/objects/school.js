@@ -5,6 +5,8 @@ import { cup, laptop } from './small.js';
 
 const COVERS = ['book1', 'book2', 'book3', 'book4', 'book5', 'book1', 'book2', 'fabricGreen', 'shellBlue', 'terracotta', 'black', 'paper', 'card'];
 
+const JACKETS = ['book2', 'black', 'book1', 'terracotta', 'fabricBlue', 'kerb', 'book3'];
+
 // Moulded seat and back on a frame of steel tubes, its back towards +y. look: material of the shell.
 function seat(m, r, look = 'oak') {
   m.use(C[look] ?? look);
@@ -25,15 +27,16 @@ function seat(m, r, look = 'oak') {
 
 // Thrown over the back of a chair, one side lower than the other.
 function jacket(m, r) {
-  const slip = (r() - 0.5) * 5, fold = r() * 6, long = 15 + r() * 6;
-  m.use(pick(r, ['fabricBlue', 'fabricGrey', 'fabricRed', 'fabricGreen']));
-  m.sheet((u, v) => {
-    const side = u * 2 - 1, x = side * (7.6 + v * 2) + slip * v, ripple = Math.sin(u * 11 + fold) * 0.5 + Math.sin(u * 23 + fold * 2) * 0.2, drop = Math.abs(side) ** 3 * 2.6; // its shoulders
-    if (v < 0.3) return [x, 5.4 - ripple * 0.5, 27.5 + Math.abs(side) * 1.5 + (v / 0.3) * (7.3 - drop - Math.abs(side) * 1.5)]; // in front
-    if (v < 0.42) { const a = ((v - 0.3) / 0.12) * Math.PI; return [x, 7.4 - Math.cos(a) * 2, 34.8 - drop + Math.sin(a) * 0.9]; }
-    const t = (v - 0.42) / 0.58; return [x, 9.4 + t * 1.6 + ripple * (0.3 + t), 34.8 - drop - t * (long - drop) - side * slip * 0.4 * t];
-  }, 10, 14, { both: true });
-  for (const s of [-1, 1]) { const low = 32 - long * (0.75 + r() * 0.35); m.tube([[s * 7 + slip * 0.4, 8.2, 32.4], [s * 9.6 + slip * 0.6, 9.4, 28], [s * (9.8 + r()) + slip * 0.8, 10.4 + r(), low]], 1.75, 9, 1.5); } // its sleeves
+  // along the back of the seat, which leans and curves (see rest in seat): y from its middle, and what hangs lower falls straight
+  const on = (x, y, z) => [x, 7 + y - (Math.min(Math.abs(x), 8) / 8) ** 2 * 1.3 + (Math.min(Math.max(z, 23), 34) - 23) * 0.14, z];
+  const slip = (r() - 0.5) * 2.4, fold = r() * 6, long = 14 + r() * 8, color = pick(r, JACKETS);
+  const across = (u) => { const s = u * 2 - 1, a = Math.abs(s); return Math.sign(s) * (a < 0.6 ? (a / 0.6) * 7.6 : 7.6 + ((a - 0.6) / 0.4) * 2.4); }; // a corner of the back falls on a fold, even with few of them
+  const ripple = (u) => Math.sin(u * 11 + fold) * 0.5 + Math.sin(u * 23 + fold * 2) * 0.2, top = (x) => 34.7 - Math.max(0, Math.abs(x) - 7.6) ** 1.5 * 1.1; // its shoulders
+  m.use(C[color] ?? color);
+  m.sheet((u, v) => { const x = across(u), low = 27 + Math.abs(x) * 0.15; return on(x, -1.3 - Math.abs(ripple(u)) * 0.4 * (1 - v), low + v * (top(x) - low)); }, 12, 3, { both: true }); // in front
+  m.sheet((u, v) => { const x = across(u), a = v * Math.PI; return on(x, 0.2 - Math.cos(a) * 1.5, top(x) + Math.sin(a) * 0.9); }, 12, 4, { both: true });
+  m.sheet((u, t) => { const x = across(u); return on(x * (1 + t * 0.12) + slip * t, 1.7 + t * 1.5 + ripple(u) * Math.min(1, t * 2) * (0.25 + t * 0.8), top(x) - t * long - (x / 10) * slip * 0.6 * t); }, 12, 8, { both: true });
+  for (const s of [-1, 1]) { const low = 32 - long * (0.75 + r() * 0.35); m.tube([on(s * 7.4, 1.4, 32.4), on(s * 9.8 + slip * 0.4, 2.2, 28), on(s * (10 + r()) + slip, 2.8 + r(), low)], 1.75, 9, 1.5); } // its sleeves
 }
 
 // What a student leaves on a table: sheets, a pad and its pen, now and then a laptop, a coffee, a calculator.

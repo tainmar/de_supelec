@@ -20,7 +20,7 @@ const faces = new Map();
   const { faceInts: I, faceFloats: F, verts } = map, { firstface, numfaces } = map.models[0];
   for (let fi = firstface; fi < firstface + numfaces; fi++) {
     const o = fi * FACE_INTS, pts = Array.from({ length: I[o + 1] }, (_, k) => [...verts.subarray((I[o] + k) * 3, (I[o] + k) * 3 + 3)]);
-    faces.set(fi, { n: [...F.subarray(fi * FACE_FLOATS, fi * FACE_FLOATS + 3)], pts, lo: [0, 1, 2].map((c) => Math.min(...pts.map((p) => p[c]))), hi: [0, 1, 2].map((c) => Math.max(...pts.map((p) => p[c]))) });
+    faces.set(fi, { name: map.textures[I[o + 2]].name.toLowerCase(), n: [...F.subarray(fi * FACE_FLOATS, fi * FACE_FLOATS + 3)], pts, lo: [0, 1, 2].map((c) => Math.min(...pts.map((p) => p[c]))), hi: [0, 1, 2].map((c) => Math.max(...pts.map((p) => p[c]))) });
   }
 }
 // Boxes { lo, hi }, by squares of the map, to be asked for those around a point.
@@ -127,4 +127,14 @@ test('there is a window wherever a front is cut', () => {
     }
   }
   assert.ok(cut > 5000, `${cut}`);
+});
+
+test('no trim stands in front of a sign', () => {
+  const signs = [...faces.values()].filter((f) => f.name.startsWith('sign_')), near = around(signs, 8), hidden = new Set();
+  assert.ok(signs.length > 20);
+  for (const far of [false, true]) for (const { pts, name } of triangles(far)) for (const s of near(pts[0])) {
+    const out = pts.map((p) => dot(p, s.n) - dot(s.pts[0], s.n)), lo = [0, 1, 2].map((c) => Math.min(...pts.map((p) => p[c]))), hi = [0, 1, 2].map((c) => Math.max(...pts.map((p) => p[c])));
+    if (Math.max(...out) > 0.05 && Math.max(...out) < 12 && [0, 1, 2].every((c) => Math.abs(s.n[c]) > 0.5 || Math.min(hi[c], s.hi[c]) - Math.max(lo[c], s.lo[c]) > 0.1)) hidden.add(`${name} in front of ${s.name}`);
+  }
+  assert.deepEqual([...hidden], []);
 });

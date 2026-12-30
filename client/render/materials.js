@@ -1,6 +1,7 @@
 // Materials for the map's surfaces: redrawn campus materials (campus.js) and photo-scanned CC0 ones
 // (ambientCG.com and polyhaven.com, CC0 1.0), mapped onto the map's original texture names.
-// tint multiplies the albedo; size is the real-world size (game units, ~1 inch) covered by one repeat of the photo,
+// tint multiplies the albedo; lit holds what changes under the light computed by Blender, on the campus: that light is warmer and
+// darker than the one of the matches, and the rooms are reflected in the floors (see inLight); size is the real-world size (game units, ~1 inch) covered by one repeat of the photo,
 // so tiling is right whatever the original texture's declared size and aspect.
 
 import * as THREE from '/vendor/three.module.js';
@@ -10,18 +11,21 @@ import { isCampus, drawCampus, TONES, N as DRAWN } from './campus.js';
 
 const PLINTH = { band: [-2, 5], bandColor: [0.72, 0.69, 0.62] }; // white skirting board of the panelled walls
 
+// What a material becomes on the campus (light: its computed light) or in a match.
+export const inLight = (photo, light) => (light && photo?.lit ? { ...photo, ...photo.lit } : photo);
+
 export const PHOTO = {
   fifties_wall03: { id: 'plaster', size: 128, tint: [0.951, 0.92, 0.779], normal: 0.2 },
   generic99: { id: 'plaster', size: 128, tint: [0.921, 0.93, 0.836], normal: 0.2 },
   murblanc: { id: 'plaster', size: 128, tint: [0.97, 0.97, 0.855], normal: 0.2 },
-  murrouge: { id: 'redPanel', size: 96, tint: [1.6, 2.9, 5], normal: 1, wear: 0.1, gloss: 1.1, ...PLINTH },
+  murrouge: { id: 'redPanel', size: 96, tint: [1, 1, 1], lit: { tint: [1.6, 2.9, 5] }, normal: 1, wear: 0.1, gloss: 1.1, ...PLINTH },
   murorange: { id: 'ochrePanel', size: 96, tint: [1, 1, 1], normal: 1, wear: 0.1, gloss: 1.1, ...PLINTH },
   murvert: { id: 'olivePanel', size: 96, tint: [1, 1, 1], normal: 1, wear: 0.1, gloss: 1.1, ...PLINTH },
-  tnnl_crt1b: { id: 'stoneFloor', size: 190, tint: [0.9, 0.89, 0.87], normal: 0.35, wear: 0.1, gloss: 1.17, f0: 0.1 },
+  tnnl_crt1b: { id: 'stoneFloor', size: 190, tint: [1, 1, 1], lit: { tint: [0.9, 0.89, 0.87] }, normal: 0.35, wear: 0.1, gloss: 1.17, f0: 0.1 },
   c1a1_flr2c: { id: 'stoneFloor', size: 190, tint: [1, 1, 1], normal: 0.35, wear: 0.1, gloss: 1.17, f0: 0.1 },
   ikgrndte: { id: 'Tiles043', size: 128, tint: [0.9, 0.62, 0.45], normal: 1 },
   core_urban_027: { id: 'slatCeiling', size: 80, tint: [1, 1, 1], normal: 0.8, wear: 0.08 },
-  tk_fabricblu: { id: 'darkFloor', size: 192, tint: [1, 1, 1], normal: 0.4, wear: 0.2, f0: 0.07 },
+  tk_fabricblu: { id: 'darkFloor', size: 192, tint: [1, 1, 1], normal: 0.4, wear: 0.2, f0: 0.07, lit: { gloss: 0.65, f0: 0.05 } },
   cstrike_fj2dock: { id: 'WoodFloor051', size: 85, tint: [0.9, 0.85, 0.8], normal: 1 },
   c1a4_silo2b: { id: 'Concrete034', size: 128, tint: [0.882, 0.927, 0.836], normal: 1 },
   cstrike_ca2st: { id: 'Concrete034', size: 128, tint: [0.931, 0.948, 0.817], normal: 1 },
@@ -55,7 +59,7 @@ Object.assign(PHOTO, {
 
 // Library, the hall before it and the Janet lecture theatre.
 Object.assign(PHOTO, {
-  inox: { id: 'Metal032', size: 64, tint: [1.5, 1.5, 1.5], normal: 0.4, metal: 0.65, gloss: 0.95, wear: 0.12 },
+  inox: { id: 'Metal032', size: 64, tint: [1, 1, 1], lit: { tint: [1.5, 1.5, 1.5] }, normal: 0.4, metal: 0.65, gloss: 0.95, wear: 0.12 },
   bib_panel: { id: 'creamPanel', size: 96, tint: [1, 1, 1], normal: 1, ...PLINTH },
   bib_yellow: { id: 'plaster', size: 128, tint: [0.951, 0.72, 0.152], normal: 0.2 },
   bib_table: { id: 'plaster', size: 128, tint: [0.951, 0.9, 0.703], normal: 0.05, wear: 0.12 },

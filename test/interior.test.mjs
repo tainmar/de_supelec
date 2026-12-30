@@ -7,6 +7,8 @@ import { openMap } from './map-tools.mjs';
 registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL(`..${name}`, import.meta.url).href : name, context) });
 const { FACE_INTS, FACE_FLOATS } = await import('../shared/mapdata.js');
 const { lookOf, inSports } = await import('../client/render/interior.js');
+globalThis.Path2D ??= class {}; // drawn textures are described with it
+const { PHOTO, inLight } = await import('../client/render/materials.js');
 const { map } = openMap('campus');
 
 // The large faces seen from the middle of a corridor, on one side then on the other.
@@ -43,4 +45,13 @@ test('the path to the school is of red concrete, and the floors of pale stone', 
   const looks = (name) => new Set(all.filter((f) => f.name === name && f.n[2] > 0.9 && f.lo[0] > -2200).map(look));
   assert.deepEqual([...looks('red_concrete')], ['forecourt']);
   assert.deepEqual([...looks('tnnl_crt1b')], ['hall_floor']);
+});
+
+// Their light is not the one of the campus: a tint chosen under the latter makes the orange panels of the school salmon pink.
+test('a match shows the drawn materials in their own colour', () => {
+  const drawn = ['murrouge', 'murorange', 'murvert', 'tnnl_crt1b', 'c1a1_flr2c', 'tk_fabricblu'];
+  for (const name of drawn) assert.deepEqual(inLight(PHOTO[name], null).tint, [1, 1, 1], name);
+  assert.deepEqual(inLight(PHOTO.inox, null).tint, [1, 1, 1]);
+  assert.notDeepEqual(inLight(PHOTO.murrouge, {}).tint, [1, 1, 1], 'the campus has its own');
+  assert.equal(inLight(undefined, {}), undefined);
 });

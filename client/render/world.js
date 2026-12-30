@@ -23,7 +23,7 @@ import { FRONT, PAINTED } from './fronts.js';
 import { Walls, Pieces, Lists } from './walls.js';
 import { sees, both } from './sight.js';
 import { crown } from '/shared/trees.js';
-import { PHOTO, GRAIN, FURNITURE, contactShadow, photoMaterial, photosLoaded, showNextPhoto, loadPhoto } from './materials.js';
+import { PHOTO, inLight, GRAIN, FURNITURE, contactShadow, photoMaterial, photosLoaded, showNextPhoto, loadPhoto } from './materials.js';
 import { VERT, FRAG, SKY_VERT, SKY_FRAG, grainTexture } from './surface.js';
 import { ProbeField, SHINE_TILE } from './probes.js';
 import { SunMap } from './sun.js';
@@ -286,7 +286,7 @@ export class WorldRenderer {
   // fine: on the faces that have their own light in fine.js
   material(texInfo, mode, fine = false) {
     // mode: 'opaque' | 'alphatest' | {blend: opacity}
-    const ph = texInfo.photo;
+    const ph = inLight(texInfo.photo, this.light);
     const uniforms = {
       ...this.probes.uniforms,
       ...this.sun.uniforms,

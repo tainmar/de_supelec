@@ -115,6 +115,7 @@ const PLINTH = section([[0, 0], [1.3, 0], [1.3, 5.6, 0.7], [0, 6.2]], [[1.3, 0],
 const SOCLE = section([[0, 0], [0.9, 0], [0.9, 9, 0.5], [0, 9.5]], [[0.9, 0], [0.9, 9], [0, 9.5]]);
 const CORNICE = section([[0, -2.4], [1.5, -0.8, 0.5], [1.5, 0]], [[0, -2.4], [1.5, 0]]);
 const COPING = section([[0, -4.4], [2.7, -4.8, 0.3], [2.7, 2.6, 0.9], [-11, 3.6, 0.6], [-11, 0]], [[0, -4.8], [2.7, -4.8], [2.7, 2.6], [-11, 3.6]]);
+const CAP = section([[0, -0.3], [2.7, -0.3, 0.3], [2.7, 2.6, 0.9], [-11, 3.6, 0.6], [-11, 0]], [[0, -0.3], [2.7, -0.3], [2.7, 2.6], [-11, 3.6]]); // a coping that leaves the sign under it in sight
 const LEDGE = section([[0, -2.6], [2, -2.6, 0.3], [2, 0.3, 0.8], [-9, 0.9]], [[2, -2.6], [2, 0.3], [-9, 0.9]]);
 const DRIP = section([[-3, 0], [-3, -0.9], [1, -0.9, 0.4], [1, 2.4, 0.8], [0, 2.8]], [[-3, -0.9], [1, -0.9], [1, 2.4], [0, 2.8]]);
 const NOSING = section([[0, -3.6], [0.6, -2.8], [0.6, 0.35, 0.8], [-3.6, 0.35], [-3.6, 0]], [[0.6, -3.6], [0.6, 0.35], [-3.6, 0.35]]);
@@ -141,6 +142,9 @@ export function trims(map) {
     return GROUND.has(floor) || (!FLOORS.has(floor) && !CEILINGS.has(above.over(x, y, z, 0, z, Infinity)?.name));
   };
   const outside = new Set([...walls, ...floors, ...ceilings].filter((f) => (FRONT.has(f.name) || f.name === 'flat_wall') && outdoors(f)).map((f) => f.fi)), outer = walls.filter((w) => FRONT.has(w.name) && outside.has(w.fi));
+  // Whether a wall carries a sign that comes up to its top, at the height z.
+  const signs = walls.filter((w) => w.name.startsWith('sign_'));
+  const signed = (w, z) => signs.some((s) => dot(s.n, w.n) > 0.99 && s.out > w.out && s.out < w.out + 4 && s.lo[2] < z && s.hi[2] > z - 6 && s.a0 < w.a1 && s.a1 > w.a0);
   let to, tone, inside = false, when = ALWAYS, seed = 3;
   const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   // Where the next faces go: the square of this point.
@@ -306,7 +310,7 @@ export function trims(map) {
     const roof = (f) => f.name.startsWith('roof_') || Math.min(f.hi[0] - f.lo[0], f.hi[1] - f.lo[1]) > 30;
     const tops = outer.filter((w) => w.hi[2] - w.lo[2] > 8 || !GROUND.has(ground.over(...pointOn(w, (w.a0 + w.a1) / 2, 0, 4).slice(0, 2), w.lo[2], 3)?.name)); // but for the thresholds
     use('coping');
-    run(tops.flatMap((w) => touching(w, w.hi[2], ground, -1.5, 0.5, roof)), COPING);
+    for (const { edges } of chains(tops.flatMap((w) => touching(w, w.hi[2], ground, -1.5, 0.5, roof)))) run(edges, edges.some((e) => signed(byFace.get(e.fi), e.a[2])) ? CAP : COPING);
     run(tops.flatMap((w) => touching(w, w.hi[2], ground, -1.5, 0.5, (f) => !roof(f) && f.name === 'rez_white')), LEDGE);
     run(outer.flatMap((w) => (w.a1 - w.a0 > 30 ? touching(w, w.lo[2], above, -1.5, 0.5, (f) => FRONT.has(f.name) || near(w)) : [])), DRIP);
     run(outer.filter((w) => w.name === 'facade' || w.name === 'rez_white').flatMap((w) => touching(w, w.hi[2], above, 1.5, 0.6, (f) => FRONT.has(f.name) || near(w))), CORNICE);
@@ -340,12 +344,12 @@ export function trims(map) {
       use('plinth'); run(ring(z0), PLINTH);
     }
 
-    // doorways: the underside of a lintel, as thick as the wall
+    // doorways: the underside of a lintel, as thick as the wall, unlike the one of a sign
     use('doorway');
     inside = true;
     for (const f of ceilings) {
       const { lo, hi } = f, thin = hi[0] - lo[0] < hi[1] - lo[1] ? 0 : 1, long = 1 - thin, width = hi[long] - lo[long];
-      if (hi[thin] - lo[thin] > 20 || width < 35 || width > 130 || !(near(f) || (PLASTER.has(f.name) && lo[0] > LIGHT.school))) continue;
+      if (hi[thin] - lo[thin] < 4 || hi[thin] - lo[thin] > 20 || width < 35 || width > 130 || !(near(f) || (PLASTER.has(f.name) && lo[0] > LIGHT.school))) continue;
       for (const w of walls) {
         if (Math.abs(w.n[thin]) < 0.9 || !close(w.lo[2], lo[2], 0.5) || !close(w.out, w.n[thin] * (w.n[thin] > 0 ? hi : lo)[thin], 1.2)) continue;
         const ends = [lo[long], hi[long]].map((v) => v * w.along[long]).sort((p, q) => p - q);

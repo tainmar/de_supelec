@@ -25,4 +25,6 @@ Players see no change. Contributors will see where a scenario stopped or which s
 
 Reserved after checking dev at `4c1c250`. 37 of 38 steps passed together. The slow arrival met three people, then four on a successful isolated run. Track that separately from a timeout.
 
-Seen four times on 2026-12-30: "still playing after 90 s" with several agents on the same machine, then 11 to 28 s alone. The limit is in `tools/check/index.mjs`. The time of the game (`window.__check.ticks`) says whether a scenario moves forward.
+The old check stopped the whole scenario after 90 seconds, even if it was moving. The new one watches the game clock. A hung page cannot delay the deadline, even when reading the final errors or taking a picture of the failure. The quest tests report a missing executable or a silent server.
+
+Ready for independent verification. Under load, football finished after 154 seconds with Chrome slowed 20 times and two bot checks sharing one core. At 8 times slower, football, places and quality took 71, 43 and 44 seconds with the same two checks. All passed. Check the full suite before marking ready.

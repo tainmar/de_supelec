@@ -7,6 +7,8 @@ import { registerHooks } from 'node:module';
 registerHooks({ resolve: (name, context, next) => next(name.startsWith('/shared/') ? new URL(`..${name}`, import.meta.url).href : name, context) });
 const { parseMap } = await import('../shared/mapdata.js');
 const { fineLayout, finePoints, WIDTH } = await import('../client/render/fine-layout.js');
+const { LIGHT } = await import('../client/render/area.js');
+const { PLACES } = await import('../shared/places.js');
 const { PRINT } = await import('../client/render/fine-print.js');
 
 const map = parseMap(fs.readFileSync(new URL('../maps/campus.dsm', import.meta.url)));
@@ -44,4 +46,11 @@ test('the page reads the light with the scale it was written with', () => {
   const values = (text) => Object.fromEntries([...text.matchAll(/\b(DIM|RANGE|TINT|STEEP)\b(?:, (RANGE))? = ([\d.]+)(?:, ([\d.]+))?/g)].flatMap(([, a, b, x, y]) => (b ? [[a, Number(x)], [b, Number(y)]] : [[a, Number(x)]])));
   assert.deepEqual(values(read), values(written));
   assert.equal(Object.keys(values(read)).length, 4);
+});
+
+test('the light in the air is known in every place of the school, for the furniture and the people there', () => {
+  const [xs, ys] = finePoints();
+  for (const [name, x0, y0, x1, y1] of PLACES) if (x0 > LIGHT.school) assert.ok(x0 >= xs[0] && x1 <= xs.at(-1) && y0 >= ys[0] && y1 <= ys.at(-1), `${name}: the light of somewhere else`);
+  const room = PLACES.find(([name]) => name === 'La fosse'), inside = xs.filter((x) => x > room[1] && x < room[3]);
+  assert.ok(inside.length > 15, 'and closely in the lab, where the lamps hang low');
 });

@@ -158,6 +158,7 @@ function touchedBy(sight, pos) {
 const MIRROR = { x: -867, y: [[2340, 2539], [2603, 3001]], z: [34, 150], room: [-869, 2336, -630, 3005], door: [-690, -634], name: 'muscu', reach: 900 };
 
 // Procedural textures with painted windows: their dark parts reflect like glass.
+const VEIL = new Set(['lab_rail']); // railings with thin bars, that would break up from afar
 const GLOSSY_DARK = new Set(['facade', 'vitres_nord', 'rez2_win', 'rez2_bay', 'rez1_facade', 'car_glass']);
 
 // The box around an object, in the axes of three.js
@@ -249,7 +250,7 @@ export class WorldRenderer {
     const any = { name: '', tex: NOTHING, relief: FLAT, width: 1, height: 1 }, grain = { ...any, grain: { size: 1, amount: 0 }, grainTex: NOTHING }, given = (...names) => ({ ...any, defines: Object.fromEntries(names.map((n) => [n, 1])) });
     const empty = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(new Float32Array(3), 3)), group = new THREE.Group();
     for (const [info, mode, fine] of [
-      [any, 'opaque', true], [any, 'opaque'], [any, 'alphatest', true], [any, 'alphatest'], [{ ...any, relief: null }, { blend: 1 }],
+      [any, 'opaque', true], [any, 'opaque'], [any, 'alphatest', true], [any, 'alphatest'], [{ ...any, name: '{lab_rail' }, 'alphatest', true], [{ ...any, relief: null }, { blend: 1 }],
       [grain, 'opaque', true], [{ ...grain, defines: { GLOSSY_DARK: 1 } }, 'opaque', true], [given('RUNS'), 'opaque', true], [given('SOIL'), 'opaque', true],
       [given('PALETTE'), 'opaque'], this.showcase && [given('PALETTE', 'TRIM'), 'opaque'],
     ].filter(Boolean)) group.add(new THREE.Mesh(empty, this.material(info, mode, fine)));
@@ -336,6 +337,7 @@ export class WorldRenderer {
       uniforms.alphaTest.value = 0.5;
       defines.CUT = 1;
       mat.side = THREE.DoubleSide;
+      if (VEIL.has(baseTextureName(texInfo.name))) { defines.VEIL = 1; mat.alphaToCoverage = true; }
     }
     if (typeof mode === 'object') {
       uniforms.opacity.value = mode.blend;

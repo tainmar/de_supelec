@@ -62,7 +62,7 @@ void main() {
 // FINE (with it, the walls and floors: they have their own light, the rest takes that of the air),
 // SHINE (what is smooth reflects the room, from a picture of it: the showcase on phones),
 // RUNS (fronts streaked by the rain, from the height "edge"),
-// CUT (holes in the texture: a phone draws what is hidden behind such a surface too), PLAIN and SHADED (without wear, or without the sun: only to measure what they cost),
+// CUT (holes in the texture: a phone draws what is hidden behind such a surface too), VEIL (with it: thin bars, smoothed by the samples of each pixel), PLAIN and SHADED (without wear, or without the sun: only to measure what they cost),
 // PROP (furniture: takes the light of the floor around it; nothing changes with EVENING, but in high quality), PALETTE (small volumes in plain colours: metal in the green of
 // the relief), TRIM (with it: those of trim.js, some with the grain of concrete), GLOSSY_DARK (painted windows: the dark parts of the texture are glass).
 export const FRAG = /* glsl */`
@@ -220,7 +220,13 @@ void main() {
   vec2 uv = vUv * uvScale;
   float foot = footprint(uv * vec2(1.0, float(textureSize(map, 0).y) / float(textureSize(map, 0).x)));
   vec4 t = photo(map, uv, foot);
-#ifdef CUT
+#if defined(CUT) && defined(VEIL)
+  // bars of a railing: sharp from near, and a veil from where they are thinner than a pixel, by how much of it they cover
+  t = texture(map, uv);
+  float bars = length(vec2(dFdx(uv.x), dFdy(uv.x)));
+  t.a = mix(clamp((t.a - alphaTest) / max(fwidth(t.a), 1e-3) + 0.5, 0.0, 1.0), t.a, smoothstep(0.015, 0.05, bars));
+  if (t.a < 0.1) discard;
+#elif defined(CUT)
   if (t.a < alphaTest) discard;
 #endif
   vec3 albedo = t.rgb * tint;

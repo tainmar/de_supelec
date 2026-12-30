@@ -32,7 +32,8 @@ export class Labels {
   remove(key) { this.all.get(key)?.el.remove(); this.all.delete(key); }
   clear() { for (const key of [...this.all.keys()]) this.remove(key); }
 
-  update(camera, now) {
+  // free: a place that bubbles leave free, { left, right, top, bottom }, or null
+  update(camera, now, free = null) {
     const w = this.layer.clientWidth, h = this.layer.clientHeight, shown = [];
     for (const [key, l] of this.all) {
       if (now > l.until) { this.remove(key); continue; }
@@ -43,6 +44,9 @@ export class Labels {
       if (on) shown.push(Object.assign(l, { d, x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h, k: Math.max(0.62, Math.min(1, 330 / d)) }));
     }
     for (const l of shown) if (!l.w) { l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; }
+    if (free) for (const l of shown) {
+      if (l.kind === 'speech' && Math.abs(2 * l.x - free.left - free.right) < free.right - free.left + l.w * l.k && l.y > free.top - 9 && l.y - l.h * l.k < free.bottom) l.y = free.top - 9;
+    }
     // two bubbles never cover each other: the higher one moves up
     shown.sort((a, b) => b.y - a.y);
     shown.forEach((l, i) => {

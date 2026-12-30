@@ -2562,7 +2562,7 @@ function frame(now) {
     }
     if (S.stroll) people.update(renderTime(), dt, camera, S.world, S.worldRenderer.mirror?.visible ? S.worldRenderer : null);
     openEye(outputPass, S.worldRenderer.fineLight, foot.playing ? foot.stage.middle() : camera.position, dt, now); // the camera of a match is behind a wall
-    labels.update(camera, now);
+    labels.update(camera, now, hud.hintBox);
     utility.update(serverNow(), camera, S.world);
     effects.update(dt);
     S.worldRenderer.update(camera, S.cafe, serverNow());

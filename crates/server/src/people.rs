@@ -898,7 +898,7 @@ impl People {
         self.chats.retain(|c| !c.pair.contains(&i));
         let lines = if !rest.is_empty() {
             rest
-        } else if place == Some("Amphi Janet") {
+        } else if place == Some("Amphi Janet") && job == Job::Student {
             self.story(i, &LINES.places["Amphi Janet"])
         } else {
             match job {

@@ -83,6 +83,29 @@ test('a late answer from before a half turn cannot hide the first frame back', (
   assert.ok(!item.hidden, 'an answer already read before the turn is stale too');
 });
 
+test('a swing behind the player keeps the wall hiding a distant object only on a short return', () => {
+  const gl = {
+    QUERY_RESULT_AVAILABLE: 1, QUERY_RESULT: 2, createQuery: () => ({}),
+    beginQuery() {}, endQuery() {}, getQueryParameter: (_, what) => what === 1,
+  };
+  const occlusion = new Occlusion({ getContext: () => gl });
+  const item = occlusion.add(new THREE.Box3(new THREE.Vector3(-15, 0, -15), new THREE.Vector3(15, 38, 15)));
+  const camera = { position: new THREE.Vector3() };
+  function picture(z, facing) {
+    camera.position.set(0, 55, z);
+    occlusion.update(camera, { intersectsBox: () => facing });
+    if (item.mesh.visible) { item.mesh.onBeforeRender(null, null, camera); item.mesh.onAfterRender(); }
+  }
+  for (let i = 0; i < 13; i++) picture(1500, true);
+  assert.ok(item.hidden);
+  picture(1250, false); // the camera swings to the other side of the player
+  picture(1450, true);
+  assert.ok(item.hidden, 'the camera came back to almost the same place');
+  picture(1450, false);
+  picture(1200, true);
+  assert.ok(!item.hidden, 'the player moved a long way before looking back');
+});
+
 test('what the furniture is painted with goes away with its map', async () => {
   globalThis.Path2D ??= class {};
   const { WorldRenderer } = await import('../client/render/world.js'), gone = [], nothing = { dispose() {} };

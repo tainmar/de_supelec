@@ -23,7 +23,7 @@ export class Occlusion {
   // the boxes of space seen from there: then it is not tested. waiting: the tests of the picture whose answer it waits for.
   add(bounds) {
     const { gl } = this, box = bounds.clone().expandByScalar(4), mesh = new THREE.Mesh(this.shape, this.material);
-    const item = { box, near: box.clone().expandByScalar(8), mesh, hidden: false, out: false, query: null, waiting: null, valid: false, eye: new THREE.Vector3(), turn: this.items.length };
+    const item = { box, near: box.clone().expandByScalar(8), mesh, hidden: false, out: false, away: false, query: null, waiting: null, valid: false, eye: new THREE.Vector3(), turn: this.items.length };
     box.getCenter(mesh.position);
     box.getSize(mesh.scale);
     mesh.renderOrder = 9;
@@ -57,11 +57,12 @@ export class Occlusion {
     for (const item of items) {
       const { mesh } = item;
       mesh.visible = false;
-      const inside = item.near.containsPoint(eye), inView = !item.out && !inside && frustum.intersectsBox(item.box);
-      if (!inView) {
-        // Even a pending answer belongs to the old view. Keep distant scenery behind its walls on a short turn.
-        if (item.valid && (item.out || inside || item.eye.distanceTo(eye) > MOVED || item.box.distanceToPoint(eye) < NEAR)) item.hidden = item.valid = false;
-      } else if (!item.waiting) mesh.visible = (this.frame + item.turn) % (item.hidden ? HIDDEN : SEEN) === 0;
+      if (item.out || item.near.containsPoint(eye)) { item.hidden = item.valid = false; continue; }
+      if (!frustum.intersectsBox(item.box)) { item.away = true; continue; }
+      // Measure on return. The camera can swing to the other side of a player who has hardly moved.
+      if (item.away && item.valid && (item.eye.distanceTo(eye) > MOVED || item.box.distanceToPoint(eye) < NEAR)) item.hidden = item.valid = false;
+      item.away = false;
+      if (!item.waiting) mesh.visible = (this.frame + item.turn) % (item.hidden ? HIDDEN : SEEN) === 0;
     }
   }
 
@@ -75,7 +76,7 @@ export class Occlusion {
   }
 
   // Everything is shown until it is tested again.
-  reset() { for (const item of this.items) item.hidden = item.mesh.visible = item.valid = false; }
+  reset() { for (const item of this.items) item.hidden = item.mesh.visible = item.valid = item.away = false; }
 
   dispose() {
     for (const { query } of this.items) if (query) this.gl.deleteQuery(query);

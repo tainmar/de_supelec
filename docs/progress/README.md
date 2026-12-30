@@ -36,6 +36,7 @@ files: client/people.js, crates/server/src/people.rs
 | `files` | what it will change, separated by commas. A folder ends with `/`. The tool does not offer a task whose files are those of one in progress |
 | `after` | only if it has to wait: the tasks to be `done` before, by the names of their files |
 | `merged` | only when `done`: the date and the time, `2026-12-31 18:05` |
+| `asked` | only in the files `check-<number>`: the date and the time the person was asked. The next one is due five merged tasks later |
 | `issue` | the number of its issue, the day there are some |
 
 Required sections: **What the player will see** (for a repair or a tool: what gets better, and for whom), **Done when** (criteria one can check) and **Where it stands**, which the next agent reads to go on. A `done` task has **Proof** too: tests, pictures, measures, grades of the QA.

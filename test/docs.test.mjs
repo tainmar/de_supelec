@@ -28,7 +28,10 @@ test('what comes next: by priority, then the kind of cycle that is due', () => {
   assert.deepEqual(next(tasks).free.map((t) => t.name), ['c', 'b', 'a']);
   assert.deepEqual(next(tasks, true).free.map((t) => t.name), ['c', 'b', 'a', 'd']);
   assert.equal(next(tasks).ask, true);
-  assert.equal(next([...tasks, task('check-1', { status: 'check-utilisateur' })]).ask, false);
+  assert.equal(next([...tasks, task('check-1', { status: 'check-utilisateur', asked: '2026-12-31 19:00' })]).ask, false);
+  const after = ['1', '2', '3', '4', '5'].map((i) => done('later' + i, 'bugs', `2027-01-0${i} 10:00`)), check = task('check-1', { status: 'done', merged: '2027-01-01 09:00', asked: '2026-12-31 19:00' });
+  assert.equal(next([...tasks, check, ...after.slice(0, 3)]).ask, false, 'five since the last time, however many there were before');
+  assert.equal(next([...tasks, check, ...after]).ask, true);
 });
 
 test('what has to wait is not offered: a task before it, or the same files as one in progress', () => {

@@ -2,8 +2,14 @@ import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { test } from 'node:test';
-import { whileMoving } from '../tools/check/progress.mjs';
+import { passed, whileMoving } from '../tools/check/progress.mjs';
 import { listening } from './server.mjs';
+
+test('only the Node summary gives the number of successes', () => {
+  assert.equal(passed('ok 1 - a slow match can pass 90 seconds\n# pass 214\r\n# fail 0'), 214);
+  assert.equal(passed('✔ a slow match can pass 90 seconds\nℹ pass 214\nℹ fail 0'), 214);
+  assert.throws(() => passed('✔ a slow match can pass 90 seconds'), /Missing pass count/);
+});
 
 // The clock that watches the game is independent of the ticks inside the page.
 function clock(t) {

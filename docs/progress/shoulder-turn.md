@@ -1,6 +1,7 @@
 ---
 title: Keep the camera behind the player within budget on a half turn
-status: in-progress
+status: done
+merged: 2026-12-30 23:41
 priority: P2
 domain: performance
 gpu: no
@@ -33,4 +34,9 @@ The new unit test failed on the short return before the change. A first pass lef
 
 The two sprints now run in both camera modes. With both modes in sequence the cafeteria peak in the default view went from 396,585 to 259,081 triangles at 844×390 and from 399,123 to 258,829 at 915×412. The forecourt costs more in first person in this run, 220,612 and 247,324 instead of 210,551 and 220,451. It costs less in the default view. All four routes are below the same limits.
 
-Next, run the full check against origin/main, play both routes again and get independent QA. Check what differs between the two pictures and whether anything disappears after the return.
+## Proof
+
+- Independent QA approved `6ffe07a` with a small visual reservation. Graphics, fluidity and stability scored 4/5. Fun, readability and touch controls are unchanged.
+- `npm run check -- --against origin/main --gpu` passed 40/40 steps, 156 Rust and 219 JS tests, 11 views and the eight budgets. The highest counts were 244 draws and 293,724 triangles.
+- [Before](img/shoulder-before.webp) and [after](img/shoulder-after.webp) at the second turn. The board and tables stay visible. A [distant tree](tree-through-window.md) fills in 48 pixels after three frames. The mirror worked at both sizes. All 14 old answers were discarded after a move of 260 units.
+- Two visitors turned with the mouse while sprinting on the forecourt and in the cafeteria with about 100 ms of delay. Both players reached the next round in a private game. The existing [view after elimination](death-camera.md) still clips the body. Real phone speed, touch comfort and sound remain unverified.

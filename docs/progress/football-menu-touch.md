@@ -24,3 +24,7 @@ This fixes a control that can leave a visitor stuck on the pitch on a phone.
 They should be able to leave with the other thumb at the final whistle.
 
 The full check on `a8ae72c` passed 38 of 39 steps. After a 4–1 win the robot still held the shot with finger 4. Tapping the menu left the pause panel hidden and the next tap failed on `#footLeave`. Releasing the shot first worked. This also reproduces on `3859016`, before the furniture change. The graphics task was still marked in progress after PR #78 merged at that commit.
+
+On both phone sizes the second thumb sent pointerdown and pointerup but no click. Activate the original menu button on release inside it. The first pointer, mouse and keyboard keep their native click. The unchanged football check now finishes the same 4–1 match and walks back on the campus.
+
+Next, run the full check, play with the keyboard and mouse and get independent QA on the two phone sizes. Check whether the mission banner at the final whistle can cover the menu.

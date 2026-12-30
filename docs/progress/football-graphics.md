@@ -1,6 +1,7 @@
 ---
 title: Football: a match as good to look at as the rest of the campus
-status: in-progress
+status: done
+merged: 2026-12-30 22:30
 priority: P1
 domain: graphics
 gpu: no

@@ -11,7 +11,7 @@ What makes a good game here:
 
 - Understood in ten seconds without reading, played with one or two thumbs, over in a few minutes, started again in one tap.
 - Every gesture answers within a tenth of a second: a movement, a sound, a number. Losing makes one laugh and want another go.
-- Adults, a dry student humour, invented brands. Places, names and uses are those of the real school, or are asked for.
+- Adults, a dry student humour, invented brands (the name « Trophée Ricard » is the one exception, chosen by JustinPar). Places, names and uses are those of the real school, or are asked for.
 
 How you work:
 

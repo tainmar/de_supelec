@@ -63,6 +63,7 @@ export const WEAPON_LABEL = {
 
 export class Hud {
   constructor() {
+    window.addEventListener('resize', () => this.measure());
     this.el = {
       hud: $('hud'), hp: $('hpVal'), armor: $('armorVal'), helmet: $('helmetIcon'), money: $('money'), timer: $('timer'),
       scoreT: $('scoreT'), scoreCT: $('scoreCT'), clip: $('clip'), reserve: $('reserve'), weapon: $('weaponName'),
@@ -248,7 +249,10 @@ export class Hud {
     if (el.textContent === text) return;
     el.textContent = text;
     el.className = label ? 'use' : '';
+    this.measure();
   }
+  // where it is, for what is drawn around it
+  measure() { this.hintBox = this.el.aim.className === 'use' ? this.el.aim.getBoundingClientRect() : null; }
 
   spectate(text) { this.el.spectate.textContent = text || ''; }
 

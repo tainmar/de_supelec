@@ -160,6 +160,24 @@ fn in_janet_the_audience_talks_about_the_welcome_and_the_stage() {
 }
 
 #[test]
+fn a_teacher_speaks_as_one_even_in_janet() {
+    let mut r = room("campus");
+    let (a, ear) = join(&mut r, "Alice");
+    let i = find(&mut r, |p| p.job == Job::Teacher && !p.seated);
+    for _ in 0..8 {
+        let p = &mut people(&mut r)[i];
+        (p.x, p.y, p.z) = (-1120.0, 5008.0, 77.0);
+        let id = p.id;
+        place(&mut r, a, -1180.0, 5008.0, 77.0);
+        r.say(a, json!({ "t": "talk", "n": id }));
+        r.steps(64);
+    }
+    let id = people(&mut r)[i].id;
+    let lines = spoken(&ear, id);
+    assert!(lines.len() >= 6 && lines.iter().all(|line| LINES.teacher.iter().any(|story| story.contains(line))), "{lines:?}");
+}
+
+#[test]
 fn students_take_turns_in_earshot_and_stop_when_addressed() {
     let mut r = room("campus");
     let (a, ear) = join(&mut r, "Alice");

@@ -1,0 +1,25 @@
+// Bubbles above heads: where the page puts them.
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import { test } from 'node:test';
+
+registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) });
+globalThis.Path2D ??= class {};
+globalThis.document ??= { createElement: () => ({ style: {}, append() {}, remove() {}, offsetWidth: 200, offsetHeight: 60 }) };
+const { Labels } = await import('../client/people.js'), { PerspectiveCamera } = await import('../vendor/three.module.js');
+
+test('a bubble hides neither the key one may press, nor another bubble', () => {
+  const labels = new Labels({ clientWidth: 1440, clientHeight: 900, append() {} }), camera = new PerspectiveCamera(60, 1.6, 1, 9000), key = { left: 640, right: 800, top: 594, bottom: 622 };
+  camera.updateMatrixWorld();
+  labels.set('a', 'speech', 'Élève', 'Tu montes en amphi ?', (v) => v.set(0, -25, -100));  // seated right in front
+  labels.set('b', 'speech', 'Élève', 'Oui.', (v) => v.set(4, -20, -100));
+  labels.set('c', 'speech', 'Élève', 'À côté.', (v) => v.set(70, -25, -100));
+  const box = (id) => { const l = labels.all.get(id); return { left: l.x - l.w * l.k / 2, right: l.x + l.w * l.k / 2, top: l.y - l.h * l.k, bottom: l.y }; };
+  const over = (p, q) => p.left < q.right && p.right > q.left && p.top < q.bottom && p.bottom > q.top;
+  labels.update(camera, 0, null);
+  assert.ok(over(box('a'), key), 'it would');
+  const aside = box('c');
+  labels.update(camera, 0, key);
+  assert.ok(!over(box('a'), key) && !over(box('b'), key) && !over(box('a'), box('b')));
+  assert.deepEqual(box('c'), aside, 'the one beside it stays above its head');
+});

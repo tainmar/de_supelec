@@ -1,7 +1,13 @@
 // The quality of the picture: chosen by itself, lighter after a visit that a phone closed for lack of memory.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
 import { Quality, Resolution, Sharpness, PARTS } from '../client/quality.js';
+
+registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) });
+const THREE = await import('../vendor/three.module.js');
+const { OutputPass } = await import('../vendor/jsm/postprocessing/OutputPass.js');
+const { develop } = await import('../client/render/evening.js');
 
 const storage = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
 
@@ -210,4 +216,15 @@ test('low power mode after a heavy place: the full size comes back, although eve
   assert.ok(s.part < 0.7, 'small in the heavy place');
   walk(s, 40, () => 33); // light places, but the phone shows 30 pictures a second at most
   assert.equal(s.part, 1);
+});
+
+test('the last pass of a match: only reads what is drawn, with words that its shader knows', () => {
+  const pass = new OutputPass();
+  develop(pass, new THREE.PerspectiveCamera());
+  const { fragmentShader, vertexShader, uniforms, isRawShaderMaterial, glslVersion } = pass.material;
+  assert.ok(isRawShaderMaterial && glslVersion !== THREE.GLSL3, 'three.js still writes it for the first WebGL');
+  assert.match(fragmentShader, /texture2D\( tDiffuse, min\( vUv, last \) \)/);
+  assert.match(vertexShader, /vUv = uv \* part;/);
+  assert.doesNotMatch(fragmentShader + vertexShader, /textureSize|textureLod|texelFetch/, 'a black screen');
+  for (const [, name] of (fragmentShader + vertexShader).matchAll(/uniform vec2 (\w+);/g)) assert.ok(uniforms[name], name + ' has a value');
 });

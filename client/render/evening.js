@@ -201,6 +201,7 @@ uniform sampler2D tDiffuse;
 uniform sampler2D depth;
 uniform vec2 planes; // near and far
 uniform vec2 part; // of the buffers, that is drawn: see Sharpness in quality.js
+uniform vec2 last; // middle of the last pixel of it
 uniform float eye; // how much light the camera lets in
 #include <tonemapping_pars_fragment>
 varying vec2 vUv;
@@ -227,7 +228,7 @@ float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 3
 vec3 toEye(vec3 c) { return sRGBTransferOETF(vec4(clamp(c, 0.0, 1.0), 1.0)).rgb; }
 float grey(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 void main() {
-  vec2 px = 1.0 / vec2(textureSize(tDiffuse, 0)), mid = vUv - 0.5, at = min(vUv * part, part - 0.5 * px);
+  vec2 px = 1.0 / vec2(textureSize(tDiffuse, 0)), mid = vUv - 0.5, at = min(vUv * part, last);
   vec3 c = texture2D(tDiffuse, at).rgb;
 #ifdef PLAIN
   float o = 0.0;
@@ -256,10 +257,11 @@ let developed = null;
 export function cornersOff(off) { if (off) developed.defines.PLAIN = 1; else delete developed.defines.PLAIN; developed.needsUpdate = true; }
 
 export function develop(outputPass, camera) {
-  const usual = outputPass.material, uniforms = Object.assign(outputPass.uniforms, { depth: { value: null }, planes: { value: new THREE.Vector2(camera.near, camera.far) }, eye: { value: 1 }, part: { value: new THREE.Vector2(1, 1) } });
+  const usual = outputPass.material, uniforms = Object.assign(outputPass.uniforms, { depth: { value: null }, planes: { value: new THREE.Vector2(camera.near, camera.far) }, eye: { value: 1 }, part: { value: new THREE.Vector2(1, 1) }, last: { value: new THREE.Vector2(1, 1) } });
   usual.vertexShader = usual.vertexShader.replace('varying vec2 vUv;', 'uniform vec2 part;\nvarying vec2 vUv;').replace('vUv = uv;', 'vUv = uv * part;');
-  usual.fragmentShader = usual.fragmentShader.replace('varying vec2 vUv;', 'uniform vec2 part;\nvarying vec2 vUv;')
-    .replace('texture2D( tDiffuse, vUv )', 'texture2D( tDiffuse, min( vUv, part - 0.5 / vec2( textureSize( tDiffuse, 0 ) ) ) )'); // nothing of what is not drawn
+  // nothing of what is not drawn. A shader of the first WebGL: textureSize and the like do not exist there, and nothing would be seen
+  usual.fragmentShader = usual.fragmentShader.replace('varying vec2 vUv;', 'uniform vec2 last;\nvarying vec2 vUv;')
+    .replace('texture2D( tDiffuse, vUv )', 'texture2D( tDiffuse, min( vUv, last ) )');
   const mine = new THREE.ShaderMaterial({ uniforms, vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: DEVELOP, toneMapped: false, depthTest: false, depthWrite: false });
   developed = mine;
   const render = outputPass.render.bind(outputPass);

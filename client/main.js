@@ -179,6 +179,7 @@ function drawPart(part) { // only a corner of the buffers, that the last pass st
   for (const t of [composer.renderTarget1, composer.renderTarget2]) t.viewport.set(0, 0, Math.round(t.width * part), Math.round(t.height * part));
   const { viewport, width, height } = composer.renderTarget1;
   outputPass.uniforms.part.value.set(viewport.z / width, viewport.w / height);
+  outputPass.uniforms.last.value.set((viewport.z - 0.5) / width, (viewport.w - 0.5) / height);
 }
 let worldRenderer = null; // of the current map
 let foot = { playing: false, away() {} }; // football, see the main loop

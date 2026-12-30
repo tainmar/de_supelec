@@ -331,7 +331,7 @@ export class WorldRenderer {
     if (ph?.runs) { defines.RUNS = 1; uniforms.rain = { value: ph.runs.rain }; uniforms.joints = { value: new THREE.Vector4(...ph.runs.joints) }; }
     if (GLOSSY_DARK.has(baseTextureName(texInfo.name))) defines.GLOSSY_DARK = 1;
     const mat = new THREE.ShaderMaterial({ uniforms, defines, vertexShader: VERT, fragmentShader: FRAG });
-    mat.userData = { pane: typeof mode === 'object', relief: !!texInfo.relief && !texInfo.grain, prop: !!texInfo.prop };
+    mat.userData = { pane: typeof mode === 'object', relief: !!texInfo.relief && !texInfo.grain, prop: !!texInfo.prop, bounce: ph?.bounce ?? 1 };
     this.surfaces.push(mat);
     if (mode === 'alphatest' || texInfo.transparent) {
       uniforms.alphaTest.value = 0.5;

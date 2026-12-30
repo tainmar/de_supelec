@@ -73,7 +73,7 @@ The Cratère is the sunken gym in the middle of the main building. Walk onto its
 
 Nobody loses the ball to an opponent who only stands there: it takes a tackle, or a goalkeeper. Letting go of the stick puts the body between the ball and the closest opponent, which stops a tackle but not a slide.
 
-The move depends on where the stick is pushed, seen from the closest opponent (`crates/football/src/street.rs`): at them, the ball goes between their legs; to the side, past them; let go of or away from them, a roulette; in a sprint, over their head. Within 2 metres it leaves them behind and nobody can take the ball meanwhile. Further away, or the same move twice in a row, it gives nothing. The next one has to wait for about two seconds, during which the button is pale. Moves and won tackles fill the gauge of style of the team; when it is full, a shot held for half of the power or more is a super shot, and empties it.
+The move depends on where the stick is pushed, seen from the closest opponent (`crates/football/src/street.rs`): at them, the ball goes between their legs; to the side, past them; let go of or away from them, a roulette; in a sprint, over their head. Within 2 metres it leaves them behind and nobody can take the ball meanwhile. Further away, or the same move twice in a row, it gives nothing. The next one has to wait for about three seconds, during which the button is pale. Moves and won tackles fill the gauge of style of the team; when it is full, a shot held for half of the power or more is a super shot, and empties it.
 
 A white ring shows who would get the pass, and a yellow one in the goal where the shot being held goes.
 

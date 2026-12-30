@@ -245,8 +245,11 @@ impl Match {
             // stay goal side, then go in when close
             self.players[p].goal = ball.pos + carrier.vel * 0.3 + block * if mine > 2.0 { 0.9 } else { 0.1 };
             self.players[p].fast = mine > 1.5;
-            if pos.dist(ball.pos) < 1.35 && self.random() < 0.2 {
-                self.tackle(p, Input::default(), false);
+            // a slide costs a second on the ground: only against a back that would stop a tackle
+            let back = self.shielded_from(owner, p);
+            let (reach, eager) = if back { (1.7, 0.09) } else { (1.35, 0.2) };
+            if pos.dist(ball.pos) < reach && self.random() < eager {
+                self.tackle(p, Input::default(), back);
             }
             return;
         }

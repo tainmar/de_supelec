@@ -3,7 +3,7 @@ use crate::math::turn;
 use crate::*;
 
 const NEAR: f32 = 2.0; // a move only surprises somebody that close
-const REST: f32 = 1.8; // after a move, before the next one: they are for the right moment, not for the whole way to the goal
+const REST: f32 = 2.4; // after a move, before the next one: they are for the right moment, not for the whole way to the goal
 
 /// How long a move lasts.
 pub(crate) fn lasts(trick: Act) -> f32 {
@@ -27,10 +27,11 @@ pub(crate) fn speed(trick: Act) -> f32 {
 impl Match {
     /// The move depends on where the stick is pushed, seen from the closest opponent: at them, the ball goes between their
     /// legs; to the side, past them; let go of or pulled back, a turn on the ball. Sprinting, it goes over their head.
-    pub(crate) fn trick(&mut self, p: usize, stick: V2, sprint: bool) {
+    /// False when it is not possible now.
+    pub(crate) fn trick(&mut self, p: usize, stick: V2, sprint: bool) -> bool {
         let pl = self.players[p];
         if self.ball.owner != Some(p as u8) || pl.rest > 0.0 || !matches!(pl.act, Act::None | Act::Kick) {
-            return;
+            return false;
         }
         let pushed = stick.len() > 0.3;
         let foe = self.closest_foe(p, 3.5);
@@ -69,10 +70,11 @@ impl Match {
             if !again && matches!(self.players[q].act, Act::None | Act::Kick | Act::Tackle | Act::Stumble) {
                 self.leave_behind(q);
                 beaten = 1;
-                self.add_style(p, if matches!(trick, Act::Nutmeg | Act::Flick) { 0.25 } else { 0.18 });
+                self.add_style(p, if matches!(trick, Act::Nutmeg | Act::Flick) { 0.22 } else { 0.16 });
             }
         }
         self.events.push(Event::Trick { player: p as u8, act: trick, beaten });
+        true
     }
 
     pub(crate) fn leave_behind(&mut self, q: usize) {

@@ -342,18 +342,20 @@ export class Stage {
   look(camera, s, dt) {
     const wide = Math.min(1, Math.max(0, (camera.aspect - 1.3) / 0.9)); // 0 on a square screen, 1 on a phone
     const me = s.me >= 0 ? s.players[s.me] : null;
-    // what matters is in front of whoever has the ball, and the goal when they aim at it
-    const ahead = !me || s.owner !== s.me ? 0 : (s.me < 5 ? 1 : -1) * (s.mark ? 9 : 2);
+    // what matters is in front of whoever has the ball
+    const way = s.me < 5 ? 1 : -1, ahead = me && s.owner === s.me ? 2 * way : 0;
     const x = (me ? s.ball.x * 0.75 + me.x * 0.25 : s.ball.x) + ahead, reach = 14.5 - 2 * wide;
     const scorer = s.phase === PHASE.GOAL ? s.players[s.touched] : null; // the camera goes to them
     const calm = s.phase === PHASE.HALF_TIME || s.phase === PHASE.END;
-    const right = reach + (this.phone ? (s.mark ? 7 : 2.5) : 0), follow = this.phone && x > 0 ? 1 : 0.85; // the right thumb hides that corner
+    const right = reach + (this.phone ? 2.5 : 0), follow = this.phone && x > 0 ? 1 : 0.85; // the right thumb hides that corner
     const want = { x: calm ? 0 : Math.max(-reach, Math.min(right, x * follow)), y: calm ? 0 : (s.ball.y * 0.75 + (me ?? s.ball).y * 0.25) * (0.5 + 0.25 * wide) };
-    if (scorer) Object.assign(want, { x: scorer.x, y: scorer.y });
+    if (scorer) Object.assign(want, { x: scorer.x, y: Math.min(8, scorer.y) }); // further, the gallery comes into the picture
+    // aiming: both the shooter and the goal, whose far side the right thumb must not hide
+    else if (me && s.mark) want.x = me.x + way * Math.min(6.5, (PITCH.goal[0] - me.x * way) / 2 + (this.phone && way > 0 ? 1.5 : 0));
     const e = this.eye ??= { ...want }, k = 1 - Math.exp(-dt * 3.2);
     e.x += (want.x - e.x) * k; e.y += (want.y - e.y) * k;
     const back = calm ? 20.5 : 16, high = calm ? 13.5 : 9.4; // low enough to see the feet, outside the plane that cuts the west wall
-    camera.position.copy(this.group.localToWorld(place(e.x * 0.9, Math.min(8, e.y) - back, high)));
+    camera.position.copy(this.group.localToWorld(place(e.x * 0.9, e.y - back, high)));
     camera.up.set(0, 1, 0);
     camera.lookAt(this.group.localToWorld(place(e.x, e.y - 0.6 + 1.6 * this.near, 0)));
     this.near += ((scorer ? 1 : 0) - this.near) * k;

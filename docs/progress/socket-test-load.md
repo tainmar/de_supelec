@@ -24,6 +24,14 @@ Players keep the same game. Contributors should get a failure only when the serv
 
 Reserved at `9cf3b1e`. The full check passed 37/39 steps, 156 Rust and 219 JavaScript tests and the eight phone budgets, with Node tests run one file at a time outside the repository. Slow arrival met two people, then four on rerun. The reconnection scenario finished playing but the deliberate outage interrupted the body and texture of eleve1, then eleve14 and eleve15 in two focused runs. See `slow-arrival-crowd` and `load-after-cut`. Other open pull requests touch their files.
 
-Run the socket suite without other test files competing with its ten seconds of play. Check both npm entry points without an external concurrency override. Keep the existing snapshot and acknowledgement assertions and check the number of JavaScript tests.
-
 At `5df52cc` one client received 64 snapshots with several test processes competing for time. All eight socket tests passed in isolation and the full suite passed with Node test concurrency set to one.
+
+At `cc2c6de` both `npm test` and `npm run check` pass `--test-concurrency=1` to Node. The socket test prints each player's snapshot count and last acknowledgement. Its four players, ten seconds and assertions are unchanged.
+
+Both entry points ran all 40 JavaScript test files exactly once with no overlap, measured at process start and exit without the local Node wrapper. The 156 Rust tests and 219 JavaScript tests passed, including all eight socket tests. The four players received 322, 322, 321 and 321 snapshots in ten seconds. Each reached acknowledgement 610.
+
+The two full checks on `cc2c6de` passed 38 of 39 steps each, including the eight budgets. The first met five people but the network cut interrupted eleve9. Independent QA saw reconnection succeed but met only two people during slow arrival despite 793 frames with the guide. QA rated socket test stability 4/5, other areas unchanged, and withheld overall approval.
+
+Keep #91 in draft. In a separate local combination with #76 at `c8579b4`, the reconnection and message checks passed. The two returns took 8.9 and 6.7 seconds and all 18 messages arrived once. The combined check did not change either branch.
+
+Next, check whether [load-after-cut](load-after-cut.md) and [slow-arrival-crowd](slow-arrival-crowd.md) have moved forward. The latter shares its file with #76, #86, #87 and #88. Check the latest dev with these changes and get independent QA again before marking this ready. Keep the thresholds and report any failure.

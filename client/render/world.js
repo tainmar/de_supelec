@@ -23,7 +23,7 @@ import { FRONT, PAINTED } from './fronts.js';
 import { Walls, Pieces, Lists } from './walls.js';
 import { sees, both } from './sight.js';
 import { crown } from '/shared/trees.js';
-import { PHOTO, inLight, GRAIN, FURNITURE, contactShadow, photoMaterial, photosLoaded, showNextPhoto, loadPhoto } from './materials.js';
+import { PHOTO, inLight, MATTE, GRAIN, FURNITURE, contactShadow, photoMaterial, photosLoaded, showNextPhoto, loadPhoto } from './materials.js';
 import { VERT, FRAG, SKY_VERT, SKY_FRAG, grainTexture } from './surface.js';
 import { ProbeField, SHINE_TILE } from './probes.js';
 import { SunMap } from './sun.js';
@@ -299,6 +299,7 @@ export class WorldRenderer {
       gloss: { value: ph?.gloss ?? 1 },
       metal: { value: ph?.metal ?? 0 },
       f0: { value: ph?.f0 ?? 0.04 },
+      matte: { value: MATTE.has(ph?.id) ? 1 : 0 },
       wear: { value: texInfo.light ? 0 : ph?.wear ?? texInfo.grain?.wear ?? 0.25 },
       tint: { value: new THREE.Vector3(...(ph ? ph.tint : [1, 1, 1])) },
       uvScale: { value: ph ? new THREE.Vector2(texInfo.width / ph.size, texInfo.height / ph.size) : new THREE.Vector2(1, 1) },

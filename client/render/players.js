@@ -42,7 +42,7 @@ function holdOf(id) {
 
 const LOOPS = { idle: 1, walk: 140, run: 307, crouch: 1, crouchwalk: 95, jump: 1, brisk: 200, sprint: 584 }; // speed of the clip, cm/s
 
-const V = '?v=5'; // to change with the files: browsers keep them for an hour
+const V = '?v=6'; // to change with the files: browsers keep them for an hour
 
 // Strides one goes through when speeding up on the campus: clip, its speed (cm/s), and when its left foot is in front (0 to 1)
 const STRIDES = [['walk', 140, 0.2], ['brisk', 200, 0.22], ['run', 307, 0.25], ['sprint', 584, 0.72]];
@@ -61,7 +61,7 @@ async function levelsOf({ parser }, geometry) {
 }
 
 const cast = { levels: new Map(), bodies: new Map(), clothes: new Map(), clips: new Map(), regions: null, heavy: false }, asked = new Map();
-let later = null; // how the bodies of the campus are loaded: see askBody
+let later = null; // how the bodies of the campus are loaded, once there is all that dresses them: see askBody
 const TALL = 1024; // pixels: the height of the pictures of the clothes. They are scaled down like the photos of the map
 
 export function hasBody(name) { return cast.bodies.has(name); }
@@ -90,25 +90,41 @@ function wear(name) {
   }).catch((e) => { console.warn('clothes unavailable', name, e); cast.bodies.delete(name); asked.delete(name); });
 }
 
-// The bodies of the campus come one at a time, when somebody who has one is near: thirty of them would be long to wait for. On a
+// The bodies of the campus come a few at a time, when somebody who has one is near: thirty of them would be long to wait for. On a
 // phone, those of people who are not about to be drawn wait their turn, one after each pause. A phone that has to keep the pictures of the
 // clothes uncompressed makes do with a few.
-const FEW = 10, PAUSE = 2000;
-let coming = null, came = 0;
+const FEW = 10, PAUSE = 2000, AT_ONCE = 3;
+const STAND_INS = ['prof1', 'etudiant1']; // for those whose own body does not come, when nobody like them is there
+let coming = 0, came = 0;
 // False when this one will not come.
 function askBody(name, soon = true) {
-  if (!name || !later || (cast.heavy && cast.bodies.size >= FEW)) return false;
+  if (!name || !later || (cast.heavy && cast.bodies.size >= FEW && !STAND_INS.includes(name))) return false;
   const now = soon || maxSize >= TALL || performance.now() - came >= PAUSE;
-  if (!coming && !asked.has(name) && now) {
-    coming = later(name).catch((e) => { console.warn('body unavailable', name, e); return new Promise((r) => setTimeout(r, 10000)); }).finally(() => { coming = null; came = performance.now(); });
+  if (coming < (soon ? AT_ONCE : 1) && !asked.has(name) && now) {
+    coming++;
+    later(name).catch((e) => { console.warn('body unavailable', name, e); return new Promise((r) => setTimeout(r, 10000)); }).finally(() => { coming--; came = performance.now(); });
   }
   return true;
 }
 
-// there: hasBody, on the campus, where each body waits for its own clothes. In a match nobody may be missing for a moment.
-export function playersReady(team = 2, there = dressed) { return cast.clips.has('walk') && CAST[team === 2 ? 2 : 1].every((n) => there(n)) && CAST[1].every((n) => there(n)); }
+// In a match everybody at once: nobody may be missing for a moment.
+export function playersReady(team = 2) { return cast.clips.has('walk') && CAST[team === 2 ? 2 : 1].every(dressed) && CAST[1].every(dressed); }
 
-// Each file is only loaded once. teams: whose bodies are needed; looks: names of others; people: those of the campus as well.
+// Is there a body for a player of the campus who has this look? Theirs, or that of another once one has waited for it long
+// enough (ms).
+const since = new Map();
+export function visitorReady(look, patience = 8000) {
+  if (!look || !cast.clips.has('walk')) return false;
+  if (hasBody(look)) return true;
+  if (!since.has(look)) since.set(look, performance.now());
+  askBody(look);
+  if (!later || performance.now() - since.get(look) < patience) return false;
+  const other = bodyOf(look);
+  return hasBody(other) || (askBody(other), false);
+}
+
+// Each file is only loaded once. teams: whose bodies are needed; looks: names of others; people: those of the campus as well, who
+// come one after the other as one meets them.
 export async function loadPlayers(renderer, { normals = true, teams = [1, 2], looks = [], people = false } = {}) {
   const gltf = new GLTFLoader();
   const dir = '/client/assets/models/players/';
@@ -143,38 +159,44 @@ export async function loadPlayers(renderer, { normals = true, teams = [1, 2], lo
   // The clothes too, before anybody is seen, when they are scaled down (all of them fit then), or now: the player on the
   // campus, everybody in a game of Counter-Strike.
   const load = (now) => async (name) => { await body(name); if (now || maxSize < TALL) await wear(name); };
-  await Promise.all([clips('moves.glb'), ...looks.map(load(people)), ...teams.flatMap((t) => CAST[t]).map(load(!people))]);
-  if (!people) return;
+  const wanted = [clips('moves.glb'), ...looks.map(load(people)), ...teams.flatMap((t) => CAST[t]).map(load(!people))];
+  if (!people) { await Promise.all(wanted); return; }
+  const [moves, ...bodies] = wanted, known = Promise.all([moves, ...bodies.map((b) => b.catch((e) => console.warn('body unavailable', e)))]);
   // where the clothes and the hair are in the pictures. Without it, everybody has those of the picture
   const regions = once('regions', async () => {
     const [res, [sheet, file]] = await Promise.all([fetch(dir + 'regions.json' + V), picture('regions.webp', false)]);
     if (!res.ok) throw new Error(`${res.status} regions.json`);
-    const known = await res.json(), size = known.rows * 256;
+    const where = await res.json(), size = where.rows * 256;
+    await known; // the player first
     const sent = line.then(async () => fill(sheet, file.mipmaps ? file : await createImageBitmap(file, { premultiplyAlpha: 'none', colorSpaceConversion: 'none', ...(maxSize < TALL && { resizeHeight: size * maxSize / TALL, resizeQuality: 'high' }) })));
     line = sent.catch(() => {});
     await sent;
     sheet.minFilter = THREE.LinearFilter; // no smaller copies: they would mix two characters
     sheet.generateMipmaps = false;
     pictureSentOnce(sheet, renderer);
-    cast.regions = { sheet, ...known };
+    cast.regions = { sheet, ...where };
   }).catch((e) => console.warn('everybody wears the same', e));
-  await Promise.all([clips('gestures.glb'), regions]);
+  await Promise.all([known, clips('gestures.glb'), regions]);
   later = load(false);
   came = performance.now();
 }
 
-// The body for someone of the campus: theirs, or one that looks the same age when it is not there.
-function bodyOf(name) {
+// The body for someone of the campus: theirs, or one that looks the same age when it is not there. id: their number, so that
+// those who wait for theirs do not all look the same.
+function bodyOf(name, id = Number(name.at(-1)) || 0) {
   if (cast.bodies.has(name)) return name;
   if (name === 'cesal' && cast.bodies.has('prof2')) return 'prof2'; // grey hair at least
-  const list = CAST[1].filter((n) => n.startsWith('prof') === name.startsWith('prof') && cast.bodies.has(n));
-  return list[Number(name.at(-1)) % list.length || 0];
+  const teacher = name.startsWith('prof'), like = (n) => (teacher ? n.startsWith('prof') : /^(eleve|etudiant)/.test(n)) && cast.bodies.has(n);
+  const worn = [...cast.bodies.keys()].filter((n) => like(n) && cast.clothes.get(n).sent), list = worn.length ? worn : [...cast.bodies.keys()].filter(like);
+  return list.length ? list[id % list.length] : STAND_INS[teacher ? 0 : 1];
 }
+// Can anybody be drawn yet? Not before one knows where their clothes and their hair are: they would keep the colours of the picture.
+export const peopleReady = () => !!later;
 // Is there something to draw them with? Asks for their own body too. patient: they can still wait for it; soon: they are about to be drawn.
-export function personReady(name, patient = false, soon = true) {
-  if (!cast.clips.has('sit')) return false;
+export function personReady(name, patient = false, soon = true, id = undefined) {
+  if (!later) return false;
   if (!hasBody(name) && askBody(name, soon) && patient) return false;
-  return dressed(bodyOf(name));
+  return dressed(bodyOf(name, id));
 }
 
 const ONCE_BACK = new Set(['talk', 'talk2', 'talk3', 'listen', 'laugh', 'phone', 'text', 'wait', 'sit']); // pieces of clips, played back and forth
@@ -294,7 +316,7 @@ export class Person extends Bones {
   constructor(name, id) {
     super();
     this.root = new THREE.Group();
-    const body = bodyOf(name);
+    const body = bodyOf(name, id);
     wear(body);
     this.inner = SkeletonUtils.clone(cast.bodies.get(body));
     const { tall, broad } = build(id);
@@ -319,7 +341,7 @@ export class Person extends Bones {
     this.mesh.material = otherColours(this.mesh.material, { sheet, cell: [(at % columns) / columns, Math.floor(at / columns) / rows, 1 / columns, 1 / rows], was, now: outfit(this.id, this.wears, was) });
   }
 
-  // 0: the whole body. 1 and 2: with fewer triangles.
+  // 0: the whole body. 1: only the head is whole. 2 and 3: with fewer triangles.
   detail(level) {
     const levels = cast.levels.get(this.wears);
     this.mesh.geometry = levels[Math.min(level, levels.length - 1)];

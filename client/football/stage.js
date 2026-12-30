@@ -1,7 +1,7 @@
 // The match in the picture: goals on the court of the gym, the ball, the players in their bibs, the camera.
 import * as THREE from '/vendor/three.module.js';
 import { mergeGeometries } from '/vendor/jsm/utils/BufferGeometryUtils.js';
-import { CharacterModel, dressed, footShadow, hasBody, loadPlayers, playersReady } from '../render/players.js';
+import { CharacterModel, dressed, footShadow, loadPlayers, visitorReady } from '../render/players.js';
 import { dressBody } from '../render/evening.js';
 import { ACT, PHASE } from './match.js';
 
@@ -280,7 +280,7 @@ export class Stage {
     this.names = people;
     for (const t of this.tags.values()) { this.group.remove(t); t.material.map.dispose(); t.material.dispose(); }
     this.tags.clear();
-    loadPlayers(this.renderer, { normals: !this.phone, teams: [1], looks, people: true }).catch((e) => console.warn('players of the match', e));
+    loadPlayers(this.renderer, { normals: !this.phone, teams: [], looks, people: true }).catch((e) => console.warn('players of the match', e));
   }
 
   dress(p) {
@@ -295,11 +295,11 @@ export class Stage {
 
   // playing: seen from the camera of the match. onStep(x, y): a foot lands
   draw(s, dt, playing, onStep) {
-    if (this.looks.length && playersReady(1, hasBody)) {
+    if (this.looks.length) {
       let built = 0;
       s.players.forEach((p, i) => {
         const old = this.bodies[i];
-        if (!old && built++ > (this.phone ? 0 : 2)) return; // each new body takes a few ms
+        if (!old && (!visitorReady(this.looks[i], 0) || built++ > (this.phone ? 0 : 2))) return; // each new body takes a few ms
         if (this.dress(i).draw(p, dt, s.phase === PHASE.GOAL && this.cheering === (i < 5 ? 0 : 1) && i % 5 > 0)) onStep(p);
       });
     }

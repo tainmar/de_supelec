@@ -77,15 +77,22 @@ export function foldClips(glb, clips, rate) {
   return glbOf(json, Buffer.concat([numbers(gaps), ...turns.map(numbers), ...places]));
 }
 
-export function fold(glb) {
+// Whether what two bodies share is worth writing once depends on the body: the smaller one is kept.
+export const fold = (glb) => [true, false].map((once) => foldOne(glb, once)).sort((a, b) => gzipSync(a).length - gzipSync(b).length)[0];
+
+function foldOne(glb, once) {
   const { json, part, bytes, position, normal, uv, corners, lighter } = parts(glb), n = position.count, { accessors, bufferViews } = json;
   // corners get their number in the order in which the triangles meet them; those that no triangle has come last
-  const triangles = inOrder(corners, n), number = new Int32Array(n).fill(-1), old = [];
+  // the triangles that the first lighter body has too, its head above all, come first: they are only written once
+  const key = (l, i) => (l[i] * n + l[i + 1]) * n + l[i + 2], each3 = (l) => Array.from({ length: l.length / 3 }, (_, t) => t * 3);
+  const near = lighter ? lighter.list.subarray(0, lighter.levels[0][1]) : [], whole = new Set(each3(corners).map((i) => key(corners, i))), both = new Set(each3(near).map((i) => key(near, i)).filter((k) => once && whole.has(k)));
+  const only = (l, wanted) => { const met = new Set(); return each3(l).filter((i) => { const k = key(l, i), first = both.has(k) && !met.has(k); met.add(k); return first === wanted; }).flatMap((i) => [l[i], l[i + 1], l[i + 2]]); }; // some are there twice
+  const triangles = [...inOrder(only(corners, true), n), ...inOrder(only(corners, false), n)], shared = both.size * 3, number = new Int32Array(n).fill(-1), old = [];
   for (const v of [...triangles, ...Array(n).keys()]) if (number[v] < 0) { number[v] = old.length; old.push(v); }
   const out = [];
   let next = 0;
   out.push(numbers(triangles.map((v) => { const back = next - number[v]; if (!back) next++; return back; })));
-  if (lighter) out.push(numbers(steps(lighter.levels.flatMap(([start, count]) => inOrder(lighter.list.subarray(start, start + count), n).map((v) => number[v])))));
+  if (lighter) out.push(numbers(steps(lighter.levels.flatMap(([start, count], i) => inOrder(i ? lighter.list.subarray(start, start + count) : only(near, false), n).map((v) => number[v])))));
   const box = [0, 1, 2].map((k) => { let low = Infinity, high = -Infinity; for (let i = 0; i < n; i++) { low = Math.min(low, position.get(i, k)); high = Math.max(high, position.get(i, k)); } return [low, high]; });
   const step = Math.max(...box.map(([a, b]) => b - a)) / FINE, low = box.map(([a]) => a);
   const each = (items, get) => { for (let k = 0; k < items; k++) out.push(numbers(steps(old.map((v) => get(v, k))))); };
@@ -99,7 +106,7 @@ export function fold(glb) {
   const plain = [...bufferViews.keys()].filter((i) => !known.has(i));
   for (const i of plain) { const b = Buffer.from(bytes(i)); out.push(moved.has(i) ? Buffer.concat(old.map((v) => b.subarray(v * 4, v * 4 + 4))) : b); }
   for (const a of ['POSITION', 'NORMAL', 'TEXCOORD_0']) bufferViews[accessors[part.attributes[a]].bufferView].byteStride ??= a === 'POSITION' ? 12 : 4;
-  json.extras = { ...json.extras, folded: { low, step, plain } };
+  json.extras = { ...json.extras, folded: { low, step, plain, shared } };
   return glbOf(json, Buffer.concat(out));
 }
 

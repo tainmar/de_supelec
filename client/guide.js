@@ -54,7 +54,7 @@ export class Lesson {
     const { stage, made } = this, first = ['walk', 'look'].find((g) => !made.has(g)) ?? null, lost = away !== null && (waits || away > FAR);
     switch (stage) {
       case 'come': return first;
-      case 'meet': return action === 'talk' ? 'talk' : first === 'look' && away !== null && away < CLOSE ? first : 'join'; // behind them?
+      case 'meet': return away === null ? first : action === 'talk' ? 'talk' : first === 'look' && away !== null && away < CLOSE ? first : 'join'; // behind them?
       case 'lead': return first ?? (lost ? 'follow' : null);
       case 'door': return action === 'open' ? 'door' : 'reach';
       case 'run': return !made.has('run') ? 'run' : lost ? 'follow' : null;
@@ -106,7 +106,7 @@ export class Guide {
   // A stage has just begun, says the server. id: who comes
   stage(name, id) {
     if (id !== undefined && this.lesson) {
-      this.who = id;
+      this.who = this.people.expected = id;
       this.never();
     }
     if (!this.lesson) return;
@@ -128,6 +128,7 @@ export class Guide {
 
   leave() { // the campus
     this.lesson = null;
+    this.people.expected = null;
     this.show(null);
     this.point(null);
   }
@@ -138,7 +139,7 @@ export class Guide {
     this.away = !me;
     if (!me) { this.show(null); this.point(null); return; }
     if (!this.asked) { this.asked = true; this.send({ t: 'guide' }); }
-    const p = this.who === null ? null : this.people.all.get(this.who), at = p?.pos ?? null;
+    const p = this.who === null ? null : this.people.known(this.who), at = p?.pos ?? null; // nobody, as long as one cannot see them
     const away = at && Math.hypot(at[0] - me.pos[0], at[1] - me.pos[1]);
     const action = me.action === 'talk' && me.person !== p ? null : me.action;
     const gesture = this.lesson.step(dt, { ...me, away, waits: !!at && p.speed < 12, action });

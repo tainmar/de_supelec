@@ -30,7 +30,7 @@ import { Radar } from './radar.js';
 import { StepSmoother, LandingDip, spreadPixels } from './feel.js';
 import { addRim, setRimView } from './render/rim.js';
 import { loadAssets, gunMesh } from './render/character.js';
-import { loadPlayers, playersReady, hasBody, dressed, footShadow, CharacterModel } from './render/players.js';
+import { loadPlayers, playersReady, visitorReady, hasBody, dressed, footShadow, CharacterModel } from './render/players.js';
 import { Effects } from './render/effects.js';
 import { Audio } from './audio.js';
 import { ChaseCamera } from './chase.js';
@@ -292,7 +292,7 @@ async function loadMap(id, show) {
   const armed = !MAPS[id].stroll, normals = bodyNormals();
   audio.loadSamples({ match: armed });
   if (armed) studioReady ??= loadStudio();
-  Promise.all([armed && studioReady.then(loadAssets), loadPlayers(renderer, { normals, teams: armed ? [1, 2] : [1], looks: armed ? [] : [look], people: !armed })])
+  Promise.all([armed && studioReady.then(loadAssets), loadPlayers(renderer, { normals, teams: armed ? [1, 2] : [], looks: armed ? [] : [look], people: !armed })])
     .then(() => { S.rebuildBodies = true; S.rebuildItems = true; }).catch((e) => console.warn('character/weapon models unavailable, using fallback', e));
   if (S.worldRenderer) { scene.remove(S.worldRenderer.group); S.worldRenderer.dispose(); S.worldRenderer = worldRenderer = null; }
   S.broken.clear();
@@ -2058,7 +2058,7 @@ function turnBody(face, vel, speed, dt, to = null) {
 
 // The player's own body, seen from behind.
 function updateSelf(o, dt) {
-  if (!S.stroll || !playersReady(T, hasBody)) return;
+  if (!S.stroll || !S.self && !visitorReady(look)) return;
   if (S.self?.standIn && dressed(look)) { scene.remove(S.self.root); S.self = null; }
   if (!S.self) {
     S.self = new CharacterModel(T, S.myId, look);
@@ -2078,7 +2078,7 @@ function updateSelf(o, dt) {
 function updateBodies(dt) {
   const rt = renderTime();
   const interp = interpolatedBodies(rt);
-  const seen = new Set(), ready = (team) => playersReady(team, S.stroll ? hasBody : dressed);
+  const seen = new Set(), ready = (team, wears) => (S.stroll ? visitorReady(wears) : playersReady(team));
   setRimView(S.team);
   for (const [id, st] of interp) {
     if (id === S.myId && S.alive) continue;
@@ -2091,8 +2091,8 @@ function updateBodies(dt) {
     const team = r ? r.team : T;
     seen.add(id);
     let b = S.bodies.get(id);
-    if (!b || b.team !== team || (S.rebuildBodies && !b.soldier && ready(team)) || (b.model.standIn && dressed(r?.look))) {
-      const soldier = ready(team);
+    if (!b || b.team !== team || (S.rebuildBodies && !b.soldier && ready(team, r?.look)) || (b.model.standIn && dressed(r?.look))) {
+      const soldier = ready(team, r?.look);
       if (S.stroll && !soldier) continue; // the body that stands in for theirs knows nothing but the match
       if (b) scene.remove(b.model.root);
       b = { model: soldier ? new CharacterModel(team, id, r?.look) : new PlayerModel(team), soldier, team, stepDist: 0, lastPos: null };

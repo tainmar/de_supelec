@@ -1,6 +1,6 @@
 // The bodies with fewer triangles, for people seen from further away:
 //   node tools/characters/lighter.mjs        (after build.mjs, and before fold.mjs; twenty seconds)
-// Adds them to each .glb of client/assets/models/players/. Nothing moves and no vertex is added: a lighter body only leaves some
+// Adds them to each .glb of client/assets/models/players/, but the police, who are only met in a match. Nothing moves and no vertex is added: a lighter body only leaves some
 // of them out, so it is another list of triangles over the vertices that the graphics card already has.
 // Edges are collapsed one by one, starting with those that change the shape least (Garland and Heckbert, Surface Simplification
 // Using Quadric Error Metrics, 1997).
@@ -12,8 +12,9 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { read } from './fold.mjs';
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../client/assets/models/players');
-export const LEVELS = [2500, 600]; // triangles
-const FACE = 25; // how much more a mistake costs on the head
+// Triangles: from near by, the head as it is and 1500 for the rest; then for all of it.
+export const LEVELS = [{ rest: 1500 }, 2500, 600];
+const FACE = 25, HAND = 4; // how much more a mistake costs on the head, and on the fingers
 
 class Heap {
   constructor() { this.a = []; }
@@ -45,8 +46,9 @@ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a
 
 // What nobody can see: the inside of the mouth, the lining of the clothes. It would come through once what covers it is
 // simpler. Pictures from everywhere around, in which each triangle leaves its number.
-function hidden(at, list) {
-  const SIZE = 420, VIEWS = 80, seen = new Uint32Array(list.length), box = [0, 1, 2].map((k) => [Math.min(...at.map((p) => p[k])), Math.max(...at.map((p) => p[k]))]);
+// Taken from near enough: an eye has to be larger than a point of the picture. of: the triangles that are looked at, which fill it.
+function hidden(at, list, of = () => true) {
+  const SIZE = 700, VIEWS = 80, seen = new Uint32Array(list.length), looked = list.filter(of).flat(), box = [0, 1, 2].map((k) => { let low = Infinity, high = -Infinity; for (const v of looked) { low = Math.min(low, at[v][k]); high = Math.max(high, at[v][k]); } return [low, high]; });
   const middle = box.map(([a, b]) => (a + b) / 2), scale = SIZE / Math.hypot(...box.map(([a, b]) => b - a));
   for (let n = 0; n < VIEWS; n++) {
     const z = 1 - (2 * n + 1) / VIEWS, r = Math.sqrt(1 - z * z), a = n * 2.399963, eye = [r * Math.cos(a), r * Math.sin(a), z];
@@ -67,12 +69,12 @@ function hidden(at, list) {
     });
     for (const i of new Set(who)) if (i >= 0) seen[i]++;
   }
-  return list.map((_, i) => seen[i] < 2);
+  return list.map((f, i) => of(f) && seen[i] < 2);
 }
 
 // geometry: position, uv, skinIndex, skinWeight, index. targets: numbers of triangles, from the most to the least.
-// head: the number of its bone. It is where one looks first.
-export function lighter({ attributes: { position: P, uv: U, skinIndex: I, skinWeight: W }, index }, targets, head = -1) {
+// head: the number of its bone. It is where one looks first. hands: those of the hands and the fingers.
+export function lighter({ attributes: { position: P, uv: U, skinIndex: I, skinWeight: W }, index }, targets, head = -1, hands = []) {
   const n = P.count, at = Array.from({ length: n }, (_, v) => [P.getX(v), P.getY(v), P.getZ(v)]);
   // vertices of the same place, on both sides of a seam of the picture, move together
   const place = new Int32Array(n), wedges = [], known = new Map();
@@ -94,7 +96,9 @@ export function lighter({ attributes: { position: P, uv: U, skinIndex: I, skinWe
     for (const p of [a, b, c]) around[p].add(faces.length);
     faces.push(f);
   }
-  hidden(at, faces).forEach((h, f) => { if (h) { for (const v of faces[f]) around[place[v]].delete(f); faces[f] = null; } });
+  const headed = (p) => (held[p].get(head) ?? 0) > 0.5, ofHead = (f) => f.filter((v) => headed(place[v])).length > 1;
+  const near = head < 0 ? [] : hidden(at, faces, ofHead);
+  hidden(at, faces, (f) => !ofHead(f) || head < 0).forEach((h, f) => { if (h || near[f]) { for (const v of faces[f]) around[place[v]].delete(f); faces[f] = null; } });
   let left = faces.filter(Boolean).length;
   const normal = ([a, b, c]) => cross(sub(at[b], at[a]), sub(at[c], at[a]));
   const quadrics = wedges.map(() => new Array(10).fill(0));
@@ -154,7 +158,9 @@ export function lighter({ attributes: { position: P, uv: U, skinIndex: I, skinWe
     }
     return to;
   };
+  let whole = typeof targets[0] === 'object'; // the head stays as it is
   const offer = (p, q) => {
+    if (whole && (headed(p) || headed(q))) return;
     const to = heirs(p, q);
     if (!to) return;
     let sum = far(quadrics[p], here[q]) + far(quadrics[q], here[q]);
@@ -162,7 +168,8 @@ export function lighter({ attributes: { position: P, uv: U, skinIndex: I, skinWe
     const gap = sub(here[p], here[q]), long = dot(gap, gap);
     // two places that different bones hold go apart when the body moves
     const cost = Math.max(0, sum) + long * long * 1e-3 / size + long * size * 0.02 * apart(p, q) ** 2;
-    heap.push({ cost: cost * (1 + (FACE - 1) * (held[p].get(head) ?? 0)), p, q, sp: stamp[p], sq: stamp[q] });
+    const dear = 1 + (FACE - 1) * (held[p].get(head) ?? 0) + (HAND - 1) * hands.reduce((s, b) => s + (held[p].get(b) ?? 0), 0);
+    heap.push({ cost: cost * dear, p, q, sp: stamp[p], sq: stamp[q] });
   };
   for (let p = 0; p < wedges.length; p++) for (const q of beside(p)) offer(p, q);
 
@@ -189,7 +196,10 @@ export function lighter({ attributes: { position: P, uv: U, skinIndex: I, skinWe
     return true;
   };
 
-  return targets.map((most) => {
+  return targets.map((target) => {
+    let most = target;
+    if (typeof target === 'object') most = target.rest + faces.filter((f) => f && f.some((v) => headed(place[v]))).length;
+    else if (whole) { whole = false; for (let p = 0; p < wedges.length; p++) if (!gone[p]) for (const q of beside(p)) if (headed(p) || headed(q)) offer(p, q); }
     while (left > most && heap.a.length) {
       const { p, q, sp, sq } = heap.pop();
       if (gone[p] || gone[q] || sp !== stamp[p] || sq !== stamp[q]) continue;
@@ -208,8 +218,9 @@ function join(file, levels) {
   bin = pad(bin, 0);
   let start = 0;
   const lists = Buffer.concat(levels.map((l) => Buffer.from(l.buffer)));
-  json.bufferViews.push({ buffer: 0, byteOffset: bin.length, byteLength: lists.length });
-  json.extras = { lighter: { view: json.bufferViews.length - 1, levels: levels.map((l) => { const at = [start, l.length]; start += l.length; return at; }) } };
+  delete json.extras;
+  if (levels.length) json.bufferViews.push({ buffer: 0, byteOffset: bin.length, byteLength: lists.length });
+  if (levels.length) json.extras = { lighter: { view: json.bufferViews.length - 1, levels: levels.map((l) => { const at = [start, l.length]; start += l.length; return at; }) } };
   bin = pad(Buffer.concat([bin, lists]), 0);
   json.buffers[0].byteLength = bin.length;
   const text = pad(Buffer.from(JSON.stringify(json)), ' '), part = (type, x) => { const h = Buffer.alloc(8); h.writeUInt32LE(x.length); h.write(type, 4, 'latin1'); return Buffer.concat([h, x]); };
@@ -222,7 +233,7 @@ async function all() {
   for (const name of fs.readdirSync(DIR).filter((f) => f.endsWith('.glb') && !/^(moves|gestures)/.test(f)).sort()) {
     const file = path.join(DIR, name), { scene } = await new GLTFLoader().parseAsync(read(file), '');
     const { geometry, skeleton } = scene.getObjectByProperty('isSkinnedMesh', true);
-    const levels = lighter(geometry, LEVELS, skeleton.bones.findIndex((b) => b.name === 'Bip01_Head'));
+    const bones = skeleton.bones.map((b) => b.name), hands = [...bones.keys()].filter((i) => /Hand|Finger/.test(bones[i])), levels = /^police/.test(name) ? [] : lighter(geometry, LEVELS, bones.indexOf('Bip01_Head'), hands);
     join(file, levels);
     console.log(name, [geometry.index.count, ...levels.map((l) => l.length)].map((v) => v / 3).join(' > '), 'triangles');
   }

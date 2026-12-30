@@ -20,17 +20,17 @@ function lot(id, n) {
 
 const lightOf = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 // The colour of a cloth is multiplied by what is light and dark in the picture: black cannot become white, it would show its
-// grain, nor dark hair blond. most: how many times lighter at most
-function among(colours, r, was, most) {
-  const can = colours.map((c) => new THREE.Color(c)).filter((c) => lightOf(c) <= was * most + 0.015);
+// grain, nor dark hair blond. least, most: how many times lighter
+function among(colours, r, was, least, most) {
+  const can = colours.map((c) => new THREE.Color(c)).filter((c) => lightOf(c) <= was * most + 0.015 && lightOf(c) >= was * least);
   return can[Math.floor(r * can.length)] ?? null;
 }
 
 // name: whose body. was: how light their top, bottom and hair are in the picture, 0 when there is none.
-// The three colours, null for what stays as it is.
+// The three colours, null for what stays as it is. Grey hair stays grey: dyed black, the temples would show.
 export function outfit(id, name, was) {
-  const teacher = name.startsWith('prof'), lists = [teacher ? SOBER : TOPS, BOTTOMS, teacher ? GREY : HAIR], most = [6, 6, 5], asItIs = [0.15, 0.2, 0.25];
-  return lists.map((list, k) => (was[k] && lot(id, k) >= asItIs[k] ? among(list, lot(id, 10 + k), was[k], most[k]) : null));
+  const teacher = name.startsWith('prof'), lists = [teacher ? SOBER : TOPS, BOTTOMS, teacher ? GREY : HAIR], most = [6, 6, 5], least = [0, 0, teacher && was[2] > 0.1 ? 0.5 : 0], asItIs = [0.15, 0.2, 0.25];
+  return lists.map((list, k) => (was[k] && lot(id, k) >= asItIs[k] ? among(list, lot(id, 10 + k), was[k], least[k], most[k]) : null));
 }
 
 // How tall and how broad they are, compared with the body they have.

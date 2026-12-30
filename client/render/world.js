@@ -454,7 +454,8 @@ export class WorldRenderer {
       pts.push(c);
 
       if (mt.name === 'bark') continue; // the trunks: see trees.js
-      if (this.stroll && mt.name === 'but') continue; // the goals of the gym have nets there: see football/stage.js
+      // the goals of the gym, bars and wire: football/stage.js has better ones
+      if (this.stroll && (mt.name === 'but' || (mt.name === '{fence2' && pts.every((p) => Math.abs(p[0] - 36) < 120 && p[2] < 140 && (Math.abs(p[1] - GYM.courtY0) < 90 || Math.abs(p[1] - GYM.courtY1) < 90))))) continue;
       if (isSky(mt.name)) {
         const base = skyBatch.pos.length / 3;
         for (const p of pts) skyBatch.pos.push(p[0] + offset[0], p[2] + offset[2], -(p[1] + offset[1]));
@@ -948,7 +949,7 @@ export class WorldRenderer {
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     const mat = new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -40, depthWrite: false }); // the last line painted is over the others
-    this.group.add(Object.assign(new THREE.Mesh(g, mat), { renderOrder: 1 })); // after the floor
+    this.group.add(Object.assign(new THREE.Mesh(g, mat), { name: 'court lines', renderOrder: 1 })); // after the floor. The name: see football/floor.js
   }
 
   // A true reflection, only when the camera can see it: it costs a second pass over the scene.
@@ -1095,7 +1096,8 @@ export class WorldRenderer {
   // The photos are there, the furniture, and what the surfaces reflect
   get complete() { return this.sun.on && !this.furniture.get(!this.fine.models).work && !(this.fine.surfaces && this.probes.queue.length); }
 
-  update(camera, cafe, now) {
+  // eye: from where one sees, when the camera is somewhere that nobody can be: behind a wall, for football
+  update(camera, cafe, now, eye = camera.position) {
     const { fine } = this;
     if (this.mirror) this.mirror.visible = false; // not in the reflections and shadows drawn below
     this.cafeView?.update(camera, cafe, now);
@@ -1121,7 +1123,7 @@ export class WorldRenderer {
       this.mirror.visible = fine.mirror && this.seesMirror(camera);
       this.gymInMirror = this.seesGym(camera);
     }
-    if (this.sun.on && !(fine.surfaces && this.probes.queue.length)) this.look(camera.position);
+    if (this.sun.on && !(fine.surfaces && this.probes.queue.length)) this.look(eye);
     this.time.value = performance.now() / 1000 % 3600;
     if (fine.grass && !this.light && !this.grass && photosLoaded()) {
       this.grass = new Grass(this.map, this.atlas, this.soil, this.sun, this.sunDir, this.time);

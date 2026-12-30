@@ -578,12 +578,13 @@ html:not(.campus) #questHint, html:not(.campus) .t-quests, html.touch #questHint
 /* ------------------------------------------------ football in the Cratère */
 html.football #hud, html.football #touchZones, html.football #touchPad, html.football #labels, html.football #clickToPlay, html.football #gameNotice { display: none !important; }
 #foot { position: fixed; inset: 0; z-index: 10; touch-action: none; user-select: none; -webkit-user-select: none; font-weight: 700; text-shadow: 0 1px 3px rgba(0, 0, 0, .8); }
-.fscore { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 8px); left: 50%; transform: translateX(-50%); display: flex; align-items: stretch; border-radius: 7px; overflow: hidden; background: rgba(12, 14, 18, .82); font-size: 16px; line-height: 32px; white-space: nowrap; text-shadow: none; }
-.fscore b { padding: 0 13px; }
-.fscore .f0 { background: #1f5be0; }
-.fscore .f1 { background: #d53325; }
-.fscore span { padding: 0 13px; font-size: 19px; font-variant-numeric: tabular-nums; }
-.fscore i { padding: 0 12px; font-style: normal; font-variant-numeric: tabular-nums; border-left: 1px solid var(--line); order: 4; }
+.fscore { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 8px); left: 50%; transform: translateX(-50%) skewX(-10deg); display: flex; align-items: stretch; border-radius: 6px; overflow: hidden; background: rgba(12, 14, 18, .84); font-size: 14px; line-height: 32px; white-space: nowrap; text-shadow: none; box-shadow: 0 3px 14px rgba(0, 0, 0, .35); }
+.fscore > * { font-style: italic; }
+.fscore b { padding: 0 14px; font-weight: 800; letter-spacing: .3px; text-transform: uppercase; background: linear-gradient(rgba(255, 255, 255, .16), rgba(255, 255, 255, 0) 55%) var(--t); }
+.fscore .f0 { --t: #1f5be0; }
+.fscore .f1 { --t: #d53325; }
+.fscore span { padding: 0 14px; font-size: 21px; font-weight: 900; font-variant-numeric: tabular-nums; }
+.fscore i { padding: 0 13px; font-weight: 600; font-variant-numeric: tabular-nums; border-left: 1px solid var(--line); order: 4; }
 #foot.warm .fscore > :not(i) { display: none; }
 .fstyle { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 43px); left: 50%; transform: translateX(-50%) skewX(-14deg); display: flex; align-items: center; gap: 7px; pointer-events: none; }
 .fstyle b { font-size: 10px; font-weight: 900; letter-spacing: 1.5px; line-height: 10px; }
@@ -594,31 +595,41 @@ html.football #hud, html.football #touchZones, html.football #touchPad, html.foo
 #footFlair { position: absolute; left: 50%; top: 64%; font-size: clamp(22px, 7vmin, 44px); font-weight: 900; font-style: italic; letter-spacing: -.5px; white-space: nowrap; opacity: 0; transform: translateX(-50%) rotate(-5deg); pointer-events: none; -webkit-text-stroke: 5px rgba(0, 0, 0, .7); paint-order: stroke fill; }
 #footFlair.on { animation: flair .95s ease-out; }
 @keyframes flair { 0% { opacity: 0; transform: translateX(-50%) rotate(-5deg) scale(1.7); } 14%, 70% { opacity: 1; transform: translateX(-50%) rotate(-5deg); } 100% { opacity: 0; transform: translate(-50%, -14px) rotate(-5deg); } }
-#footSay { position: absolute; top: 24%; left: 0; right: 0; text-align: center; opacity: 0; transform: scale(.92); transition: opacity .2s, transform .2s; pointer-events: none; }
+#footSay { --c: #fff; position: absolute; top: 24%; left: 0; right: 0; text-align: center; opacity: 0; transform: scale(.92); transition: opacity .2s, transform .2s; pointer-events: none; }
 #footSay.on { opacity: 1; transform: none; }
-#footSay b { display: block; font-size: clamp(30px, 9vmin, 62px); font-weight: 900; letter-spacing: -1px; line-height: 1.1; }
+#footSay b { display: block; font-size: clamp(34px, 11vmin, 76px); font-weight: 900; font-style: italic; letter-spacing: -1px; line-height: 1.1; color: var(--c); }
 #footSay span { font-size: clamp(15px, 3.6vmin, 22px); }
-#footHint { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); transform: translateX(-50%); font-size: 13px; font-weight: 600; opacity: .9; width: max-content; max-width: 88vw; text-align: center; pointer-events: none; }
+/* a goal: a strip from one side to the other, under whoever scored */
+#footSay.band { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 7%); display: flex; align-items: center; justify-content: center; gap: 22px; padding: 7px 20px; background: linear-gradient(90deg, transparent, rgba(12, 14, 18, .88) 18%, rgba(12, 14, 18, .88) 82%, transparent); transform: translateX(-12%); }
+#footSay.band::before { content: ''; position: absolute; inset: auto 0 100%; height: 4px; background: linear-gradient(90deg, transparent, var(--c) 18%, var(--c) 82%, transparent); }
+#footSay.band.on { transform: none; }
+#foot:not(.still) #footSay.band { opacity: 0; } /* the match goes on: the buttons are back there */
+#footSay.band b { padding: 0 20px 0 16px; color: #fff; background: var(--c); transform: skewX(-10deg); }
+#footHint { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); transform: translateX(-50%); padding: 5px 12px; border-radius: 6px; background: rgba(12, 14, 18, .6); font-size: 13px; font-weight: 600; width: max-content; max-width: 88vw; text-align: center; pointer-events: none; }
+#footHint:empty { display: none; }
 html.touch #footHint { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 58px); font-size: 12px; }
 #footNet { position: absolute; right: calc(env(safe-area-inset-right, 0px) + 12px); top: calc(env(safe-area-inset-top, 0px) + 10px); font-size: 11px; font-weight: 500; opacity: .6; pointer-events: none; }
-.fmenu { position: absolute; left: calc(env(safe-area-inset-left, 0px) + 12px); top: calc(env(safe-area-inset-top, 0px) + 8px); width: 42px; height: 42px; padding: 8px; border-radius: 10px; background: rgba(10, 12, 16, .45); }
+.fmenu { position: absolute; left: calc(env(safe-area-inset-left, 0px) + 12px); top: calc(env(safe-area-inset-top, 0px) + 8px); width: 44px; height: 44px; padding: 9px; border-radius: 10px; background: rgba(10, 12, 16, .45); }
 .fmenu svg { width: 100%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; display: block; }
-.fstick { position: absolute; left: calc(var(--L) + 90px); top: calc(100% - var(--B) - 88px); width: 92px; height: 92px; margin: -46px 0 0 -46px; border-radius: 50%; background: rgba(0, 0, 0, .22); border: 2px solid rgba(255, 255, 255, .35); opacity: .55; pointer-events: none; }
+.fstick { transition: opacity .25s; position: absolute; left: calc(var(--L) + 90px); top: calc(100% - var(--B) - 88px); width: 92px; height: 92px; margin: -46px 0 0 -46px; border-radius: 50%; background: radial-gradient(circle, rgba(12, 14, 18, .5), rgba(12, 14, 18, .22)); border: 2px solid rgba(255, 255, 255, .4); opacity: .6; pointer-events: none; }
 .fstick.on { opacity: 1; }
 .fstick.run { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(240, 185, 58, .3); }
-.fstick i { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: rgba(255, 255, 255, .5); }
-.fpad { --f: clamp(56px, 19vmin, 84px); }
-.fpad button { position: absolute; width: var(--f); height: var(--f); padding: 0; border-radius: 50%; border: 2px solid rgba(255, 255, 255, .5); color: #fff; font-weight: 800; font-size: clamp(11px, 3.3vmin, 14px); touch-action: none; transition: none; text-shadow: 0 1px 2px rgba(0, 0, 0, .7); }
-.fpad .b-pass, .fpad .b-pass:hover:not(:disabled) { right: calc(var(--R) + var(--f) * .95); bottom: var(--B); background: rgba(36, 140, 74, .62); }
-.fpad .b-shoot, .fpad .b-shoot:hover:not(:disabled) { right: var(--R); bottom: calc(var(--B) + var(--f) * .72); background: rgba(205, 55, 40, .62); }
-.fpad .b-through, .fpad .b-through:hover:not(:disabled) { right: calc(var(--R) + var(--f) * 1.12); bottom: calc(var(--B) + var(--f) * 1.12); background: rgba(205, 150, 25, .58); }
-.fpad .b-trick, .fpad .b-trick:hover:not(:disabled) { right: var(--R); bottom: calc(var(--B) + var(--f) * 1.8); background: rgba(124, 58, 200, .66); }
+.fstick i { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; background: radial-gradient(circle at 50% 30%, rgba(255, 255, 255, .8), rgba(255, 255, 255, .42)); }
+/* dark glass, and a colour of its own for each: read at the edge of the eye */
+.fpad { --f: clamp(56px, 19vmin, 84px); transition: opacity .25s; }
+.fpad button { --c: 255, 255, 255; position: absolute; width: var(--f); height: var(--f); padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border-radius: 50%; border: 2px solid rgba(var(--c), .85); background: radial-gradient(circle at 50% 18%, rgba(var(--c), .38), rgba(var(--c), .12) 62%), rgba(12, 14, 18, .5); color: #fff; font-weight: 700; font-size: 11px; line-height: 1.1; touch-action: none; transition: none; text-shadow: 0 1px 2px rgba(0, 0, 0, .8); }
+.fpad svg { width: 42%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; display: block; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .5)); }
+.fpad .b-pass { --c: 74, 205, 120; right: calc(var(--R) + var(--f) * .95); bottom: var(--B); }
+.fpad .b-shoot { --c: 255, 92, 72; right: var(--R); bottom: calc(var(--B) + var(--f) * .72); }
+.fpad .b-through { --c: 240, 185, 58; right: calc(var(--R) + var(--f) * 1.12); bottom: calc(var(--B) + var(--f) * 1.12); }
+.fpad .b-trick { --c: 176, 122, 255; right: var(--R); bottom: calc(var(--B) + var(--f) * 1.8); }
+.fpad .b-run { right: calc(var(--R) + var(--f) * 2.12); bottom: calc(var(--B) + var(--f) * .28); width: calc(var(--f) * .84); height: calc(var(--f) * .84); border-color: rgba(255, 255, 255, .5); }
+.fpad button:hover:not(:disabled) { background: radial-gradient(circle at 50% 18%, rgba(var(--c), .38), rgba(var(--c), .12) 62%), rgba(12, 14, 18, .5); }
+.fpad button.down, .fpad button.down:hover:not(:disabled) { background: rgba(var(--c), .8); transform: scale(.94); }
 #foot.rest .fpad .b-trick { opacity: .35; }
-#foot.super .fpad .b-shoot { border-color: #ffd23e; background: rgba(255, 120, 20, .9); box-shadow: 0 0 18px 5px rgba(255, 150, 30, .75); }
-.fpad .b-run, .fpad .b-run:hover:not(:disabled) { right: calc(var(--R) + var(--f) * 2.12); bottom: calc(var(--B) + var(--f) * .28); width: calc(var(--f) * .84); height: calc(var(--f) * .84); background: rgba(10, 12, 16, .45); }
-.fpad .b-through { font-size: clamp(10px, 2.9vmin, 13px); }
-.fpad button.down, .fpad button.down:hover:not(:disabled) { background: rgba(255, 255, 255, .55); }
-#footPower { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 38px); width: 170px; height: 10px; margin-left: -85px; border-radius: 5px; background: rgba(0, 0, 0, .55); overflow: hidden; opacity: 0; pointer-events: none; }
+#foot.super .fpad .b-shoot { --c: 255, 150, 40; background: radial-gradient(circle at 50% 25%, #ffc04a, #f0610f 75%); box-shadow: 0 0 18px 5px rgba(255, 150, 30, .7); }
+#foot.still .fpad, #foot.still .fstick, #foot.still .fstyle, #foot.still #footHint { opacity: 0; }
+#footPower { position: absolute; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 40px); width: 170px; height: 11px; margin-left: -85px; transform: skewX(-14deg); border-radius: 3px; background: rgba(12, 14, 18, .75); box-shadow: 0 0 0 2px rgba(12, 14, 18, .5); overflow: hidden; opacity: 0; pointer-events: none; }
 #footPower.on { opacity: 1; }
 #footPower i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #5fd35f, #f0b93a 60%, #e2554a) left / 170px 100%; }
 #foot .panel { font-weight: 400; text-shadow: none; }

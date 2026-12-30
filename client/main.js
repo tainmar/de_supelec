@@ -54,7 +54,7 @@ import { Quality, Resolution, Sharpness } from './quality.js';
 import { ContactPass } from './render/post.js';
 import { AirPass } from './render/air.js';
 import { Football } from './football/index.js';
-import { ball } from './football/stage.js';
+import { ball } from './football/kit.js';
 import { Guide, isNewcomer } from './guide.js';
 import { Link } from './link.js';
 import { develop, cornersOff, dress, openEye } from './render/evening.js';
@@ -2568,7 +2568,7 @@ function frame(now) {
     labels.update(camera, now, hud.hintBox);
     utility.update(serverNow(), camera, S.world);
     effects.update(dt);
-    S.worldRenderer.update(camera, S.cafe, serverNow());
+    S.worldRenderer.update(camera, S.cafe, serverNow(), foot.playing ? foot.stage.middle() : undefined);
     reflectSelf(dt);
     if (S.connected && !foot.playing) updateHud(now, dt);
 

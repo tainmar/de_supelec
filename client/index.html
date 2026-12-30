@@ -73,6 +73,15 @@
       <g id="i-menu"><path d="M4 7h16M4 12h16M4 17h16"/></g>
       <g id="i-score"><path d="M5 20V11M12 20V4M19 20v-6"/></g>
       <g id="i-sprint"><circle cx="15.5" cy="4.5" r="1.8"/><path d="M4 9.5l4.5-2.5 5 1.5-3 5.5 4 2.5-1 5M10.5 14L8 18H3.5M13 9.5l2.5 3H19"/></g>
+      <g id="f-pass"><circle cx="6" cy="18" r="2.6"/><path d="M9.6 14.4L19 5M12.6 5H19v6.4"/></g>
+      <g id="f-shoot"><circle cx="15.5" cy="8.5" r="5"/><path d="M3 21l6-6M3 14.5l3.4-3.4M9.5 21l3.4-3.4"/></g>
+      <g id="f-super"><path d="M12.5 2.5c.6 4 5.5 5.6 5.5 11a6 6 0 0 1-12 0c0-2.4 1.2-3.8 2.4-5 .1 2 .8 3 2 3.3C9.8 8.5 10.5 5 12.5 2.5z"/></g>
+      <g id="f-through"><path d="M3 12h16M14 7l5 5-5 5M9 3.5v4.5M9 16v4.5"/></g>
+      <g id="f-trick"><circle cx="12" cy="12" r="2.4"/><path d="M19.5 12a7.5 7.5 0 1 1-2.6-5.7M17.5 2.5v4.2h-4.2"/></g>
+      <g id="f-switch"><path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/></g>
+      <g id="f-tackle"><path d="M5 3v14h15c0-2.8-2-3.8-5-4.4L11 11V3M7 17v3.5M12 17v3.5M17 17v3.5"/></g>
+      <g id="f-press"><path d="M12 2.5V9M9 6l3 3 3-3M12 21.5V15M9 18l3-3 3 3M2.5 12H8M21.5 12H16"/></g>
+      <g id="f-slide"><circle cx="6" cy="6" r="2.2"/><path d="M7.5 10.5l4 4.5 9 1M11.5 15L5 16M3 20.5h18"/></g>
       <g id="i-chat"><path d="M4 5h16v11H11l-5 4v-4H4z"/></g>
       <g id="i-quest"><path d="M6 21V4M6 5h12l-3 4 3 4H6"/></g>
       <g id="i-buy"><path d="M3 4h3l2.5 11h10L21 7H7"/><circle cx="10" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></g>
@@ -322,11 +331,11 @@
     <button class="fmenu" id="footMenu" aria-label="Menu"><svg viewBox="0 0 24 24"><use href="#i-menu"/></svg></button>
     <div class="fstick touch-only"><i></i></div>
     <div class="fpad touch-only">
-      <button data-b="8" class="b-run">Sprint</button>
-      <button data-b="16" class="b-trick"></button>
-      <button data-b="4" class="b-through"></button>
-      <button data-b="2" class="b-shoot"></button>
-      <button data-b="1" class="b-pass"></button>
+      <button data-b="8" class="b-run"><svg viewBox="0 0 24 24"><use href="#i-sprint"/></svg><span>Sprint</span></button>
+      <button data-b="16" class="b-trick"><svg viewBox="0 0 24 24"><use href="#f-trick"/></svg><span></span></button>
+      <button data-b="4" class="b-through"><svg viewBox="0 0 24 24"><use href="#f-through"/></svg><span></span></button>
+      <button data-b="2" class="b-shoot"><svg viewBox="0 0 24 24"><use href="#f-shoot"/></svg><span></span></button>
+      <button data-b="1" class="b-pass"><svg viewBox="0 0 24 24"><use href="#f-pass"/></svg><span></span></button>
     </div>
     <div id="footPower"><i></i></div>
     <div class="fpause screen hidden" id="footPause">

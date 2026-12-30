@@ -401,7 +401,7 @@ export const SCENARIOS = {
   },
 
   // A whole football match against the computer, from the link to the final whistle, then back to the campus.
-  async football(phone, { shot, note }) {
+  async football(phone, { shot, note, tell }) {
     await phone.enter('Zinedine');
     await phone.until(() => window.__S.foot.playing && window.__S.foot.last, { seconds: 30 });
     const step = 1000 / 30;
@@ -415,7 +415,11 @@ export const SCENARIOS = {
       const { me, ball, team, mine, server } = now, goal = [team ? -20 : 20, 0];
       if (server.phase === 'End') break;
       if (server.score[0] + server.score[1] > goals) { goals = server.score[0] + server.score[1]; if (goals === 1) { await phone.frames(1, step, { drawn: true }); await shot('goal'); } }
-      if (server.half && !half) { half = true; await phone.frames(1, step, { drawn: true }); await shot('second half'); }
+      if (server.half && !half) { half = true; await phone.frames(1, step, { drawn: true }); await shot('second half');
+        const most = await phone.hide(); // the camera is behind a wall: only the gym must be drawn, not the whole campus
+        for (const [k, v] of Object.entries(most)) tell(k, v);
+        note(`${most.draws} draws, ${most.triangles} triangles`);
+      }
       const to = mine ? goal : [ball.x, ball.y], d = Math.hypot(to[0] - me.x, to[1] - me.y) || 1;
       await phone.stick((to[0] - me.x) / d, (to[1] - me.y) / d);
       // Chrome takes the other finger away with the one that leaves: the stick is let go of, and pushed again at the next turn
@@ -431,8 +435,8 @@ export const SCENARIOS = {
     assert.equal(last?.server.phase, 'End', 'the match goes to its end');
     assert.ok(goals > 0, 'somebody scores');
     assert.ok(moves > 0 && last.style[0] + last.style[1] > 0, 'the moves work, and give style');
-    const unlit = await phone.page.evaluate(() => window.__S.foot.stage.bodies.filter((b) => { let lit = false; b?.root.traverse((o) => { lit ||= o.isSkinnedMesh && /bib evening/.test(o.material.customProgramCacheKey()); }); return !lit; }).length);
-    assert.equal(unlit, 0, 'players in bibs have the light of the evening');
+    const unlit = await phone.page.evaluate(() => window.__S.foot.stage.bodies.filter((b) => { let lit = false; b?.root.traverse((o) => { lit ||= o.isSkinnedMesh && /strip evening/.test(o.material.customProgramCacheKey()); }); return !lit; }).length);
+    assert.equal(unlit, 0, 'players in their strip have the light of the evening');
     await phone.frames(10, step); await phone.frames(1, step, { drawn: true });
     await shot('final whistle');
     assert.match(await text(phone, '#footSay'), /Victoire|nul/i);

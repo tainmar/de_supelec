@@ -1,7 +1,7 @@
 ---
 title: Bullets leave their mark, bottles and cups break
 status: done
-merged: 2026-12-30 23:45
+merged: 2026-12-31 00:04
 priority: P2
 domain: gameplay
 gpu: no
@@ -38,4 +38,5 @@ The marks multiply the colour behind them (grey 0.5 changes nothing), so that no
 - Seven tests in `test/fragile.test.mjs`: breaking only what is hit, blasts beside a table, a cup inside its box, a shot through a pane, marks at an edge.
 - Two browsers in the same match, pistol, shot through a pane and HE grenade: the same marks, pieces and broken things on both screens, all gone at the next round. Played too on a page online.
 - `npm run check` together with two other changes: 37 of 39 steps; `newcomer` passed when run again, `overdue` also fails without this change.
+- On `dev` alone, without the two others: 226 tests in JavaScript, and the scenarios `match` and `rounds`.
 - Independent review: 4 everywhere. Not checked: a real phone, the sound, the bomb in a real round.

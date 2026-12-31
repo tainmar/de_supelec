@@ -35,7 +35,7 @@ import { holdOn } from './render/marks.js';
 import { beyond, openTo, throughPane } from './render/fragile.js';
 import { Effects } from './render/effects.js';
 import { Audio } from './audio.js';
-import { ChaseCamera } from './chase.js';
+import { ChaseCamera, DeathCamera } from './chase.js';
 import { Labels, PeopleView, Room } from './people.js';
 import { Hud, renderPresent, renderScoreboard, renderBuyMenu, BUY_LIST, WEAPON_LABEL } from './hud.js';
 import { TouchControls, noDefault } from './touch.js';
@@ -232,7 +232,7 @@ const effects = new Effects(scene);
 const utility = new UtilityEffects(scene, $('blind'));
 const labels = new Labels($('labels'));
 const people = new PeopleView(scene, labels, { room: HANDHELD ? new Room(9, 24) : new Room(24, 30), far: 2600, phone: HANDHELD, ball: () => ball(1) });
-const chase = new ChaseCamera();
+const chase = new ChaseCamera(), fallen = new DeathCamera();
 const quests = new Quests({ send: (m) => sendSurely(m), onDone: () => audio.notice(), close: () => closeMenus() });
 const listsMenu = new ListsMenu({ onSound: (on) => audio.setVolume(on ? 0 : settings.volume), stillHere: () => reportInput(), close: () => closeMenus() });
 
@@ -1588,7 +1588,7 @@ function onSnapshot(m) {
   const wasAlive = S.alive;
   S.alive = !!m.al;
   S.team = m.tm2;
-  if (wasAlive && !S.alive) { S.deathTime = now; S.deathPos = S.pred ? [...S.pred.origin] : null; }
+  if (wasAlive && !S.alive) { fallen.reset(); S.deathTime = now; S.deathPos = S.pred ? [...S.pred.origin] : null; }
   if (!S.alive) S.pred = null;
 
   if (m.np) people.news(m.tm, m.np);
@@ -2371,14 +2371,8 @@ function updateCamera(now, alpha, dt) {
     // dead or spectating
     const sinceDeath = now - S.deathTime;
     if (S.deathPos && sinceDeath < 2000 && S.team !== SPEC) {
-      const killer = S.bodies.get(S.lastKiller);
-      const eye = [S.deathPos[0], S.deathPos[1], S.deathPos[2] + 8];
-      if (killer && killer.pos) {
-        const d = [killer.pos[0] - eye[0], killer.pos[1] - eye[1], killer.pos[2] + 20 - eye[2]];
-        const yaw = Math.atan2(d[1], d[0]) / DEG;
-        const pitch = -Math.atan2(d[2], Math.hypot(d[0], d[1])) / DEG;
-        setCameraFrom(eye, pitch, yaw);
-      } else setCameraFrom(eye, 30, S.yaw);
+      const by = S.lastKiller !== S.myId && S.bodies.get(S.lastKiller)?.pos, { at, pitch, yaw } = fallen.place(S.world, S.deathPos, by || null, S.yaw, dt);
+      setCameraFrom(at, pitch, yaw);
     } else {
       if (!S.spectateId || !S.bodies.get(S.spectateId) || !S.bodies.get(S.spectateId).visible) cycleSpectate(1);
       const tb = S.spectateId ? S.bodies.get(S.spectateId) : null;

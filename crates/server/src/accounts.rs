@@ -105,6 +105,7 @@ struct Inner {
     open: AtomicBool,
     /// Every reserved nickname, folded, and whose it is: read each time somebody enters a room.
     names: RwLock<HashMap<String, i64>>,
+    reading: tokio::sync::Mutex<()>,
     asks: Mutex<HashMap<String, (Instant, u32)>>,
 }
 
@@ -144,7 +145,7 @@ pub fn fold(name: &str) -> String {
         ('f', "ƒḟℱⓕꜰꓝ"),
         ('g', "ĝğġģǧǵɡցḡℊⓖɢꓖᏀ"),
         ('h', "ĥȟнһհḣḥḧḩḫẖₕℋℌℍℎⓗʜꓧᎻᏂ"),
-        ('i', "1i̇lìíîïĩīĭįıĺļľłǐȉȋɩΐίιϊіїӏḭḯḷḹḻḽỉịἰἱἲἳἴἵἶἷὶίιῐῑῒΐῖῗⁱ₁ₗℐℑℒℓℹⅈⅰⅼⓘⓛɪʟꓡꓲᎥᏞ"),
+        ('i', "1lìíîïĩīĭįıĺļľłǐȉȋɩΐίιϊіїӏḭḯḷḹḻḽỉịἰἱἲἳἴἵἶἷὶίιῐῑῒΐῖῗⁱ₁ₗℐℑℒℓℹⅈⅰⅼⓘⓛɪʟꓡꓲᎥᏞ"),
         ('j', "ĵǰјⅉⓙᴊꓙᎫ"),
         ('k', "ķǩκϰкќḱḳḵₖⓚᴋꓗᏦ"),
         ('m', "µμмḿṁṃₘℳⅿⓜᴍꓟᎷ"),
@@ -272,7 +273,13 @@ impl Accounts {
     /// Closed until `prepare` succeeds.
     pub fn new(db: PgPool, key: &str, mailer: Mailer) -> Self {
         let store = Store { db, key: key.as_bytes().to_vec(), mailer };
-        Self(Some(Arc::new(Inner { store, open: AtomicBool::new(false), names: RwLock::default(), asks: Mutex::default() })))
+        Self(Some(Arc::new(Inner {
+            store,
+            open: AtomicBool::new(false),
+            names: RwLock::default(),
+            reading: tokio::sync::Mutex::default(),
+            asks: Mutex::default(),
+        })))
     }
 
     /// Creates what is missing in the database, and reads the nicknames.
@@ -285,9 +292,7 @@ impl Accounts {
             .execute(db)
             .await?;
         sqlx::query("delete from codes where sent_at < now() - interval '1 day'").execute(db).await?;
-        refold(db).await?;
-        let names = sqlx::query_as::<_, (String, i64)>("select folded, id from accounts").fetch_all(db).await?;
-        *inner.names.write().unwrap_or_else(PoisonError::into_inner) = names.into_iter().collect();
+        inner.read_names().await?;
         inner.open.store(true, Relaxed);
         Ok(())
     }
@@ -401,7 +406,7 @@ impl Accounts {
         let session = sqlx::query("insert into sessions (token, account) values ($1, $2)");
         session.bind(hashed(&token)).bind(account.id).execute(&mut *db).await?;
         db.commit().await?;
-        inner.rename(account.id, Some(fold(&account.name)));
+        inner.names_changed().await;
         Ok(Opened { token, account })
     }
 
@@ -431,7 +436,7 @@ impl Accounts {
         let (id, (name, folded)) = (self.signed(token).await?.id, reservable(name)?);
         let change = sqlx::query("update accounts set name = $2, folded = $3 where id = $1");
         change.bind(id).bind(&name).bind(&folded).execute(&inner.store.db).await?;
-        inner.rename(id, Some(folded));
+        inner.names_changed().await;
         Ok(Account { id, name })
     }
 
@@ -446,7 +451,7 @@ impl Accounts {
             .await?;
         sqlx::query("delete from accounts where id = $1").bind(id).execute(&mut *db).await?;
         db.commit().await?;
-        inner.rename(id, None);
+        inner.names_changed().await;
         Ok(())
     }
 }
@@ -456,10 +461,20 @@ impl Inner {
         self.names.read().unwrap_or_else(PoisonError::into_inner).get(folded).copied()
     }
 
-    fn rename(&self, id: i64, folded: Option<String>) {
-        let mut names = self.names.write().unwrap_or_else(PoisonError::into_inner);
-        names.retain(|_, holder| *holder != id);
-        names.extend(folded.map(|name| (name, id)));
+    /// Reads the reserved nicknames again. One that two accounts share stays reserved when one of them leaves it.
+    async fn read_names(&self) -> Result<(), sqlx::Error> {
+        let _alone = self.reading.lock().await; // the last to read is the last to write
+        let db = &self.store.db;
+        refold(db).await?;
+        let names = sqlx::query_as::<_, (String, i64)>("select folded, id from accounts").fetch_all(db).await?;
+        *self.names.write().unwrap_or_else(PoisonError::into_inner) = names.into_iter().collect();
+        Ok(())
+    }
+
+    async fn names_changed(&self) {
+        if let Err(e) = self.read_names().await {
+            eprintln!("accounts: the nicknames are those of before: {e}");
+        }
     }
 
     fn may_ask(&self, from: &str) -> bool {

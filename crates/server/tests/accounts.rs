@@ -100,6 +100,11 @@ fn nicknames_that_look_the_same_are_the_same() {
         assert_eq!(fold(same), "zoe", "{same:?}");
     }
     assert_eq!(clean_name("\u{202e}eoZ"), "eoZ", "nothing writes a nickname backwards");
+    // a dot or an accent of its own, after a letter that has none
+    for same in ["Zoe\u{307}", "Z\u{307}oe", "Zoe\u{301}", "Zo\u{323}e\u{308}"] {
+        assert_eq!(fold(same), "zoe", "{same:?}");
+    }
+    assert_eq!(fold("\u{130}lan"), fold("ilan"));
     assert_eq!(fold("PauI"), fold("Paul"));
     assert_eq!(fold("Pau1"), fold("paul"));
 }
@@ -314,6 +319,29 @@ async fn nicknames_reserved_by_an_earlier_version_stay_reserved() {
     assert_eq!(d.count("accounts").await, 3, "nobody loses their account");
     d.accounts.prepare().await.unwrap(); // once more changes nothing
     assert_eq!(d.accounts.name_for(&Guest::Unknown, "Paul"), Err(No::Taken));
+}
+
+#[tokio::test]
+async fn a_nickname_that_two_accounts_share_stays_reserved_when_one_leaves_it() {
+    let taken = |d: &Desk, asked: &str| d.accounts.name_for(&Guest::Unknown, asked) == Err(No::Taken);
+    for (leaves, renamed) in [(0, true), (0, false), (1, true), (1, false)] {
+        let d = desk!();
+        let tokens = [d.sign("paul@example.org", "Un").await, d.sign("other@example.org", "Deux").await];
+        // as an earlier version, which told them apart, had kept them
+        for (now, name, folded) in [("Un", "Paul", "paul"), ("Deux", "Pau1", "pau1")] {
+            let change = query("update accounts set name = $2, folded = $3 where name = $1");
+            change.bind(now).bind(name).bind(folded).execute(&d.db).await.unwrap();
+        }
+        d.accounts.prepare().await.unwrap();
+        let token = Some(tokens[leaves].as_str());
+        if renamed {
+            d.accounts.rename(token, "Zoé").await.unwrap();
+            assert!(taken(&d, "zoe"));
+        } else {
+            d.accounts.delete(token).await.unwrap();
+        }
+        assert!(taken(&d, "Paul") && taken(&d, "pau1"), "{leaves} leaves, renamed: {renamed}");
+    }
 }
 
 #[tokio::test]

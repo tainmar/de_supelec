@@ -31,3 +31,7 @@ Accounts are not open on the website yet. The letters come from the tables of Un
 - `npm run check` with the three changes of the day together on `dev`: 42 of 45 steps. `newcomer` passed when run again, `words` also fails on `dev` without them, and the third was repaired in the change of the pizza.
 - Independent review: approved, 4 for stability, played with rows stored by the earlier version. Ordinary French nicknames still get in.
 - Not checked: rare alphabets, one by one.
+
+Added on 31 December 2026, after another review: a dot or an accent written as a letter of its own (« Zoe » and U+0307) no longer makes another nickname, and a nickname that two accounts share stays reserved when one of the two leaves it, without waiting for the next start of the server. A test for each, which failed before.
+
+Left to choose, before the accounts open: `i`, `l` and `1` count as the same letter, so that « PauI » is not taken for « Paul ». It also makes one nickname of ordinary ones: Noélie and Noëlle, Elia and Ella, Ilan and Lian. The second to come cannot reserve theirs.

@@ -1749,7 +1749,7 @@ export const SCENARIOS = {
     // the line below the box takes no room from what is in it, with the accounts too: faces, the whole button, and the address
     for (const accounts of [false, true]) {
       if (accounts) await phone.page.evaluate(() => { for (const e of document.querySelectorAll('#account, .with-accounts')) e.classList.remove('hidden'); for (const id of ['accountMine', 'accountForm', 'accountWhy']) document.getElementById(id).classList.add('hidden'); });
-      for (const [width, height] of [[568, 320], [667, 331], [667, 375], [844, 390], [932, 430], [375, 629], [390, 664], [390, 844]]) {
+      for (const [width, height] of [[568, 320], [667, 331], [667, 375], [844, 390], [932, 430], [375, 629], [390, 664], [390, 710], [440, 710], [390, 844], [1280, 720], [1366, 768]]) {
         await phone.page.setViewportSize({ width, height });
         await phone.frames(2);
         const wrong = await phone.page.evaluate((accounts) => {
@@ -1757,7 +1757,7 @@ export const SCENARIOS = {
           const face = box('#looks i'), looks = box('#looks'), button = box('#campusBtn'), link = document.querySelector('.contact a');
           if (face.height < 44 || looks.bottom < face.bottom - 1) out.push(`faces ${Math.round(face.height)} high in ${Math.round(looks.height)}`);
           if (!whole(button) || button.top < looks.bottom - 1) out.push('the button is not whole');
-          const said = [...document.querySelectorAll('.contact b, .contact span')].map((e) => e.getBoundingClientRect());
+          const said = [...document.querySelectorAll('.contact b, .contact span, .contact a')].map((e) => e.getBoundingClientRect());
           if (said.some((r) => !r.height)) out.push('what we do for a lost place is hidden');
           else if (!accounts && !said.every(whole)) out.push('what we do for a lost place is not in sight on arrival');
           link.scrollIntoView();

@@ -586,7 +586,7 @@ async function connect(mode, button = $(mode + 'Btn'), at = undefined) {
 
 // The server has been updated since this page was opened: opens the new one, on the same screen.
 function renew(mode, code) {
-  version.renew();
+  version.renew({ map: $('mapInput').value, alone: $('privateInput').checked });
   try { localStorage.setItem('desupelec.name', $('nameInput').value.trim().slice(0, 20)); } catch { /* ignore */ }
   if (mode === 'campus') location.reload(); else location.href = mode === 'join' ? '/?r=' + encodeURIComponent(code) : '/?cs';
 }
@@ -818,7 +818,13 @@ for (const input of qualityInputs) input.addEventListener('change', () => {
 let lostBefore = false;
 try { lostBefore = sessionStorage.getItem('desupelec.lost') !== null; sessionStorage.removeItem('desupelec.lost'); } catch { /* storage unavailable */ }
 if (quality.ended) lobbyMsg(quality.notice);
-else if (version.renewed) lobbyMsg('Le jeu vient d’être mis à jour. C’est reparti !');
+else if (version.renewed) {
+  const { map, alone } = version.renewed;
+  if (MAPS[map] && !MAPS[map].stroll) { $('mapInput').value = map; aboutMap(); }
+  $('privateInput').checked = !!alone;
+  lobbyMsg('Le jeu vient d’être mis à jour. C’est reparti !');
+  $('pcMsg').scrollIntoView({ block: 'nearest' }); // at the bottom of the window, out of a phone held sideways
+}
 else if (lostBefore) lobbyMsg('L’affichage 3D s’est coupé et la page s’est rechargée. Tu peux revenir.');
 document.addEventListener('visibilitychange', () => quality.show(!document.hidden));
 window.addEventListener('pagehide', () => quality.show(false));

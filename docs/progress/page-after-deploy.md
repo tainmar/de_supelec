@@ -26,4 +26,6 @@ The light had the same fault, seen by Justin on his phone the same day: its pict
 
 It is in `/health` only, and not in the welcome: a page must know before it joins, not after.
 
+The QA refused the first version on 31 December 2026: a tab that the browser had put away comes back with the page and the code of its own cache, asked `/health` and took the version of the new server for its own. The server now writes its version into the page it sends (`data-version`, `crates/server/src/files.rs`), and the page compares that. The map and « Partie privée » chosen for a match are found again after the reload, and the message is in the picture on a phone held sideways. The scenario `deployment` plays all of it, in 51 s without a graphics card instead of 417.
+
 Found on 31 December 2026, while changing what travels in a football match: the page keeps the code it was opened with, and the state of a match of the new server is not one it can read (`Match::read` in `crates/football/src/codec.rs` refuses it), so football would stand still until the page is reloaded. In the same way, a page from before the mini-games does not know the message `newplay` and shows no invitation.

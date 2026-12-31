@@ -1,4 +1,5 @@
 //! What browsers download.
+use axum::body::to_bytes;
 use axum::http::{HeaderMap, Method, header};
 use server::files::Files;
 use std::fs;
@@ -36,4 +37,17 @@ async fn the_light_is_asked_for_again_and_the_other_pictures_are_kept() {
         let answer = files.clone().serve(url, &Method::GET, &HeaderMap::new()).await;
         assert_eq!(answer.headers()[header::CACHE_CONTROL], kept, "{url}");
     }
+}
+
+/// A browser opens a tab again with the page it had kept: that page must know which version it is.
+#[tokio::test]
+async fn the_page_tells_the_version_it_came_with() {
+    let files = Arc::new(Files::new(Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")));
+    let page = files.clone().serve("/", &Method::GET, &HeaderMap::new()).await;
+    let words = String::from_utf8(to_bytes(page.into_body(), 1 << 20).await.unwrap().to_vec()).unwrap();
+    assert!(
+        words.starts_with(&format!("<!doctype html>\n<html data-version=\"{}\" lang=\"fr\">", files.version)),
+        "{}",
+        &words[..80]
+    );
 }

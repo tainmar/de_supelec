@@ -31,7 +31,7 @@ A phone starts with nine people and gives a place to one more every half second.
 - **The picture of the reflections was asked for twice** on a phone, and read twice: once when the quality is chosen, once with the map.
 - **The check plays the heaviest days** (`days`), not only the first one, and refuses a picture asked for twice.
 
-- **What nobody has opened yet is not asked for:** what weapons reflect comes with a match, the leaderboards and the safety slide of the amphitheatre when one opens them.
+- **What nobody has opened yet is not asked for:** what weapons reflect comes with a match, the leaderboards when one opens them.
 
 On a slow network (5 Mb/s, 100 ms, day 2), the nine nearest are there as soon as before, twelve to fifteen people about one second later. A first version held back everybody else, twins included: up to three seconds, so it was dropped.
 
@@ -46,5 +46,5 @@ This puts off what can wait, it does not spare it: after a minute, a phone has d
 
 - Limits: 10.5 MB, 220 files. The table is for four days at a time, when a few more people have the time to come. One after the other, as `days` plays the four heaviest: 10.07 MB and 217 files at worst.
 - Without the rule of the nearest nine, day 2 goes back to 222 files: it stays.
-- `exam` opens the leaderboards and the slide, and waits for what they show.
+- `exam` opens the leaderboards and waits for what they show.
 - `test/crowd.test.mjs`: who waits, who comes, and that an arrival ends whatever happens.

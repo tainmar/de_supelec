@@ -5,7 +5,7 @@ priority: P1
 domain: performance
 gpu: no
 assignee: JustinPar
-merged: 2026-12-31 17:46
+merged: 2026-12-31 17:39
 files: crates/server/src/files.rs, crates/server/src/main.rs, crates/server/Cargo.toml, Cargo.lock, crates/server/tests/files.rs, railpack.json, tools/check/index.mjs, tools/check/budgets.json
 ---
 

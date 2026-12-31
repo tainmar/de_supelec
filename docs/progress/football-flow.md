@@ -34,3 +34,7 @@ First half of the new football (G4 in `docs/AUDIT.md`); the other is `football-s
 | Difficile | 0, 0, 200; 0.2 to 9.9 | 30, 20, 150; 2.6 to 4.6 |
 
 The test `a_level_is_felt` plays 30 of each: the beginner looks every 0.45 s, runs to the ball and shoots; the other every 0.35 s, sprints, passes, tackles and dribbles. A real beginner has to confirm it.
+
+A match for two was played to the end, a computer and a phone: both ready, the end on each screen, one goes home, the other plays again at once.
+
+![The warm-up and the end, on a phone](img/football-flow.webp)

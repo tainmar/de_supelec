@@ -34,4 +34,8 @@ Its second review adds:
 - When `moves.glb` or `gestures.glb` fails to load once, nobody appears: it is not asked for again.
 - Indoors, bodies are too bright until the file of the light is there.
 - In the lecture theatres « Passer un examen » takes the place of « Parler » beside somebody seated: one can hardly speak to them.
-- On a very slow network (1.6 Mbit/s) the first body comes 46 s after the start, against 28 s before the campus had its crowd.
+- On a very slow network (1.6 Mbit/s) the first body comes 29 s after the start (31 December 2026, one run; 37 s on `dev` before `campus-routines`).
+- Four of the twelve regulars have a passer-by with the same body and the same top: Dan l'éclair and passer-by 13 are within ten metres of each other for a minute or two on most days, in the Hall bleu. « Yo ! La laine » and passer-by 45 meet one day in two.
+- « Réponds-lui » can answer a passer-by who is nearer than the guide.
+- Clothes: the very light jeans of `prof1` are a little flat, white parts inside a coloured garment take its tint, the pale lining of the orange hoodie turns orange.
+- On the way out of the Ferrié theatre, two walkers can stay merged for some seconds.

@@ -1,10 +1,11 @@
 ---
 title: Students and staff with a day of their own
-status: in-progress
+status: done
 priority: P1
 domain: gameplay
 gpu: no
 assignee: JustinPar
+merged: 2026-12-31 13:25
 files: client/render/looks.js, crates/server/src/people.rs, crates/server/src/day.rs, crates/server/tests/day.rs, crates/server/tests/cost.rs, maps/campus.paths.json
 ---
 
@@ -53,3 +54,11 @@ Written and tested; looked at in the hall at the break, in the lecture theatres,
 - The ways do not know the regulars: over two hours of the campus, passers-by were inside Mate-Yeux-Blanche or Make Sense L’Hermite for some twenty seconds.
 
 ![The break, the self-service at lunch, the restaurant, the club corridor in the evening](img/campus-routines.webp)
+
+## Proof
+
+- `npm run check -- --gpu` on this branch: 46 of 47 steps. `stoppage` failed on a loaded machine; played 8 times out of 8 afterwards, 4 out of 8 on `dev` in the same conditions. Merged with `dev` of 31 December: everything passes, 202 tests in Rust and 311 in JavaScript.
+- In the budgets, day 1: 270 draws, 273,000 triangles, 240 MB of textures, 103 MB of geometry, 10.7 MB and 218 requests to download.
+- Independent review, fourth look: approved. Fun 4, readability 4, graphics 4, smoothness 3, stability 4, touch controls unchanged. 240 other days played: nobody in somebody else, nobody in a doorway.
+- Known, and taken as `crowd-weight`: on 9 days out of 18, the download at the opening of a room goes over its budget, 11.26 MB and 224 requests at worst.
+- Not checked: a real phone, the sound, a long session with several real players.

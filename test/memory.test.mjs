@@ -49,6 +49,17 @@ test('the graphics card is asked once per picture whether it is done, not once p
   assert.equal(calls.early, 0, 'an answer read before it is there makes the page wait, or is wrong');
 });
 
+test('of what comes into view, the heaviest is tested at once: a phone does not draw it for long behind a wall', () => {
+  const gl = { QUERY_RESULT_AVAILABLE: 1, QUERY_RESULT: 2, createQuery: () => ({}), beginQuery() {}, endQuery() {}, getQueryParameter: (_, what) => what === 1 };
+  const occlusion = new Occlusion({ getContext: () => gl }), camera = { position: new THREE.Vector3(0, 0, 2000) }, all = { intersectsBox: () => true };
+  const weights = Array.from({ length: 100 }, (_, i) => (i * 37) % 100), items = weights.map((w, i) => occlusion.add(new THREE.Box3(new THREE.Vector3(i * 20, 0, 0), new THREE.Vector3(i * 20 + 9, 9, 9)), w));
+  const picture = () => { occlusion.update(camera, all); const drawn = items.filter((i) => !i.hidden).reduce((n, i) => n + i.weight, 0), tested = items.filter((i) => i.mesh.visible); for (const { mesh } of tested) { mesh.onBeforeRender(null, null, camera); mesh.onAfterRender(); } return { drawn, tested: tested.length }; };
+  const pictures = Array.from({ length: 5 }, picture), whole = weights.reduce((a, b) => a + b);
+  assert.equal(pictures[0].drawn, whole);
+  assert.ok(pictures[4].drawn < whole * 0.5, `after four pictures, ${pictures[4].drawn} of ${whole} are still drawn`);
+  assert.ok(pictures.every(({ tested }) => tested < 25), `a few at a time: ${pictures.map((p) => p.tested)}`);
+});
+
 test('a late answer from before a half turn cannot hide the first frame back', () => {
   const gl = {
     QUERY_RESULT_AVAILABLE: 1, QUERY_RESULT: 2, createQuery: () => ({}),

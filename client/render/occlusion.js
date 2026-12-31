@@ -5,6 +5,7 @@ import * as THREE from '/vendor/three.module.js';
 import { sees } from './sight.js';
 
 const HIDDEN = 3, SEEN = 12; // frames between two tests of the same object
+const FRESH = 6; // of what comes into view, how many are tested at once in each frame, the heaviest first: the others wait for their turn
 const AFAR = 1500; // what is hidden there is tested half as often: a tenth of a second late, nobody sees it
 const NEAR = 512, MOVED = 120; // on a turn, show nearby objects immediately. Further away, keep the test until the eye has moved.
 
@@ -22,9 +23,10 @@ export class Occlusion {
 
   // Returns the object to look at: hidden is true when nothing of the box can be seen; out, when it is not even in one of
   // the boxes of space seen from there: then it is not tested. waiting: the tests of the picture whose answer it waits for.
-  add(bounds) {
+  // weight: how many triangles it is worth.
+  add(bounds, weight = 0) {
     const { gl } = this, box = bounds.clone().expandByScalar(4), mesh = new THREE.Mesh(this.shape, this.material);
-    const item = { box, near: box.clone().expandByScalar(8), mesh, hidden: false, out: false, away: false, query: null, waiting: null, valid: false, eye: new THREE.Vector3(), turn: this.items.length };
+    const item = { box, weight, near: box.clone().expandByScalar(8), mesh, hidden: false, out: false, away: false, query: null, waiting: null, valid: false, eye: new THREE.Vector3(), turn: this.items.length };
     box.getCenter(mesh.position);
     box.getSize(mesh.scale);
     mesh.renderOrder = 9;
@@ -32,7 +34,8 @@ export class Occlusion {
     mesh.userData.noShadow = true;
     mesh.onBeforeRender = (_, __, camera) => { item.query ??= gl.createQuery(); gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, item.query); item.eye.copy(camera.position); item.valid = true; };
     mesh.onAfterRender = () => { gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE); item.waiting = this.asked.at(-1); item.waiting.push(item); };
-    this.items.push(item);
+    const lighter = this.items.findIndex((i) => i.weight < weight);
+    this.items.splice(lighter < 0 ? this.items.length : lighter, 0, item);
     this.group.add(mesh);
     return item;
   }
@@ -55,6 +58,7 @@ export class Occlusion {
       if (!asked.length) asked.push([]);
     }
     if (asked.at(-1).length) asked.push([]);
+    let fresh = 0;
     for (const item of items) {
       const { mesh } = item;
       mesh.visible = false;
@@ -68,7 +72,7 @@ export class Occlusion {
       // Measure on return. The camera can swing to the other side of a player who has hardly moved.
       if (item.away && item.valid && (item.eye.distanceTo(eye) > MOVED || item.box.distanceToPoint(eye) < NEAR)) item.hidden = item.valid = false;
       item.away = false;
-      if (!item.waiting) mesh.visible = (this.frame + item.turn) % (!item.hidden ? SEEN : item.box.distanceToPoint(eye) > AFAR ? HIDDEN * 2 : HIDDEN) === 0;
+      if (!item.waiting) mesh.visible = !item.valid && fresh++ < FRESH || (this.frame + item.turn) % (!item.hidden ? SEEN : item.box.distanceToPoint(eye) > AFAR ? HIDDEN * 2 : HIDDEN) === 0;
     }
   }
 

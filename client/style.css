@@ -39,7 +39,7 @@ html:not(.touch) .touch-only, html.touch .mouse-only { display: none !important;
 .screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(5, 6, 8, .55); z-index: 20; padding: 16px; }
 /* the page itself scrolls when it is too short: the line below the box takes no room from what is in it */
 #lobby { flex-direction: column; justify-content: flex-start; gap: 14px; overflow: auto; background: radial-gradient(ellipse at 30% 20%, #2a2418 0%, #0d0f12 60%); }
-#lobby .panel { flex: none; max-height: none; margin-top: auto; }
+#lobby .panel { flex: none; max-height: none; overflow: visible; margin-top: auto; } /* with a scroll of its own, it would keep the stroke of a finger */
 .contact { flex: none; max-width: 460px; margin: 0 0 auto; text-align: center; text-wrap: balance; font-size: 13px; color: var(--muted); }
 .contact b { color: var(--text); font-size: 15px; white-space: nowrap; }
 .contact span { display: block; }

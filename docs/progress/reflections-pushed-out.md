@@ -34,6 +34,6 @@ Found by the QA of `power-lab`. `client/render/probes.js` kept 110 panoramas for
 | the same, lower floor | 25 of 435 | 6 |
 | floor of the lab without its reflection | 20 % | 0 % |
 
-What one sees in some places is different, not only added: in the north hall a pink patch is gone, which came from a panorama taken 11 metres away in another part of the hall.
+What one sees in some places is different, not only added: in the north hall a pink patch is gone, which came from a panorama taken 11 metres away in another part of the hall. The first metres of the corridor of the clubs shine less: they now have a panorama of their own, and the lamps at the other end are flat in it.
 
 ![Left, before; right, after: under the stairs of the gym, in the lab, at the south entrance](img/reflections-by-place.webp)

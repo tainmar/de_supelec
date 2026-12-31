@@ -29,3 +29,6 @@ Now, once the guide has been out of sight for three and a half seconds, the serv
 - `whoever_stays_behind_a_railing_finds_the_way_shown_on_the_floor`: a newcomer who goes straight towards the guide and never comes closer than 110, 130, 160 or 190. Before, all four stayed against a railing until the guide gave up; now they are at the pitch after 81 to 95 seconds.
 - Nothing shows for whoever follows, from 60 to 160 behind: `whoever_walks_towards_the_guide_gets_round_every_corner_to_the_pitch` looks at it too.
 - The scenario `newcomer` stops on those stairs, thumbs only, waits for the line and follows it.
+- [On the stairs](img/guide-line.webp), on a phone.
+- `npm run check` with the graphics card, against `dev`: 53 steps of 53, no more draw calls nor triangles than before, one more file.
+- Laying the line on the floor takes 0.3 ms for 25 metres of it, twice a second.

@@ -27,7 +27,12 @@ A new place at the end of the north-east wing, from the main hall: a gallery tha
 
 ## Where it stands
 
-The map, the objects, the light and their tests are written, and played. A first review refused it on 30 December 2026: what it found is repaired, and the QA judges it again.
+The map, the objects, the light and their tests are written, and played. Two reviews refused it on 30 December 2026: what they found is repaired, and the QA judges it a third time.
+
+What the second review found, and what became of it:
+
+- **The front of the north entrance was torn open**, in the corner where two wings meet: closing the corridor had filled the recess of the band of windows, and the walls behind it were no longer drawn. The recess is back, on both corners; a test now looks at that front from outside.
+- **Two people could not pass each other on the stairs**: each flight is 90 wide instead of 64, tested step by step.
 
 What the first review found, and what became of it:
 

@@ -37,7 +37,8 @@ Whatever is served or stored here has an origin and a licence that lets us give 
 | `client/assets/light/`, `client/assets/sight.bin.gz` | `npm run light`, `npm run sight` |
 | `client/football/match.wasm` | `npm run football`, from `crates/football/` |
 | Sounds that are not in `sfx/` | computed in `client/audio.js` |
-| `client/assets/icon-*.png` | made for the page |
+| `client/assets/share.jpg`, what a message shows of the link | a picture of the game: the north entrance, high quality, from (800, 5350) looking towards -68, 11° up |
+| `client/assets/icon-*.png` | the same entrance, from (1180, 5050) looking towards -90, 15° up |
 | Exam questions, lines of the people | written for the game |
 
 ## Not free, known, kept on purpose

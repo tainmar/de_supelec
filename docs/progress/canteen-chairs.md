@@ -1,11 +1,12 @@
 ---
 title: The chairs of a table of the restaurant never go into each other
-status: in-progress
+status: done
 priority: P3
 domain: graphics
 gpu: no
 assignee: JustinPar
-files: client/objects/canteen.js, test/
+files: test/objects.test.mjs
+merged: 2026-12-31 22:46
 ---
 
 ## What the player will see
@@ -24,3 +25,8 @@ Reported by the QA of #152 (`rows-less-straight`): along the tables, front left 
 Measured since, on the shapes as they are drawn: they never meet. Two neighbours are 26.5 apart and 15.6 wide, and the most a chair turns takes 2 more on each side. In the 20 tables of the map (160 chairs), the outlines of seat and back were compared two by two, then with the other tables, the walls and pillars, and the furniture around: no contact. Nothing had to be moved, so nothing was: what was seen on the picture is one chair in front of another.
 
 The first criterion is now a test, `test/objects.test.mjs`: each look, each draw, then the 160 chairs of the restaurant, at least one unit apart. It fails when the chairs of a table are drawn closer together (17.5 instead of 26.5), and when they spread into the next table (34).
+
+## Proof
+
+- `test/objects.test.mjs`: the chairs of each table, then the 160 of the restaurant. The closest two are 9.36 apart.
+- The quality control, which did not write it, played from the entrance along the tables and looked at the pictures: no chair goes into anything.

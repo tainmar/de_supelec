@@ -1175,7 +1175,7 @@ export const SCENARIOS = {
     note(`${walls} walls cut into narrow faces: from one to the next, their tint changes by ${(tint * 100).toFixed(1)} % and their light by ${(strength * 100).toFixed(1)} %; at ${cuts} places of the cuts, the light has a step of ${step.map((v) => (v * 100).toFixed(1)).join(', ')} % (half, three quarters, nine tenths of them)`);
     assert.ok(walls > 100, `${walls} walls`);
     assert.ok(tint < 0.027, `the tint changes by ${(tint * 100).toFixed(1)} %`);
-    assert.ok(cuts > 50000 && step[0] < 0.04 && step[1] < 0.1, `the light has a step at the ${cuts} places of the cuts: ${step.map((v) => (v * 100).toFixed(1)).join(', ')} %`); // 4.7 and 12.3 % before tools/scene/joins.mjs
+    assert.ok(cuts > 50000 && step[0] < 0.04 && step[1] < 0.1, `the light has a step at the ${cuts} places of the cuts: ${step.map((v) => (v * 100).toFixed(1)).join(', ')} %`); // 4.6 and 11.9 % before tools/scene/joins.mjs
   },
 
   // Outdoors the baked sun only says where the sun map is not to be trusted: from one face of the ground to the next it must say

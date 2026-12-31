@@ -45,7 +45,7 @@ test('as many people as the pictures leave time for', () => {
   assert.ok(shaky.now > 9, 'a hiccup is not a slow phone');
   const early = new Room(9, 24);
   for (let i = 0; i < 600; i++) early.picture(1 / 60, true);
-  assert.equal(early.now, 9, 'nobody else while those who have a place wait for a body');
+  assert.equal(early.now, 9, 'nobody else for now');
   assert.equal(after(early, 20, 60), 24, 'then all of them');
 });
 
@@ -152,4 +152,25 @@ test('somebody seated turns the head to the player they speak to, wherever the c
   v.me = [200, 600, 36];
   v.picture();
   assert.equal(p.body.gaze, null, 'too far away to be spoken to');
+});
+
+test('on arrival nobody else gets a place until the campus is there and the nearest have their body, and not for ever', () => {
+  const people = Array.from({ length: 24 }, (_, i) => [300 + 20 * i, 0]), many = (seconds, v) => { for (let i = 0; i < seconds * 60; i++) v.picture(); return v.shown().length; };
+  const slow = view(people, new Room(9, 24));
+  slow.view.building = true;
+  assert.equal(many(20, slow), 9, 'the campus first');
+  slow.view.building = false;
+  assert.equal(many(20, slow), 24);
+  slow.view.building = true;
+  assert.equal(many(5, slow), 24, 'one arrives only once');
+
+  const stuck = view(people, new Room(9, 24));
+  stuck.view.building = true; // something around never comes
+  assert.equal(many(80, stuck), 24);
+
+  const alone = view(people, new Room(9, 24)); // the body of the nearest one never comes
+  alone.all.get(0).body = null;
+  assert.equal(many(5, alone), 8, 'they are waited for');
+  alone.all.get(0).waited = 8; // seconds, counted while bodies can be asked for
+  assert.equal(many(20, alone), 23, 'not for ever');
 });

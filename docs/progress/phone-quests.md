@@ -1,6 +1,6 @@
 ---
 title: Quests one can do on a phone, in five minutes
-status: in-progress
+status: blocked
 priority: P2
 domain: gameplay
 gpu: no
@@ -42,4 +42,14 @@ First independent review at `2f96251` passed 44 checks but refused the change on
 
 Second review at `45df9a0` verified the three repairs on both phones. 186 Rust and 278 JS tests passed. The full check passed 43/44 steps in 610 s. [Slow arrival](slow-arrival-crowd.md) saw the guide for 878 frames and met three people where it expects four. QA also found that touching the word « Parler » missed the button and the notice during a cut covered « Fermer ».
 
-The flag and the text now form one button 44 pixels high. The queued reply notice fits below the menu and clears when the link returns. The new `node tools/check/errands.mjs --gpu` reproduced the misses before the repairs and passed at 844 × 390, 915 × 412 and 568 × 320 afterwards. Floor arrows now appear above or below the destination. Walking downhill from the forecourt to residence B no longer looks like a change of floor. The flag test covers both the slope and the library above the TD rooms. Awaiting the third independent review.
+The [flag and « Parler »](img/phone-quests-talk.webp) now form one button 44 pixels high. The [queued reply notice](img/phone-quests-cut.webp) fits below the menu and clears when the link returns. The new `node tools/check/errands.mjs --gpu` reproduced the misses before the repairs and passed at 844 × 390, 915 × 412 and 568 × 320 afterwards. Floor arrows now appear above or below the destination. Walking downhill from the forecourt to residence B no longer looks like a change of floor. The flag test covers both the slope and the library above the TD rooms.
+
+Third independent review of `6cb28d9` with dev at `eb81616` met all four mission criteria. The only refusal was [slow arrival](slow-arrival-crowd.md). Keep #111 in draft until that scenario is repaired. Then check the combination with current dev, get independent approval and wait for CI before merging.
+
+## Proof
+
+The full check passed 43/44 steps in 611 s with 186 Rust and 279 JS tests. On simulated 4G the guide appeared in 884 frames. No one disappeared, changed body or lost their colours. Only two people appeared on the forecourt where the scenario requires at least four. No threshold changed.
+
+Fun, readability, touch, graphics and mission stability each scored 4/5. Fluidity unchanged. All eight phone budgets passed with 247 draws, 280,309 triangles, 8,451,443 bytes and 193 requests. On both phones the word « Parler » opened the conversation. SS2 resumed at the library after a cut. Switching tabs, returning to the list before the badge arrived, seeing the badge from a second visitor and opening all three classic objectives at the PC passed. The network notice cleared the close button by 5.4 and 22.1 pixels respectively.
+
+The Poly changed the campus paths afterwards. A local combination with `f89c295` merged without conflicts and passed all 17 Rust quest tests and 34 focused JS tests, including the routes to each stop. The full phone check above predates the new paths.

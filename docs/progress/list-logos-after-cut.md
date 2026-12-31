@@ -33,4 +33,6 @@ The full check passed 40/41 steps, including the final whistle, 166 Rust tests, 
 
 A separate experiment with the new population used `fastServer` at normal speed and seed 2010 only for the second phone in `slow-arrival`. Ten visits met four or five people, with the guide in 807 to 812 frames. The 4G conditions and assertions were unchanged. This did not change the official check. Its scenario file is also in #92, #98, #99 and #100.
 
-Next, check the open pull requests for that file. When the slow arrival is repaired, check the combined result on current dev and get independent QA again before marking this ready. Then resume #91.
+After the lab, the new routes and the lighting changes, dev at `2e29c9b` passed 42/42 steps with four people on the forecourt. Independent QA of #97 combined with this base passed 41/42 steps, 168 Rust tests, 264 JavaScript tests and the eight budgets. Slow arrival saw the guide for 879 frames and three people in all. No logo was requested there. The same 915 × 412 test of late, interrupted and corrupt images passed again. Readability, graphics and loading stability 4/5, other areas unchanged. A [button over the captions](list-action-overlap.md) needs separate attention.
+
+Next, keep #97 in draft after this second refusal. Wait for a change to the slow arrival itself before another QA. The file is shared with #92, #101, #103 and #104. Check the combined result on current dev when it is repaired. Then resume #91.

@@ -1,8 +1,8 @@
 // What is written over the picture: the circle that closes, the glasses of both teams, and the panel of the end. The whole screen
 // is the button, so nothing here takes a touch but the few buttons.
-import { CHOKED, isDone, isLast } from './rules.js';
+import { CHOKED, POOR, STRAY, beatOf, isDone, isLast } from './rules.js';
 
-const WORDS = ['Parfait', 'Bien', 'Bof', 'À côté', 'Fausse route !'], INKS = ['#ffd56a', '#ffffff', '#c9ccd1', '#9aa0a8', '#ff8d7e'];
+const WORDS = ['Parfait', 'Bien', ['Un peu tôt', 'Un peu tard'], ['Trop tôt', 'Trop tard'], 'Fausse route !'], INKS = ['#ffd56a', '#ffffff', '#c9ccd1', '#9aa0a8', '#ff8d7e'];
 export const LEVELS = ['1A', '2A', '3A'];
 // What the arrow asks, by way: to the neighbour, to one's own second glass, back to the neighbour, on the head
 const PASS = { 1: 'PASSE', 2: 'LE DEUXIÈME', 3: 'PASSE', 4: 'SUR LA TÊTE' };
@@ -13,6 +13,22 @@ const AMBER = '#f0b93a';
 const el = (tag, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 const seconds = (ticks, rate) => (ticks / rate).toFixed(1).replace('.', ',') + ' s';
 const write = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+
+// What to say of a tap: on which side of the beat it fell, or one cannot do better. before: the team as it was.
+export function wordFor(rules, before, { verdict, tick }) {
+  const off = tick - (beatOf(rules, before, tick) ?? tick);
+  if (verdict === STRAY && Math.abs(off) <= rules.windows[POOR]) return 'Petite gorgée'; // on the beat, but still coughing
+  const word = WORDS[verdict];
+  return typeof word === 'string' ? word : word[off < 0 ? 0 : 1];
+}
+
+// And of a whole race, when they are nearly always on the same side of it. offs: ticks from the beat, of each tap. '' otherwise.
+export function advice(rules, offs) {
+  const missed = offs.filter((d) => Math.abs(d) > rules.windows[1]), late = missed.filter((d) => d > 0).length;
+  if (missed.length < 6 || missed.length < offs.length / 3) return '';
+  if (late > missed.length * 0.75) return 'Tu tapes trop tard : devance le cercle.';
+  return late < missed.length * 0.25 ? 'Tu tapes trop tôt : attends le cercle.' : '';
+}
 
 export class Screen {
   // on: { leave, again, invite, level(n), skip }
@@ -32,7 +48,7 @@ export class Screen {
     this.title = el('h2'); this.facts = el('p'); this.more = el('p'); this.quest = el('p', 'quest', 'Mission accomplie : Trophée Ricard'); this.wait = el('p', 'wait');
     this.levels = el('div', 'levels'); this.levels.append(el('span', '', 'Adversaires :'), ...LEVELS.map((l, i) => { const b = el('button', '', l); b.addEventListener('click', () => on.level(i)); return b; }));
     this.invite = el('button', 'friends', 'Inviter');
-    this.end.append(this.title, this.quest, this.facts, this.more, this.levels, this.invite, this.wait, el('small', '', 'L’abus de tapotement est dangereux pour le pouce.'));
+    this.end.append(this.title, this.quest, this.facts, this.more, this.levels, this.invite, this.wait, this.small = el('small'));
     this.again = el('button', 'again primary hidden', 'Revanche');
     this.box.append(this.ring, ...this.strips.map((s) => s.box), this.leave, this.turn, this.word, this.hint, this.lesson, this.end, this.again, this.veil);
     for (const [b, f] of [[this.leave, on.leave], [this.again, on.again], [this.invite, on.invite], [this.skip, on.skip]]) b.addEventListener('click', f);
@@ -76,12 +92,12 @@ export class Screen {
     this.wordEnds = performance.now() + ms;
   }
 
-  verdict(verdict, now) { this.popped = { verdict, at: now }; if (verdict < CHOKED) this.flash = 1; }
+  verdict(verdict, word, now) { this.popped = { verdict, word, at: now }; if (verdict < CHOKED) this.flash = 1; }
 
   // The circle, at that point of the screen. team: who drinks; turn: whether it is ours to drink; tick: now
   circle(rules, team, at, tick, now, dt, turn) {
     if (now > (this.wordEnds ?? Infinity)) { this.word.classList.remove('on'); this.wordEnds = undefined; }
-    const upright = innerHeight > innerWidth, R = upright ? 52 : 44 * Math.min(1.6, Math.max(1, innerHeight / 430)), size = Math.ceil(R * 7.7), ratio = Math.min(2, devicePixelRatio || 1), c = this.ink;
+    const upright = innerHeight > innerWidth, R = this.radius = upright ? 52 : 44 * Math.min(1.6, Math.max(1, innerHeight / 430)), size = Math.ceil(R * 7.7), ratio = Math.min(2, devicePixelRatio || 1), c = this.ink;
     if (this.size !== size * ratio) { this.size = size * ratio; this.ring.width = this.ring.height = this.size; this.ring.style.width = this.ring.style.height = size + 'px'; }
     c.setTransform(ratio, 0, 0, ratio, 0, 0);
     c.clearRect(0, 0, size, size);
@@ -112,11 +128,11 @@ export class Screen {
     }
     const age = this.popped ? (now - this.popped.at) / 1000 : POP;
     if (age < POP) {
-      const { verdict } = this.popped, up = Math.min(1, age * 9), y = -(R + (upright ? 34 : 30)) - 10 * Math.min(1, age * 2.5);
+      const { verdict, word } = this.popped, up = Math.min(1, age * 9), y = -(R + (upright ? 34 : 30)) - 10 * Math.min(1, age * 2.5);
       c.globalAlpha = Math.min(1, (POP - age) * 5);
       c.font = `800 ${(upright ? 26 : 24) * (0.6 + 0.55 * up - 0.15 * Math.min(1, age * 4.5))}px system-ui, sans-serif`;
-      c.lineWidth = 5; c.strokeStyle = 'rgba(0,0,0,.6)'; c.strokeText(WORDS[verdict], 0, y);
-      c.fillStyle = INKS[verdict]; c.fillText(WORDS[verdict], 0, y);
+      c.lineWidth = 5; c.strokeStyle = 'rgba(0,0,0,.6)'; c.strokeText(word, 0, y);
+      c.fillStyle = INKS[verdict]; c.fillText(word, 0, y);
     }
     c.globalAlpha = 1;
   }
@@ -144,8 +160,8 @@ export class Screen {
     if (text !== null) write(this.lesson.firstChild, text);
   }
 
-  // m: the end as the server tells it; side: ours; alone: against computers; first: the quest has just been achieved
-  finish(m, side, rules, alone, level, first) {
+  // m: the end as the server tells it; side: ours; alone: against computers; first: the quest has just been achieved; tip: what would help next time
+  finish(m, side, rules, alone, level, first, tip) {
     const them = 1 - side, time = (s) => (m.ticks[s] === null ? `${m.glasses[s]} verre${m.glasses[s] > 1 ? 's' : ''}` : seconds(m.ticks[s], rules.rate));
     write(this.title, m.won === null ? 'Ex æquo. Tout le monde remet ça.' : m.won === side ? 'Victoire. L’honneur de la promo est sauf.' : 'Défaite. Il reste des verres, et du travail.');
     write(this.facts, `Nous : ${time(side)} · Eux : ${time(them)}`);
@@ -155,6 +171,8 @@ export class Screen {
     this.levels.classList.toggle('hidden', !alone);
     this.choose(level);
     write(this.wait, '');
+    write(this.small, tip || 'L’abus de tapotement est dangereux pour le pouce.');
+    this.small.classList.toggle('tip', !!tip);
     this.again.disabled = false;
     this.end.classList.remove('hidden');
     this.again.classList.remove('hidden');
@@ -162,6 +180,7 @@ export class Screen {
 
   choose(level) { [...this.levels.querySelectorAll('button')].forEach((b, i) => b.classList.toggle('chosen', i === level)); }
   asked(text) { write(this.wait, text); this.again.disabled = true; }
+  wished(text) { if (!this.again.disabled) write(this.wait, text); } // by somebody else
   start() { this.end.classList.add('hidden'); this.again.classList.add('hidden'); this.popped = null; }
   dispose() { this.box.remove(); }
 }

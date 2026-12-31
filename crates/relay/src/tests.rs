@@ -97,13 +97,13 @@ fn races(levels: [usize; 2], n: u32) -> ([f64; 2], f64) {
     for seed in 0..n {
         let mut race = Race::new(1000, seed * 7919);
         while race.end.is_none() {
-            race.step(levels.map(Some));
+            race.step(levels.map(|level| Some(SPREAD[level])));
         }
         wins += f64::from(u8::from(race.end == Some(Some(0))));
         // the loser too, up to the end of its glasses
         while race.teams.iter().any(|t| t.done.is_none()) {
             race.end = None;
-            race.step(levels.map(Some));
+            race.step(levels.map(|level| Some(SPREAD[level])));
         }
         for (t, team) in race.teams.iter().enumerate() {
             time[t] += f64::from(team.done.unwrap() - 1000) / f64::from(RATE) / f64::from(n);

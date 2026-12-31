@@ -3,10 +3,13 @@
 //!   to the server    binary taps [number u32, tick u32 it was meant for, u8: 0 a sip, 1 to 4 a swipe right, down, left, up],
 //!                    and { t: "again", level } once a race is over
 //!   to the browser   the table as `write` below, after each tap and ten times a second; the numbers of the rules with the
-//!                    names, so that the page judges a tap at once without a copy of them
+//!                    names, so that the page judges a tap at once without a copy of them; and once a race is over,
+//!                    { t: "asked", slot, in } when somebody wants another one, which starts in so many seconds
 
 use play_server::{Game, Guest, Outcome, Rooms, Word};
-use relay::{COUNT_IN, DRINKERS, GAP, GLASS, GLASSES, LONGEST, PACES, RATE, Race, SIPS, SPREAD, Tap, Verdict, WAYS, WINDOWS, Way};
+use relay::{
+    ASLEEP, COUNT_IN, DRINKERS, GAP, GLASS, GLASSES, LONGEST, PACES, RATE, Race, SIPS, SPREAD, Tap, Verdict, WAYS, WINDOWS, Way,
+};
 use serde_json::{Value, json};
 use std::time::Duration;
 
@@ -41,6 +44,8 @@ pub struct Table {
     /// Ticks since the race ended, and since somebody asked for the next one.
     over: u32,
     asked: Option<u32>,
+    /// Who has just asked, for the others to know.
+    wish: Option<usize>,
     /// Something happened that the screens must show, since the last state and in this tick.
     due: bool,
     send: bool,
@@ -79,7 +84,7 @@ impl Table {
     fn start(&mut self) {
         self.seed = self.seed.wrapping_mul(0x9e37_79b1).wrapping_add(1);
         self.race = Race::new(self.race.tick, self.seed);
-        (self.over, self.asked, self.due) = (0, None, true);
+        (self.over, self.asked, self.wish, self.due) = (0, None, None, true);
         for p in self.people.iter_mut().flatten() {
             (p.waits, p.again, p.sips, p.perfect) = (false, false, 0, 0);
         }
@@ -109,8 +114,12 @@ impl Table {
     fn advance(&mut self) -> Vec<Word> {
         if self.race.end.is_none() {
             let robots = [0, 1].map(|side| {
-                let there = self.holder(side).and_then(|slot| self.people[slot].as_ref()).is_some_and(|p| !p.away);
-                if there { None } else { Some(self.level) }
+                let awake = |slot: usize| self.people[slot].as_ref().is_some_and(|p| !p.away);
+                match self.holder(side) {
+                    Some(slot) if awake(slot) => None,
+                    Some(_) if !self.on(side).any(awake) => Some(ASLEEP),
+                    _ => Some(SPREAD[self.level]),
+                }
             });
             let before = self.race.teams;
             self.race.step(robots);
@@ -127,7 +136,9 @@ impl Table {
         let waited = self.asked.is_some_and(|at| self.over >= at + PATIENCE);
         let expected = self.over >= NEXT && self.people.iter().flatten().any(|p| p.waits);
         if !(all || waited || expected) {
-            return vec![];
+            let left = |at: u32| (at + PATIENCE - self.over).div_ceil(RATE);
+            let (wish, left) = (self.wish.take(), self.asked.map(left));
+            return wish.map(|slot| Word::ToAll(json!({ "t": "asked", "slot": slot, "in": left }))).into_iter().collect();
         }
         self.start();
         vec![Word::ToAll(json!({ "t": "start", "level": self.level, "looks": self.looks }))]
@@ -161,7 +172,7 @@ impl Game for Table {
     fn new(seed: u64) -> Table {
         let seed = (seed ^ (seed >> 32)) as u32;
         let (people, looks) = (std::array::from_fn(|_| None), [""; 2 * TEAM]);
-        Table { race: Race::new(0, seed), level: 0, people, looks, seed, over: 0, asked: None, due: true, send: true }
+        Table { race: Race::new(0, seed), level: 0, people, looks, seed, over: 0, asked: None, wish: None, due: true, send: true }
     }
 
     fn open(&mut self, seed: u64, level: Option<u8>) {
@@ -237,6 +248,7 @@ impl Game for Table {
             self.level = (level as usize).min(SPREAD.len() - 1);
         }
         self.asked = self.asked.or(Some(self.over));
+        self.wish = Some(slot);
         self.due = true;
     }
 

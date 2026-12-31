@@ -2,6 +2,7 @@
 // signs over the ways out. Their places are found by looking for bare stretches of wall. Invented content only.
 import { FACE_INTS, FACE_FLOATS } from '/shared/mapdata.js';
 import { baseTextureName } from './textures.js';
+import { paper as blank } from './memory.js';
 
 const WALLS = new Set(['murrouge', 'murorange', 'murvert', 'murblanc', 'fifties_wall03', 'generic99', 'generic102b', 'c1a4_silo2b', 'bib_panel', 'rez_white', 'cstrike_ca2st', 'c1a0_labglu']);
 // The two entrances of the school stand open, without a door to tell where they are: middle of the sign on the lintel, and
@@ -21,9 +22,7 @@ function rng(seed) {
 }
 
 export function propsSheet() {
-  const cv = document.createElement('canvas');
-  cv.width = cv.height = 1024;
-  const c = cv.getContext('2d'), r = rng(404);
+  const c = blank(1024, 1024), r = rng(404);
   const font = (px, bold = true) => { c.font = `${bold ? 'bold ' : ''}${px}px "DejaVu Sans", Arial, sans-serif`; };
   const inside = (id, draw) => { const [x, y, w, h] = SHEET[id]; c.save(); c.beginPath(); c.rect(x, y, w, h); c.clip(); c.translate(x, y); draw(w, h); c.restore(); };
   const lines = (x, y, w, n, step, color = 'rgba(40,40,44,0.6)') => { c.fillStyle = color; for (let i = 0; i < n; i++) c.fillRect(x, y + i * step, w * (0.6 + r() * 0.4), Math.max(1, step * 0.3)); };
@@ -84,7 +83,7 @@ export function propsSheet() {
     for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) if (r() < 0.75) { c.fillStyle = ['#cfe0f2', '#f4dcc0', '#d6eccb', '#efcfd4'][Math.floor(r() * 4)]; c.fillRect(40 + i * 71, 38 + j * 36, 66, 32); lines(46 + i * 71, 46 + j * 36, 50, 3, 7); }
     c.strokeStyle = '#55585c'; c.lineWidth = 6; c.strokeRect(0, 0, w, h);
   });
-  return cv;
+  return c.canvas;
 }
 
 // picture(face, centre, width, height, axes, [u0, v0, u1, v1], glows), box and disc: see world.js.

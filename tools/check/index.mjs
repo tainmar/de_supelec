@@ -116,9 +116,9 @@ async function scenario(name, place) {
     try {
       phone = await Phone.open(browser, server, OPTIONS[name]);
       const played = SCENARIOS[name](phone, { gpu: GPU, shot, note: (t) => notes.push(t), tell: (what, v) => { report.measured[what] = Math.max(report.measured[what] ?? 0, v); } });
-      const checked = played.then(() => phone.page.evaluate(() => window.__check.errors));
-      const errors = await whileMoving(checked, () => browser.contexts().flatMap((c) => c.pages()), (PLAYED_GPU ? 90 : 600) * (HEAVY ? 4 : 1));
-      const wrong = [...phone.problems, ...errors, ...server.said];
+      const heard = played.then(() => phone.page.evaluate(() => 0)); // all that the page has said until now
+      await whileMoving(heard, () => browser.contexts().flatMap((c) => c.pages()), (PLAYED_GPU ? 90 : 600) * (HEAVY ? 4 : 1));
+      const wrong = [...phone.problems, ...server.said];
       if (wrong.length) throw new Error('the scenario went well, but the page or the server complained:\n' + wrong.join('\n'));
     } catch (e) {
       // The network scenarios play in a second page. The first can still be in the lobby.

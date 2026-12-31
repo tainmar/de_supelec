@@ -13,7 +13,7 @@ const angle = (from, to) => (Math.atan2(to[1] - from[1], to[0] - from[0]) * 180)
 
 // Buttons that leave the screen, are too small for a thumb, or cover one another.
 const misplaced = (phone, root) => phone.page.evaluate((root) => {
-  const shown = [...document.querySelectorAll(`${root} button, ${root} select, ${root} input:not([type=radio]):not([type=checkbox])`)].filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
+  const shown = [...document.querySelectorAll(`${root} button, ${root} a[href], ${root} select, ${root} input:not([type=radio]):not([type=checkbox])`)].filter((e) => e.checkVisibility({ opacityProperty: true, visibilityProperty: true }));
   const boxes = shown.map((e) => ({ name: e.id || e.dataset.t || e.className || e.textContent.trim(), r: e.getBoundingClientRect() })).filter(({ r }) => r.width && r.height), out = [];
   for (const [i, { name, r }] of boxes.entries()) {
     if (r.left < -1 || r.top < -1 || r.right > innerWidth + 1 || r.bottom > innerHeight + 1) out.push(`${name} leaves the screen`);

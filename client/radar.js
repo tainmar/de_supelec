@@ -22,6 +22,13 @@ export class Radar {
     this.storeys = new Map();
     this.name = null;
     this.view = new PlanView(); // of the large one
+    this.measured = null;
+  }
+
+  // Where the small one is on the screen, with the name of the place: the bubbles leave it free.
+  get corner() {
+    if (!this.measured?.width) this.measured = this.label.parentElement.getBoundingClientRect(); // no width: a mini-game hid it
+    return this.measured;
   }
 
   setMap(map, sites, id) {
@@ -97,7 +104,7 @@ export class Radar {
   draw(me, mates, bomb, goals = null) {
     if (!this.map) return;
     const name = this.place(me.x, me.y, me.feet);
-    if (name !== this.name) this.label.textContent = this.name = name;
+    if (name !== this.name) { this.label.textContent = this.name = name; this.measured = null; }
     const n = Math.max(0, Math.round((me.feet - GROUND) / STOREY)), picture = this.storey(n);
     const c = this.fit(this.small), ctx = paint(c), r = c.width / 2;
     ctx.save();
@@ -133,12 +140,14 @@ export class Radar {
     this.view.reset();
   }
 
-  // button: the element that takes the fingers, laid over the plan while it is open
+  // button: the element that takes the fingers, laid over the plan while it is open. Only a tap opens it: a thumb that
+  // comes down there to walk slides away, and the controls (touch.js) take it over.
   touch(button) {
     const down = new Map(), at = (e) => { const r = this.large.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
+    window.addEventListener('resize', () => { this.measured = null; });
     let tap = null; // { x, y, t } of a finger that may still be a tap
     button.addEventListener('pointerdown', (e) => {
-      if (this.large.classList.contains('hidden')) { this.toggle(); tap = null; return; } // opened by this finger: letting go does not close it
+      if (!this.large.classList.contains('hidden')) { e.stopPropagation(); e.preventDefault(); } // the fingers on the large plan are its own
       tap = down.size ? null : { x: e.clientX, y: e.clientY, t: e.timeStamp };
       down.set(e.pointerId, at(e));
     });
@@ -146,6 +155,7 @@ export class Radar {
       if (!down.has(e.pointerId)) return;
       if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 10) return; // a finger always rolls a little
       tap = null;
+      if (this.large.classList.contains('hidden')) return;
       const from = [...down.values()].slice(0, 2);
       down.set(e.pointerId, at(e));
       this.view.fingers(from, [...down.values()].slice(0, 2));

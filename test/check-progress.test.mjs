@@ -63,6 +63,17 @@ test('a scenario that plays in a second page moves, though the first one stays a
   await stopped;
 });
 
+test('a second page in real time, whose ticks nobody counts, has four times as long, and no more', async (t) => {
+  const wait = clock(t), door = { evaluate: () => ({ ticks: 0, frames: 0 }) }, network = { evaluate: () => ({ real: true, ticks: 0, frames: 0, at: [1, 2, 3] }) };
+  const game = Promise.withResolvers(), watched = whileMoving(game.promise, () => [door, network], 90);
+  await wait(260);
+  game.resolve('back');
+  assert.equal(await watched, 'back');
+  const stuck = assert.rejects(whileMoving(new Promise(() => {}), () => [door, network], 90), /90 s: tick 0, frame 0; page 2: in real time, at 1,2,3/);
+  await wait(370);
+  await stuck;
+});
+
 test('a scenario failure is reported immediately', async () => {
   const error = new Error('missed a turn');
   await assert.rejects(whileMoving(Promise.reject(error), {}, 90), (e) => e === error);

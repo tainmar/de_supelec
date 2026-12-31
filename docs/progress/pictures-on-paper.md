@@ -1,11 +1,12 @@
 ---
 title: The posters, the boards and the menus are never empty
-status: in-progress
+status: done
 priority: P2
 domain: bugs
 gpu: no
 assignee: JustinPar
 files: client/render/props.js, client/render/lists.js, client/objects/cafe-print.js, client/objects/old-pc.js, tools/check/inject.js, tools/check/index.mjs, tools/check/views.mjs
+merged: 2026-12-31 20:15
 ---
 
 ## What the player will see
@@ -37,4 +38,5 @@ The fault can now be seen at will: the browser empties an ordinary canvas when t
 
 - 300 arrivals on the campus: no empty picture.
 - The arrival on a processor made four times slower, four times each by turns: 14.86 s, 14.77 before. Within 1 %.
-- `npm run check` with the graphics card: 52 steps of 52.
+- `npm run check` with the graphics card: 53 steps of 53.
+- QA of 31 December 2026, approved: in 14 views of the boards, the lists, the old computer, the cafeteria and the restaurant, 0.3 % of the picture changes at most, and the new error complains about nothing wrongly.

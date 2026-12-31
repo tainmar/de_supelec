@@ -7,7 +7,8 @@
 #errands .stops button { text-align: left; padding: 7px 10px; font-size: 14px; }
 #errands .stops b, #errands .stops small { display: block; }
 #errands .stops small, #errands .speaker, #errands .hint { color: var(--accent); }
-#errands .finished { color: #8fd48f; }
+#errands .stops button:disabled { opacity: 1; background: rgba(99, 174, 108, .08); border-color: rgba(143, 212, 143, .35); }
+#errands .finished { color: #8fd48f; font-size: 13px; }
 #errands p { margin: 0; }
 #errands .hint { font-size: 13px; }
 #errands .speaker { font-size: 14px; font-weight: 650; }
@@ -19,12 +20,15 @@
 #errandTouch:not(:empty) { position: absolute; left: 47px; font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 6px; background: var(--panel); white-space: nowrap; pointer-events: none; }
 html.touch .t-quests.arrived { color: #191507; background: var(--accent); }
 .t-quests.arrived #errandTouch { color: var(--accent); }
-#scoreboardBody .badge { display: block; font-size: 12px; color: var(--accent); }
+#scoreboardBody .badge { display: block; width: fit-content; font-size: 12px; color: var(--accent); }
 @media (max-width: 470px) {
   #errands .stops { grid-template-columns: 1fr; }
 }
 @media (max-height: 360px) {
+  html:has(#questDone:not(.hidden), #cut:not(.hidden)) #errands:has(.stops) > .hint { display: none; }
   #errands .stops button { font-size: 13px; padding: 4px 8px; }
   #errands .speech { font-size: 15px; }
+  #errands .answers:has(button + button) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #errands .answers button { font-size: 14px; padding: 4px 8px; }
   #errands, #questMenu .panel { gap: 5px; }
 }

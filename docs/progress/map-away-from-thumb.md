@@ -1,10 +1,11 @@
 ---
 title: On a phone, the map is no longer under the thumb that walks
-status: in-progress
+status: done
 priority: P1
 domain: interface
 gpu: no
 assignee: JustinPar
+merged: 2026-12-31 11:42
 files: client/style.css, client/touch.js, client/radar.js, client/people.js, client/main.js, tools/check/scenarios.mjs, test/labels.test.mjs
 ---
 
@@ -28,6 +29,7 @@ One walks forward for as long as one likes without opening the map. Asked by Jus
 
 ## Proof
 
+- Approved by the QA on 31 December 2026, second reading: both faults of the first are gone, and the scenario `screens` fails on the page before the repair, for both.
 - `npm run check -- --gpu` of 31 December 2026: 49 steps of 49, with the new scenario `thumb`. With the page of `dev`, it opens the plan at the 15th landing of the thumb.
 - Looked at in the four sizes held sideways, with an invitation and a bubble in front of the map.
 

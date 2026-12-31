@@ -67,6 +67,19 @@ test('the last sip hands over: up with the right swipe on the beat, back to the 
   assert.equal(tap(RULES, done, 140, 0), done);
 });
 
+test('a tap beside the beat says on which side, and the end says it again to whoever is always there', async () => {
+  const { advice, wordFor } = await import('../client/games/relais/screen.js');
+  const team = { glass: 0, left: 60, pace: 0, choked: false, beat: 100, perfect: 0, kept: 0, told: null }, say = (tick, before = team) => wordFor(RULES, before, tap(RULES, before, tick, 0).told);
+  const [perfect, good, poor] = RULES.windows;
+  assert.deepEqual([0, perfect, -good, -poor, poor, -poor - 1, poor + 1].map((d) => say(100 + d)), ['Parfait', 'Parfait', 'Bien', 'Un peu tôt', 'Un peu tard', 'Trop tôt', 'Trop tard']);
+  const once = tap(RULES, team, 100, 0);
+  assert.equal(say(103, once), 'Fausse route !');
+  assert.equal(say(100 + RULES.paces[0], tap(RULES, once, 103, 0)), 'Petite gorgée', 'on the beat: neither early nor late');
+  const late = Array(20).fill(poor), mixed = late.map((d, i) => (i % 2 ? d : -d));
+  assert.match(advice(RULES, late), /trop tard/); assert.match(advice(RULES, late.map((d) => -d)), /trop tôt/);
+  for (const offs of [mixed, [], late.map(() => 1), [...Array(30).fill(0), ...late.slice(0, 7)]]) assert.equal(advice(RULES, offs), '');
+});
+
 test('a swipe is the way asked for when it goes to that half of the screen', () => {
   assert.equal(swipe(10, 5, 1), 0, 'the finger has hardly moved');
   assert.deepEqual([swipe(40, 35, 1), swipe(-40, 5, 1)], [1, 3]);

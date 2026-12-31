@@ -32,13 +32,17 @@ Written and tested; looked at in the hall at the break, in the lecture theatres,
 - Cost for the server with 24 visitors, over a whole day (`cargo test --release -p server --test cost -- --ignored --nocapture`): 5.3 ms of work a second for 100 people, 4.6 ms before for 46. That is 0.05 ms for each instead of 0.10.
 
 - With twice as many people, two with the same body and the same top came side by side. Whoever has the same body as others now has a top one tells from theirs (`topOf` in `client/render/looks.js`). The twelve regulars keep the clothes they had.
-- More people in sight on arrival is more to download: 10.1 MB instead of 8.0 to walk on the campus, 212 requests instead of 189. The bodies come after the campus is there, the nearest first.
+- More people in sight on arrival is more to download: 10.7 MB instead of 9.5 to walk on the campus, 218 requests instead of 205. The bodies come after the campus is there, the nearest first.
 
 - The second QA (31 December 2026) refused it for the triangles: 304,000 on the forecourt just after an arrival, up to 324,000 on other days, for a limit of 300,000. People have their lightest body from 18 metres instead of 25.
 - The third refused the first way of drawing less, which left out what the windows and roofs have in relief from 115 metres on: the walls are open behind the panes, and one saw the grass through the halls of residence. All of it is drawn again, at any distance. What is left out now is what nobody can see: the triangles that turn their back, by groups turned the same way (`client/render/walls.js`, 20,000 fewer on the forecourt, 5,000 to 25,000 elsewhere). The list is made again every four metres, with a margin (`test/sight.test.mjs`). At most 291,000 on five arrivals, and 187,000 to 268,000 through a day.
 - It also saw somebody close by appear a few pictures late when one turns round. The bodies of those behind the player are now ready before.
 
 - Whoever ran to a lecture could go through a door that was still shutting: about once in twelve days of the campus. A door that shuts opens again for them, and they reach for it sooner. None in 240 days since (`whoever_runs_to_a_door_finds_it_open_even_when_it_was_shutting`).
+
+- On `dev` with the poly (31 December 2026), 47 of the 48 steps of `npm run check -- --gpu`; the last one, `stoppage`, is the known one of `football-resume-stick` and passes three times out of three alone. At most 270 draws and 273,000 triangles.
+- The student of the scenario `newcomer` walks up to a guide who stands and waits, as in `crates/server/tests/guide.rs`. It stayed three metres behind and got caught by the railing of the north stairs; so does a player who never comes closer, on `dev` too (`guide-round-corners`).
+- A black leather jacket turned pink had blots: the shine of the picture was multiplied by six. The lighter the cloth, the less of it is left (`softness` in `client/render/looks.js`).
 
 ## Not done
 

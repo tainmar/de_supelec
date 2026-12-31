@@ -5,7 +5,8 @@
     "build": {
       "commands": [
         "cargo build --release --locked -p server",
-        "mkdir -p bin && cp target/release/server bin/"
+        "mkdir -p bin && cp target/release/server bin/",
+        "./bin/server --compress"
       ]
     }
   },

@@ -81,6 +81,11 @@ const BESIDE: f64 = 26.0;
 /// Two with the same body are at least that far from one another when there is a choice.
 const TWINS: f64 = 260.0;
 
+// From one of these two chairs, does one speak to the other?
+fn are_next(a: Point, b: Point) -> bool {
+    (a[2] - b[2]).abs() < 18.0 && hypot(&[a[0] - b[0], a[1] - b[1]]) < NEXT_TO
+}
+
 // Is nobody there, when each has the room they need?
 fn is_clear(taken: &[Point], [x, y, z, _]: Point, sits: bool) -> bool {
     let near = |q: &Point| (q[2] - z).abs() < 40.0 && hypot(&[q[0] - x, q[1] - y]) < if sits { CHAIRS } else { q[3] };
@@ -231,7 +236,7 @@ const COOKS: usize = 3;
 const SOUTH: [&str; 2] = ["Parvis", "Entrée sud"];
 const IN_THE_SOUTH: usize = 18;
 /// The last ones there wait for others to arrive before they leave.
-const LAST_IN_THE_SOUTH: usize = 10;
+const LAST_IN_THE_SOUTH: usize = 12;
 /// Where the evening is spent, far from everything: the first to leave their clubs set off early, and stay.
 const PARTY: [&str; 2] = ["La coopé", "La poly"];
 /// And so many have gone home, before anybody goes elsewhere.
@@ -274,6 +279,17 @@ const EARSHOT: f64 = 300.0;
 /// Units left to walk to somebody, who then waits for them; and how long the two stay together at least: a conversation.
 const COMES: f64 = 700.0;
 const CHAT: f64 = 45_000.0;
+/// Somebody who leaves is followed by each of those they stood or sat with, that often. One walks beside them, a second one
+/// behind; where it is too narrow for two, one after the other.
+const ALONG: f64 = 0.85;
+const ABREAST: f64 = 31.0;
+const AFTER: f64 = 40.0;
+/// Two chairs from which one speaks to the other.
+const NEXT_TO: f64 = 130.0;
+/// ms before they would have stood up anyway.
+const DONE: f64 = 15_000.0;
+/// The first one slows down when somebody who came along is that far behind.
+const LOST: f64 = 90.0;
 
 fn turn(from: f64, to: f64) -> f64 {
     (((to - from) % 360.0) + 540.0) % 360.0 - 180.0
@@ -373,6 +389,14 @@ pub static RENNES: LazyLock<Town> = LazyLock::new(|| Town {
     ..Town::new(&RENNES_PATHS)
 });
 
+/// How somebody walks with others: who is in front, which side they keep, and their rank beside or behind.
+#[derive(Clone, Copy)]
+struct Along {
+    with: usize,
+    side: f64,
+    rank: usize,
+}
+
 struct Way {
     points: Vec<Point>,
     /// distance from the start to each point
@@ -419,6 +443,14 @@ pub struct Person {
     pub s: f64,
     pace: f64,
     side: f64,
+    /// the friend they walk with, who is in front
+    along: Option<Along>,
+    /// somebody walks beside them
+    leads: bool,
+    /// whom they last came with, or themselves: they stay as long as one another
+    group: usize,
+    /// from the start of the way to where those who left together are on the same one
+    joins: f64,
     speed: Option<f64>,
     push: [f64; 2],
     fear: f64,
@@ -449,6 +481,46 @@ impl Person {
         self.length - self.s
     }
 
+    // Which side of the way they keep, when it has that much room.
+    fn aside(&self, free: f64) -> f64 {
+        let room = free * 0.7 - 4.0;
+        let side = match self.along {
+            _ if self.guide => 0.0,
+            Some(Along { side, rank: 1, .. }) => (side.min(room - ABREAST).max(0.0) + ABREAST).min(room),
+            Some(Along { side, .. }) => side.min(room - ABREAST),
+            None if self.leads => self.side.min(room - ABREAST),
+            None => self.side.min(room),
+        };
+        side.max(0.0)
+    }
+
+    // How far behind their friend they walk: beside them when there is room, or else one after the other, already before a door.
+    fn lag(&mut self, Along { side, rank, .. }: Along) -> f64 {
+        let free = [0.0, 45.0, 90.0].map(|d| self.on(self.s + d).free).into_iter().fold(f64::INFINITY, f64::min);
+        let room = free * 0.7 - 4.0;
+        let front = side.min(room - ABREAST).max(0.0);
+        let apart = (front + ABREAST).min(room).max(0.0) - front;
+        let after = (ABREAST * ABREAST - apart * apart).max(0.0).sqrt();
+        if rank == 1 { after } else { after + AFTER }
+    }
+
+    /// The friend they walk with, who is in front: which one of all.
+    pub fn friend(&self) -> Option<usize> {
+        self.along.map(|a| a.with)
+    }
+
+    /// Do they stand at the same spot, sit next to one another, or walk together?
+    pub fn is_with(&self, q: &Person) -> bool {
+        if self.walking() || q.walking() {
+            let together = self.group == q.group && (self.along.is_some() || q.along.is_some());
+            self.walking() && q.walking() && together && hypot(&[q.x - self.x, q.y - self.y]) < LOST
+        } else if self.sits() && q.sits() {
+            (self.z - q.z).abs() < 18.0 && hypot(&[q.x - self.x, q.y - self.y]) < NEXT_TO
+        } else {
+            !self.sits() && !q.sits() && (self.place, self.spot) == (q.place, q.spot)
+        }
+    }
+
     fn on(&mut self, s: f64) -> OnWay {
         let Some(Way { points, at }) = &self.way else {
             return OnWay { x: self.x, y: self.y, z: self.z, free: 0.0, dx: 1.0, dy: 0.0 };
@@ -474,19 +546,16 @@ impl Person {
     pub fn follow(&mut self, share: f64) {
         let OnWay { x, y, free, .. } = self.on(self.s);
         let soon = self.on(self.s + 40.0).free;
-        let mut side = self.side.min(free.min(soon) * 0.7 - 4.0).max(0.0); // before a door, back in the middle
-        if self.guide {
-            side = 0.0;
-        }
+        let side = self.aside(free.min(soon)); // before a door, back in the middle
         // they cut the corners, all the more as they are far from the middle
         let (from, to) = (self.on(self.s - side - 12.0), self.on(self.s + side + 12.0));
         let (dx, dy) = (to.x - from.x, to.y - from.y);
         let l = hypot(&[dx, dy]);
         let (dx, dy) = if l > 1.0 { (dx / l, dy / l) } else { (to.dx, to.dy) };
-        let l = hypot(&self.push);
-        let pushed = ((free - 2.0).max(0.0) / if l == 0.0 { 1.0 } else { l }).min(1.0);
-        let wx = x + dy * side + self.push[0] * pushed;
-        let wy = y - dx * side + self.push[1] * pushed;
+        // the side they keep and the step aside, together, stay within the way
+        let (ox, oy) = (dy * side + self.push[0], self.push[1] - dx * side);
+        let within = ((free - 2.0).max(side) / hypot(&[ox, oy]).max(1.0)).min(1.0);
+        let (wx, wy) = (x + ox * within, y + oy * within);
         let (ax, ay) = ((wx - self.x) * share, (wy - self.y) * share);
         // no faster aside than a step, except when put there
         let most = if share < 1.0 { self.speed.unwrap_or(0.0).max(60.0) * DT + 3.0 } else { f64::INFINITY };
@@ -802,6 +871,10 @@ impl People {
             s: 0.0,
             pace,
             side,
+            along: None,
+            leads: false,
+            group: self.all.len(),
+            joins: 0.0,
             speed: None,
             push: [0.0; 2],
             fear: 0.0,
@@ -898,6 +971,11 @@ impl People {
     /// Keeps them somewhere in their place where nobody is, nor on the way to it. A chair when there is one and they feel
     /// like it. If not, a spot of the place, rather one where somebody is alone: three at most stand together.
     pub fn settle(&mut self, i: usize) {
+        self.settle_with(i, 0);
+    }
+
+    // The same, rather where so many friends who come along have room as well.
+    fn settle_with(&mut self, i: usize, friends: usize) {
         let (place, job) = (self.all[i].place, self.all[i].job);
         let here = &self.town.paths.places[place];
         let taken = self.taken();
@@ -911,6 +989,15 @@ impl People {
                 let [x, y, z, _] = here.slot(*k, *seat);
                 alike.iter().all(|q| (q[2] - z).abs() > 70.0 || hypot(&[q[0] - x, q[1] - y]) > TWINS)
             };
+            let next = |(k, seat): &(usize, usize)| {
+                let here = |&&(l, other): &&(usize, usize)| match l == *k {
+                    true => true,
+                    false => from > 0 && are_next(here.slot(*k, *seat), here.slot(l, other)),
+                };
+                clear.iter().filter(here).count() > friends
+            };
+            let roomy: Vec<_> = clear.iter().copied().filter(next).collect();
+            let clear = if roomy.is_empty() { clear } else { roomy };
             let alone: Vec<_> = clear.iter().copied().filter(far).collect();
             if alone.is_empty() { clear } else { alone }
         };
@@ -944,6 +1031,17 @@ impl People {
         self.settled.push(i);
         let p = &mut self.all[i];
         (p.spot, p.seat) = (spot, seat);
+    }
+
+    // Where there is room for somebody who comes along: at the same spot, or on the nearest chair.
+    fn next_to(&self, i: usize) -> Option<(usize, usize)> {
+        let (here, spot, from) = (&self.town.paths.places[self.all[i].place], self.all[i].spot, self.slot(i));
+        let taken = self.taken();
+        let all = if here.is_seat(spot) { here.spots.len()..here.spots.len() + here.seats.len() } else { spot..spot + 1 };
+        let all = all.flat_map(|k| (0..here.room(k)).map(move |seat| (k, seat)));
+        let far = |(k, seat): (usize, usize)| hypot(&[here.slot(k, seat)[0] - from[0], here.slot(k, seat)[1] - from[1]]);
+        all.filter(|&(k, seat)| is_clear(&taken, here.slot(k, seat), here.is_seat(k)) && are_next(from, here.slot(k, seat)))
+            .min_by(|a, b| far(*a).total_cmp(&far(*b)))
     }
 
     pub fn unsettle(&mut self, i: usize) {
@@ -991,6 +1089,12 @@ impl People {
 
     // Whoever joins somebody finds them there for a while, unless it is time for both to go.
     fn greet(&mut self, i: usize) {
+        let came = |q: &Person| q.group == self.all[i].group && self.all[i].is_with(q);
+        let came: Vec<usize> = (0..self.all.len()).filter(|&k| k == i || came(&self.all[k])).collect();
+        let last = came.iter().map(|&k| self.all[k].until).fold(0.0, f64::max);
+        for k in came {
+            self.all[k].until = last;
+        }
         let (place, spot, until) = (self.all[i].place, self.all[i].spot, self.time + CHAT);
         if self.all[i].sits() || until > self.hour_ends || self.hour == Hour::Evening {
             return;
@@ -1010,18 +1114,72 @@ impl People {
         if self.is_one_of_the_last(i) || self.is_joined(i) {
             self.all[i].until = self.time + 4000.0;
         } else {
-            self.leave(i);
+            self.leave_together(i);
         }
     }
 
+    // Those one stands or sits with: the two nearest.
+    fn friends(&self, i: usize) -> Vec<usize> {
+        let p = &self.all[i];
+        let far = |q: &Person| hypot(&[q.x - p.x, q.y - p.y]);
+        // whoever has just sat down with somebody else stays
+        let done = |q: &Person| !q.sits() || q.group == p.group || q.until - self.time < DONE;
+        let free =
+            |q: &Person| q.place == p.place && !q.walking() && !q.guide && self.time >= q.answer && self.time >= q.fear && done(q);
+        let mut all: Vec<usize> = self.settled.iter().copied().filter(|&k| k != i).collect();
+        all.retain(|&k| self.all[k].job == p.job && p.job != Job::Cook && free(&self.all[k]) && p.is_with(&self.all[k]));
+        all.sort_by(|a, b| far(&self.all[*a]).total_cmp(&far(&self.all[*b])));
+        all.truncate(2);
+        all
+    }
+
+    // With those of their friends who feel like it, to the same place.
+    fn leave_together(&mut self, i: usize) {
+        let mut friends = self.friends(i);
+        friends.retain(|_| (self.random)() < ALONG);
+        let from = self.all[i].place;
+        self.leave_with(i, friends.len());
+        let (to, side, hurry) = (self.all[i].place, self.all[i].side, self.all[i].hurry);
+        let mut rank = 0;
+        for k in friends {
+            let waiting = self.all.iter().filter(|q| q.queueing).count();
+            if self.is_one_of_the_last(k) || self.town.paths.places[to].name == RESTAURANT && waiting >= LINE {
+                continue;
+            }
+            let Some(at) = self.next_to(i) else { continue };
+            let mut way = self.last_steps(k);
+            way.reverse();
+            self.unsettle(k);
+            self.settled.push(k);
+            (self.all[k].place, (self.all[k].spot, self.all[k].seat)) = (to, at);
+            self.set_off(k, from, way);
+            rank += 1;
+            (self.all[k].along, self.all[k].group, self.all[k].hurry) = (Some(Along { with: i, side, rank }), i, hurry);
+        }
+        self.all[i].leads = rank > 0;
+    }
+
     fn leave(&mut self, i: usize) {
+        self.leave_with(i, 0);
+    }
+
+    fn leave_with(&mut self, i: usize, friends: usize) {
         let (from, job) = (self.all[i].place, self.all[i].job);
         let mut way = self.last_steps(i);
         way.reverse();
         self.unsettle(i);
         let to = self.choose(job, Some(from));
         self.all[i].place = to;
-        self.settle(i); // its place there is kept
+        self.settle_with(i, friends); // its place there is kept
+        self.set_off(i, from, way);
+        let begun = self.time - (self.hour_ends - self.hour.lasts());
+        let class = matches!(self.hour, Hour::Class(theatres) if theatres.iter().chain(&["Amphi"]).any(|t| *t == self.town.paths.places[to].name));
+        self.all[i].hurry = class && begun > 22000.0 && job == Job::Student && (self.random)() < 0.5;
+    }
+
+    // Towards their spot in another place. way: their first steps, to the middle of the one they leave.
+    fn set_off(&mut self, i: usize, from: usize, mut way: Vec<Point>) {
+        let (to, joins) = (self.all[i].place, length(&way));
         way.extend(self.town.paths.route(from, to));
         let queueing = self.town.paths.places[to].name == RESTAURANT;
         if queueing {
@@ -1031,10 +1189,38 @@ impl People {
             way.extend(self.last_steps(i));
         }
         self.send(i, way);
-        let begun = self.time - (self.hour_ends - self.hour.lasts());
-        let class = matches!(self.hour, Hour::Class(theatres) if theatres.iter().chain(&["Amphi"]).any(|t| *t == self.town.paths.places[to].name));
-        let hurry = class && begun > 22000.0 && job == Job::Student && (self.random)() < 0.5;
-        (self.all[i].queueing, self.all[i].hurry) = (queueing, hurry);
+        (self.all[i].queueing, self.all[i].joins, self.all[i].group) = (queueing, joins, i);
+    }
+
+    // The pace that keeps together those who left together: of whoever comes along, who stays beside their friend; the most
+    // for the one in front, who waits for the others.
+    fn in_step(&mut self, i: usize) -> Option<f64> {
+        let time = self.time;
+        if let Some(along) = self.all[i].along {
+            let (p, q) = (&self.all[i], &self.all[along.with]);
+            let gone = !q.walking() || q.guide || q.place != p.place || self.queue.contains(&along.with);
+            if gone || time < q.fear || time < p.fear {
+                self.all[i].along = None;
+                return None;
+            }
+            let (speed, at, most) = (q.pace_now(), q.s - q.joins, q.pace_now().max(q.pace) * 1.5);
+            let p = &mut self.all[i];
+            let behind = at - p.lag(along) - (p.s - p.joins);
+            return Some((speed + behind * 1.5).clamp(0.0, most));
+        }
+        if !self.all[i].leads {
+            return None;
+        }
+        let p = &self.all[i];
+        let others: Vec<&Person> = self.all.iter().filter(|q| q.along.is_some_and(|a| a.with == i)).collect();
+        let lost = others.iter().any(|q| p.s - p.joins - (q.s - q.joins) > LOST);
+        let most = match others.iter().any(|q| time < q.answer) {
+            true => 0.0, // somebody speaks to them
+            false if lost => p.pace * 0.75,
+            false => f64::INFINITY,
+        };
+        self.all[i].leads = !others.is_empty();
+        Some(most)
     }
 
     // How far they may go on their way: up to the one before them in the queue. Whoever has paid goes to their table.
@@ -1127,6 +1313,7 @@ impl People {
         p.length = at[at.len() - 1];
         p.way = Some(Way { points: way, at });
         (p.s, p.leg, p.act) = (0.0, 0, "walk");
+        (p.along, p.leads, p.joins) = (None, false, 0.0);
     }
 
     /// On another way, without a break in their pace. past: how they came to its start, where they are.
@@ -1259,6 +1446,7 @@ impl People {
                 ahead = 0.0;
             }
         }
+        let step = if self.all[i].walking() { self.in_step(i) } else { None };
         let most = 34.0 / hypot(&[wx, wy]).max(34.0);
         let p = &mut self.all[i];
         p.push[0] += (wx * most - p.push[0]) * 0.3;
@@ -1269,12 +1457,14 @@ impl People {
             let scared = time < p.fear;
             let want = if answering {
                 0.0
+            } else if let Some(step) = step.filter(|_| p.along.is_some()) {
+                if ahead < 1.0 { step.min(p.pace * ahead) } else { step } // behind somebody else, not into them
             } else if scared || p.hurry {
                 200.0 * f64::max(ahead, 0.5)
             } else {
                 p.pace * ahead
             };
-            let want = want.min((limit - p.s).max(0.0) * 2.0);
+            let want = want.min(step.unwrap_or(f64::INFINITY)).min((limit - p.s).max(0.0) * 2.0);
             let before = p.speed.unwrap_or(want);
             let speed = before + (want - before) * 0.35;
             p.speed = Some(speed);
@@ -1354,13 +1544,21 @@ impl People {
         let (hx, hy) = (cos(p.yaw / DEG), sin(p.yaw / DEG));
         let (mut slower, mut right) = (1.0f64, 0.0);
         let runs = p.hurry || self.time < p.fear;
+        let (first, rank) =
+            (|k: usize| self.all[k].along.map_or(k, |a| a.with), |k: usize| self.all[k].along.map_or(0, |a| a.rank));
         for (k, q) in self.all.iter().enumerate() {
             let (dx, dy) = (q.x - p.x, q.y - p.y);
-            if k == i || dx.abs() > 90.0 || dy.abs() > 90.0 || (q.z - p.z).abs() > 40.0 {
+            let ours = first(k) == first(i);
+            if k == i || ours && rank(k) > rank(i) || dx.abs() > 90.0 || dy.abs() > 90.0 || (q.z - p.z).abs() > 40.0 {
                 continue;
             }
             let (ahead, left) = (hx * dx + hy * dy, hx * dy - hy * dx);
-            if !(-14.0..90.0).contains(&ahead) || left.abs() > ROOM {
+            // side by side with a friend, but not on their heels
+            if !(-14.0..90.0).contains(&ahead) || left.abs() > if ours { 16.0 } else { ROOM } {
+                continue;
+            }
+            if ours {
+                slower = slower.min(((ahead - 8.0) / 14.0).clamp(SLOWEST, 1.0));
                 continue;
             }
             let (qx, qy) = (cos(q.yaw / DEG), sin(q.yaw / DEG));
@@ -1390,23 +1588,18 @@ impl People {
             let hears = |q: &Visitor, c: [usize; 2]| c.iter().any(|&i| far(q, &all[i]) < EARSHOT);
             !players.iter().any(|q| hears(q, pair) && chats.iter().any(|c| hears(q, c.pair)))
         };
-        let free = |p: &Person| !p.guide && !p.walking() && time >= p.answer && time >= p.fear;
-        let together = |p: &Person, q: &Person| {
-            if p.sits() && q.sits() {
-                (p.z - q.z).abs() < 18.0 && hypot(&[q.x - p.x, q.y - p.y]) < 130.0
-            } else {
-                !p.sits() && !q.sits() && (p.place, p.spot) == (q.place, q.spot)
-            }
-        };
+        let free = |p: &Person| !p.guide && !p.queueing && time >= p.answer && time >= p.fear;
         self.chats.retain(|c| {
-            (!c.rest.is_empty() || c.due > time) && c.pair.iter().all(|&i| self.all.get(i).is_some_and(|p| free(p) && heard(p)))
+            let [p, q] = c.pair.map(|i| &self.all[i]);
+            let there = p.posted.is_some() || p.is_with(q);
+            (!c.rest.is_empty() || c.due > time) && there && [p, q].into_iter().all(|p| free(p) && heard(p))
         });
         // Those interrupted go on once whoever it was has left, or has nothing more to say to them.
         let alone = |p: &Person| !players.iter().any(|q| (q.z - p.z).abs() < 70.0 && hypot(&[q.x - p.x, q.y - p.y]) < TALK_REACH);
         let done = |p: &Person| time >= p.fear && time - p.spoke > RESUME && (alone(p) || time > p.answer + RESUME);
         for mut c in std::mem::take(&mut self.paused) {
             let [p, q] = c.pair.map(|i| &self.all[i]);
-            let there = p.job == Job::Regular || !p.walking() && !q.walking() && together(p, q);
+            let there = p.job == Job::Regular || p.is_with(q);
             if !there || time > c.due {
                 continue;
             }
@@ -1440,9 +1633,10 @@ impl People {
             let (other, stories) = if let Some(name) = partner {
                 (self.all.iter().position(|q| q.name == name), LINES.pairs[p.name].as_slice())
             } else {
-                let student = |q: &Person| q.job == Job::Student && together(p, q);
+                let student = |q: &Person| q.job == Job::Student && p.is_with(q);
                 let other = (0..self.all.len()).find(|&j| j != i && student(&self.all[j]) && available(j));
-                let local = place_at(p.x, p.y, p.z).and_then(|name| LINES.between.get(name));
+                // those who walk will be elsewhere before the end of it
+                let local = place_at(p.x, p.y, p.z).filter(|_| !p.walking()).and_then(|name| LINES.between.get(name));
                 let new = local.filter(|all| all.iter().any(|s| !self.lately(&s[0])));
                 (other, new.filter(|_| (self.chance)() < 0.7).map_or(self.town.chatter, Vec::as_slice))
             };

@@ -5,7 +5,7 @@ priority: P2
 domain: bugs
 gpu: no
 assignee: JustinPar
-files: client/render/world.js, client/render/memory.js, tools/check/
+files: client/render/world.js, client/render/memory.js, tools/check/inject.js, tools/check/views.mjs
 ---
 
 ## What the player will see
@@ -22,3 +22,9 @@ The abstract mural beside the pizzeria, every time.
 Seen once, on 31 December 2026: in the picture `pizzeria` of a full `npm run check -- --gpu`, the mural is entirely black and all the rest is right. That code did not change with the delivery it was checked for. Played again 24 times, three browsers at once, on that version and 24 times on `dev`: drawn every time.
 
 Suspected, not proven: `addMural` draws on a canvas, and `pictureSentOnce` empties that canvas as soon as three.js says that it has sent it. If the browser draws canvases on the graphics card and is late, it may send an empty one. Sending it at once with the renderer, or emptying it a few frames later, would be ways out.
+
+The mural and the logos of the school are now drawn on canvases that the browser keeps in ordinary memory (`paper` in `client/render/memory.js`), and sent at once. The cause stays unproven: the black mural was never seen again, before nor after.
+
+A picture sent empty is now an error of the page, in the scenarios and in the eleven views, which did not read these errors at all until now. With the mural left empty on purpose, the views fail; without that, nothing on the campus is sent empty.
+
+Left: the panels of the lists (`client/render/lists.js`) are drawn the old way, because `list-logos-after-cut` (#97) changes that file.

@@ -59,6 +59,7 @@ import { Games, asked } from './games/index.js';
 import { ball } from './football/kit.js';
 import { Guide, isNewcomer } from './guide.js';
 import { Link } from './link.js';
+import { Back, setAddress } from './back.js';
 import { develop, cornersOff, dress, openEye } from './render/evening.js';
 import { FineLight } from './render/fine.js';
 import { Sight } from './render/sight.js';
@@ -659,10 +660,28 @@ function resetGameState() {
   S.killed.clear(); S.spectateId = 0; S.lastKiller = 0; S.deathPos = null;
   S.myId = 0; S.team = SPEC; S.alive = false; S.everSpawned = false;
   if (S.wakeLock) S.wakeLock.release().catch(() => {});
-  history.replaceState(null, '', '/');
+  setAddress('/');
 }
 
 // ------------------------------------------------------------------ screens
+
+// The back button of a phone: see back.js.
+const back = new Back(() => {
+  const open = (id) => !$(id).classList.contains('hidden');
+  if (!S.connected) return null;
+  if (games.taken) document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', cancelable: true })); // the game has the keys
+  else if (S.chatOpen) closeChat(false);
+  else if (open('plan')) radar.toggle();
+  else if (open('scoreboard')) $('scoreboard').classList.add('hidden');
+  else if (quests.writing) toast('Finis d’abord ta copie');
+  else if (anyMenuOpen() && !(S.teamOpen && S.team === SPEC)) closeMenus();
+  else {
+    $('teamMenu').classList.add('hidden'); // open, it means that one has no team yet: the pause menu has the way out, and the teams
+    pauseGame();
+    return false;
+  }
+  return true;
+});
 
 const MENUS = ['lobby', 'pcMenu', 'teamMenu', 'buyMenu', 'pauseMenu', 'questMenu', 'ranksMenu', 'examMenu', 'projectionMenu', 'listsMenu'];
 function showScreen(name) {
@@ -672,6 +691,7 @@ function showScreen(name) {
   S.teamOpen = name === 'teamMenu';
   S.buyOpen = name === 'buyMenu';
   updateClickToPlay();
+  if (name !== 'pauseMenu') back.stay(); // whoever goes on playing stays
 }
 
 function anyMenuOpen() {
@@ -737,7 +757,7 @@ $('leaveBtn').addEventListener('click', () => {
   if (!S.stroll) { backToCampus(); return; }
   const cut = isCut();
   leaveRoom();
-  if (cut) showScreen('lobby'); else location.href = '/'; // without a network, the browser would only show an error of its own
+  if (cut) showScreen('lobby'); else back.leave(() => location.replace('/')); // without a network, the browser would only show an error of its own
 });
 
 // ?game=football starts a mini-game once on the campus, ?game=football&code=CODE joins the one of a friend (games/index.js).
@@ -1505,7 +1525,8 @@ function onWelcome(m) {
   S.name = m.name;
   S.stroll = !!m.stroll;
   S.clockOffset = m.tm - performance.now();
-  history.replaceState(null, '', S.stroll ? '/' : '/?r=' + encodeURIComponent(m.code));
+  setAddress(S.stroll ? '/' : '/?r=' + encodeURIComponent(m.code));
+  back.arrive();
   lobbyMsg('');
   lobbyBusy(false);
   document.documentElement.classList.toggle('campus', S.stroll);

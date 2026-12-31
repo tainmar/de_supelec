@@ -13,6 +13,8 @@ Football was written before this folder: it stays in `client/football/`, its scr
 
 Every game is played with the phone on its side, as the campus is: held upright, the page asks to turn it (`#rotate`), and the game goes on underneath.
 
+Escape opens and closes the pause of the game, with a way out in it: listen to it on `document`. The back button of a phone sends the same key.
+
 ## The entry
 
 The campus makes one of the class when the page opens, with no argument. Then:

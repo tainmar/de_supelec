@@ -129,6 +129,6 @@ To compare materials with the version online, these places show the most:
 | Textures in memory | 260 MB | 128 MB |
 | Geometry in memory | 115 MB | 80 MB |
 | Shader programs | 54 | 40 |
-| Download to walk on the campus | 10.8 MB, 220 files | 6 MB, 100 files |
+| Download to walk on the campus | 10.5 MB, 206 files | 6 MB, 100 files |
 
 What costs most now is the work for each pixel, not the number of objects: prefer something computed ahead to an effect. Fluidity is only proven by a real phone: 60 images a second is the aim, 30 the floor, slowest 1 % included.

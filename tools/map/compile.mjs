@@ -12,7 +12,7 @@ import { readMap } from './mapfile.mjs';
 import { bounds } from './geom.mjs';
 import { CLIP, toSolid, bevels, visibleFaces, mergeFaces, fixJunctions } from './brushes.mjs';
 import { bake } from './light.mjs';
-import { settle } from './settle.mjs';
+import { settle, spread } from './settle.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const LUXEL = 16; // game units per lightmap sample, unless textures.json says otherwise (coarser outdoors)
@@ -29,9 +29,10 @@ export function build(sources, textures, { drop } = {}) {
     else list.push({ keys: e.keys, solids });
   }
   const planes = [], brushes = [], brushBounds = [], verts = [], faceInts = [], faceFloats = [], models = [], names = [], entities = [];
+  const loose = [], before = [];
   for (const e of list) {
     const keys = { ...e.keys };
-    if (keys.classname === 'env_prop') settle(keys);
+    if (keys.classname === 'env_prop') { before.push({ ...keys }); loose.push(settle(keys)); }
     entities.push(keys);
     if (!e.solids.length) continue;
     if (e !== world) keys.model = `*${models.length}`;
@@ -60,6 +61,7 @@ export function build(sources, textures, { drop } = {}) {
     }
     models.push(m);
   }
+  spread(loose, before);
   let ofs = 0;
   for (let i = 0; i < faceInts.length; i += FACE_INTS) if (faceInts[i + 3] === 0) { faceInts[i + 3] = ofs; ofs += faceInts[i + 4] * faceInts[i + 5] * 3; }
   const map = {

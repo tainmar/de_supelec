@@ -1,10 +1,10 @@
 ---
 title: Friends who walk together
-status: ready
+status: in-progress
 priority: P2
 domain: gameplay
 gpu: no
-assignee: none
+assignee: JustinPar
 files: crates/server/src/people.rs, crates/server/tests/campus.rs, crates/server/tests/day.rs
 ---
 
@@ -21,4 +21,18 @@ Two or three students who leave a place together, side by side, and stay togethe
 
 ## Where it stands
 
-Written on 31 December 2026, after the quality control of `campus-dialogues`. Nobody has begun.
+When somebody leaves, each of the two nearest they stand or sit with goes along five times out of six, at Gif and in Rennes. One walks beside them, a second one behind; before a door or in a corridor they go one after the other. Whoever is in front slows down when a friend is left behind. They stop at the same spot, or on chairs from which one speaks to the other, stay as long as one another, and talk on the way: only what can be said anywhere, as the place changes meanwhile.
+
+How often one hears people talk beside the largest group, over twelve days:
+
+| | before | now |
+|---|---|---|
+| Grand hall | 6 % | 21 % |
+| Hall bleu | 11 % | 22 % |
+| Couloir des assos | 24 % | 45 % |
+| La fosse | 27 % | 41 % |
+| La coopé | 45 % | 65 % |
+| Parvis | 58 % | 67 % |
+
+- Twelve of the last ones wait at the south entrance instead of ten, as two or three may leave it together: over 64 days, never fewer than five in sight, against four before.
+- A crowd that leaves a lecture theatre is slower at the first door: people walk at a crawl 0.2 % of the time instead of 0.1 %. They are in one another no more than before in the worst day.

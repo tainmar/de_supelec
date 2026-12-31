@@ -109,7 +109,7 @@ export class TouchControls {
     if (f.role === 'move') this.resetStick();
     else if (f.role === 'look') {
       if (cancelled || f.moved || !(ms < TAP_MS || f.watching && this.cb.watching())) return;
-      for (const other of this.fingers.values()) other.moved = true; // two fingers at once are one touch
+      for (const other of this.fingers.values()) if (other.role === 'look') other.moved = true; // two fingers at once are one touch; not the one on a button, whose view would jump
       this.cb.onTap();
     }
     else {

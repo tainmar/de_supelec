@@ -7,7 +7,7 @@ import { registerHooks } from 'node:module';
 registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) });
 globalThis.Path2D ??= class {}; // drawn textures are described with it
 const { books } = await import('../client/objects/small.js');
-const { furnish, drawObject } = await import('../client/objects/index.js');
+const { CATALOG, furnish, drawObject } = await import('../client/objects/index.js');
 const { Mesher, at } = await import('../client/objects/shape.js');
 
 const less = (a, b) => a.map((x, k) => x - b[k]), dot = (a, b) => a.reduce((sum, x, k) => sum + x * b[k], 0), cross = ([a, b, c], [d, e, f]) => [b * f - c * e, c * d - a * f, a * e - b * d];
@@ -109,7 +109,7 @@ test('a library shelf of a phone is only without the sides of books that nobody 
       const eye = [-160 + (i % 9) * 40, 20 + (i % 7) * 13, 70 + (i % 5) * 20], to = [-37 + ((i * 7.31) % 74), 8 + ((i * 3.17) % 80), front], way = less(to, eye).map((x, _, v) => x / Math.hypot(...v)), far = meets(all, eye, way);
       phones.forEach((phone, k) => { if (Math.abs(meets(phone, eye, way) - far) > 1) through[k]++; });
     }
-    assert.ok(Math.max(...through) < 5, `${look}: one sees through a book ${through} times out of 150`);
+    assert.ok(Math.max(...through) < 4, `${look}: one sees through a book ${through} times out of 150`);
   }
 });
 
@@ -127,4 +127,19 @@ test('from afar, a phone draws cars, library shelves and the tables of the RU wi
     ends(b.pos).forEach((v, i) => assert.ok(Math.abs(v - ends(b.twin.pos)[i]) < 3, `${b.material}: ends at ${ends(b.twin.pos)[i]} instead of ${v}`));
   }
   assert.ok([...furnish(entities, () => [0, 0], 2)].filter(Boolean).every((b) => !b.twin), 'not where one shoots');
+});
+
+test('from afar, what stands beside a table of the RU stays as it is: a plant keeps its leaves', () => {
+  const at = (kind, i) => ({ classname: 'env_prop', kind, origin: `${100 + i * 60} 100 18`, angles: '0 30 0' });
+  const count = (entities) => new Map([...furnish(entities, () => [0, 0], 2, true)].filter((b) => b?.twin).map((b) => [b.material, [b.idx.length, b.twin.idx.length]]));
+  const alone = count([at('canteen', 0)]);
+  let together = 0;
+  for (const kind of Object.keys(CATALOG).filter((k) => !CATALOG[k].afar)) {
+    for (const [material, [close, far]] of count([at('canteen', 0), at(kind, 1)])) {
+      const [c, f] = alone.get(material), own = close - c;
+      if (own) together++;
+      assert.equal(far - f, own, `${kind}, ${material}: ${(far - f) / 3} triangles instead of ${own / 3}`);
+    }
+  }
+  assert.ok(together > 20, `${together} beside each other`);
 });

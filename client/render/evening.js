@@ -171,17 +171,18 @@ export function dressBody(root) {
 }
 
 // The shadow at the feet, and the one that someone in the sun throws on the ground: one mesh for both, a disc of SPOKES around
-// them and a strip of ROWS that leads away from the sun. Each point of it lies on what is below, laid by `lay`: across the way
-// of the light, up from the feet, and along it (a part of the whole length for the strip).
-const SPOKES = 12, ROWS = [0, 0.09, 0.21, 0.36, 0.54, 0.76, 1], DISC = 1 + 2 * SPOKES, POINTS = DISC + 3 * ROWS.length;
+// them and a strip that leads away from the sun, folded on each step of a staircase, TREADS of them at most. Each point lies on
+// what is below, laid by `lay`: across the way of the light, up from the feet, and along it (a part of the length for the strip).
+const SPOKES = 12, TREADS = 12, DISC = 1 + SPOKES, POINTS = DISC + 3 * 2 * TREADS;
 const AT_FEET = 22, BESIDE = 12; // how far the shadow of the feet goes, and the other one to each side
-const STEP = 14, DROP = 90; // what still is the same ground, one step up or down; how far below somebody who jumps it is looked for
+const STEP = 14, DROP = 90; // the highest step it climbs or goes down; how far below somebody who jumps the ground is looked for
+const PACE = 8; // between two looks at the ground along the strip: less than a step is deep
 const spokes = Array.from({ length: SPOKES }, (_, i) => [Math.cos((i / SPOKES) * Math.PI * 2), Math.sin((i / SPOKES) * Math.PI * 2)]);
 
 export function flatShadow() {
-  const out = new Float32Array(POINTS * 3), set = (i, ...at) => out.set(at, i * 3);
-  spokes.forEach(([a, b], i) => { set(1 + i, a * AT_FEET / 2, 0, b * AT_FEET / 2); set(1 + SPOKES + i, a * AT_FEET, 0, b * AT_FEET); });
-  ROWS.forEach((t, j) => { for (const k of [-1, 0, 1]) set(DISC + j * 3 + k + 1, k * BESIDE, 0, t); });
+  const out = new Float32Array(POINTS * 3);
+  spokes.forEach(([a, b], i) => out.set([a * AT_FEET, 0, b * AT_FEET], (1 + i) * 3));
+  for (let j = 0; j < 2 * TREADS; j++) for (const k of [0, 1, 2]) out.set([(k - 1) * BESIDE, 0, j ? 1 : 0], (DISC + j * 3 + k) * 3);
   return out;
 }
 
@@ -191,56 +192,82 @@ export function flatShadow() {
 // when there is none.
 const FLAT = flatShadow();
 export function lay(out, ground, [x, y, z], [ax, ay], long) {
-  const height = (across, along, from, reach = STEP) => ground(x + ax * along + ay * across, y + ay * along - ax * across, from + reach, from - reach);
+  const height = (across, along, near, reach = STEP) => ground(x + ax * along + ay * across, y + ay * along - ax * across, near + reach, near - reach);
   const under = height(0, 0, z - (DROP - STEP) / 2, (DROP + STEP) / 2);
   if (under === null) return null;
   out.set(FLAT);
   for (let i = 0; i < POINTS; i++) out[i * 3 + 1] = under - z;
   // level all around, as nearly everywhere: nothing more to look for
   const level = (h) => h !== null && Math.abs(h - under) < 0.3;
-  if ([0, 3, 6, 9].every((i) => level(height(spokes[i][0] * AT_FEET, spokes[i][1] * AT_FEET, under))) && ROWS.every((t) => level(height(0, t * long, under)))) return z - under;
-  // the last point from there that is still on this ground, as a part of the way
-  const reach = (from, a0, b0, a1, b1) => {
-    let on = 0, off = 1;
-    for (let i = 0; i < 5; i++) { const t = (on + off) / 2; if (height(a0 + (a1 - a0) * t, b0 + (b1 - b0) * t, from) === null) off = t; else on = t; }
-    return on;
-  };
-  spokes.forEach(([a, b], i) => {
-    let far = AT_FEET, h = height(a * far, b * far, under);
-    if (level(h)) return;
-    if (h === null) { far *= reach(under, 0, 0, a * far, b * far); h = height(a * far, b * far, under) ?? under; }
-    const half = height(a * far / 2, b * far / 2, under) ?? under;
-    out.set([a * far / 2, half - z, b * far / 2], (1 + i) * 3);
-    out.set([a * far, h - z, b * far], (1 + SPOKES + i) * 3);
+  const flat = [0, 3, 6, 9].every((i) => level(height(spokes[i][0] * AT_FEET, spokes[i][1] * AT_FEET, under)));
+  let clear = flat;
+  for (let t = PACE * 2; clear && t < long; t += PACE * 2) clear = level(height(0, t, under));
+  if (clear) return z - under;
+
+  // the same ground, a slope at most, not another step
+  const same = (h, was, far) => h !== null && Math.abs(h - was) < 1 + 0.55 * far;
+  if (!flat) spokes.forEach(([a, b], i) => {
+    let far = 0, h = under;
+    for (let r = AT_FEET / 4; r <= AT_FEET; r += AT_FEET / 4) {
+      let next = height(a * r, b * r, h), to = r;
+      if (!same(next, h, r - far)) {
+        for (let half = AT_FEET / 8; half > 0.6; half /= 2) { const t = to - half; if (same(height(a * t, b * t, h), h, t - far)) break; to = t; }
+        to = Math.max(far, to - AT_FEET / 8); next = null;
+      }
+      far = to;
+      if (next === null) { h = height(a * far, b * far, h) ?? h; break; }
+      h = next;
+    }
+    out.set([a * far, h - z, b * far], (1 + i) * 3);
   });
-  let last = under, end = null;
-  for (let j = 0; j < ROWS.length; j++) {
-    const at = (DISC + j * 3) * 3;
-    if (end) { out.copyWithin(at, end, end + 9); continue; }
-    let along = ROWS[j] * long, h = height(0, along, last);
-    if (h === null) { // the end of the ground, or a wall
-      const before = ROWS[j - 1] * long;
-      along = before + (along - before) * reach(last, 0, before, 0, along);
-      h = height(0, along, last) ?? last;
-      end = at;
+
+  // The treads under one side of the strip, or its middle: [from, height there, to, height there].
+  const treads = (across) => {
+    const all = [];
+    let from = 0, at = 0, h = height(across, 0, under), rise = null;
+    if (h === null) return all;
+    let first = h;
+    while (at < long && all.length < TREADS) {
+      const next = Math.min(long, at + PACE), there = height(across, next, h), steep = there === null ? 0 : (there - h) / (next - at);
+      if (same(there, h, next - at) && (rise === null || Math.abs(steep - rise) < 0.12)) { at = next; h = there; rise ??= steep; continue; }
+      // where it changes, to half a unit
+      let on = at, off = next, last = h, then = there;
+      while (off - on > 0.5) { const t = (on + off) / 2, now = height(across, t, last); if (now !== null && Math.abs(now - last) < 1 + 0.2 * (t - on)) { on = t; last = now; } else { off = t; then = now; } }
+      all.push([from, first, on, last]);
+      if (then === null) return all;
+      from = then < last ? off : on; at = off; first = h = then; rise = null;
     }
-    for (const k of [-1, 0, 1]) {
-      let across = k * BESIDE, side = k ? height(across, along, h) : h;
-      if (side === null) { across *= reach(h, 0, along, across, along); side = height(across, along, h) ?? h; }
-      out.set([across, side - z, along / long], at + (k + 1) * 3);
+    if (all.length < TREADS) all.push([from, first, at, h]);
+    return all;
+  };
+  const middle = treads(0), sides = [treads(-BESIDE), middle, treads(BESIDE)];
+  // The same step has the same place in the three: a side may begin one step further, or one before.
+  const shift = sides.map((side) => {
+    if (!side.length || !middle.length) return 0;
+    let best = 0, least = Infinity;
+    for (const by of [0, 1, -1, 2, -2]) {
+      const off = Math.abs((side[Math.max(0, -by)]?.[1] ?? 1e9) - (middle[Math.max(0, by)]?.[1] ?? -1e9)) + Math.abs(by) * 0.5;
+      if (off < least) { least = off; best = by; }
     }
-    last = h;
-  }
+    return best;
+  }), before = Math.min(...shift);
+  sides.forEach((side, k) => {
+    const across = (k - 1) * BESIDE;
+    for (let j = 0; j < TREADS; j++) {
+      const i = j - (shift[k] - before), own = side[i], at = (DISC + j * 6) * 3;
+      // before its first step or after its last, there is nothing on this side: it waits at the end of what there is
+      const [t0, h0, t1, h1] = own ?? (side.length ? (i < 0 ? [side[0][0], side[0][1], side[0][0], side[0][1]] : [side.at(-1)[2], side.at(-1)[3], side.at(-1)[2], side.at(-1)[3]]) : [0, under, 0, under]);
+      const x = side.length ? across : 0;
+      out.set([x, h0 - z, t0 / long], at + k * 3); out.set([x, h1 - z, t1 / long], at + 9 + k * 3);
+    }
+  });
   return z - under;
 }
 
 const shadowShape = () => {
-  const g = new THREE.BufferGeometry(), idx = [], ring = (i) => i % SPOKES;
-  for (let i = 0; i < SPOKES; i++) {
-    const a = 1 + i, b = 1 + ring(i + 1), c = a + SPOKES, d = b + SPOKES;
-    idx.push(0, a, b, a, c, d, a, d, b);
-  }
-  for (let j = 0; j + 1 < ROWS.length; j++) for (const k of [0, 1]) { const a = DISC + j * 3 + k, c = a + 3; idx.push(a, a + 1, c + 1, a, c + 1, c); }
+  const g = new THREE.BufferGeometry(), idx = [];
+  for (let i = 0; i < SPOKES; i++) idx.push(0, 1 + i, 1 + ((i + 1) % SPOKES));
+  for (let j = 0; j + 1 < 2 * TREADS; j++) for (const k of [0, 1]) { const a = DISC + j * 3 + k, c = a + 3; idx.push(a, a + 1, c + 1, a, c + 1, c); }
   g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from({ length: POINTS * 3 }, (_, i) => (i % 3 ? 0 : i / 3)), 3)); // which point it is
   g.setIndex(idx);
   return g;
@@ -251,7 +278,8 @@ export function castShadow() {
   const spots = { value: FLAT }, high = { value: 0 };
   const m = new THREE.ShaderMaterial({
     uniforms: { ...SUN, get sunOn() { return SUN.sunOn; }, spots, high }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
-    side: THREE.DoubleSide, blending: THREE.MultiplyBlending,
+    side: THREE.FrontSide, // the front of a step, seen from behind it, would come through the step
+    blending: THREE.MultiplyBlending,
     vertexShader: /* glsl */`
       uniform vec3 sunDir;
       uniform vec3 spots[${POINTS}];
@@ -288,6 +316,9 @@ export function castShadow() {
         float s = mix(1.2, 3.6, clamp(vAt.y, 0.0, 1.0));
         float body = max(max(limb(p, vec2(-4.0, 0.0), vec2(-3.2, 32.0), 3.2, s), limb(p, vec2(4.0, 0.0), vec2(3.2, 32.0), 3.2, s)), max(limb(p, vec2(0.0, 36.0), vec2(0.0, 52.0), 8.2, s), limb(p, vec2(0.0, 63.0), vec2(0.0, 65.0), 4.2, s)));
         body *= sunAt(vPlace + vec3(0.0, 4.0, 0.0) + sunDir * 6.0) * sunOn;
+        // the front of a step that goes down has its back to the sun: there is nothing to take from it
+        vec3 facing = cross(dFdx(vPlace), dFdy(vPlace));
+        if (abs(facing.y) < 0.3 * length(facing) && dot(cameraPosition.xz - vPlace.xz, sunDir.xz) < 0.0) body = 0.0;
         // what is left without the sun: blue outdoors, the light of the lamps in a room
         vec3 light = airLight(vPlace + vec3(0.0, 8.0, 0.0), vec3(0.0, 1.0, 0.0)), sun = vec3(${SUNLIGHT.map((x) => x.toFixed(2)).join(', ')}) * max(sunDir.y, 0.0) * 0.85;
         // the darker of the two, and the disc has already done its part
@@ -301,14 +332,33 @@ export function castShadow() {
   return mesh;
 }
 
+// What is under a place, kept: a staircase that everybody takes is looked at once. In squares of two units, looked at a little
+// beside their middle: walls and steps stand on whole numbers, and a trace along a face is inside it.
+const known = new Map();
+let of = null, since = 0;
+function groundOf(world) {
+  const now = performance.now();
+  if (of !== world || now - since > 15000) { known.clear(); of = world; since = now; } // a door has opened, meanwhile
+  return (x, y, from, to) => {
+    const i = Math.floor(x / 2), j = Math.floor(y / 2), top = Math.ceil(from / 4), key = ((i + 8192) * 16384 + j + 8192) * 1024 + top + 512;
+    let h = known.get(key);
+    if (h === undefined) {
+      const t = world.traceLine([i * 2 + 1.13, j * 2 + 0.87, top * 4], [i * 2 + 1.13, j * 2 + 0.87, top * 4 - 2 * STEP - 4]);
+      known.set(key, h = t.startsolid || t.fraction === 1 ? null : t.endpos[2]);
+    }
+    return h !== null && h >= to ? h : null;
+  };
+}
+
 // The shadow of a body follows what it stands on. feet: [x, y, z] on the map; near: how far they have to move for it to be laid
 // again. Says whether it was.
 export function layShadow(mesh, world, feet, near = 1.5) {
   const mine = mesh?.onGround;
   if (!mine || (mine.at && Math.hypot(feet[0] - mine.at[0], feet[1] - mine.at[1], feet[2] - mine.at[2]) < near)) return false;
-  const { x, y, z } = SUN.sunDir.value, flat = Math.hypot(x, z) || 1, long = Math.min((70 * flat) / Math.max(y, 0.05), 330) + 8;
+  const { x, y, z } = SUN.sunDir.value, flat = Math.hypot(x, z) || 1, long = Math.min((70 * flat) / Math.max(y, 0.05), 330) + 8, beside = groundOf(world);
   const high = lay(mine.own ??= new Float32Array(POINTS * 3), (px, py, from, to) => {
-    const t = world.traceLine([px, py, from], [px, py, to]);
+    if (px !== feet[0] || py !== feet[1]) return beside(px, py, from, to);
+    const t = world.traceLine([px, py, from], [px, py, to]); // right under them, as far as it is
     return t.startsolid || t.fraction === 1 ? null : t.endpos[2];
   }, feet, [-x / flat, z / flat], long);
   mine.at = feet.slice();

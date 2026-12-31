@@ -5,10 +5,11 @@
 
 // turn: degrees at most, either way. slide: along itself, and out: away from the wall or the table it faces, in units, at most.
 // round: it may have any side to the front. wild: share of those that somebody left really askew, three times as much.
-// width: of what stands against a wall, whose corners would go into it when it turns. hang: degrees off the level.
+// width: of what stands against a wall, whose corners would go into it when it turns. hang: degrees off the level. least: degrees
+// it turns at least, for a row whose small turns nobody would see.
 export const LOOSE = {
   seat: { turn: 13, slide: 2.5, out: 8, wild: 0.18 }, chair: { turn: 14, slide: 2.5, out: 4, wild: 0.2 },
-  table: { turn: 2.2, slide: 3 }, canteen: { turn: 1.8, slide: 3.5 }, lecture: { turn: 0.9, slide: 1.8 }, reading: { turn: 1.3, slide: 2.5 },
+  table: { turn: 2.2, slide: 3 }, canteen: { turn: 3, least: 1.5, slide: 3.5 }, lecture: { turn: 3, least: 1.5, slide: 1.8 }, reading: { turn: 1.3, slide: 2.5 },
   bistro: { round: true, slide: 4 }, standing: { round: true, slide: 5 }, coffee: { turn: 6, slide: 4 }, desk: { turn: 0.9, out: 1.2, width: 23 },
   sofa: { turn: 2.4, slide: 3, out: 1.5, width: 36 }, bed: { turn: 0.7, out: 1, width: 20 }, rug: { turn: 4, slide: 4 }, mat: { turn: 7, slide: 4 },
   bin: { round: true, slide: 2.5 }, plant: { round: true, slide: 1.5 }, floorlamp: { round: true, slide: 2.5 },
@@ -37,9 +38,9 @@ function rng(text) {
 export function settle(keys, again = 0) {
   const rule = LOOSE[keys.kind];
   if (!rule || keys.still) return keys;
-  const r = rng(`${keys.kind} ${keys.origin}${again ? ` ${again}` : ''}`), some = (most) => (r() < 0.5 ? -1 : 1) * r() ** 1.4 * (most ?? 0); // often little, seldom much
+  const r = rng(`${keys.kind} ${keys.origin}${again ? ` ${again}` : ''}`), some = (most, least = 0) => (r() < 0.5 ? -1 : 1) * (least + r() ** 1.4 * ((most ?? 0) - least)); // often little, seldom much
   const [x, y, z] = keys.origin.split(/\s+/).map(Number), [pitch = 0, yaw = 0, roll = 0] = (keys.angles ?? '').split(/\s+/).filter(Boolean).map(Number);
-  const wild = r() < (rule.wild ?? 0) ? 3 : 1, turn = rule.round ? r() * 360 : some(rule.turn) * wild, along = some(rule.slide), rad = (Math.PI / 180);
+  const wild = r() < (rule.wild ?? 0) ? 3 : 1, turn = rule.round ? r() * 360 : some(rule.turn, rule.least) * wild, along = some(rule.slide), rad = (Math.PI / 180);
   const free = rule.width ? Math.sin(Math.abs(turn) * rad) * rule.width : 0; // its corners clear the wall
   const away = free + r() ** 1.4 * (rule.out ?? 0) * (keys.kind === 'car' ? (r() < 0.5 ? -1 : 1) : 1);
   // furniture of rooms has its back to the wall, chairs have theirs away from the table
@@ -50,9 +51,32 @@ export function settle(keys, again = 0) {
   return keys;
 }
 
-// In a row of tables, two neighbours at the same angle line up again, and the eye finds the ruler: one of them is drawn again.
+// The top of a table of a row, seen from above: [x, y] of its four corners. Its long side lies along its own x.
+const SIZE = { canteen: [110, 32] }; // a table of the lecture theatres says its size in its look: 110x24
+export function corners(keys) {
+  const [w, d] = SIZE[keys.kind] ?? (keys.look ?? '110x24').split('x').map(Number), [x, y] = keys.origin.split(/\s+/).map(Number);
+  const a = Number((keys.angles ?? '0 0 0').split(/\s+/)[1] ?? 0) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => [x + (i * w * c - j * d * s) / 2, y + (i * w * s + j * d * c) / 2]);
+}
+// How far two tops go into each other, 0 when they do not: the least of their depths along the sides of both.
+export function overlap(a, b) {
+  let least = Infinity;
+  for (const p of [a, b]) for (let k = 0; k < 2; k++) {
+    const [ex, ey] = [p[k + 1][0] - p[k][0], p[k + 1][1] - p[k][1]], l = Math.hypot(ex, ey), n = [-ey / l, ex / l];
+    const span = (q) => { const v = q.map(([x, y]) => x * n[0] + y * n[1]); return [Math.min(...v), Math.max(...v)]; };
+    const [a0, a1] = span(a), [b0, b1] = span(b), depth = Math.min(a1, b1) - Math.max(a0, b0);
+    if (depth <= 0) return 0;
+    least = Math.min(least, depth);
+  }
+  return least;
+}
+
+// In a row of tables, two neighbours at the same angle line up again, and the eye finds the ruler: one of them is drawn again, up to
+// 48 times, by the same rule, and never into its neighbour: the tables of the restaurant stand end to end. Failing that, it is only
+// turned where the sources put it, or left there.
 // all: the env_prop entities of a map, in order, each settled already; sources: the same before, unchanged.
-const ROWS = new Set(['lecture', 'canteen']), APART = 0.35, NEIGHBOUR = 120; // degrees, units: the one beside it, in front, behind
+export const ROWS = new Set(['lecture', 'canteen']);
+const APART = 0.35, NEIGHBOUR = 120; // degrees, units: the one beside it, in front, behind
 export function spread(all, sources) {
   const yaw = (keys) => Number((keys.angles ?? '0 0 0').split(/\s+/)[1] ?? 0), at = (keys) => keys.origin.split(/\s+/).map(Number);
   const done = [];
@@ -60,9 +84,13 @@ export function spread(all, sources) {
     if (!ROWS.has(keys.kind) || keys.still) return;
     const [x, y, z] = at(sources[k]), near = done.filter((o) => o.kind === keys.kind && Math.hypot(at(o)[0] - x, at(o)[1] - y) < NEIGHBOUR && Math.abs(at(o)[2] - z) < 40);
     const gap = (t) => Math.min(...near.map((o) => { const d = Math.abs(yaw(o) - yaw(t)) % 180; return Math.min(d, 180 - d); }));
-    let best = { ...keys };
-    for (let again = 1; again <= 12 && gap(best) < APART; again++) { const t = settle({ ...sources[k] }, again); if (gap(t) > gap(best)) best = t; }
-    Object.assign(keys, best);
+    const into = (t) => near.some((o) => overlap(corners(o), corners(t)) > 0.05);
+    let best = into(keys) ? null : { ...keys };
+    for (let again = 1; again <= 48 && !(best && gap(best) >= APART); again++) {
+      const t = settle({ ...sources[k] }, again), turned = { ...t, origin: sources[k].origin }; // or only turned, where it was
+      for (const c of [t, turned]) if (!into(c) && (!best || gap(c) > gap(best))) best = c;
+    }
+    Object.assign(keys, best ?? sources[k]);
     done.push(keys);
   });
 }

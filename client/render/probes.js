@@ -261,7 +261,8 @@ export class ProbeField {
   }
 
   // For every cell of the map, the probes that may be the nearest somewhere in it, those whose room contains it first: four at
-  // most. Those that count nowhere in the cell are left out: a phone would work out how far they are at each pixel for nothing.
+  // most, the closest to the cell and to its middle, for a corner of the cell may be near many. Those that count nowhere in the
+  // cell are left out: a phone would work out how far they are at each pixel for nothing.
   // In slices (one per frame): it takes a fifth of a second on a fast machine.
   *makeGrid({ mins, maxs }) {
     const lo = [0, 1, 2].map((k) => mins?.[k] ?? 0), hi = [0, 1, 2].map((k) => maxs?.[k] ?? 0);
@@ -275,26 +276,33 @@ export class ProbeField {
     yield { tex, min: new THREE.Vector3(lo[0], lo[2], -(lo[1] + n[1] * CELL[1])), size: new THREE.Vector3(n[0], n[2], n[1]) };
     const [hx, hy, hz] = CELL.map((c) => c / 2), out = (v, half, a, b) => Math.max(0, a - v - half, v - half - b), away = (v, half, a) => Math.max(0, Math.abs(v - a) - half);
     const most = ({ at, lo, hi, open }, x, y, z) => Math.hypot(Math.abs(x - at[0]) + hx, Math.abs(y - at[1]) + hy, 2 * (Math.abs(z - at[2]) + hz)) + 4 * (out(x, -hx, lo[0], hi[0]) + out(y, -hy, lo[1], hi[1]) + 2 * out(z, 40 - hz, lo[2], hi[2])) + (open ? 500 : 0);
-    const all = n[2] * n[1], best = [0, 0, 0, 0], ids = [0, 0, 0, 0];
+    const all = n[2] * n[1], best = [0, 0, 0, 0], ids = [0, 0, 0, 0], close = [0, 0, 0, 0];
     for (let row = 0; row < all; row++) {
       if (row && row % 16 === 0) yield;
       const k = Math.floor(row / n[1]), j = row % n[1], y = lo[1] + (j + 0.5) * CELL[1], z = lo[2] + (k + 0.5) * CELL[2];
-      // the closest that each can be to the cell: what does not change along the row first
-      const near = this.probes.map((p, id) => ({ id, x: p.at[0], lo: p.lo[0], hi: p.hi[0], flat: away(y, hy, p.at[1]) ** 2 + (2 * away(z, hz, p.at[2])) ** 2, more: 4 * (out(y, hy, p.lo[1], p.hi[1]) + 2 * out(z, hz + 40, p.lo[2], p.hi[2])) + (p.open ? 500 : 0) })).sort((a, b) => Math.sqrt(a.flat) + a.more - Math.sqrt(b.flat) - b.more);
+      // the closest that each can be to the cell (flat, more), and to its middle (mid, over): what does not change along the row first
+      const near = this.probes.map((p, id) => {
+        const { at, lo, hi } = p, far = p.open ? 500 : 0;
+        return { id, x: at[0], lo: lo[0], hi: hi[0], flat: away(y, hy, at[1]) ** 2 + (2 * away(z, hz, at[2])) ** 2, more: 4 * (out(y, hy, lo[1], hi[1]) + 2 * out(z, hz + 40, lo[2], hi[2])) + far,
+          mid: (y - at[1]) ** 2 + (2 * (z - at[2])) ** 2, over: 4 * (out(y, 0, lo[1], hi[1]) + 2 * out(z, 40, lo[2], hi[2])) + far };
+      }).sort((a, b) => Math.sqrt(a.flat) + a.more - Math.sqrt(b.flat) - b.more);
       for (let i = 0; i < n[0]; i++) {
         const x = lo[0] + (i + 0.5) * CELL[0];
         best.fill(Infinity); ids.fill(255);
         for (const p of near) {
-          if (Math.sqrt(p.flat) + p.more >= best[3]) break;
+          if (2 * (Math.sqrt(p.flat) + p.more) >= best[3]) break;
           const d = Math.sqrt(away(x, hx, p.x) ** 2 + p.flat) + 4 * out(x, hx, p.lo, p.hi) + p.more;
-          if (d >= best[3]) continue;
+          const both = d + Math.sqrt((x - p.x) ** 2 + p.mid) + 4 * out(x, 0, p.lo, p.hi) + p.over;
+          if (both >= best[3]) continue;
           let at = 3;
-          for (; at && best[at - 1] > d; at--) { best[at] = best[at - 1]; ids[at] = ids[at - 1]; }
-          best[at] = d; ids[at] = p.id;
+          for (; at && best[at - 1] > both; at--) { best[at] = best[at - 1]; ids[at] = ids[at - 1]; close[at] = close[at - 1]; }
+          best[at] = both; ids[at] = p.id; close[at] = d;
         }
         let least = Infinity; // the nearest one is never farther than that in the cell
         for (const id of ids) if (id < 255) least = Math.min(least, most(this.probes[id], x, y, z));
-        for (let at = 3; at && best[at] + LEAST > (1 + REACH) * (least + LEAST); at--) ids[at] = 255;
+        let kept = 1;
+        for (let at = 1; at < 4; at++) if (ids[at] < 255 && close[at] + LEAST <= (1 + REACH) * (least + LEAST)) ids[kept++] = ids[at];
+        while (kept < 4) ids[kept++] = 255;
         cells.set(ids, ((n[1] - 1 - j) * n[2] * n[0] + k * n[0] + i) * 4); // three.js axes: x, height, -y
       }
     }

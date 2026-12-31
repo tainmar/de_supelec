@@ -84,7 +84,7 @@ export function* furnish(entities, lightAt, coarse, twins = false) {
       const key = `${part.material} ${Math.floor(o[0] / SIDE)} ${Math.floor(o[1] / SIDE)} ${Math.floor(o[2] / HIGH)} ${far} ${e.seenfrom ?? ''}`;
       let b = batches.get(key);
       if (!b) batches.set(key, b = { material: part.material, far, from: roomsOf(e.seenfrom), afar: 0, parts: [] });
-      b.parts.push([part, place, model]);
+      b.parts.push([part, place, twins && card.afar ? model : null]);
       if (twins && card.afar) b.afar = Math.max(b.afar, card.afar);
     }
   }
@@ -93,6 +93,7 @@ export function* furnish(entities, lightAt, coarse, twins = false) {
     if (b.afar) {
       const parts = [];
       for (const [part, place, model] of b.parts) {
+        if (!model) { parts.push([part, place]); continue; } // what has no afar stays as it is, whatever stands beside it
         if (typeof model.afar === 'function') { model.afar = model.afar(); yield null; }
         const simple = model.afar.find((p) => p.material === part.material);
         if (simple) parts.push([simple, place]);

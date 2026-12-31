@@ -47,7 +47,8 @@ export const seedOf = (kind, i) => i % (MORE[kind] ?? DRAWS); // i: place of the
 
 // What an object holds for whoever sits there, as [what, x, y] in its own axes. Nothing is modelled.
 export function whatIsOn(kind, look, seed) {
-  const notes = [], m = new Proxy({}, { get: (_, name) => name === 'note' ? (...n) => { notes.push(n); } : () => {} });
+  const notes = [], does = { note: (...n) => { notes.push(n); }, fragile: (...f) => f.at(-1)() }; // what breaks draws at random too
+  const m = new Proxy({}, { get: (_, name) => does[name] ?? (() => {}) });
   CATALOG[kind].draw(m, rng(seed * 7919 + 13), look);
   return notes;
 }

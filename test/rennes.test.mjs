@@ -1,0 +1,47 @@
+// Checks on the campus of Rennes: its map is up to date, one can walk through it, nothing is open on the void.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { GATES, atGate, facesGate } from '../shared/campus.js';
+import { MAPS } from '../shared/maps.js';
+import { PLACES, RENNES, placeAt } from '../shared/places.js';
+import { openMap, assertUpToDate, assertNoHole, reachable } from './map-tools.mjs';
+
+const rennes = openMap('rennes'), walk = reachable(rennes, 24);
+
+test('the map of Rennes is up to date with maps/src', () => assertUpToDate(rennes));
+
+test('from the car park, one reaches every place of Rennes that has a name', () => {
+  const been = new Set(walk.map(([x, y, z]) => placeAt(RENNES, x, y, z - 36)));
+  assert.deepEqual(RENNES.map(([name]) => name).filter((name) => !been.has(name)), []);
+});
+
+test('the furniture leaves room to walk in: from the door, one goes around each room that is open', () => {
+  for (const [name, x0, y0, x1, y1] of RENNES.filter(([name]) => /^(Salle \d|Foyer|Hall$|Amphi|Caf|Rest|Bibl)/.test(name))) {
+    const there = walk.filter(([x, y, z]) => placeAt(RENNES, x, y, z - 36) === name);
+    const wide = Math.max(...there.map(([x]) => x)) - Math.min(...there.map(([x]) => x)), deep = Math.max(...there.map(([, y]) => y)) - Math.min(...there.map(([, y]) => y));
+    assert.ok(wide > (x1 - x0) * 0.6 && deep > (y1 - y0) * 0.6, `${name}: one walks over ${wide} x ${deep} of ${x1 - x0} x ${y1 - y0}`);
+  }
+});
+
+test('nobody falls out of Rennes, and nothing is open on the void', () => {
+  assert.ok(walk.every(([, , z]) => z > -40), 'under the ground');
+  assertNoHole(rennes, walk);
+});
+
+test('a gate leads to a campus that has one back', () => {
+  for (const [map, gate] of Object.entries(GATES)) {
+    assert.ok(MAPS[map].stroll);
+    assert.equal(GATES[gate.to].to, map);
+    const [x, y, z] = gate.at;
+    assert.ok(atGate(gate, [x + 40, y, z + 36]));
+    assert.ok(!atGate(gate, [x + 120, y, z + 36]) && !atGate(gate, [x, y, z + 256]));
+  }
+  const { at: [x, y, z] } = GATES.rennes, before = [x + 60, y, z];
+  assert.ok(facesGate(GATES.rennes, before, 180) && !facesGate(GATES.rennes, before, 0), 'the back turned to it, somebody else may be spoken to');
+  assert.ok(!atGate(undefined, [0, 0, 0]), 'no gate in a match');
+});
+
+test('Rennes is far from everything the game does at Gif', () => {
+  const west = Math.min(...PLACES.map(([, x0]) => x0));
+  assert.ok(RENNES.every(([, , , x1]) => x1 < west - 5000));
+});

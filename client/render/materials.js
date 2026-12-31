@@ -148,6 +148,15 @@ Object.assign(PHOTO, {
   bark: { id: 'bark', size: 60, tint: [1, 1, 1], normal: 1.2 },
 });
 
+// The campus of Rennes.
+Object.assign(PHOTO, {
+  ren_wall: { id: 'paint', size: 90, tint: [0.96, 0.95, 0.92], normal: 0.5, wear: 0.03 },
+  ren_ceiling: { id: 'tileCeiling', size: 96, tint: [1, 1, 1], normal: 0.6, wear: 0.05 },
+  ren_floor: { id: 'WoodFloor051', size: 85, tint: [0.95, 0.74, 0.58], normal: 0.6, wear: 0.12 },
+  ren_step: { id: 'Concrete034', size: 110, tint: [0.98, 0.97, 0.9], normal: 1, wear: 0.2 },
+  ren_brown: { id: 'paint', size: 90, tint: [0.115, 0.085, 0.07], normal: 0.5, wear: 0.06, gloss: 1.2 },
+});
+
 // Drawn textures that borrow the grain of a photo: its relief, and its light and dark.
 const plastered = { id: 'plaster', size: 110, amount: 0.7 }, concrete = { id: 'Concrete034', size: 120, amount: 1 }, tarmac = { id: 'asphalt', size: 90, amount: 0.8 };
 export const GRAIN = {
@@ -156,6 +165,7 @@ export const GRAIN = {
   rez_white: { ...plastered, amount: 0.35, wear: 0.07 }, rez2_win: plastered, rez2_bay: plastered, rez2_side: plastered,
   sign_south: { id: 'precast', size: 126, amount: 0.6, wear: 0.2 },
   poly_floor: { ...concrete, amount: 0.35 }, poly_base: { ...concrete, amount: 0.3 },
+  ren_white: { ...plastered, amount: 0.2, wear: 0.05 }, ren_pave: { ...concrete, amount: 0.7 }, ren_schist: { ...concrete, amount: 1 },
   sand: { id: 'gravel', size: 60, amount: 0.35 }, tk_fabric: concrete, carrelage: { ...concrete, amount: 0.4 },
 };
 

@@ -6,10 +6,10 @@ export const norm = (a) => { const l = Math.hypot(a[0], a[1], a[2]) || 1; return
 const BIG = 16384;
 
 // Large square on a plane, counter-clockwise seen from the normal's side.
-export function baseWinding({ n, d }) {
+export function baseWinding({ n, d }, far = BIG) {
   const ax = Math.abs(n[2]) > 0.7 ? [1, 0, 0] : [0, 0, 1];
   const u = norm(cross(ax, n)), v = cross(n, u);
-  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [0, 1, 2].map((k) => n[k] * d + (u[k] * a + v[k] * b) * BIG));
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => [0, 1, 2].map((k) => n[k] * d + (u[k] * a + v[k] * b) * far));
 }
 
 // Part of a polygon with n·p <= d (keep = 1) or >= d (keep = -1). null when nothing is left.
@@ -57,9 +57,10 @@ export function solid(sides) {
     const same = uniq.find((o) => dot(o.n, s.n) > 0.99999 && Math.abs(o.d - s.d) < 0.02);
     if (!same) uniq.push(s);
   }
+  const farthest = Math.max(...sides.flatMap((s) => (s.p ?? []).flat().map(Math.abs))), far = farthest < BIG ? BIG : farthest * 2; // Rennes stands far from the origin
   const out = [];
   for (const s of uniq) {
-    let w = baseWinding(s);
+    let w = baseWinding(s, far);
     for (const o of uniq) {
       if (o === s) continue;
       w = clip(w, o.n, o.d, 1, 0.001);

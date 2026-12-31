@@ -139,14 +139,15 @@ impl Hub {
                 let map = text("map").and_then(map_named).unwrap_or(0);
                 self.open(&mut rooms, map, msg["private"] == true, MAX_ROOMS).ok_or("full")?
             }
-            // the open world: the same for everyone, another one when it is full
+            // the open world: the same for everyone, another one when it is full. map: Gif unless another campus is asked for
             Some("campus") => {
+                let map = text("map").and_then(map_named).filter(|m| MAPS[*m].stroll).unwrap_or(CAMPUS);
                 let space = |r: &&SharedRoom| {
                     let r = lock(r);
-                    r.campus.is_some() && !r.hidden && r.players.len() < r.max_players
+                    r.map_id == MAPS[map].id && !r.hidden && r.players.len() < r.max_players
                 };
                 let found = rooms.all.iter().find(space).cloned();
-                found.or_else(|| self.open(&mut rooms, CAMPUS, false, MAX_ROOMS + MAX_CAMPUSES)).ok_or("full")?
+                found.or_else(|| self.open(&mut rooms, map, false, MAX_ROOMS + MAX_CAMPUSES)).ok_or("full")?
             }
             _ => self.find_in(&rooms, text("code").unwrap_or("")).ok_or("notfound")?,
         };

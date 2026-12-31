@@ -89,7 +89,7 @@ async function tests(built) {
 
 async function bots() {
   if (!wanted('bots')) return;
-  for (const [map, count, minutes] of HEAVY ? [['campus', 48, 480], ['ecole', 24, 240], ['residences', 24, 240]] : [['campus', 8, 30], ['ecole', 4, 15], ['residences', 4, 15]]) {
+  for (const [map, count, minutes] of HEAVY ? [['campus', 48, 480], ['ecole', 24, 240], ['residences', 24, 240], ['rennes', 24, 240]] : [['campus', 8, 30], ['ecole', 4, 15], ['residences', 4, 15], ['rennes', 4, 15]]) {
     await step(`bots walk over ${map}`, async () => {
       const r = await explore({ map, bots: count, minutes, seed: HEAVY ? Date.now() % 1e6 : 1, threads: Math.min(count, Math.max(1, Math.floor(CORES / 2))) });
       report.notes.push(...r.known.map((k) => `${map}, already known: ${k}`));

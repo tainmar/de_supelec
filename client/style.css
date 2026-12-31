@@ -40,6 +40,10 @@ html:not(.touch) .touch-only, html.touch .mouse-only { display: none !important;
 /* the page itself scrolls when it is too short: the line below the box takes no room from what is in it */
 #lobby { flex-direction: column; justify-content: flex-start; gap: 14px; overflow: auto; background: radial-gradient(ellipse at 30% 20%, #2a2418 0%, #0d0f12 60%); }
 #lobby .panel { flex: none; max-height: none; overflow: visible; margin-top: auto; } /* with a scroll of its own, it would keep the stroke of a finger */
+/* between two campuses, only where one goes and how far it is */
+#lobby.travel :is(#toGif, .nameSlot, #looks, .quality, .ranksBtn, .help, .contact) { display: none; }
+#lobby.travel .panel { margin: auto; }
+#lobby.travel #lobbyMsg { color: inherit; } /* says where one is, not what went wrong */
 .contact { flex: none; max-width: 460px; margin: 0 0 auto; text-align: center; text-wrap: balance; font-size: 13px; color: var(--muted); }
 .contact b { color: var(--text); font-size: 15px; white-space: nowrap; }
 .contact span { display: block; }

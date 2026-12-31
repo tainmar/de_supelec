@@ -58,6 +58,63 @@ pub fn taste(job: Job, place: &str, hour: Hour) -> f64 {
     }
 }
 
+/// The same in Rennes, which has other places and one lecture theatre.
+pub fn taste_rennes(job: Job, place: &str, hour: Hour) -> f64 {
+    let class = matches!(hour, Class(_));
+    match (job, place) {
+        (Job::Student, "Amphi") => f64::from(class) * 16.0,
+        (Job::Student, "Salle 218" | "Salle 221") => f64::from(class) * 6.0,
+        (Job::Student, "Restaurant") => f64::from(hour == Lunch) * 24.0,
+        (Job::Student, "Cafétéria") => {
+            if matches!(hour, Break | Lunch | Morning) {
+                11.0
+            } else {
+                3.0
+            }
+        }
+        (Job::Student, "Foyer des élèves") => {
+            if matches!(hour, Clubs | Evening) {
+                9.0
+            } else {
+                3.0
+            }
+        }
+        (Job::Student, "Gymnase") => f64::from(hour == Clubs) * 9.0,
+        (Job::Student, "Hall") => {
+            if hour == Break {
+                8.0
+            } else {
+                2.0
+            }
+        }
+        (Job::Student, "Parvis") => {
+            if matches!(hour, Break | Morning | Evening) {
+                6.0
+            } else {
+                2.5
+            }
+        }
+        (Job::Student, "Jardin") => {
+            if matches!(hour, Break | Lunch | Evening) {
+                5.0
+            } else {
+                1.5
+            }
+        }
+        (Job::Student, "Bibliothèque") => 2.5,
+        (Job::Student, "Salles de cours") => 0.5,
+        (Job::Teacher, "Amphi" | "Salle 218" | "Salle 221") => f64::from(class) * 4.0,
+        (Job::Teacher, "Restaurant") => f64::from(hour == Lunch) * 6.0,
+        (Job::Teacher, "Cafétéria" | "Hall" | "Bibliothèque" | "Parvis") => 1.5,
+        _ => 0.0,
+    }
+}
+
+/// Whether there is a class in that place at that hour, which one comes to sit through.
+pub fn in_class(place: &str, hour: Hour) -> bool {
+    matches!(hour, Class(_)) && (place.starts_with("Amphi") || matches!(place, "Salles de TD" | "Salle 218" | "Salle 221"))
+}
+
 fn student(place: &str, hour: Hour) -> f64 {
     // whatever the hour, a few of them are anywhere
     let always = match place {

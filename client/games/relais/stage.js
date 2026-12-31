@@ -207,7 +207,7 @@ export class Stage {
         const o = typeof place === 'function' ? place(head) : place;
         if (home && o !== put) { o.at.lerp(put.at, home); o.turn.slerp(put.turn, home); }
         if (o !== put) { // where the glass really is, in the space of the table
-          glass.at.set(o.at.x * back + b.root.position.x, o.at.y, o.at.z * back + b.root.position.z);
+          glass.at.set(o.at.x * back + b.root.position.x, o.at.y + b.root.position.y * (1 - home), o.at.z * back + b.root.position.z); // it hops with them
           glass.turn.copy(o.turn);
           if (back < 0) glass.turn.set(-o.turn.x, o.turn.y, -o.turn.z, o.turn.w); // half a turn around the vertical
         }

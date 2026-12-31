@@ -47,7 +47,7 @@
 .relais .end.won h2 { color: var(--accent); }
 .relais .end p { margin: 0; font-size: 14px; }
 .relais .end .quest { margin-bottom: 4px; color: var(--accent); }
-.relais .end .wait { color: var(--accent); }
+.relais .end .wait { color: var(--accent); text-wrap: balance; }
 .relais .end .wait:empty { display: none; }
 .relais .levels { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; }
 .relais .levels button { min-width: 52px; min-height: 44px; padding: 0; font-weight: 700; }

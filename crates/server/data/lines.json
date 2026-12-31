@@ -66,7 +66,7 @@
     ],
     "Couloir des assos": [
       ["Regarde le panneau de 2010. Dix’It à gauche et Insomnia à droite.", "Sept voix d’écart. Quatre personnes qui changent d’avis et tu inverses les deux logos.", "T’es ingénieur, toi, non ?"],
-      ["Insomnia, c’était la liste de Maxence L’hermite. Maintenant c’est le BDL.", "On s’est bien marrés, même à sept voix près."],
+      ["Insomnia, c’était la liste de Make Sense L’Hermite. Maintenant c’est le BDL.", "On s’est bien marrés, même à sept voix près."],
       ["La SONO recrute au BDL.", "Pour mixer, tu peux apprendre. Pour tenir toute la soirée et remballer derrière, faut être solide.", "Les mecs qui viennent de se taper une campagne, tu sais déjà qu’ils sont motivés."],
       ["Le Cercle Europe cherche des piaules pour la Semaine Européenne.", "Un pote a proposé la sienne. Depuis, il veut savoir qui il héberge.", "Il m’a demandé trois fois si j’avais vu les photos."]
     ],
@@ -88,7 +88,7 @@
       ["J’ai une entreprise à rappeler pour le Forum. Tu peux faire un peu de silence ?", "La dernière fois, ils m’ont demandé si je les appelais d’une soirée.", "J’étais à la cafèt’."]
     ],
     "CESAL": [
-      ["T’as vu Hergé Le Vil ?", "Il se souvient de ma piaule, de mon étage et de la soirée. J’aurais préféré l’inverse."]
+      ["T’as vu Hergé le Vil ?", "Il se souvient de ma piaule, de mon étage et de la soirée. J’aurais préféré l’inverse."]
     ],
     "Court-Circuit": [
       ["Le prochain numéro sort bientôt.", "On dit ça depuis deux numéros."]
@@ -183,7 +183,7 @@
     ["T’as signé pour moi en amphi ?", "Ouais, comme d’hab, mais le prof a compté, cette fois."],
     ["Tu me prêtes tes annales d’électrotechnique ?", "De quelle année ?", "Ça change quelque chose ?", "Non, c’est vrai."],
     ["Je t’ai pris un café. Tu viens avec nous ?", "Merde, c’est déjà dans deux semaines, les partiels ?"],
-    ["T’as lu le sujet du TL ?", "Tu m’as dit que tu t’en occupais.", "À la copé, hier soir ?", "… Ouais, j’aurais dû me méfier."],
+    ["T’as lu le sujet du TL ?", "Tu m’as dit que tu t’en occupais.", "À la Coopé, hier soir ?", "… Ouais, j’aurais dû me méfier."],
     ["Tu vas au blind test du BDA ?", "Je suis nul. La dernière fois j’ai juste crié « la quatre ! ».", "La quatre du CD dans ma caisse. C’est grâce à toi qu’on a eu le point."],
     ["Tu vois le beau gosse du Forum ?", "Lequel, celui en polo ?", "Ouais, à côté du gars de la JE.", "Bon, j’hésite encore entre les deux tables."],
     ["Au TOSS, tu m’as mis avec qui ?", "Avec moi, on fait l’accueil des écoles.", "Quand j’ai dit que j’étais dispo, c’était pour jouer au foot…"],
@@ -209,6 +209,74 @@
     "Je préviens la scolarité !",
     "Laissez-moi, j’ai un partiel !"
   ],
+  "pairs": {
+    "John se l’est collé": [
+      ["Ma dame, je vous offre cette coupe.", "C’est ma pinte, John.", "Que j’ai défendue au péril de ma vie.", "Vous avez bien fait. Je vous avais dit que je revenais."],
+      ["Me feriez-vous réciter pour l’oral d’archi de demain ?", "D’accord. Première question. Qu’est-ce qu’on mesure ?", "En litres ou en volts ?", "On va reprendre au début du poly."],
+      ["Ma dame, m’attendriez-vous si je partais en croisade ?", "Tu vas à la Coopé ?", "Oui.", "Je viens avec toi."]
+    ]
+  },
+  "characters": {
+    "Mate-Yeux-Blanche": [
+      ["Toi aussi, tu viens me parler de la licence 4 ?", "J’ai dit qu’on arrêtait les alcools forts. Si ça tourne mal jeudi, qui répond du bar ?", "Par contre, j’ai jamais dit de remplacer la vodka par du vin dans la même recette."],
+      ["Tu sais ce que j’ai fait en premier quand on a su que Dix’It avait gagné ?", "J’ai appelé Make Sense pour lui demander s’il avait sept minutes.", "Il m’a rappelé à sept heures du mat’. Bien joué."],
+      ["Tu veux faire la prochaine campagne BDE ? Viens jeudi, je te montre le boulot.", "Tu peux arriver à la fin de la soirée, ça suffit.", "Tu chausses combien ? C’est pour les bottes."]
+    ],
+    "Hergé le Vil": [
+      ["Vous reconnaissez cette serviette ?", "Elle bouchait le bas de votre porte. Pour qu’on n’entende pas la musique, je présume.", "Il reste à trouver une serviette de la taille de votre fenêtre."],
+      ["Vous logez quelqu’un pour la Semaine Européenne ?", "Très bien. Votre invité est passé ce matin pour me signaler du bruit.", "Il aimerait bien dormir. Chez vous, si possible."],
+      ["J’ai une bonne nouvelle pour votre étage. J’ai retrouvé le propriétaire du mégaphone.", "Il a eu l’amabilité de s’en servir pour demander qui avait vu ses clés.", "En précisant son nom et son numéro de chambre."]
+    ],
+    "Steph et Anne font du ski": [
+      ["Oui, l’amphi est facultatif. C’est bien moi qui vous l’ai dit.", "En conseil, si vos notes sont justes, je vais regarder vos feuilles de présence.", "Et là, j’aimerais bien avoir quelque chose à dire en votre faveur."],
+      ["Vous avez un problème d’emploi du temps avec le TD ?", "Je comprends, c’est très difficile d’avoir un créneau de gym en musique à midi.", "Vous allez faire un heureux en le libérant."],
+      ["Votre camarade est malade ? Souhaitez-lui un bon rétablissement de ma part.", "Et remerciez-le d’avoir pris la peine de venir signer ce matin.", "Deux fois."]
+    ],
+    "Make Sense L’Hermite": [
+      ["Tu me demandes si on l’a mal pris, les sept voix ?", "Le soir même, on s’est quand même bien amusé.", "Sauf quand on a recompté 3 fois."],
+      ["Dès qu’on a perdu la campagne je suis allé voir la SONO.", "J’ai dit que je savais pas mixer. Ils m’ont demandé si je savais porter.", "Attrape l’autre poignée, tu vas comprendre."],
+      ["Quand je croise le président du BDE, il me demande toujours si je sais compter jusqu’à sept.", "Jeudi, à la fermeture de la poly, je lui ai montré que je savais compter jusqu’à deux.", "Deux minutes pour rentrer dormir."]
+    ],
+    "John se l’est collé": [
+      ["Tu peux m’appeler « champion de la Coopé ». J’ai gagné ça à la régulière.", "La Coopé, c’est l’asso qui sert les bières. Le champion, c’est celui qui a le plus commandé.", "Corail voulait qu’on me grave ça sur un blason. Avec deux pintes croisées."],
+      ["Tu me tiens ma pinte de Kro, deux secondes ?", "J’ai promis au BDE que je leur montrerais comment on adoube un chevalier.", "À genoux, s’il te plaît. Et garde bien la pinte droite."],
+      ["Si tu vois mon binôme, tu lui dis que je suis de garde devant la forteresse.", "Oui, la poly. Et oui, je sais qu’on a TL demain.", "Vendredi après-midi, c’est loin."]
+    ],
+    "Corail y troubadour": [
+      ["Tu veux être dans mon équipe au blind test du BDA ?", "J’ai déjà John. S’ils passent un truc avec une cornemuse, on est tranquilles.", "Pour les vingt-neuf autres morceaux, t’es comment ?"],
+      ["John t’a montré son blason ? Je lui ai fait un premier essai au dos d’une annale.", "Deux pintes croisées. Sur le papier, c’était très joli.", "En vrai, on a dû éponger."]
+    ],
+    "Brune-ô n’a pas cours": [
+      ["Tu veux te faire rembourser les courses du BDE ? T’as le ticket ?", "Attends, déplie-le doucement. J’ai les tomates, le jus d’orange…", "Et le total est sur la moitié que t’as jetée."],
+      ["Le premier qui me dit que le cocktail au vin est dégueu, je lui passe mon fichier Excel.", "Tu me trouves un truc bon, sans alcool fort, dans le budget et pour toute la promo.", "Si t’y arrives, tu auras une surprise."],
+      ["Et là, il a chopé la meuf de son rival.", "Haha, c’est trop drôle !", "Une bonne chope en rez D."]
+    ],
+    "Gui père de l’eau": [
+      ["Vous êtes combien à venir installer la poly ?", "Quand tu m’as dit « toute la SONO », j’avais compris qu’il y aurait du monde.", "Ah, ils sont tous dehors à attendre que j’ouvre. J’y vais."],
+      ["Tu vois la petite clé avec le bout de scotch rouge ?", "C’est celle que j’ai marquée pour la retrouver du premier coup.", "Maintenant, si tu pouvais me retrouver le bout de scotch…"],
+      ["Vous cherchez un pull oublié jeudi à la poly ? De quelle couleur ?", "Bleu marine, avec Supélec écrit dessus…", "Vous me facilitez pas le travail."]
+    ],
+    "Fred et Rick, boules en gel": [
+      ["Une place de libre en gym en musique, deux étudiants qui cliquent en même temps. Qui l’a ?", "Dans votre programme Java, les deux. J’ai essayé.", "Montrez-moi où vous prenez le sémaphore. Avant ou après avoir lu le nombre de places ?"],
+      ["Sur votre diagramme UML, un élève peut avoir combien de binômes pour ce projet ?", "Un seul ? Alors regardez la multiplicité que vous avez mise au bout de l’association.", "Vous venez de l’autoriser à faire le projet avec toute la promo."],
+      ["Votre programme tourne depuis quand ?", "Bon. Le premier thread attend que le second libère un verrou. Et le second ?", "Vous pouvez aller déjeuner. Ils seront encore là au retour."]
+    ],
+    "Yo ! La laine bourrée d’ail": [
+      ["Vous pouvez tout à fait proposer votre propre sujet de projet info.", "Vous voulez gérer les inscriptions au TOSS ? Très bien. Commencez par inscrire une équipe.", "Le tournoi en trois dimensions, on en reparle quand les remplaçants auront un nom."],
+      ["C’est la première fois que vous faites du Java ? Et votre binôme en fait depuis le lycée ?", "Alors aujourd’hui, c’est vous qui prenez le clavier.", "Et vous, monsieur, vous allez lui expliquer. Vous pouvez lâcher la souris aussi."],
+      ["Vous dites que vous avez fini le projet ? Formidable. Je peux essayer ?", "Je viens de cliquer sur « Annuler ».", "Ah, vous aviez prévu que j’accepterais."]
+    ],
+    "Ci-gît le duc": [
+      ["Au bout de combien de temps votre réponse entre-t-elle dans la bande des cinq pour cent ?", "Très bien. Maintenant, suivez la courbe avec votre doigt. Elle en ressort.", "Le temps de réponse, c’est à partir du moment où elle y reste."],
+      ["Un premier ordre sans retard, au repos. J’applique un échelon. Où en est-on au bout d’un tau ?", "À peu près 63 % de la variation finale. Vous aviez trouvé 37 % ?", "Gardez ce chiffre. C’est le chemin qui reste à faire."],
+      ["Votre moteur tourne à l’envers ? Commencez par me montrer la mesure de vitesse.", "Maintenant, regardez le signe que vous lui avez mis dans la boucle.", "Quand le moteur va trop vite, vous lui demandez gentiment d’accélérer."]
+    ],
+    "Dan l’éclair": [
+      ["C’est vous qui m’avez écrit pour dire que vous ne receviez plus vos mails ?", "Je vous ai répondu tout de suite sur votre boîte de l’école.", "Ah. Oui. Je vois le problème."],
+      ["Votre binôme a bien reçu le corrigé de nikanal.", "La promo aussi. Vous avez fait « Répondre à tous ».", "Vous pourriez leur envoyer le sujet avec ? Ils sont déjà trois à me le demander."],
+      ["Vous avez reçu deux fois le même mail du BDE ?", "Un exemplaire sur la liste de promo, un autre sur la liste de votre asso.", "Si vous voulez vous désinscrire du BDE, c’est le président qu’il faut aller voir."]
+    ]
+  },
   "guide": {
     "meet": [
       "Toi ! T’as cinq minutes ? Il nous manque quelqu’un au foot.",

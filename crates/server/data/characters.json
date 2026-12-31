@@ -1,0 +1,14 @@
+[
+  {"name": "Mate-Yeux-Blanche", "role": "Président du BDE", "model": "etudiant1", "place": "BDE", "at": [-1396, 378, 237, 345]},
+  {"name": "Hergé le Vil", "role": "Directeur de la résidence", "model": "cesal", "place": "CESAL", "at": [1520, 2912, 237, 149]},
+  {"name": "Steph et Anne font du ski", "role": "Directeur des études", "model": "prof2", "place": "Grand hall", "at": [976, 1332, 237, 284]},
+  {"name": "Make Sense L’Hermite", "role": "Président du BDL", "model": "eleve2", "place": "Couloir des assos", "at": [-1110, -103, 237, 305]},
+  {"name": "John se l’est collé", "role": "Champion de la Coopé", "model": "etudiant1", "item": "pint", "costume": "knight", "at": [-5220, 2600, 62, 340], "partner": "Corail y troubadour"},
+  {"name": "Corail y troubadour", "role": "Dame de Gif", "model": "etudiante", "costume": "gown", "item": "bouquet", "at": [-5120, 2592, 62, 203]},
+  {"name": "Brune-ô n’a pas cours", "role": "Trésorier du BDE", "model": "eleve1", "place": "Couloir des assos", "at": [-1140, 242, 237, 345]},
+  {"name": "Gui père de l’eau", "role": "Gérant de la salle polyvalente", "model": "prof4", "item": "keys", "at": [-5380, 2584, 62, 302]},
+  {"name": "Fred et Rick, boules en gel", "role": "Professeur d’informatique", "model": "prof1", "place": "Salles de TD", "at": [-1124, 2468, 16, 317]},
+  {"name": "Yo ! La laine bourrée d’ail", "role": "Professeure et cheffe du département informatique", "model": "prof3", "place": "Bibliothèque", "at": [-802, 2090, 238, 140]},
+  {"name": "Ci-gît le duc", "role": "Professeur d’automatique", "model": "prof4", "place": "Amphi Ferrié", "at": [-986, -1524, 237, 30]},
+  {"name": "Dan l’éclair", "role": "Responsable de la messagerie", "model": "prof1", "place": "Hall bleu", "at": [-1230, 838, 237, 345]}
+]

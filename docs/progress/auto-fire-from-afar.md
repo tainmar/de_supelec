@@ -26,4 +26,6 @@ Part of the goal: the match stays fair between a phone and a mouse. Asked in the
 
 `reactionTime` in `shared/touch-assist.js`. Only the delay before the first shot changes: the pace and the bursts are the same. The values are a first guess, to be tried between a phone and a mouse.
 
-The first version forgot somebody after 0.25 s beside them, whatever the delay. In a simulation, a thumb that followed a strafing man at 900 units then never shot in 68 % of the tries with an AK-47, and 98 % with an AWP. The time to forget is now twice the delay, and none is left without a shot: the first one leaves after 0.95 s and 1.4 s, for 0.4 s before this change.
+The first version forgot somebody after 0.25 s beside them, whatever the delay. In a simulation, a thumb that followed a man who strafes at 120 units per second, at 900 units, then never shot in 68 % of the tries with an AK-47, and 98 % with an AWP. The time to forget is now twice the delay, and none is left without a shot: the first one leaves after 0.95 s and 1.4 s, for 0.4 s before this change.
+
+To try first on a real phone: somebody who runs across at full speed from that far. A slow thumb (0.15 s late) then hardly ever gets the automatic fire, where it did before; the fire button still works.

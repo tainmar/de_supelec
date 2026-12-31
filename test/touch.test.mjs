@@ -164,6 +164,8 @@ test('auto-fire: the further the enemy, the longer the crosshair must stay on th
     assert.equal(first(id, 900, (t) => 4 * (t - 2)), Infinity, id + ' does not shoot when the crosshair only passes over somebody');
     // a thumb that follows a runner slips off now and then: 0.1 s on them, 0.3 s beside
     assert.ok(first(id, 900, (t) => (t % 0.4 < 0.1 ? 0 : 6)) < 2.2, id + ' still shoots somebody it follows with difficulty');
+    // but the time does not add up for ever: a second and a bit beside them, and it starts again
+    assert.equal(first(id, 900, (t) => (t % 1.3 < 0.2 ? 0 : 6)), Infinity, id + ' forgets');
   }
 });
 

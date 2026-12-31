@@ -153,8 +153,10 @@ fn every_hour_has_its_places() {
             assert!(others.any(|h| usual(h, places) < there * 0.6), "{places:?} are as full at any hour");
         }
     }
-    for day in DAYS.iter() {
+    for (n, day) in DAYS.iter().enumerate() {
         assert_eq!(day.at(class, &["Amphi Blondel", "Amphi Mesny", "Amphi Janet"]), 0.0, "nobody where there is no class");
+        let party = day.at(Hour::Evening, &["La coopé", "La poly"]);
+        assert!(party >= 4.0, "day {n}: {party:.1} at the party, which never depends on luck");
     }
 }
 

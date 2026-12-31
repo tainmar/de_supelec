@@ -212,6 +212,11 @@ const COOKS: usize = 3;
 /// Where one arrives on the campus: never empty, whatever the hour.
 const SOUTH: [&str; 2] = ["Parvis", "Entrée sud"];
 const IN_THE_SOUTH: usize = 18;
+/// Where the evening is spent, far from everything: the first to leave their clubs set off early, and stay.
+const PARTY: [&str; 2] = ["La coopé", "La poly"];
+const AT_THE_PARTY: usize = 6;
+/// ms from the school to there, and more.
+const LONG_WALK: f64 = 160_000.0;
 const RESTAURANT: &str = "Restaurant U";
 /// The further it is, the fewer go there: about a third of them at that distance.
 const FAR: f64 = 4000.0;
@@ -709,6 +714,14 @@ impl People {
                 return *self.pick(&open);
             }
         }
+        if job == Job::Student && (self.hour == Hour::Clubs || self.hour == Hour::Evening && self.hour_ends - self.time > LONG_WALK)
+        {
+            let party = |i: usize| PARTY.contains(&PATHS.places[i].name.as_str());
+            let open: Vec<usize> = (0..PATHS.places.len()).filter(|i| party(*i) && !full(*i)).collect();
+            if self.all.iter().filter(|p| party(p.place)).count() < AT_THE_PARTY && !open.is_empty() {
+                return *self.pick(&open);
+            }
+        }
         let stay = |i: usize| Some(i) == not && job != Job::Cook;
         let far = if self.hour == Hour::Evening { FAR * 4.0 } else { FAR }; // one goes home, however far it is
         let weights: Vec<f64> = (0..PATHS.places.len())
@@ -867,6 +880,10 @@ impl People {
         }
         if self.hour == Hour::Evening && name.starts_with("Résidence") {
             return self.hour_ends + self.between(0.0, 60.0) * 1000.0; // the night
+        }
+        if PARTY.contains(&name) && matches!(self.hour, Hour::Clubs | Hour::Evening) {
+            let more = if self.hour == Hour::Clubs { Hour::Evening.lasts() } else { 0.0 };
+            return self.hour_ends + more + self.between(-30.0, 30.0) * 1000.0;
         }
         self.time
             + 1000.0

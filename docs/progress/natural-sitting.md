@@ -1,10 +1,11 @@
 ---
 title: Each sits their own way
-status: in-progress
+status: done
 priority: P1
 domain: graphics
 gpu: no
 assignee: JustinPar
+merged: 2026-12-31 13:25
 files: client/seated.js, client/people.js, client/render/players.js, client/objects/, tools/characters/build.mjs, tools/characters/seated.mjs, client/assets/models/players/gestures.glb
 ---
 
@@ -37,3 +38,11 @@ Written, tested and looked at in the lecture theatres, at the restaurant and in 
 - Sitting down goes through the back of the chair for a third of a second.
 
 ![The Ferrié lecture theatre during a class, before and after](img/natural-sitting.webp)
+
+## Proof
+
+- `npm run check -- --gpu` on this branch: 46 of 47 steps. `stoppage` failed on a loaded machine; played 8 times out of 8 afterwards, 4 out of 8 on `dev` in the same conditions. Merged with `dev` of 31 December: everything passes, 202 tests in Rust and 311 in JavaScript.
+- In the budgets, day 1: 270 draws, 273,000 triangles, 240 MB of textures, 103 MB of geometry, 10.7 MB and 218 requests to download.
+- Independent review, fourth look: approved. Fun 4, readability 4, graphics 4, smoothness 3, stability 4, touch controls unchanged. 240 other days played: nobody in somebody else, nobody in a doorway.
+- Known, and taken as `crowd-weight`: on 9 days out of 18, the download at the opening of a room goes over its budget, 11.26 MB and 224 requests at worst.
+- Not checked: a real phone, the sound, a long session with several real players.

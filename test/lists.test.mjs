@@ -70,22 +70,40 @@ test('the page may show the player of YouTube, and no other site', async () => {
   } finally { server.kill(); }
 });
 
-test('a logo that a cut keeps from coming is asked for again, and one that is wrong is told', async (t) => {
+async function panels(t, fetchLogo) {
   const { hangLists } = await import('../client/render/lists.js'), THREE = await import('/vendor/three.module.js');
-  const pen = new Proxy({}, { get: () => () => ({ width: 1, addColorStop() {} }), set: () => true }), asked = [], told = [];
+  const asked = [], told = [], drawn = [];
+  const pen = new Proxy({ drawImage: (img) => drawn.push(img.id) }, {
+    get: (o, k) => o[k] ?? (() => ({ width: 1, addColorStop() {} })), set: () => true,
+  });
   t.mock.timers.enable({ apis: ['setTimeout'] });
   t.mock.method(console, 'info', () => {});
   t.mock.method(console, 'warn', (...m) => told.push(m.join(' ')));
-  let network = 'cut';
-  Object.assign(globalThis, { document: { createElement: () => ({ getContext: () => pen }) }, createImageBitmap: async () => ({ width: 10, height: 10 }) });
+  globalThis.document = { createElement: () => ({ getContext: () => pen }) };
+  globalThis.createImageBitmap = async ({ id, broken }) => {
+    if (broken) throw new TypeError('cannot decode');
+    return { id, width: 10, height: 10 };
+  };
+  t.after(() => { delete globalThis.document; delete globalThis.createImageBitmap; });
   t.mock.method(globalThis, 'fetch', async (url) => {
     asked.push(url);
+    return fetchLogo(path.basename(url, '.webp'));
+  });
+  const look = async (load) => {
+    for (const { x, y, z } of PANELS) load({ x, y: z[0], z: -(y[0] + y[1]) / 2 });
+    await new Promise(setImmediate);
+  };
+  return { hang: () => hangLists(new THREE.Group(), 1, true), look, asked, told, drawn };
+}
+
+test('a logo that a cut keeps from coming is asked for again, and one that is wrong is told', async (t) => {
+  let network = 'cut';
+  const { hang, look, asked, told } = await panels(t, async () => {
     if (network === 'cut') throw new TypeError('Failed to fetch');
     return network === 'wrong' ? { ok: false, status: 404 } : { ok: true, blob: async () => ({}) };
   });
-  const settle = () => new Promise((r) => setImmediate(r)), all = Object.values(LISTS).filter((l) => l.logo).length;
-  const look = async (load) => { for (const { x, y, z } of PANELS) load({ x, y: z[0], z: -(y[0] + y[1]) / 2 }); await settle(); };
-  const load = hangLists(new THREE.Group(), 1, true);
+  const all = Object.values(LISTS).filter((l) => l.logo).length;
+  const load = hang();
   await look(load);
   assert.equal(new Set(asked).size, all);
   asked.length = 0;
@@ -101,6 +119,33 @@ test('a logo that a cut keeps from coming is asked for again, and one that is wr
   await look(load);
   assert.equal(asked.length, 0, 'once they are there');
   network = 'wrong';
-  await look(hangLists(new THREE.Group(), 1, true));
+  await look(hang());
   assert.ok(told.length && told[0].includes('404'));
+});
+
+test('one panel can have a late logo, an interrupted download and a damaged image together', async (t) => {
+  const late = Promise.withResolvers(), calls = {};
+  const { hang, look, drawn, told } = await panels(t, async (id) => {
+    calls[id] = (calls[id] ?? 0) + 1;
+    if (id === 'insomnia') await late.promise;
+    if (id === 'dixit' && calls[id] === 1) throw new TypeError('cut');
+    if (id === 'voodoo') throw new TypeError('still offline');
+    return { ok: true, blob: async () => ({ id, broken: id === 'enjoy' }) };
+  });
+  const load = hang();
+  await look(load);
+  late.resolve();
+  await new Promise(setImmediate);
+  assert.ok(drawn.includes('insomnia'), 'even the last image makes it onto the panel');
+  assert.ok(!drawn.includes('dixit'));
+  t.mock.timers.tick(5000);
+  assert.equal(calls.dixit, 1, 'wait for the player to look again');
+  await look(load);
+  assert.ok(drawn.includes('dixit'));
+  for (let i = 0; i < 4; i++) { t.mock.timers.tick(60000); await look(load); }
+  assert.equal(calls.dixit, 2);
+  assert.equal(calls.voodoo, 3, 'stop after two retries');
+  assert.ok(Object.entries(calls).every(([id, n]) => ['voodoo', 'dixit'].includes(id) || n === 1));
+  assert.equal(told.length, 1);
+  assert.match(told[0], /enjoy.*cannot decode/);
 });

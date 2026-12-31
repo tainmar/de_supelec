@@ -32,6 +32,11 @@ Accounts are not open on the website yet. The letters come from the tables of Un
 - Independent review: approved, 4 for stability, played with rows stored by the earlier version. Ordinary French nicknames still get in.
 - Not checked: rare alphabets, one by one.
 
-Added on 31 December 2026, after another review: a dot or an accent written as a letter of its own (« Zoe » and U+0307) no longer makes another nickname, and a nickname that two accounts share stays reserved when one of the two leaves it, without waiting for the next start of the server. A test for each, which failed before.
+Added on 31 December 2026, after two more reviews, each with a test that failed before:
+
+- An accent or a mark written as a letter of its own (« Zoe » and U+0307, the points of Hebrew and of Arabic) no longer makes another nickname. Rare alphabets still have marks of their own.
+- What is compared is the nickname as it is kept, cut at 20.
+- A nickname that two accounts share stays reserved when one of the two leaves it, in the same change of the database.
+- A change goes to its end when whoever asked has closed the page: the database and the game say the same.
 
 Left to choose, before the accounts open: `i`, `l` and `1` count as the same letter, so that « PauI » is not taken for « Paul ». It also makes one nickname of ordinary ones: Noélie and Noëlle, Elia and Ella, Ilan and Lian. The second to come cannot reserve theirs.

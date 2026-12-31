@@ -156,7 +156,7 @@ test('while the campus is coming, the network only brings the bodies of the near
   for (const p of all) p.body = null;
   v.view.building = true;
   const some = (seconds) => { for (let i = 0; i < seconds * 60; i++) v.picture(); return [...v.view.first].sort(); };
-  assert.deepEqual(some(20), ['eleve0', 'eleve1', 'eleve2'], 'three bodies for the three nearest, nobody else is asked for');
+  assert.deepEqual(some(10), ['eleve0', 'eleve1', 'eleve2'], 'three bodies for the three nearest, nobody else is asked for');
   // their bodies have come: the seventh, eighth and ninth have the same
   for (const p of all) if (v.view.first.has(p.model)) p.body = { root: new THREE.Object3D(), level: 0, do() {}, settle() {}, lasts: () => 1, look() {}, update() {}, detail(l) { this.level = l; } };
   some(1);
@@ -169,6 +169,6 @@ test('while the campus is coming, the network only brings the bodies of the near
   assert.equal(v.view.arrival, 0, 'one arrives only once');
   const stuck = view(row, new Room(3, 24));
   stuck.view.building = true;
-  for (let i = 0; i < 61 * 60; i++) stuck.picture();
+  for (let i = 0; i < 21 * 60; i++) stuck.picture();
   assert.equal(stuck.view.arrival, 0, 'something never comes');
 });

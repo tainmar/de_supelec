@@ -102,8 +102,9 @@ mod tests {
     use super::*;
 
     const ANNE: u8 = 3; // the only one somebody holds
+    type Step = (Event, fn(&mut Match)); // what happens, and what the match was like
 
-    fn told(happens: &[(Event, fn(&mut Match))]) -> (Value, Value) {
+    fn told(happens: &[Step]) -> (Value, Value) {
         let mut m = Match::new(1);
         m.phase = Phase::Play;
         let mut story = Story::default();
@@ -147,7 +148,7 @@ mod tests {
 
     #[test]
     fn the_best_action_is_the_one_they_will_talk_about() {
-        let kind = |happens: &[(Event, fn(&mut Match))]| told(happens).1["k"].as_str().map(str::to_string);
+        let kind = |happens: &[Step]| told(happens).1["k"].as_str().map(str::to_string);
         assert_eq!(kind(&[]), None);
         assert_eq!(kind(&[(goal(1, 7, None, true), as_it_is)]), None, "nobody is proud of that one");
         let nutmeg = Event::Trick { player: ANNE, act: Act::Nutmeg, beaten: 1 };

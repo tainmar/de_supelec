@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { openMap, stroll, near, assertNoHole } from './map-tools.mjs';
 import { PLACES, placeAt } from '../shared/places.js';
+import { QUESTS } from '../shared/quests.js';
 import { Doors } from '../shared/doors.js';
 
 registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) }); // the addresses of the page
@@ -169,6 +170,11 @@ test('in a match it is a white box, shut, and the plan does not name it', () => 
     radar.setMap(id === 'campus' ? campus.map : match.map, [], id);
     assert.equal(radar.places.filter(([name]) => names.has(name)).length, id === 'campus' ? 5 : 0, id);
   }
+});
+
+test('the quest of the « Trophée Ricard » says where its table is', () => {
+  const { where, at } = QUESTS.find((q) => q.id === 'relais');
+  assert.deepEqual([where, at], [placeAt(PLACES, ...PLACE.at), [placeAt(PLACES, ...PLACE.at)]]);
 });
 
 test('the table of the « Trophée Ricard » is as solid as it looks: one walks around it, or jumps on it', () => {

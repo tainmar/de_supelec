@@ -26,7 +26,7 @@ export const passed = (grade) => grade > 10;
 export const QUESTS = [
   { id: 'cs', title: 'Gagner un match de Counter-Supélec', where: 'PC du BDE', at: ['BDE'] },
   { id: 'foot', title: 'Gagner un match de foot', where: 'Cratère', at: ['Gymnase'] },
-  { id: 'relais', title: 'Gagner le Trophée Ricard', where: 'Cafétéria', at: ['Cafétéria'] },
+  { id: 'relais', title: 'Gagner le Trophée Ricard', where: 'La coopé', at: ['La coopé'] },
   { id: 'exams', title: 'Valider le tronc commun', where: 'amphis hors Janet', at: ['Amphi Ferrié', 'Amphi Blondel', 'Amphi Mesny', 'Amphi Boucherot'], steps: EXAMS },
 ];
 

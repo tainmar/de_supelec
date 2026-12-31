@@ -232,6 +232,23 @@ export class Phone {
     });
   }
 
+  // What a frame asks of the graphics card just after the player has turned to yaw, seen from behind as one plays: nobody knows yet
+  // what the walls hide.
+  turn(yaw) {
+    return this.page.evaluate(async (yaw) => {
+      const { __check: c, __S: S } = window;
+      Object.assign(S, { yaw, pitch: 0 });
+      c.drawn = false;
+      for (let i = 0; i < 24; i++) await c.frame(16); // the camera comes behind
+      c.drawn = true;
+      for (let i = 0; i < 2; i++) await c.frame(0.001);
+      c.count();
+      await c.frame(0.001);
+      const { draws, triangles } = c.count();
+      return { draws, triangles };
+    }, yaw);
+  }
+
   // What a frame shows, roughly: how much of it is black, and how much is of one same colour.
   look() {
     return this.page.evaluate(async () => {

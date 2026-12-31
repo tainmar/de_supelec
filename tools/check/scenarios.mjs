@@ -27,6 +27,8 @@ const misplaced = (phone, root) => phone.page.evaluate((root) => {
 }, root);
 
 // Small and large phones, both ways up, and a tablet.
+// Where a phone draws the most, x, y, feet, yaw: by the library, from the lawn beside it, in the main hall, towards the halls of residence
+const HEAVIEST = [[-1056, 1584, 239, 146], [-1056, 2217, 239, 191], [-2000, 3100, 61, 270], [80, -464, 238, 191], [-151, -2060, 238, 146], [-4936, -704, 61, 56]];
 const SIZES = [[667, 375], [844, 390], [932, 430], [375, 667], [430, 932], [1024, 768]];
 // The campuses whose first people were the heaviest, of 24 (31 December 2026).
 const DAYS = [2, 4, 5, 15];
@@ -1791,6 +1793,21 @@ export const SCENARIOS = {
       assert.ok(down.move < up.move * 1.2, `the view goes down by ${down.move} in a tick, up by ${up.move}`);
       note(`${sprint ? 'in a sprint' : 'at a walk'}: down ${say(down)}; up ${say(up)}`);
     }
+  },
+
+  // Where a phone draws the most, among the eight thousand views of `everywhere` in heavy.mjs: seen from behind, as one plays.
+  async heaviest(phone, { shot, note, tell }) {
+    await phone.enter();
+    await phone.settle();
+    const seen = [];
+    for (const [x, y, z, yaw] of HEAVIEST) {
+      await phone.stand([x, y, z], yaw);
+      const { draws, triangles } = await phone.turn(yaw);
+      tell('draws', draws); tell('triangles', triangles);
+      seen.push(`${x},${y} looking to ${yaw}: ${draws} draws, ${triangles} triangles`);
+      if (seen.length === 1) { await phone.frames(1, 16, { drawn: true }); await shot('the library'); }
+    }
+    note(seen.join('; '));
   },
 
   // La poly: out of its door, where the halls of residence fill the picture, seen from behind as one plays; then in, to the bar.

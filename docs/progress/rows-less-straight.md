@@ -1,10 +1,11 @@
 ---
 title: Rows of chairs that people have used
-status: in-progress
+status: done
 priority: P2
 domain: graphics
 gpu: no
 assignee: OrqueStoique21
+merged: 2026-12-31 19:51
 files: maps/src/, tools/map/settle.mjs
 ---
 
@@ -39,7 +40,8 @@ Now:
 
 - Compiled map: 0 tables of the lecture theatres out of 147 within 0.3 degrees of their nearest neighbour (60 before). In the restaurant, one pair remains parallel, at `-177 -740` and `-67 -740`: put end to end, two turned tables would go into each other. Their chairs differ, which the criterion allows.
 - `test/settle.test.mjs`: « in a row of tables, no two neighbours line up again » fails on the map of `dev`; « the tables drawn again stay within their rule, out of the walls and out of each other » fails on the first attempt (1.98 into each other). Both pass now.
-- Only the entities differ between the maps of `dev` and the new ones, in `campus` and `de_supelec`: 167 tables of kind `lecture` or `canteen`. Planes, brushes and faces are the same. The light was not computed again: a table moves by 3.5 at most, under one luxel of 16, and its old shadow stays under it.
+- Only the entities differ between the maps of `dev` and the new ones, in `campus` and `de_supelec`: 167 tables of kind `lecture` or `canteen`. Planes, brushes and faces are the same. The light was not computed again: from where it was baked on `dev`, a table moves by 4.5 at most, and a corner by about 7.8, under one luxel of 16; its old shadow stays under it.
 - `npm run check`: 49 steps, all well (636 s). The bots still cross these rooms.
 - The first row of a lecture theatre, from above: [before](img/rows-amphi-before.webp), [after](img/rows-amphi-after.webp). The restaurant: [before](img/rows-ru-before.webp), [after](img/rows-ru-after.webp). It shows from near, and where tables stand side by side; from the back of a room, little.
+- QA (#152), second review: approved, graphics 4, stability 4, `npm run check` 49/49 again (631 s). It shows from near: the front rows, along a row of tables, the TD rooms; from the back of a room or the entrance of the restaurant, hardly. The collision boxes of the tables stay straight, as before: a top passes over its box by about 3, which nobody sees.
 - What is fixed to the floor: these tables stand on feet, on a flat floor. Nothing in `amphis.map` or `ru.map` is marked `still`.

@@ -6,6 +6,6 @@
   "textures": { "limit": 260000000, "goal": 128000000, "unit": "bytes of textures in memory" },
   "buffers": { "limit": 115000000, "goal": 80000000, "unit": "bytes of geometry in memory" },
   "programs": { "limit": 54, "goal": 40, "unit": "shader programs compiled" },
-  "download": { "limit": 10800000, "goal": 6000000, "unit": "bytes downloaded to walk on the campus" },
+  "download": { "limit": 10500000, "goal": 6000000, "unit": "bytes downloaded to walk on the campus" },
   "requests": { "limit": 220, "goal": 100, "unit": "files downloaded to walk on the campus" }
 }

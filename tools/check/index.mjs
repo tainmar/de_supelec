@@ -3,6 +3,7 @@
 //   -- --only views,scenarios   some of the steps       -- --only scenarios:door   one scenario
 //   -- --against origin/main    also compares the eleven views with another commit, drawn on this same computer
 //   -- --gpu                    draws with the graphics card: faster, same result
+//   -- --cpu                    on a Mac, plays the scenarios with the processor too, as on Linux
 //   -- --heavy                  the long version, for the machine with the big graphics card
 // The report, with its pictures, is in target/check/index.html. What it does not see: a real phone, the sound, the fun.
 import { spawn } from 'node:child_process';
@@ -19,6 +20,12 @@ import { VIEWS, takeViews } from './views.mjs';
 
 const args = process.argv.slice(2), flag = (name) => args.includes('--' + name), value = (name) => (flag(name) ? args[args.indexOf('--' + name) + 1] : null);
 const HEAVY = flag('heavy'), GPU = flag('gpu') || HEAVY, OUT = path.join(ROOT, 'target/check'), CORES = os.availableParallelism();
+// The processor of a Mac drew a played phone at about 3 pictures a second, and some scenarios played in real time failed:
+// the page missed the server and showed « Reconnexion… » with the network up. A Mac has a graphics chip that Chrome draws
+// with, so they are played with it there; --cpu goes back to the processor, for a Mac without one, such as a virtual
+// machine. The views stay drawn by the processor, to be compared with those of any other computer, and so the number of
+// browsers open together stays that of the processor.
+const PLAYED_GPU = GPU || (process.platform === 'darwin' && !flag('cpu'));
 const only = value('only')?.split(',') ?? null, wanted = (step) => !only || only.some((o) => o.split(':')[0] === step);
 const BUDGETS = JSON.parse(fs.readFileSync(new URL('./budgets.json', import.meta.url), 'utf8'));
 process.setMaxListeners(100); // each server started is stopped with this program
@@ -103,14 +110,14 @@ async function scenario(name, place) {
   const dir = path.join(OUT, 'scenarios'), file = (what) => path.join(dir, `${name}, ${what}.png`);
   fs.mkdirSync(dir, { recursive: true });
   await step(`played: ${name}`, async () => {
-    const server = await startServer(), browser = await launch({ gpu: GPU, place }), notes = [];
+    const server = await startServer(), browser = await launch({ gpu: PLAYED_GPU, place }), notes = [];
     let phone;
     const shot = async (what, of = phone) => { await of.shot(file(what)); report.pictures.push(path.relative(OUT, file(what))); };
     try {
       phone = await Phone.open(browser, server, OPTIONS[name]);
       const played = SCENARIOS[name](phone, { gpu: GPU, shot, note: (t) => notes.push(t), tell: (what, v) => { report.measured[what] = Math.max(report.measured[what] ?? 0, v); } });
       const checked = played.then(() => phone.page.evaluate(() => window.__check.errors));
-      const errors = await whileMoving(checked, () => browser.contexts().flatMap((c) => c.pages()), (GPU ? 90 : 600) * (HEAVY ? 4 : 1));
+      const errors = await whileMoving(checked, () => browser.contexts().flatMap((c) => c.pages()), (PLAYED_GPU ? 90 : 600) * (HEAVY ? 4 : 1));
       const wrong = [...phone.problems, ...errors, ...server.said];
       if (wrong.length) throw new Error('the scenario went well, but the page or the server complained:\n' + wrong.join('\n'));
     } catch (e) {
@@ -217,7 +224,7 @@ function page() {
   ]);
   return `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>de_supelec: check</title>
 <style>body{font:15px system-ui;margin:24px;max-width:1500px}pre{white-space:pre-wrap;margin:4px 0 12px 24px;color:#a00}td,th{padding:2px 14px 2px 0;text-align:right}td:first-child{text-align:left}.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(420px,1fr));gap:12px}img{width:100%}figure{margin:0}</style>
-<h1>${report.steps.every((s) => s.ok) ? '✔ All is well' : '✖ Something is wrong'}</h1><p>${safe(report.commit)}, ${safe(report.when)}${report.gpu ? ', drawn by a graphics card' : ', drawn by the processor'}</p>
+<h1>${report.steps.every((s) => s.ok) ? '✔ All is well' : '✖ Something is wrong'}</h1><p>${safe(report.commit)}, ${safe(report.when)}${report.gpu ? ', drawn by a graphics card' : PLAYED_GPU ? ', the views drawn by the processor, the scenarios by the graphics chip' : ', drawn by the processor'}</p>
 ${report.steps.map((s) => `<div>${s.ok ? '✔' : '✖'} ${safe(s.name)} <small>${s.seconds.toFixed(0)} s</small></div>${s.error ? `<pre>${safe(s.error)}</pre>` : ''}`).join('\n')}
 ${report.notes.map((n) => `<p>${safe(n)}</p>`).join('')}
 <h2>Budgets of a phone</h2><table><tr><th></th><th>now</th><th>limit</th><th>goal</th></tr>${report.budgets.map((b) => `<tr><td>${b.unit}</td><td>${short(b.value)}</td><td>${short(b.limit)}</td><td>${short(b.goal)}</td></tr>`).join('')}</table>

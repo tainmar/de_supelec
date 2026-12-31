@@ -87,7 +87,7 @@ Someone who touches nothing for 10 seconds is played by the computer until they 
 
 ### Trophée Ricard
 
-A relay from the evenings of the students, for adults: two teams of three face each other over a table, two full glasses in front of each. The first drinks a glass, the second one, the third both of theirs, then the second and the first their other one. Nobody lifts their glass before the one of their neighbour has hit the table. The first team that has finished wins. The table is in the cafeteria until the bar of the student union exists: stand in front of it and press **E** (**Faire un relais**), or open `/?game=relais`.
+A relay from the evenings of the students, for adults: two teams of three face each other over a table, two full glasses in front of each. The first drinks a glass, the second one, the third both of theirs, then the second and the first their other one. Nobody lifts their glass before the one of their neighbour has hit the table. The first team that has finished wins. The table is in the coopé, the bar of the poly: stand in front of it and press **E** (**Faire un relais**), or open `/?game=relais`.
 
 - The room claps, and a circle closes on the glass being drunk. Touch the screen anywhere on the beat (click, or Space): the closer, the bigger the sip. Touch it twice in the same beat and one chokes: the next sip is a tiny one.
 - On the last sip, swipe the way the arrow shows (arrow keys) while touching on the beat: the glass is passed and the claps get faster, up to six paces. Miss it and they start again from the slowest.

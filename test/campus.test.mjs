@@ -1,7 +1,7 @@
 // Checks on the open campus: the way out by the south door, the halls of residence, no hole outdoors.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { amphiAction } from '../shared/places.js';
+import { PLACES, amphiAction, placeAt } from '../shared/places.js';
 import { Doors } from '../shared/doors.js';
 import { openMap, assertUpToDate, reachable, stroll, near, assertNoHole } from './map-tools.mjs';
 
@@ -15,6 +15,27 @@ test('only the four exam rooms offer the exam action, even though Janet has a ro
   assert.equal(action([1366, -1984, 271]), null);
   for (const pos of [[-1392, -1088, 302], [-768, -1568, 302], [672, -1808, 302], [1696, -1536, 302]]) {
     assert.equal(action(pos), 'exam');
+  }
+});
+
+test('under the small plan, a place of the school under a roof is never « Extérieur »', async () => {
+  const { LIGHT } = await import('../client/render/area.js');
+  const nameless = [], outdoors = [];
+  let covered = 0;
+  for (const [x, y, z] of reachable(campus, 48)) {
+    if (x < LIGHT.school) continue; // the halls of residence and the poly are not the school
+    if (x > 1619 && x < 3800 && y > 3400 && y < 3990) continue; // the way to La fosse: see docs/progress/la-fosse-way.md
+    const up = campus.world.traceLine([x, y, z + 40], [x, y, z + 1200]);
+    if (up.fraction >= 1 || up.sky) { if (placeAt(PLACES, x, y, z - 36) === 'Sous-sol') outdoors.push([x, y, z - 36].map(Math.round).join(' ')); continue; }
+    covered++;
+    if (!placeAt(PLACES, x, y, z - 36)) nameless.push([x, y, z - 36].map(Math.round).join(' '));
+  }
+  assert.ok(covered > 5000, `${covered} places under a roof`);
+  assert.deepEqual(nameless, []);
+  assert.deepEqual(outdoors, [], 'the lawn is not the floor under it');
+  // the floor of the RU goes on under the school; the lawn along its west front stays outdoors
+  for (const [x, y, feet, name] of [[-662, 822, 17, 'Sous-sol'], [-512, 822, 17, 'Sous-sol'], [-1584, 1500, 60, undefined], [-250, -2000, 237, 'Entrée sud'], [300, -2000, 237, 'Entrée sud']]) {
+    assert.equal(placeAt(PLACES, x, y, feet), name, `${x} ${y} ${feet}`);
   }
 });
 

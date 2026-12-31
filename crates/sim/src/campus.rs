@@ -70,7 +70,7 @@ pub struct Place {
     pub feet: [f64; 2],
 }
 
-pub static PLACES: [Place; 51] = [
+pub static PLACES: [Place; 52] = [
     Place { name: "Entrée nord", min: [616.0, 3990.0], max: [1746.0, 4460.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
     Place { name: "Parvis nord", min: [0.0, 4000.0], max: [1960.0, 5680.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
     Place { name: "Self du RU", min: [-334.0, -545.0], max: [421.0, -224.0], feet: [-1000000000.0, 130.0] },
@@ -96,16 +96,17 @@ pub static PLACES: [Place; 51] = [
     Place { name: "Hall bleu", min: [-1521.0, 118.0], max: [-132.0, 1344.0], feet: [130.0, f64::INFINITY] },
     Place { name: "Stand pizza", min: [-330.0, -1070.0], max: [425.0, -795.0], feet: [130.0, f64::INFINITY] },
     Place { name: "Cafétéria", min: [-976.0, -1375.0], max: [992.0, -245.0], feet: [130.0, f64::INFINITY] },
-    Place { name: "Entrée sud", min: [-127.0, -2063.0], max: [225.0, -1375.0], feet: [130.0, f64::INFINITY] },
+    Place { name: "Entrée sud", min: [-320.0, -2063.0], max: [418.0, -1375.0], feet: [130.0, f64::INFINITY] },
     Place { name: "Amphi Ferrié", min: [-1085.0, -2118.0], max: [-320.0, -1375.0], feet: [130.0, f64::INFINITY] },
     Place { name: "Amphi Blondel", min: [418.0, -2118.0], max: [1180.0, -1375.0], feet: [130.0, f64::INFINITY] },
     Place { name: "Amphi Mesny", min: [-1875.0, -2118.0], max: [-1085.0, -1080.0], feet: [130.0, f64::INFINITY] },
     Place { name: "Amphi Boucherot", min: [1180.0, -2118.0], max: [1991.0, -1080.0], feet: [130.0, f64::INFINITY] },
-    Place { name: "Aile ouest", min: [-1856.0, -1249.0], max: [-651.0, 715.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
+    Place { name: "Aile ouest", min: [-1856.0, -1420.0], max: [-651.0, 715.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
     Place { name: "Aile est", min: [669.0, -1400.0], max: [1626.0, 490.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
     Place { name: "Grand hall", min: [671.0, 490.0], max: [1619.0, 3997.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
     Place { name: "Hall nord", min: [-1521.0, 3240.0], max: [671.0, 4100.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
     Place { name: "La fosse", min: [3800.0, 2916.0], max: [4725.0, 4244.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
+    Place { name: "Sous-sol", min: [-1521.0, 640.0], max: [671.0, 2336.0], feet: [-1000000000.0, 130.0] },
     Place { name: "Galerie du gymnase", min: [-651.0, 740.0], max: [671.0, 1148.0], feet: [130.0, f64::INFINITY] },
     Place { name: "Cour intérieure", min: [-651.0, -245.0], max: [671.0, 1148.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
     Place { name: "Court de tennis", min: [-5560.0, -4400.0], max: [-4500.0, -3450.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },

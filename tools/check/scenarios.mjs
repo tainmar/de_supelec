@@ -1,8 +1,10 @@
 // What a visitor does on a phone, played by a robot with real touches. Each scenario has its own page and its own server.
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { WebSocket } from 'ws';
-import { Phone, sleep, startServer } from './browser.mjs';
+import { Phone, ROOT, sleep, startServer } from './browser.mjs';
 import { wire } from './wire.mjs';
 
 const PATHS = JSON.parse(fs.readFileSync(new URL('../../maps/campus.paths.json', import.meta.url), 'utf8'));
@@ -94,6 +96,17 @@ const listen = (phone) => phone.page.evaluate(() => {
   const { prototype } = AudioBufferSourceNode, { start } = prototype;
   prototype.start = function (...a) { window.__heard++; return start.apply(this, a); };
 });
+
+// The game as it is, but for the title of its page: what a deployment puts in place of a server.
+async function updatedServer() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'supelec-')), link = (what) => fs.symlinkSync(path.join(ROOT, what), path.join(root, what));
+  for (const folder of ['maps', 'models', 'shared', 'vendor']) link(folder);
+  fs.mkdirSync(path.join(root, 'client'));
+  for (const name of fs.readdirSync(path.join(ROOT, 'client'))) if (name !== 'index.html') link(`client/${name}`);
+  fs.writeFileSync(path.join(root, 'client/index.html'), fs.readFileSync(path.join(ROOT, 'client/index.html'), 'utf8').replace(/<title>.*?<\/title>/, '<title>La suite</title>'));
+  const server = await startServer({ seed: null, root }), { stop } = server;
+  return Object.assign(server, { stop() { stop(); fs.rmSync(root, { recursive: true }); } });
+}
 
 // Somebody else on the campus, who walks in circles.
 function walker(url, name) {
@@ -880,6 +893,47 @@ export const SCENARIOS = {
       }
       gone();
     });
+  },
+
+  // The server is updated while three pages are open, on the campus, in a match and before going in: they go on with the new version.
+  async deployment(first, { shot }) {
+    let next;
+    try {
+      await onABadNetwork(first, '', async (walks, network, server) => {
+        const open = (query) => Phone.open(first.context.browser(), { ...server, url: network.url }, { query });
+        const plays = await open('cs'), waits = await open(''), opened = Date.now();
+        const isNew = (phone, message = 'lobbyMsg') => phone.page.waitForFunction((id) => document.title === 'La suite' && document.getElementById(id).checkVisibility() && /mis à jour/.test(document.getElementById(id).textContent), message, { timeout: 30000 });
+        const enters = async (phone) => {
+          await phone.page.waitForFunction(() => !document.getElementById('campusBtn').disabled);
+          await phone.tap('#campusBtn');
+          await phone.page.waitForFunction(() => document.documentElement.classList.contains('campus'), null, { timeout: 60000 });
+        };
+        await walks.enter('Camille');
+        await plays.tap('#createBtn');
+        await plays.page.waitForFunction(() => document.getElementById('teamMenu').checkVisibility(), null, { timeout: 60000 });
+        await sleep(opened + 21000 - Date.now()); // a page that has just been opened does not ask
+        assert.notEqual(await walks.page.title(), 'La suite');
+        network.cut();
+        next = await updatedServer();
+        network.lead(next.url);
+        network.mend();
+        await Promise.all([isNew(walks), isNew(plays, 'pcMsg')]);
+        assert.equal(await walks.page.inputValue('#nameInput'), 'Camille');
+        await shot('put back on the title screen', walks);
+        await enters(walks);
+        await waits.page.fill('#nameInput', 'Dominique');
+        assert.notEqual(await waits.page.title(), 'La suite');
+        await waits.tap('#campusBtn');
+        await isNew(waits);
+        assert.equal(await waits.page.inputValue('#nameInput'), 'Dominique');
+        await enters(waits);
+        assert.equal((await (await fetch(next.url + '/health')).json()).players, 2);
+        // the match is gone with the old server, and the page asks for it once more
+        first.problems.push(...waits.problems, ...plays.problems.filter((p) => !/WebSocket connection to|ERR_(CONNECTION|EMPTY)|404/.test(p)), ...next.said);
+        await waits.close();
+        await plays.close();
+      });
+    } finally { next?.stop(); }
   },
 
   // The same during a football match: the same place in the same match, which went on.

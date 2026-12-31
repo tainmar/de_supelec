@@ -142,7 +142,7 @@ button.link:hover:not(:disabled) { color: var(--text); }
 html.touch #cut { top: calc(var(--Tp) + 48px); }
 /* a menu leaves it some room above */
 html:has(.screen:not(.hidden)) #cut { top: calc(env(safe-area-inset-top, 0px) + 5px); padding: 2px 12px; }
-html:has(#cut:not(.hidden)) .screen { padding-top: calc(env(safe-area-inset-top, 0px) + 36px); }
+html:has(#cut:not(.hidden), #questDone:not(.hidden)) .screen { padding-top: calc(env(safe-area-inset-top, 0px) + 36px); }
 html:has(#cut:not(.hidden)) #gameNotice { top: 116px; }
 html.touch:has(#cut:not(.hidden)) #chat.open #chatLog { margin-top: 42px; }
 html.campus.touch:has(#cut:not(.hidden)) #chat:not(.open) { top: calc(var(--Tp) + 84px); }
@@ -394,7 +394,7 @@ html.touch #spectate { bottom: calc(var(--B) + 30px); font-size: 14px; }
 /* menus on a short landscape screen */
 html.touch .screen, html.touch .panel { touch-action: pan-y; overscroll-behavior: contain; } /* no pinch zoom: it would stick in game */
 html.touch .screen { padding: max(8px, env(safe-area-inset-top, 0px)) calc(env(safe-area-inset-right, 0px) + 10px) max(8px, env(safe-area-inset-bottom, 0px)) calc(env(safe-area-inset-left, 0px) + 10px); }
-html.touch .screen button, html.touch .screen select { min-height: 42px; }
+html.touch .screen button, html.touch .screen select { min-height: 44px; }
 html.touch .buyitem { grid-template-columns: 1fr auto; padding: 8px 10px; }
 html.touch .buyitem b { display: none; }
 @media (orientation: landscape) and (max-height: 700px) { /* the quality beside the name of the school */
@@ -481,6 +481,10 @@ html:not(.campus) #questHint, html:not(.campus) .t-quests, html.touch #questHint
 #questDone { position: fixed; left: 50%; top: 42%; transform: translateX(-50%); z-index: 45; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 14px 32px; border-radius: 12px; background: var(--panel); border: 2px solid var(--accent); text-align: center; pointer-events: none; }
 #questDone b { color: var(--accent); font-size: 13px; text-transform: uppercase; letter-spacing: 1px; }
 #questDone span { font-size: 20px; font-weight: 700; }
+/* over a menu, one line above it, as #cut, which comes first */
+html:has(.screen:not(.hidden)) #questDone { top: calc(env(safe-area-inset-top, 0px) + 5px); flex-direction: row; gap: 10px; max-width: calc(100vw - 16px); padding: 2px 12px; border-width: 1px; border-radius: 8px; white-space: nowrap; }
+html:has(.screen:not(.hidden)) #questDone span { overflow: hidden; text-overflow: ellipsis; font-size: 14px; }
+html:has(.screen:not(.hidden)):has(#cut:not(.hidden)) #questDone { display: none; }
 #questMenu .panel { width: min(540px, 100%); }
 #projectionMenu .panel { width: min(1380px, 100%); }
 #projectionMenu .slide { overflow-x: auto; flex: none; touch-action: pan-x pan-y; }

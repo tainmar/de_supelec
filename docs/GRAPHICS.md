@@ -12,7 +12,7 @@ In order of effect:
 2. **Light in the air.** The same computation gives the light in the rooms and outdoors, every 48 inches, and the side it comes from. Furniture, doors and people take it: someone under the canopy is dark on the side of the building and lit by the ground.
 3. **Edges.** Copings, sills, window frames set back in the wall, skirting, cornices, casings, nosings on the steps, kerbs, round posts. Real buildings have no bare corner. They are found by rule in the compiled map, in two versions: from close by, and from afar in a few flat faces.
 4. **Materials from photo scans**, at the right scale: cracked red concrete, precast concrete streaked by the rain, veined stone in long strips, painted plaster, mineral tiles.
-5. **Reflections.** Smooth floors and panes reflect their room, from small panoramas kept in one picture.
+5. **Reflections.** Smooth floors and panes reflect their room, from 144 small panoramas kept in one picture. There are fewer of them than rooms: they are taken where people walk, whatever the size of the room. Metal reflects how bright the room is and little of its colour, or steel would turn red.
 6. **A low sun, and an eye that adapts**: the camera opens in the hall and closes outside.
 
 And what pays for it:
@@ -27,7 +27,7 @@ And what pays for it:
 | Which places have the finest light | `client/render/area.js` | |
 | The scene as the browser draws it, for Blender | `tools/scene/export.mjs`, `scene.py` | |
 | Light on the walls and in the air | `tools/scene/bake.mjs`, `bake.py`, `finish.py`, `joins.mjs` → `client/assets/light/` | `npm run light` |
-| Panoramas for the reflections | `tools/scene/probes.mjs` → `client/assets/light/shine.webp` | `npm run light` |
+| Panoramas for the reflections, and where they are taken | `tools/scene/shines.mjs`, `probes.mjs` → `client/assets/light/shine.webp`, `client/render/fine-print.js` | `npm run light` |
 | Which wall lies where in the picture | `client/render/fine-layout.js` | |
 | Drawing with it | `client/render/fine.js`, `surface.js`, `probes.js`, `evening.js` | |
 | Edges, windows, weeds | `client/render/trim.js`; what is left of the walls around the windows: `fronts.js` | |

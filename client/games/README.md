@@ -11,6 +11,8 @@ Nothing else changes: not `main.js`, not `index.html`, not `style.css`, not `aud
 
 Football was written before this folder: it stays in `client/football/`, its screen in `index.html` and `style.css`, its sounds in `audio.js`. A new game keeps all of that in its own folder.
 
+Every game is played with the phone on its side, as the campus is: held upright, the page asks to turn it (`#rotate`), and the game goes on underneath.
+
 ## The entry
 
 The campus makes one of the class when the page opens, with no argument. Then:

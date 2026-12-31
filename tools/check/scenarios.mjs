@@ -464,6 +464,40 @@ export const SCENARIOS = {
     assert.ok(Math.hypot(...(await phone.at()).map((v, i) => v - from[i])) > 50, 'one walks again on the campus');
   },
 
+  // Football is played with the phone on its side. Upright, on the way in or in the middle of a match, the page asks to turn
+  // it, as it does on the campus and in a match, and nothing else can be touched; once turned, one plays at once.
+  async upright(phone, { shot }) {
+    const turn = async (upright) => {
+      const sides = [phone.width, phone.height].sort((a, b) => a - b), [width, height] = upright ? sides : sides.reverse();
+      Object.assign(phone, { width, height });
+      await phone.page.setViewportSize({ width, height });
+      await phone.frames(3);
+    };
+    const asked = () => phone.visible('#rotate'), me = () => phone.page.evaluate(() => { const { last: s } = window.__S.foot, p = s.players[s.me]; return [p.x, p.y]; });
+    const plays = async (when) => { // the stick moves the player, within the second
+      await phone.until(() => !document.getElementById('foot').classList.contains('still'), { seconds: 30 });
+      const from = await me();
+      await phone.stick(from[0] > 0 ? -1 : 1, 0); await phone.seconds(1); await phone.stick();
+      assert.ok(Math.hypot(...(await me()).map((v, i) => v - from[i])) > 1.5, `${when}, the player runs`);
+    };
+    await turn(true);
+    await phone.enter();
+    await phone.until(() => window.__S.foot.playing && window.__S.foot.last, { seconds: 30 });
+    await phone.frames(1, 16, { drawn: true });
+    await shot('upright');
+    assert.ok(await asked(), 'on the way in, the page asks to turn the phone');
+    const under = await phone.page.evaluate(() => [...document.querySelectorAll('#foot button')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && e.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }).map((e) => e.className || e.id));
+    assert.deepEqual(under, [], 'buttons that can be touched through it');
+    await turn(false);
+    assert.ok(!await asked(), 'turned, the match is there');
+    await plays('once turned');
+    await turn(true);
+    assert.ok(await asked(), 'the phone was turned in the middle of a match');
+    await turn(false);
+    assert.ok(!await asked());
+    await plays('turned back');
+  },
+
   // In and out of every mini-game twenty times, by the way back to the campus and by leaving it: no listener, no element,
   // no timer that repeats and no connection is left behind, and of the meshes and pictures it drew, no more are still held
   // after twenty times than after ten: those it keeps for the next time, not one per game played. The campus itself
@@ -1290,4 +1324,4 @@ export const SCENARIOS = {
     assert.deepEqual(bad, []);
   },
 };
-export const OPTIONS = { football: { query: 'foot' }, games: { query: 'game=football' }, match: { query: 'cs' }, bench: { query: 'bench', sharp: 2 }, quality: { quality: '', sharp: 3 }, objects: { touch: false }, newcomer: { newcomer: true } };
+export const OPTIONS = { football: { query: 'foot' }, upright: { query: 'foot' }, games: { query: 'game=football' }, match: { query: 'cs' }, bench: { query: 'bench', sharp: 2 }, quality: { quality: '', sharp: 3 }, objects: { touch: false }, newcomer: { newcomer: true } };

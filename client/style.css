@@ -342,7 +342,7 @@ html.touch:not(.alive) #touchPad .play { display: none; }
 #rotate svg { width: 72px; height: 72px; color: var(--accent); transform: rotate(90deg); }
 #rotate b { font-size: 20px; }
 #rotate span { color: var(--muted); max-width: 320px; }
-@media (orientation: portrait) and (max-width: 640px) { html.touch.playing #rotate { display: flex; } }
+@media (orientation: portrait) and (max-width: 640px) { html.touch.playing #rotate, html.touch.minigame #rotate { display: flex; } }
 
 /* HUD rearranged around the thumbs */
 html.touch #radar { left: var(--L); top: calc(var(--Tp) + 48px); width: 96px; }

@@ -2,7 +2,7 @@
 // /client/objets.html.
 //
 // The map only says "this object, here, turned like that" (env_prop entities: kind, origin, angles, whose last one tilts it to
-// its side, look, and height above
+// its side and the first one to its back (a car on a slope), look, and height above
 // its origin for what stands on a counter: the origin stays on the floor, which gives its light), over invisible
 // blocks for the collisions. Redrawing an object changes it everywhere, without compiling the maps again.
 //
@@ -79,8 +79,8 @@ export function* furnish(entities, lightAt, coarse, simpler = false) {
     if (!card) continue;
     const look = e.look || card.looks[0], seed = seedOf(e.kind, i), name = `${e.kind} ${look} ${seed}`, far = e.kind === 'car' || !!card.far;
     if (!models.has(name)) { models.set(name, { parts: drawObject(e.kind, look, seed, coarse), afar: () => drawObject(e.kind, look, seed, 3) }); yield null; }
-    const o = e.origin.split(/\s+/).map(Number), [, a = 0, tilt = 0] = (e.angles ?? '').split(/\s+/).map((v) => (Number(v) * Math.PI) / 180);
-    const place = { i, x: o[0], y: o[2] + Number(e.height ?? 0), z: -o[1], c: Math.cos(a), s: Math.sin(a), tc: Math.cos(tilt), ts: Math.sin(tilt), light: lightAt(o[0], o[1], o[2], REACH[e.kind] ?? 24) };
+    const o = e.origin.split(/\s+/).map(Number), [lean = 0, a = 0, tilt = 0] = (e.angles ?? '').split(/\s+/).map((v) => (Number(v) * Math.PI) / 180);
+    const place = { i, x: o[0], y: o[2] + Number(e.height ?? 0), z: -o[1], c: Math.cos(a), s: Math.sin(a), tc: Math.cos(tilt), ts: Math.sin(tilt), lc: Math.cos(lean), ls: Math.sin(lean), light: lightAt(o[0], o[1], o[2], REACH[e.kind] ?? 24) };
     const model = models.get(name);
     const side = simpler && card.part || SIDE; // smaller parts: only the nearest ones have to be whole
     for (const part of model.parts) {
@@ -109,19 +109,20 @@ function gather({ material, far, from, parts }) {
   const vertices = parts.reduce((sum, [part]) => sum + part.pos.length / 3, 0), indices = parts.reduce((sum, [part]) => sum + part.idx.length, 0);
   const out = { material, far, from, pos: new Float32Array(vertices * 3), nrm: new Float32Array(vertices * 3), uv: new Float32Array(vertices * 2), lm: new Float32Array(vertices * 2), idx: new (vertices > 65535 ? Uint32Array : Uint16Array)(indices), breaks: [] };
   let v = 0, k = 0;
-  for (const [{ pos, nrm, uv, idx, breaks }, { i: object, x, y, z, c, s, tc, ts, light }] of parts) {
+  for (const [{ pos, nrm, uv, idx, breaks }, { i: object, x, y, z, c, s, tc, ts, lc, ls, light }] of parts) {
     const first = k;
     for (const i of idx) out.idx[k++] = i + v;
     for (const b of breaks) { // where it stands, in the units of the map, and its triangles
-      const at = (h) => { const [p, q, w] = b.base, up = q + h, px = p * tc - up * ts; return [x + px * c + w * s, px * s - z - w * c, y + p * ts + up * tc]; };
+      const at = (h) => { const [p, q0, w0] = b.base, q = q0 + h, up = q * lc - w0 * ls, w = w0 * lc + q * ls, px = p * tc - up * ts; return [x + px * c + w * s, px * s - z - w * c, y + p * ts + up * tc]; };
       out.breaks.push({ key: `${object} ${b.n}`, base: at(0), top: at(b.h), r: b.r, look: b.look, from: first + b.from, triangles: out.idx.slice(first + b.from, first + b.to) });
     }
     out.uv.set(uv, v * 2);
     for (let i = 0; i < pos.length; i += 3, v++) {
       const j = v * 3;
-      const px = pos[i] * tc - pos[i + 1] * ts, nx = nrm[i] * tc - nrm[i + 1] * ts;
-      out.pos[j] = x + px * c + pos[i + 2] * s; out.pos[j + 1] = y + pos[i] * ts + pos[i + 1] * tc; out.pos[j + 2] = z - px * s + pos[i + 2] * c;
-      out.nrm[j] = nx * c + nrm[i + 2] * s; out.nrm[j + 1] = nrm[i] * ts + nrm[i + 1] * tc; out.nrm[j + 2] = nrm[i + 2] * c - nx * s;
+      const up = pos[i + 1] * lc - pos[i + 2] * ls, w = pos[i + 2] * lc + pos[i + 1] * ls, nu = nrm[i + 1] * lc - nrm[i + 2] * ls, nw = nrm[i + 2] * lc + nrm[i + 1] * ls;
+      const px = pos[i] * tc - up * ts, nx = nrm[i] * tc - nu * ts;
+      out.pos[j] = x + px * c + w * s; out.pos[j + 1] = y + pos[i] * ts + up * tc; out.pos[j + 2] = z - px * s + w * c;
+      out.nrm[j] = nx * c + nw * s; out.nrm[j + 1] = nrm[i] * ts + nu * tc; out.nrm[j + 2] = nw * c - nx * s;
       out.lm[v * 2] = light[0]; out.lm[v * 2 + 1] = light[1];
     }
   }

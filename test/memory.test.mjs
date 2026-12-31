@@ -153,11 +153,11 @@ test('what the furniture is painted with goes away with its map', async () => {
       map: { models: [{ firstface: 0, numfaces: 0 }] }, renderer: { initTexture() {} }, group: new THREE.Group(), textures: new Map(), drawn: [], probes: nothing, sun: nothing, occlusion: nothing,
       atlas: { tex: nothing }, soil: { tex: nothing }, skyUniforms: { skyMap: { value: nothing } }, material: ({ tex, relief }) => ({ uniforms: { map: { value: tex }, relief: { value: relief }, minLight: {} }, defines: {} }),
     });
-    const { materialOf } = world.furnitureLight(), painted = ['cafe', 'palette'].flatMap((name) => { const { map, relief } = materialOf(name).uniforms; return [map.value, relief.value].filter(Boolean); });
-    assert.equal(painted.length, 3);
+    const { materialOf } = world.furnitureLight(), painted = ['cafe', 'palette', 'cars'].flatMap((name) => { const { map, relief } = materialOf(name).uniforms; return [map.value, relief.value].filter(Boolean); });
+    assert.equal(painted.length, 5);
     for (const t of painted) t.addEventListener('dispose', () => gone.push(t));
     world.dispose();
-    assert.equal(gone.length, 3);
+    assert.equal(gone.length, 5);
   } finally { delete globalThis.document; }
 });
 

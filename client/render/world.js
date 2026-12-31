@@ -5,6 +5,7 @@ import * as THREE from '/vendor/three.module.js';
 import { Reflector } from '/vendor/jsm/objects/Reflector.js';
 import { CafeView } from './cafeteria.js';
 import { cafeSheet } from '../objects/cafe-print.js';
+import { carSheets } from '../objects/car.js';
 import { pcScreen } from '../objects/old-pc.js';
 import { FACE_INTS, FACE_FLOATS } from '/shared/mapdata.js';
 import { generateTexture, isTransparentName, isLightName, isSky, baseTextureName, drawSupelecLogo, drawMural, LOGO_ASPECT } from './textures.js';
@@ -781,6 +782,12 @@ export class WorldRenderer {
         this.drawn.push(pictureSentOnce(tex, this.renderer));
         m = this.material({ name, tex, prop: true }, 'opaque');
         m.uniforms.minLight.value = 0.9; // labels and pastries under the cabinet lights
+      } else if (name === 'cars') {
+        const [tex, relief] = carSheets().map((sheet) => { const t = new THREE.CanvasTexture(sheet); this.drawn.push(t); return t; });
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.anisotropy = Math.min(4, this.maxAniso);
+        for (const t of [tex, relief]) pictureSentOnce(t, this.renderer);
+        m = this.material({ name, tex, relief, prop: true, defines: { PALETTE: 1 } }, 'opaque');
       } else if (name === 'coolerGlass') {
         m = this.material({ name, tex: materialOf('palette').uniforms.map.value, prop: true }, { blend: 0.28 });
       } else if (name === 'palette') m = this.paletteMaterial(true);

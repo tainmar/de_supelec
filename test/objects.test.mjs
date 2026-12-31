@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { openMap } from './map-tools.mjs';
+import fs from 'node:fs';
 
 // the addresses of the page
 registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) });
@@ -16,6 +17,8 @@ const less = (a, b) => a.map((x, k) => x - b[k]), dot = (a, b) => a.reduce((sum,
 const triangles = (parts) => parts.flatMap(({ pos, idx }) => Array.from({ length: idx.length / 3 }, (_, i) => [0, 1, 2].map((k) => [0, 1, 2].map((m) => pos[idx[i * 3 + k] * 3 + m]))));
 // One box alone.
 const box = (coarse, ...args) => { const m = new Mesher(coarse); m.use('oak'); m.block(...args); return Array.from(m.batches.values(), ({ pos, idx }) => ({ pos: pos.done(), idx: idx.done() })); };
+const { MODELS, PAINTS, PLATES, carUV } = await import('../client/objects/car.js');
+const { parseMap } = await import('../shared/mapdata.js');
 
 test('books that do not stand against anything have a rear', () => {
   const rows = (how) => { const hidden = []; books({ use() {}, block: (a, b, r, o) => hidden.push(o.hidden) }, () => 0.5, 0, 20, 0, 0, 11, how); return hidden; };
@@ -209,4 +212,91 @@ test('around the tables of the RU, no chair goes into another one, nor into thos
     const [x, y] = e.origin.split(' ').map(Number), a = Number(e.angles.split(' ')[1]) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
     return chairs(e.look, seedOf('canteen', i)).map((points) => points.map(([p, q]) => [x + p * c - q * s, y + p * s + q * c]));
   }), 'in the restaurant');
+});
+
+test('each car is whole, stands on its wheels and fits in the invisible block that stops people, with few triangles for a phone', () => {
+  for (const look of CATALOG.car.looks) for (const coarse of [0, 1, 2]) {
+    const parts = drawObject('car', look, 1, coarse), what = `${look}, ${coarse}`, lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
+    assert.deepEqual(parts.map((p) => p.material), ['cars'], `${what}: one material, one draw call`);
+    const [{ pos, nrm, uv, idx }] = parts;
+    for (const list of [pos, nrm, uv]) assert.ok(list.every(Number.isFinite), `${what}: a point is nowhere`);
+    assert.ok(uv.every((v) => v >= 0 && v <= 1), `${what}: outside the picture`);
+    pos.forEach((v, i) => { lo[i % 3] = Math.min(lo[i % 3], v); hi[i % 3] = Math.max(hi[i % 3], v); });
+    assert.ok(lo[0] > -80.5 && hi[0] < 80.5 && lo[2] > -38 && hi[2] < 38, `${what}: ${lo} ${hi}`); // its mirrors stick out
+    assert.ok(Math.abs(lo[1]) < 0.4, `${what}: its wheels are at ${lo[1]}`);
+    if (coarse === 2) assert.ok(idx.length / 3 < 4872, `${what}: ${idx.length / 3} triangles, more than the cars of before`);
+  }
+});
+
+test('the cars of the car park are of the catalogue, and no two of them are the same', () => {
+  const { entities } = parseMap(fs.readFileSync(new URL('../maps/campus.dsm', import.meta.url)));
+  const looks = entities.filter((e) => e.kind === 'car').map((e) => e.look);
+  assert.equal(looks.length, 11);
+  assert.equal(new Set(looks).size, 11);
+  for (const map of ['campus', 'residences', 'rennes']) { // an unknown look would draw the first car of the list, everywhere
+    const { entities: all } = parseMap(fs.readFileSync(new URL(`../maps/${map}.dsm`, import.meta.url)));
+    for (const { look } of all.filter((e) => e.kind === 'car')) assert.ok(CATALOG.car.looks.includes(look), `${map}: ${look}`);
+  }
+});
+
+test('the number plates of the cars belong to nobody: they have an O or an I, which real ones never had', () => {
+  for (const text of PLATES) assert.match(text, /^\d{1,4} [A-Z]*[OI][A-Z]* \d\d$/);
+  assert.equal(PLATES.length, CATALOG.car.looks.length);
+  for (const [i] of PLATES.entries()) for (const side of ['front', 'rear']) assert.ok(carUV(side + i, 0.5, 0.5).every((v) => v > 0 && v < 1));
+});
+
+test('a car on a slope has its four wheels on the ground: it leans to its side as well as along itself', () => {
+  const lean = 5, tilt = -3, rad = Math.PI / 180, [{ pos }] = [...furnish([{ classname: 'env_prop', kind: 'car', look: 'golf rouge', origin: '100 200 50', angles: `${lean} 0 ${tilt}` }], () => [0, 0], 2)].filter(Boolean);
+  // what touches the ground, on the left (+y) and on the right, against the plane that the slope makes
+  for (const side of [-1, 1]) for (const [from, to] of [[20, 80], [-80, -20]]) {
+    let least = Infinity;
+    for (let i = 0; i < pos.length; i += 3) { const x = pos[i] - 100, y = -pos[i + 2] - 200; if (y * side > 20 && x > from && x < to) least = Math.min(least, pos[i + 1] - 50 - x * Math.tan(tilt * rad) - y * Math.tan(lean * rad)); }
+    assert.ok(Math.abs(least) < 1, `side ${side}, from ${from}: ${least.toFixed(1)} above the slope`);
+  }
+});
+
+test('neither rust nor tape hangs in the air across the opening of a wheel', () => {
+  const inTile = (name) => { const [a, b] = [carUV(name, 0, 0), carUV(name, 1, 1)]; return (u, v) => u > a[0] - 1e-6 && u < b[0] + 1e-6 && v > a[1] - 1e-6 && v < b[1] + 1e-6; };
+  const kinds = ['rust', 'tape'].map(inTile);
+  for (const look of CATALOG.car.looks) for (const coarse of [0, 2]) {
+    const [{ pos, uv }] = drawObject('car', look, 1, coarse), { wheels, R } = MODELS[look.split(' ')[0]];
+    for (let i = 0; i < uv.length / 2; i++) {
+      if (!kinds.some((inside) => inside(uv[i * 2], uv[i * 2 + 1]))) continue;
+      for (const x of wheels) assert.ok(Math.hypot(pos[i * 3] - x, pos[i * 3 + 1] - R) > R + 1.2 || pos[i * 3 + 1] < R && Math.abs(pos[i * 3] - x) > R + 1.2, `${look}, ${coarse}: at ${[...pos.subarray(i * 3, i * 3 + 3)].map(Math.round)}`);
+    }
+  }
+});
+
+test('the paint of a car never shows through a lamp, the rear window or the black strip under the 206', () => {
+  const ray = ([a, b, c], from, to) => { // how far along `to` it meets the triangle
+    const e = less(b, a), f = less(c, a), h = cross(to, f), det = dot(e, h);
+    if (Math.abs(det) < 1e-9) return Infinity;
+    const s = less(from, a), u = dot(s, h) / det, q = cross(s, e), v = dot(to, q) / det;
+    return u < 0 || v < 0 || u + v > 1 ? Infinity : dot(f, q) / det;
+  };
+  const within = (name) => { const [[a, b], [c, d]] = [carUV(name, 0, 0), carUV(name, 1, 1)]; return ([u, v]) => u >= Math.min(a, c) - 1e-6 && u <= Math.max(a, c) + 1e-6 && v >= Math.min(b, d) - 1e-6 && v <= Math.max(b, d) + 1e-6; };
+  for (const look of ['twingo outremer', 'golf rouge', '206 recife', 'super5 beige']) for (const coarse of [0, 1, 2, 3]) {
+    const model = MODELS[look.split(' ')[0]], [{ pos, uv, idx }] = drawObject('car', look, 1, coarse);
+    const faces = Array.from({ length: idx.length / 3 }, (_, i) => { const k = [0, 1, 2].map((q) => idx[i * 3 + q]); return { at: k.map((q) => [pos[q * 3], pos[q * 3 + 1], pos[q * 3 + 2]]), uv: [0, 1].map((c) => k.reduce((sum, q) => sum + uv[q * 2 + c] / 3, 0)) }; });
+    const paint = faces.filter((f) => within(look.split(' ')[1])(f.uv));
+    for (const name of [model.rear[0], 'hatch', ...(model.lamp.box ?? model.lamp.cat ?? []).slice(0, 1)]) {
+      const lying = faces.filter((f) => within(name)(f.uv));
+      assert.ok(lying.length, `${look} has no ${name}`);
+      for (const { at: [a, b, c] } of lying) {
+        const n = cross(less(b, a), less(c, a)), l = Math.hypot(...n);
+        for (const [u, v] of [[0.33, 0.33], [0.05, 0.05], [0.9, 0.05], [0.05, 0.9], [0.48, 0.48], [0.48, 0.04], [0.04, 0.48]]) {
+          const from = a.map((x, k) => x + (b[k] - x) * u + (c[k] - x) * v), over = paint.find((f) => { const d = ray(f.at, from, n.map((x) => x / l)); return d > 0.001 && d < 3; });
+          assert.ok(!over, `${look}, ${coarse}: paint over ${name} at ${from.map((x) => x.toFixed(1))}`);
+        }
+      }
+    }
+    if (look.startsWith('206')) for (let y = -24; y <= 24; y += 4) {
+      const [first] = faces.map((f) => [ray(f.at, [-120, 11, y + 0.1], [1, 0, 0]), f]).filter(([d]) => d > 0 && d < 120).sort((p, q) => p[0] - q[0]);
+      assert.ok(within(model.plastic)(first[1].uv), `${look}, ${coarse}: no black strip at ${y}`);
+    }
+  }
+});
+
+test('the paint of the cars is dulled by the years: none shines like a new one', () => {
+  for (const [name, [, rough, metal]] of Object.entries(PAINTS)) assert.ok(rough >= 0.6 && metal <= 0.2, `${name}: ${rough}, ${metal}`);
 });

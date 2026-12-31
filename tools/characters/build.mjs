@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
+import { SEATED, seated } from './seated.mjs';
 import { foldClips } from './fold.mjs';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -207,16 +208,16 @@ function reduce(root, mesh, names, { cells, W, H }, { stout = 0, bald = false } 
 const RATE = 24, SLOW = 12; // pictures a second, SLOW for people who stay where they are
 const BODY = /^Bip01(_(Pelvis|Spine\d?|Neck|Head|[LR]_(Thigh|Calf|Foot|Toe0|Clavicle|UpperArm|Forearm|Hand)))?$/;
 
-// longest: seconds kept of a long clip, which the game then plays back and forth
-function ownClip(name, file, rate = RATE, longest = Infinity) {
+// longest: seconds kept of a long clip, which the game then plays back and forth; from: where they begin
+function ownClip(name, file, rate = RATE, longest = Infinity, from = 0) {
   const src = fbx(file), clip = src.animations[0];
-  clip.duration = Math.min(clip.duration, longest);
+  clip.duration = Math.min(clip.duration - from, longest);
   const n = Math.round(clip.duration * rate), times = Array.from({ length: n + 1 }, (_, i) => (i * clip.duration) / n), tracks = [];
   for (const t of clip.tracks) {
     const [bone, prop] = t.name.split('.');
     if (!BODY.test(bone) || prop === 'scale' || (prop === 'position' && bone !== 'Bip01')) continue;
     const it = t.createInterpolant(), values = [];
-    for (const x of times) values.push(...it.evaluate(x));
+    for (const x of times) values.push(...it.evaluate(from + x));
     if (prop === 'position') { // the game moves the player: only what the hips do around the path is left
       const dx = values[n * 3] - values[0], dz = values[n * 3 + 2] - values[2];
       console.log(`  ${name}: ${clip.duration.toFixed(2)} s, ${(Math.hypot(dx, dz) / clip.duration).toFixed(0)} cm/s`);
@@ -225,6 +226,24 @@ function ownClip(name, file, rate = RATE, longest = Infinity) {
     tracks.push(prop === 'position' ? new THREE.VectorKeyframeTrack(t.name, times, values) : new THREE.QuaternionKeyframeTrack(t.name, times, values));
   }
   return new THREE.AnimationClip(name, clip.duration, tracks);
+}
+
+// Leaves out the keys that the ones around them give back to a quarter of a degree, or half a millimetre.
+function thin(clip) {
+  clip.tracks = clip.tracks.map((track) => {
+    const { times, values } = track, size = track.getValueSize(), turns = size === 4, n = times.length;
+    const at = (i) => (turns ? new THREE.Quaternion() : new THREE.Vector3()).fromArray(values, i * size);
+    const off = (a, b, i) => { const k = (times[i] - times[a]) / (times[b] - times[a]); return turns ? at(a).slerp(at(b), k).angleTo(at(i)) * 57.3 / 0.25 : at(a).lerp(at(b), k).distanceTo(at(i)) / 0.05; };
+    const kept = [0];
+    for (let a = 0; a < n - 1;) {
+      let b = a + 1;
+      while (b + 1 < n && Array.from({ length: b - a }, (_, i) => a + 1 + i).every((i) => off(a, b + 1, i) < 1)) b++;
+      kept.push(a = b);
+    }
+    if (kept.length === 2 && off(0, 1, 0) < 1 && (turns ? at(0).angleTo(at(n - 1)) * 57.3 < 0.25 : at(0).distanceTo(at(n - 1)) < 0.05)) kept.pop(); // it does not move
+    return new track.constructor(track.name, kept.map((i) => times[i]), kept.flatMap((i) => [...values.slice(i * size, (i + 1) * size)]));
+  });
+  return clip;
 }
 
 const PAIRS = { 'DEF-hips': 'Bip01', 'DEF-spine001': 'Bip01_Spine', 'DEF-spine002': 'Bip01_Spine1', 'DEF-spine003': 'Bip01_Spine2', 'DEF-neck': 'Bip01_Neck', 'DEF-head': 'Bip01_Head' };
@@ -327,10 +346,19 @@ if (wanted('gestures')) {
     talk: 'm_gestic_talk_neutral_02', talk2: 'm_gestic_talk_relaxed_01', talk3: 'f_gestic_talk_excited_01', listen: 'm_gestic_listen_accept_01',
     laugh: 'm_gestic_laugh_low', phone: 'm_cell_phone_talk_01', text: 'm_cell_phone_textmessage', wait: 'm_idle_waiting_01', sit: 'm_sit_chair_idle_neutral_01', wave: 'm_wave_01',
   };
+  // on a chair: [clip, from, seconds]. At a desk, then without one, then what one does once in a while
+  const CHAIR = {
+    rest: ['m_sit_table_idle_neutral_02', 3, 24], lean: ['m_sit_table_idle_relaxed_01', 3.5, 21], think: ['m_sit_table_gestic_thoughtful', 3, 11], cheek: ['f_sit_table_idle_relaxed_01', 8, 9],
+    wait2: ['m_sit_table_idle_waiting_01', 3, 22], muse: ['f_sit_table_gestic_thoughtful', 3.5, 9.5],
+    lap: ['f_sit_chair_idle_relaxed_01', 2, 16], knees: ['m_sit_chair_idle_waiting_02', 2.5, 15], loose: ['m_sit_chair_idle_relaxed_01', 5, 18],
+    yawn: ['m_sit_table_idle_yawn', 0, 9], scratch: ['m_sit_table_idle_scratch_head', 0, 10], hair: ['f_sit_table_idle_touch_hair', 0, 9], around: ['f_sit_table_idle_look_around', 0, 9], stretch: ['f_sit_table_idle_stretch arms', 0, 9],
+  };
   const clips = Object.entries(GESTURES).map(([name, file]) => ownClip(name, path.join(A, file + '.max.fbx'), SLOW, 11));
+  for (const [name, [file, from, seconds]] of Object.entries(CHAIR)) clips.push(ownClip(name, path.join(A, file + '.max.fbx'), SLOW, seconds, from));
   for (const [name, file] of [['brisk', 'm_walk_fast_02'], ['sprint', 'm_run_fast_01']]) clips.push(ownClip(name, path.join(A, file + '.max.fbx')));
   const { scene } = await new GLTFLoader().parseAsync(buffer(path.join(OUT, 'moves.glb')), ''); // the same bare skeleton
-  await write('gestures.glb', scene, clips);
+  for (const [name, how] of Object.entries(SEATED)) clips.push(seated(name, how, ownClip(name, path.join(A, how.base + '.max.fbx'), SLOW, how.seconds), scene));
+  await write('gestures.glb', scene, clips.map(thin));
   console.log('gestures.glb', (fs.statSync(path.join(OUT, 'gestures.glb')).size / 1024).toFixed(0), 'KB');
 }
 if (ONLY.length) process.exit();

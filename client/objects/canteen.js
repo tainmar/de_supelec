@@ -1,6 +1,6 @@
 // The university restaurant under the cafeteria: long tables, self-service line, kitchen, tray return. Customers are on the
 // side of -y. The sneeze guards are func_breakable entities of ru.map: only their posts are here.
-import { TAU, at, pick } from './shape.js';
+import { TAU, at, pick, rng } from './shape.js';
 import { C, WHITE, DARK, STEEL, RIM, RUBBER, LEAF2 } from './colors.js';
 
 const TRAYS = ['terracotta', 'book2', 'shellOrange'];
@@ -24,7 +24,11 @@ function plate(m, x, y, z, R = 4.7) {
   m.turn([x, y, z], [[R * 0.55, 0], [R, 0.8], [R * 0.98, 0.92], [R * 0.58, 0.28], [0, 0.26]], 18);
 }
 
-function fries(m, r, x, y, z, R, n) {
+// As many as the quality allows, which must not move what is drawn after them.
+const apart = (r) => rng(Math.floor(r() * 2 ** 31));
+
+function fries(m, draw, x, y, z, R, n) {
+  const r = apart(draw);
   m.use(C.book4);
   for (let i = 0; i < n; i++) {
     const d = Math.sqrt(r()) * R, a = r() * TAU, h = z + (1 - d / R) * 0.9 + r() * 0.3;
@@ -111,8 +115,9 @@ function canteen(m, r, look = 'servie') {
   const fill = look === 'vide' ? 0 : look === 'finie' ? 0.4 : 0.7;
   for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
     const x = (i - 1.5) * 26.5, out = r() < fill * 0.6 ? 4 + r() * 5 : r() * 2;
+    m.note('chair', x, s * (18.5 + out));
     chair(m, x, s * (18.5 + out), s, (r() - 0.5) * (out > 3 ? 0.5 : 0.08));
-    if (r() < fill) tray(m, r, x, s * 9.1, 29.35, s, look === 'finie');
+    if (r() < fill) { m.note('tray', x, s * 9.1); tray(m, r, x, s * 9.1, 29.35, s, look === 'finie'); }
   }
   // jug of water, salt and pepper
   m.use(C.lens); m.turn([0, 0, 29.35], [[0, 0], [2.3, 0], [2.6, 3], [1.9, 7.4], [2.2, 8.6], [2, 8.6], [1.7, 7.4], [0, 7]], 14);
@@ -152,7 +157,8 @@ const DISHES = {
     pan(m, -30, 0, 28, 20, z); bumpy(m, C.book4, r, -30, 0, 26.5, 18.5, z, 1.2);
     for (let k = 0; k < 3; k++) fries(m, r, -38 + k * 8, 0, z + 0.7, 7, m.coarse ? 12 : 34);
     pan(m, 0, 0, 28, 20, z); bumpy(m, C.shellGreen, r, 0, 0, 26.5, 18.5, z, 1.4);
-    m.use(LEAF2); for (let k = 0; k < (m.coarse ? 14 : 45); k++) { const h = z + 0.8 + r() * 0.8; slab(m, [-2, -0.22, h], [2, 0.22, h + 0.4], at(-10 + r() * 20, -6 + r() * 12, r() * TAU)); }
+    const own = apart(r);
+    m.use(LEAF2); for (let k = 0; k < (m.coarse ? 14 : 45); k++) { const h = z + 0.8 + own() * 0.8; slab(m, [-2, -0.22, h], [2, 0.22, h + 0.4], at(-10 + own() * 20, -6 + own() * 12, own() * TAU)); }
     pan(m, 30, 0, 28, 20, z); bumpy(m, C.paper, r, 30, 0, 26.5, 18.5, z, 1.9);
   },
   // cold starters and sweets, dished up, in rows on two levels
@@ -290,7 +296,7 @@ function range(m, r) {
 }
 
 export default {
-  canteen: { name: 'Table du RU', on: 'floor', looks: ['servie', 'finie', 'vide'], draw: canteen },
+  canteen: { name: 'Table du RU', on: 'floor', looks: ['servie', 'finie', 'vide'], draw: canteen, top: () => [110, 32] },
   selfCounter: { name: 'Self du RU', on: 'floor', looks: Object.keys(DISHES), draw: selfCounter },
   trayStand: { name: 'Plateaux et couverts', on: 'wall', looks: [''], draw: trayStand },
   cashDesk: { name: 'Caisse du RU', on: 'floor', looks: [''], draw: cashDesk },

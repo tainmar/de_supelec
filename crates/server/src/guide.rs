@@ -2,7 +2,7 @@
 //! football in the gym. On the way they walk, talk, open a door and sprint, because somebody needs them to and not because a
 //! page says so. The student is one of the people of the campus (people.rs) and goes back to their own life afterwards. What
 //! to press is shown by the browser (client/guide.js), told here of each stage.
-use crate::people::{LINES, PATHS, People, Point, SEEN, direction, route};
+use crate::people::{Job, LINES, PATHS, People, Point, SEEN, direction, route};
 use crate::ways::{ASIDE, nearest, round_to, straight, towards};
 use sim::collision::World;
 use sim::math::{V3, hypot};
@@ -15,6 +15,8 @@ const FROM: [&str; 4] = ["Entrée sud", "Amphi Blondel", "Amphi Ferrié", "Café
 const UNSEEN: f64 = 600.0;
 const MEET: &str = "Parvis";
 const TO: &str = "Gymnase";
+/// Not the shortest way, by the restaurant: the one that shows the school.
+const BY: &str = "Grand hall";
 const NEAR: f64 = 92.0; // close enough to be answered: TALK_REACH in the browser
 const LET_GO: f64 = 900.0; // so far from the way that they went elsewhere
 const RAN_PAST: f64 = 2000.0; // the same, or from the guide, for somebody who has not answered yet
@@ -92,6 +94,12 @@ impl Tour {
 /// Where they say something of the place: the cafeteria, and the main hall, in front of the sculpture.
 const REMARKS: [[f64; 2]; 2] = [[520.0, -1264.0], [1056.0, 2850.0]];
 
+fn way() -> Vec<Point> {
+    let mut way = route(place(MEET), place(BY));
+    way.extend(route(place(BY), place(TO)));
+    way
+}
+
 fn place(name: &str) -> usize {
     PATHS.places.iter().position(|p| p.name == name).unwrap_or(0)
 }
@@ -149,7 +157,7 @@ impl People {
 
     // The first door between the forecourt and the gym, and how far from the end of the way one stops in front of it.
     fn door_ahead(&self, doors: &[Body]) -> Option<(usize, f64)> {
-        let way = route(place(MEET), place(TO));
+        let way = way();
         let mut left: f64 = way.windows(2).map(|w| hypot(&[w[1][0] - w[0][0], w[1][1] - w[0][1]])).sum();
         for w in way.windows(2) {
             let l = hypot(&[w[1][0] - w[0][0], w[1][1] - w[0][1]]);
@@ -187,18 +195,18 @@ impl People {
     fn set_out(&mut self, i: usize, world: &World) {
         let (from, gym) = (place(MEET), place(TO));
         self.all[i].place = gym;
-        let spot = self.free_spot(gym);
+        let spot = self.free_spot(gym, Job::Student);
         self.settle(i, spot);
-        let (back, usual) = (self.all[i].back(), route(from, gym));
+        let (back, usual) = (self.all[i].back(), way());
         let [x, y, z, _] = back[0];
         let on = nearest(&usual, [x, y, z + 36.0]);
-        let mut way = match towards(world, &back, [on.at[0], on.at[1], on.at[2] + 36.0], 0.0) {
+        let mut whole = match towards(world, &back, [on.at[0], on.at[1], on.at[2] + 36.0], 0.0) {
             Some(way) => [&way[..], &[on.at], &usual[on.leg + 1..]].concat(),
             None => [round_to(&back, from), usual].concat(),
         };
-        way.extend(&PATHS.places[gym].spots[spot]);
+        whole.extend(PATHS.places[gym].way_to(spot));
         let p = &self.all[i];
-        self.turn_to(i, &[[p.x, p.y, p.z, ASIDE], back[0]], &way);
+        self.turn_to(i, &[[p.x, p.y, p.z, ASIDE], back[0]], &whole);
     }
 
     // On the way to the newcomer. They move: it is looked for again now and then, and the last one is good until then.
@@ -378,9 +386,10 @@ impl People {
             self.part(player, world);
             return;
         }
-        let (length, last) = (self.all[i].length(), PATHS.places[place(TO)].spots[self.all[i].spot()].len());
+        let person = &self.all[i];
         // their way ends at a spot of the gym, after its middle: the last points
-        let (in_gym, on_pitch) = (self.all[i].last_points(last - 1), self.all[i].last_points(last));
+        let last = PATHS.places[person.place].way_to(person.spot()).len();
+        let (length, in_gym, on_pitch) = (person.length(), person.last_points(last.max(1) - 1), person.last_points(last));
         if let Some(tour) = self.tours.get_mut(&player) {
             (tour.stage, tour.since, tour.waiting) = (next, self.time, None);
             if next == Stage::Lead {

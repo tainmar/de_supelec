@@ -2,6 +2,7 @@
 //   node tools/map/paths.mjs
 // Writes maps/campus.paths.json: for each place, a few spots where one can stand, and the way from each spot to the
 // middle of the place and from there to the middle of every other place. Points are [x, y, floor, free space around].
+// Then the seats one can walk to, where the cooks stand, and the queue of the restaurant.
 // The ways that were there and still hold are kept as they were: a new building does not move the people at the other end of
 // the campus. Delete the file first to draw them all again.
 // To run again when walls, doors or furniture move: test/people.test.mjs tells when the paths no longer fit the map.
@@ -112,7 +113,8 @@ function alongside(a, b) {
   const k = Math.ceil(Math.hypot(X[b] - X[a], Y[b] - Y[a]) / 2);
   for (let i = 1, h = Z[a]; i < k; i++) {
     const x = X[a] + ((X[b] - X[a]) * i) / k, y = Y[a] + ((Y[b] - Y[a]) * i) / k;
-    h = Z[at(x, y, h)];
+    const n = at(x, y, h);
+    if (n >= 0) h = Z[n];
     if (ground(x, y, h) === null) return false;
   }
   return true;
@@ -202,7 +204,8 @@ function straightOn(way) {
   }
   return way;
 }
-const wide = (n) => Math.max(0, space[n]) * G; // free on each side, beyond the body
+const WIDE = 64; // nobody steps aside further
+const wide = (n) => Math.min(WIDE, Math.max(0, space[n]) * G); // free on each side, beyond the body
 // Between two of these values, the one that is furthest from the line through them, by more than far. -1: none.
 function furthest(of, from, to, far, size) {
   let which = -1;
@@ -243,11 +246,12 @@ function line(back, to, between = false) {
     // the floor under the straight line: a point where the slope changes
     const a = way[i], b = way[j], k = Math.ceil(Math.hypot(X[b] - X[a], Y[b] - Y[a]) / 8), floor = [Z[a]];
     const spot = (m) => [X[a] + ((X[b] - X[a]) * m) / k, Y[a] + ((Y[b] - Y[a]) * m) / k];
-    for (let m = 1; m < k; m++) { const z = Z[at(...spot(m), floor[m - 1])]; floor.push(ground(...spot(m), z) ?? z); }
+    for (let m = 1; m < k; m++) { const n = at(...spot(m), floor[m - 1]), z = n < 0 ? floor[m - 1] : Z[n]; floor.push(ground(...spot(m), z) ?? z); }
     floor[k] = Z[b];
     const room = floor.map((z, m) => {
       const [x, y] = spot(m);
-      return Math.min(wide(at(x, y, z)), Math.floor(beside(x, y, z, X[b] - X[a], Y[b] - Y[a])));
+      const n = at(x, y, z);
+      return Math.min(n < 0 ? 0 : wide(n), Math.floor(beside(x, y, z, X[b] - X[a], Y[b] - Y[a])));
     });
     const bend = (from, to) => { // a point where the slope changes most, or else where there is much less room than its two ends tell, then the same on each side of it
       let worst = furthest(floor, from, to, 4, Math.abs);
@@ -293,6 +297,48 @@ for (const p of places) {
   });
   ok.push(p);
 }
-fs.writeFileSync(file, `{"places":[\n${ok.map((p) => JSON.stringify({ name: p.name, spots: p.out })).join(',\n')}],\n"routes":{\n${Object.entries(routes).map(([k, v]) => `"${k}":${JSON.stringify(v)}`).join(',\n')}}}\n`);
-console.log(ok.map((p) => `${p.name} (${p.out.length})`).join(', '));
+// ---- seats: the way ends beside the chair, its last point is [x, y, floor, the direction one faces]
+const SEATS = { 'Restaurant U': 48, 'Bibliothèque': 14, 'Salles de TD': 18 }; // how many at most, 26 in a lecture theatre
+const spin = (e) => Number(String(e.angles ?? '0 0 0').split(' ')[1]) || 0, spot = (e) => String(e.origin).split(/[ ,]/).map(Number);
+const chairs = map.entities.filter((e) => e.kind === 'seat').map((e) => [...spot(e), spin(e) - 90]);
+for (const e of map.entities.filter((e) => e.kind === 'canteen')) { // tables for eight: client/objects/canteen.js
+  const [x, y, z] = spot(e);
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) chairs.push([x + (i - 1.5) * 26.5, y + s * 21, z, s > 0 ? 270 : 90]);
+}
+const closest = (w, [x, y, z], reach) => { // the position one can walk to that is nearest to a point
+  let best = -1, least = reach;
+  for (let n = 0; n < N; n++) if (Math.abs(X[n] - x) < reach && Math.abs(Y[n] - y) < reach && Math.abs(Z[n] - FEET - z) < 20 && Number.isFinite(w.cost[n])) { const d = Math.hypot(X[n] - x, Y[n] - y); if (d < least) { least = d; best = n; } }
+  return best;
+};
+const taken = new Set(), round = (v) => Math.round(v * 10) / 10;
+for (const p of ok) {
+  const [, x0, y0, x1, y1] = PLACES.find(([name]) => name === p.name), floor = Z[p.hub] - FEET, amphi = p.name.startsWith('Amphi'), w = ways(p.hub);
+  const all = chairs.filter((c) => !taken.has(c) && c[0] > x0 && c[0] < x1 && c[1] > y0 && c[1] < y1 && Math.abs(c[2] - floor) < (amphi ? 130 : 20)), found = [];
+  while (all.length && found.length < (SEATS[p.name] ?? (amphi ? 26 : 8))) {
+    const [c] = all.splice(Math.floor(r() * all.length), 1), n = closest(w, c, 46);
+    if (n < 0 || w.cost[n] > 160 + (Math.hypot(X[n] - X[p.hub], Y[n] - Y[p.hub]) / G) * 5) continue;
+    taken.add(c);
+    found.push([...line(w.back, n), [round(c[0]), round(c[1]), c[2], ((c[3] % 360) + 360) % 360]]);
+  }
+  if (found.length) p.seats = found;
+}
+
+// ---- the self-service: along the trays, from the cash desk (the first one served) back to the tables
+const straightLine = (points) => { // checked step by step
+  const out = [];
+  for (let i = 1; i < points.length; i++) {
+    const [a, b] = [points[i - 1], points[i]], k = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 8);
+    for (let j = 0; j <= k; j++) if (ground(a[0] + ((b[0] - a[0]) * j) / k, a[1] + ((b[1] - a[1]) * j) / k, a[2] + FEET) === null) throw new Error('something stands in the queue, near ' + a);
+  }
+  for (const [x, y, z] of points) out.push([x, y, z, 16]);
+  return out;
+};
+const self = ok.find((p) => p.name === 'Self du RU'), dining = ok.find((p) => p.name === 'Restaurant U'), w = ways(dining.hub);
+const QUEUE = [[-196, -466, 17], [352, -466, 17], [352, -700, 17]];
+const queue = { line: straightLine(QUEUE), in: line(w.back, closest(w, QUEUE.at(-1), 24)), out: line(w.back, closest(w, [-272, -496, 17], 24)).reverse() };
+const kitchen = ways(self.hub); // behind the counter, facing who comes; and at the cash desk
+self.posts = [[-60, -326, 17, 270], [170, -326, 17, 270], [-240, -372, 17, 300]].map((q) => { const n = closest(kitchen, q, 40); if (n < 0) throw new Error('no way to the kitchen'); return [...line(kitchen.back, n), q]; });
+
+fs.writeFileSync(file, `{"places":[\n${ok.map((p) => JSON.stringify({ name: p.name, spots: p.out, seats: p.seats, posts: p.posts })).join(',\n')}],\n"queue":${JSON.stringify(queue)},\n"routes":{\n${Object.entries(routes).map(([k, v]) => `"${k}":${JSON.stringify(v)}`).join(',\n')}}}\n`);
+console.log(ok.map((p) => `${p.name} (${p.out.length}${p.seats ? ' and ' + p.seats.length + ' seats' : ''})`).join(', '));
 console.log(Object.keys(routes).length, 'ways,', (fs.statSync(file).size / 1024).toFixed(0), 'KB');

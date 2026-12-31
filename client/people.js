@@ -5,6 +5,7 @@ import * as THREE from '/vendor/three.module.js';
 import { ACTS, TALK_REACH } from '/shared/campus.js';
 import { Person, peopleReady, personReady, dressed } from './render/players.js';
 import { accessory, costume } from './objects/accessories.js';
+import { Tables, Sitter } from './seated.js';
 
 const LATE = 160;      // ms behind the players: two positions are needed to move between them
 const GONE = 700;      // ms without news of them, when there are some of the others: they are out of range
@@ -127,6 +128,9 @@ export class PeopleView {
     this.behind = []; // bodies out of the camera's view that the mirror shows
   }
 
+  // The tables they sit at. entities: those of the map
+  furnish(entities) { this.tables = new Tables(entities); }
+
   // list: [id, model, name, optional role, item and costume]
   setRoster(list) {
     this.clear();
@@ -163,7 +167,8 @@ export class PeopleView {
     if (!p?.pos) return;
     p.more = more;
     const duration = more ? 10000 : 3200 + text.length * 45;
-    this.labels.set('p' + id, 'speech', p.name, text, (v) => p.shown && p.seen && !!v.set(p.pos[0], p.pos[2] + (ACTS[p.act] === 'sit' ? 58 : 80), -p.pos[1]), performance.now() + duration, p.role);
+    p.speaks = performance.now() + duration;
+    this.labels.set('p' + id, 'speech', p.name, text, (v) => p.shown && p.seen && !!v.set(p.pos[0], p.pos[2] + (ACTS[p.act] === 'sit' ? 58 : 80), -p.pos[1]), p.speaks, p.role);
   }
 
   // Who has this number, once there is something to draw them with.
@@ -203,6 +208,7 @@ export class PeopleView {
       if (p.d < this.far && !this.skip?.(p.pos)) near.push(p); else this.hide(p);
     }
     near.sort((a, b) => a.d - b.d);
+    const sitters = near.map((p) => this.sitter(p)).filter(Boolean);
     this.frame++;
     this.behind = [];
     let built = false, drawn = 0;
@@ -247,9 +253,21 @@ export class PeopleView {
       if (!inView) this.behind.push(p.body.root);
       let turn = ((p.want - p.yaw) % 360 + 540) % 360 - 180;
       p.yaw += turn * (1 - Math.exp(-dt * 7));
-      p.body.root.position.set(p.pos[0], p.pos[2], -p.pos[1]);
-      p.body.root.rotation.y = (p.yaw - 90) * DEG;
-      p.body.do(ACTS[p.act], p.speed);
+      const { sits } = p, ease = 1 - Math.exp(-dt * 5);
+      // on a chair, a little further ahead or turned, to be at the table
+      p.slide = (p.slide ?? 0) + ((sits?.seat.shift ?? 0) - (p.slide ?? 0)) * ease;
+      p.turn = (p.turn ?? 0) + ((sits?.seat.turn ?? 0) - (p.turn ?? 0)) * ease;
+      p.settled = (p.settled ?? 0) + ((sits ? 1 : 0) - (p.settled ?? 0)) * ease;
+      p.body.settle(p.settled);
+      const face = (p.yaw + p.turn) * DEG;
+      p.body.root.position.set(p.pos[0] + Math.cos(face) * p.slide, p.pos[2], -(p.pos[1] + Math.sin(face) * p.slide));
+      p.body.root.rotation.y = face - Math.PI / 2;
+      if (sits) p.body.do(sits.pose(performance.now() / 1000, sitters, (name) => p.body.lasts(name)), 0, p.wasSitting ? 0.9 : 0.3);
+      else p.body.do(ACTS[p.act], p.speed);
+      p.wasSitting = !!sits;
+      // from a chair, one only turns the head to whom one speaks to
+      const spoken = sits && p.speaks > performance.now() && p.d < TALK_REACH * 1.5;
+      if (spoken || p.body.gaze) p.body.look(spoken ? (((Math.atan2(eye[1] - p.pos[1], eye[0] - p.pos[0]) - face) / DEG % 360 + 540) % 360 - 180) * DEG : null, dt);
       let level = this.lighter.filter((d, i) => p.d > d * (p.level > i ? BACK : 1)).length;
       if (this.phone) WHOLE.forEach((most, i) => { if (rank >= most + (p.level >= 0 && p.level <= i ? 1 : 0)) level = Math.max(level, i + 1); });
       if (rank >= this.room.most) level = this.lighter.length;
@@ -258,6 +276,14 @@ export class PeopleView {
       const every = rank >= this.room.now ? 4 : [1, 1, 2, 4][level];
       if ((this.frame + p.id) % every === 0) { p.body.update(p.late); p.late = 0; }
     }
+  }
+
+  // What they do on their chair, if they are on one: see seated.js.
+  sitter(p) {
+    const moved = p.sits && Math.hypot(p.sits.pos[0] - p.pos[0], p.sits.pos[1] - p.pos[1]) > 3;
+    if (ACTS[p.act] !== 'sit' || !this.tables) p.sits = null;
+    else if (!p.sits || moved) p.sits = new Sitter(p.id, p.pos, p.want, this.tables);
+    return p.sits;
   }
 
   hide(p) { p.shown = false; if (p.body) p.body.root.visible = false; }

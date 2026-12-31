@@ -51,7 +51,7 @@ function view(people, room, phone = true) {
   const camera = new THREE.PerspectiveCamera(60, 16 / 9, 1, 9000), world = { traceLine: () => ({ fraction: 1 }) };
   v.setRoster(people.map((_, i) => [i, 'eleve1', 'Élève']));
   // bodies without a mesh: only what is asked of them
-  for (const p of v.all.values()) p.body = { root: new THREE.Object3D(), level: 0, moved: 0, do() {}, update() { this.moved++; }, detail(l) { this.level = l; } };
+  for (const p of v.all.values()) p.body = { root: new THREE.Object3D(), level: 0, moved: 0, do() {}, settle() {}, update() { this.moved++; }, detail(l) { this.level = l; } };
   let time = 0;
   return {
     all: v.all, camera,

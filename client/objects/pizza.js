@@ -241,6 +241,7 @@ function bistro(m, r) {
     const k = r();
     if (k < 0.55) { // tray
       const t = x + (r() - 0.5) * 2;
+      m.note('tray', t, -2);
       m.use(C[pick(r, ['shellOrange', 'book2', 'terracotta'])]); m.block([t - 9, -8, 29.5], [t + 9, 5, 30], 0.2); for (const s of [-1, 1]) { m.block([t - 9, s > 0 ? 4.4 : -8, 29.8], [t + 9, s > 0 ? 5 : -7.4, 30.6], 0.2, { fine: 1 }); m.block([t + (s > 0 ? 8.4 : -9), -8, 29.8], [t + (s > 0 ? 9 : -8.4), 5, 30.6], 0.2, { fine: 1 }); }
       m.use(C.paper); m.turn([t - 2, -2, 30], [[0, 0.25], [2.6, 0], [4.8, 0.9], [4.7, 1], [2.6, 0.35], [0, 0.4]], 24);
       m.use(C[pick(r, ['book4', 'terracotta', 'fabricGreen'])]); m.turn([t - 2, -2, 30.3], [[2.6, 0], [2.2, 0.7], [1, 1.1], [0, 1.2]], 12);
@@ -261,7 +262,7 @@ export default {
   bar: { name: 'Comptoir', on: 'floor', looks: ['96.7x36x41'], draw: bar },
   till: { name: 'Caisse', on: 'floor', looks: [''], draw: till },
   standing: { name: 'Mange-debout', on: 'floor', looks: [''], draw: standing },
-  bistro: { name: 'Table de cafétéria', on: 'floor', looks: [''], draw: bistro },
+  bistro: { name: 'Table de cafétéria', on: 'floor', looks: [''], draw: bistro, top: () => [48, 26] },
   bench: { name: 'Banquette verte', on: 'wall', looks: [''], draw: bench },
   litter: { name: 'Poubelle de couloir', on: 'floor', looks: ['paintRed 16x45', 'inox 18x31'], draw: litter },
   sorting: { name: 'Borne de tri', on: 'floor', looks: [''], draw: sorting },

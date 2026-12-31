@@ -19,6 +19,9 @@ export class Mesher {
   // coarse: 0 all the triangles, 1 fewer, for phones, 2 as few as possible (sharp edges), for low quality
   constructor(coarse) { this.batches = new Map(); this.coarse = Number(coarse) || 0; this.z = 0; this.breaks = []; }
 
+  // Said for whoever sits there: see whatIsOn in index.js. Nothing is modelled.
+  note() {}
+
   // What follows is modelled from this height.
   raise(z) { this.z += z; }
 

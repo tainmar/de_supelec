@@ -42,6 +42,7 @@ function jacket(m, r) {
 // What a student leaves on a table: sheets, a pad and its pen, now and then a laptop, a coffee, a calculator.
 export function work(m, r, x, y, z) {
   const a = (r() - 0.5) * 0.5, put = at(x, y, a), k = r();
+  m.note(k < 0.22 ? 'laptop' : 'paper', x, y);
   if (k < 0.22) { laptop(m, x, y, z, r); return; }
   m.use(C.paper);
   for (let i = 0, n = 1 + Math.floor(r() * 3); i < n; i++) { const p = at(x + (r() - 0.5) * 5, y + (r() - 0.5) * 3, a + (r() - 0.5) * 0.6), h = z + 0.03 + i * 0.03; m.sheet((u, v) => p([(u - 0.5) * 8.3, (v - 0.5) * 11.7, h]), 1, 1); }
@@ -92,6 +93,7 @@ function reading(m, r, look = '120x58') {
   m.use('glow'); m.sheet((u, v) => { const a = -0.3 + v * (Math.PI + 0.6); return [(u - 0.5) * 20.6, Math.cos(a) * 3.4, 39.9 + Math.sin(a) * 2.8]; }, 1, 8);
   for (const [x, s] of [[-w / 2, -1], [w / 2, -1], [-w / 2, 1], [w / 2, 1]]) {
     const k = r(), y = s * d * 0.5;
+    if (k < 0.4) m.note('book', x, y);
     if (k < 0.4) openBook(m, x, y, 29.5, (s > 0 ? Math.PI : 0) + (r() - 0.5) * 0.5, pick(r, COVERS));
     if (k > 0.25 && k < 0.8) for (let i = 0, n = 2 + Math.floor(r() * 4), h = 29.5; i < n; i++) { const t = 0.8 + r() * 1.2; m.use(C[pick(r, COVERS)]); m.block([-4, -5.4, h], [4, 5.4, h + t], 0.15, { fine: 1, bend: at(x + 13, y, (r() - 0.5) * 0.5) }); h += t; }
   }
@@ -140,10 +142,13 @@ function counter(m, r) {
   for (let i = 0; i < 5; i++) { const a = i * 1.3; m.use(C[COVERS[i]]); m.tube([[34, -6, 0.5], [34 + Math.cos(a) * 1.7, -6 + Math.sin(a) * 1.7, 6.2]], 0.16, 5); }
 }
 
+// top: how wide and how deep a table is, for those who sit at it (client/seated.js).
+export const sizes = (look) => look.split(' ')[0].split('x').map(Number);
+
 export default {
   seat: { name: 'Chaise d’école', on: 'floor', looks: ['oak', 'shellOrange', 'shellGreen', 'shellBlue'], draw: seat },
-  lecture: { name: 'Table d’amphi', on: 'floor', looks: ['110x24', '83x24', '69x24'], draw: lecture },
-  reading: { name: 'Table de lecture', on: 'floor', looks: ['120x58'], draw: reading },
+  lecture: { name: 'Table d’amphi', on: 'floor', looks: ['110x24', '83x24', '69x24'], draw: lecture, top: sizes },
+  reading: { name: 'Table de lecture', on: 'floor', looks: ['120x58'], draw: reading, top: sizes },
   stack: { name: 'Rayonnage', on: 'floor', looks: ['82x36x94', '89x19x94'], draw: stack },
   counter: { name: 'Bureau de la bibliothèque', on: 'floor', looks: [''], draw: counter },
 };

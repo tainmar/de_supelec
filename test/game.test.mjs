@@ -430,7 +430,8 @@ test('a bullet leaves where the crosshair is: the recoil of a shot only moves th
       Object.assign(s, { punch: [0, 0, 0], shotsFired: 0, lastFire: 0, accuracy: 0.99, nextAttack: 0, burstLeft: 0, reloadEnd: 0, resumeZoom: 0, prevButtons: 0 });
       s.slots[def.slot].clip = def.clip;
       const [fire] = fires(run(BTN.ATTACK));
-      up += Math.asin(fire.dir[2]) * 180 / Math.PI / shots;
+      const bullets = [fire.dir, ...(fire.pellets ?? [])];
+      for (const dir of bullets) up += Math.asin(dir[2]) * 180 / Math.PI / shots / bullets.length;
       assert.ok(s.punch[0] < 0, weapon + ' kicks for the next shot');
     }
     // What is left is chance. The recoil of the shot itself put a pistol 2 degrees too high.

@@ -74,7 +74,7 @@ export class Lesson {
 }
 
 // What is written, with fingers and with a keyboard: [ ] is a key, [move] the four that move.
-const WORDS = {
+export const WORDS = {
   walk: ['Glisse ton pouce ici pour marcher', '[move] pour marcher'],
   look: ['Glisse de ce côté pour regarder', 'La souris pour regarder autour de toi'],
   join: ['Va voir l’élève au ballon', 'Va voir l’élève au ballon'],
@@ -94,6 +94,8 @@ export class Guide {
     Object.assign(this, { store, send, people, labels, keys, touch, lesson: null, who: null, asked: false, v: new THREE.Vector3() });
     const $ = (id) => document.getElementById(id);
     this.el = { hint: $('guideHint'), text: $('guideText'), skip: $('guideSkip'), thumb: $('guideThumb'), mark: $('guideMark') };
+    const button = document.querySelector('#touchPad [data-t="action"]');
+    if (button) new ResizeObserver(() => this.el.hint.style.setProperty('--action', `${button.offsetWidth}px`)).observe(button); // the line stays beside it
     this.el.skip.addEventListener('click', () => this.skip());
     document.addEventListener('keydown', (e) => { if (e.code === 'KeyX' && this.on && !this.away && !e.repeat && !e.target.closest?.('input')) this.skip(); });
   }

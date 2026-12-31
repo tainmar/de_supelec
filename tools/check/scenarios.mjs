@@ -128,6 +128,38 @@ const hiddenBy = (phone, banner, ...what) => phone.page.evaluate(([banner, what]
 }, [banner, what]);
 const hiddenByCut = (phone, ...what) => hiddenBy(phone, 'cut', ...what); // that of a lost connection
 
+// The line that shows a gesture to a newcomer, beside the button of the moment, whatever the two say and at three sizes of the
+// screen: apart from each other, and "Passer", which ends the visit, 12 points away at least.
+async function besideTheButton(phone) {
+  const { page } = phone, size = page.viewportSize(), bad = [];
+  const said = await page.evaluate(() => document.querySelector('.t-action').textContent);
+  for (const [width, height] of [[667, 375], [844, 390], [915, 412]]) {
+    await page.setViewportSize({ width, height });
+    for (const label of [said, 'Ouvrir la porte', 'S’asseoir devant le vieux PC', 'Écrire à ' + 'Capitaine de vaisseau']) {
+      await page.evaluate((label) => { document.querySelector('.t-action').textContent = label; }, label);
+      // laid out again: the page draws when it can, on a busy machine
+      const beside = () => page.evaluate(() => document.getElementById('guideHint').style.getPropertyValue('--action') === `${document.querySelector('.t-action').offsetWidth}px`);
+      for (let i = 0; i < 40 && (i < 2 || !await beside()); i++) await sleep(50);
+      bad.push(...await page.evaluate(async (label) => {
+        const { WORDS } = await import('/client/guide.js'), { guide } = window.__S, $ = (s) => document.querySelector(s), wrong = [];
+        const gap = (a, b) => Math.max(a.left - b.right, b.left - a.right, a.top - b.bottom, b.top - a.bottom);
+        for (const gesture of Object.keys(WORDS)) {
+          for (const made of [false, true]) {
+            guide.show(gesture, made);
+            const button = $('.t-action').getBoundingClientRect(), line = $('#guideHint').getBoundingClientRect(), skip = $('#guideSkip').getBoundingClientRect();
+            const near = [Math.round(gap(line, button)), Math.round(gap(skip, button))];
+            if (near[0] < 1 || near[1] < 12 || line.left < 0 || line.right > innerWidth || line.bottom > innerHeight) wrong.push(`"${$('#guideText').textContent}" beside "${label}" at ${innerWidth}x${innerHeight}: ${near} points`);
+          }
+        }
+        return wrong;
+      }, label));
+    }
+  }
+  await page.setViewportSize(size);
+  await sleep(100); await phone.frames(3);
+  return bad;
+}
+
 export const SCENARIOS = {
   // Twenty-four people in the cafeteria, all in sight: what a phone draws then, and whether they are all there.
   async crowd(phone, { shot, note, tell }) {
@@ -354,6 +386,8 @@ export const SCENARIOS = {
     await phone.page.evaluate(() => { const { guide: { lesson }, yaw } = window.__S; if (lesson.last) lesson.last.yaw = yaw; });
     await shown('Réponds');
     await see('2-talk');
+    assert.deepEqual(await besideTheButton(phone), [], 'the gesture lies on the button of the moment');
+    await shown('Réponds');
     await phone.tap('.t-action');
     await mark('talked');
     await shown('pour regarder');

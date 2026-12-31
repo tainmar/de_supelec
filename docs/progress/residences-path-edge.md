@@ -1,10 +1,11 @@
 ---
 title: The path of the residences without its saw-tooth edge
-status: in-progress
+status: done
 priority: P3
 domain: graphics
 gpu: no
 assignee: OrqueStoique21
+merged: 2026-12-31 16:01
 files: client/render/grass.js, client/render/trim.js
 ---
 
@@ -33,4 +34,5 @@ Now the bank rises at most 0.9 out of the lawn, stays on the concrete up to its 
 - [Before](img/residences-path-before.webp) and [after](img/residences-path-after.webp), from `-5350 560 62` towards Résidence B.
 - `test/trim.test.mjs`, « the earth along a path lies on the lawn »: no corner of the earth stands 1 or more over the floor under it, unless a floor covers it. It fails before the change (2.70 at `-307 -2704`), passes after.
 - `npm run check`: 49 steps, all well (679 s). Trims: 543 321 → 561 589 vertices.
+- QA (#146): approved, graphics 4, fluidity 4, stability 5; `npm run check` 49/49 again (628 s). Left for later: [earth-shoulder](earth-shoulder.md).
 - Seen also on the slope by the gym, on the forecourt (the teeth there went too) and by the poly.

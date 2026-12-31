@@ -11,6 +11,8 @@ Nothing else changes: not `main.js`, not `index.html`, not `style.css`, not `aud
 
 Football was written before this folder: it stays in `client/football/`, its screen in `index.html` and `style.css`, its sounds in `audio.js`. A new game keeps all of that in its own folder.
 
+Escape opens and closes the pause of the game, with a way out in it: listen to it on `document`. The back button of a phone sends the same key.
+
 ## The entry
 
 The campus makes one of the class when the page opens, with no argument. Then:

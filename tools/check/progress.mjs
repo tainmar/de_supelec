@@ -5,34 +5,41 @@ export function passed(output) {
   return Number(summary[1]);
 }
 
+// What a page says of its game, or nothing when it is loading, or stuck.
+const state = (page) => page.evaluate(() => ({
+  ticks: window.__check.ticks ?? 0, frames: window.__check.frames,
+  at: window.__S?.pred?.origin.map(Math.round), phase: window.__check.match?.phase,
+}));
+const told = ({ ticks, frames, at, phase }) => [`tick ${ticks}`, `frame ${frames}`, at && `at ${at}`, phase].filter(Boolean).join(', ');
+
 // Give a slow game time to finish. A page that no longer answers cannot stop the clock watching it.
-export async function whileMoving(played, page, seconds) {
-  const ms = seconds * 1000;
-  let deadline, poll, reading = false, done = false;
+// pages: the page of the game, or what lists those that are open: a scenario may play in another one than the first.
+export async function whileMoving(played, pages, seconds) {
+  const ms = seconds * 1000, open = typeof pages === 'function' ? pages : () => [pages], seen = new Map(); // page -> { reading, last, where }
+  let deadline, poll, done = false;
   const stalled = new Promise((_, reject) => {
-    let last = 0, where = 'the page has not answered';
-    const stop = () => reject(new Error(`no game progress for ${seconds} s: ${where}`));
+    const stop = () => reject(new Error(`no game progress for ${seconds} s: ${[...seen.values()].map((p, i) => (i ? `page ${i + 1}: ` : '') + p.where).join('; ') || 'no page'}`));
     deadline = setTimeout(stop, ms);
-    poll = setInterval(async () => {
-      if (reading) return;
-      reading = true;
+    const look = async (page) => {
+      if (!seen.has(page)) seen.set(page, { reading: false, last: 0, where: 'the page has not answered' });
+      const p = seen.get(page);
+      if (p.reading) return;
+      p.reading = true;
       try {
-        const { ticks, frames, at, phase } = await page.evaluate(() => ({
-          ticks: window.__check.ticks ?? 0, frames: window.__check.frames,
-          at: window.__S?.pred?.origin.map(Math.round), phase: window.__check.match?.phase,
-        }));
+        const now = await state(page);
         if (done) return;
-        where = [`tick ${ticks}`, `frame ${frames}`, at && `at ${at}`, phase].filter(Boolean).join(', ');
+        p.where = told(now);
         // A new visit can start again at tick zero. Drawing the same game state is not progress.
-        if (ticks !== last) {
-          last = ticks;
+        if (now.ticks !== p.last) {
+          p.last = now.ticks;
           clearTimeout(deadline);
           deadline = setTimeout(stop, ms);
         }
       } catch {
         // A navigation can interrupt the reading. The deadline stays in force.
-      } finally { reading = false; }
-    }, Math.min(5000, ms / 4));
+      } finally { p.reading = false; }
+    };
+    poll = setInterval(() => { for (const page of open()) look(page); }, Math.min(5000, ms / 4));
   });
   try { return await Promise.race([played, stalled]); }
   finally { done = true; clearInterval(poll); clearTimeout(deadline); }

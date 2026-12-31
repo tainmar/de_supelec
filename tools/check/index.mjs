@@ -109,7 +109,7 @@ async function scenario(name, place) {
       phone = await Phone.open(browser, server, OPTIONS[name]);
       const played = SCENARIOS[name](phone, { shot, note: (t) => notes.push(t), tell: (what, v) => { report.measured[what] = Math.max(report.measured[what] ?? 0, v); } });
       const checked = played.then(() => phone.page.evaluate(() => window.__check.errors));
-      const errors = await whileMoving(checked, phone.page, (GPU ? 90 : 600) * (HEAVY ? 4 : 1));
+      const errors = await whileMoving(checked, () => browser.contexts().flatMap((c) => c.pages()), (GPU ? 90 : 600) * (HEAVY ? 4 : 1));
       const wrong = [...phone.problems, ...errors, ...server.said];
       if (wrong.length) throw new Error('the scenario went well, but the page or the server complained:\n' + wrong.join('\n'));
     } catch (e) {

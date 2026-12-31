@@ -25,6 +25,7 @@ Walls lit in one go, from one end to the other. Until now the light had a small 
 
 - The map cuts a wall wherever another block touches it, and each piece was cleaned of its noise alone. `tools/scene/joins.mjs` finds the samples that lie side by side on both sides of a cut, with nothing between them. `join`, in `finish.py`, makes each side go half of the way, less and less over some samples.
 - Compression put a part of the steps back: `walls.webp` is saved with a quality of 93 instead of 85, 1.14 MB instead of 0.74.
+- Measured in the browser by the scenario `stripes`, after compression, at 256,742 places along the cuts: half of them have a step under 3.2 % (4.6 % before), three quarters under 8.2 % (11.9 % before). It fails with the light of before.
 - On its own, from what Blender has already computed: `node tools/scene/bake.mjs` does all, `finish.py` alone takes 25 seconds.
 
 ## Not done

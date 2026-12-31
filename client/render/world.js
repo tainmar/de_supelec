@@ -28,6 +28,7 @@ import { crown } from '/shared/trees.js';
 import { PHOTO, inLight, MATTE, GRAIN, FURNITURE, contactShadow, photoMaterial, photosLoaded, showNextPhoto, loadPhoto } from './materials.js';
 import { VERT, FRAG, SKY_VERT, SKY_FRAG, grainTexture } from './surface.js';
 import { ProbeField, SHINE_TILE } from './probes.js';
+import { SHINES } from './fine-print.js';
 import { SunMap } from './sun.js';
 import { Clouds } from './clouds.js';
 import { Occlusion } from './occlusion.js';
@@ -355,7 +356,7 @@ export class WorldRenderer {
   placeProbes() {
     const pictured = !!this.fineLight && !this.fine.surfaces && !!this.fine.mirror, old = this.probes;
     if (old && old.pictured === pictured) return;
-    this.probes = new ProbeField(this.map, this.solid, pictured ? SHINE_TILE : this.light ? 64 : 128);
+    this.probes = new ProbeField(this.map, this.solid, pictured ? SHINE_TILE : this.light ? 64 : 128, this.fineLight ? SHINES : null);
     this.probes.pictured = pictured;
     if (pictured) this.probes.uniforms.probeAtlas.value = NOTHING;
     if (!old) return;

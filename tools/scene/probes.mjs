@@ -1,15 +1,25 @@
 // What the floors and panes reflect in medium quality: the panoramas that high quality takes, kept in a picture.
-//   node tools/scene/probes.mjs   → client/assets/light/shine.webp, to run after bake.mjs
+//   node tools/scene/probes.mjs   → client/assets/light/shine.webp and where they were taken, to run after bake.mjs
 import fs from 'node:fs';
+import { registerHooks } from 'node:module';
 import { Phone, launch, startServer } from '../check/browser.mjs';
+import { openMap } from '../../test/map-tools.mjs';
+import { writePrint } from './print.mjs';
+
+registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL(`../..${name}`, import.meta.url).href : name, context) });
+
+// where: chosen first, since the page reads it
+const { choose } = await import('./shines.mjs'), { map, world } = openMap('campus');
+const places = choose(map, world.sets[0], JSON.parse(fs.readFileSync(new URL('../../maps/campus.paths.json', import.meta.url))));
+writePrint({ shines: places.flatMap(({ at }) => at.map(Math.round)) });
 
 const server = await startServer(), browser = await launch({ gpu: true });
 const phone = await Phone.open(browser, server, { quality: 'high' });
 await phone.enter('Reflets');
 await phone.settle();
 const { data, width, height, count } = await phone.page.evaluate(async () => {
-  const { __S: S } = window, THREE = await import('/vendor/three.module.js'), { ProbeField, PACK, SHINE_TILE } = await import('/client/render/probes.js');
-  const w = S.worldRenderer, field = new ProbeField(S.map, S.world.sets[0], SHINE_TILE), { renderer } = S;
+  const { __S: S } = window, THREE = await import('/vendor/three.module.js'), { ProbeField, PACK, SHINE_TILE } = await import('/client/render/probes.js'), { SHINES } = await import('/client/render/fine-print.js');
+  const w = S.worldRenderer, field = new ProbeField(S.map, S.world.sets[0], SHINE_TILE, SHINES), { renderer } = S;
   w.showAll();
   if (w.mirror) w.mirror.visible = false;
   while (field.capture(renderer, w.group, S.camera));

@@ -18,13 +18,14 @@ test('the page and the server have the same subjects, and an exam is out of 20',
 // ------------------------------------------------------------------ progress kept by the browser
 
 test('a quest is done with every exam above 10; what the browser kept is never trusted blindly', () => {
-  const [cs, foot, exams] = QUESTS, all = (g) => ({ exams: Object.fromEntries(Object.keys(EXAMS).map((s) => [s, g])) });
+  const [cs, foot, relais, exams] = QUESTS, all = (g) => ({ exams: Object.fromEntries(Object.keys(EXAMS).map((s) => [s, g])) });
   assert.equal(questDone(exams, all(12)), true);
   assert.equal(questDone(exams, all(10)), false);
   assert.equal(questDone(exams, { exams: { ...all(20).exams, maths: 8 } }), false);
   assert.equal(questDone(cs, { cs: true }), true);
   assert.deepEqual(cleanProgress({ foot: true }), { foot: true, exams: {} });
   assert.deepEqual([questState(foot, {}), questState(foot, { foot: true })], ['–', '✓']);
+  assert.deepEqual([questState(relais, { foot: true }), questState(relais, cleanProgress({ relais: true }))], ['–', '✓']);
   assert.deepEqual([{}, { exams: { maths: 12, signal: 10 } }, all(12)].map((p) => questState(exams, p)), ['0/8', '1/8', '✓']);
   for (const x of [null, 3, 'a', [], { cs: 'oui', exams: 4 }, { exams: { maths: 'x', poterie: 20 } }]) assert.deepEqual(cleanProgress(x), { exams: {} });
 });

@@ -45,9 +45,10 @@ Janet hosts welcomes, performances and one lecture on electrical safety. Press *
 
 - **Gagner un match de Counter-Supélec**: be in the team that wins a match (16 rounds) at the old computer, after at least 8 rounds in that team against someone who was not away.
 - **Gagner un match de foot**: be in the team that wins a football match in the Cratère, after playing at least the length of a half (2 minutes) of it. Beating the computer counts.
+- **Gagner le Trophée Ricard**: be in the team that wins a [relay](#trophée-ricard), after at least six sips of one's own. Beating the computer counts.
 - **Valider le tronc commun**: get more than 10/20 in each of the 8 exams. Press **E** in Mesny, Ferrié, Blondel or Boucherot to sit one. Each exam has 10 multiple-choice questions out of 15, 2 points each, nothing taken off for a mistake, as many attempts as needed. The correction comes with the grade.
 
-The server draws the questions, grades the sheets and decides who won (`crates/server/src/quests.rs`, and `crates/football-server/src/lib.rs` for football); the questions and their answers are in `crates/server/data/exams.json`, which is never served. The first answer of each line is the right one; choices are shuffled. The browser keeps the progress: without a [reserved nickname](#reserved-nicknames), it does not follow the player to another device, and someone who wants to cheat can edit it.
+The server draws the questions, grades the sheets and decides who won (`crates/server/src/quests.rs`, and `crates/play-server/src/room.rs` for football and the relay); the questions and their answers are in `crates/server/data/exams.json`, which is never served. The first answer of each line is the right one; choices are shuffled. The browser keeps the progress: without a [reserved nickname](#reserved-nicknames), it does not follow the player to another device, and someone who wants to cheat can edit it.
 
 The 8 subjects are those the school's 2009-2010 brochure lists for the first two years. The questions are original, and what each exam covers within its subject is a guess, not the real syllabus. To add a quest, see `shared/quests.js`.
 
@@ -83,6 +84,14 @@ The move depends on where the stick is pushed, seen from the closest opponent (`
 A white ring shows who would get the pass, and a yellow one in the goal where the shot being held goes.
 
 Someone who touches nothing for 10 seconds is played by the computer until they come back, and leaves the match after 5 minutes.
+
+### Trophée Ricard
+
+A relay from the evenings of the students, for adults: two teams of three face each other over a table, two full glasses in front of each. The first drinks a glass, the second one, the third both of theirs, then the second and the first their other one. Nobody lifts their glass before the one of their neighbour has hit the table. The first team that has finished wins. The table is in the cafeteria until the bar of the student union exists: stand in front of it and press **E** (**Faire un relais**), or open `/?game=relais`.
+
+- The room claps, and a circle closes on the glass being drunk. Touch the screen anywhere on the beat (click, or Space): the closer, the bigger the sip. Touch it twice in the same beat and one chokes: the next sip is a tiny one.
+- On the last sip, swipe the way the arrow shows (arrow keys) while touching on the beat: the glass is passed and the claps get faster, up to six paces. Miss it and they start again from the slowest.
+- One drinks alone for three, or shares the glasses with up to two friends; the empty places go to computers of level 1A, 2A or 3A. The end of a race offers a rematch and the link that invites.
 
 ### Away players
 
@@ -204,6 +213,7 @@ For a local preview, omit `--public`, start the server and open [the AK-47 in fi
   - `football/` is the match in the Cratère: ball, players, goalkeepers, bots, rules. No dependency and no clock, so the browser runs the very same code to be ahead of the network: `npm run football` compiles it to `client/football/match.wasm`, which is committed. **Run it after any change to `crates/football/`**; the tests on GitHub check it.
   - `play-server/`: what every mini-game with its own rooms has in common: codes, places, who comes back after a cut, and the WebSocket. Its first lines describe what travels. A game is a `Game` (`room.rs`), which knows nothing of all that. `pace.rs` tells how far a browser has read, for football and for the rooms: a phone on a slow network gets fewer positions, but recent ones. `crates/server/tests/slow.rs` plays such a phone.
   - `football-server/`: the matches as such a game, 60 ticks/s, at `/foot`.
+  - `relay/` holds the rules of the Trophée Ricard and `relay-server/` its tables, 60 ticks/s, at `/relais`. The page receives the numbers of the rules with the names of the players, and judges a tap at once with them (`client/games/relais/rules.js`); the state of the server then corrects it.
   - **A connection that breaks does not end the visit.** The welcome of the server brings a key that nobody else sees. When the network fails without a goodbye, the player keeps their place for a minute (`RULES.comeBack`): their body stays where it is, a computer plays football for them. `client/link.js` opens another connection, says `{ t: 'back', key }` and the same player goes on. It also does so when nothing has arrived for six seconds, and the screen says « Reconnexion… » after three. Closing the page or leaving through the menu is a goodbye: the place is free at once.
   - `campus.rs` is the room of the walk: no team, no weapon, no damage. `people.rs` moves the students and teachers, `day.rs` says what the hour is (class, lunch, clubs, evening...) and where people like to be then, and `data/lines.json` holds what they say. They exist on the server only, so all players see the same ones. The manager of the halls of residence waits in the CESAL office. They follow ways computed in advance (`maps/campus.paths.json`), which costs the server almost nothing.
 - `shared/`, in JavaScript, is used by the browser, the map tools and the tests:

@@ -1,11 +1,12 @@
 ---
 title: One's shadow falls on the table, not in the air
-status: in-progress
+status: done
 priority: P3
 domain: graphics
 gpu: no
 assignee: JustinPar
-files: client/render/players.js, client/render/evening.js
+files: client/render/evening.js, client/render/players.js, client/people.js, client/main.js, test/shade.test.mjs
+merged: 2026-12-31 22:46
 ---
 
 ## What the player will see
@@ -32,5 +33,5 @@ Left as it is, all of it small: the light edge of each step stays lit across the
 
 - `test/shade.test.mjs`: nine tests, on made-up floors and on the real map: a floor, a table, stairs both ways, a slope, a wall, a jump, and whoever nobody lays a shadow for.
 - [Before and after](img/shadow-steps.webp), on the steps of the south entrance.
-- The quality control gave 4 out of 5 to the picture and to its steadiness, in the three qualities: up, down and along the steps, jumping, and with students on them.
+- The quality control gave 4 out of 5 to the picture and to its steadiness, in the three qualities: up, down and along the steps, jumping, and with students on them. It came back after the repair: 9,391 checks on the people in sight at the south entrance, 7,896 of them beyond 11 m, all with their shadow under their feet, and football as before.
 - Cost for one shadow on the steps, measured on a computer: 0.3 ms the first time, 0.03 ms after that. Not measured on a phone.

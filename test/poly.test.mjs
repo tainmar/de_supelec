@@ -8,7 +8,7 @@ import { PLACES, placeAt } from '../shared/places.js';
 import { Doors } from '../shared/doors.js';
 
 registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) }); // the addresses of the page
-const { Radar } = await import('../client/radar.js'), { PLACE, TABLE } = await import('../client/games/relais/table.js');
+const { Radar } = await import('../client/radar.js'), { PLACE } = await import('../client/games/relais/index.js'), { TABLE } = await import('../client/games/relais/table.js');
 
 const campus = openMap('campus'), { world } = campus;
 const X = -5432, Y = 3450, FLOOR = 64, UP = 200; // the middle of the building, and its two floors

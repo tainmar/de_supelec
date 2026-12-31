@@ -1,7 +1,15 @@
 // The « Trophée Ricard »: two teams of three face each other over a table, two full glasses in front of each, and nobody drinks
 // before their neighbour's glass has hit the table. On the beat, or the beat slows down. For adults, and only on a screen.
 // It is a mini-game like the others: ../README.md says what the campus asks of it, and what `game` gives.
-import { PLACE, Table, besideTable } from './table.js';
+
+// Where its table stands on the map: the middle of it on the floor, and how much it is turned. In the « coopé », on the free
+// floor between the low seats and the bar, which is behind our team in the picture.
+export const PLACE = { at: [-5842, 3265, 64], yaw: 180 };
+// A point of the map, seen from the table: x along it, y across it, towards the camera.
+export function besideTable([x, y]) {
+  const a = PLACE.yaw * Math.PI / 180, dx = x - PLACE.at[0], dy = y - PLACE.at[1];
+  return [dx * Math.cos(a) + dy * Math.sin(a), dx * Math.sin(a) - dy * Math.cos(a)];
+}
 
 const NEAR = 118;        // units from the middle of the table: close enough to play
 const SEEN = 1500;       // and to see it at all
@@ -14,13 +22,21 @@ export default class Relais {
   visit = null; // the one going on: play.js
   turn = 0;     // goes up at each visit: one that opens too late is thrown away
 
-  init(game) {
-    this.game = game;
-    this.table = new Table();
-    game.scene.add(this.table.root);
-    const css = document.createElement('link');
-    css.rel = 'stylesheet'; css.href = V;
-    game.root.append(css);
+  init(game) { Object.assign(this, { game, table: null, laid: null }); }
+
+  // Its table and its style are fetched once one comes close enough to see them: most visitors never go there.
+  lay() {
+    const { game } = this;
+    return this.laid ??= import('./table.js').then(async ({ Table }) => {
+      if (this.game !== game) return; // they have left the campus meanwhile
+      this.table = new Table();
+      game.scene.add(this.table.root);
+      const css = document.createElement('link');
+      const dressed = new Promise((done) => { css.onload = css.onerror = done; });
+      css.rel = 'stylesheet'; css.href = V;
+      game.root.append(css);
+      await dressed;
+    });
   }
 
   get playing() { return !!this.visit?.playing; }
@@ -35,7 +51,7 @@ export default class Relais {
     const turn = ++this.turn;
     this.opening = true;
     try {
-      const { Play } = await import('./play.js');
+      const [{ Play }] = await Promise.all([import('./play.js'), this.lay()]);
       if (turn !== this.turn) return;
       this.visit = new Play(this.game, this.table, code, {
         enter: () => { this.opening = false; this.game.enter(); },
@@ -65,8 +81,9 @@ export default class Relais {
   score() { return this.visit?.score() ?? null; }
 
   update(dt) {
-    const at = this.game.at();
-    this.table.root.visible = this.playing || (!!at && this.from(at) < SEEN);
+    const at = this.game.at(), seen = this.playing || (!!at && this.from(at) < SEEN);
+    if (seen && !this.laid) this.lay().catch((e) => console.error(e)); // the coopé without its table, until one comes back
+    if (this.table) this.table.root.visible = seen;
     this.visit?.update(dt);
   }
 
@@ -79,7 +96,7 @@ export default class Relais {
 
   dispose() {
     this.stop();
-    this.table.dispose();
-    this.table = null;
+    this.table?.dispose();
+    this.game = this.table = this.laid = null;
   }
 }

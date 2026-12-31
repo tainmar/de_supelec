@@ -59,8 +59,9 @@ Names, years, results and video ids are in `shared/lists.js`. Up to 2013 they co
 
 The Cratère is the sunken gym in the middle of the main building. Walk onto its court and press **E** (**Jouer au foot**). It is five a side: up to 4 people in each team, and the computer plays the goalkeepers and the empty places.
 
-- Everybody connected is told, on the campus and in the matches of Counter-Supélec, and kick-off comes 30 seconds later. Until then, it is a warm-up that does not count. One can also join later, with **J**, with **E** in the gym, or with the link of the pause menu (`/?foot=CODE`). `/?foot` goes straight to the court, as `/?game=football` does: every mini-game has such an address.
-- Two halves of 2 minutes, then another match starts. The ball bounces off the walls: no throw-in, no corner, no foul.
+- Everybody connected is told, on the campus and in the matches of Counter-Supélec, and kick-off comes 30 seconds later, or as soon as everybody there has pressed **Commencer**: alone, at once. Until then, it is a warm-up that does not count.
+- Alone against the computer, one chooses its level before each match: **Facile**, **Moyen** or **Difficile** (`crates/football/src/level.rs`). The choice is kept in the browser. With people on both sides, the computer plays at the second level for everybody. One can also join later, with **J**, with **E** in the gym, or with the link of the pause menu (`/?foot=CODE`). `/?foot` goes straight to the court, as `/?game=football` does: every mini-game has such an address.
+- Two halves of 2 minutes. The end shows who scored and the best action (`crates/football-server/src/story.rs`), for 20 seconds; **Revanche** starts the next match at once. The ball bounces off the walls: no throw-in, no corner, no foul.
 - Alone in a team, you control whoever is near the ball. With friends, each keeps their player until they press the button to change.
 - Whoever is in the gym or at the railings above it sees the match being played.
 

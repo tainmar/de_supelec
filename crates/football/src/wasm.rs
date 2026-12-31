@@ -82,6 +82,7 @@ pub extern "C" fn view(slot: usize) -> *const f32 {
             m.style[1],
             m.ball.fire as u8 as f32,
             me.map_or(0.0, |h| m.players[h.player as usize].rest.max(0.0)),
+            m.level as f32,
         ]);
         for (i, pl) in m.players.iter().enumerate() {
             v.extend([

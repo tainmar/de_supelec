@@ -418,7 +418,28 @@ export const SCENARIOS = {
   async football(phone, { shot, note, tell }) {
     await phone.enter('Zinedine');
     await phone.until(() => window.__S.foot.playing && window.__S.foot.last, { seconds: 30 });
-    const step = 1000 / 30;
+    const step = 1000 / 30, server = () => phone.page.evaluate(() => window.__check.match);
+    // Alone, one chooses the opponents and plays at once. Whoever never chose begins with the easy ones.
+    const level = () => phone.page.evaluate(() => [window.__S.foot.last.level, [...document.querySelectorAll('#footReady .flevels .on')].map((b) => b.textContent).join()]);
+    await phone.until(() => window.__S.foot.last.level === 1, { seconds: 5 });
+    for (const [i, name] of [[3, 'Difficile'], [2, 'Moyen']]) {
+      await phone.tap(`#footReady .flevels button:nth-child(${i})`);
+      await phone.until((i) => window.__S.foot.last.level === i, { seconds: 5, arg: i });
+      await phone.frames(2);
+      assert.deepEqual(await level(), [i, name]);
+    }
+    assert.deepEqual(await misplaced(phone, '#foot'), []);
+    await phone.frames(1, step, { drawn: true });
+    await shot('warm-up');
+    // from a tap to the ball in play: seconds of the match, not of this machine
+    const starts = async (button) => {
+      const { tick } = await server();
+      await phone.tap(button);
+      for (let i = 0; (await server()).phase !== 'Play'; i++) { assert.ok(i < 100, JSON.stringify(await server())); await phone.frames(3, step); }
+      const waited = ((await server()).tick - tick) / 60;
+      assert.ok(waited < 5, `${waited} s between the tap and the kick-off`);
+    };
+    await starts('#footGo');
     assert.deepEqual(await misplaced(phone, '#foot'), []);
     let last = null, goals = 0, shooting = false, half = false, moves = 0;
     for (let i = 0; i < 2400; i++) {
@@ -451,11 +472,25 @@ export const SCENARIOS = {
     assert.ok(moves > 0 && last.style[0] + last.style[1] > 0, 'the moves work, and give style');
     const unlit = await phone.page.evaluate(() => window.__S.foot.stage.bodies.filter((b) => { let lit = false; b?.root.traverse((o) => { lit ||= o.isSkinnedMesh && /strip evening/.test(o.material.customProgramCacheKey()); }); return !lit; }).length);
     assert.equal(unlit, 0, 'players in their strip have the light of the evening');
-    await phone.frames(10, step); await phone.frames(1, step, { drawn: true });
+    await phone.frames(50, step); await phone.frames(1, step, { drawn: true });
     await shot('final whistle');
-    assert.match(await text(phone, '#footSay'), /Victoire|nul/i);
+    const [ours, theirs] = last.team ? [...last.server.score].reverse() : last.server.score;
+    assert.equal(await text(phone, '#footEndTitle'), ours > theirs ? 'Victoire !' : ours < theirs ? 'Défaite' : 'Match nul');
+    assert.equal(await text(phone, '#footResult'), last.server.score.join(' – '));
+    // each goal has its scorer, under the team it counts for
+    const listed = await phone.page.evaluate(() => [0, 1].map((i) => document.querySelector(`#footSide${i} p`).textContent.split(', ').reduce((n, t) => n + (t && Number(t.match(/×(\d+)$/)?.[1] ?? 1)), 0)));
+    assert.deepEqual(listed.map(Number), last.server.score);
+    assert.match(await text(phone, '#footBest'), /^Action du match .+ : .+/);
+    for (const [width, height] of [[568, 320], [667, 375], [932, 430], [1024, 768], [phone.width, phone.height]]) {
+      await phone.page.setViewportSize({ width, height });
+      await phone.frames(2);
+      assert.deepEqual([width, ...await misplaced(phone, '#footEnd')], [width]);
+    }
     note(`${last.server.score.join(' - ')} after ${Math.round(last.server.tick / 60)} s of play, ${moves} moves`);
     assert.equal(await text(phone, '#footGoals'), last.server.score.join(' – '));
+    // the same opponents again, in one tap
+    await starts('#footAgain');
+    assert.deepEqual([(await server()).score, (await level())[0], await phone.page.locator('.screen:not(.hidden)').count()], [[0, 0], 2, 0]);
     await phone.tap('#footMenu'); await phone.tap('#footLeave');
     await phone.frames(20);
     assert.ok(!await phone.visible('.screen'), 'no menu stays open');
@@ -861,7 +896,7 @@ export const SCENARIOS = {
   // A football match that ends during the cut: whoever comes back is told how, once.
   async 'last-whistle'(first, { shot }) {
     await onABadNetwork(first, 'foot', async (phone, network, server) => {
-      const end = () => text(phone, '#footSay.on');
+      const end = () => text(phone, '#footEnd:not(.hidden)');
       await phone.enter('Zinedine');
       let code, state = {}, speed = 1;
       while (!code) { code = (await (await fetch(server.url + '/foot/matches')).json())[0]?.code; await sleep(100); }
@@ -881,14 +916,15 @@ export const SCENARIOS = {
         speed = 1;
         await sleep(300);
         await backAgain(phone, network);
-        await phone.until(() => /Match nul|Victoire/.test(document.querySelector('#footSay.on')?.textContent), { seconds: 5 });
-        assert.doesNotMatch(await end(), /revanche/, 'too late to say when');
+        await phone.until(() => /Match nul|Victoire|Défaite/.test(document.querySelector('#footEnd:not(.hidden)')?.textContent), { seconds: 5 });
         await shot('told afterwards', phone);
-        await phone.page.evaluate(() => document.getElementById('footSay').classList.remove('on'));
+        await sleep(500); // a tap that comes sooner was meant for the match
+        await phone.tap('#footAgain');
+        await phone.until(() => document.getElementById('footEnd').classList.contains('hidden'), { seconds: 5 });
         await cutOff(phone, network);
         await backAgain(phone, network);
         await sleep(500);
-        assert.doesNotMatch(await end().catch(() => ''), /Match nul|Victoire/, 'once');
+        assert.doesNotMatch(await end().catch(() => '') + await text(phone, '#footSay.on').catch(() => ''), /Match nul|Victoire|Défaite/, 'once');
       } finally { clearInterval(clock); hand.terminate(); }
     }, fastServer);
   },

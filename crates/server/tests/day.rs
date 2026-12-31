@@ -4,7 +4,7 @@ use common::{Drive, join, seeded_room};
 use server::day::Hour;
 use server::people::{PATHS, Person};
 use server::room::Room;
-use sim::math::hypot;
+use sim::math::{cos, hypot, sin};
 use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
@@ -208,4 +208,76 @@ fn the_same_seed_gives_the_same_day() {
     assert_eq!(a, b);
     assert_ne!(a, other);
     assert_eq!(a.iter().map(|p| p.0).collect::<HashSet<_>>().len(), a.len(), "each their number");
+}
+
+/// Those who leave together walk side by side, do not lose each other, and stop together.
+#[test]
+fn friends_walk_together_and_stay_together_where_they_arrive() {
+    let mut r = seeded_room("campus", 3);
+    let (a, _) = join(&mut r, "Alice");
+    let air = r.world.point_contents(r.players[&a].sim.origin);
+    let mut with: HashMap<usize, usize> = HashMap::new(); // who has set off with whom
+    let (mut walked, mut along, mut near, mut abreast, mut inside) = (0, 0, 0, 0, 0);
+    let (mut arrived, mut together) = (0, 0);
+    for _ in 0..900 {
+        r.steps(64);
+        let all = &people(&r).all;
+        for (i, p) in all.iter().enumerate().filter(|(_, p)| p.walking()) {
+            walked += 1;
+            let Some(f) = p.friend() else { continue };
+            with.insert(i, f);
+            along += 1;
+            let far = apart(p, &all[f]);
+            near += usize::from(far < 90.0);
+            abreast += usize::from((22.0..48.0).contains(&far));
+            inside += usize::from(r.world.point_contents([p.x, p.y, p.z + 36.0]) != air);
+        }
+        with.retain(|&i, &mut f| {
+            let (p, q) = (&all[i], &all[f]);
+            if p.walking() || q.walking() {
+                return p.place == q.place; // one of them has fled, or already goes elsewhere
+            }
+            arrived += 1;
+            together += usize::from(p.is_with(q));
+            false
+        });
+    }
+    let share = |n: usize, of: usize| n as f64 / of as f64;
+    println!("{along} of {walked} along, near {near}, abreast {abreast}, {together} of {arrived} together, {inside} in a wall");
+    assert!(share(along, walked) > 0.2, "{along} of {walked} walk with somebody");
+    assert!(share(near, along) > 0.95, "{near} of {along} are close to their friend");
+    assert!(share(abreast, along) > 0.6, "{abreast} of {along} are at their side, or right behind");
+    assert!(arrived > 60 && share(together, arrived) > 0.9, "{together} of {arrived} stop together");
+    assert_eq!(inside, 0, "times somebody walks in a wall");
+}
+
+/// And they talk on the way: whoever walks behind them hears it.
+#[test]
+fn friends_talk_while_they_walk() {
+    let mut r = seeded_room("campus", 3);
+    let (a, ear) = join(&mut r, "Alice");
+    let mut heard = 0;
+    for _ in 0..6 {
+        // two who have just set off for somewhere far
+        let two = |r: &Room| {
+            people(r).all.iter().enumerate().find_map(|(i, p)| p.friend().filter(|_| p.length() - p.s > 2500.0).map(|f| [i, f]))
+        };
+        let pair = (0..600).find_map(|_| {
+            r.steps(64);
+            two(&r)
+        });
+        let pair = pair.expect("somebody sets off with a friend");
+        ear.forget();
+        for _ in 0..25 {
+            let p = &people(&r).all[pair[0]];
+            let at = [p.x - cos(p.yaw.to_radians()) * 120.0, p.y - sin(p.yaw.to_radians()) * 120.0, p.z + 36.0];
+            r.put(a, at);
+            r.steps(64);
+        }
+        let ids = pair.map(|i| people(&r).all[i].id);
+        let says = |id: usize| ear.events("ev", "say").iter().any(|e| e["n"] == id);
+        heard += usize::from(ids.into_iter().all(says));
+    }
+    println!("heard {heard}");
+    assert!(heard >= 3, "{heard} pairs of 6 speak on their way");
 }

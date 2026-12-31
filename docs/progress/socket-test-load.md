@@ -36,4 +36,10 @@ Keep #91 in draft. In a separate local combination with #76 at `c8579b4`, the re
 
 An isolated diagnostic for [slow-arrival-crowd](slow-arrival-crowd.md) used the existing `fastServer` clock at speed 1 for the second phone. With server seeds 1 and 2, the visitor met only two people. With seed 2010, ten consecutive visits met four people each and saw the guide for 809 to 813 frames. The 4G settings and every assertion were unchanged. This experiment ran outside the regular check. Keep other scenarios on their own seed and retest after any change to the population.
 
-Next, check whether [load-after-cut](load-after-cut.md) and [slow-arrival-crowd](slow-arrival-crowd.md) have moved forward. The latter shares its file with #76, #84, #86, #87 and #88. Check the latest dev with these changes and get independent QA again before marking this ready. Keep the thresholds and report any failure.
+With #91 applied to `e0041d8`, `npm test` passed 158 Rust and 233 JavaScript tests. All 42 JavaScript files ran once, peak concurrency one. Players received 321, 321, 320 and 320 snapshots and all reached acknowledgement 609.
+
+On `d3ff181`, an isolated replay of [football-resume-stick](football-resume-stick.md) caught a fall at the one-second sample. The thumb was down, the client had sent direction (90, -90) in packet 428 and the server acknowledged 426. Speed went from zero to 2.7 in 400 ms without lifting the thumb. The subsequent repair in #76 checks the direction after a fall. Both football and campus reconnections passed on `e881ea2`. Only [slow arrival](slow-arrival-crowd.md) failed on that base, with three people in 733 frames with the guide.
+
+Independent QA on #91 combined with `e881ea2` passed 40/41 steps, 166 Rust and 236 JavaScript tests. All 42 files ran once, peak one. The socket file ran alone for 12.7 s. Stability 4/5, other areas unchanged. Slow arrival met five people. The score appeared once as expected in `last-whistle`, but a list logo failed to decode during the cut. This second QA refusal leaves #91 in draft.
+
+Next, handle the logo failure in a separate repair (`list-logos-after-cut`). Then check #91 with the updated base and seek independent QA. Keep the thresholds and report any failure. The slow arrival scenario still shares its file with #92.

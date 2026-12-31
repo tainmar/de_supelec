@@ -2,6 +2,8 @@
 //   node tools/map/paths.mjs
 // Writes maps/campus.paths.json: for each place, a few spots where one can stand, and the way from each spot to the
 // middle of the place and from there to the middle of every other place. Points are [x, y, floor, free space around].
+// The ways that were there and still hold are kept as they were: a new building does not move the people at the other end of
+// the campus. Delete the file first to draw them all again.
 // To run again when walls, doors or furniture move: test/people.test.mjs tells when the paths no longer fit the map.
 import fs from 'node:fs';
 import { parseMap } from '../../shared/mapdata.js';
@@ -264,6 +266,18 @@ function line(back, to, between = false) {
   return measured(whole).map(([x, y, z, free]) => [x, y, Math.round(z - FEET), free]);
 }
 
+const file = new URL('../../maps/campus.paths.json', import.meta.url);
+const before = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : { places: [], routes: {} };
+const drawn = (name) => before.places.findIndex((p) => p.name === name);
+// Whether a way that was there still holds: a body walks along it, with as much room as it tells.
+function holds(way) {
+  const all = way.map(([x, y, z, free]) => [x, y, z + FEET, free]);
+  return all.every((q, i) => !i || walks(all[i - 1], q)) && measured(all).length === way.length;
+}
+const same = (a, b) => a.slice(0, 3).join() === b.slice(0, 3).join();
+// It stays, unless there is now one between the same two points that is much shorter.
+const kept = (was, now) => (was && same(was[0], now[0]) && same(was.at(-1), now.at(-1)) && length(was) < length(now) * 1.05 + 8 && holds(was) ? was : now);
+
 const ok = [], routes = {};
 for (const p of places) {
   const w = ways(p.hub);
@@ -271,10 +285,14 @@ for (const p of places) {
   // not those one has to leave the place to reach
   p.spots = p.spots.filter((n) => w.cost[n] < 120 + (Math.hypot(X[n] - X[p.hub], Y[n] - Y[p.hub]) / G) * 5);
   p.out = p.spots.map((n) => line(w.back, n)); // from the middle to the spot
-  ok.forEach((q, i) => { routes[`${i}-${ok.length}`] = line(w.back, q.hub, true).reverse(); });
+  const own = before.places[drawn(p.name)]?.spots ?? [];
+  if (own.length >= p.out.length && own.every((way) => same(way[0], p.out[0][0]) && holds(way))) p.out = own;
+  ok.forEach((q, i) => {
+    const [a, b] = [drawn(q.name), drawn(p.name)], was = before.routes[`${a}-${b}`] ?? before.routes[`${b}-${a}`]?.toReversed();
+    routes[`${i}-${ok.length}`] = kept(was, line(w.back, q.hub, true).reverse());
+  });
   ok.push(p);
 }
-const file = new URL('../../maps/campus.paths.json', import.meta.url);
 fs.writeFileSync(file, `{"places":[\n${ok.map((p) => JSON.stringify({ name: p.name, spots: p.out })).join(',\n')}],\n"routes":{\n${Object.entries(routes).map(([k, v]) => `"${k}":${JSON.stringify(v)}`).join(',\n')}}}\n`);
 console.log(ok.map((p) => `${p.name} (${p.out.length})`).join(', '));
 console.log(Object.keys(routes).length, 'ways,', (fs.statSync(file).size / 1024).toFixed(0), 'KB');

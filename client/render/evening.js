@@ -3,6 +3,7 @@
 // Counter-Strike keeps the light of its map.
 // The shaders (surface.js, trees.js, grass.js) take what is here with their define EVENING. No pass is added to draw it.
 import * as THREE from '/vendor/three.module.js';
+import { softness } from './looks.js';
 import { AIR_GLSL } from './fine.js';
 
 export let evening = false;
@@ -145,16 +146,17 @@ function eveningBody(material) {
 export function otherColours(material, { sheet, cell, was, now }) {
   const m = material.clone(), own = {
     sheet: { value: sheet }, cell: { value: new THREE.Vector4(...cell) }, was: { value: new THREE.Vector3(...was) },
+    soft: { value: new THREE.Vector3(...now.map((c, k) => (c ? softness(was[k], c) : 1))) },
     changed: { value: new THREE.Vector3(...now.map((c) => (c ? 1 : 0))) }, cloth: { value: now.map((c) => c ?? new THREE.Color()) },
   };
   m.onBeforeCompile = (shader) => {
     material.onBeforeCompile(shader);
     Object.assign(shader.uniforms, own);
-    shader.fragmentShader = 'uniform sampler2D sheet;\nuniform vec4 cell;\nuniform vec3 was, changed;\nuniform vec3 cloth[3];\n' + shader.fragmentShader.replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
+    shader.fragmentShader = 'uniform sampler2D sheet;\nuniform vec4 cell;\nuniform vec3 was, soft, changed;\nuniform vec3 cloth[3];\n' + shader.fragmentShader.replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
       {
         // all or nothing, but for the edges: a tenth of a white shirt is a lot on a black one
         vec3 where = clamp(texture2D(sheet, cell.xy + vMapUv * cell.zw).rgb * 1.5 - 0.25, 0.0, 1.0) * changed;
-        vec3 folds = (dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) + 0.006) / (was + 0.006);
+        vec3 folds = pow((dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) + 0.006) / (was + 0.006), soft);
         diffuseColor.rgb = min(mix(diffuseColor.rgb, cloth[0] * folds.x, where.x), 1.0);
         diffuseColor.rgb = min(mix(diffuseColor.rgb, cloth[1] * folds.y, where.y), 1.0);
         diffuseColor.rgb = min(mix(diffuseColor.rgb, cloth[2] * folds.z, where.z), 1.0);

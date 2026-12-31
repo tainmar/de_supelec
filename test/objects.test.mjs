@@ -27,6 +27,13 @@ test('the furniture of one floor is not drawn with that of the floor below', () 
   }
 });
 
+test('what can only be seen from inside a building is apart from its neighbours, and says from where', () => {
+  const entities = ['', '0 0 0 9 9 9, 0 0 9 5 5 20'].map((seenfrom, i) => ({ classname: 'env_prop', kind: 'table', origin: `${100 + i * 60} 100 18`, ...(seenfrom && { seenfrom }) }));
+  const from = [...furnish(entities, () => [0, 0], false)].filter(Boolean).map((b) => b.from);
+  assert.ok(from.includes(null));
+  assert.deepEqual(from.find(Boolean), [[0, 0, 0, 9, 9, 9], [0, 0, 9, 5, 5, 20]]);
+});
+
 test('a jacket covers the top of the back of its chair, however few its triangles', () => {
   for (const coarse of [false, 1, 2]) {
     let worn = 0;

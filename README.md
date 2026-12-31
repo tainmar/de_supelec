@@ -258,7 +258,7 @@ Furniture, belongings and cars are modelled in code in `client/objects/`, one fi
 - What a bullet can break in a match is modelled inside `m.fragile(…)` (`cup()` and `bottle()` of `small.js`). A new texture of wall that is neither plaster nor concrete is named in `client/render/marks.js`, which chooses the mark a bullet leaves on it.
 - `shape.js` has the modelling tools (rounded boxes, tubes, turned shapes, free surfaces; fewer triangles on phones, fewer still in low quality), `colors.js` the plain colours, `small.js` what stands on tables and shelves. Textured materials are in `FURNITURE`, in `client/render/materials.js`.
 - To improve an object, edit its function and reload the catalogue: it changes everywhere in the maps, which need no recompiling.
-- To add one, write its function and its card, then place it in a zone with an `env_prop` entity: `kind` (name of the card), `origin`, `angles` (`0 yaw 0`), `look` (variant). For what stands on a counter, keep the origin on the floor and give the counter's top as `height`. Add the `NULL` block if players should bump into it.
+- To add one, write its function and its card, then place it in a zone with an `env_prop` entity: `kind` (name of the card), `origin`, `angles` (`0 yaw 0`), `look` (variant). For what stands on a counter, keep the origin on the floor and give the counter's top as `height`. Add the `NULL` block if players should bump into it. In a room without a window, `seenfrom` tells from which boxes of space it can be seen at all (`x0 y0 z0 x1 y1 z1`, separated by commas): it is not drawn from anywhere else.
 
 ## Credits and licences
 

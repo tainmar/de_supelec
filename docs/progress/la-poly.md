@@ -5,7 +5,7 @@ priority: P1
 domain: graphics
 gpu: yes
 assignee: JustinPar
-files: maps/, client/objects/poly.js, client/objects/index.js, client/objects/colors.js, client/render/interior.js, client/render/materials.js, client/render/textures.js, client/render/trim.js, client/render/details.js, client/render/props.js, client/radar.js, shared/maps.js, shared/places.js, crates/sim/src/campus.rs, shared/doors.js, crates/sim/src/doors.rs, tools/map/compile.mjs, tools/map/light.mjs, tools/map/paths.mjs, tools/map/settle.mjs, client/assets/light/, client/assets/sight.bin.gz
+files: maps/, client/objects/poly.js, client/objects/index.js, client/objects/colors.js, client/render/world.js, client/render/walls.js, client/render/occlusion.js, client/render/interior.js, client/render/materials.js, client/render/textures.js, client/render/trim.js, client/render/details.js, client/render/props.js, client/radar.js, shared/maps.js, shared/places.js, crates/sim/src/campus.rs, shared/doors.js, crates/sim/src/doors.rs, tools/map/compile.mjs, tools/map/light.mjs, tools/map/paths.mjs, tools/map/settle.mjs, client/assets/light/, client/assets/sight.bin.gz
 ---
 
 Asked by Justin, a former student, who drew it from memory, corrected the plans three times and approved the fourth version. He gave photos of the time, which are not in the repository. The building already stood on the map as a closed white box, between the school and the halls of residence A and B.
@@ -36,6 +36,7 @@ Built: the volumes, the materials, the furniture, the names shown on arrival. Th
 - **The light is not computed.** Justin looks at pictures and approves the room first. Until then the campus falls back on the light of the compiler, everywhere, and one test says so on purpose: « the light of the campus was computed for the faces that the map has now ». Then `npm run light`, on the machine with the graphics card.
 - With the light of the compiler, thin bright lines show in some corners: the live shadow of the sun leaks through walls of 12 units. The computed light says where the sun does not come, and they should go. To be looked at.
 - The panels of the white fronts are drawn with the computed light only.
+- The phone has little margin left outside. With a computed light standing in for the real one, the worst views of 840 around the building are 270 draws out of 320 and 299,492 triangles out of 300,000, the latter under the overhanging corner with the eyes on the school, not on the poly. With the light of the compiler there are some 21,000 triangles more outside, which is over: do not merge before the light is computed. Measure again after it.
 - The people of the campus do not sit there: nobody sits anywhere yet but in the lecture theatres.
 
 **To be confirmed by Justin**, built as on the plan:

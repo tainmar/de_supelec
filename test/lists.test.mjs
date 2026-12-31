@@ -4,10 +4,14 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
+import { registerHooks } from 'node:module';
 import { LISTS, PANELS, PANEL_HEAD, SCREEN, YEARS, WATCH_REACH, listsOf, watchable, yearsOf } from '../shared/lists.js';
 import { placeAt, PLACES } from '../shared/places.js';
 import { ROOT, SERVER } from './server.mjs';
 import { openMap } from './map-tools.mjs';
+
+// the addresses of the page
+registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL(`..${name}`, import.meta.url).href : name, context) });
 
 test('every year from 1993 to 2017, each list once, each logo in its file', () => {
   assert.deepEqual(YEARS.map((y) => y.year), Array.from({ length: 25 }, (_, i) => 1993 + i));
@@ -64,4 +68,39 @@ test('the page may show the player of YouTube, and no other site', async () => {
     assert.match(policy, /frame-src https:\/\/www\.youtube-nocookie\.com$/);
     assert.match(policy, /script-src 'self'/);
   } finally { server.kill(); }
+});
+
+test('a logo that a cut keeps from coming is asked for again, and one that is wrong is told', async (t) => {
+  const { hangLists } = await import('../client/render/lists.js'), THREE = await import('/vendor/three.module.js');
+  const pen = new Proxy({}, { get: () => () => ({ width: 1, addColorStop() {} }), set: () => true }), asked = [], told = [];
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  t.mock.method(console, 'info', () => {});
+  t.mock.method(console, 'warn', (...m) => told.push(m.join(' ')));
+  let network = 'cut';
+  Object.assign(globalThis, { document: { createElement: () => ({ getContext: () => pen }) }, createImageBitmap: async () => ({ width: 10, height: 10 }) });
+  t.mock.method(globalThis, 'fetch', async (url) => {
+    asked.push(url);
+    if (network === 'cut') throw new TypeError('Failed to fetch');
+    return network === 'wrong' ? { ok: false, status: 404 } : { ok: true, blob: async () => ({}) };
+  });
+  const settle = () => new Promise((r) => setImmediate(r)), all = Object.values(LISTS).filter((l) => l.logo).length;
+  const look = async (load) => { for (const { x, y, z } of PANELS) load({ x, y: z[0], z: -(y[0] + y[1]) / 2 }); await settle(); };
+  const load = hangLists(new THREE.Group(), 1, true);
+  await look(load);
+  assert.equal(new Set(asked).size, all);
+  asked.length = 0;
+  network = 'well';
+  await look(load);
+  assert.equal(asked.length, 0, 'not at each frame');
+  t.mock.timers.tick(5000);
+  await look(load);
+  assert.equal(new Set(asked).size, all, 'the network is back');
+  assert.deepEqual(told, []);
+  asked.length = 0;
+  t.mock.timers.tick(60000);
+  await look(load);
+  assert.equal(asked.length, 0, 'once they are there');
+  network = 'wrong';
+  await look(hangLists(new THREE.Group(), 1, true));
+  assert.ok(told.length && told[0].includes('404'));
 });

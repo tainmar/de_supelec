@@ -5,8 +5,8 @@ priority: P2
 domain: gameplay
 gpu: no
 assignee: JustinPar
-files: crates/football/, crates/football-server/, client/football/
-merged: 2026-12-31 06:40
+files: crates/football/, crates/football-server/, client/football/, client/render/lists.js
+merged: 2026-12-31 07:10
 ---
 
 ## What the player will see
@@ -38,7 +38,7 @@ The test `a_level_is_felt` plays 30 of each: the beginner looks every 0.45 s, ru
 
 The first QA (31 December 2026) refused it: whoever came during the end had an empty screen while the others waited for them; the level chosen by somebody who had left stayed for the one who remained; and « L’ordinateur joue pour toi » showed at the kick-off after a rematch. The three are repaired, with `whoever_comes_during_the_end_can_read_it_and_be_ready`, `nobody_plays_at_the_level_that_somebody_else_chose` and the scenarios `football` and `last-whistle`, which fail without the repairs.
 
-The second QA approved it, with two small faults left, repaired since (`once_the_friend_has_left_one_has_ones_own_level_back`): the match that started as soon as the friend had left was not at one's own level, and a level tapped during « Reconnexion… » was lost.
+The second QA approved it, with two small faults left, repaired since: the match that started as soon as the friend had left was not at one's own level (`once_the_friend_has_left_one_has_ones_own_level_back`), and a level tapped during « Reconnexion… » was lost. The third asked for a test of the second one: the scenario `last-whistle` taps « Difficile » then « Revanche » during a cut, and fails when nothing is sent again. That scenario also showed that a cut left the logos of the lists missing in the corridor of the clubs for the rest of the visit: they are asked for again (`test/lists.test.mjs`).
 
 A match for two was played to the end, a computer and a phone: both ready, the end on each screen, one goes home, the other plays again at once.
 

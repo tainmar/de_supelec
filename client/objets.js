@@ -2,6 +2,7 @@
 // The light is that of a neutral studio, not of the game. #kind in the address opens an object.
 import * as THREE from '/vendor/three.module.js';
 import { cafeSheet } from './objects/cafe-print.js';
+import { carSheets } from './objects/car.js';
 import { pcScreen } from './objects/old-pc.js';
 import { OrbitControls } from '/vendor/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from '/vendor/jsm/environments/RoomEnvironment.js';
@@ -45,6 +46,10 @@ function material(name) {
     const map = new THREE.CanvasTexture(cafeSheet());
     map.colorSpace = THREE.SRGBColorSpace;
     m = new THREE.MeshStandardMaterial({ map, roughness: 0.8 });
+  } else if (name === 'cars') {
+    const [map, matt] = carSheets().map((sheet) => new THREE.CanvasTexture(sheet));
+    map.colorSpace = THREE.SRGBColorSpace;
+    m = new THREE.MeshStandardMaterial({ map, roughnessMap: matt, metalnessMap: matt, metalness: 1 });
   } else if (name === 'coolerGlass') {
     m = new THREE.MeshStandardMaterial({ color: 0xc3e6ee, transparent: true, opacity: 0.15, roughness: 0.08, depthWrite: false });
   } else if (name === 'palette') {

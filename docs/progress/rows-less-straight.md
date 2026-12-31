@@ -26,15 +26,20 @@ Serves: a campus that looks lived in. The player will see, in the restaurant and
 
 Seen by the QA of the new version. The other rooms are done: see `natural-placement.md`.
 
-Found: `settle` draws the disorder of each table without its neighbours, so two of them often came out at nearly the same angle. Measured on the compiled map, against the nearest table of the same kind: 60 tables of the lecture theatres out of 147 within 0.3 degrees of it, and two tables of the restaurant at 0.01 degrees, with the same look and the same draw of chairs.
+Found: `settle` draws the disorder of each table without its neighbours, so two of them often came out at nearly the same angle. Measured on the compiled map, against the nearest table of the same kind: 60 tables of the lecture theatres out of 147 within 0.3 degrees of it, and two tables of the restaurant at 0.01 degrees, with the same look and the same draw of chairs. And they hardly turned: 0.9 degrees at most in the lecture theatres, most of them under 0.5, where `docs/ART.md` asks 2 or 3.
 
-Now `spread` in `tools/map/settle.mjs`, called by the compiler after `settle`, draws again a table of a row (`lecture`, `canteen`) that is within 0.35 degrees of a neighbour already placed, within 120: the best of twelve draws, by the same rule. Nothing turns further than before: 0.9 degrees at most in the lecture theatres.
+First attempt, refused by the QA: drawing again those alike their neighbour. Counted right, but nobody could see it.
+
+Now:
+- A table of a row (`lecture`, `canteen`) turns by 1.5 to 3 degrees (`least` in `LOOSE`, `tools/map/settle.mjs`).
+- `spread`, called by the compiler after `settle`, draws again, up to 48 times, a table within 0.35 degrees of a neighbour already placed within 120, and never keeps a draw that goes into one of them. Failing that, it only turns it where the sources put it.
+- The restaurant had 5 pairs of tables going into each other, by up to 3.2: none left.
 
 ## Proof
 
-- Compiled map: 0 tables of the lecture theatres out of 147 within 0.3 degrees of their neighbour (60 before), 0 pairs in the restaurant (2 before).
-- `test/settle.test.mjs`, « in a row of tables, no two neighbours line up again »: fails on the map of `dev`, passes on the new one.
-- Only the entities differ between the maps of `dev` and the new ones, in `campus` and `de_supelec`: 67 tables of kind `lecture` or `canteen`. Planes, brushes and faces are the same: the light stays as it is.
-- `npm run check`: 49 steps, all well (690 s). The bots still cross these rooms.
-- The lecture theatre: [before](img/rows-amphi-before.webp), [after](img/rows-amphi-after.webp). The restaurant: [before](img/rows-ru-before.webp), [after](img/rows-ru-after.webp). Less than a degree: one sees it in the tables put end to end, which no longer make one straight line.
-- What is fixed to the floor stays as it was: the seats and benches of the lecture theatres are not of these kinds, and those marked `still` are left alone.
+- Compiled map: 0 tables of the lecture theatres out of 147 within 0.3 degrees of their nearest neighbour (60 before). In the restaurant, one pair remains parallel, at `-177 -740` and `-67 -740`: put end to end, two turned tables would go into each other. Their chairs differ, which the criterion allows.
+- `test/settle.test.mjs`: « in a row of tables, no two neighbours line up again » fails on the map of `dev`; « the tables drawn again stay within their rule, out of the walls and out of each other » fails on the first attempt (1.98 into each other). Both pass now.
+- Only the entities differ between the maps of `dev` and the new ones, in `campus` and `de_supelec`: 167 tables of kind `lecture` or `canteen`. Planes, brushes and faces are the same. The light was not computed again: a table moves by 3.5 at most, under one luxel of 16, and its old shadow stays under it.
+- `npm run check`: 49 steps, all well (636 s). The bots still cross these rooms.
+- The first row of a lecture theatre, from above: [before](img/rows-amphi-before.webp), [after](img/rows-amphi-after.webp). The restaurant: [before](img/rows-ru-before.webp), [after](img/rows-ru-after.webp). It shows from near, and where tables stand side by side; from the back of a room, little.
+- What is fixed to the floor: these tables stand on feet, on a flat floor. Nothing in `amphis.map` or `ru.map` is marked `still`.

@@ -20,7 +20,9 @@ function frame(w, d, bar, thick) {
   const pos = [], idx = [];
   for (const [x, z, bw, bd] of [[0, -(d + bar) / 2, w + bar * 2, bar], [0, (d + bar) / 2, w + bar * 2, bar], [-(w + bar) / 2, 0, bar, d], [(w + bar) / 2, 0, bar, d]]) {
     const b = new THREE.BoxGeometry(bw, thick, bd).translate(x, 0, z), base = pos.length / 3;
-    pos.push(...b.attributes.position.array); idx.push(...Array.from(b.index.array, (k) => k + base));
+    // its faces, six indices each: +x, -x, +y, -y, +z, -z. Not the one against the ceiling, nor the ends against another bar
+    const seen = Array.from(b.index.array).filter((_, i) => { const face = Math.floor(i / 6); return face !== 2 && !(x && face > 3); });
+    pos.push(...b.attributes.position.array); idx.push(...seen.map((k) => k + base));
   }
   const g = new THREE.BufferGeometry();
   g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -42,10 +44,11 @@ function louvres(c) {
   c.fillStyle = 'rgba(70,70,68,0.8)'; c.fillRect(0, 76, 1024, 8);
 }
 
-// Saucer of cream glass hanging under the ceiling, open at the top: its profile, and how much each part glows.
-function dome() {
-  const profile = [[0, -13], [5, -12.8], [10, -12], [14, -10.4], [16.4, -8], [17, -6.6], [16.6, -6.2], [15, -8.4], [8, -10.4], [0, -11]];
-  const g = new THREE.LatheGeometry(profile.map(([x, y]) => new THREE.Vector2(x, y)), 24), p = g.attributes.position, color = [];
+// Saucer of cream glass hanging under the ceiling, open at the top: its profile, and how much each part glows. The inside is not
+// modelled: one would have to be above it.
+function dome(sides) {
+  const profile = [[0, -13], [5, -12.8], [10, -12], [14, -10.4], [16.4, -8], [17, -6.6], [16.6, -6.2]];
+  const g = new THREE.LatheGeometry(profile.map(([x, y]) => new THREE.Vector2(x, y)), sides), p = g.attributes.position, color = [];
   for (let i = 0; i < p.count; i++) {
     const r = Math.hypot(p.getX(i), p.getZ(i)) / 17, k = p.getY(i) > -6.7 ? 3 : 1.1 + 1.5 * Math.max(0, 1 - r * r) + 0.5 * r ** 8;
     color.push(k, k * 0.82, k * 0.45);
@@ -55,8 +58,9 @@ function dome() {
 }
 
 // spots: [{ point, kind }], detectors: points of the ceiling (three.js axes). kind: 'tray', 'dome' or 'panel'.
-export function hangLamps(group, spots, detectors, aniso) {
-  const m = new THREE.Matrix4();
+// light: a phone, where what is round has fewer sides. Those of the whole map are drawn at once: a hundred detectors in a picture.
+export function hangLamps(group, spots, detectors, aniso, light = false) {
+  const m = new THREE.Matrix4(), sides = (n, few) => light ? few : n;
   const hang = (geo, mat, drop, points) => {
     if (!points.length) { geo.dispose(); mat.map?.dispose(); mat.dispose(); return null; }
     const lamps = new THREE.InstancedMesh(geo, mat, points.length);
@@ -66,7 +70,10 @@ export function hangLamps(group, spots, detectors, aniso) {
     return lamps;
   };
   const of = (kind) => spots.filter((s) => s.kind === kind).map((s) => s.point);
-  hang(new THREE.CylinderGeometry(3.4, 2.4, 2, 14), plain(0.55, 0.54, 0.5), 1, detectors);
+  const body = new THREE.CylinderGeometry(3.4, 2.4, 2, sides(14, 8)), [, above] = body.groups; // the side, what is against the ceiling, the underside
+  body.setIndex(Array.from(body.index.array).toSpliced(above.start, above.count));
+  body.clearGroups();
+  hang(body, plain(0.55, 0.54, 0.5), 1, detectors);
 
   const down = (w, d) => new THREE.PlaneGeometry(w, d).rotateX(Math.PI / 2);
   hang(down(94, 14), new THREE.MeshBasicMaterial({ map: canvasTexture(1024, 160, louvres, aniso), color: new THREE.Color(8.5, 8, 7) }), 0.5, of('tray'));
@@ -81,8 +88,8 @@ export function hangLamps(group, spots, detectors, aniso) {
   hang(frame(TILE - 3, TILE - 3, 1.3, 0.8), plain(0.72, 0.72, 0.7), 0.4, panels);
 
   const domes = of('dome');
-  hang(dome(), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0, domes);
-  hang(new THREE.CylinderGeometry(0.5, 0.5, 11, 8), plain(0.5, 0.45, 0.36), 5.5, domes);
+  hang(dome(sides(24, 16)), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0, domes);
+  hang(new THREE.CylinderGeometry(0.5, 0.5, 11, sides(8, 5), 1, true), plain(0.5, 0.45, 0.36), 5.5, domes);
   const halo = hang(down(110, 110), new THREE.MeshBasicMaterial({ // the light it throws on the ceiling
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: new THREE.Color(1.3, 0.95, 0.45),
     map: canvasTexture(256, 256, (c) => {
@@ -94,7 +101,7 @@ export function hangLamps(group, spots, detectors, aniso) {
   if (halo) halo.renderOrder = 1;
   // round air diffusers between the domes: dark rings
   const vents = domes.map((p) => new THREE.Vector3(p.x + 78, p.y, p.z + 40));
-  hang(new THREE.CircleGeometry(11, 32).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ map: canvasTexture(128, 128, (c) => {
+  hang(new THREE.CircleGeometry(11, sides(32, 16)).rotateX(Math.PI / 2), new THREE.MeshBasicMaterial({ map: canvasTexture(128, 128, (c) => {
     [[64, '#8d8579'], [55, '#2a2723'], [47, '#7d766b'], [40, '#25221f'], [32, '#736c62'], [25, '#211f1c'], [16, '#6b655c'], [8, '#2a2723']].forEach(([r, f]) => { c.fillStyle = f; c.beginPath(); c.arc(64, 64, r, 0, 7); c.fill(); });
   }, aniso) }), 0.6, vents);
 }

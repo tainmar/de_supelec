@@ -130,6 +130,26 @@ test('from afar, a phone draws cars, library shelves and the tables of the RU wi
   assert.ok([...furnish(entities, () => [0, 0], 2)].filter(Boolean).every((b) => !b.afar), 'not where one shoots');
 });
 
+test('a shape turned around an axis has no triangle without a surface, where it closes', () => {
+  for (const coarse of [0, 1, 2, 3]) for (const axis of [0, 1, 2]) {
+    const m = new Mesher(coarse);
+    m.use(1);
+    m.turn([10, 20, 30], [[0, 0], [3, 0], [4, 2], [1, 5], [0, 6]], 12, axis);
+    const [{ pos, idx }] = m.batches.values(), p = pos.done(), list = idx.done(), at = (i) => [0, 1, 2].map((k) => p[i * 3 + k]);
+    const sides = new Set(Array.from({ length: p.length / 3 }, (_, i) => at(i).map((v) => v.toFixed(3)).join())).size - 2;
+    assert.equal(list.length / 3, (sides / 3) * 6, 'two tips, and two bands of two triangles for each side');
+    for (let i = 0; i < list.length; i += 3) {
+      const [a, b, c] = [0, 1, 2].map((k) => at(list[i + k])), u = b.map((v, k) => v - a[k]), w = c.map((v, k) => v - a[k]);
+      assert.ok(Math.hypot(u[1] * w[2] - u[2] * w[1], u[2] * w[0] - u[0] * w[2], u[0] * w[1] - u[1] * w[0]) > 0.01, `triangle ${i / 3}`);
+    }
+  }
+});
+
+test('the shelves of the library are drawn bay by bay on a phone: only the nearest have to be whole', () => {
+  const entities = [0, 1, 2, 3].map((i) => ({ classname: 'env_prop', kind: 'stack', origin: `${60 + i * 100} 100 238`, angles: '0 0 0' })), count = (phone) => [...furnish(entities, () => [0, 0], 2, phone)].filter((b) => b?.material === 'palette').length;
+  assert.deepEqual([count(true), count(false)], [2, 1]);
+});
+
 test('from afar, what stands beside a table of the RU stays as it is: a plant keeps its leaves', () => {
   const at = (kind, i) => ({ classname: 'env_prop', kind, origin: `${100 + i * 60} 100 18`, angles: '0 30 0' });
   const count = (entities) => new Map([...furnish(entities, () => [0, 0], 2, true)].filter((b) => b?.afar).map((b) => [b.material, [b.near[1], b.beyond[1], b.idx.length]]));

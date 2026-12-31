@@ -37,10 +37,11 @@ html:not(.touch) .touch-only, html.touch .mouse-only { display: none !important;
 
 /* ------------------------------------------------ screens */
 .screen { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(5, 6, 8, .55); z-index: 20; padding: 16px; }
-#lobby { flex-direction: column; gap: 14px; background: radial-gradient(ellipse at 30% 20%, #2a2418 0%, #0d0f12 60%); }
-#lobby .panel { min-height: 0; }
-.contact { flex: none; max-width: 460px; margin: 0; text-align: center; text-wrap: balance; font-size: 13px; color: var(--muted); }
-.contact b { color: var(--text); font-size: 15px; }
+/* the page itself scrolls when it is too short: the line below the box takes no room from what is in it */
+#lobby { flex-direction: column; justify-content: flex-start; gap: 14px; overflow: auto; background: radial-gradient(ellipse at 30% 20%, #2a2418 0%, #0d0f12 60%); }
+#lobby .panel { flex: none; max-height: none; margin-top: auto; }
+.contact { flex: none; max-width: 460px; margin: 0 0 auto; text-align: center; text-wrap: balance; font-size: 13px; color: var(--muted); }
+.contact b { color: var(--text); font-size: 15px; white-space: nowrap; }
 .contact span { display: block; }
 .contact a { color: var(--accent); }
 @media (max-height: 800px) { .contact span { display: none; } }
@@ -77,7 +78,8 @@ html:not(.touch) .touch-only, html.touch .mouse-only { display: none !important;
 #looks input:checked + i { border-color: var(--accent); background-color: rgba(240, 185, 58, .2); }
 #looks input:focus-visible + i { outline: 2px solid var(--text); outline-offset: 1px; }
 #looks:disabled { opacity: .5; }
-#lobbyMsg { min-height: 20px; color: #ffb3ab; font-size: 14px; }
+#lobbyMsg { color: #ffb3ab; font-size: 14px; }
+#lobbyMsg:empty { display: none; }
 #nameBox { display: flex; flex-direction: column; gap: 8px; }
 #nameInput:disabled { opacity: .75; }
 #account { font-size: 13px; }
@@ -412,6 +414,11 @@ html.touch .buyitem b { display: none; }
   #lobby .panel > .quality { grid-area: 1 / 2; margin-left: 8px; }
   #lobby .quality { flex-direction: column; align-items: stretch; gap: 4px; }
   #lobby .ranksBtn { justify-self: start; }
+}
+@media (orientation: portrait) and (max-height: 700px) { /* a phone held upright, with the bars of its browser */
+  #lobby { gap: 8px; }
+  #lobby .panel { padding: 16px 24px; gap: 10px; }
+  #lobby h1 { font-size: 36px; }
 }
 @media (max-height: 500px) {
   #lobby { gap: 6px; }

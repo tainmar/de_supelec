@@ -16,7 +16,8 @@ Asked for by Justin (31 December 2026), who made the address for that and chose 
 
 ## Done when
 
-- The line is in sight on arrival, on a phone held both ways and on a computer, and pushes "Entrer sur le campus" out of sight on none.
+- The line is in sight on arrival wherever there is room below the box: a phone held sideways, one held upright in its browser, a computer. Elsewhere the page scrolls to it.
+- "Entrer sur le campus" and the characters are never less in sight than without the line, with the accounts on too.
 - A finger opens the mail with the address filled in.
 - Justin has seen it and agrees with the words.
 
@@ -24,4 +25,6 @@ Asked for by Justin (31 December 2026), who made the address for that and chose 
 
 Written and looked at on seven sizes of screens. The scenario `screens` now also looks at the links of the home page: it found the address half out of a small phone held upright, since repaired.
 
-Justin has seen the page and agrees with the words (31 December 2026). To be read.
+Justin has seen the page and agrees with the words (31 December 2026).
+
+The first QA refused it: on low screens the box shrank to make room for the line, and with the accounts on the characters disappeared under the button. Now the page itself scrolls, and the box takes no less than before. Compared with `dev` on 26 sizes, with and without accounts: the characters as high as before, the button as much in sight or more. The scenario `screens` looks at eight sizes with and without accounts, and failed with the refused layout. To be read again.

@@ -11,13 +11,17 @@ asked: 2026-12-30 18:00
 
 ## What the player will see
 
-La version à essayer est le vrai site, qui a reçu la livraison du 30 décembre (#75). `dev` a continué depuis. En ligne, en plus des nouveaux graphiques :
+La version à essayer est le vrai site, qui a reçu les livraisons du 30 (#75) et du 31 décembre (#94). En ligne, en plus des nouveaux graphiques :
 
 - **La première minute** : un élève avec un ballon t'accueille et t'emmène au Cratère.
 - **Le foot de Robin** : on garde le ballon, quatre gestes, une jauge de style et un super tir.
 - **Les coupures** : plus personne n'est éjecté quand le réseau tombe.
 - **Le grand plan** : toute l'école, les quêtes, et on le bouge au doigt.
 - **De nouveaux dialogues**, sans fautes, et les réglages du tir dans le menu du match.
+- **Une foule variée** : jusqu'à 24 personnes en vue, trente-deux corps, et chacun ses habits. Douze habitués ont un nom, un rôle et une histoire à suivre.
+- **Le foot plus beau** : parquet verni, numéros, vraies ombres. Le menu s'ouvre avec le deuxième pouce.
+- **Le chat** : un bouton « Envoyer », et le texte reste là si on tape à côté.
+- **Dans le match** : les balles marquent les murs, les bouteilles et les gobelets se cassent.
 - **Sur téléphone** : plus d'image figée à l'arrivée, un tiers de mémoire en moins pour les meubles, plafonds et béton qui ne brillent plus.
 
 ![L'accueil, un but, les réglages du tir, une coupure en plein match](img/check-1.webp)
@@ -38,4 +42,4 @@ Trois questions :
 2. **Les mini-jeux** : lesquels des huit de `mini-game-ideas.md`, et dans quel ordre ? Conseil : fléchettes, puis cache-cache géant.
 3. **L'image du campus** : la lumière de fin d'après-midi partout, et le désordre (chaises tirées, vestes, sacs), on garde comme ça ?
 
-Déjà connu, inutile de le signaler : le gardien et les tacles au foot (`football-gestures`, pour Robin). Dans `dev` et pas encore en ligne, inutile de les chercher sur le site : les personnages plus variés (#69), les nouveaux graphismes du foot (#78), les meubles qui ne flottent plus quand on se retourne (#83), le menu du foot au deuxième pouce (#85). Le deuxième point, `check-2`, porte sur eux.
+Déjà connu, inutile de le signaler : le gardien et les tacles au foot (`football-gestures`, pour Robin). Le deuxième point, `check-2`, porte sur le demi-tour à la cafèt’ et sur le menu du foot.

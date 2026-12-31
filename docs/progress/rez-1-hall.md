@@ -30,8 +30,8 @@ The light of `campus` and `residences`, computed on the machine with the graphic
 
 The walls are in `maps/src/residence-1.map`: the middle of the building, between the ends of the four wings, is open from the ground to a roof 6 m high; the gallery is 2 m wide, with a railing and a double door towards each wing. On the four sides without a wing, windows look over the low roofs. One does not go up there.
 
-Validated by Justin on pictures (31 December 2026): the railing of thin bars, the closed roof, no stairs, and the doors of the wings closed. Supposed: the windows of the first floor.
+Validated by Justin on pictures (31 December 2026): the railing of thin bars, the closed roof, no stairs, and the doors of the wings closed. Supposed: the windows of the first floor. Seen again with the light, he had the pillar in the middle of the hall removed: the eight others, under the gallery, stay.
 
 The paths, what is seen from where and the light are computed (31 December 2026). In the hall, a phone in medium quality draws at most 75 meshes and 88,000 triangles.
 
-Left: the full check and the QA.
+Left: the same without the pillar, the full check and the QA.

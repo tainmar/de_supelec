@@ -1,11 +1,12 @@
 ---
 title: When the guide waits, the way to them shows on the floor
-status: in-progress
+status: done
 priority: P2
 domain: gameplay
 gpu: no
 assignee: JustinPar
 files: crates/server/src/guide.rs, crates/server/src/ways.rs, crates/server/tests/guide.rs, client/guide.js, client/render/trail.js, test/guide.test.mjs, tools/check/scenarios.mjs
+merged: 2026-12-31 21:17
 ---
 
 ## What the player will see
@@ -28,6 +29,10 @@ The mark over the head of the guide moves over the line meanwhile: towards the g
 
 The first QA (31 December 2026) refused it. Where no way led, the server looked for one at each step, forty times the work of a visit: now four seconds later at the soonest, and a test counts. In the classes beside the way, whoever walked against the wall had no line: hence their own steps. The strokes jumped twice a second, the words lay on the invitation to a match, and the line showed with the guide in plain sight.
 
+The second one refused it too: once moved up, « Passer » was under the zone of the thumb that turns the view, and did nothing while the line showed. The scenario `newcomer` now looks, at each step, at what a finger meets there. The third one approved it.
+
+Left as it is: more than 900 units away while the guide waits at the door, the visit ends (`LET_GO`, older than this).
+
 ## Proof
 
 - `whoever_stays_behind_a_railing_finds_the_way_shown_on_the_floor`: a newcomer who goes straight towards the guide and never comes closer than 110, 130, 160 or 190. Before, all four stayed against a railing until the guide gave up; now they are at the pitch after 81 to 95 seconds.
@@ -37,3 +42,5 @@ The first QA (31 December 2026) refused it. Where no way led, the server looked 
 - [On the stairs](img/guide-line.webp), on a phone.
 - `npm run check` with the graphics card, against `dev`: 53 steps of 53, no more draw calls nor triangles than before. The line is one more file, for newcomers only.
 - Laying the line on the floor takes 0.3 ms for 25 metres of it, twice a second.
+- QA, third pass: approved, 4 everywhere, at 667x375, 844x390 and 915x412, and on a computer without touch. Three visits of three found the line again after walking off while the guide waited at the door; nothing showed in two normal visits.
+- Not checked: a real phone, the sound, two newcomers whose lines show at the same moment.

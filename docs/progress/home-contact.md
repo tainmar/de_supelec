@@ -10,7 +10,7 @@ files: client/index.html, client/style.css, tools/check/scenarios.mjs
 
 ## What the player will see
 
-Below the box of the home page: « Un lieu te manque ? On t’y ramène. », and the address to write to, contact@bije.dev. On a tall enough screen, a line says what for: a school, a holiday camp, the house of one's grandparents.
+Below the box of the home page: « Un lieu te manque ? On t’y ramène. », and the address to write to, contact@bije.dev. On a tall enough screen, a line says what for: « Maison de famille, domaine, école, village : on les reconstruit, et tu y invites les tiens. »
 
 Asked for by Justin (31 December 2026), who made the address for that and chose to show it.
 
@@ -24,4 +24,4 @@ Asked for by Justin (31 December 2026), who made the address for that and chose 
 
 Written and looked at on seven sizes of screens. The scenario `screens` now also looks at the links of the home page: it found the address half out of a small phone held upright, since repaired.
 
-Left: Justin's opinion on the words.
+Justin has seen the page and agrees with the words (31 December 2026). To be read.

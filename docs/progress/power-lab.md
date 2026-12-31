@@ -1,6 +1,7 @@
 ---
 title: « La fosse », the lab of power electronics (B1-57)
-status: in-progress
+status: check-utilisateur
+asked: 2026-12-31 03:07
 priority: P1
 domain: graphics
 gpu: yes
@@ -27,7 +28,9 @@ A new place at the end of the north-east wing, from the main hall: a gallery tha
 
 ## Where it stands
 
-The map, the objects, the light and their tests are written, and played. Two reviews refused it on 30 December 2026: what they found is repaired, and the QA judges it a third time.
+The map, the objects, the light and their tests are written, and played. Two reviews refused it on 30 December 2026; the third approved it on the 31st, every grade at 4. It waits for a former student, and for a real phone.
+
+The third review found one place that changed: the green floor under the stairs of the gym lost its reflections. The lab took their place, see `reflections-pushed-out`.
 
 What the second review found, and what became of it:
 

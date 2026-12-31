@@ -170,28 +170,110 @@ export function dressBody(root) {
   if (evening) root.traverse((o) => { if (o.isMesh && o.material.isMeshStandardMaterial) o.material = eveningBody(o.material); });
 }
 
-// The shadow at the feet, and the one that someone in the sun throws on the ground: one quad for both, as before.
+// The shadow at the feet, and the one that someone in the sun throws on the ground: one mesh for both, a disc of SPOKES around
+// them and a strip of ROWS that leads away from the sun. Each point of it lies on what is below, laid by `lay`: across the way
+// of the light, up from the feet, and along it (a part of the whole length for the strip).
+const SPOKES = 12, ROWS = [0, 0.09, 0.21, 0.36, 0.54, 0.76, 1], DISC = 1 + 2 * SPOKES, POINTS = DISC + 3 * ROWS.length;
+const AT_FEET = 22, BESIDE = 12; // how far the shadow of the feet goes, and the other one to each side
+const STEP = 14, DROP = 90; // what still is the same ground, one step up or down; how far below somebody who jumps it is looked for
+const spokes = Array.from({ length: SPOKES }, (_, i) => [Math.cos((i / SPOKES) * Math.PI * 2), Math.sin((i / SPOKES) * Math.PI * 2)]);
+
+export function flatShadow() {
+  const out = new Float32Array(POINTS * 3), set = (i, ...at) => out.set(at, i * 3);
+  spokes.forEach(([a, b], i) => { set(1 + i, a * AT_FEET / 2, 0, b * AT_FEET / 2); set(1 + SPOKES + i, a * AT_FEET, 0, b * AT_FEET); });
+  ROWS.forEach((t, j) => { for (const k of [-1, 0, 1]) set(DISC + j * 3 + k + 1, k * BESIDE, 0, t); });
+  return out;
+}
+
+// Lays the shadow of somebody on what is under them. ground(x, y, from, to): the height of what is there between these two
+// heights of the map, or null; feet: [x, y, z]; away: the direction of the shadow on the map; long: its length. Where the ground
+// stops, at the edge of a table or in front of a wall, the shadow stops. Returns how high above the ground they are, or null
+// when there is none.
+const FLAT = flatShadow();
+export function lay(out, ground, [x, y, z], [ax, ay], long) {
+  const height = (across, along, from, reach = STEP) => ground(x + ax * along + ay * across, y + ay * along - ax * across, from + reach, from - reach);
+  const under = height(0, 0, z - (DROP - STEP) / 2, (DROP + STEP) / 2);
+  if (under === null) return null;
+  out.set(FLAT);
+  for (let i = 0; i < POINTS; i++) out[i * 3 + 1] = under - z;
+  // level all around, as nearly everywhere: nothing more to look for
+  const level = (h) => h !== null && Math.abs(h - under) < 0.3;
+  if ([0, 3, 6, 9].every((i) => level(height(spokes[i][0] * AT_FEET, spokes[i][1] * AT_FEET, under))) && ROWS.every((t) => level(height(0, t * long, under)))) return z - under;
+  // the last point from there that is still on this ground, as a part of the way
+  const reach = (from, a0, b0, a1, b1) => {
+    let on = 0, off = 1;
+    for (let i = 0; i < 5; i++) { const t = (on + off) / 2; if (height(a0 + (a1 - a0) * t, b0 + (b1 - b0) * t, from) === null) off = t; else on = t; }
+    return on;
+  };
+  spokes.forEach(([a, b], i) => {
+    let far = AT_FEET, h = height(a * far, b * far, under);
+    if (level(h)) return;
+    if (h === null) { far *= reach(under, 0, 0, a * far, b * far); h = height(a * far, b * far, under) ?? under; }
+    const half = height(a * far / 2, b * far / 2, under) ?? under;
+    out.set([a * far / 2, half - z, b * far / 2], (1 + i) * 3);
+    out.set([a * far, h - z, b * far], (1 + SPOKES + i) * 3);
+  });
+  let last = under, end = null;
+  for (let j = 0; j < ROWS.length; j++) {
+    const at = (DISC + j * 3) * 3;
+    if (end) { out.copyWithin(at, end, end + 9); continue; }
+    let along = ROWS[j] * long, h = height(0, along, last);
+    if (h === null) { // the end of the ground, or a wall
+      const before = ROWS[j - 1] * long;
+      along = before + (along - before) * reach(last, 0, before, 0, along);
+      h = height(0, along, last) ?? last;
+      end = at;
+    }
+    for (const k of [-1, 0, 1]) {
+      let across = k * BESIDE, side = k ? height(across, along, h) : h;
+      if (side === null) { across *= reach(h, 0, along, across, along); side = height(across, along, h) ?? h; }
+      out.set([across, side - z, along / long], at + (k + 1) * 3);
+    }
+    last = h;
+  }
+  return z - under;
+}
+
+const shadowShape = () => {
+  const g = new THREE.BufferGeometry(), idx = [], ring = (i) => i % SPOKES;
+  for (let i = 0; i < SPOKES; i++) {
+    const a = 1 + i, b = 1 + ring(i + 1), c = a + SPOKES, d = b + SPOKES;
+    idx.push(0, a, b, a, c, d, a, d, b);
+  }
+  for (let j = 0; j + 1 < ROWS.length; j++) for (const k of [0, 1]) { const a = DISC + j * 3 + k, c = a + 3; idx.push(a, a + 1, c + 1, a, c + 1, c); }
+  g.setAttribute('position', new THREE.BufferAttribute(Float32Array.from({ length: POINTS * 3 }, (_, i) => (i % 3 ? 0 : i / 3)), 3)); // which point it is
+  g.setIndex(idx);
+  return g;
+};
+let shape = null;
+
 export function castShadow() {
-  const g = new THREE.PlaneGeometry(1, 1).translate(0, 0.5, 0);
+  const spots = { value: FLAT }, high = { value: 0 };
   const m = new THREE.ShaderMaterial({
-    uniforms: SUN, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
-    blending: THREE.MultiplyBlending,
+    uniforms: { ...SUN, get sunOn() { return SUN.sunOn; }, spots, high }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+    side: THREE.DoubleSide, blending: THREE.MultiplyBlending,
     vertexShader: /* glsl */`
       uniform vec3 sunDir;
+      uniform vec3 spots[${POINTS}];
       varying vec2 vAt; // across, and along the shadow: 0 at the feet, 1 at the head
+      varying float vFeet; // 1 on the disc, 0 on the strip
       varying vec3 vPlace;
       void main() {
         vec2 away = -normalize(sunDir.xz);
         float len = min(70.0 * length(sunDir.xz) / max(sunDir.y, 0.05), 330.0);
-        vec2 at = vec2(position.x * 44.0, mix(-22.0, len + 8.0, position.y));
+        vec3 spot = spots[int(position.x)];
+        vFeet = position.x < ${DISC}.0 - 0.5 ? 1.0 : 0.0;
+        vec2 at = vec2(spot.x, vFeet > 0.5 ? spot.z : spot.z * (len + 8.0));
         vec4 feet = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-        vPlace = feet.xyz + vec3(away.x * at.y - away.y * at.x, 0.7, away.y * at.y + away.x * at.x);
+        vPlace = feet.xyz + vec3(away.x * at.y - away.y * at.x, spot.y + 0.7, away.y * at.y + away.x * at.x);
         vAt = vec2(at.x, at.y / len);
         gl_Position = projectionMatrix * viewMatrix * vec4(vPlace, 1.0);
       }`,
     fragmentShader: AIR_GLSL + SUN_AT + /* glsl */`
       varying vec2 vAt;
+      varying float vFeet;
       varying vec3 vPlace;
+      uniform float high; // of the feet over the ground
       float limb(vec2 p, vec2 a, vec2 b, float r, float soft) {
         vec2 d = b - a; float t = clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0);
         return smoothstep(r + soft, r - soft, length((p - a - d * t)));
@@ -199,22 +281,41 @@ export function castShadow() {
       void main() {
         float len = min(70.0 * length(sunDir.xz) / max(sunDir.y, 0.05), 330.0);
         vec2 onGround = vec2(vAt.x, vAt.y * len);
-        float feet = smoothstep(20.0, 2.0, length(onGround * vec2(1.0, 1.15)));
+        float feet = smoothstep(20.0, 2.0, length(onGround * vec2(1.0, 1.15))) * (1.0 - clamp(high / 60.0, 0.0, 0.8));
         vec3 k = mix(vec3(1.0), vec3(0.5, 0.52, 0.6), feet);
-        vec2 p = vec2(vAt.x, vAt.y * 70.0); // as if it stood up
+        if (vFeet > 0.5) { gl_FragColor = vec4(k, 1.0); return; }
+        vec2 p = vec2(vAt.x, vAt.y * 70.0 - high); // as if it stood up
         float s = mix(1.2, 3.6, clamp(vAt.y, 0.0, 1.0));
         float body = max(max(limb(p, vec2(-4.0, 0.0), vec2(-3.2, 32.0), 3.2, s), limb(p, vec2(4.0, 0.0), vec2(3.2, 32.0), 3.2, s)), max(limb(p, vec2(0.0, 36.0), vec2(0.0, 52.0), 8.2, s), limb(p, vec2(0.0, 63.0), vec2(0.0, 65.0), 4.2, s)));
         body *= sunAt(vPlace + vec3(0.0, 4.0, 0.0) + sunDir * 6.0) * sunOn;
         // what is left without the sun: blue outdoors, the light of the lamps in a room
         vec3 light = airLight(vPlace + vec3(0.0, 8.0, 0.0), vec3(0.0, 1.0, 0.0)), sun = vec3(${SUNLIGHT.map((x) => x.toFixed(2)).join(', ')}) * max(sunDir.y, 0.0) * 0.85;
-        k = min(k, mix(vec3(1.0), light / (light + sun), body));
-        gl_FragColor = vec4(k, 1.0);
+        // the darker of the two, and the disc has already done its part
+        gl_FragColor = vec4(min(k, mix(vec3(1.0), light / (light + sun), body)) / k, 1.0);
       }`,
   });
-  const mesh = new THREE.Mesh(g, m);
+  const mesh = new THREE.Mesh(shape ??= shadowShape(), m);
   mesh.frustumCulled = false;
   mesh.renderOrder = 1;
+  mesh.onGround = { spots, high, at: null, own: null };
   return mesh;
+}
+
+// The shadow of a body follows what it stands on. feet: [x, y, z] on the map; near: how far they have to move for it to be laid
+// again. Says whether it was.
+export function layShadow(mesh, world, feet, near = 1.5) {
+  const mine = mesh?.onGround;
+  if (!mine || (mine.at && Math.hypot(feet[0] - mine.at[0], feet[1] - mine.at[1], feet[2] - mine.at[2]) < near)) return false;
+  const { x, y, z } = SUN.sunDir.value, flat = Math.hypot(x, z) || 1, long = Math.min((70 * flat) / Math.max(y, 0.05), 330) + 8;
+  const high = lay(mine.own ??= new Float32Array(POINTS * 3), (px, py, from, to) => {
+    const t = world.traceLine([px, py, from], [px, py, to]);
+    return t.startsolid || t.fraction === 1 ? null : t.endpos[2];
+  }, feet, [-x / flat, z / flat], long);
+  mine.at = feet.slice();
+  mine.spots.value = high === null ? FLAT : mine.own;
+  mine.high.value = high ?? 0;
+  mesh.visible = high !== null;
+  return true;
 }
 
 // ------------------------------------------------------------------ the picture

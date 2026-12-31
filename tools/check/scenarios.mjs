@@ -30,8 +30,9 @@ const misplaced = (phone, root) => phone.page.evaluate((root) => {
 const SIZES = [[667, 375], [844, 390], [932, 430], [375, 667], [430, 932], [1024, 768]];
 
 // A server whose time passes as the clock does, or faster: a minute goes by while the phone waits a few seconds.
-async function fastServer() {
-  const server = await startServer(), hand = new WebSocket(server.url.replace('http', 'ws') + '/ws'), { stop } = server;
+// seed: another crowd.
+async function fastServer(seed = 1) {
+  const server = await startServer({ seed }), hand = new WebSocket(server.url.replace('http', 'ws') + '/ws'), { stop } = server;
   await new Promise((ok) => { hand.on('open', ok); });
   let last = performance.now(), due = 0;
   const clock = setInterval(() => {
@@ -250,7 +251,7 @@ export const SCENARIOS = {
   },
 
   // A newcomer on a slow 4G: whoever comes to meet them is themselves from the first to the last picture, and so is everybody.
-  async 'slow-arrival'(first, { shot, note }) {
+  async 'slow-arrival'(first, { gpu, shot, note }) {
     await onABadNetwork(first, '', async (phone) => {
       await phone.cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 100, downloadThroughput: 5e6 / 8, uploadThroughput: 2e6 / 8 });
       await phone.enter('Camille');
@@ -277,15 +278,34 @@ export const SCENARIOS = {
           if (guide?.shown) { seen.guide++; if (guide.body.standIn) seen.wrong.push('the guide is not themselves'); }
         };
       });
+      // the processor draws one picture a second: the page then lives without drawing, but for the pictures one looks at
+      if (!gpu) {
+        const shoot = phone.shot.bind(phone), draw = (on) => phone.page.evaluate((on) => { const { composer: c } = window.__S; c.real ??= c.render; c.render = on ? c.real : () => {}; }, on);
+        phone.shot = async (file) => { await draw(true); await sleep(1500); await shoot(file); await draw(false); };
+        await draw(false);
+      }
       await phone.until(() => window.__S.guide.lesson?.stage === 'meet', { seconds: 30 });
       await sleep(1000);
       await shot('slow-arrival', phone);
-      await sleep(15000);
+      // The forecourt may be almost empty at that moment: they go in, as newcomers do, to where there are always people.
+      const yaw = (degrees) => phone.page.evaluate((degrees) => { window.__S.yaw = degrees; }, degrees);
+      for (const to of [[67, -2060], [50, -1800], [120, -1500], [144, -1340]]) { // through the doors, past the pillar, wherever they had arrived
+        for (let i = 0; i < 40; i++) {
+          const at = await phone.at();
+          if (Math.hypot(to[0] - at[0], to[1] - at[1]) < 40) break;
+          await yaw(angle(at, to));
+          await phone.stick(0, 1);
+          await sleep(200);
+        }
+      }
+      await phone.stick();
+      for (const degrees of [130, 180, 60, 10, 90]) { await yaw(degrees); await sleep(1500); }
+      await shot('inside', phone);
       const { wrong, met, guide } = await phone.page.evaluate(() => ({ ...window.__seen, met: window.__seen.met.size }));
       assert.deepEqual([...new Set(wrong)], []);
-      assert.ok(guide > 60 && met > 3, `the guide in ${guide} pictures, ${met} people in all`);
+      assert.ok(guide > 60 && met > 3, `the guide in ${guide} pictures, ${met} people in all, from ${(await phone.at()).map(Math.round)}`);
       note(`${met} people met`);
-    }, undefined, { newcomer: true });
+    }, () => fastServer(2), { newcomer: true });
   },
 
   // A door is opened with the yellow button, and walked through.

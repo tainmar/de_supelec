@@ -1,10 +1,11 @@
 ---
 title: « La poly », the party hall, with the coopé, the stu and the radio
-status: in-progress
+status: done
 priority: P1
 domain: graphics
 gpu: yes
 assignee: JustinPar
+merged: 2026-12-31 09:10
 files: maps/, client/objects/poly.js, client/objects/index.js, client/objects/colors.js, client/render/world.js, client/render/walls.js, client/render/occlusion.js, client/render/interior.js, client/render/materials.js, client/render/textures.js, client/render/trim.js, client/render/details.js, client/render/props.js, client/radar.js, shared/maps.js, shared/places.js, crates/sim/src/campus.rs, shared/doors.js, crates/sim/src/doors.rs, tools/map/compile.mjs, tools/map/light.mjs, tools/map/paths.mjs, tools/map/settle.mjs, tools/map/sight.mjs, client/assets/light/, client/assets/sight.bin.gz, test/props.test.mjs
 ---
 
@@ -42,7 +43,7 @@ The QA refused it once, on 31 December 2026, for two things, both repaired:
 - Between the stage, the loudspeakers and a flight case, one dropped into a pocket and could only jump out. An invisible block fills it, and a test looks for such pockets every 10 cm of both floors.
 - On the doorstep, seen from behind as one plays, 350,000 triangles for a limit of 300,000 (300,000 on `dev`), most of them the furniture of the halls of residence behind their panes. From outside, it is now drawn from 23 metres rather than from 45: 217,000. The scenario `poly` stands there, then goes in to the bar, and counts for the budgets.
 
-Left for later: a dark stain on the floor of the coopé near (-5757, 3258), and straight-edged steps of light on two ceilings.
+What is left for later is in `poly-leftovers`.
 
 **Not certain, and kept as they are** until other former students have walked through it (Justin, 31 December 2026):
 
@@ -63,3 +64,15 @@ The people of the campus do not sit there: nobody sits anywhere yet but in the l
 - The toilets are one room for all: eight cubicles, four urinals, four basins, white tiles.
 - A stage of six blocks at the tip of the big room, and three barriers before it.
 - What stands in the stores, on the shelves of the bar and on the walls. The drinks are invented, no brand is shown, and the stores have no plate.
+
+## Proof
+
+`npm run check -- --gpu --against origin/dev` on 31 December 2026: 47 steps of 47. Worst of the views: 244 draws, 267,000 triangles, 238.5 MB of textures, 101.3 MB of geometry, 9.5 MB to download.
+
+The QA approved it at its second reading, on the same day:
+
+- Thirty walks off the stage with the stick, five starts and six directions: free again every time. A search of the whole building with its doors open finds no other pocket.
+- Around the entrance, 728 views from behind the player: 251,302 triangles and 264 draws at worst, 93 views over the limit before. On the way to the halls of residence, 600 views: 267,930 and 261.
+- Eight walks past the halls of residence: what appears or vanishes behind their panes changes 0.24 % of the picture at most.
+
+Online since 31 December 2026, 09:13: walked from the forecourt to the poly in 45 s on the real address, without an error.

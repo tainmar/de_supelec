@@ -2686,17 +2686,21 @@ function frame(now) {
       audio.setListener(filmed.ear ?? camera.position, tmpF, camera.up);
     } else updateCamera(now, alpha, dt);
     if (bench) {
+      bench.step('joueurs', began);
       const { eye, pitch, yaw } = bench.frame(now);
       setCameraFrom(eye, pitch, yaw);
     }
     if (S.stroll) people.update(renderTime(), dt, camera, S.world, S.worldRenderer.mirror?.visible ? S.worldRenderer : null);
+    bench?.step('gens');
     openEye(outputPass, S.worldRenderer.fineLight, filmed?.eye ?? camera.position, dt, now); // the camera of a match is behind a wall
     labels.update(camera, now, hud.hintBox, cutBox);
     utility.update(serverNow(), camera, S.world);
     effects.update(dt);
     S.worldRenderer.update(camera, S.cafe, serverNow(), filmed?.eye);
     reflectSelf(dt);
+    bench?.step('décor');
     if (S.connected && !games.taken) updateHud(now, dt);
+    bench?.step('affichage');
 
     // view model
     const st = S.alive ? S.pred : null;
@@ -2730,6 +2734,7 @@ function frame(now) {
     if (viewPass.enabled) lightWeapon(dt, camera, viewScene, vsun, viewFill, rim, S.worldRenderer);
     drawPart(quality.level === 'high' ? 1 : sharpness.part); // each time: a new size of the window takes the buffers back to the whole
     for (let i = bench?.details?.repeat ?? 1; i > 0; i--) composer.render(dt);
+    bench?.step('dessin');
   }
   bench?.worked(performance.now() - began);
 }

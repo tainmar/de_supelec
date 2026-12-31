@@ -1,7 +1,7 @@
 // The walk that measures how smoothly a phone draws the campus, and what is made of its measures.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { Bench, Walk, Details, usual, summary, phoneName, slowedDown, passages, course, SPEED } from '../client/bench.js';
+import { Bench, Walk, Details, usual, summary, phoneName, slowedDown, passages, course, longest, SPEED } from '../client/bench.js';
 import { Quality, PARTS, PHONE_PARTS } from '../client/quality.js';
 import { openMap, stroll, near } from './map-tools.mjs';
 
@@ -91,7 +91,7 @@ test('both measures go to their result, whatever comes from the address of the p
   const before = Object.keys(page).map((k) => [k, Object.getOwnPropertyDescriptor(globalThis, k)]);
   for (const [k, value] of Object.entries(page)) Object.defineProperty(globalThis, k, { value, configurable: true, writable: true });
   try {
-    const renderer = { getContext: () => ({ getExtension: () => null, getParameter: () => 'a graphics card', drawingBufferWidth: 1266, drawingBufferHeight: 585 }) };
+    const renderer = { getContext: () => ({ getExtension: () => null, getParameter: () => 'a graphics card', drawingBufferWidth: 1266, drawingBufferHeight: 585 }), info: { memory: { textures: 1, geometries: 1 }, programs: [] } };
     for (const [details, result] of [[false, /^60 images\/s en moyenne, 60 pour/], [undefined, /^60 images/], [() => {}, /^Grand hall, en ms par image : tout 4,2 ;/]]) {
       elements.clear();
       const bench = new Bench({ renderer, quality: new Quality({ phone: true }), ready: () => true, enter() {}, details });
@@ -118,6 +118,23 @@ test('both measures go to their result, whatever comes from the address of the p
 test('a measure over plain http says that it cannot be trusted', () => {
   assert.match(slowedDown({ isSecureContext: false }).join(), /https/);
   assert.deepEqual(slowedDown({ isSecureContext: true }), []);
+});
+
+test('the longest pictures tell when they were, what the page did and what it sent for the first time', () => {
+  const memory = { textures: 40, geometries: 200 }, programs = Array(30), said = {};
+  const bench = Object.assign(Object.create(Bench.prototype), { renderer: { info: { memory, programs } }, walk: new Walk(), ready: () => true, note: said, steps: [], did: [], fresh: {}, long: [], times: [], parts: [], work: [], working: 0, start: 1000, last: 1000 });
+  const before = globalThis.innerWidth;
+  Object.assign(globalThis, { innerWidth: 844, innerHeight: 390 });
+  try {
+    let now = 1000;
+    const picture = (long, ...steps) => { bench.frame(now); steps.forEach(([name, ms]) => bench.steps.push([name, ms])); bench.worked(steps.reduce((n, [, ms]) => n + ms, 0)); now += long; };
+    for (let i = 0; i < 90; i++) picture(20, ['gens', 1], ['dessin', 3]);
+    memory.textures += 2; programs.length++;
+    picture(504, ['gens', 0.4], ['décor', 12.4], ['dessin', 480]);
+    for (let i = 0; i < 9; i++) picture(20 + i, ['gens', 1], ['dessin', 3]);
+    bench.frame(now);
+    assert.deepEqual(longest(bench.long), ['504 ms à 1,8 s, calcul 493 (décor 12, dessin 480), +2 textures, +1 programmes', '28 ms à 2,5 s, calcul 4 (gens 1, dessin 3)', '27 ms à 2,5 s, calcul 4 (gens 1, dessin 3)']);
+  } finally { globalThis.innerWidth = before; }
 });
 
 test('the slowest passages of the walk come first, with when they were', () => {

@@ -5,7 +5,7 @@ priority: P1
 domain: performance
 gpu: no
 assignee: JustinPar
-merged: 2026-12-31 18:38
+merged: 2026-12-31 18:30
 files: client/people.js, client/main.js, client/render/world.js, tools/check/scenarios.mjs, tools/check/index.mjs, test/crowd.test.mjs
 ---
 

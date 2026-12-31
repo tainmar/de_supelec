@@ -88,7 +88,7 @@ export function hangLamps(group, spots, detectors, aniso, light = false) {
   hang(frame(TILE - 3, TILE - 3, 1.3, 0.8), plain(0.72, 0.72, 0.7), 0.4, panels);
 
   const domes = of('dome');
-  hang(dome(sides(24, 16)), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0, domes);
+  hang(dome(sides(24, 20)), new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }), 0, domes);
   hang(new THREE.CylinderGeometry(0.5, 0.5, 11, sides(8, 5), 1, true), plain(0.5, 0.45, 0.36), 5.5, domes);
   const halo = hang(down(110, 110), new THREE.MeshBasicMaterial({ // the light it throws on the ceiling
     transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, color: new THREE.Color(1.3, 0.95, 0.45),

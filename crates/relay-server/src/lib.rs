@@ -23,6 +23,8 @@ const EARLY: u32 = 10 * RATE;
 /// Ticks from the first who wants another race to its start, if the others say nothing; and when somebody waits for it.
 const PATIENCE: u32 = 8 * RATE;
 const NEXT: u32 = 6 * RATE;
+/// Ticks during which one may read how it ended without being taken for somebody who has left.
+const READING: u32 = 30 * RATE;
 
 /// All the tables where it is played.
 pub type Relay = Rooms<Table>;
@@ -84,7 +86,7 @@ impl Table {
         self.dress();
     }
 
-    /// Those who play keep the clothes they wear on the campus, the others get what is left.
+    /// Those who play keep the clothes they wear on the campus. The computers are students: they get what is left of theirs.
     fn dress(&mut self) {
         let all = sim::campus::LOOKS;
         let mut worn: [Option<&'static str>; 2 * TEAM] = [None; 2 * TEAM];
@@ -95,7 +97,7 @@ impl Table {
             }
         }
         let from = self.seed as usize % all.len();
-        let mut left = (0..all.len()).map(|i| all[(from + i * 4) % all.len()]);
+        let mut left = (0..all.len()).map(|i| all[(from + i * 4) % all.len()]).filter(|l| !l.starts_with("prof"));
         for i in 0..worn.len() {
             if worn[i].is_none() {
                 worn[i] = left.find(|l| !worn.contains(&Some(l)));
@@ -239,9 +241,11 @@ impl Game for Table {
     }
 
     fn hands(&mut self, slot: usize, cut: bool) -> bool {
-        // nobody has to touch anything while a neighbour drinks
-        let idle = self.race.end.is_none()
-            && (self.holder(slot / TEAM) != Some(slot) || self.race.tick < self.race.teams[slot / TEAM].beat);
+        // nobody has to touch anything while a neighbour drinks, nor while they read how it ended
+        let idle = match self.race.end {
+            None => self.holder(slot / TEAM) != Some(slot) || self.race.tick < self.race.teams[slot / TEAM].beat,
+            Some(_) => self.over < READING,
+        };
         self.people[slot].as_mut().is_some_and(|p| std::mem::take(&mut p.touched) || idle) && !cut
     }
 

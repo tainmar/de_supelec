@@ -96,9 +96,9 @@ function lead(m, r, color, a, b, { out = OUT, end = out, sag = 5, rest = -1e3, f
 }
 
 // One left in loops on a table, around (x, y).
-function coil(m, r, color, x, y, z, size = 5) {
+function coil(m, r, color, x, y, z, size = 5, n = [34, 17, 7][m.coarse]) {
   m.use(C[color]);
-  const n = [34, 17, 7][m.coarse], turns = 1.3 + r() * 0.8, a0 = r() * TAU, squash = 0.4 + r() * 0.4, t0 = r() * 3;
+  const turns = 1.3 + r() * 0.8, a0 = r() * TAU, squash = 0.4 + r() * 0.4, t0 = r() * 3;
   const path = Array.from({ length: n + 1 }, (_, i) => { const t = i / n, a = a0 + t * turns * TAU, R = size * (0.75 + 0.35 * Math.sin(a * 0.7 + t0)); return at(x, y, t0)([Math.cos(a) * R + t * 3, Math.sin(a) * R * squash, z + 0.2 + 0.35 * t]); });
   m.sweep(path, path.map((_, i) => (m.coarse < 2 && (i < 2 || i > n - 2) ? 0.36 : 0.22)), [6, 3, 3][m.coarse]);
 }

@@ -32,11 +32,12 @@ function rng(text) {
   return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
 
-// keys: those of an env_prop entity, changed in place. "still" "1" in the sources keeps it exactly where it is.
-export function settle(keys) {
+// keys: those of an env_prop entity, changed in place. "still" "1" in the sources keeps it exactly where it is. again: another
+// draw for the same place.
+export function settle(keys, again = 0) {
   const rule = LOOSE[keys.kind];
   if (!rule || keys.still) return keys;
-  const r = rng(`${keys.kind} ${keys.origin}`), some = (most) => (r() < 0.5 ? -1 : 1) * r() ** 1.4 * (most ?? 0); // often little, seldom much
+  const r = rng(`${keys.kind} ${keys.origin}${again ? ` ${again}` : ''}`), some = (most) => (r() < 0.5 ? -1 : 1) * r() ** 1.4 * (most ?? 0); // often little, seldom much
   const [x, y, z] = keys.origin.split(/\s+/).map(Number), [pitch = 0, yaw = 0, roll = 0] = (keys.angles ?? '').split(/\s+/).filter(Boolean).map(Number);
   const wild = r() < (rule.wild ?? 0) ? 3 : 1, turn = rule.round ? r() * 360 : some(rule.turn) * wild, along = some(rule.slide), rad = (Math.PI / 180);
   const free = rule.width ? Math.sin(Math.abs(turn) * rad) * rule.width : 0; // its corners clear the wall
@@ -47,4 +48,21 @@ export function settle(keys) {
   keys.angles = [pitch, round((yaw + turn + 360) % 360), round(roll + some(rule.hang))].join(' ');
   if (rule.rise) keys.height = String(round(Number(keys.height ?? 0) + some(rule.rise)));
   return keys;
+}
+
+// In a row of tables, two neighbours at the same angle line up again, and the eye finds the ruler: one of them is drawn again.
+// all: the env_prop entities of a map, in order, each settled already; sources: the same before, unchanged.
+const ROWS = new Set(['lecture', 'canteen']), APART = 0.35, NEIGHBOUR = 120; // degrees, units: the one beside it, in front, behind
+export function spread(all, sources) {
+  const yaw = (keys) => Number((keys.angles ?? '0 0 0').split(/\s+/)[1] ?? 0), at = (keys) => keys.origin.split(/\s+/).map(Number);
+  const done = [];
+  all.forEach((keys, k) => {
+    if (!ROWS.has(keys.kind) || keys.still) return;
+    const [x, y, z] = at(sources[k]), near = done.filter((o) => o.kind === keys.kind && Math.hypot(at(o)[0] - x, at(o)[1] - y) < NEIGHBOUR && Math.abs(at(o)[2] - z) < 40);
+    const gap = (t) => Math.min(...near.map((o) => { const d = Math.abs(yaw(o) - yaw(t)) % 180; return Math.min(d, 180 - d); }));
+    let best = { ...keys };
+    for (let again = 1; again <= 12 && gap(best) < APART; again++) { const t = settle({ ...sources[k] }, again); if (gap(t) > gap(best)) best = t; }
+    Object.assign(keys, best);
+    done.push(keys);
+  });
 }

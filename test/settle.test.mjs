@@ -51,3 +51,19 @@ test('rooms do not look drawn with a ruler', () => {
     assert.ok(all.length && ruled.length <= all.length * most, `${kind}: ${ruled.length} of ${all.length} at right angles`);
   }
 });
+
+test('in a row of tables, no two neighbours line up again', () => {
+  const props = map.entities.filter((e) => e.classname === 'env_prop'), seeds = new Map(map.entities.map((e, i) => [e, i % 4])); // DRAWS of client/objects/index.js
+  // the nearest table of the same kind, and how far their angles are
+  const neighbour = (all, e) => {
+    const [x, y, z] = at(e), [, o] = all.filter((t) => t !== e).map((t) => [Math.hypot(at(t)[0] - x, at(t)[1] - y, at(t)[2] - z), t]).sort((a, b) => a[0] - b[0])[0];
+    return [o, apart(yawOf(e), yawOf(o)) % 180];
+  };
+  const lecture = props.filter((e) => e.kind === 'lecture'), canteen = props.filter((e) => e.kind === 'canteen');
+  const alike = lecture.filter((e) => neighbour(lecture, e)[1] < 0.3);
+  assert.ok(lecture.length > 100 && alike.length < 20, `${alike.length} of ${lecture.length} tables of the lecture theatres at the angle of their neighbour`);
+  for (const e of canteen) {
+    const [o, by] = neighbour(canteen, e), same = (e.look ?? 'servie') === (o.look ?? 'servie') && seeds.get(e) === seeds.get(o);
+    assert.ok(by >= 0.3 || !same, `two tables of the restaurant alike at ${e.origin} and ${o.origin}`);
+  }
+});

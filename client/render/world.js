@@ -371,8 +371,10 @@ export class WorldRenderer {
   }
 
   async loadShine() {
-    const { probes } = this, picture = probes.pictured && await this.fineLight.loadShine();
-    if (!picture) return;
+    const { probes } = this;
+    if (!probes.pictured || probes.asked) return;
+    probes.asked = true; // the quality chosen before the map has already asked for it
+    const picture = await this.fineLight.loadShine();
     if (this.probes !== probes) picture.dispose(); // the quality has changed meanwhile
     else await probes.fill(picture);
   }

@@ -26,12 +26,13 @@ Found by the QA of `natural-sitting` on 31 December 2026: 9 days out of 18 are o
 
 A phone starts with nine people and gives a place to one more every half second. It did so while the photos and the furniture of the campus were still coming, and while those who had a place waited for their body: up to fourteen different bodies at once, 0.17 MB and two files each, that slowed each other down.
 
-- **No other place meanwhile.** Until the campus is in place and the nine nearest are there, nobody else gets a place, and no body is asked for somebody out of sight. Then they come one by one, as before.
+- **The nearest first.** While the campus is coming, the network only brings the bodies of the nine nearest people in sight. Whoever has one of these bodies comes too, the others wait until the campus is there, for a minute at most should something never come.
 - **Nobody looks more like somebody else.** Fewer bodies near the entrance would have done it too, at the price of twins where everybody arrives.
-- **The check plays the heaviest days** (`days`), not only the first one.
+- **The picture of the reflections was asked for twice** on a phone, and read twice: once when the quality is chosen, once with the map.
+- **The check plays the heaviest days** (`days`), not only the first one, and refuses a picture asked for twice.
 
-Measured on 24 days, in medium quality: 11.27 MB and 224 files at worst before, 10.71 MB and 218 files now, and none over. In sight on arrival: nine people instead of twelve, for the time that the campus takes to come.
+On a slow network (5 Mb/s, 100 ms, day 2), the nine nearest are there as soon as before, twelve to fifteen people about one second later. A first version held back everybody else, twins included: up to three seconds, so it was dropped.
 
-This puts off what can wait, it does not spare it: standing still, a phone has downloaded 13.6 MB after thirty seconds instead of 13.8, and the same 14.8 after a minute.
+This puts off what can wait, it does not spare it: after a minute, a phone has downloaded the same 14.8 MB.
 
-After the first QA (31 December 2026): the hurry of the arrival ends for good once the campus and the nearest people are there, after a minute at most should something never come, and somebody whose body does not come within 8 seconds no longer holds back the others.
+**Not enough yet:** 11.09 MB and 222 files at worst, instead of 11.27 and 224. What is missing is in `smaller-files`.

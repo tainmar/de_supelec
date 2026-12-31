@@ -1,10 +1,10 @@
 ---
 title: Rows of chairs that people have used
-status: ready
+status: in-progress
 priority: P2
 domain: graphics
 gpu: no
-assignee: none
+assignee: OrqueStoique21
 files: maps/src/, tools/map/settle.mjs
 ---
 
@@ -20,5 +20,8 @@ In the restaurant and the lecture theatres, chairs pushed back, tables a little 
 - Bots still cross these rooms, and no light has to be computed again: only objects move.
 
 ## Where it stands
+
+Serves: a campus that looks lived in. The player will see, in the restaurant and the lecture theatres, chairs pushed back and tables a little askew.
+
 
 Seen by the QA of the new version. The other rooms are done: see `natural-placement.md`.

@@ -107,9 +107,9 @@ fn live(seed: u64) -> Day {
     day
 }
 
-/// Eight of them, always the same.
+/// Sixteen of them, always the same.
 static DAYS: LazyLock<Vec<Day>> = LazyLock::new(|| {
-    let days: Vec<_> = [1, 2, 3, 4, 5, 6, 7, 8].map(|seed| std::thread::spawn(move || live(seed))).into();
+    let days: Vec<_> = std::array::from_fn::<_, 16, _>(|k| k as u64 + 1).map(|seed| std::thread::spawn(move || live(seed))).into();
     days.into_iter().map(|d| d.join().unwrap()).collect()
 });
 

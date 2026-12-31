@@ -16,12 +16,23 @@ test('a bubble hides neither the key one may press, nor another bubble', () => {
   labels.set('c', 'speech', 'Élève', 'À côté.', (v) => v.set(70, -25, -100));
   const box = (id) => { const l = labels.all.get(id); return { left: l.x - l.w * l.k / 2, right: l.x + l.w * l.k / 2, top: l.y - l.h * l.k, bottom: l.y }; };
   const over = (p, q) => p.left < q.right && p.right > q.left && p.top < q.bottom && p.bottom > q.top;
-  labels.update(camera, 0, null);
+  labels.update(camera, 0);
   assert.ok(over(box('a'), key), 'it would');
   const aside = box('c');
-  labels.update(camera, 0, key);
+  labels.update(camera, 0, [key]);
   assert.ok(!over(box('a'), key) && !over(box('b'), key) && !over(box('a'), box('b')));
   assert.deepEqual(box('c'), aside, 'the one beside it stays above its head');
+});
+
+test('of two bubbles over neighbours, one reads what was said first above the answer', () => {
+  const labels = new Labels({ clientWidth: 844, clientHeight: 390, append() {} }), camera = new PerspectiveCamera(60, 844 / 390, 1, 9000);
+  camera.updateMatrixWorld();
+  const y = (id) => labels.all.get(id).y, say = (id, text, x) => { labels.set(id, 'speech', 'Élève', text, (v) => v.set(x, id === 'a' ? -10 : -8, -100)); labels.update(camera, 0); };
+  say('a', 'Je t’en ai payé un hier !', 0);
+  say('b', 'Hier, c’était pour celui de lundi.', 20);
+  assert.ok(y('a') < y('b'));
+  say('a', 'Faudrait qu’on le note quelque part.', 0);
+  assert.ok(y('b') < y('a'));
 });
 
 test('while the network is away, no bubble goes behind the banner that says so', () => {
@@ -34,7 +45,7 @@ test('while the network is away, no bubble goes behind the banner that says so',
   labels.update(camera, 0);
   assert.ok(['a', 'b', 'c'].some((id) => over(box(id), banner)), 'one would');
   const aside = box('d');
-  labels.update(camera, 0, null, [banner]);
+  labels.update(camera, 0, [banner]);
   for (const id of ['a', 'b', 'c']) assert.ok(!over(box(id), banner) && box(id).top > banner.bottom, id);
   for (const [p, q] of [['a', 'b'], ['b', 'c'], ['a', 'c']]) assert.ok(!over(box(p), box(q)), p + q);
   assert.deepEqual(box('d'), aside, 'the one beside it stays above its head');
@@ -48,9 +59,9 @@ test('an invitation to a match does not cover what somebody says, with a lost ne
   const top = () => { const l = labels.all.get('a'); return l.y - l.h * l.k; };
   labels.update(camera, 0);
   assert.ok(top() < invitation.bottom, 'it would');
-  labels.update(camera, 0, null, [invitation]);
+  labels.update(camera, 0, [invitation]);
   assert.ok(top() > invitation.bottom && top() < cut.top);
-  labels.update(camera, 0, null, [cut, invitation]);
+  labels.update(camera, 0, [cut, invitation]);
   assert.ok(top() > cut.bottom, 'below both');
 });
 
@@ -63,15 +74,41 @@ test('a bubble goes beside the small map, not behind it', () => {
     labels.set('a', 'speech', 'Élève', 'Salut !', (v) => v.set(side * 100, 35, -100));
     labels.update(camera, 0);
     assert.ok(over(box(), map), 'it would');
-    labels.update(camera, 0, null, [], map);
+    labels.update(camera, 0, [map]);
     assert.ok(!over(box(), map) && box().left > 0 && box().right < 844);
     // low enough, it stays above its head
     labels.set('a', 'speech', 'Élève', 'Salut !', (v) => v.set(side * 100, -20, -100));
     labels.update(camera, 0);
     const alone = box();
-    labels.update(camera, 0, null, [], map);
+    labels.update(camera, 0, [map]);
     assert.deepEqual(box(), alone);
   }
+});
+
+test('on a phone, no bubble goes under the buttons, wherever people stand', () => {
+  const camera = new PerspectiveCamera(60, 844 / 390, 1, 9000), box = (l) => ({ left: l.x - l.w * l.k / 2, right: l.x + l.w * l.k / 2, top: l.y - l.h * l.k, bottom: l.y });
+  camera.updateMatrixWorld();
+  const over = (p, q) => p.left < q.right && p.right > q.left && p.top < q.bottom && p.bottom > q.top;
+  const at = (left, top, width, height) => ({ left, top, right: left + width, bottom: top + height });
+  // the menus, the plan, the stick, run, jump, crouch, and what one may do
+  const buttons = [at(12, 8, 191, 42), at(12, 56, 96, 96), at(42, 250, 104, 104), at(700, 209, 58, 58), at(774, 256, 58, 58), at(777, 327, 53, 53), at(568, 272, 185, 61)];
+  let hidden = 0;
+  for (let x = -110; x <= 110; x += 5) for (let y = -50; y <= 50; y += 5) {
+    const labels = new Labels({ clientWidth: 844, clientHeight: 390, append() {} });
+    labels.set('a', 'speech', 'Élève', 'Tu montes en amphi ?', (v) => v.set(x, y, -100));
+    labels.set('b', 'speech', 'Élève', 'Oui.', (v) => v.set(x + 25, y - 4, -100));
+    labels.update(camera, 0);
+    const all = [...labels.all.values()].filter((l) => l.on);
+    if (all.some((l) => buttons.some((b) => over(box(l), b)))) hidden++;
+    for (let k = 1; k <= 3; k++) labels.update(camera, k, buttons);
+    for (const l of all) {
+      const b = box(l), where = `${x} ${y}: ${JSON.stringify(b)}`;
+      assert.ok(!buttons.some((o) => over(b, o)), where);
+      assert.ok(b.left >= 0 && b.right <= 844 && b.top >= 0 && b.bottom <= 390, where);
+    }
+    if (all.length > 1) assert.ok(!over(box(all[0]), box(all[1])), `${x} ${y}`);
+  }
+  assert.ok(hidden > 200, `${hidden} would be hidden`);
 });
 
 test('a « ? » does not start a line alone', () => {

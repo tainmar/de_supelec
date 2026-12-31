@@ -30,8 +30,9 @@ vec3 airLight(vec3 p, vec3 n) {
   return fineLight(texture(airMean, at).rgb) * max(1.0 + dot(airFrom(at), n), 0.05);
 }`;
 
-const fetched = async (name) => {
-  const r = await fetch(`/client/assets/light/${name}.webp`);
+// Always asked for again: the browser may still hold the light of the version before, in which each face lies somewhere else.
+export const fetched = async (name) => {
+  const r = await fetch(`/client/assets/light/${name}.webp`, { cache: 'no-cache' });
   if (!r.ok) throw new Error(`${r.status} ${name}`);
   return createImageBitmap(await r.blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
 };

@@ -83,10 +83,17 @@ const stance = (phone) => phone.page.evaluate(() => {
   const strides = foot.playing ? foot.stage.bodies.map((b) => b.model.gait.phase) : [self, ...[...bodies.values()].map((b) => b.model)].map((m) => m.gait.phase);
   return { heard: window.__heard, strides, speed: foot.playing ? 0 : Math.hypot(...pred.velocity), walkers: foot.playing ? 0 : [...people.all.values()].filter((p) => p.pos && (p.act === 1 || p.act === 2)).length };
 });
+// Lets the page draw that many seconds. A computer that is busy elsewhere may draw nothing for a while: that does not count,
+// the game itself does not count more than a quarter of a second for a picture.
+const drawn = (phone, seconds) => phone.page.evaluate((ms) => new Promise((ok) => {
+  let last = performance.now(), sum = 0;
+  const next = (now) => { sum += Math.min(250, Math.max(0, now - last)); last = now; if (sum < ms) requestAnimationFrame(next); else ok(); };
+  requestAnimationFrame(next);
+}), seconds * 1000);
 async function assertStill(phone) {
-  await sleep(700); // the last step ends
+  await drawn(phone, 0.7); // the last step ends
   const before = await stance(phone);
-  await sleep(700);
+  await drawn(phone, 0.7);
   const after = await stance(phone), seen = JSON.stringify([before, after]);
   assert.equal(after.heard, before.heard, 'no sound');
   assert.ok(before.strides.length && before.strides.every((s, i) => Math.abs(s - after.strides[i]) < 0.01), seen);

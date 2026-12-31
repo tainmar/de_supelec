@@ -272,6 +272,7 @@ function line(back, to, between = false) {
 
 const file = new URL('../../maps/campus.paths.json', import.meta.url);
 const before = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : { places: [], routes: {} };
+for (const way of [...Object.values(before.routes), ...before.places.flatMap((p) => p.spots)]) for (const point of way) point[3] = Math.min(WIDE, point[3]);
 const drawn = (name) => before.places.findIndex((p) => p.name === name);
 // Whether a way that was there still holds: a body walks along it, with as much room as it tells.
 function holds(way) {

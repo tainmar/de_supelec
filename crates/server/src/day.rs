@@ -67,6 +67,7 @@ fn student(place: &str, hour: Hour) -> f64 {
         "Bibliothèque" => 1.5,
         "Hall bleu" | "Grand hall" | "Couloir des assos" | "BDE" => 1.0,
         "Résidence D" | "CESAL" | "Hall nord" | "La fosse" => 0.1,
+        "La poly" | "La coopé" | "Le stu" | "La radio" | "Toilettes" => 0.05, // far away, and asleep until the evening
         p if p.starts_with("Amphi") => 0.0,
         _ => 0.3,
     };
@@ -101,12 +102,16 @@ fn student(place: &str, hour: Hour) -> f64 {
             "BDE" | "Salle de muscu" => 5.0,
             "J2S" | "BDA" | "BDS" | "Court-Circuit" | "Terrain de basket" => 4.0,
             "Court de tennis" | "Galerie du gymnase" | "Forum" => 3.0,
+            "Le stu" | "La radio" => 2.0,
+            "La coopé" => 60.0, // one leaves early for the evening: it is a long walk away
             _ => 0.0,
         },
         Evening => match place {
             "BDE" | "Couloir des assos" => 9.0,
             "Résidence A" | "Résidence B" | "Résidence C" => 22.0,
             "Résidence I" => 9.0,
+            "La coopé" => 16.0,
+            "La poly" => 16.0,
             "Cafétéria" => 4.0,
             "Parvis" | "Gymnase" => 3.0,
             _ => 0.0,

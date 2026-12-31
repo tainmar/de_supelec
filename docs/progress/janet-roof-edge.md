@@ -21,3 +21,5 @@ Nothing any more: today, from far away and aslant, one sees through a strip of w
 ## Where it stands
 
 Older than « La fosse », and seen while testing its front: one ray out of 60,000, from (864, 5088) to (-860, 3988, 395), past the end of the parapet.
+
+The QA of the lab sent 3 million rays over the campus: seven holes in all, twelve before the lab. The others are points in the same front, around x = -1280, -1200 and -760, y = 4000, z = 210.

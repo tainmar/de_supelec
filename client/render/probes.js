@@ -6,7 +6,8 @@ import { FACE_LIGHT } from '/shared/mapdata.js';
 
 export const LEVELS = 5; // sharp to very blurred; the last one is the diffuse light around the probe
 export const SHINE_TILE = 96; // pixels of a panorama, for those kept in a picture
-const COLS = 8, MAX_PROBES = 144;
+export const MAX_PROBES = 144;
+const COLS = 8;
 export const CELL = [96, 96, 55], GRID_TOP = 660; // game units covered by one cell of the lookup grid
 export const LEAST = 60, REACH = 0.3; // how much farther than the nearest one a panorama still counts a little
 const ROUGH = [0, 0.18, 0.38, 0.65, 1];
@@ -172,12 +173,28 @@ void main() {
   gl_FragColor = vec4(sum / tot, 1.0);
 }`;
 
+const ray = (solid, a, d, len) => solid.trace(a, [a[0] + d[0] * len, a[1] + d[1] * len, a[2] + d[2] * len], null);
+export const free = (solid, a, b) => { const t = solid.trace(a, b, null); return t.fraction === 1 && !t.startsolid; };
+const above = (solid, at) => { const up = ray(solid, at, [0, 0, 1], 4000); return up.startsolid ? 0 : up.fraction * 4000; }; // up to the ceiling
+export const isOpen = (height) => height > 700;
+
+// The walls around a place: the farthest hit of a few parallel rays, so that a pillar does not count as a wall.
+export function roomOf(solid, at, height) {
+  const open = isOpen(height), far = open ? 6000 : 0; // outdoors the reflections are as far as the sky
+  const size = (d, side) => Math.max(far, ...[-40, 0, 40].map((o) => {
+    const a = [at[0] + side[0] * o, at[1] + side[1] * o, at[2]];
+    return free(solid, at, a) ? ray(solid, a, d, 3000).fraction * 3000 : 0;
+  }));
+  const X = [1, 0, 0], Y = [0, 1, 0];
+  return { at, open, lo: [at[0] - size([-1, 0, 0], Y), at[1] - size([0, -1, 0], X), at[2] - 62], hi: [at[0] + size(X, Y), at[1] + size(Y, X), at[2] + (open ? 6000 : height)] };
+}
 
 export class ProbeField {
-  // solid: the world's collision set; tile: size in pixels of a panorama
-  constructor(map, solid, tile) {
+  // solid: the world's collision set; tile: size in pixels of a panorama; places: where they are taken (x, y, z, x, y, z…),
+  // when that was chosen ahead (tools/scene/shines.mjs)
+  constructor(map, solid, tile, places) {
     this.tile = tile;
-    this.probes = this.place(map, solid);
+    this.probes = places ? ProbeField.at(places, solid) : ProbeField.place(map, solid);
     this.queue = this.probes.map((_, i) => i);
     const n = this.probes.length, rows = Math.max(1, Math.ceil(n / COLS));
     const w = tile * COLS * 1.5, h = rows * tile;
@@ -202,8 +219,8 @@ export class ProbeField {
     this.quadCam = new THREE.Camera();
   }
 
-  // Probes stand at eye height over the floors, spread out: closer together indoors than outdoors.
-  place(map, solid) {
+  // Where a probe can stand: at eye height over the floors.
+  static spots(map, solid) {
     const I = map.faceInts, F = map.faceFloats, m = map.models[0], spots = [];
     for (let f = m.firstface; f < m.firstface + m.numfaces; f++) {
       if (F[f * 19 + 2] < 0.95 || /^roof/.test(map.textures[I[f * 6 + 2]].name)) continue;
@@ -216,24 +233,30 @@ export class ProbeField {
       const nx = Math.ceil(w / 400), ny = Math.ceil(d / 400);
       for (let i = 0; i < nx; i++) for (let j = 0; j < ny; j++) spots.push({ at: [lo[0] + w * (i + 0.5) / nx, lo[1] + d * (j + 0.5) / ny, z + 62], area: w * d / nx / ny });
     }
-    const ray = (a, d, len) => solid.trace(a, [a[0] + d[0] * len, a[1] + d[1] * len, a[2] + d[2] * len], null);
-    const free = (a, b) => { const t = solid.trace(a, b, null); return t.fraction === 1 && !t.startsolid; };
-    for (const s of spots) { const up = ray(s.at, [0, 0, 1], 4000); s.height = up.startsolid ? 0 : up.fraction * 4000; s.open = s.height > 700; }
-    const out = [];
-    // the rooms first, then the outdoors, which need few of them, then the gaps between the first ones
-    for (const [outdoors, wide, most] of [[false, 1, 110], [true, 1, MAX_PROBES], [false, 0.6, MAX_PROBES]]) for (const s of spots.filter((q) => q.height > 40 && q.open === outdoors).sort((a, b) => b.area - a.area)) {
+    for (const s of spots) s.height = above(solid, s.at);
+    return spots.filter((s) => s.height > 40).sort((a, b) => b.area - a.area);
+  }
+
+  static at(places, solid) {
+    return Array.from({ length: places.length / 3 }, (_, i) => { const at = places.slice(i * 3, i * 3 + 3); return roomOf(solid, at, above(solid, at)); });
+  }
+
+  // Spread out: closer together indoors than outdoors. all: spots; out: those already chosen, to which it adds.
+  static spread(solid, all, outdoors, wide, most, out) {
+    for (const { at, height } of all) {
       if (out.length >= most) break;
-      const { height, open } = s, gap = (open ? 3600 : height > 250 ? 800 : 620) * wide;
-      if (out.some((p) => Math.abs(p.at[2] - s.at[2]) < 150 && Math.hypot(p.at[0] - s.at[0], p.at[1] - s.at[1]) < gap && (open || wide < 1 && Math.hypot(p.at[0] - s.at[0], p.at[1] - s.at[1]) < 90 || free(p.at, s.at)))) continue;
-      // walls of the room: the farthest hit of a few parallel rays, so that a pillar does not count as a wall
-      const size = (d, side) => Math.max(...[-40, 0, 40].map((o) => {
-        const a = [s.at[0] + side[0] * o, s.at[1] + side[1] * o, s.at[2]];
-        return free(s.at, a) ? ray(a, d, 3000).fraction * 3000 : 0;
-      }));
-      const X = [1, 0, 0], Y = [0, 1, 0];
-      const far = open ? 6000 : 0; // outdoors the reflections are as far as the sky
-      out.push({ at: s.at, open, lo: [s.at[0] - Math.max(far, size([-1, 0, 0], Y)), s.at[1] - Math.max(far, size([0, -1, 0], X)), s.at[2] - 62], hi: [s.at[0] + Math.max(far, size(X, Y)), s.at[1] + Math.max(far, size(Y, X)), s.at[2] + (open ? 6000 : height)] });
+      if (isOpen(height) !== outdoors) continue;
+      const gap = (outdoors ? 3600 : height > 250 ? 800 : 620) * wide, apart = (p) => Math.hypot(p.at[0] - at[0], p.at[1] - at[1]);
+      if (out.some((p) => Math.abs(p.at[2] - at[2]) < 150 && apart(p) < gap && (outdoors || wide < 1 && apart(p) < 90 || free(solid, p.at, at)))) continue;
+      out.push(roomOf(solid, at, height));
     }
+    return out;
+  }
+
+  // The rooms first, then the outdoors, which need few of them, then the gaps between the first ones.
+  static place(map, solid) {
+    const all = ProbeField.spots(map, solid), out = [];
+    for (const [outdoors, wide, most] of [[false, 1, 110], [true, 1, MAX_PROBES], [false, 0.6, MAX_PROBES]]) ProbeField.spread(solid, all, outdoors, wide, most, out);
     return out;
   }
 

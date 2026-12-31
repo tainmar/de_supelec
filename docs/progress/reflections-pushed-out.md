@@ -1,11 +1,11 @@
 ---
 title: A new room no longer takes the reflections of another
-status: ready
+status: in-progress
 priority: P3
 domain: graphics
 gpu: no
-assignee: none
-files: client/render/probes.js, client/assets/light/shine.webp, test/probes.test.mjs
+assignee: JustinPar
+files: client/render/probes.js, client/render/world.js, client/render/fine-print.js, client/assets/light/shine.webp, tools/scene/shines.mjs, tools/scene/probes.mjs, tools/scene/print.mjs, test/probes.test.mjs
 ---
 
 ## What the player will see
@@ -21,4 +21,16 @@ The green floor under the stairs of the gym shines again, and no floor goes matt
 
 ## Where it stands
 
-Not started. Found by the QA of `power-lab`. `client/render/probes.js` keeps 110 panoramas for the rooms, the largest first. The lab and its corridors pushed out about a dozen: this one, and rooms of the residences where no difference was seen. The next large room will push out more.
+Found by the QA of `power-lab`. `client/render/probes.js` kept 110 panoramas for the rooms, the largest first: the lab and its corridors pushed out about a dozen.
+
+- There are as many panoramas as before, 144. Where they are taken is now chosen ahead, by `tools/scene/shines.mjs`: each one goes where it shows best the most places that people walk through (`maps/campus.paths.json`), then the floors. The size of a room only counts for its floor.
+- The page reads the choice in `client/render/fine-print.js`, written by `npm run light` with the picture. The maps of the matches still choose by size, in the browser.
+- 16 panoramas outdoors instead of 8: the panes of both entrances reflect the sky and the lawn, and no longer a room.
+
+| On the ways and floors of the school | before | now |
+|---|---|---|
+| places of the ways where nothing is reflected, upper floor | 26 of 975 | 5 |
+| the same, lower floor | 25 of 435 | 6 |
+| floor of the lab without its reflection | 20 % | 0 % |
+
+What one sees in some places is different, not only added: in the north hall a pink patch is gone, which came from a panorama taken 11 metres away in another part of the hall; the steel of the self-service is warmer, since it now reflects its own floor.

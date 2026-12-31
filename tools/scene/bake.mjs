@@ -11,6 +11,7 @@ import { fileURLToPath } from 'node:url';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { alone } from '../check/heavy.mjs';
 import { writeJoins } from './joins.mjs';
+import { writePrint } from './print.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..'), HERE = path.join(ROOT, 'tools/scene');
 registerHooks({ resolve: (name, context, next) => next(name.startsWith('/shared/') ? new URL(`../..${name}`, import.meta.url).href : name, context) });
@@ -117,6 +118,6 @@ if (!isMainThread) {
   fs.writeFileSync(path.join(folder, 'plan.json'), JSON.stringify({ width: WIDTH, height, rows, points: [nx, ny, nz], faces: [...faces.values()].map(({ x, y, w, h, e, sharp }) => [x, y, w, h, e, sharp ? 1 : 0]), facing, outdoor: [...faces.values()].map(({ outdoor }) => (outdoor ? 1 : 0)), samples: Number(process.env.SAMPLES ?? 2048), out }));
   console.log(`${faces.size} faces, ${parts.reduce((t, p) => t + p.pixels.length, 0)} samples of light, picture of ${WIDTH} x ${height}`);
   await alone(() => execFileSync(process.env.BLENDER ?? 'blender', ['-b', '--factory-startup', '--python-exit-code', '1', '-P', path.join(HERE, 'bake.py'), '--', HERE, folder], { stdio: 'inherit' }));
-  fs.writeFileSync(path.join(ROOT, 'client/render/fine-print.js'), `// Written by tools/scene/bake.mjs: the faces for which client/assets/light/ was computed, see fine-layout.js.\nexport const PRINT = ${print};\n`);
+  writePrint({ print });
   process.exit(0);
 }

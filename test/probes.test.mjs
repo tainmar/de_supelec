@@ -6,10 +6,12 @@ import { registerHooks } from 'node:module';
 import { openMap } from './map-tools.mjs';
 
 registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL(`..${name}`, import.meta.url).href : name, context) });
-const { ProbeField, CELL, LEAST, REACH } = await import('../client/render/probes.js');
+const { ProbeField, CELL, LEAST, REACH, MAX_PROBES, isOpen } = await import('../client/render/probes.js');
+const { SHINES } = await import('../client/render/fine-print.js'), { shows, walked } = await import('../tools/scene/shines.mjs');
+const { map, world } = openMap('campus'), solid = world.sets[0], ways = JSON.parse(fs.readFileSync(new URL('../maps/campus.paths.json', import.meta.url)));
 
 test('reflections slide from one panorama to the next: a cell leaves out none that counts in it', () => {
-  const { map, world } = openMap('campus'), field = new ProbeField(map, world.sets[0], 96);
+  const field = new ProbeField(map, solid, 96, SHINES);
   while (!field.filling.next().done);
   const cells = field.grid.image.data, min = field.uniforms.gridMin.value, size = field.uniforms.gridSize.value;
   // how far a panorama is from a point, as in probeSpot
@@ -17,7 +19,7 @@ test('reflections slide from one panorama to the next: a cell leaves out none th
     const off = [0, 1, 2].map((c) => Math.max(0, Math.max(lo[c] - p[c], p[c] - hi[c]) - (c === 2 ? 40 : 0)));
     return Math.hypot(p[0] - at[0], p[1] - at[1], 2 * (p[2] - at[2])) + 4 * (off[0] + off[1] + 2 * off[2]) + (open ? 500 : 0);
   };
-  const { places, routes } = JSON.parse(fs.readFileSync(new URL('../maps/campus.paths.json', import.meta.url))), spots = [...Object.values(routes).flat(), ...places.flatMap(({ spots }) => spots.flat())];
+  const { places, routes } = ways, spots = [...Object.values(routes).flat(), ...places.flatMap(({ spots }) => spots.flat())];
   let bad = 0, count = 0, worst = 0, where = null;
   spots.forEach(([x, y, z], n) => {
     for (const up of [6, 64, 110]) {
@@ -31,4 +33,21 @@ test('reflections slide from one panorama to the next: a cell leaves out none th
   });
   assert.ok(count > 5000);
   assert.ok(bad < count / 100, `${bad} places of ${count} miss more than a twentieth of their reflection; at ${where}, ${(worst * 100).toFixed(0)} %`);
+});
+
+test('the floors one walks on have their reflections, however large the rooms at the other end of the campus', () => {
+  const rooms = ProbeField.at(SHINES, solid);
+  assert.ok(rooms.length <= MAX_PROBES && rooms.every(({ at, hi }) => hi[2] - at[2] > 40), 'each is taken in a room');
+  const inside = (at) => !isOpen(solid.trace(at, [at[0], at[1], at[2] + 4000], null).fraction * 4000), shown = (at) => Math.max(...rooms.map((room) => (room.open ? 0 : shows(solid, room, at))));
+  // under the stairs of the gym: the lab had taken it
+  assert.ok(shown([120, 3240, 78]) > 0.5);
+  // the ways from the south entrance
+  const number = (name) => ways.places.findIndex((p) => p.name === name), from = number('Entrée sud');
+  for (const to of ['Gymnase', 'Cafétéria', 'BDE', 'Grand hall', 'Bibliothèque', 'Restaurant U']) {
+    const way = ways.routes[[from, number(to)].sort((a, b) => a - b).join('-')], all = walked({ places: [], routes: { way } }).filter(inside), dull = all.filter((at) => shown(at) < 0.1);
+    assert.ok(all.length > 5 && dull.length <= all.length * 0.03, `${to}: nothing is reflected at ${dull.length} places of ${all.length}, such as ${dull[0]?.map(Math.round)}`);
+  }
+  // everywhere in the school
+  const school = walked(ways).filter((at) => at[0] > -2400 && inside(at)), dull = school.filter((at) => !shown(at));
+  assert.ok(school.length > 1000 && dull.length < school.length * 0.01, `${dull.length} of ${school.length}, such as ${dull[0]?.map(Math.round)}`);
 });

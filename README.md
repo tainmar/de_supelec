@@ -231,7 +231,7 @@ To add a zone, add a file and list it in `shared/maps.js`. Where two brushes sha
 ```bash
 npm run map                          # recompiles the three maps, lighting included
 node tools/map/compile.mjs ecole     # a single map; --fast: without indirect lighting
-node tools/map/paths.mjs             # the ways of the students and teachers, after compiling campus
+node tools/map/paths.mjs             # the ways of the students and teachers, after compiling campus; those that still hold stay as they are
 npm run sight                        # what can be seen from where on the campus, so that phones draw nothing else
 ```
 

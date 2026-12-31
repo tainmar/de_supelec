@@ -31,9 +31,11 @@ The white box opens. Under its overhanging corner, glass doors lead to an entran
 
 Built: the volumes, the materials, the furniture, the names shown on arrival. They are in a zone of their own, `maps/src/poly.map`, that only the campus loads; the closed box is a group of `maps/src/residence-2.map`, which the campus leaves out. `test/poly.test.mjs` walks through it.
 
-The light is computed, with the reflections of the new rooms: six more panoramas, 150 in all. The bright lines in the corners are gone.
+The light is computed, with the reflections of the new rooms: eight more panoramas, 152 in all. The bright lines in the corners are gone.
 
 Justin walked through it on his phone on 31 December 2026 and liked it. He saw two faults, both repaired: the portholes slid from one leaf to the next, and lit exit signs hung over every shut door of the campus, 101 of them, and over none that opens. There are three now, where one really gets out: the two entrances of the school and the outer door of the coopé. A test goes under each and finds the open air.
+
+The ways of the people had been drawn again everywhere: 210 of the 703 that were there had moved a little, for nothing. In the north stairs the guide of the newcomers then turned short on the landing, and whoever followed straight towards them stayed behind the railing, 7 times out of 9. `tools/map/paths.mjs` now keeps a way that still holds: 43 changed, all of them past the poly, and the newcomer gets to the pitch 8 times out of 8.
 
 **Not certain, and kept as they are** until other former students have walked through it (Justin, 31 December 2026):
 

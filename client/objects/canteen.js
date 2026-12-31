@@ -71,7 +71,7 @@ function bread(m, x, y, z, a) {
 // Tray of someone sitting at s (-1: on the side of -y). done: nothing but dirty dishes left on it.
 function tray(m, r, x, y, z, s, done) {
   box(m, C[pick(r, TRAYS)], [x - 8.5, y - 6, z], [x + 8.5, y + 6, z + 0.4], 0.15);
-  for (const k of [-1, 1]) {
+  if (!m.afar) for (const k of [-1, 1]) {
     m.block([x - 8.5, y + k * 5.8 - 0.25, z + 0.3], [x + 8.5, y + k * 5.8 + 0.25, z + 0.95], 0);
     m.block([x + k * 8.3 - 0.25, y - 6, z + 0.3], [x + k * 8.3 + 0.25, y + 6, z + 0.95], 0);
   }
@@ -85,6 +85,7 @@ function tray(m, r, x, y, z, s, done) {
   }
   glass(m, X(6.6), Y(3.6), top);
   if (r() < 0.7) yoghurt(m, r, X(3), Y(4.3), top);
+  if (m.afar) return; // a fork and a knife
   m.use(STEEL);
   for (const d of [-4.9, 6]) m.block([X(d) - 0.22, y - 3.6, top], [X(d) + 0.22, y + 2.4, top + 0.12], 0);
 }
@@ -296,7 +297,7 @@ function range(m, r) {
 }
 
 export default {
-  canteen: { name: 'Table du RU', on: 'floor', looks: ['servie', 'finie', 'vide'], draw: canteen, top: () => [110, 32] },
+  canteen: { name: 'Table du RU', on: 'floor', afar: 300, looks: ['servie', 'finie', 'vide'], draw: canteen, top: () => [110, 32] },
   selfCounter: { name: 'Self du RU', on: 'floor', looks: Object.keys(DISHES), draw: selfCounter },
   trayStand: { name: 'Plateaux et couverts', on: 'wall', looks: [''], draw: trayStand },
   cashDesk: { name: 'Caisse du RU', on: 'floor', looks: [''], draw: cashDesk },

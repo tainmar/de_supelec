@@ -261,7 +261,7 @@ export default {
   condiments: { name: 'Huile, serviettes, assiettes', on: 'floor', looks: [''], draw: condiments },
   bar: { name: 'Comptoir', on: 'floor', looks: ['96.7x36x41'], draw: bar },
   till: { name: 'Caisse', on: 'floor', looks: [''], draw: till },
-  standing: { name: 'Mange-debout', on: 'floor', looks: [''], draw: standing },
+  standing: { name: 'Mange-debout', on: 'floor', afar: 300, looks: [''], draw: standing },
   bistro: { name: 'Table de cafétéria', on: 'floor', looks: [''], draw: bistro, top: () => [48, 26] },
   bench: { name: 'Banquette verte', on: 'wall', looks: [''], draw: bench },
   litter: { name: 'Poubelle de couloir', on: 'floor', looks: ['paintRed 16x45', 'inox 18x31'], draw: litter },

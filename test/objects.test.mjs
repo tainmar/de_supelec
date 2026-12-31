@@ -2,12 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
+import { openMap } from './map-tools.mjs';
 
 // the addresses of the page
 registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) });
 globalThis.Path2D ??= class {}; // drawn textures are described with it
 const { books } = await import('../client/objects/small.js');
-const { CATALOG, furnish, drawObject } = await import('../client/objects/index.js');
+const { CATALOG, furnish, drawObject, seedOf } = await import('../client/objects/index.js');
 const { Mesher, at } = await import('../client/objects/shape.js');
 
 const less = (a, b) => a.map((x, k) => x - b[k]), dot = (a, b) => a.reduce((sum, x, k) => sum + x * b[k], 0), cross = ([a, b, c], [d, e, f]) => [b * f - c * e, c * d - a * f, a * e - b * d];
@@ -171,4 +172,41 @@ test('from afar, what stands beside a table of the RU stays as it is: a plant ke
     }
   }
   assert.ok(together > 20, `${together} beside each other`);
+});
+
+test('around the tables of the RU, no chair goes into another one, nor into those of the next table', () => {
+  // the outline, seen from above, of the seat and back of each chair: [x, north]. Its legs stand within half a unit of it
+  const turn = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const outline = (points) => {
+    const half = (all) => { const line = []; for (const p of all) { while (line.length > 1 && turn(line.at(-2), line.at(-1), p) <= 0) line.pop(); line.push(p); } return line.slice(0, -1); };
+    const sorted = [...points].sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    return [...half(sorted), ...half([...sorted].reverse())];
+  };
+  const into = (a, b) => {
+    let least = Infinity;
+    for (const p of [a, b]) for (let k = 0; k < p.length; k++) {
+      const [x, y] = p[k], [i, j] = p[(k + 1) % p.length], l = Math.hypot(i - x, j - y), along = (all) => all.map((q) => (q[1] * (i - x) - q[0] * (j - y)) / l), A = along(a), B = along(b);
+      least = Math.min(least, Math.min(Math.max(...A), Math.max(...B)) - Math.max(Math.min(...A), Math.min(...B)));
+    }
+    return least;
+  };
+  const drawn = new Map();
+  const chairs = (look, seed) => {
+    const name = `${look} ${seed}`;
+    if (!drawn.has(name)) {
+      const parts = drawObject('canteen', look, seed, 0), wood = parts.filter((p) => p.material === 'oak'), all = wood.flatMap(({ pos }) => Array.from({ length: pos.length / 3 }, (_, i) => [pos[i * 3], -pos[i * 3 + 2]]));
+      assert.equal(all.length, 8 * 48, `${name}: a seat and a back for each of the eight, and nothing else in this wood`);
+      drawn.set(name, Array.from({ length: 8 }, (_, k) => outline(all.slice(k * 48, k * 48 + 48))));
+    }
+    return drawn.get(name);
+  };
+  const apart = (all, where) => { for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) assert.ok(into(all[i], all[j]) < -1, `${where}: chairs ${i} and ${j} are ${(-into(all[i], all[j])).toFixed(2)} from each other`); };
+  for (const look of CATALOG.canteen.looks) for (let seed = 0; seed < 4; seed++) apart(chairs(look, seed), `${look}, draw ${seed}`);
+  // and as they stand in the map, table against table
+  const tables = openMap('campus').map.entities.map((e, i) => [e, i]).filter(([e]) => e.kind === 'canteen');
+  assert.equal(tables.length, 20);
+  apart(tables.flatMap(([e, i]) => {
+    const [x, y] = e.origin.split(' ').map(Number), a = Number(e.angles.split(' ')[1]) * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+    return chairs(e.look, seedOf('canteen', i)).map((points) => points.map(([p, q]) => [x + p * c - q * s, y + p * s + q * c]));
+  }), 'in the restaurant');
 });

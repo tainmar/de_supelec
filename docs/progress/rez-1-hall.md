@@ -1,11 +1,12 @@
 ---
 title: The main hall of residence I is two storeys high, with a gallery
-status: in-progress
+status: done
 priority: P1
 domain: graphics
 gpu: yes
 assignee: JustinPar
-files: maps/src/residence-1.map, maps/campus.*, maps/residences.*
+merged: 2026-12-31 16:45
+files: maps/src/residence-1.map, maps/campus.*, maps/residences.*, client/render/probes.js, crates/server/src/people.rs
 ---
 
 ## What the player will see
@@ -32,6 +33,18 @@ The walls are in `maps/src/residence-1.map`: the middle of the building, between
 
 Validated by Justin on pictures (31 December 2026): the railing of thin bars, the closed roof, no stairs, and the doors of the wings closed. Supposed: the windows of the first floor. Seen again with the light, he had the pillar in the middle of the hall removed: the eight others, under the gallery, stay.
 
-The paths, what is seen from where and the light are computed (31 December 2026). In the hall, a phone in medium quality draws at most 75 meshes and 88,000 triangles.
+The paths, what is seen from where and the light are computed (31 December 2026), without that pillar.
 
-Left: the same without the pillar, the full check and the QA.
+Two things came with the new ways through the hall:
+
+- **The evening of the poly** (`crates/server/src/people.rs`) depended on luck: whoever came to the coopé left again after a minute, and on some evenings there was only one person. Six students now set off from their clubs every evening, and stay.
+- **The reflections of the floors** (`client/render/probes.js`): each place chooses better the four panoramas it mixes. One place in five fewer misses one that counts.
+
+## Proof
+
+![The hall before and after](img/rez-1-hall.webp)
+
+- `npm run check -- --gpu --against origin/dev`: everything passes but the evening of the poly, repaired since, with every Rust test. 256 draws, 281,000 triangles, 103.3 MB of geometry, 10.7 MB downloaded: within the budgets of a phone.
+- In the hall, a phone in medium quality draws at most 74 meshes and 88,000 triangles.
+- On 48 days: at least 4.6 people at the coopé and the poly at the end of the evening, instead of 1.2.
+- In the match of the residences, 24 bots walk 106 km and find no place without a way back.

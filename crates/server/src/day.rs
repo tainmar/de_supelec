@@ -103,7 +103,6 @@ fn student(place: &str, hour: Hour) -> f64 {
             "J2S" | "BDA" | "BDS" | "Court-Circuit" | "Terrain de basket" => 4.0,
             "Court de tennis" | "Galerie du gymnase" | "Forum" => 3.0,
             "Le stu" | "La radio" => 2.0,
-            "La coopé" => 60.0, // one leaves early for the evening: it is a long walk away
             _ => 0.0,
         },
         Evening => match place {

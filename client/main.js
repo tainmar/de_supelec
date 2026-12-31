@@ -2232,7 +2232,7 @@ function updateSelf(o, dt) {
   S.self.root.visible = !S.firstPerson && chase.far > 24;
   const feet = [o[0], o[1], o[2] - (st.usehull === 1 ? 18 : 36)];
   q2t(feet, S.self.root.position);
-  if (S.self.root.visible) layShadow(S.self.shade, S.world, feet, 3);
+  if (S.self.root.visible) layShadow(S.self.shade, S.world, feet);
   S.self.root.rotation.y = (S.face - 90) * DEG;
   if (S.self.stroll(st.usehull === 1 ? 1 : Math.max(0, Math.min(1, (28 - st.viewOfs) / 16)), st.velocity, S.face, S.yaw, S.pitch * 0.6, dt, st.onground !== -1)) audio.step(null, speed > 180 ? 0.35 : 0.2);
   if (eaten(S.self, S.myId)) audio.bite(null);
@@ -2275,7 +2275,7 @@ function updateBodies(dt) {
     const duck = Math.max(0, Math.min(1, (28 - st.viewOfs) / 16));
     const feetZ = st.pos[2] - (b.ducked ? 18 : 36);
     q2t([st.pos[0], st.pos[1], feetZ], b.model.root.position);
-    if (S.stroll && b.visible) layShadow(b.model.shade, S.world, [st.pos[0], st.pos[1], feetZ], 4);
+    if (S.stroll && b.visible) layShadow(b.model.shade, S.world, [st.pos[0], st.pos[1], feetZ], 3);
     b.model.root.rotation.y = (st.yaw - 90) * DEG;
     const speed = Math.hypot(st.vel[0], st.vel[1]);
     if (S.stroll) {

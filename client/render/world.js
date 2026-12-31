@@ -25,6 +25,7 @@ import { FRONT, PAINTED } from './fronts.js';
 import { Walls, Pieces, Lists, MOVE } from './walls.js';
 import { sees, both } from './sight.js';
 import { crown } from '/shared/trees.js';
+import { PLACES } from '/shared/places.js';
 import { PHOTO, inLight, MATTE, GRAIN, FURNITURE, contactShadow, photoMaterial, photosLoaded, showNextPhoto, loadPhoto } from './materials.js';
 import { VERT, FRAG, SKY_VERT, SKY_FRAG, grainTexture } from './surface.js';
 import { ProbeField, SHINE_TILE } from './probes.js';
@@ -42,6 +43,7 @@ export function q2t(v, out = new THREE.Vector3()) { return out.set(v[0], v[2], -
 
 const ATLAS_W = 2048;
 const boundsOf = (pts) => [Math.min, Math.max].map((f) => [0, 1, 2].map((k) => f(...pts.map((p) => p[k]))));
+const HOMES = PLACES.filter(([name]) => name.startsWith('Résidence ')).map(([, ...rect]) => rect.slice(0, 4)); // the halls of residence: x, y, x, y
 const PAUSE = 10; // milliseconds of modelling per frame
 const FLAT = Object.assign(new THREE.DataTexture(Uint8Array.of(128, 128, 204, 0), 1, 1), { needsUpdate: true }); // relief of what has none
 const NOTHING = Object.assign(new THREE.DataTexture(new Uint8Array(4), 1, 1), { needsUpdate: true }); // until the reflections are there
@@ -722,7 +724,8 @@ export class WorldRenderer {
       mesh.visible = false;
       g.computeBoundingBox();
       send(this.renderer, [g]);
-      list.push({ mesh, far: b.far, from: b.from, boxes: this.sight && touchedBy(this.sight, b.pos), test: coarse === 2 ? this.occlusion.add(g.boundingBox) : null });
+      const { x, z } = g.boundingBox.getCenter(ahead), home = this.sight && HOMES.find((h) => x > h[0] && -z > h[1] && x < h[2] && -z < h[3]);
+      list.push({ mesh, far: b.far, from: b.from, home, boxes: this.sight && touchedBy(this.sight, b.pos), test: coarse === 2 ? this.occlusion.add(g.boundingBox) : null });
       this.group.add(mesh);
     }
   }
@@ -1200,12 +1203,13 @@ export class WorldRenderer {
 
   // The furniture of the rooms from close enough, and in low quality only what no wall hides. view: what the camera takes in, to
   // leave out what is wholly beside or behind it. Whoever stands in a building is inside the sphere around each of its walls,
-  // the only thing that three.js looks at.
+  // the only thing that three.js looks at. The rooms of the halls of residence are the fullest of the campus: their furniture is
+  // drawn behind the panes only for whoever walks along them.
   showSeen(camera, view = null) {
     const { x, y: z, z: south } = camera.position, eye = [x, -south, z], inside = (box) => eye.every((v, k) => v > box[k] && v < box[k + 3]);
-    for (const { mesh, far, from, test, boxes } of this.shown) {
-      const { center, radius } = mesh.geometry.boundingSphere;
-      mesh.visible = !test?.hidden && sees(this.row, boxes) && (far || center.distanceTo(camera.position) < 1500 + radius) && (!from || from.some(inside)) && (!view || view.intersectsBox(mesh.geometry.boundingBox));
+    for (const { mesh, far, from, home, test, boxes } of this.shown) {
+      const { boundingSphere: { center, radius }, boundingBox } = mesh.geometry, passing = home && !(x > home[0] && -south > home[1] && x < home[2] && -south < home[3]);
+      mesh.visible = !test?.hidden && sees(this.row, boxes) && (far || (passing ? boundingBox.distanceToPoint(camera.position) < 900 : center.distanceTo(camera.position) < 1500 + radius)) && (!from || from.some(inside)) && (!view || view.intersectsBox(mesh.geometry.boundingBox));
     }
     for (const { mesh, room } of this.walls) mesh.visible = !view || view.intersectsBox(room);
     if (!this.fine.models) for (const { mesh, test } of this.details) mesh.visible = !test.hidden;

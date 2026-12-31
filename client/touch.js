@@ -28,6 +28,7 @@ export class TouchControls {
     this.clicks = 0; // buttons pressed since the last command: a tap shorter than a tick still counts
     this.sector = -1;
     this.moveBits = 0;
+    this.next = 0; this.places = []; // boxes()
 
     for (const root of [this.zones, this.pad]) {
       root.addEventListener('pointerdown', (e) => this.down(e));
@@ -175,6 +176,15 @@ export class TouchControls {
   }
 
   show(role, on) { this.el[role].classList.toggle('hidden', !on); }
+
+  // Where the buttons and the stick are on the screen, for what is drawn around them. Measured four times a second at most
+  boxes(now) {
+    if (now >= this.next) {
+      this.next = now + 250;
+      this.places = [this.stick, ...Object.values(this.el)].map((el) => el.getBoundingClientRect()).filter((b) => b.width);
+    }
+    return this.places;
+  }
 
   icon(role, id) {
     const u = this.el[role].querySelector('use');

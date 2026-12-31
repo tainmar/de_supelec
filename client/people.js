@@ -40,9 +40,11 @@ export class Room {
 // As in a French book: a « ? » never starts a line alone.
 export const typeset = (text) => String(text ?? '').replace(/ (?=[?!:;»])|(?<=«) /g, '\u00a0');
 
+const GAP = 9;         // px between a bubble and what it leaves free
+
 // Bubbles and names above heads, drawn by the page over the picture.
 export class Labels {
-  constructor(layer) { this.layer = layer; this.all = new Map(); this.v = new THREE.Vector3(); }
+  constructor(layer) { this.layer = layer; this.all = new Map(); this.v = new THREE.Vector3(); this.said = 0; }
 
   // at(out): three.js position above the head, or false when it cannot be seen. until: performance.now() of its end
   set(key, kind, title, text, at, until = Infinity, role = '') {
@@ -51,7 +53,7 @@ export class Labels {
       const el = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span');
       el.append(b, s);
       this.layer.append(el);
-      this.all.set(key, l = { el, b, s, on: true });
+      this.all.set(key, l = { el, b, s, on: true, said: 0 });
     }
     if (l.kind !== kind || l.title !== title || l.text !== text || l.role !== role) l.w = 0; // to measure again
     if (l.kind !== kind) l.el.className = 'label ' + kind;
@@ -63,15 +65,15 @@ export class Labels {
         l.b.append(subtitle);
       }
     }
-    if (l.text !== text) l.s.textContent = typeset(text);
+    if (l.text !== text) { l.s.textContent = typeset(text); l.said = ++this.said; }
     Object.assign(l, { kind, title, text, at, until, role });
   }
 
   remove(key) { this.all.get(key)?.el.remove(); this.all.delete(key); }
   clear() { for (const key of [...this.all.keys()]) this.remove(key); }
 
-  // free: a place that bubbles leave free, { left, right, top, bottom }, or null. banners: the same, at the top of the picture. map: the same, in a corner of it
-  update(camera, now, free = null, banners = [], map = null) {
+  // taken: places that bubbles leave free, { left, right, top, bottom }: what one may press, the buttons of a phone, a banner, the small map
+  update(camera, now, taken = []) {
     const w = this.layer.clientWidth, h = this.layer.clientHeight, shown = [];
     for (const [key, l] of this.all) {
       if (now > l.until) { this.remove(key); continue; }
@@ -93,31 +95,40 @@ export class Labels {
         const margin = 6 + l.w * l.k / 2;
         l.x = Math.max(margin, Math.min(w - margin, l.x));
         l.y = Math.max(6 + l.h * l.k, Math.min(h - 10, l.y));
-        if (map && l.y - l.h * l.k < map.bottom && l.x + margin > map.left && l.x - margin < map.right) l.x = map.left + map.right < w ? map.right + margin : map.left - margin;
       }
     }
-    if (free) for (const l of shown) {
-      if (l.kind === 'speech' && Math.abs(2 * l.x - free.left - free.right) < free.right - free.left + l.w * l.k && l.y > free.top - 9 && l.y - l.h * l.k < free.bottom) l.y = free.top - 9;
-    }
-    // two bubbles never cover each other: the higher one moves up
-    shown.sort((a, b) => b.y - a.y);
-    const speech = shown.filter((l) => l.kind === 'speech'), beside = (o, l) => Math.abs(o.x - l.x) >= (o.w * o.k + l.w * l.k) / 2;
-    speech.forEach((l, i) => {
-      for (let k = 0; k < i; k++) {
-        const o = speech[k];
-        if (!beside(o, l) && l.y > o.y - o.h * o.k - 9 && l.y - l.h * l.k < o.y) { l.y = o.y - o.h * o.k - 9; k = -1; }
-      }
-    });
-    // but not behind a banner: from there down, each pushes the next
-    if (banners.length) for (let i = speech.length - 1; i >= 0; i--) {
-      const l = speech[i], half = (l.w * l.k) / 2, top = (least) => { l.y = Math.max(l.y, least + l.h * l.k); };
-      for (const b of banners) if (l.x + half > b.left && l.x - half < b.right) top(b.bottom + 5);
-      for (let k = speech.length - 1; k > i; k--) if (!beside(speech[k], l)) top(speech[k].y + 9);
-    }
+    // Each goes to the nearest place that nothing takes, rather above the head: its point still shows who speaks. The last to speak is
+    // the first placed: what they answer to is read above.
+    shown.sort((a, b) => b.said - a.said);
+    const places = [...taken];
+    for (const l of shown) if (l.kind === 'speech') places.push(this.place(l, places, w, h));
     for (const l of shown) {
       l.el.style.transform = `translate(${l.x}px, ${l.y}px) translate(-50%, -100%) scale(${l.k.toFixed(3)})`;
       l.el.style.zIndex = Math.round(10000 - l.d);
     }
+  }
+
+  // Moves a bubble to where it covers none of these places, and says which one it takes. (x, y): the middle of its lower edge
+  place(l, places, w, h) {
+    const half = (l.w * l.k) / 2, high = l.h * l.k, { x, y } = l;
+    const free = (x, y) => places.every((p) => x + half <= p.left || x - half >= p.right || y <= p.top || y - high >= p.bottom);
+    if (!free(x, y)) {
+      const xs = [x], ys = [y];
+      for (const p of places) {
+        xs.push(p.left - GAP - half, p.right + GAP + half);
+        ys.push(p.top - GAP, p.bottom + GAP + high);
+      }
+      let least = Infinity;
+      for (const a of xs) for (const b of ys) {
+        if (a < half || a > w - half || b < high || b > h) continue;
+        // it does not go back and forth between two places as near as each other
+        let cost = Math.abs(a - x) * 3 + (b < y ? y - b : (b - y) * 2);
+        if (l.moved) cost += (Math.abs(a - x - l.moved[0]) + Math.abs(b - y - l.moved[1])) * 0.5;
+        if (cost < least && free(a, b)) { least = cost; l.x = a; l.y = b; }
+      }
+    }
+    l.moved = [l.x - x, l.y - y];
+    return { left: l.x - half, right: l.x + half, top: l.y - high, bottom: l.y };
   }
 }
 

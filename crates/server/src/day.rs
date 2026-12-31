@@ -20,6 +20,18 @@ impl Hour {
     pub fn lasts(self) -> f64 {
         DAY.iter().find(|(h, _)| *h == self).map_or(0.0, |(_, m)| m * MINUTE)
     }
+
+    /// As in data/lines.json.
+    pub fn name(self) -> &'static str {
+        match self {
+            Break => "break",
+            Class(_) => "class",
+            Lunch => "lunch",
+            Clubs => "clubs",
+            Evening => "evening",
+            Morning => "morning",
+        }
+    }
 }
 
 const MINUTE: f64 = 60_000.0;

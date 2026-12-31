@@ -110,6 +110,7 @@ impl Room {
 
     pub fn talk(&mut self, id: u32, to: i32) {
         if let (Some(campus), Some(p)) = (&mut self.campus, self.players.get(&id)) {
+            campus.people.met.retain(|(player, _), _| self.players.contains_key(player));
             campus.people.talk(id, to, p.sim.origin);
             self.pass_on_words();
         }

@@ -3,7 +3,7 @@
 //! collision test, and they are not obstacles. Positions are on the floor, in game units; everything is decided here.
 use crate::day::{Hour, hour, in_class, taste, taste_rennes};
 use crate::guide::{Stage, Tour};
-use crate::random::Random;
+use crate::random::{self, Random};
 use crate::ways::{ASIDE, Near, length, nearest};
 use serde::Deserialize;
 use serde_json::{Value, json};
@@ -116,10 +116,18 @@ pub struct Lines {
     pub cook: Vec<String>,
     pub welcome: Vec<String>,
     pub manager: Vec<String>,
+    /// what a student says about the place they are in
     pub places: HashMap<String, Vec<Vec<String>>>,
+    /// what a student says about the moment, by name of the hour
+    pub hours: HashMap<String, Vec<Vec<String>>>,
+    /// to a player who comes back to them
+    pub again: Vec<String>,
     pub characters: HashMap<String, Vec<Vec<String>>>,
     pub pairs: HashMap<String, Vec<Vec<String>>>,
+    /// what students say to one another, anywhere
     pub chatter: Vec<Vec<String>>,
+    /// and in one place only
+    pub between: HashMap<String, Vec<Vec<String>>>,
     pub bump: Vec<String>,
     pub flee: Vec<String>,
     pub late: Vec<String>,
@@ -222,12 +230,21 @@ const COOKS: usize = 3;
 /// Where one arrives on the campus: never empty, whatever the hour.
 const SOUTH: [&str; 2] = ["Parvis", "Entrée sud"];
 const IN_THE_SOUTH: usize = 18;
+/// The last ones there wait for others to arrive before they leave.
+const LAST_IN_THE_SOUTH: usize = 10;
 /// Where the evening is spent, far from everything: the first to leave their clubs set off early, and stay.
 const PARTY: [&str; 2] = ["La coopé", "La poly"];
+/// And so many have gone home, before anybody goes elsewhere.
+const HOMES: [&str; 3] = ["Résidence A", "Résidence B", "Résidence C"];
+const AT_HOME: usize = 9;
 const AT_THE_PARTY: usize = 6;
 /// ms from the school to there, and more.
 const LONG_WALK: f64 = 160_000.0;
 const RESTAURANT: &str = "Restaurant U";
+/// Practical work is done by several, and so far away that on some days nobody would have drawn it.
+const LAB: &str = "La fosse";
+const IN_THE_LAB: usize = 4;
+const LAST_IN_THE_LAB: usize = 3;
 /// The further it is, the fewer go there: about a third of them at that distance.
 const FAR: f64 = 4000.0;
 /// The queue: units from one to the next, how many at most, ms for each at the cash desk.
@@ -242,6 +259,21 @@ const SLOWEST: f64 = 0.12;
 /// The manager of the halls of residence never leaves his office, and lectures whoever comes in.
 const OFFICE: &str = "CESAL";
 const NOTICE: f64 = 260.0;
+
+/// A story heard less long ago than that is not told again, as long as there is another one: most of a day.
+const LATELY: f64 = 15.0 * 60_000.0;
+/// Of a list that was all heard lately, the last ones are not said again.
+const NOT_AGAIN: usize = 5;
+/// A player who comes back to somebody after that long is told that they remember them.
+const BACK: f64 = 45_000.0;
+/// Two people who were interrupted go on once left alone, or that long after the answer. After a while they forget what it was about.
+const RESUME: f64 = 3000.0;
+const FORGOTTEN: f64 = 40_000.0;
+/// Units from where a player hears people speak to one another.
+const EARSHOT: f64 = 300.0;
+/// Units left to walk to somebody, who then waits for them; and how long the two stay together at least: a conversation.
+const COMES: f64 = 700.0;
+const CHAT: f64 = 45_000.0;
 
 fn turn(from: f64, to: f64) -> f64 {
     (((to - from) % 360.0) + 540.0) % 360.0 - 180.0
@@ -276,6 +308,8 @@ pub struct Town {
     taste: fn(Job, &str, Hour) -> f64,
     student: &'static [Vec<String>],
     chatter: &'static [Vec<String>],
+    /// what a student says about the moment, by name of the hour
+    hours: Option<&'static HashMap<String, Vec<Vec<String>>>>,
     years: &'static [&'static str],
     courses: &'static [&'static str],
     characters: &'static [Character],
@@ -285,6 +319,8 @@ pub struct Town {
     /// where one arrives: never empty, whatever the hour. How many.
     arrival: &'static [&'static str],
     at_the_arrival: usize,
+    /// that many wait for somebody else to come before they leave it
+    last_there: usize,
 }
 
 impl Town {
@@ -301,6 +337,7 @@ impl Town {
             taste,
             student: &LINES.student,
             chatter: &LINES.chatter,
+            hours: Some(&LINES.hours),
             years: &YEARS,
             courses: &COURSES,
             characters: &CHARACTERS,
@@ -309,6 +346,7 @@ impl Town {
             cooks: COOKS,
             arrival: &SOUTH,
             at_the_arrival: IN_THE_SOUTH,
+            last_there: LAST_IN_THE_SOUTH,
         }
     }
 }
@@ -323,6 +361,7 @@ pub static RENNES: LazyLock<Town> = LazyLock::new(|| Town {
     taste: taste_rennes,
     student: &LINES.rennes.student,
     chatter: &LINES.rennes.chatter,
+    hours: None,
     years: &["Élève", "Élève", "Élève", "Doctorant"],
     characters: &[],
     seated: &[],
@@ -330,6 +369,7 @@ pub static RENNES: LazyLock<Town> = LazyLock::new(|| Town {
     cooks: 0,
     arrival: &["Parvis"],
     at_the_arrival: 5,
+    last_there: 2,
     ..Town::new(&RENNES_PATHS)
 });
 
@@ -578,11 +618,19 @@ pub struct People {
     /// what was said since the room last looked: who, what
     pub words: Vec<(usize, String, Option<f64>)>,
     chats: Vec<Chat>,
+    /// those interrupted, with when they will have forgotten it
+    paused: Vec<Chat>,
+    /// when each line was last heard in this room, whoever said it
+    told: HashMap<&'static str, f64>,
+    /// what a player and somebody they have spoken to remember, for the visit
+    pub met: BTreeMap<(u32, usize), Met>,
     /// the newcomers being shown around, by the number of the player
     pub tours: BTreeMap<u32, Tour>,
     /// doors that a newcomer is about to open: see doors_kept
     kept: Vec<Point>,
     random: Random,
+    /// for their words and their gestures: with other lines, everybody still goes to the same places
+    chance: Random,
     pub time: f64,
     ticks: u64,
     pub hour: Hour,
@@ -600,6 +648,12 @@ struct Chat {
     due: f64,
 }
 
+pub struct Met {
+    last: f64,
+    /// how many of their stories they have told this player
+    stories: usize,
+}
+
 impl People {
     fn nobody(town: &'static Town, random: Random) -> Self {
         Self {
@@ -609,8 +663,12 @@ impl People {
             reserved: vec![],
             words: vec![],
             chats: vec![],
+            paused: vec![],
+            told: HashMap::new(),
+            met: BTreeMap::new(),
             tours: BTreeMap::new(),
             kept: vec![],
+            chance: random::seeded((random() * (1_u64 << 53) as f64) as u64),
             random,
             time: 0.0,
             ticks: 0,
@@ -793,12 +851,23 @@ impl People {
             if there < town.at_the_arrival && !open.is_empty() {
                 return *self.pick(&open);
             }
+            let lab = town.paths.places.iter().position(|p| p.name == LAB).filter(|i| !full(*i));
+            let there = self.all.iter().filter(|p| lab == Some(p.place)).count();
+            if let Some(lab) = lab.filter(|_| there < IN_THE_LAB && matches!(self.hour, Hour::Break | Hour::Class(_))) {
+                return lab;
+            }
         }
         if job == Job::Student && (self.hour == Hour::Clubs || self.hour == Hour::Evening && self.hour_ends - self.time > LONG_WALK)
         {
             let party = |i: usize| PARTY.contains(&town.paths.places[i].name.as_str());
             let open: Vec<usize> = (0..town.paths.places.len()).filter(|i| party(*i) && !full(*i)).collect();
             if self.all.iter().filter(|p| party(p.place)).count() < AT_THE_PARTY && !open.is_empty() {
+                return *self.pick(&open);
+            }
+            let home = |i: usize| HOMES.contains(&town.paths.places[i].name.as_str());
+            let open: Vec<usize> = (0..town.paths.places.len()).filter(|i| home(*i) && !full(*i)).collect();
+            let there = self.all.iter().filter(|p| home(p.place)).count();
+            if self.hour == Hour::Evening && there < AT_HOME && !open.is_empty() {
                 return *self.pick(&open);
             }
         }
@@ -854,13 +923,18 @@ impl People {
             "Restaurant" | "Salle 218" | "Salle 221" => 0.95,
             _ => 0.5,
         };
-        let there = |k: usize| self.settled.iter().any(|q| (self.all[*q].place, self.all[*q].spot) == (place, k));
-        let joined: Vec<_> = stand.iter().copied().filter(|(k, _)| there(*k)).collect();
+        let there = |k: usize| self.settled.iter().filter(|q| (self.all[**q].place, self.all[**q].spot) == (place, k)).count();
+        let with = |some: fn(usize) -> bool| stand.iter().copied().filter(|(k, _)| some(there(*k))).collect::<Vec<_>>();
+        // somebody alone has nobody to talk to: they are joined first
+        let (joined, how_often) = match with(|n| n == 1) {
+            one if one.is_empty() => (with(|n| n > 0), 0.5),
+            one => (one, 0.9),
+        };
         let (spot, seat) = if job == Job::Cook && !posts.is_empty() {
             *self.pick(&posts)
         } else if !seats.is_empty() && (stand.is_empty() || (self.random)() < sits) {
             *self.pick(&seats)
-        } else if !joined.is_empty() && (self.random)() < 0.6 {
+        } else if !joined.is_empty() && (self.random)() < how_often {
             *self.pick(&joined)
         } else if !stand.is_empty() {
             *self.pick(&stand)
@@ -894,6 +968,50 @@ impl People {
             [x, y, z, BESIDE]
         });
         there.chain(self.reserved.iter().copied()).collect()
+    }
+
+    // Whether they would leave empty a place that must not be.
+    fn is_one_of_the_last(&self, i: usize) -> bool {
+        let name = |p: &Person| self.town.paths.places[p.place].name.as_str();
+        let here = name(&self.all[i]);
+        let (places, least) = match here {
+            _ if self.town.arrival.contains(&here) => (self.town.arrival, self.town.last_there),
+            LAB if matches!(self.hour, Hour::Class(_)) => (&[LAB][..], LAST_IN_THE_LAB),
+            _ => return false,
+        };
+        self.all.iter().filter(|p| !p.walking() && !p.seated && places.contains(&name(p))).count() <= least
+    }
+
+    // Whether somebody they stand with is about to arrive. In the evening one goes home without waiting.
+    fn is_joined(&self, i: usize) -> bool {
+        let p = &self.all[i];
+        let comes = |q: &Person| q.walking() && !q.queueing && (q.place, q.spot) == (p.place, p.spot) && q.left_to_walk() < COMES;
+        self.hour != Hour::Evening && !p.sits() && self.settled.iter().any(|&k| k != i && comes(&self.all[k]))
+    }
+
+    // Whoever joins somebody finds them there for a while, unless it is time for both to go.
+    fn greet(&mut self, i: usize) {
+        let (place, spot, until) = (self.all[i].place, self.all[i].spot, self.time + CHAT);
+        if self.all[i].sits() || until > self.hour_ends || self.hour == Hour::Evening {
+            return;
+        }
+        let with: Vec<usize> = (0..self.all.len())
+            .filter(|&k| {
+                let q = &self.all[k];
+                k != i && (q.place, q.spot) == (place, spot) && !q.walking() && !q.seated && !q.guide && q.posted.is_none()
+            })
+            .collect();
+        for &k in with.iter().chain([&i].into_iter().filter(|_| !with.is_empty())) {
+            self.all[k].until = self.all[k].until.max(until);
+        }
+    }
+
+    fn leave_unless_last(&mut self, i: usize) {
+        if self.is_one_of_the_last(i) || self.is_joined(i) {
+            self.all[i].until = self.time + 4000.0;
+        } else {
+            self.leave(i);
+        }
     }
 
     fn leave(&mut self, i: usize) {
@@ -970,7 +1088,7 @@ impl People {
             + 1000.0
                 * match name {
                     RESTAURANT => self.between(50.0, 90.0),
-                    "La fosse" => self.between(120.0, 240.0), // practical work lasts longer than a lecture
+                    LAB => self.between(120.0, 240.0), // practical work lasts longer than a lecture
                     _ if sits => self.between(50.0, 120.0),
                     _ => self.between(30.0, 100.0),
                 }
@@ -1069,7 +1187,7 @@ impl People {
             if time > self.all[i].next && time >= self.all[i].answer {
                 let back = time - self.all[i].left > 20000.0;
                 self.speak(i, if back { &LINES.welcome } else { &LINES.manager });
-                self.all[i].next = time + self.between(8.0, 12.0) * 1000.0;
+                self.all[i].next = time + (8.0 + (self.chance)() * 4.0) * 1000.0;
             }
             self.all[i].left = time; // last time somebody was there
         }
@@ -1181,6 +1299,7 @@ impl People {
                 (p.way, p.hurry) = (None, false);
                 p.next = 0.0;
                 self.all[i].until = self.stay(i);
+                self.greet(i);
                 self.all[i].solo = Some(*self.pick(&["phone", "text", "wait", "idle", "text"]));
             }
             return;
@@ -1192,7 +1311,7 @@ impl People {
             (p.x, p.y, p.z) = (p.x + (x - p.x) * 0.4, p.y + (y - p.y) * 0.4, z);
             (p.yaw, p.act) = (yaw, "sit");
             if time > p.until && !answering {
-                self.leave(i);
+                self.leave_unless_last(i);
             }
             return;
         }
@@ -1211,12 +1330,12 @@ impl People {
             self.all[i].act = self.all[i].solo.unwrap_or("wait");
         } else if here[0] == i && time > self.all[i].next {
             // the first to arrive says whose turn it is
-            self.all[i].next = time + self.between(4.0, 9.0) * 1000.0;
-            let speaker = *self.pick(&here);
+            self.all[i].next = time + (4.0 + (self.chance)() * 5.0) * 1000.0;
+            let speaker = here[random::whole(&self.chance, here.len())];
             for q in here {
                 self.all[q].act = if q == speaker {
-                    *self.pick(&["talk", "talk2", "talk3"])
-                } else if (self.random)() < 0.2 {
+                    ["talk", "talk2", "talk3"][random::whole(&self.chance, 3)]
+                } else if (self.chance)() < 0.2 {
                     "laugh"
                 } else {
                     "listen"
@@ -1224,7 +1343,7 @@ impl People {
             }
         }
         if time > self.all[i].until {
-            self.leave(i);
+            self.leave_unless_last(i);
         }
     }
 
@@ -1264,7 +1383,13 @@ impl People {
 
     fn chat(&mut self, players: &[Visitor]) {
         let time = self.time;
-        let heard = |p: &Person| players.iter().any(|q| (q.z - p.z).abs() < 70.0 && hypot(&[q.x - p.x, q.y - p.y]) < 300.0);
+        let far = |q: &Visitor, p: &Person| if (q.z - p.z).abs() < 70.0 { hypot(&[q.x - p.x, q.y - p.y]) } else { f64::INFINITY };
+        let heard = |p: &Person| players.iter().any(|q| far(q, p) < EARSHOT);
+        // Nobody can follow two conversations at once.
+        let quiet = |all: &[Person], chats: &[Chat], pair: [usize; 2]| {
+            let hears = |q: &Visitor, c: [usize; 2]| c.iter().any(|&i| far(q, &all[i]) < EARSHOT);
+            !players.iter().any(|q| hears(q, pair) && chats.iter().any(|c| hears(q, c.pair)))
+        };
         let free = |p: &Person| !p.guide && !p.walking() && time >= p.answer && time >= p.fear;
         let together = |p: &Person, q: &Person| {
             if p.sits() && q.sits() {
@@ -1276,12 +1401,37 @@ impl People {
         self.chats.retain(|c| {
             (!c.rest.is_empty() || c.due > time) && c.pair.iter().all(|&i| self.all.get(i).is_some_and(|p| free(p) && heard(p)))
         });
-        // Start at most one exchange per group. Seated neighbours have no standing spot.
-        for i in 0..self.all.len() {
+        // Those interrupted go on once whoever it was has left, or has nothing more to say to them.
+        let alone = |p: &Person| !players.iter().any(|q| (q.z - p.z).abs() < 70.0 && hypot(&[q.x - p.x, q.y - p.y]) < TALK_REACH);
+        let done = |p: &Person| time >= p.fear && time - p.spoke > RESUME && (alone(p) || time > p.answer + RESUME);
+        for mut c in std::mem::take(&mut self.paused) {
+            let [p, q] = c.pair.map(|i| &self.all[i]);
+            let there = p.job == Job::Regular || !p.walking() && !q.walking() && together(p, q);
+            if !there || time > c.due {
+                continue;
+            }
+            if done(p) && done(q) && heard(p) && heard(q) && quiet(&self.all, &self.chats, c.pair) {
+                for i in c.pair {
+                    (self.all[i].more, self.all[i].answer) = (&[], 0.0);
+                }
+                c.due = time;
+                self.chats.push(c);
+            } else {
+                self.paused.push(c);
+            }
+        }
+        // Start at most one exchange per group, from the nearest one. Seated neighbours have no standing spot.
+        let nearest = |p: &Person| players.iter().map(|q| far(q, p)).fold(f64::INFINITY, f64::min);
+        let mut near: Vec<_> = self.all.iter().map(nearest).enumerate().filter(|&(_, d)| d < EARSHOT).collect();
+        near.sort_by(|a, b| a.1.total_cmp(&b.1));
+        for (i, _) in near {
             let p = &self.all[i];
             let available = |k: usize| {
                 let q = &self.all[k];
-                free(q) && time - q.spoke > 14000.0 && heard(q) && !self.chats.iter().any(|c| c.pair.contains(&k))
+                free(q)
+                    && time - q.spoke > 14000.0
+                    && heard(q)
+                    && !self.chats.iter().chain(&self.paused).any(|c| c.pair.contains(&k))
             };
             let partner = p.character.and_then(|c| c.partner.as_deref());
             if (p.job != Job::Student && partner.is_none()) || !available(i) {
@@ -1291,10 +1441,13 @@ impl People {
                 (self.all.iter().position(|q| q.name == name), LINES.pairs[p.name].as_slice())
             } else {
                 let student = |q: &Person| q.job == Job::Student && together(p, q);
-                ((i + 1..self.all.len()).find(|&j| student(&self.all[j]) && available(j)), self.town.chatter)
+                let other = (0..self.all.len()).find(|&j| j != i && student(&self.all[j]) && available(j));
+                let local = place_at(p.x, p.y, p.z).and_then(|name| LINES.between.get(name));
+                let new = local.filter(|all| all.iter().any(|s| !self.lately(&s[0])));
+                (other, new.filter(|_| (self.chance)() < 0.7).map_or(self.town.chatter, Vec::as_slice))
             };
-            let Some(j) = other.filter(|&j| available(j)) else { continue };
-            let rest = self.story(i, stories);
+            let Some(j) = other.filter(|&j| available(j) && quiet(&self.all, &self.chats, [i, j])) else { continue };
+            let rest = self.story(stories);
             self.chats.push(Chat { pair: [i, j], rest, due: time });
         }
         for k in 0..self.chats.len() {
@@ -1317,9 +1470,21 @@ impl People {
         }
     }
 
+    // They were speaking to one another when something else came up.
+    fn interrupt(&mut self, i: usize) {
+        if let Some(k) = self.chats.iter().position(|c| c.pair.contains(&i)) {
+            let mut chat = self.chats.remove(k);
+            chat.due = self.time + FORGOTTEN;
+            if !chat.rest.is_empty() {
+                self.paused.push(chat);
+            }
+        }
+    }
+
     /// Whatever they were telling, they do not go on with it.
     pub fn hush(&mut self, i: usize) {
         self.chats.retain(|c| !c.pair.contains(&i));
+        self.paused.retain(|c| !c.pair.contains(&i));
         self.all[i].more = &[];
         self.all[i].answer = 0.0;
     }
@@ -1331,7 +1496,8 @@ impl People {
         }
         let again = since < 15000.0;
         self.all[i].bumped = self.time;
-        self.hush(i);
+        self.interrupt(i);
+        (self.all[i].more, self.all[i].answer) = (&[], 0.0);
         self.speak(i, if again { &LINES.flee } else { &LINES.bump });
         if !again {
             return;
@@ -1342,19 +1508,32 @@ impl People {
         self.all[i].fear = self.time + self.between(5.0, 8.0) * 1000.0;
     }
 
-    // One of these lines, not one they said lately.
-    pub fn speak(&mut self, i: usize, lines: &[String]) {
-        let fresh: Vec<&String> = lines.iter().filter(|l| !self.all[i].said.contains(l)).collect();
-        let text = if fresh.is_empty() { self.pick(lines) } else { *self.pick(&fresh) };
-        self.say(i, text);
+    /// One of these lines, not one heard lately.
+    pub fn speak(&mut self, i: usize, lines: &'static [String]) {
+        let k = self.fresh(lines.iter());
+        self.say(i, &lines[k]);
     }
 
-    fn story(&mut self, i: usize, stories: &'static [Vec<String>]) -> &'static [String] {
-        let fresh: Vec<_> = stories.iter().filter(|s| !self.all[i].said.contains(&s[0])).collect();
-        if fresh.is_empty() { self.pick(stories) } else { self.pick(&fresh) }
+    fn story(&self, stories: &'static [Vec<String>]) -> &'static [String] {
+        &stories[self.fresh(stories.iter().map(|s| &s[0]))]
     }
 
-    fn say(&mut self, i: usize, text: &str) {
+    fn lately(&self, line: &str) -> bool {
+        self.told.get(line).is_some_and(|t| self.time - t < LATELY)
+    }
+
+    // Which one of these to say: by chance among those not heard lately, or else among those heard the longest ago.
+    fn fresh<'a>(&self, lines: impl Iterator<Item = &'a String>) -> usize {
+        let mut all: Vec<(usize, f64, bool)> =
+            lines.enumerate().map(|(k, l)| (k, self.told.get(l.as_str()).copied().unwrap_or(f64::MIN), self.lately(l))).collect();
+        all.sort_by(|a, b| a.1.total_cmp(&b.1));
+        let new = all.iter().filter(|(.., lately)| !lately).count();
+        let n = if new > 0 { new } else { all.len().saturating_sub(NOT_AGAIN).max(1) };
+        all[random::whole(&self.chance, n)].0
+    }
+
+    fn say(&mut self, i: usize, text: &'static str) {
+        self.told.insert(text, self.time);
         let p = &mut self.all[i];
         p.said.push(text.to_owned());
         if p.said.len() > 6 {
@@ -1400,30 +1579,51 @@ impl People {
         }
         let job = p.job;
         let place = place_at(p.x, p.y, p.z);
-        self.chats.retain(|c| !c.pair.contains(&i));
+        self.interrupt(i);
+        let met = self.met.entry((player, i)).or_insert(Met { last: time, stories: 0 });
+        let back = time - met.last > BACK;
+        met.last = time;
+        let told = met.stories;
+        met.stories += usize::from(rest.is_empty());
         let lines = if !rest.is_empty() {
             rest
-        } else if place == Some("Amphi Janet") && job == Job::Student {
-            self.story(i, &LINES.places["Amphi Janet"])
         } else {
             match job {
                 Job::Cook => return self.speak(i, &LINES.cook),
-                Job::Manager | Job::Regular => self.story(i, &LINES.characters[self.all[i].name]),
-                Job::Teacher => self.story(i, &LINES.teacher),
+                // theirs follow one another: each player hears them from the first one
+                Job::Manager | Job::Regular => {
+                    let stories = &LINES.characters[self.all[i].name];
+                    &stories[told % stories.len()]
+                }
+                Job::Teacher => self.story(&LINES.teacher),
                 Job::Student => {
-                    let local = place
-                        .and_then(|name| LINES.places.get(name))
-                        .filter(|stories| stories.iter().any(|s| !self.all[i].said.contains(&s[0])));
-                    self.story(i, local.filter(|_| (self.random)() < 0.8).map_or(self.town.student, Vec::as_slice))
+                    let subject = self.subject(place);
+                    self.story(subject)
                 }
             }
         };
+        let greets = back && rest.is_empty() && job == Job::Student;
         let p = &mut self.all[i];
-        p.more = &lines[1..];
+        p.more = if greets { lines } else { &lines[1..] };
         if !p.more.is_empty() {
             p.answer = time + 10000.0;
         }
-        self.say(i, &lines[0]);
+        if greets { self.speak(i, &LINES.again) } else { self.say(i, &lines[0]) }
+    }
+
+    // What a student talks about: where they are above all, then the moment, then the rest. In Janet, of nothing but Janet.
+    fn subject(&self, place: Option<&'static str>) -> &'static [Vec<String>] {
+        let local = place.and_then(|name| LINES.places.get(name));
+        if let Some(stories) = local.filter(|_| place == Some("Amphi Janet")) {
+            return stories;
+        }
+        for (stories, luck) in [(local, 0.65), (self.town.hours.and_then(|all| all.get(self.hour.name())), 0.5)] {
+            let new = stories.filter(|all| all.iter().any(|s| !self.lately(&s[0])));
+            if let Some(stories) = new.filter(|_| (self.chance)() < luck) {
+                return stories;
+            }
+        }
+        self.town.student
     }
 
     /// Those around a player, as sent to them: [id, x, y, z, yaw, act, speed], and 1 for whoever has a ball under the arm.

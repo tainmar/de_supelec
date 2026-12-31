@@ -1,0 +1,146 @@
+// « La poly », the party hall between the school and the halls of residence: the way in, each of its rooms, the two stairs and
+// the mezzanine; what stays shut; and nothing of it in a match.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+import { openMap, stroll, near, assertNoHole } from './map-tools.mjs';
+import { PLACES, placeAt } from '../shared/places.js';
+import { Doors } from '../shared/doors.js';
+
+registerHooks({ resolve: (name, context, next) => next(name.startsWith('/shared/') ? new URL('..' + name, import.meta.url).href : name, context) }); // the addresses of the page
+const { Radar } = await import('../client/radar.js');
+
+const campus = openMap('campus'), { world } = campus;
+const X = -5432, Y = 3450, FLOOR = 64, UP = 200; // the middle of the building, and its two floors
+const at = (x, y, feet = FLOOR) => [X + x, Y + y, feet + 37];
+const PATH = [X - 24, Y - 1130, 110];
+
+// Everywhere one can go from the path in front of it, on foot, jumping or falling: [x, y, feet], from the middle of the building.
+const walk = (() => {
+  const G = 16, seen = new Map(), queue = [];
+  const push = (x, y, z) => {
+    if (Math.abs(x - X) > 1100 || Math.abs(y - Y) > 1200) return;
+    const t = world.playerTrace([x, y, z], [x, y, z - 400], 0), key = `${x},${y},${Math.round(t.endpos[2] / 8)}`;
+    if (t.startsolid || t.fraction === 1 || seen.has(key)) return;
+    seen.set(key, [x, y, t.endpos[2]]); queue.push([x, y, t.endpos[2]]);
+  };
+  push(...PATH);
+  while (queue.length) {
+    const [x, y, z] = queue.pop();
+    for (const [dx, dy] of [[G, 0], [-G, 0], [0, G], [0, -G]]) for (const up of [0.1, 18, 44]) {
+      const a = [x, y, z + up];
+      if (world.playerTrace([x, y, z], a, 0).fraction < 1) break;
+      if (world.playerTrace(a, [x + dx, y + dy, a[2]], 0).fraction === 1) { push(x + dx, y + dy, a[2]); break; }
+    }
+  }
+  return [...seen.values()];
+})();
+const places = walk.map(([x, y, z]) => [x - X, y - Y, z - 36]);
+const reached = (x, y, feet) => places.some((p) => Math.hypot(p[0] - x, p[1] - y) < 26 && Math.abs(p[2] - feet) < 8);
+const under = ([x, y]) => Math.abs(x) + Math.abs(y) < 832 || Math.max(Math.abs(x), Math.abs(y)) < 600; // under one of its two roofs
+
+const HALL = at(-172, -360), LEFT = at(-170, -90);
+
+test('from the path through the entrance hall to the big room, on both sides of the cabin', () => {
+  near(stroll(campus, PATH, at(-50, -640), HALL, LEFT, at(0, 420)), FLOOR);
+  near(stroll(campus, PATH, at(68, -640), at(172, -360), at(172, -230), at(160, -90), at(0, 420)), FLOOR);
+});
+
+test('up one stair, along the mezzanine and down the other, and back', () => {
+  const floor = [at(0, 400), at(-240, 400)], foot = at(-290, 460), top = at(-585, 160, UP), left = [at(-300, -110, UP), at(-150, -230, UP)], right = [at(150, -230, UP), at(280, -220, UP), at(352, -147, UP), at(427, -57, UP)]; // behind the decks
+  const way = [...floor, foot, top, ...left, ...right, at(585, 160, UP), at(290, 460), at(240, 400), floor[0]];
+  near(stroll(campus, ...way.slice(0, 4)), UP);
+  near(stroll(campus, ...way), FLOOR);
+  near(stroll(campus, ...way.toReversed()), FLOOR);
+});
+
+test('through every door: the coopé, its back room, the toilets, and the five rooms upstairs', () => {
+  for (const [name, x, y, feet] of [
+    ['the coopé', -400, -200, FLOOR], ['its far end', -700, 40, FLOOR], ['behind the bar', -330, -410, FLOOR], ['the barrels', -340, -530, FLOOR],
+    ['the toilets', 400, -450, FLOOR], ['their far end', 660, 60, FLOOR], ['the tip of the big room', 0, 720, FLOOR], ['the recess by the toilets', 540, 110, FLOOR],
+    ['the storage of the projector', -620, -60, UP], ['the radio', -300, -330, UP], ['the stu', 0, -580, UP], ['the storage of the sound', 260, -380, UP], ['the tables and chairs', 620, -30, UP],
+  ]) assert.ok(reached(x, y, feet), name);
+  assert.ok(reached(-690, -400, 61), 'outside, by the door of the coopé');
+});
+
+test('the cabin and the cupboard under the stairs stay shut', () => {
+  assert.ok(!places.some(([x, y, z]) => Math.abs(x) < 110 && y > -294 && y < -180 && z < 150), 'nobody in the cabin');
+  assert.ok(!places.some(([x, y, z]) => { const u = y - Math.abs(x), v = y + Math.abs(x); return u > -350 && u < 60 && v > 690 && v < 810 && z < 66; }), 'nobody under the stairs');
+});
+
+test('nobody on its roofs, on air over the big room, or on a railing', () => {
+  assert.deepEqual(places.filter((p) => p[2] > 300 && under(p)).slice(0, 5), [], 'on the high roof');
+  assert.deepEqual(places.filter((p) => p[2] > 150 && under(p) && Math.abs(p[0]) + Math.abs(p[1]) > 850).slice(0, 5), [], 'on the low one');
+  assert.deepEqual(places.filter(([x, y, z]) => z > 150 && Math.abs(x) - y < 340 && Math.abs(x) + y < 650 && y > -160).slice(0, 5), [], 'at the height of the mezzanine, over the room');
+});
+
+test('two people pass each other in the doors, on the stairs and along the mezzanine', () => {
+  const wide = (from, [dx, dy], reach = 200) => { // the free width across a way
+    const l = Math.hypot(dx, dy), end = (s) => world.playerTrace(from, [from[0] + (dx / l) * reach * s, from[1] + (dy / l) * reach * s, from[2]], 0).fraction * reach;
+    assert.ok(!world.playerTrace(from, from, 0).startsolid, `${from}: nobody fits`);
+    return end(1) + end(-1) + 32 * (dx && dy ? Math.SQRT2 : 1); // a body is a square that does not turn
+  };
+  const E = [1, 0], N = [0, 1], A = [1, 1], B = [1, -1];
+  const narrow = [
+    ['the left way in', at(-170, -175), E], ['the right way in', at(170, -300), E], ['beside the cabin', at(-170, -240), E],
+    ['the way to the barrels', at(-377, -463), E], ['behind the bar', at(-330, -410), N],
+    ['the left stairs', at(-460, 300, 148), B], ['the right stairs', at(460, 300, 148), A],
+    ['by the left column', at(-460, 10, UP), A], ['by the right column', at(460, 10, UP), B],
+    ['between the left corner of the railing and the column', at(-215, -210, UP), N], ['the same on the right', at(215, -210, UP), N],
+  ].map(([name, from, across]) => [name, Math.round(wide(from, across))]).filter((w) => w[1] < 90);
+  assert.deepEqual(narrow, []);
+});
+
+test('one walks straight through each door, and a door at an angle shuts again in front of whoever stands by it, not on somebody', () => {
+  const doors = new Doors(world), all = [...doors.all.values()].filter((d) => d.name.startsWith('poly_'));
+  assert.deepEqual([all.length, all.filter((d) => d.slant).length], [12, 6]);
+  for (const door of all) {
+    const [a, b] = door.leaves.map((l) => l.pivot), long = Math.hypot(b[0] - a[0], b[1] - a[1]), nx = (a[1] - b[1]) / long, ny = (b[0] - a[0]) / long;
+    const spot = (d) => [(door.min[0] + door.max[0]) / 2 + nx * d, (door.min[1] + door.max[1]) / 2 + ny * d, door.min[2] + 37];
+    const now = 10000, stand = (o) => ({ alive: true, sim: { origin: o, usehull: 0 } }), view = (from, to) => { const [x, y, z] = to.map((v, k) => v - from[k] - (k === 2 ? 28 : 0)); return { pitch: -Math.atan2(z, Math.hypot(x, y)) * 180 / Math.PI, yaw: Math.atan2(y, x) * 180 / Math.PI }; };
+    for (const side of [-45, 45]) {
+      const from = spot(side), middle = spot(0); middle[2] += 20;
+      doors.state = {}; doors.move(now);
+      assert.ok(doors.use({ origin: from, viewOfs: 28 }, view(from, middle), now, new Map([[1, stand(from)]])), `${door.name} does not open`);
+      doors.move(now + 1000);
+      assert.equal(world.playerTrace(from, spot(-side), 0).fraction, 1, `${door.name}: something stands in the way`);
+    }
+    const leaf = door.leaves[0], open = [0, 1, 2].map((k) => (leaf.mins[k] + leaf.maxs[k]) / 2); // on one side of the wall: whoever stands there reaches it
+    const from = spot(45 * Math.sign(nx * (open[0] - spot(0)[0]) + ny * (open[1] - spot(0)[1]))), st = { origin: from, viewOfs: 28 };
+    assert.ok(!doors.use(st, view(from, open), now + 2000, new Map([[1, stand(from)], [2, stand(spot(0))]])), `${door.name} shut on somebody`);
+    assert.ok(doors.use(st, view(from, open), now + 3000, new Map([[1, stand(from)]])), `${door.name} does not shut`);
+  }
+  doors.state = {}; for (const { leaves } of doors.all.values()) for (const leaf of leaves) world.turn(leaf, Number(leaf.keys.distance)); // as openMap leaves them
+});
+
+test('the middle of the coopé is free, for a table with three people on each side', () => {
+  for (let a = 0; a < 16; a++) for (const r of [0, 50, 100]) {
+    const x = -410 + Math.cos(a * Math.PI / 8) * r, y = -185 + Math.sin(a * Math.PI / 8) * r;
+    assert.ok(!world.playerTrace(at(x, y), at(x, y), 0).startsolid, `something stands at ${Math.round(x)} ${Math.round(y)}`);
+  }
+});
+
+test('whatever one looks at is drawn, from inside and from the lawns around', () => {
+  assertNoHole(campus, walk.filter((_, i) => under(places[i])), 40000);
+  assertNoHole(campus, walk.filter((_, i) => !under(places[i])), 40000);
+});
+
+test('each place has its name, and the storage rooms have none of their own', () => {
+  for (const [name, x, y, feet] of [
+    ['La poly', 0, -450, FLOOR], ['La poly', 0, 300, FLOOR], ['La poly', -300, -110, UP], ['La poly', 500, 60, FLOOR], ['La poly', -560, 130, UP],
+    ['La coopé', -400, -200, FLOOR], ['La coopé', -340, -530, FLOOR], ['La coopé', -760, 0, FLOOR], ['Toilettes', 400, -450, FLOOR], ['Toilettes', 640, 120, FLOOR],
+    ['Le stu', 0, -640, UP], ['Le stu', -200, -580, UP], ['La radio', -300, -330, UP], ['La poly', -620, -60, UP], ['La poly', 330, -330, UP],
+    [undefined, 0, -900, 61],
+  ]) assert.equal(placeAt(PLACES, X + x, Y + y, feet), name, `at ${x} ${y} ${feet}`);
+});
+
+test('in a match it is a white box, shut, and the plan does not name it', () => {
+  const match = openMap('residences'), names = new Set(['La poly', 'La coopé', 'Toilettes', 'Le stu', 'La radio']);
+  assert.ok(match.world.playerTrace(at(0, -900), at(0, -500), 0).fraction < 1, 'its front is a wall');
+  assert.ok(!match.map.entities.some((e) => e.classname === 'env_prop' && Math.hypot(e.origin.split(' ')[0] - X, e.origin.split(' ')[1] - Y) < 850), 'nothing of its furniture');
+  for (const id of ['ecole', 'residences', 'campus']) {
+    const radar = new Radar(null, null, null, 4);
+    radar.setMap(id === 'campus' ? campus.map : match.map, [], id);
+    assert.equal(radar.places.filter(([name]) => names.has(name)).length, id === 'campus' ? 5 : 0, id);
+  }
+});

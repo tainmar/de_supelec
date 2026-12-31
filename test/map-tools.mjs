@@ -80,7 +80,7 @@ export function assertNoHole({ map, world }, walk, rays = 60000, towards = null)
     });
   });
   // furniture and cars: invisible blocks here, drawn by client/objects
-  const wide = { car: 93, counter: 90, oven: 120, cafeFitout: 190, range: 88, trayReturn: 78 }; // the largest: how far they reach from their middle
+  const wide = { car: 93, counter: 90, oven: 120, cafeFitout: 190, range: 88, trayReturn: 78, coopebar: 108 }; // the largest: how far they reach from their middle
   const tall = { board: 98, oven: 142, range: 109 }; // the tallest: the flue of the oven goes up to the ceiling, the range has its hood
   const props = map.entities.filter((e) => e.classname === 'env_prop').map((e) => ({ at: e.origin.split(' ').map(Number), reach: wide[e.kind] ?? 70, top: tall[e.kind] ?? 95 }));
   const furniture = (p) => props.some(({ at, reach, top }) => Math.hypot(p[0] - at[0], p[1] - at[1]) < reach && p[2] > at[2] - 1 && p[2] < at[2] + top);

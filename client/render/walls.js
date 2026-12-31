@@ -92,6 +92,7 @@ export class Walls {
     g.setIndex(this.index);
     this.mesh = new THREE.Mesh(sentOnce(g), material);
     this.mesh.boundingSphere = new THREE.Sphere(); // of what is shown: nothing is asked for what is behind the player
+    this.room = new THREE.Box3(); // around what is shown
     this.shown = null; // from, to, from, to: the parts of idx now drawn
     this.show(null);
   }
@@ -110,7 +111,7 @@ export class Walls {
       if (camera && way && away(way, rooms, room, camera)) continue;
       if (parts.at(-1) === from) parts[parts.length - 1] = to; else parts.push(from, to);
     }
-    box.getBoundingSphere(this.mesh.boundingSphere);
+    this.room.copy(box).getBoundingSphere(this.mesh.boundingSphere);
     if (parts.length === this.shown?.length && parts.every((v, i) => v === this.shown[i])) return;
     this.shown = parts;
     let n = 0;

@@ -9,6 +9,7 @@ use sim::constants::*;
 use sim::mapdata::parse_map;
 use sim::maps::{MAPS, map_named};
 use sim::math::V3;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, LazyLock, Mutex};
 
 static LOADED: LazyLock<Vec<Arc<Map>>> = LazyLock::new(|| {
@@ -33,6 +34,8 @@ fn drawn(map: &str, random: random::Random) -> Room {
 pub struct Ear {
     got: Arc<Mutex<Vec<String>>>,
     pub closed: Arc<Mutex<Option<u16>>>,
+    /// Their network has fallen behind.
+    pub late: Arc<AtomicBool>,
 }
 impl Link for Ear {
     fn is_open(&self) -> bool {
@@ -40,6 +43,9 @@ impl Link for Ear {
     }
     fn waiting(&self) -> usize {
         0
+    }
+    fn is_late(&self) -> bool {
+        self.late.load(Relaxed)
     }
     fn send(&self, text: String) {
         self.got.lock().unwrap().push(text);

@@ -3,10 +3,10 @@ import net from 'node:net';
 
 export async function wire(url) {
   const pairs = new Set();
-  let down = false, held = null;
+  let down = false, held = null, { port } = new URL(url);
   const proxy = net.createServer((phone) => {
     if (down) { phone.destroy(); return; }
-    const server = net.connect(Number(new URL(url).port), '127.0.0.1'), pair = { ends: [phone, server], silent: false };
+    const server = net.connect(Number(port), '127.0.0.1'), pair = { ends: [phone, server], silent: false };
     pairs.add(pair);
     for (const [from, to] of [[phone, server], [server, phone]]) {
       from.setNoDelay(true);
@@ -26,6 +26,8 @@ export async function wire(url) {
     hold() { held ??= []; },
     release() { const all = held ?? []; held = null; for (const send of all) send(); },
     mend() { down = false; },
+    // Another server from now on, for the connections to come.
+    lead(url) { ({ port } = new URL(url)); },
     close() { this.cut(); proxy.close(); },
   };
 }

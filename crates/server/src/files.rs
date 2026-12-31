@@ -30,6 +30,8 @@ struct File {
 type Slot = Arc<Mutex<Option<Arc<File>>>>;
 
 pub struct Files {
+    /// Changes with what browsers run: a page opened before a deployment knows that it is old.
+    pub version: String,
     root: PathBuf,
     cache: Mutex<HashMap<PathBuf, Slot>>,
 }
@@ -77,9 +79,30 @@ fn read(path: &Path, modified: SystemTime) -> io::Result<File> {
     Ok(File { modified, kind: kind(extension), etag, raw: raw.into(), gzip: gzip.map(Into::into) })
 }
 
+/// The code and the maps. A page whose pictures alone have changed still understands the server.
+fn version(root: &Path) -> String {
+    let (mut folders, mut files) = (["client", "shared", "maps"].map(|f| root.join(f)).to_vec(), vec![]);
+    while let Some(folder) = folders.pop() {
+        for path in std::fs::read_dir(folder).into_iter().flatten().flatten().map(|e| e.path()) {
+            match path.extension().and_then(|e| e.to_str()) {
+                Some("js" | "css" | "html" | "wasm" | "dsm") => files.push(path),
+                _ if path.is_dir() => folders.push(path),
+                _ => {}
+            }
+        }
+    }
+    files.sort();
+    let mut hash = DefaultHasher::new();
+    for path in files {
+        path.strip_prefix(root).ok().hash(&mut hash);
+        std::fs::read(&path).ok().hash(&mut hash);
+    }
+    format!("{:016x}", hash.finish())
+}
+
 impl Files {
     pub fn new(root: PathBuf) -> Self {
-        Self { root, cache: Mutex::default() }
+        Self { version: version(&root), root, cache: Mutex::default() }
     }
 
     pub fn path(&self, url: &str) -> Option<PathBuf> {
@@ -129,8 +152,10 @@ impl Files {
         let Ok(Some(file)) = tokio::task::spawn_blocking(move || self.load(path)).await else { return missing() };
         let mut res = Response::new(Body::empty());
         let out = res.headers_mut();
-        // code always revalidates (ETag -> 304); heavy assets that hardly change may be cached for an hour
-        let heavy = [".jpg", ".png", ".webp", ".ktx2", ".glb", ".wav"].iter().any(|e| url.ends_with(e));
+        // code always revalidates (ETag -> 304), and so does the light, which goes with it: see fine-print.js;
+        // heavy assets that hardly change may be cached for an hour
+        let heavy = [".jpg", ".png", ".webp", ".ktx2", ".glb", ".wav"].iter().any(|e| url.ends_with(e))
+            && !url.starts_with("/client/assets/light/");
         let cache = if heavy { "public, max-age=3600" } else { "no-cache" };
         out.insert(header::CONTENT_TYPE, HeaderValue::from_static(file.kind));
         out.insert(header::ETAG, file.etag.clone());

@@ -1712,6 +1712,28 @@ export const SCENARIOS = {
     };
     await phone.until(() => !document.getElementById('campusBtn').disabled);
     await see('lobby', '#lobby');
+    // the line below the box takes no room from what is in it, with the accounts too: faces, the whole button, and the address
+    for (const accounts of [false, true]) {
+      if (accounts) await phone.page.evaluate(() => { for (const e of document.querySelectorAll('#account, .with-accounts')) e.classList.remove('hidden'); for (const id of ['accountMine', 'accountForm', 'accountWhy']) document.getElementById(id).classList.add('hidden'); });
+      for (const [width, height] of [[568, 320], [667, 331], [667, 375], [844, 390], [932, 430], [375, 629], [390, 664], [390, 844]]) {
+        await phone.page.setViewportSize({ width, height });
+        await phone.frames(2);
+        const wrong = await phone.page.evaluate(() => {
+          const box = (s) => document.querySelector(s).getBoundingClientRect(), whole = (r) => r.top >= 0 && r.bottom <= innerHeight, out = [];
+          const face = box('#looks i'), looks = box('#looks'), button = box('#campusBtn'), link = document.querySelector('.contact a');
+          if (face.height < 44 || looks.bottom < face.bottom - 1) out.push(`faces ${Math.round(face.height)} high in ${Math.round(looks.height)}`);
+          if (!whole(button) || button.top < looks.bottom - 1) out.push('the button is not whole');
+          link.scrollIntoView();
+          if (!whole(link.getBoundingClientRect())) out.push('the address is out of reach');
+          document.getElementById('lobby').scrollTop = 0;
+          return out;
+        });
+        if (wrong.length) bad.push(`lobby${accounts ? ' with accounts' : ''}, ${width}x${height}: ${wrong.join('; ')}`);
+      }
+    }
+    await phone.page.evaluate(() => { for (const e of document.querySelectorAll('#account, .with-accounts')) e.classList.add('hidden'); });
+    await phone.page.setViewportSize({ width: phone.width, height: phone.height });
+    await phone.frames(3);
     await phone.enter();
     await phone.frames(20);
     await see('campus', '#touchPad');

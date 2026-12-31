@@ -7,8 +7,11 @@ const FAR = 900; // from there on a panorama says nothing of a place, even in th
 const FLOOR = 0.6; // what a piece of floor STEP wide counts, next to one that people walk on
 const STEP = 64;
 const OUTDOORS = 16; // they see far, and need few
+// Always taken. Stairs have no floor large enough to be found, and people do walk there: the two from the south entrance to the
+// lower floor, those of the lab, and under the stairs of the gym.
+const STAIRS = [[624, -928, 206], [-528, -928, 206], [2216, 3848, 189], [36, 3261, 78]];
 
-// Every place one walks through, once however many ways go there: { at, count }, at the height of the eyes.
+// Every place one walks through, once however many ways go there, at the height of the eyes.
 export function walked({ places, routes }) {
   const seen = new Map();
   for (const way of [...Object.values(routes), ...places.flatMap(({ spots, seats = [] }) => [...spots, ...seats])]) {
@@ -31,11 +34,16 @@ export function shows(solid, room, p) {
 }
 
 export function choose(map, solid, ways) {
-  const spots = ProbeField.spots(map, solid), out = ProbeField.spread(solid, spots, true, 1, OUTDOORS, []);
+  const spots = ProbeField.spots(map, solid), out = ProbeField.spread(solid, spots, true, 1, OUTDOORS, []), stairs = ProbeField.at(STAIRS.flat(), solid);
   const rooms = spots.filter((s) => !isOpen(s.height)).map((s) => ({ ...roomOf(solid, s.at, s.height), area: s.area }));
-  const points = walked(ways).map((at) => ({ at, count: 1, shown: 0 }));
+  // not the way to each chair: a lecture theatre would take the panorama of a corridor
+  const points = walked({ ...ways, places: ways.places.map(({ spots }) => ({ spots })) }).map((at) => ({ at, count: 1, shown: 0 }));
   for (const { at, area } of rooms) points.push({ at, count: (area / STEP ** 2) * FLOOR, shown: 0 });
   const of = rooms.map(({ area, ...room }) => ({ room, sees: points.map((p) => [p, shows(solid, room, p.at)]).filter(([, k]) => k) }));
+  for (const room of stairs) {
+    for (const p of points) p.shown = Math.max(p.shown, shows(solid, room, p.at));
+    out.push(room);
+  }
   while (out.length < MAX_PROBES) {
     let best = null, most = 0;
     for (const o of of) {

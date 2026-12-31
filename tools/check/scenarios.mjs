@@ -500,14 +500,24 @@ export const SCENARIOS = {
     } finally { other.close(); }
   },
 
-  // Janet offers the safety slide, then Ferrié offers the full exam.
+  // The leaderboards, then on the campus Janet offers the safety slide and Ferrié the full exam.
   async exam(phone, { shot }) {
+    await phone.until(() => !document.getElementById('campusBtn').disabled);
+    // only a server with accounts has leaderboards, and shows the button that opens them
+    await phone.page.route('**/leaderboards', (r) => r.fulfill({ json: { cs: [{ name: 'Robot', won: 2, played: 3, points: 41 }], foot: [], exams: [] } }));
+    await phone.page.evaluate(() => document.querySelector('#lobby .ranksBtn').click());
+    await phone.until(() => /Robot.*2 victoires/.test(document.getElementById('ranksBody').textContent), { seconds: 10 });
+    await phone.tap('#ranksClose');
     await phone.enter();
     await phone.stand([-1120, 5008, 78], -90);
     assert.equal(await text(phone, '.t-action'), 'Agrandir la projection');
     await phone.tap('.t-action');
     assert.ok(await phone.visible('#projection'));
     assert.ok(!await phone.visible('#examMenu'));
+    await phone.until(() => {
+      const c = document.getElementById('projection'), { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height);
+      return data.some((v, i) => i % 4 === 3 && v);
+    }, { seconds: 10 });
     await shot('Janet');
     await phone.page.locator('#projectionClose').tap();
     await phone.frames(4);

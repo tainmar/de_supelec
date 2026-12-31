@@ -1,10 +1,10 @@
 ---
 title: The names of the large plan stand on their place, not on a neighbour
-status: ready
+status: in-progress
 priority: P3
 domain: interface
 gpu: no
-assignee: none
+assignee: JustinPar
 files: client/radar.js, client/plan.js, test/plan.test.mjs
 ---
 

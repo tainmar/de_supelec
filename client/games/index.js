@@ -4,6 +4,7 @@
 // One line per game, in alphabetical order. Football was there before this folder, and stays where it is.
 export const GAMES = {
   football: () => import('../football/index.js'),
+  relais: () => import('./relais/index.js'),
 };
 
 const OLD = { foot: 'football' }; // /?foot and /?foot=CODE, sent to friends before /?game=

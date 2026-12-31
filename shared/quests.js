@@ -1,9 +1,9 @@
 // The quests: what there is to do, and what the page keeps of it. The server says what was achieved (crates/server/src/quests.rs,
-// and crates/football-server/src/lib.rs for football); the browser remembers it, and so does the
+// and crates/play-server/src/room.rs for the mini-games); the browser remembers it, and so does the
 // server for somebody with a reserved nickname (crates/server/src/results.rs).
 //
 // To add one: a line in QUESTS, then the private event { e: 'quest', q: id } from the server when it is achieved
-// (from football, which has its own connection: { t: 'quest', q: id }).
+// (from a mini-game, which has its own connection: { t: 'quest', q: id }).
 
 import { PLACES } from './places.js';
 
@@ -26,6 +26,7 @@ export const passed = (grade) => grade > 10;
 export const QUESTS = [
   { id: 'cs', title: 'Gagner un match de Counter-Supélec', where: 'PC du BDE', at: ['BDE'] },
   { id: 'foot', title: 'Gagner un match de foot', where: 'Cratère', at: ['Gymnase'] },
+  { id: 'relais', title: 'Gagner le Trophée Ricard', where: 'Cafétéria', at: ['Cafétéria'] },
   { id: 'exams', title: 'Valider le tronc commun', where: 'amphis hors Janet', at: ['Amphi Ferrié', 'Amphi Blondel', 'Amphi Mesny', 'Amphi Boucherot'], steps: EXAMS },
 ];
 

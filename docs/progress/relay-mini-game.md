@@ -36,3 +36,17 @@ Deux équipes de trois, deux verres par joueur. J1 boit un verre, J2 un verre, J
 ## Where it stands
 
 30 décembre 2026 : trois mécaniques proposées ; JustinPar choisit **B, le tempo**, et garde le nom que les élèves connaissent, **« Trophée Ricard »**, plutôt qu'une marque inventée.
+
+30 décembre 2026, plus tard : écrit, à faire relire et contrôler. JustinPar a précisé le vrai jeu, et c'est celui qui se joue : les deux équipes se font face, chacun a ses deux verres pleins devant lui, et **c'est le verre reposé sur la table qui donne le départ au suivant**.
+
+**Le jeu.** `/?game=relais`, ou « Faire un relais » devant la table. Un tutoriel de douze secondes la première fois, une course de 40 à 70 secondes, trois niveaux (1A, 2A, 3A), la revanche en un appui, le lien pour inviter, et une quête, « Gagner le Trophée Ricard ». Seul, on boit pour trois ; à deux ou trois du même côté, on se relaie et l'écran dit à qui c'est. Le code est dans `client/games/relais/` (le mode d'emploi est dans `client/games/README.md`), les règles dans `crates/relay/`, les tables dans `crates/relay-server/`.
+
+**La place est provisoire.** La table est à la cafétéria tant que la coopé n'existe pas : une seule constante à changer, `PLACE` dans `client/games/relais/table.js`.
+
+**Changé par rapport au dessin de départ.** Les verres vides sont reposés debout, pas retournés ; seul le dernier finit sur la tête. Qui lit la fin d'une course n'est plus pris pour un absent : le serveur attend 30 secondes avant de croire quelqu'un parti, sinon « Revanche » partait sans lui. Les ordinateurs sont toujours des élèves, jamais des profs.
+
+**Vérifié.** Les scénarios `relais` (le tutoriel, une course entière au doigt, la fin sur six tailles d'écran, la revanche, le retour sur le campus), `duel` (deux téléphones l'un contre l'autre, même score sur les deux écrans, l'un s'en va) et `games` ; `test/relais.test.mjs` fait courir deux pages contre le vrai serveur sur un réseau lent. Joué en temps réel à quatre, téléphones et clavier, dont un arrivé pendant la course. Par le lien, six visages différents en moins de deux secondes sur l'ordinateur. La vue la plus chargée du jeu : 117 dessins et 211 000 triangles en qualité moyenne.
+
+**Pas vérifié.** Un vrai téléphone, et le son avec une oreille humaine : les claps sont mesurés à 8 ms près sur l'ordinateur, mais des écouteurs Bluetooth ajoutent leur retard et seul le cercle le compense.
+
+**Ce qui manque.** La table ne bloque pas le passage (la carte n'a pas été touchée). Ceux qui passent voient la table, pas la course des autres. Rien ne dit à l'autre joueur qu'on a demandé la revanche. La basse qualité dessine le même public que la moyenne.

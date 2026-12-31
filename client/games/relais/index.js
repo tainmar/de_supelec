@@ -1,0 +1,85 @@
+// The « Trophée Ricard »: two teams of three face each other over a table, two full glasses in front of each, and nobody drinks
+// before their neighbour's glass has hit the table. On the beat, or the beat slows down. For adults, and only on a screen.
+// It is a mini-game like the others: ../README.md says what the campus asks of it, and what `game` gives.
+import { PLACE, Table } from './table.js';
+
+const NEAR = 118;        // units from the middle of the table: close enough to play
+const SEEN = 1500;       // and to see it at all
+const V = new URL('./style.css', import.meta.url).href;
+
+export default class Relais {
+  news = 'lance un Trophée Ricard à la cafétéria';
+  awaits = 'le Trophée Ricard t’attend à la cafétéria';
+  opening = false;
+  visit = null; // the one going on: play.js
+  turn = 0;     // goes up at each visit: one that opens too late is thrown away
+
+  init(game) {
+    this.game = game;
+    this.table = new Table();
+    game.scene.add(this.table.root);
+    const css = document.createElement('link');
+    css.rel = 'stylesheet'; css.href = V;
+    game.root.append(css);
+  }
+
+  get playing() { return !!this.visit?.playing; }
+  get cut() { return this.playing && this.visit.cut; }
+
+  from([x, y]) { return Math.hypot(x - PLACE.at[0], y - PLACE.at[1]); }
+  near(at) { return this.from(at) < NEAR && at[2] > PLACE.at[2] && at[2] < PLACE.at[2] + 90; }
+  label() { return 'Faire un relais'; }
+
+  async play(code) {
+    if (this.playing || this.opening) return;
+    const turn = ++this.turn;
+    this.opening = true;
+    try {
+      const { Play } = await import('./play.js');
+      if (turn !== this.turn) return;
+      this.visit = new Play(this.game, this.table, code, {
+        enter: () => { this.opening = false; this.game.enter(); },
+        out: (message) => { if (this.stop()) this.game.left(message); },
+      });
+    } catch (e) {
+      console.error(e);
+      if (turn !== this.turn) return;
+      this.stop();
+      this.game.toast('Le relais est fermé pour le moment.');
+    }
+  }
+
+  end() { this.stop(); }
+
+  // Whether there was somebody to take out.
+  stop() {
+    const { visit } = this, was = this.playing;
+    this.turn++;
+    this.opening = false;
+    this.visit = null;
+    visit?.close();
+    if (was) { history.replaceState(null, '', '/'); this.game.lost(); }
+    return was;
+  }
+
+  score() { return this.visit?.score() ?? null; }
+
+  update(dt) {
+    const at = this.game.at();
+    this.table.root.visible = this.playing || (!!at && this.from(at) < SEEN);
+    this.visit?.update(dt);
+  }
+
+  film(camera, dt) { this.visit?.film(camera, dt); }
+  get eye() { return this.table.root.localToWorld(this.table.root.position.clone().set(0, 55, 0)); }
+
+  hides(room, id) { return this.visit?.hides(room, id) ?? false; }
+  // The inhabitants leave room for the people around the table and for the camera.
+  clears([x, y]) { return this.playing && Math.abs(x - PLACE.at[0]) < 105 && y - PLACE.at[1] > -125 && y - PLACE.at[1] < 85; }
+
+  dispose() {
+    this.stop();
+    this.table.dispose();
+    this.table = null;
+  }
+}

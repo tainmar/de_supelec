@@ -707,11 +707,12 @@ mod tests {
         assert_eq!(ends(enter(&mut live, None, None)), Vec::<Value>::new(), "nobody waits for those who watch");
         let late = enter(&mut live, Some(1), None);
         let key = live.people[&late.id].key.clone();
+        let id = late.id;
         assert_eq!(ends(late), [json!({ "t": "end", "n": 100, "others": true })]);
+        live.lose(id, None);
         play(&mut live, 10, &[a.id]);
         assert_eq!(ends(ask(&mut live, Some(1), None, Some(key)).unwrap())[0]["late"], true, "the next game is on");
-        let (b, c) = (enter(&mut live, Some(0), None), live.players());
-        assert_eq!((ends(b), c), (vec![], 4), "and there is nothing left to read");
+        assert_eq!(ends(enter(&mut live, Some(0), None)), Vec::<Value>::new(), "and there is nothing left to read");
     }
 
     #[test]

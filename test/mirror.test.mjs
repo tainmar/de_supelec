@@ -58,8 +58,8 @@ test('its picture leaves out what it cannot show, and everything is as before af
     mesh.geometry.computeBoundingSphere();
     return Object.assign(mesh, { name, visible });
   };
-  const bench = part('bench', [-680, 2700, 17], [-660, 2740, 90], false), beds = part('beds', [-1400, 2700, 17], [-1300, 2800, 60], false), walls = part('walls', [-1500, 2700, 17], [-1000, 2900, 200], true), self = part('self', [-750, 2840, 17], [-730, 2860, 90], false), [tests, trees] = ['tests', 'trees'].map((name) => part(name, [-680, 2700, 17], [-660, 2740, 90], true));
-  Object.assign(world, { group: new THREE.Group().add(bench, beds, walls, tests, trees), trees: { group: trees }, shown: [{ mesh: bench }], details: [{ mesh: beds }], occlusion: { group: tests }, world: { brushEnts: [{ keys: { targetname: 'muscu' }, angle: 0 }] } });
+  const bench = part('bench', [-680, 2700, 17], [-660, 2740, 90], false), door = part('door', [-690, 2745, 17], [-660, 2750, 90], false), beds = part('beds', [-1400, 2700, 17], [-1300, 2800, 60], false), walls = part('walls', [-1500, 2700, 17], [-1000, 2900, 200], true), self = part('self', [-750, 2840, 17], [-730, 2860, 90], false), [tests, trees] = ['tests', 'trees'].map((name) => part(name, [-680, 2700, 17], [-660, 2740, 90], true));
+  Object.assign(world, { group: new THREE.Group().add(bench, door, beds, walls, tests, trees), trees: { group: trees }, shown: [{ mesh: bench }], details: [{ mesh: beds }], doors: [{ hinges: [door] }], walls: [{ mesh: walls }], occlusion: { group: tests }, world: { brushEnts: [{ keys: { targetname: 'muscu' }, angle: 0 }] } });
   world.addMirror();
   world.mirror.visible = true;
   world.reflected = [self];
@@ -67,8 +67,8 @@ test('its picture leaves out what it cannot show, and everything is as before af
   let drawn;
   const renderer = { xr: {}, shadowMap: {}, state: { buffers: { depth: { setMask() {} } } }, getRenderTarget() {}, setRenderTarget() {}, render: () => { drawn = []; scene.traverseVisible((o) => o.isMesh && drawn.push(o.name)); } };
   world.mirror.onBeforeRender(renderer, scene, eye([-740, 2845, 80], [-867, 2845, 80]));
-  assert.deepEqual(drawn, ['bench', 'self']);
-  assert.deepEqual([bench, beds, walls, self, tests, trees, world.mirror].map((o) => o.visible), [false, false, true, false, true, true, true]);
+  assert.deepEqual(drawn, ['bench', 'door', 'self']);
+  assert.deepEqual([bench, door, beds, walls, self, tests, trees, world.mirror].map((o) => o.visible), [false, false, false, true, false, true, true, true]);
   assert.equal(world.reflections, 1);
 });
 

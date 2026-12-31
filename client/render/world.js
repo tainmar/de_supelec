@@ -662,8 +662,8 @@ export class WorldRenderer {
       box.setFromArray(at.subarray(from * 3, (from + n) * 3));
       for (let i = 0; i < idx.length; i++) idx[i] += from;
       from += n;
-      // eye: null when it is drawn for the shadows or the reflections. 115 metres away, the frame of a window is thinner than a pixel of a phone
-      const near = (eye) => !eye || box.distanceToPoint(eye) < (this.fine.models ? 1500 : 600), far = inside ? 1500 : this.fine.models ? Infinity : 4500, shown = (eye) => !eye || box.distanceToPoint(eye) < far;
+      // eye: null when it is drawn for the shadows or the reflections
+      const near = (eye) => !eye || box.distanceToPoint(eye) < (this.fine.models ? 1500 : 600), shown = (eye) => !eye || !inside || box.distanceToPoint(eye) < 1500;
       parts.push({ idx: idx.subarray(0, afar), when: (eye) => !near(eye) && shown(eye) }, { idx: idx.subarray(afar, idx.length - close), when: shown }, { idx: idx.subarray(idx.length - close), when: near });
     }
     const g = new THREE.BufferGeometry();

@@ -4,6 +4,7 @@ import { PALETTE } from '../render/details.js';
 import { Numbers } from '../render/numbers.js';
 
 export const TAU = Math.PI * 2;
+const EDGE = 1.2; // the widest rounded edge that a phone draws with fewer points
 export function rng(seed) {
   let a = seed >>> 0;
   return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
@@ -14,10 +15,21 @@ export const pick = (r, list) => list[Math.floor(r() * list.length)];
 // Moves a shape around (x, y) and turns it by a.
 export const at = (x, y, a) => ([p, q, z]) => [x + p * Math.cos(a) - q * Math.sin(a), y + p * Math.sin(a) + q * Math.cos(a), z];
 
+// Whether bend() keeps flat what is flat: it only moves and turns the box from a to b, or slants it.
+function keepsFlat(bend, a, b) {
+  const p = (i, j, k) => bend([i, j, k].map((t, m) => a[m] + ((b[m] - a[m]) * t) / 2)), o = p(0, 0, 0), sides = [p(2, 0, 0), p(0, 2, 0), p(0, 0, 2)];
+  for (let n = 0; n < 27; n++) {
+    const t = [n % 3, Math.floor(n / 3) % 3, Math.floor(n / 9)];
+    if (p(...t).some((x, m) => Math.abs(x - o[m] - sides.reduce((sum, side, k) => sum + ((side[m] - o[m]) * t[k]) / 2, 0)) > 1e-3)) return false;
+  }
+  return true;
+}
+
 // One object being modelled, around the origin: one list of triangles per material.
 export class Mesher {
-  // coarse: 0 all the triangles, 1 fewer, for phones, 2 as few as possible (sharp edges), for low quality
-  constructor(coarse) { this.batches = new Map(); this.coarse = Number(coarse) || 0; this.z = 0; this.breaks = []; }
+  // coarse: 0 all the triangles, 1 fewer, for phones, 2 as few as possible (sharp edges), for low quality, 3 fewer still (afar), for
+  // what is far away on a phone: see afar in index.js
+  constructor(coarse) { const n = Number(coarse) || 0; this.batches = new Map(); this.coarse = Math.min(2, n); this.afar = n > 2; this.z = 0; this.breaks = []; }
 
   // Said for whoever sits there: see whatIsOn in index.js. Nothing is modelled.
   note() {}
@@ -55,7 +67,7 @@ export class Mesher {
   // Smooth surface through at(u, v), u and v from 0 to 1. Its front is on the side of du x dv.
   sheet(at, nu, nv, { both = false, uv = null } = {}) {
     const e = 1e-3, idx = this.b.idx;
-    if (this.coarse) { nu = Math.max(1, Math.round(nu * (this.coarse > 1 ? 0.4 : 0.6))); nv = Math.max(1, Math.round(nv * (this.coarse > 1 ? 0.35 : 0.5))); }
+    if (this.coarse) { const far = this.afar ? 0.5 : 1; nu = Math.max(1, Math.round(nu * far * (this.coarse > 1 ? 0.4 : 0.6))); nv = Math.max(1, Math.round(nv * far * (this.coarse > 1 ? 0.35 : 0.5))); }
     for (const back of both ? [1, -1] : [1]) {
       const first = this.b.pos.length / 3;
       for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) {
@@ -73,16 +85,19 @@ export class Mesher {
     const mid = [(x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2], half = [(x1 - x0) / 2, (y1 - y0) / 2, (z1 - z0) / 2], idx = this.b.idx;
     r = this.coarse > 1 ? 0 : Math.min(r, ...half);
     if (this.coarse) fine = 1;
+    const flat = !swell && (!bend || keepsFlat(bend, [x0, y0, z0], [x1, y1, z1]));
     const cuts = half.map((h) => {
       const list = [];
       for (let i = 0; i <= fine; i++) list.push(-h + r * (1 - Math.tan((Math.PI / 4) * (1 - i / fine))));
-      const inner = h - r, n = swell || bend ? Math.max(2, Math.min(9, Math.round(inner / (this.coarse > 1 ? 8 : 4)))) : 1;
+      const inner = h - r, n = !flat ? Math.max(2, Math.min(9, Math.round(inner / (this.coarse > 1 ? 8 : 4)))) : 1;
       for (let i = 1; i < n; i++) list.push(-inner + (2 * inner * i) / n);
       for (let i = fine; i >= 0; i--) list.push(h - r * (1 - Math.tan((Math.PI / 4) * (1 - i / fine))));
       return list.filter((x, i) => !i || x - list[i - 1] > 1e-4);
     });
+    // On a phone, thin rounded edges go straight from corner to corner: half the points. Only the corners stick out, by a fifth of r.
+    const lean = this.coarse === 1 && flat && r > 1e-3 && r <= EDGE;
     const put = (q) => {
-      const inside = q.map((x, k) => Math.max(-(half[k] - r), Math.min(half[k] - r, x))), d = q.map((x, k) => x - inside[k]), l = Math.hypot(...d) || 1;
+      const inside = q.map((x, k) => Math.max(-(half[k] - r), Math.min(half[k] - r, x))), d = q.map((x, k) => x - inside[k]), l = Math.hypot(...d) * (lean && d.every(Boolean) ? Math.sqrt(2 / 3) : 1) || 1;
       const p = inside.map((x, k) => x + (d[k] / l) * r);
       if (swell) for (let k = 0; k < 3; k++) { const a = (k + 1) % 3, b = (k + 2) % 3; p[k] += (p[k] / half[k]) * swell[k] * (1 - (p[a] / half[a]) ** 2) * (1 - (p[b] / half[b]) ** 2); }
       const w = p.map((x, k) => x + mid[k]);
@@ -92,7 +107,9 @@ export class Mesher {
       if (hidden.includes((s < 0 ? '-' : '+') + 'xyz'[k])) continue;
       const a = (k + 1) % 3, b = (k + 2) % 3, A = cuts[a], B = cuts[b], first = this.b.pos.length / 3, e = 1e-3 * Math.max(...half);
       const at = (u, v) => { const q = [0, 0, 0]; q[k] = half[k] * s; q[a] = u; q[b] = v; return put(q); };
+      const I = A.length - 1, J = B.length - 1, kept = [];
       for (let j = 0; j < B.length; j++) for (let i = 0; i < A.length; i++) {
+        if (lean && (i % I === 0) !== (j % J === 0)) continue;
         const p = at(A[i], B[j]);
         let n;
         if (!swell && !bend) {
@@ -108,7 +125,13 @@ export class Mesher {
         // grain: axis along which the wood runs
         const other = [0, 1, 2].filter((m) => m !== k && m !== grain);
         this.vertex(p, n, k === grain ? [p[a], p[b]] : [p[grain], p[other[0]] + k * 17]);
-        if (i + 1 < A.length && j + 1 < B.length) { const o = first + j * A.length + i, w = A.length; if (s > 0) idx.push(o, o + 1, o + w + 1, o, o + w + 1, o + w); else idx.push(o, o + w + 1, o + 1, o, o + w, o + w + 1); }
+        if (lean) kept[j * A.length + i] = this.b.pos.length / 3 - 1;
+        else if (i + 1 < A.length && j + 1 < B.length) { const o = first + j * A.length + i, w = A.length; if (s > 0) idx.push(o, o + 1, o + w + 1, o, o + w + 1, o + w); else idx.push(o, o + w + 1, o + 1, o, o + w, o + w + 1); }
+      }
+      if (lean) {
+        const c = (i, j) => kept[j * A.length + i], tri = (p, q, t) => { if (p !== q && q !== t && t !== p) if (s > 0) idx.push(p, q, t); else idx.push(p, t, q); };
+        const out = [c(0, 0), c(I, 0), c(I, J), c(0, J)], inner = [c(1, 1), c(I - 1, 1), c(I - 1, J - 1), c(1, J - 1)];
+        for (const [p, q, t, u] of [inner, ...out.map((p, n) => [p, out[(n + 1) % 4], inner[(n + 1) % 4], inner[n]])]) { tri(p, q, t); tri(p, t, u); }
       }
     }
   }
@@ -128,6 +151,7 @@ export class Mesher {
 
   // The same through every point of a path as it is, for what is curved everywhere. r: its radius, or that at each point.
   sweep(path, r, sides) {
+    if (this.afar && Math.max(...[r].flat()) < 0.3) return; // a thread
     const first = this.b.pos.length / 3, idx = this.b.idx, unit = (v) => { const l = Math.hypot(...v) || 1; return v.map((x) => x / l); };
     const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
     let side = null;
@@ -144,7 +168,7 @@ export class Mesher {
 
   // Turned shape: profile of [radius, height] around an axis through c. axis: 2 upright, 1 lying along y, 0 along x.
   turn(c, profile, sides = 20, axis = 2) {
-    if (this.coarse) sides = Math.max(5, Math.ceil(sides * (this.coarse > 1 ? 0.4 : 0.6)));
+    if (this.coarse) sides = Math.max(5, Math.ceil(sides * (this.afar ? 0.25 : this.coarse > 1 ? 0.4 : 0.6)));
     const first = this.b.pos.length / 3, idx = this.b.idx, N = profile.length;
     profile.forEach(([r, h], i) => {
       const [r0, h0] = profile[Math.max(0, i - 1)], [r1, h1] = profile[Math.min(N - 1, i + 1)], l = Math.hypot(r1 - r0, h1 - h0) || 1, nr = (h1 - h0) / l, nh = -(r1 - r0) / l;

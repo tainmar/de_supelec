@@ -1,6 +1,7 @@
 ---
 title: The view after elimination in a private match
-status: in-progress
+status: done
+merged: 2026-12-31 04:20
 priority: P2
 domain: bugs
 gpu: no
@@ -27,7 +28,11 @@ Whoever did it goes on running. The first QA (31 December 2026) refused the came
 
 ![Before and after, for the player who has just been put out](img/death-camera.webp)
 
+Known, for later: in a narrow corridor, blank walls can fill most of the last second, with the body in a slit; and the turn is a little uneven when the camera brushes a railing.
+
 ## Proof
+
+- Second QA: approved, 4 or more everywhere. Four scenes played on a computer and an emulated phone, then about 6,100 harder deaths simulated (a killer who is teleported, stands on the body, disappears, slow pictures): never less than 62 units from the body.
 
 - `test/chase.test.mjs`: from 1,334 places of the campus, the camera is never less than 40 units from the body, and sees through a wall in less than one view out of a thousand.
 - The same file makes the killer run across, over the body and away, on the three maps, from the places where the QA saw the fault: never less than 40 units from the body, never a jump of more than 30 units in a thirtieth of a second. It fails with the camera of before.

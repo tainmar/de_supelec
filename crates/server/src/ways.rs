@@ -19,6 +19,22 @@ pub fn length(way: &[Point]) -> f64 {
     way.windows(2).map(|w| hypot(&[w[1][0] - w[0][0], w[1][1] - w[0][1]])).sum()
 }
 
+/// The same way with its corners only, and the edges of its stairs.
+pub fn corners(way: &[Point]) -> Vec<Point> {
+    let mut kept: Vec<Point> = vec![];
+    for (k, q) in way.iter().enumerate() {
+        let straight_on = |a: &Point, b: &Point| {
+            let l = hypot(&[b[0] - a[0], b[1] - a[1]]).max(1.0);
+            let t = hypot(&[q[0] - a[0], q[1] - a[1]]) / l;
+            (0..3).all(|k| (a[k] + (b[k] - a[k]) * t - q[k]).abs() < 1.0)
+        };
+        if !kept.last().zip(way.get(k + 1)).is_some_and(|(a, b)| straight_on(a, b)) {
+            kept.push(*q);
+        }
+    }
+    kept
+}
+
 /// The place of a way nearest to somebody.
 pub struct Near {
     /// after which of its points, and how far from there

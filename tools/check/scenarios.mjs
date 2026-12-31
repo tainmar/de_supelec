@@ -425,9 +425,9 @@ export const SCENARIOS = {
 
     // behind them, as anybody would: towards them, not closer than a few steps, and up to them when they stand and wait
     // (as in crates/server/tests/guide.rs)
-    const follow = async (until, seconds) => {
+    const follow = async (until, seconds, short = () => false) => {
       let was = null, stood = 0;
-      for (let t = 0; !until.includes(await stage()); t++) {
+      for (let t = 0; !until.includes(await stage()) && !short(await phone.at()); t++) {
         assert.ok(t * 8 < seconds * 64, `still ${await stage()} after ${seconds} s, at ${(await phone.at()).map(Math.round)}, the guide at ${(await guide())?.map(Math.round)}`);
         const to = await guide(), at = await phone.at();
         if (to) await face(to);
@@ -464,9 +464,29 @@ export const SCENARIOS = {
       }
       await phone.frames(6);
     }
+    // on the stairs that turn they stay behind the railing, as whoever walks straight towards the guide does: the way round it
+    // shows on the floor, and leads to them
+    await follow(['there'], 40, ([, y, z]) => y > 3200 && z < 225);
+    assert.equal(await stage(), 'run');
+    const stopped = (await phone.at())[2];
+    await phone.stick();
+    const line = () => phone.page.evaluate(() => { const { trail } = window.__S.guide; return trail.wanted ? trail.points : null; });
+    for (let i = 0; !await line(); i++) { assert.ok(i < 80, `no line on the floor, at ${(await phone.at()).map(Math.round)}, the guide at ${(await guide())?.map(Math.round)}`); await phone.frames(16); }
+    await shown('lumière', 3);
+    const first = (await line())[6];
+    await face(first);
+    await see('7-line');
+    for (let i = 0, p; (p = await line()); i++) {
+      assert.ok(i < 150, 'the line leads nowhere');
+      const at = await phone.at(), near = p.reduce((best, q, k) => (Math.hypot(q[0] - at[0], q[1] - at[1], q[2] + 36 - at[2]) < Math.hypot(p[best][0] - at[0], p[best][1] - at[1], p[best][2] + 36 - at[2]) ? k : best), 0);
+      await face(p[Math.min(p.length - 1, near + 4)]);
+      await phone.stick(0, 1);
+      await phone.frames(6);
+    }
+    assert.ok((await phone.at())[2] < stopped - 40, 'further down');
     await follow(['there'], 60);
     await mark('there');
-    await see('7-there');
+    await see('8-there');
     for (let i = 0; await text(phone, '.t-action').catch(() => '') !== 'Jouer au foot'; i++) { assert.ok(i < 80, 'no football'); await face([36, 2174]); await phone.stick(0, 1); await phone.frames(8); }
     await phone.stick();
     // even right in front of the student: they have come to play, not to talk
@@ -476,7 +496,7 @@ export const SCENARIOS = {
     assert.equal(await stage(), 'there');
     assert.equal(await text(phone, '.t-action'), 'Jouer au foot');
     await shown('jouer', 3);
-    await see('8-play');
+    await see('9-play');
     await phone.tap('.t-action');
     await phone.until(() => window.__S.foot.playing, { seconds: 60 });
     await mark('playing');

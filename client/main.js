@@ -2693,7 +2693,7 @@ function frame(now) {
     if (S.stroll) people.update(renderTime(), dt, camera, S.world, S.worldRenderer.mirror?.visible ? S.worldRenderer : null);
     bench?.step('gens');
     openEye(outputPass, S.worldRenderer.fineLight, filmed?.eye ?? camera.position, dt, now); // the camera of a match is behind a wall
-    labels.update(camera, now, hud.hintBox, cutBox);
+    labels.update(camera, now, hud.hintBox, cutBox, radar.corner);
     utility.update(serverNow(), camera, S.world);
     effects.update(dt);
     S.worldRenderer.update(camera, S.cafe, serverNow(), filmed?.eye);

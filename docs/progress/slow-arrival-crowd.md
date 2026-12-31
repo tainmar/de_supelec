@@ -5,7 +5,7 @@ priority: P2
 domain: harness
 gpu: no
 assignee: JustinPar
-merged: 2026-12-31 10:18
+merged: 2026-12-31 10:35
 files: tools/check/scenarios.mjs, tools/check/index.mjs, tools/check/inject.js
 ---
 

@@ -434,8 +434,20 @@ html.touch #buyMenu #buyList .buyitem { min-height: 36px; }
 html.campus .cs-only, html.campus #topbar, html.campus #vitals, html.campus #moneyBox, html.campus #slots, html.campus #ammoBox, html.campus #killfeed, html.campus #roomBadge,
 html.campus:not(.eyes) #crosshair, html.campus .t-fire, html.campus .t-alt, html.campus .t-reload, html.campus .t-drop, html.campus .t-auto, html.campus .t-buy { display: none !important; }
 html.campus #netinfo { top: 242px; }
-html.campus.touch #netinfo { top: calc(var(--Tp) + 48px); }
-html.campus.touch #chat:not(.open) { top: calc(var(--Tp) + 64px); }
+/* the map on the other side: one nearly always walks forward, and the stick climbs with the thumb to where it was */
+html.campus.touch #radar { left: auto; right: var(--R); top: var(--Tp); width: max-content; min-width: 96px; }
+html.campus.touch #radarMap { margin-left: auto; }
+html.campus.touch .t-map { left: auto; right: var(--R); top: var(--Tp); }
+html.touch.campus #gameNotice { max-width: min(560px, max(100vw - 240px, 260px)); }
+@media (orientation: landscape) { /* between the buttons and the map, above what the others say */
+  html.touch.campus:not(:has(#chat.open)) #gameNotice { left: calc(var(--L) + 202px); right: calc(var(--R) + 106px); top: var(--Tp); transform: none; width: fit-content; margin: 0 auto; }
+}
+@media (orientation: landscape) and (max-width: 740px) {
+  html.touch.campus #gameNotice { gap: 4px; padding: 5px 4px 5px 10px; font-size: 12px; line-height: 1.25; }
+  html.touch.campus #gameNotice button { padding: 6px 8px; font-size: 13px; }
+}
+html.campus.touch #netinfo { left: var(--L); top: calc(var(--Tp) + 48px); }
+html.campus.touch #chat:not(.open) { left: var(--L); top: calc(var(--Tp) + 64px); }
 html.campus .t-action { right: calc(var(--R) + var(--s) * 1.5); bottom: calc(var(--B) + var(--s) * .9); }
 #labels { position: absolute; inset: 0; overflow: hidden; }
 .label { position: absolute; left: 0; top: 0; transform-origin: 50% 100%; max-width: 250px; width: max-content; text-align: center; }

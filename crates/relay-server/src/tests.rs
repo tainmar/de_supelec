@@ -94,6 +94,21 @@ fn two_against_each_other_and_each_their_glasses_when_they_are_more() {
 }
 
 #[test]
+fn the_next_race_waits_for_whoever_still_reads_how_it_ended() {
+    let mut room = Room::new(0);
+    let (a, b) = (room.enter(None), room.enter(None));
+    room.play(&[a, b], 1, OVER);
+    (0..6 * RATE).for_each(|_| room.tick()); // longer than one may stay still during a race
+    room.table.asked(a, &json!({ "t": "again" }));
+    room.tick();
+    assert!(room.table.race.end.is_some(), "the other one has not asked yet");
+    (0..PATIENCE - 2).for_each(|_| room.tick());
+    assert!(room.table.race.end.is_some());
+    (0..2).for_each(|_| room.tick());
+    assert!(room.table.race.end.is_none(), "and is not waited for longer than that");
+}
+
+#[test]
 fn whoever_lets_go_is_replaced_until_they_touch_again_and_wins_nothing_asleep() {
     let mut room = Room::new(2);
     let me = room.enter(None);
@@ -188,6 +203,7 @@ fn six_bodies_never_wear_the_same_clothes_and_people_keep_theirs() {
         }
         let mut looks = table.looks.to_vec();
         assert!(looks.contains(&"eleve4") && looks.contains(&"prof1"));
+        assert_eq!(looks.iter().filter(|l| l.starts_with("prof")).count(), 1, "the computers are students: {:?}", table.looks);
         looks.sort();
         looks.dedup();
         assert_eq!(looks.len(), 6, "{:?}", table.looks);

@@ -1685,8 +1685,29 @@ export const SCENARIOS = {
       const under = await hiddenBy(phone, 'gameNotice', '#chatLog .chatline', '#netinfo', '#touchPad .tb');
       if (under.length) bad.push(`the invitation hides ${under.join(', ')}`);
       await phone.frames(2, 16, { drawn: true }); await shot(`map ${width}x${height}`);
+      // the network cut meanwhile, on a phone with a notch too
+      for (const side of [0, 47]) {
+        await phone.cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: side, right: side, top: 0, bottom: side && 21 } });
+        await phone.page.evaluate(() => document.getElementById('cut').classList.remove('hidden'));
+        await phone.frames(3);
+        const both = [...await hiddenByCut(phone, '#gameNotice'), ...await hiddenBy(phone, 'gameNotice', '#touchPad .tb'), ...await hiddenBy(phone, 'radar', '#gameNotice')];
+        if (both.length) { bad.push(`in a cut${side ? ', with a notch' : ''}: ${both.join(', ')}`); await phone.frames(2, 16, { drawn: true }); await shot(`invitation, cut ${width}x${height} ${side}`); }
+        await phone.page.evaluate(() => document.getElementById('cut').classList.add('hidden'));
+      }
+      await phone.cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: {} });
     }
-    await phone.page.evaluate(() => { document.getElementById('gameNotice').classList.add('hidden'); window.__S.people.labels.remove('test'); });
+    await phone.page.evaluate(() => { document.getElementById('gameNotice').classList.add('hidden'); });
+    await phone.page.setViewportSize({ width: phone.width, height: phone.height });
+    // a match puts the map on the other side, without a resize nor another place: the bubbles know it within a second
+    for (const campus of [false, true]) {
+      await phone.page.evaluate((campus) => document.documentElement.classList.toggle('campus', campus), campus);
+      await phone.seconds(1.3); await sleep(1100); await phone.frames(2);
+      await phone.page.evaluate((x) => { const { people, camera } = window.__S; people.labels.set('test', 'speech', 'Élève', 'On se retrouve devant la cafeteria à midi ?', (v) => v.set(x, 0.6, 0.98).unproject(camera).sub(camera.position).setLength(200).add(camera.position)); }, campus ? 0.8 : -0.8);
+      await phone.frames(3);
+      const covered = await hiddenBy(phone, 'radar', '.label.speech');
+      if (covered.length) bad.push(`the map, ${campus ? 'back on the right' : 'on the left'}, hides ${covered.join(', ')}`);
+    }
+    await phone.page.evaluate(() => { window.__S.people.labels.remove('test'); });
     await phone.page.setViewportSize({ width: phone.width, height: phone.height });
     await phone.frames(3);
     // the banner of a lost connection hides neither what one writes, nor the score

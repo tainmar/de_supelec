@@ -37,6 +37,13 @@ Justin walked through it on his phone on 31 December 2026 and liked it. He saw t
 
 The ways of the people had been drawn again everywhere: 210 of the 703 that were there had moved a little, for nothing. In the north stairs the guide of the newcomers then turned short on the landing, and whoever followed straight towards them stayed behind the railing, 7 times out of 9. `tools/map/paths.mjs` now keeps a way that still holds: 43 changed, all of them past the poly, and the newcomer gets to the pitch 8 times out of 8.
 
+The QA refused it once, on 31 December 2026, for two things, both repaired:
+
+- Between the stage, the loudspeakers and a flight case, one dropped into a pocket and could only jump out. An invisible block fills it, and a test looks for such pockets every 10 cm of both floors.
+- On the doorstep, seen from behind as one plays, 350,000 triangles for a limit of 300,000 (300,000 on `dev`), most of them the furniture of the halls of residence behind their panes. From outside, it is now drawn from 23 metres rather than from 45: 217,000. The scenario `poly` stands there, then goes in to the bar, and counts for the budgets.
+
+Left for later: a dark stain on the floor of the coopé near (-5757, 3258), and straight-edged steps of light on two ceilings.
+
 **Not certain, and kept as they are** until other former students have walked through it (Justin, 31 December 2026):
 
 - A. The low seats around low tables, in the coopé.

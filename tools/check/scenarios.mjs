@@ -27,9 +27,9 @@ const misplaced = (phone, root) => phone.page.evaluate((root) => {
 }, root);
 
 // Small and large phones, both ways up, and a tablet.
-// The campuses whose first people were the heaviest, of 24 (31 December 2026)
-const DAYS = [2, 4, 5, 15];
 const SIZES = [[667, 375], [844, 390], [932, 430], [375, 667], [430, 932], [1024, 768]];
+// The campuses whose first people were the heaviest, of 24 (31 December 2026).
+const DAYS = [2, 4, 5, 15];
 
 // A server whose time passes as the clock does, or faster: a minute goes by while the phone waits a few seconds.
 // seed: another crowd.

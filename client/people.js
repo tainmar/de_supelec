@@ -117,6 +117,10 @@ export class Labels {
   }
 }
 
+// Clothes come from a number (render/looks.js). The regulars keep those they were first seen in, however many passers-by are
+// counted before them.
+const REGULARS = 47;
+
 export class PeopleView {
   // room: how many bodies are drawn at once. far: units, nobody is drawn beyond. phone: a small screen. ball(): a football, for
   // those who have one under the arm
@@ -134,8 +138,12 @@ export class PeopleView {
   // list: [id, model, name, optional role, item and costume]
   setRoster(list) {
     this.clear();
+    const same = new Map(); // how many have that body so far
+    let regulars = REGULARS;
     for (const [id, model, name, role, item, costume] of list) {
-      this.all.set(id, { id, model, name, role, item, costume, news: [], body: null, pos: null, yaw: 0, seen: true, wait: 0, level: -1 });
+      const known = role && id >= REGULARS, copy = known ? undefined : same.get(model) ?? 0, number = known ? regulars++ : id;
+      same.set(model, (same.get(model) ?? 0) + 1);
+      this.all.set(id, { id, model, copy, number, name, role, item, costume, news: [], body: null, pos: null, yaw: 0, seen: true, wait: 0, level: -1 });
     }
   }
 
@@ -241,7 +249,7 @@ export class PeopleView {
       if (!p.body) {
         if (built || !ready) continue; // one at a time: a new body takes a few ms
         built = true;
-        p.body = new Person(p.model, p.id);
+        p.body = new Person(p.model, p.number, p.copy);
         p.level = -1; // not chosen yet
         if (p.costume) costume(p.body, p.costume);
         if (p.ball) p.body.carry(this.ball());

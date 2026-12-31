@@ -21,16 +21,32 @@ function lot(id, n) {
 const lightOf = (c) => 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
 // The colour of a cloth is multiplied by what is light and dark in the picture: black cannot become white, it would show its
 // grain, nor dark hair blond. least, most: how many times lighter
+const within = (colours, was, least, most) => colours.map((c) => new THREE.Color(c)).filter((c) => lightOf(c) <= was * most + 0.015 && lightOf(c) >= was * least);
 function among(colours, r, was, least, most) {
-  const can = colours.map((c) => new THREE.Color(c)).filter((c) => lightOf(c) <= was * most + 0.015 && lightOf(c) >= was * least);
+  const can = within(colours, was, least, most);
   return can[Math.floor(r * can.length)] ?? null;
 }
 
-// name: whose body. was: how light their top, bottom and hair are in the picture, 0 when there is none.
+// The tops of those who have the same body, in the order of their numbers: the first one keeps that of the picture, and each
+// of the others is told from those before, as long as there are colours for it. From afar, it is all one sees of them.
+const TOLD = 0.2, far = (a, b) => Math.hypot(...['r', 'g', 'b'].map((k) => Math.sqrt(a[k]) - Math.sqrt(b[k]))); // as the eye sees it
+function topOf(copy, name, list, was) {
+  const seed = [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7), can = within(list, was, 0, 6), taken = [];
+  for (let i = 1; i <= copy; i++) {
+    const apart = can.map((c) => [c, Math.min(1, ...taken.map((t) => far(t, c)))]), told = apart.filter(([, d]) => d > TOLD);
+    taken.push(told.length ? told[Math.floor(lot(seed + i, 30) * told.length)][0] : apart.reduce((best, a) => (a[1] > best[1] ? a : best), [null, -1])[0]);
+  }
+  return taken.at(-1) ?? null;
+}
+
+// name: whose body. was: how light their top, bottom and hair are in the picture, 0 when there is none. copy: how many people
+// of the campus have that body before them; nothing for a visitor.
 // The three colours, null for what stays as it is. Grey hair stays grey: dyed black, the temples would show.
-export function outfit(id, name, was) {
+export function outfit(id, name, was, copy) {
   const teacher = name.startsWith('prof'), lists = [teacher ? SOBER : TOPS, BOTTOMS, teacher ? GREY : HAIR], most = [6, 6, 5], least = [0, 0, teacher && was[2] > 0.1 ? 0.5 : 0], asItIs = [0.15, 0.2, 0.25];
-  return lists.map((list, k) => (was[k] && lot(id, k) >= asItIs[k] ? among(list, lot(id, 10 + k), was[k], least[k], most[k]) : null));
+  const colours = lists.map((list, k) => (was[k] && lot(id, k) >= asItIs[k] ? among(list, lot(id, 10 + k), was[k], least[k], most[k]) : null));
+  if (copy !== undefined && was[0]) colours[0] = topOf(copy, name, lists[0], was[0]);
+  return colours;
 }
 
 // How tall and how broad they are, compared with the body they have.

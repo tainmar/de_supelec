@@ -5,7 +5,7 @@ priority: P1
 domain: gameplay
 gpu: no
 assignee: JustinPar
-files: crates/server/src/people.rs, crates/server/src/day.rs, crates/server/tests/day.rs, crates/server/tests/cost.rs, maps/campus.paths.json
+files: client/render/looks.js, crates/server/src/people.rs, crates/server/src/day.rs, crates/server/tests/day.rs, crates/server/tests/cost.rs, maps/campus.paths.json
 ---
 
 ## What the player will see
@@ -29,6 +29,9 @@ Written and tested; looked at in the hall at the break, in the lecture theatres,
 - At lunch they queue, take a tray and eat; nobody waits more than two and a half minutes. In the evening they go home to the halls of residence.
 - `crates/server/tests/day.rs` lives eight whole days, second by second: where people are at each hour, at least six in sight at the south entrance 99 % of the time and never fewer than five, nobody stuck, on somebody else's seat or standing in somebody for long, and the same seed gives the same day.
 - Cost for the server with 24 visitors, over a whole day (`cargo test --release -p server --test cost -- --ignored --nocapture`): 5.3 ms of work a second for 100 people, 4.6 ms before for 46. That is 0.05 ms for each instead of 0.10.
+
+- With twice as many people, two with the same body and the same top came side by side. Whoever has the same body as others now has a top one tells from theirs (`topOf` in `client/render/looks.js`). The twelve regulars keep the clothes they had.
+- More people in sight on arrival is more to download: 10.1 MB instead of 8.0 to walk on the campus, 212 requests instead of 189. The bodies come after the campus is there, the nearest first.
 
 ## Not done
 

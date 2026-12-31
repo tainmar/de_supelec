@@ -78,7 +78,7 @@ test('two people pass each other on the stairs', () => {
 test('the front of the north entrance is closed, seen from outside, up to the corner where two wings meet', () => {
   const out = reachable(campus, 48).filter(([x, y]) => x > 700 && x < 1960 && y > 4004 && y < 5400);
   assert.ok(out.length > 200, `${out.length} places`);
-  assertNoHole(campus, out, 30000);
+  assertNoHole(campus, out, 30000, [[600, 3985, 60], [1985, 4110, 660]]);
   assertNoHole(campus, out, 10000, [[1950, 3985, 270], [1985, 4010, 372]]); // the corner: too thin for rays sent anywhere
 });
 

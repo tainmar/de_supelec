@@ -82,9 +82,11 @@ const inside = (p) => world.traceLine(p, [p[0], p[1], p[2] + 0.1]).startsolid;
 const tableOf = (x, y) => [...standing.things.values()].filter((t) => Math.hypot(t.base[0] - x, t.base[1] - y) < 30);
 
 test('a blast on the floor beside a table breaks what stands on it, and not behind a wall', () => {
-  const table = tableOf(760, -638);
-  assert.ok(table.length >= 3);
-  for (const at of [[800, -700, 240], [700, -660, 240]]) for (const thing of table) assert.ok(openTo(world, at, surfaceAt)(thing), `${thing.look} from ${at}`);
+  // what stands on which table is drawn at random, and changes with the map: any high table with three things
+  const tables = school.entities.filter((e) => e.kind === 'standing').map((e) => e.origin.split(' ').map(Number)).filter(([x, y]) => tableOf(x, y).length >= 3);
+  assert.ok(tables.length >= 3, `${tables.length} tables`);
+  const table = tableOf(...tables[0]);
+  for (const [x, y] of tables) for (const at of [[x + 40, y - 62, 240], [x - 60, y - 22, 240]]) for (const thing of tableOf(x, y)) assert.ok(openTo(world, at, surfaceAt)(thing), `${thing.look} from ${at}`);
   const wall = { traceLine: (a, b) => ({ fraction: 0.3, endpos: a.map((v, i) => v + (b[i] - v) * 0.3), normal: [1, 0, 0] }) };
   assert.ok(!openTo(wall, [800, -700, 240], () => 'plaster')(table[0]));
 });

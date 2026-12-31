@@ -38,3 +38,5 @@ The gain on a whole picture is modest: drawn by the processor, 10 % less time at
 **QA**, on 130 views of 28 places, before and after: graphics 4, smoothness 4, stability 5, controls unchanged. The Janet theatre is as it was; pale ceilings are slightly darker near the walls, and the sculpture loses purple stains.
 
 **Still to be known.** The iPhone has to measure it: until then this task is not done. In another measure of the same day, the slow passages were at 18, 21 and 33 seconds: a phone that gets hot is slower everywhere. `/?bench=details` now begins and ends in the main hall, which tells one from the other.
+
+**Measured on 31 December 2026**, same phone, `dev` with the crowd and « la fosse »: 56.0 images a second on average and 35 for the slowest 1 %, a sharpness of 77 % on average and 60 % at the lowest. From 21 s to the end of the walk the picture stays at 60 to 72 % of its size, at 17 ms: smooth, but blurred. The criterion on the sharpness is not met, and it is no longer the hall alone.

@@ -5,7 +5,7 @@ priority: P2
 domain: bugs
 gpu: no
 assignee: JustinPar
-files: tools/check/scenarios.mjs
+files: tools/check/scenarios.mjs, tools/check/wire.mjs
 ---
 
 ## What the player will see
@@ -28,4 +28,6 @@ Two different things, and the game is right in both.
 - **The speed.** `09685a2` measured it at one instant, when a shot or a shove may hold the player back for half a second. Since `c778f43`, half an hour later, the scenario looks at where the player runs, for three seconds at most. It was not seen again.
 - **The last step.** What failed on 31 December 2026, in two full checks out of two, is another line: "without news, everybody stands still". A body takes a fraction of a second to end its step, and the scenario left 0.7 s of the clock for it. A page on a busy computer may draw nothing for most of that time. The time is now counted in what the page draws, a quarter of a second at most for each picture, as the game does.
 
-A page stopped on purpose for 0.6 s fails the scenario of before, and passes this one. Players who run on the spot during a cut still fail it. Five times out of five with sixteen other programs at full speed on the machine, for both kinds of cut.
+The first QA refused it: when the network goes silent, the page calls again after six seconds. On a page that draws a picture every half second, the look lasted longer than that, and found people who rightly ran again. The test network now keeps the new calls waiting until the look is over (`hush(true)` and `open()` in `tools/check/wire.mjs`), and the scenario says so if the cut has ended meanwhile.
+
+The look also compares where everybody is: a player who slides without a stride nor a sound fails it, which passed before. And `stoppage` writes in the report, before, during and after each cut, where the thumb is, the phase of the match, the speed and the place of the player: a thumb that no longer counts and a player held back by the match can be told apart.

@@ -27,16 +27,19 @@ export const PLACES = [
   ['Hall bleu', -1521, 118, -132, 1344, 130],
   ['Stand pizza', -330, -1070, 425, -795, 130],
   ['Cafétéria', -976, -1375, 992, -245, 130],
-  ['Entrée sud', -127, -2063, 225, -1375, 130],
+  ['Entrée sud', -320, -2063, 418, -1375, 130], // from one lecture theatre to the other: its doors and the sides of its hall
   ['Amphi Ferrié', -1085, -2118, -320, -1375, 130],
   ['Amphi Blondel', 418, -2118, 1180, -1375, 130],
   ['Amphi Mesny', -1875, -2118, -1085, -1080, 130],
   ['Amphi Boucherot', 1180, -2118, 1991, -1080, 130],
-  ['Aile ouest', -1856, -1249, -651, 715],
+  ['Aile ouest', -1856, -1420, -651, 715],
   ['Aile est', 669, -1400, 1626, 490],
   ['Grand hall', 671, 490, 1619, 3997],
   ['Hall nord', -1521, 3240, 671, 4100],
   ['La fosse', 3800, 2916, 4725, 4244],
+  // The same floor as the one under the RU, which already has its name: the corridor to the gym room and the rooms of
+  // tutorials, under the gallery of the gym too. Within the walls: the lawn to the west stays outdoors.
+  ['Sous-sol', -1521, 640, 671, 2336, -1e9, 130],
   ['Galerie du gymnase', -651, 740, 671, 1148, 130],
   ['Cour intérieure', -651, -245, 671, 1148],
   ['Court de tennis', -5560, -4400, -4500, -3450],

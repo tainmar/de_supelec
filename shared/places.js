@@ -58,6 +58,29 @@ export const PLACES = [
   ['Parvis', -900, -2900, 1100, -2063],
 ];
 
+// The places of the campus of Rennes, in metres on its plan (docs/plans): 40 units each, far to the west of Gif.
+const UPPER = 120; // between the feet of its two storeys
+const metres = ([name, x0, y0, x1, y1, ...feet]) => [name, 40 * x0 - 30000, 40 * y0 - 1600, 40 * x1 - 30000, 40 * y1 - 1600, ...feet];
+export const RENNES = [
+  ['Amphi', 14.5, 47, 33, 65.4, -1e9, 260],
+  ['Foyer des élèves', 2.8, 49.7, 10.5, 57, UPPER],
+  ['Salle 218', 17.3, 35.6, 24.7, 43.1, UPPER],
+  ['Salle 221', 30.1, 28.5, 37.6, 35.9, UPPER],
+  ['Hall', -18.8, 43.1, 30.3, 65.4, UPPER],
+  ['Sous le hall', -4, 43.1, 30.1, 72, -1e9, UPPER],
+  ['Couloir', 14.2, 65.4, 29.2, 68.4, UPPER],
+  ['Salles de cours', 24.7, 14.8, 37.6, 47, UPPER],
+  ['Couloir', 24.7, 14.8, 37.6, 47, -1e9, UPPER],
+  ['Cafétéria', 10.3, -14, 32.5, 14.9, UPPER],
+  ['Restaurant', 10.3, -14, 32.5, 14.9, -1e9, UPPER],
+  ['Gymnase', -37.4, -22.2, 2.9, -0.2],
+  ['Hall du gymnase', -19, -6.4, 10.6, 11.7],
+  ['Bibliothèque', -67.6, 9.4, -41.5, 34.8],
+  ['Jardin', -17.8, 7.9, 24.7, 49.7],
+  ['Parvis', -33.5, 35, -3.8, 62.5],
+  ['Parking', -128, 28, -58, 82],
+].map(metres);
+
 // The rooms of the poly do not stand along the axes: their walls, [x, y] of each corner.
 export const OUTLINES = {
   'La coopé': [[-6032, 2850], [-5657, 2850], [-5657, 3300], [-6031, 3674], [-6264, 3450], [-6032, 3218]],

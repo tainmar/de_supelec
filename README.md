@@ -18,6 +18,8 @@ The game's interface is in French; its labels are quoted below as they appear on
 
 Open [the website](https://supelec.procrastination.land), choose a nickname and one of the 15 characters, and enter. The others see you as that character, and you keep it when you come back from a match or on your next visit. In a match, the teams keep their own looks. Everyone arrives on the same campus, with no team and no weapon (a second campus opens when 24 players are on the first).
 
+Before the south entrance stands a gate to the campus of Rennes, on foot like here: press **E** (or the yellow button) in front of it, and again there to come back.
+
 Whoever has never been here is met by a student with a football, who shows them the way to the gym and, on the way, each gesture when it is of use (`client/guide.js`, `crates/server/src/guide.rs`). **Passer**, beside each gesture, or X ends it, and it never comes back. The invite link of a match goes straight to it: the student comes afterwards, on the first walk on the campus. The link of a football match leads to the court without the student.
 
 | Key | Action |
@@ -208,7 +210,7 @@ For a local preview, omit `--public`, start the server and open [the AK-47 in fi
   - `collision.js`: moves a player's box or a bullet through the map's convex brushes, objects, ladders, bomb sites.
   - `pmove.js`: player movement ported from `pm_shared` (HL/CS 1.6): friction, air-strafing, steps, crouching, ladders, jump stamina.
   - `touch-assist.js`: touch aids (virtual stick, auto-fire, aim assist), the server makes no difference between players.
-  - `campus.js`: what both sides need to know about the walk around the campus (speed, gestures, reach, the old computer); `places.js`: the names of the places.
+  - `campus.js`: what both sides need to know about the walk around the campus (speed, gestures, reach, the old computer, the gates between Gif and Rennes); `places.js`: the names of the places.
   - `hitzones.js`: where a bullet hits a body; `doors.js`: the swing doors, on the campus walk only; `cafeteria.js`: the staff door, which slides, and the coffee machines; `trees.js`: the shape of the trees.
   - `sim.js`: per-command simulation (movement and weapons) with the spread, recoil (`KickBack`) and accuracy of CS 1.6, on shared randomness.
 - `client/`: `main.js` for the game loop, input and prediction, `hud.js`, `radar.js` and `audio.js`, `render/` for everything drawn, `objects/` for the [furniture](#objects), `seated.js` for what those on a chair do, `people.js` for the students and teachers (as many as the pictures leave time for: 9 to 24 on a phone; lighter bodies further away; `render/looks.js` gives each of them their own clothes, hair and build) and their bubbles, `chase.js` for the third-person camera, `touch.js` for the touch controls, `games/` for the mini-games of the campus (one folder each and one line in the list of `games/index.js`, the only file that `main.js` speaks to; `games/README.md` says what a game must do and what it is given), `football/` for the first of them, the match in the Cratère (`match.js` the network, `stage.js` the picture, with `kit.js` for the strips and the ball, `floor.js` for the floor and the shadows, `effects.js` for what flies; `controls.js` the hands), `arsenal.html` for the armory. It uses three.js, client-side prediction with reconciliation, interpolation of the other players (100 ms), precomputed lightmaps, photo materials (normal and roughness maps), bloom, ACES tone mapping, MSAA, animated characters, real sounds (CC0 recordings) and synthesized ones (WebAudio).
@@ -225,18 +227,20 @@ The map is ours: its sources are in `maps/src/`, one `.map` file per zone (Valve
 | École (school) | `de_supelec.dsm` | The inside of the school, south and north doors shut. Match |
 | Résidences (halls of residence) | `residences.dsm` | Residence I, residences A, B and C (one door each, on the side of the wood), the wood between them and the sports grounds. Match |
 | Campus entier (whole campus) | `campus.dsm`, `campus.light` | Everything, both doors open. The one you arrive on. Its light is by Blender (see below); the one compiled here is apart, and only used when that is out of date |
+| Campus de Rennes | `rennes.dsm`, `rennes.light` | The campus of Rennes, reached by the gate before the south entrance of Gif, or by `/?rennes`. Nobody lives there yet. Its light is the one compiled here |
 
 To add a zone, add a file and list it in `shared/maps.js`. Where two brushes share a surface, the zone listed first draws it: `salles` (student clubs, offices, rooms east of the gym) comes first, to lay its floors over the old ones.
 
 ```bash
-npm run map                          # recompiles the three maps, lighting included
+npm run map                          # recompiles the four maps, lighting included
 node tools/map/compile.mjs ecole     # a single map; --fast: without indirect lighting
-node tools/map/paths.mjs             # the ways of the students and teachers, after compiling campus; those that still hold stay as they are
+node tools/map/paths.mjs             # the ways of the students and teachers, after compiling campus; those that still hold stay as they are; with `rennes`, those of Rennes
 npm run sight                        # what can be seen from where on the campus, so that phones draw nothing else
 ```
 
 The lighting uses every core and takes nearly all the time: on 4 cores, the school alone took 2 minutes even with `--fast`.
 
+- Rennes is to scale: 40 units to a metre, its floors at z = 17 and z = 185, `x = 40 X - 30000` and `y = 40 Y - 1600` for the metres X, Y of its plan. It lies far to the west of Gif in the same coordinates, so that what the page places at Gif by its coordinates never shows there. The gates between the two campuses are in `shared/campus.js` and `crates/sim/src/campus.rs`, not in the maps: moving one computes nothing again.
 - The plans of the real building are in [`docs/plans/`](docs/plans/README.md), with the position of each room in the game.
 - Units: 1 ≈ 1 inch. Floors at z = 17 and z = 237. A new texture is declared in `maps/textures.json` (size) and drawn in `client/render/materials.js` or `textures.js`.
 - A photo of `client/assets/tex/` or the clothes of a character (`client/assets/models/players/`) was changed: run `npm run pictures`, which makes the compressed copies that phones get (`.ktx2`, see `client/render/packed.js`). It needs `ktx`, of [KTX-Software](https://github.com/KhronosGroup/KTX-Software/releases) 4.4; the game and its server do not. A test says when it was forgotten.
@@ -246,7 +250,7 @@ The lighting uses every core and takes nearly all the time: on 4 cores, the scho
 - Trees: `env_tree` entities (`kind`: oak, pine or poplar; `height`), whose foliage is drawn by the client. Outdoor surfaces: `luxel` in `textures.json` spaces out the light samples.
 - Furniture, cars, belongings: `env_prop` entities, see below. Their collisions are `func_detail` blocks in `NULL` texture.
 - The mirror of the weight room (`muscu-td.map`) is a drawn texture in the map. `render/world.js` lays a real reflection over it, smaller on a phone, at the coordinates of `MIRROR`: move both together. It only draws what is in its room, and in line with its open door.
-- `test/map.test.mjs`, `campus.test.mjs` and `residences.test.mjs` check that the compiled maps are up to date, have no holes and can be walked through.
+- `test/map.test.mjs`, `campus.test.mjs`, `residences.test.mjs` and `rennes.test.mjs` check that the compiled maps are up to date, have no holes and can be walked through.
 
 The light of the campus walk is computed by Blender: run `npm run light` after a change to the campus or to the trims. [docs/GRAPHICS.md](docs/GRAPHICS.md) says how the campus is drawn, and what to compute again after which change.
 

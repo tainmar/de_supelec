@@ -1,7 +1,7 @@
 //! The people of the campus: students, teachers and cooks who walk from one place to another, stop, chat in small groups,
 //! make way for the players and answer them. They follow the ways of maps/campus.paths.json, so that they need no
 //! collision test, and they are not obstacles. Positions are on the floor, in game units; everything is decided here.
-use crate::day::{Hour, hour, taste};
+use crate::day::{Hour, hour, in_class, taste, taste_rennes};
 use crate::guide::{Stage, Tour};
 use crate::random::Random;
 use crate::ways::{ASIDE, Near, length, nearest};
@@ -88,7 +88,7 @@ fn is_clear(taken: &[Point], [x, y, z, _]: Point, sits: bool) -> bool {
 }
 
 /// The self-service of the restaurant.
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
 pub struct Queue {
     /// from the cash desk back to the last one who waits
     pub line: Vec<Point>,
@@ -104,6 +104,8 @@ pub struct Queue {
 pub struct Paths {
     pub places: Vec<PlacePaths>,
     pub routes: BTreeMap<String, Vec<Point>>,
+    /// none where nobody serves
+    #[serde(default)]
     pub queue: Queue,
 }
 
@@ -122,6 +124,14 @@ pub struct Lines {
     pub flee: Vec<String>,
     pub late: Vec<String>,
     pub guide: GuideLines,
+    pub rennes: ElsewhereLines,
+}
+
+/// What the students say on another campus, whatever the place.
+#[derive(Deserialize)]
+pub struct ElsewhereLines {
+    pub student: Vec<Vec<String>>,
+    pub chatter: Vec<Vec<String>>,
 }
 
 /// What the one who takes a newcomer to the gym says (guide.rs).
@@ -149,7 +159,7 @@ pub static LINES: LazyLock<Lines> =
 
 /// People one can come back to. The grounds outside the poly have no paths yet.
 #[derive(Deserialize)]
-struct Character {
+pub struct Character {
     name: String,
     role: String,
     model: String,
@@ -240,27 +250,87 @@ pub fn direction(dy: f64, dx: f64) -> f64 {
     (atan2(dy, dx) * DEG + 360.0) % 360.0
 }
 
-/// The way between two places, from the middle of one to the middle of the other.
-pub fn route(a: usize, b: usize) -> Vec<Point> {
-    if a == b {
-        return vec![];
+impl Paths {
+    /// The way between two places, from the middle of one to the middle of the other.
+    pub fn route(&self, a: usize, b: usize) -> Vec<Point> {
+        if a == b {
+            return vec![];
+        }
+        let way = self.routes.get(&format!("{}-{}", a.min(b), a.max(b))).cloned().unwrap_or_default();
+        if a < b { way } else { way.into_iter().rev().collect() }
     }
-    let way = PATHS.routes.get(&format!("{}-{}", a.min(b), a.max(b))).cloned().unwrap_or_default();
-    if a < b { way } else { way.into_iter().rev().collect() }
 }
 
-/// How long the way is from each place to each other one.
-static APART: LazyLock<Vec<Vec<f64>>> = LazyLock::new(|| {
-    let long = |way: &[Point]| way.windows(2).map(|w| hypot(&[w[1][0] - w[0][0], w[1][1] - w[0][1]])).sum();
-    let all = 0..PATHS.places.len();
-    all.clone().map(|a| all.clone().map(|b| long(&route(a, b))).collect()).collect()
-});
+/// The same at Gif.
+pub fn route(a: usize, b: usize) -> Vec<Point> {
+    PATHS.route(a, b)
+}
 
-/// The way of the queue, from the middle of the restaurant to the cash desk.
-static QUEUE_LONG: LazyLock<f64> = LazyLock::new(|| {
-    let Queue { line, arrive, .. } = &PATHS.queue;
-    let way: Vec<&Point> = arrive.iter().chain(line.iter().rev()).collect();
-    way.windows(2).map(|w| hypot(&[w[1][0] - w[0][0], w[1][1] - w[0][1]])).sum()
+/// What the people of a campus have of their own.
+pub struct Town {
+    pub paths: &'static Paths,
+    /// how long the way is from each place to each other one
+    apart: Vec<Vec<f64>>,
+    /// the way of the queue, from the middle of the restaurant to the cash desk
+    queue_long: f64,
+    taste: fn(Job, &str, Hour) -> f64,
+    student: &'static [Vec<String>],
+    chatter: &'static [Vec<String>],
+    years: &'static [&'static str],
+    courses: &'static [&'static str],
+    characters: &'static [Character],
+    seated: &'static [([f64; 4], usize)],
+    all: usize,
+    cooks: usize,
+    /// where one arrives: never empty, whatever the hour. How many.
+    arrival: &'static [&'static str],
+    at_the_arrival: usize,
+}
+
+impl Town {
+    fn new(paths: &'static Paths) -> Self {
+        let long = |way: &[Point]| way.windows(2).map(|w| hypot(&[w[1][0] - w[0][0], w[1][1] - w[0][1]])).sum();
+        let all = 0..paths.places.len();
+        let apart = all.clone().map(|a| all.clone().map(|b| long(&paths.route(a, b))).collect()).collect();
+        let Queue { line, arrive, .. } = &paths.queue;
+        let queue: Vec<Point> = arrive.iter().chain(line.iter().rev()).copied().collect();
+        Self {
+            paths,
+            apart,
+            queue_long: long(&queue),
+            taste,
+            student: &LINES.student,
+            chatter: &LINES.chatter,
+            years: &YEARS,
+            courses: &COURSES,
+            characters: &CHARACTERS,
+            seated: &SEATED,
+            all: ALL,
+            cooks: COOKS,
+            arrival: &SOUTH,
+            at_the_arrival: IN_THE_SOUTH,
+        }
+    }
+}
+
+pub static GIF: LazyLock<Town> = LazyLock::new(|| Town::new(&PATHS));
+
+static RENNES_PATHS: LazyLock<Paths> =
+    LazyLock::new(|| serde_json::from_str(include_str!("../../../maps/rennes.paths.json")).expect("maps/rennes.paths.json"));
+
+/// Nothing they say is about a place of Gif, and nothing about Rennes is made up. No restaurant where one queues yet.
+pub static RENNES: LazyLock<Town> = LazyLock::new(|| Town {
+    taste: taste_rennes,
+    student: &LINES.rennes.student,
+    chatter: &LINES.rennes.chatter,
+    years: &["Élève", "Élève", "Élève", "Doctorant"],
+    characters: &[],
+    seated: &[],
+    all: 44,
+    cooks: 0,
+    arrival: &["Parvis"],
+    at_the_arrival: 5,
+    ..Town::new(&RENNES_PATHS)
 });
 
 struct Way {
@@ -280,6 +350,8 @@ struct OnWay {
 }
 
 pub struct Person {
+    /// those of the campus they live on
+    paths: &'static Paths,
     pub id: usize,
     pub job: Job,
     pub model: &'static str,
@@ -330,7 +402,7 @@ impl Person {
         self.way.is_some()
     }
     pub fn sits(&self) -> bool {
-        self.seated || !self.walking() && PATHS.places[self.place].is_seat(self.spot)
+        self.seated || !self.walking() && self.paths.places[self.place].is_seat(self.spot)
     }
     /// What is left of the way.
     fn left_to_walk(&self) -> f64 {
@@ -497,6 +569,7 @@ struct Visitor {
 }
 
 pub struct People {
+    pub town: &'static Town,
     pub all: Vec<Person>,
     /// those who have a spot in their place, there or on the way to it, in the order they chose it
     settled: Vec<usize>,
@@ -528,8 +601,9 @@ struct Chat {
 }
 
 impl People {
-    pub fn new(entities: &[Entity], random: Random) -> Self {
-        let mut this = Self {
+    fn nobody(town: &'static Town, random: Random) -> Self {
+        Self {
+            town,
             all: vec![],
             settled: vec![],
             reserved: vec![],
@@ -544,9 +618,13 @@ impl People {
             hour_ends: hour(0.0).1,
             queue: vec![],
             paid: 0.0,
-        };
-        let places = &PATHS.places;
-        for ([x0, y0, x1, y1], n) in SEATED {
+        }
+    }
+
+    pub fn new(town: &'static Town, entities: &[Entity], random: Random) -> Self {
+        let mut this = Self::nobody(town, random);
+        let places = &town.paths.places;
+        for &([x0, y0, x1, y1], n) in town.seated {
             let within = |x: f64, y: f64| x > x0 && x < x1 && y > y0 && y < y1;
             let seats: Vec<(V3, f64)> = entities
                 .iter()
@@ -578,13 +656,13 @@ impl People {
         }
         // Reserve the manager’s place before anybody chooses a destination.
         let manager = |c: &&Character| c.place.as_deref() == Some(OFFICE);
-        if let Some(c) = CHARACTERS.iter().find(manager) {
+        if let Some(c) = town.characters.iter().find(manager) {
             let i = this.post(c, Job::Manager);
             let p = &this.all[i];
             this.reserved.push([p.x, p.y, p.z, 44.0]);
         }
-        for i in this.all.len()..ALL {
-            let job = if i >= ALL - COOKS {
+        for i in this.all.len()..town.all {
+            let job = if i >= town.all - town.cooks {
                 Job::Cook
             } else if i % 8 == 4 {
                 Job::Teacher
@@ -606,14 +684,14 @@ impl People {
             }
         }
         // The others stand off the paths. Adding one leaves the walkers and guides unchanged.
-        for c in CHARACTERS.iter().filter(|c| !manager(c)) {
+        for c in town.characters.iter().filter(|c| !manager(c)) {
             this.post(c, Job::Regular);
         }
         this
     }
 
     fn post(&mut self, c: &'static Character, job: Job) -> usize {
-        let place = c.place.as_ref().map(|name| PATHS.places.iter().position(|p| &p.name == name).expect("known place"));
+        let place = c.place.as_ref().map(|name| self.town.paths.places.iter().position(|p| &p.name == name).expect("known place"));
         let i = self.add(job, place.unwrap_or(0), Some(c));
         let p = &mut self.all[i];
         [p.x, p.y, p.z, p.yaw] = c.at;
@@ -636,11 +714,12 @@ impl People {
                 let c = character.expect("named character");
                 (c.model.as_str(), c.name.as_str())
             }
-            Job::Teacher => (TEACHERS[k % TEACHERS.len()], COURSES[k % COURSES.len()]),
-            Job::Student => (STUDENTS[k % STUDENTS.len()], YEARS[k % YEARS.len()]),
+            Job::Teacher => (TEACHERS[k % TEACHERS.len()], self.town.courses[k % self.town.courses.len()]),
+            Job::Student => (STUDENTS[k % STUDENTS.len()], self.town.years[k % self.town.years.len()]),
         };
         let (pace, side) = if job == Job::Regular { (0.0, 0.0) } else { (self.between(54.0, 74.0), self.between(8.0, 40.0)) };
         self.all.push(Person {
+            paths: self.town.paths,
             id: self.all.len() + 1,
             job,
             model,
@@ -696,10 +775,11 @@ impl People {
     // ---- where to go
 
     fn choose(&mut self, job: Job, not: Option<usize>) -> usize {
+        let town = self.town;
         // no chair left where one comes to sit, too many who wait, or nowhere to stand either
         let taken = self.taken();
         let full = |i: usize| {
-            let p = &PATHS.places[i];
+            let p = &town.paths.places[i];
             let waiting = || self.all.iter().filter(|q| q.queueing).count() >= LINE;
             let to_sit = p.name == RESTAURANT || p.name.starts_with("Amphi") && job == Job::Student && !p.seats.is_empty();
             let mut open = (0..p.spots.len() + p.seats.len()).filter(|k| !to_sit || p.is_seat(*k));
@@ -707,34 +787,35 @@ impl People {
                 || !open.any(|k| (0..p.room(k)).any(|seat| is_clear(&taken, p.slot(k, seat), p.is_seat(k))))
         };
         if job == Job::Student {
-            let south = |i: usize| SOUTH.contains(&PATHS.places[i].name.as_str());
+            let south = |i: usize| town.arrival.contains(&town.paths.places[i].name.as_str());
             let there = self.all.iter().filter(|p| !p.seated && south(p.place)).count();
-            let open: Vec<usize> = (0..PATHS.places.len()).filter(|i| south(*i) && !full(*i)).collect();
-            if there < IN_THE_SOUTH && !open.is_empty() {
+            let open: Vec<usize> = (0..town.paths.places.len()).filter(|i| south(*i) && !full(*i)).collect();
+            if there < town.at_the_arrival && !open.is_empty() {
                 return *self.pick(&open);
             }
         }
         if job == Job::Student && (self.hour == Hour::Clubs || self.hour == Hour::Evening && self.hour_ends - self.time > LONG_WALK)
         {
-            let party = |i: usize| PARTY.contains(&PATHS.places[i].name.as_str());
-            let open: Vec<usize> = (0..PATHS.places.len()).filter(|i| party(*i) && !full(*i)).collect();
+            let party = |i: usize| PARTY.contains(&town.paths.places[i].name.as_str());
+            let open: Vec<usize> = (0..town.paths.places.len()).filter(|i| party(*i) && !full(*i)).collect();
             if self.all.iter().filter(|p| party(p.place)).count() < AT_THE_PARTY && !open.is_empty() {
                 return *self.pick(&open);
             }
         }
         let stay = |i: usize| Some(i) == not && job != Job::Cook;
         let far = if self.hour == Hour::Evening { FAR * 4.0 } else { FAR }; // one goes home, however far it is
-        let weights: Vec<f64> = (0..PATHS.places.len())
+        let weights: Vec<f64> = (0..town.paths.places.len())
             .map(|i| {
                 if stay(i) || full(i) {
                     0.0
                 } else {
-                    taste(job, &PATHS.places[i].name, self.hour) * not.map_or(1.0, |from| exp(-APART[from][i] / far))
+                    (town.taste)(job, &town.paths.places[i].name, self.hour)
+                        * not.map_or(1.0, |from| exp(-town.apart[from][i] / far))
                 }
             })
             .collect();
         let weight = |i: usize| weights[i];
-        let places = 0..PATHS.places.len();
+        let places = 0..town.paths.places.len();
         let mut r = (self.random)() * places.clone().fold(0.0, |sum, i| sum + weight(i));
         for i in places {
             r -= weight(i);
@@ -749,7 +830,7 @@ impl People {
     /// like it. If not, a spot of the place, rather one where somebody is alone: three at most stand together.
     pub fn settle(&mut self, i: usize) {
         let (place, job) = (self.all[i].place, self.all[i].job);
-        let here = &PATHS.places[place];
+        let here = &self.town.paths.places[place];
         let taken = self.taken();
         // two with the same body side by side look like twins
         let alike: Vec<Point> =
@@ -770,6 +851,7 @@ impl People {
             RESTAURANT => 1.0,
             name if name.starts_with("Amphi") => f64::from(job == Job::Student),
             "Bibliothèque" | "Salles de TD" => 0.8,
+            "Restaurant" | "Salle 218" | "Salle 221" => 0.95,
             _ => 0.5,
         };
         let there = |k: usize| self.settled.iter().any(|q| (self.all[*q].place, self.all[*q].spot) == (place, k));
@@ -797,12 +879,12 @@ impl People {
     /// From the middle of their place to their spot in it.
     pub fn last_steps(&self, i: usize) -> Vec<Point> {
         let p = &self.all[i];
-        PATHS.places[p.place].way_to(p.spot, p.seat)
+        self.town.paths.places[p.place].way_to(p.spot, p.seat)
     }
 
     fn slot(&self, i: usize) -> Point {
         let p = &self.all[i];
-        PATHS.places[p.place].slot(p.spot, p.seat)
+        self.town.paths.places[p.place].slot(p.spot, p.seat)
     }
 
     // Where nobody else can stand or sit.
@@ -822,17 +904,17 @@ impl People {
         let to = self.choose(job, Some(from));
         self.all[i].place = to;
         self.settle(i); // its place there is kept
-        way.extend(route(from, to));
-        let queueing = PATHS.places[to].name == RESTAURANT;
+        way.extend(self.town.paths.route(from, to));
+        let queueing = self.town.paths.places[to].name == RESTAURANT;
         if queueing {
-            way.extend(&PATHS.queue.arrive);
-            way.extend(PATHS.queue.line.iter().rev());
+            way.extend(&self.town.paths.queue.arrive);
+            way.extend(self.town.paths.queue.line.iter().rev());
         } else {
             way.extend(self.last_steps(i));
         }
         self.send(i, way);
         let begun = self.time - (self.hour_ends - self.hour.lasts());
-        let class = matches!(self.hour, Hour::Class(theatres) if theatres.contains(&PATHS.places[to].name.as_str()));
+        let class = matches!(self.hour, Hour::Class(theatres) if theatres.iter().chain(&["Amphi"]).any(|t| *t == self.town.paths.places[to].name));
         let hurry = class && begun > 22000.0 && job == Job::Student && (self.random)() < 0.5;
         (self.all[i].queueing, self.all[i].hurry) = (queueing, hurry);
     }
@@ -845,7 +927,7 @@ impl People {
         let (length, left) = (self.all[i].length, self.all[i].left_to_walk());
         let rank = self.queue.iter().position(|q| *q == i);
         // those who arrive: one after the other too
-        let shared = *QUEUE_LONG;
+        let shared = self.town.queue_long;
         let ahead = |k: &usize| (self.all[*k].left_to_walk(), *k) < (left, i);
         let before = (0..self.all.len()).filter(|k| *k != i && self.all[*k].queueing && left < shared).filter(ahead);
         let before = before.map(|k| self.all[k].left_to_walk() + GAP * 0.9).fold(0.0, f64::max);
@@ -863,7 +945,7 @@ impl People {
             let p = &mut self.all[i];
             p.queueing = false;
             let mut way = vec![[p.x, p.y, p.z, 16.0]];
-            way.extend(&PATHS.queue.depart);
+            way.extend(&self.town.paths.queue.depart);
             way.extend(self.last_steps(i));
             self.send(i, way);
             return f64::INFINITY;
@@ -873,9 +955,8 @@ impl People {
 
     // Until when they stay where they have just arrived.
     fn stay(&mut self, i: usize) -> f64 {
-        let (name, sits) = (PATHS.places[self.all[i].place].name.as_str(), self.all[i].sits());
-        let class = matches!(self.hour, Hour::Class(_)) && (name.starts_with("Amphi") || name == "Salles de TD");
-        if class {
+        let (name, sits) = (self.town.paths.places[self.all[i].place].name.as_str(), self.all[i].sits());
+        if in_class(name, self.hour) {
             return self.hour_ends + self.between(0.0, 20.0) * 1000.0;
         }
         if self.hour == Hour::Evening && name.starts_with("Résidence") {
@@ -901,12 +982,12 @@ impl People {
         (self.hour, self.hour_ends) = hour(self.time);
         for i in 0..self.all.len() {
             let p = &self.all[i];
-            let name = &PATHS.places[p.place].name;
+            let name = &self.town.paths.places[p.place].name;
             if !p.walking()
                 && !p.seated
                 && !p.guide
                 && p.posted.is_none()
-                && taste(p.job, name, self.hour) < taste(p.job, name, before)
+                && (self.town.taste)(p.job, name, self.hour) < (self.town.taste)(p.job, name, before)
             {
                 let soon = self.time + self.between(0.0, 40.0) * 1000.0;
                 self.all[i].until = self.all[i].until.min(soon);
@@ -1207,10 +1288,10 @@ impl People {
                 continue;
             }
             let (other, stories) = if let Some(name) = partner {
-                (self.all.iter().position(|q| q.name == name), &LINES.pairs[p.name])
+                (self.all.iter().position(|q| q.name == name), LINES.pairs[p.name].as_slice())
             } else {
                 let student = |q: &Person| q.job == Job::Student && together(p, q);
-                ((i + 1..self.all.len()).find(|&j| student(&self.all[j]) && available(j)), &LINES.chatter)
+                ((i + 1..self.all.len()).find(|&j| student(&self.all[j]) && available(j)), self.town.chatter)
             };
             let Some(j) = other.filter(|&j| available(j)) else { continue };
             let rest = self.story(i, stories);
@@ -1333,7 +1414,7 @@ impl People {
                     let local = place
                         .and_then(|name| LINES.places.get(name))
                         .filter(|stories| stories.iter().any(|s| !self.all[i].said.contains(&s[0])));
-                    self.story(i, local.filter(|_| (self.random)() < 0.8).unwrap_or(&LINES.student))
+                    self.story(i, local.filter(|_| (self.random)() < 0.8).map_or(self.town.student, Vec::as_slice))
                 }
             }
         };

@@ -5,7 +5,7 @@ import { parseMap } from '/shared/mapdata.js';
 import { MAPS, DEFAULT_MAP } from '/shared/maps.js';
 import { Cafeteria } from '/shared/cafeteria.js';
 import { Doors } from '/shared/doors.js';
-import { LOOKS, PC_REACH, PIZZA_REACH, TALK_REACH, findPc, findPizza, isLook } from '/shared/campus.js';
+import { GATES, LOOKS, PC_REACH, PIZZA_REACH, TALK_REACH, atGate, facesGate, findPc, findPizza, isLook } from '/shared/campus.js';
 import { World } from '/shared/collision.js';
 import {
   TICK_DT, TICK_MS, INTERP_MS, BTN, TEAM, WEAPONS, WEAPON_IDS, EQUIPMENT_FLAGS, RULES, AWP_ZOOM, FOV_DEFAULT, PLAYER_MINS, VIEW_DUCK, CLOSE_IDLE,
@@ -42,6 +42,7 @@ import { TouchControls, noDefault } from './touch.js';
 import { Account } from './account.js';
 import { Quests } from './quests.js';
 import { goalsLeft } from '/shared/quests.js';
+import { GateModel } from './render/gate.js';
 import { ListsMenu } from './lists.js';
 import { listsOf, LISTS, YEARS, watchable } from '/shared/lists.js';
 import { amphiAction } from '/shared/places.js';
@@ -270,13 +271,15 @@ const bodyNormals = () => !HANDHELD && quality.level === 'high';
 const offline = (e) => { throw Object.assign(e, { offline: true }); };
 const reach = (url, how) => fetch(url, how).catch(offline);
 
+let gateModel = null; // of the map being drawn
+
 // Loads a map in place of the current one, unless it is already there. Tells its progress to show(text).
 async function loadMap(id, show) {
   if (S.mapReady && S.mapId === id) return;
   S.mapReady = false;
   let known;
   const map = new Promise((r) => { known = r; }), { stroll } = MAPS[id]; // what goes with it comes at the same time
-  const light = stroll && fineAsked ? FineLight.load(map) : null, sight = stroll ? Sight.load(map) : null;
+  const light = MAPS[id].fine && fineAsked ? FineLight.load(map) : null, sight = MAPS[id].fine ? Sight.load(map) : null;
   const res = await reach(`/maps/${MAPS[id].file}.dsm`);
   if (!res.ok) throw new Error('HTTP ' + res.status);
   const total = Number(res.headers.get('content-length')) || 0;
@@ -332,6 +335,9 @@ async function loadMap(id, show) {
   await wr.load((k) => show(`Textures… ${Math.round(k * 100)} %`), (group) => askFor(renderer, group, camera, composerTarget, scene));
   S.worldRenderer = worldRenderer = wr;
   scene.add(S.worldRenderer.group);
+  gateModel?.dispose();
+  gateModel = GATES[id] ? new GateModel(GATES[id]) : null;
+  if (gateModel) scene.add(gateModel.group);
   performance.mark('modèles');
   show('Lumières…');
   await askFor(renderer, scene, camera, composerTarget); // while the page waits, it still answers the server
@@ -512,8 +518,9 @@ function joinNotice() {
   const { code, game } = notice;
   hideNotice();
   if (S.chatOpen) closeChat(false);
-  if (game && S.stroll) { games.play(game, code); return; }
-  if (game) { // the mini-games are on the campus
+  if (game && S.stroll && S.mapId === 'campus') { games.play(game, code); return; }
+  if (game) { // the mini-games are on the campus of Gif
+    chooseCampus('campus');
     invited = { name: game, code };
     unlockPointer();
     keys.clear();
@@ -530,6 +537,29 @@ function joinNotice() {
 $('noticeJoin').addEventListener('click', joinNotice);
 $('noticeClose').addEventListener('click', hideNotice);
 
+// Which campus one walks on, or goes back to. A reload stays there: the address says so (/?rennes).
+let campus = params.has('rennes') ? 'rennes' : 'campus';
+const homeAddress = () => (campus === 'campus' ? '/' : '/?' + campus);
+function chooseCampus(id) {
+  campus = id;
+  $('lobbyTag').textContent = id === 'rennes' ? 'Le campus de Rennes, à Cesson-Sévigné, avec ceux qui y sont' : 'Le campus de Gif, en ligne, avec ceux qui y sont';
+  $('campusBtn').textContent = id === 'rennes' ? 'Entrer sur le campus de Rennes' : 'Entrer sur le campus';
+  $('toGif').classList.toggle('hidden', id === 'campus');
+  $('questPlace').classList.toggle('hidden', id === 'campus');
+}
+chooseCampus(campus);
+$('toGif').addEventListener('click', () => { chooseCampus('campus'); setAddress(homeAddress()); });
+
+// Through the gate, to the other campus.
+function travel() {
+  chooseCampus(GATES[S.mapId].to);
+  unlockPointer();
+  keys.clear();
+  $('lobby').classList.add('travel');
+  showScreen('lobby');
+  connect('campus', $('campusBtn'), 'gate').finally(() => $('lobby').classList.remove('travel'));
+}
+
 async function connect(mode, button = $(mode + 'Btn'), at = undefined) {
   if ($('createBtn').disabled) return; // already on its way
   audio.init();
@@ -543,7 +573,7 @@ async function connect(mode, button = $(mode + 'Btn'), at = undefined) {
   // The map is only loaded now that it is known: the chosen one, or the one of the room.
   const label = button.textContent;
   try {
-    const id = mode === 'campus' ? 'campus' : mode === 'join' ? await mapOfRoom(code) : $('mapInput').value;
+    const id = mode === 'campus' ? campus : mode === 'join' ? await mapOfRoom(code) : $('mapInput').value;
     if (!id) { lobbyMsg('Partie introuvable. Vérifiez le code.'); lobbyBusy(false); return; }
     leaveRoom();
     quality.arrive();
@@ -557,7 +587,7 @@ async function connect(mode, button = $(mode + 'Btn'), at = undefined) {
   } finally {
     button.textContent = label;
   }
-  const hello = mode === 'campus' ? { t: 'campus', name, at, look } : mode === 'create' ? { t: 'create', name, map: S.mapId, private: $('privateInput').checked } : { t: 'join', code, name };
+  const hello = mode === 'campus' ? { t: 'campus', name, at, look, map: campus } : mode === 'create' ? { t: 'create', name, map: S.mapId, private: $('privateInput').checked } : { t: 'join', code, name };
   const link = S.link = new Link('/ws', { ...hello, was: lastVisit() }, { message: onMessage, lost: onLost, over });
   function over(ended) {
     const wasConnected = S.connected, { stroll, code: lost } = S;
@@ -634,6 +664,7 @@ function leaveRoom() {
 
 // Back on the campus, in front of the computer.
 function backToCampus() {
+  chooseCampus('campus');
   showScreen('lobby');
   if (lookChosen) { connect('campus', $('campusBtn'), 'pc'); return; }
   leaveRoom(); // came by an invitation: they have yet to choose a character
@@ -677,7 +708,7 @@ function resetGameState() {
   S.killed.clear(); S.spectateId = 0; S.lastKiller = 0; S.deathPos = null;
   S.myId = 0; S.team = SPEC; S.alive = false; S.everSpawned = false;
   if (S.wakeLock) S.wakeLock.release().catch(() => {});
-  setAddress('/');
+  setAddress(homeAddress());
 }
 
 // ------------------------------------------------------------------ screens
@@ -1248,6 +1279,8 @@ function campusAction(st) {
   S.person = null;
   if (!S.stroll) return null;
   const { origin } = st, { pc } = S;
+  const gate = GATES[S.mapId], through = atGate(gate, origin);
+  if (through && facesGate(gate, origin, S.yaw)) return 'gate';
   if (pc && Math.hypot(pc.at[0] - origin[0], pc.at[1] - origin[1]) < PC_REACH && Math.abs(pc.at[2] - origin[2]) < 50
     && Math.cos((S.yaw - pc.yaw) * DEG) > 0.35) return 'pc';
   if (S.pizza && !mealOf(S.myId)) {
@@ -1263,7 +1296,7 @@ function campusAction(st) {
   if (S.mini) return 'game';
   S.watch = watchable([origin[0], origin[1], origin[2] + st.viewOfs], S.yaw, S.pitch);
   if (S.watch) return S.watch.lipdub ? 'lipdub' : 'lists';
-  return amphiAction(S.world, st);
+  return through ? 'gate' : amphiAction(S.world, st); // the back turned to it, somebody to talk to comes first
 }
 function writeToMate() {
   S.faceTo = { pos: S.bodies.get(S.mate).pos, until: performance.now() + 1500 };
@@ -1271,8 +1304,9 @@ function writeToMate() {
 }
 function actionLabel(action) {
   if (action === 'talk') return (S.person.more > serverNow() ? 'Continuer · ' : 'Parler · ') + S.person.name;
-  return action === 'game' ? games.label(S.mini) : action === 'write' ? 'Écrire à ' + playerName(S.mate) : action === 'lists' ? listsLabel(S.watch.year) : useLabels[action];
+  return action === 'game' ? games.label(S.mini) : action === 'write' ? 'Écrire à ' + playerName(S.mate) : action === 'lists' ? listsLabel(S.watch.year) : action === 'gate' ? GATE_LABELS[GATES[S.mapId].to] : useLabels[action];
 }
+const GATE_LABELS = { rennes: 'Partir au campus de Rennes', campus: 'Rentrer au campus de Gif' };
 function listsLabel(year) { return `Listes ${year} : ${listsOf(YEARS.find((y) => y.year === year)).map((id) => LISTS[id].name).join(' et ')}`; }
 
 // Does what the contextual button says when it is not the server's business. Returns whether it did.
@@ -1286,7 +1320,8 @@ function useCampus() {
     showScreen('pcMenu');
     useLobby(); refreshRooms();
     audio.ui();
-  } else if (action === 'game') {
+  } else if (action === 'gate') travel();
+  else if (action === 'game') {
     audio.init();
     games.play(S.mini);
   } else if (action === 'projection') {
@@ -1559,7 +1594,7 @@ function onWelcome(m) {
   S.name = m.name;
   S.stroll = !!m.stroll;
   S.clockOffset = m.tm - performance.now();
-  setAddress(S.stroll ? '/' : '/?r=' + encodeURIComponent(m.code));
+  setAddress(S.stroll ? homeAddress() : '/?r=' + encodeURIComponent(m.code));
   back.arrive();
   lobbyMsg('');
   lobbyBusy(false);
@@ -1573,6 +1608,7 @@ function onWelcome(m) {
   showScreen(null);
   lockPointer();
   if (invited) { games.play(invited.name, invited.code); invited = null; return; }
+  if (campus !== 'campus') { hud.center('Supélec, Rennes', 'Le téléporteur ramène à Gif', 5000); return; }
   const met = isNewcomer(store, { name: savedName, progress: quests.progress, measuring: params.has('bench') });
   if (met) guide.start();
   hud.center('Supélec, Gif-sur-Yvette', met ? '' : S.touch ? 'Promène-toi, parle aux gens' : 'Promène-toi, parle aux gens (E)', met ? 3000 : 5000);
@@ -2505,7 +2541,7 @@ function updateRadar() {
   for (const [id, m] of S.bodies) if (m.visible && m.pos && (m.team === S.team || S.team === SPEC) && (S.alive || id !== S.spectateId)) mates.push({ x: m.pos[0], y: m.pos[1], yaw: m.yaw * DEG, team: m.team });
   // the counter-terrorists have to look for it
   const bomb = b.p && S.team === T && (b.s === 'planted' || b.s === 'dropped') ? { x: b.p[0], y: b.p[1] } : null;
-  radar.draw(me, mates, bomb, S.stroll ? (at) => goalsLeft(quests.progress, at) : null);
+  radar.draw(me, mates, bomb, S.stroll && S.mapId === 'campus' ? (at) => goalsLeft(quests.progress, at) : null);
 }
 
 function updateHud(now, dt) {
@@ -2683,7 +2719,8 @@ function frame(now) {
     updateBodies(dt);
     updateCorpses(dt);
     updateBomb(now);
-    if (S.stroll) games.update(dt);
+    gateModel?.update(dt);
+    if (S.stroll && S.mapId === 'campus') games.update(dt);
     const filmed = games.taken && games.current.film ? games.current : null; // a game with a camera of its own
     if (filmed) {
       if (S.self) S.self.root.visible = false;

@@ -6,7 +6,9 @@ import path from 'node:path';
 import { WebSocket } from 'ws';
 import { Phone, ROOT, sleep, startServer } from './browser.mjs';
 import { wire } from './wire.mjs';
+import { GATES } from '../../shared/campus.js';
 
+const BUDGETS = JSON.parse(fs.readFileSync(new URL('./budgets.json', import.meta.url), 'utf8'));
 const PATHS = JSON.parse(fs.readFileSync(new URL('../../maps/campus.paths.json', import.meta.url), 'utf8'));
 const text = (phone, selector) => phone.page.locator(selector).first().innerText();
 const angle = (from, to) => (Math.atan2(to[1] - from[1], to[0] - from[0]) * 180) / Math.PI;
@@ -25,6 +27,12 @@ const misplaced = (phone, root) => phone.page.evaluate((root) => {
   }
   return out;
 }, root);
+
+// Where the pictures of Rennes are taken: feet, and which way one looks.
+const RENNES_VIEWS = [
+  ['Rennes, the car park', [-33000, 800, 201], -25], ['Rennes, under the roof of the forecourt', [-31120, 200, 186], 10], ['Rennes, the car park behind the pillars', [-30850, 100, 184], 187], ['Rennes, the hall', [-30640, 600, 187], 0],
+  ['Rennes, the lecture theatre', [-29320, 600, 187], 0], ['Rennes, the garden', [-29800, -800, 21], 60], ['Rennes, the cafeteria', [-29440, -1200, 187], -40], ['Rennes, the gym', [-31360, -1760, 18], -35],
+];
 
 // Small and large phones, both ways up, and a tablet.
 const SIZES = [[667, 375], [844, 390], [932, 430], [375, 667], [430, 932], [1024, 768]];
@@ -387,6 +395,51 @@ export const SCENARIOS = {
       if (opened === 3) return;
     }
     assert.fail(`only ${opened} doors could be walked through`);
+  },
+
+  // Through the gate before the school to the campus of Rennes, around it, and back. Then straight there, by its address.
+  async gates(phone, { shot, note }) {
+    const arrive = async (map) => {
+      await phone.until((map) => window.__S?.mapId === map && window.__S.mapReady && window.__S.pred, { seconds: 120, ms: 4, arg: map });
+      await phone.settle();
+    };
+    const seen = async (name) => { const { black } = await phone.look(); assert.ok(black < 0.5, `${name}: ${black} is black`); await phone.frames(1, 0.001, { drawn: true }); await shot(name); };
+    const near = async (map) => { const [x, y] = await phone.at(), [gx, gy] = GATES[map].at; return Math.hypot(x - gx, y - gy); };
+    await phone.enter();
+    const front = (map, far) => { const { at: [x, y, z], yaw } = GATES[map], a = yaw * Math.PI / 180; return [x + Math.cos(a) * far, y + Math.sin(a) * far, z]; };
+    await phone.stand(front('campus', 200), GATES.campus.yaw + 180);
+    assert.ok(!await phone.visible('.t-action'), 'too far from the gate');
+    await phone.walk([front('campus', 50)]);
+    assert.equal(await text(phone, '.t-action'), 'Partir au campus de Rennes');
+    await seen('the gate of Gif');
+    await phone.tap('.t-action');
+    await arrive('rennes');
+    assert.ok(await near('rennes') < 200, 'one comes out of the gate');
+    assert.match(phone.page.url(), /\/\?rennes$/, 'a reload would stay there');
+    await seen('Rennes, on arrival');
+    // the hall, the lecture theatre, the garden: nothing black, nothing missing, and within what a phone can draw
+    const most = [], heavy = [];
+    for (const [name, at, yaw] of RENNES_VIEWS) {
+      await phone.stand(at, yaw);
+      const asks = await phone.hide(), seen = await phone.look();
+      await shot(name);
+      assert.ok(seen.black < 0.5 && seen.same < 0.7, `${name}: ${JSON.stringify(seen)}`);
+      most.push(`${name} ${asks.draws} / ${Math.round(asks.triangles / 1000)} k`);
+      for (const what of ['draws', 'triangles']) if (asks[what] > BUDGETS[what].limit) heavy.push(`${name}: ${asks[what]} ${what}, the limit is ${BUDGETS[what].limit}`);
+    }
+    note(`draws / triangles: ${most.join(', ')}`);
+    assert.deepEqual(heavy, []);
+    // a football match is played at Gif: whoever joins it from here goes there first (see joinNotice)
+    await phone.stand(front('rennes', 50), GATES.rennes.yaw + 180);
+    assert.equal(await text(phone, '.t-action'), 'Rentrer au campus de Gif');
+    await phone.tap('.t-action');
+    await arrive('campus');
+    assert.ok(await near('campus') < 200);
+    const straight = await Phone.open(phone.context.browser(), phone.server, { query: 'rennes' });
+    await straight.enter();
+    assert.equal(await straight.page.evaluate(() => window.__S.mapId), 'rennes');
+    phone.problems.push(...straight.problems);
+    await straight.close();
   },
 
   // Somebody who has never been here: a student comes for them, and each gesture is shown when it is of use. Thumbs only.

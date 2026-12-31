@@ -8,10 +8,11 @@ pub struct MapInfo {
 }
 
 /// The first is the one played when none is asked for.
-pub const MAPS: [MapInfo; 3] = [
+pub const MAPS: [MapInfo; 4] = [
     MapInfo { id: "ecole", file: "de_supelec", stroll: false },
     MapInfo { id: "residences", file: "residences", stroll: false },
     MapInfo { id: "campus", file: "campus", stroll: true },
+    MapInfo { id: "rennes", file: "rennes", stroll: true },
 ];
 pub const CAMPUS: usize = 2;
 

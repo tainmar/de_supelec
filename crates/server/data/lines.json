@@ -325,5 +325,21 @@
     "lost": [
       "Bon. Si tu changes d’avis, le foot, c’est au Cratère, le gymnase."
     ]
+  },
+  "rennes": {
+    "student": [
+      ["Tu viens de Gif ? La porte du parvis t’y ramène.", "Ne me demande pas comment elle marche. On attend le poly."],
+      ["Tu vas en amphi, toi ?", "Je te demande parce que la feuille circule. Si tu pouvais signer pour moi…", "Évite juste de signer deux fois. Je vais peut-être y aller."],
+      ["Tu sais comment je sais qu’on est à deux semaines des partiels ?", "Depuis septembre je suis le polar.", "Et là, tout le monde est sympa avec moi."],
+      ["Si t’as quinze jours devant toi, commence par les annales.", "Quand tu bloques, demande à un polar de t’expliquer le corrigé.", "Si c’est toi le polar, désolé. T’as quinze jours de boulot."],
+      ["En physique du solide, je bloque sur un truc du poly.", "La première fois que le prof écrit « on en déduit immédiatement »."],
+      ["Tu connais quelqu’un qui a pigé la mécanique quantique ?", "Ça n’existe pas."],
+      ["En archi, tu saurais m’expliquer les sémaphores ?", "Sur le papier j’ai pigé. En Java, j’ai deux trucs qui attendent et rien qui tourne."]
+    ],
+    "chatter": [
+      ["T’as signé pour moi en amphi ?", "Ouais, comme d’hab, mais le prof a compté, cette fois."],
+      ["Tu me prêtes tes annales d’électrotechnique ?", "De quelle année ?", "Ça change quelque chose ?", "Non, c’est vrai."],
+      ["Je t’ai pris un café. Tu viens avec nous ?", "Merde, c’est déjà dans deux semaines, les partiels ?"]
+    ]
   }
 }

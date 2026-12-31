@@ -1121,7 +1121,36 @@ G.barPrices = (ctx, w, h, seed) => {
   frame(ctx, w, h, h * 0.03, '#6b4526');
 };
 
+// The campus of Rennes: smooth white panels, dark glass, brown metal, and what is under one's feet there.
+const RENNES = {
+  ren_white(c, w, h, s) { noiseFill(c, w, h, hex('#e9e9e5'), 0.05, s, 4, 4); c.fillStyle = 'rgba(70,72,74,0.5)'; c.fillRect(0, 0, Math.max(1, w / 144), h); },
+  ren_glass(c, w, h) {
+    const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#20262b'); g.addColorStop(0.5, '#2b343b'); g.addColorStop(1, '#1f252a');
+    c.fillStyle = g; c.fillRect(0, 0, w, h); c.fillStyle = '#2a221e'; c.fillRect(0, 0, (w * 4) / 72, h);
+  },
+  ren_tile(c, w, h, s) {
+    noiseFill(c, w, h, hex('#e4e8ea'), 0.05, s, 4, 3); c.fillStyle = '#2f62a8'; c.fillRect(0, (h * 46) / 128, w, (h * 7) / 128);
+    c.fillStyle = 'rgba(120,128,134,0.7)'; const d = w / 8, e = Math.max(1, w / 128);
+    for (let x = 0; x < w; x += d) c.fillRect(x, 0, e, h); for (let y = 0; y < h; y += d) c.fillRect(0, y, w, e);
+  },
+  ren_soffit(c, w, h, s) { noiseFill(c, w, h, hex('#85766a'), 0.1, s, 4, 4); for (let y = 0; y < h; y += h / 8) { c.fillStyle = 'rgba(40,33,28,0.75)'; c.fillRect(0, y, w, h / 40); } },
+  ren_pave(c, w, h, s) {
+    noiseFill(c, w, h, hex('#b3ab9b'), 0.22, s, 6, 5); const r = rng(s), rows = 4, tall = h / rows, e = Math.max(1, w / 110);
+    for (let j = 0; j < rows; j++) for (let i = 0; i < 2; i++) {
+      const x = (i * w) / 2 + (j % 2 ? w / 4 : 0), y = j * tall; c.fillStyle = `rgba(${r() < 0.5 ? '40,36,30' : '255,250,238'},${(r() * 0.14).toFixed(3)})`;
+      for (const k of [0, -w]) { c.fillRect(x + k, y, w / 2, tall); } c.fillStyle = 'rgba(62,58,48,0.75)'; c.fillRect(x, y, e, tall); c.fillRect(0, y, w, e);
+    }
+  },
+  ren_schist(c, w, h, s) { noiseFill(c, w, h, hex('#6b4a45'), 0.55, s, 5, 5, hex('#8a6d62')); },
+  ren_carpet(c, w, h, s) {
+    noiseFill(c, w, h, hex('#4a4b4e'), 0.14, s, 16, 3); const r = rng(s), long = w / 4, thin = h / 16;
+    for (let j = 0; j < 16; j++) for (let i = 0; i < 4; i++) { const k = r(); if (k > 0.24) continue; c.globalAlpha = 0.85; c.fillStyle = k < 0.09 ? '#c9632a' : k < 0.14 ? '#96292b' : '#35363a'; c.fillRect(i * long, j * thin, long, thin); }
+    c.globalAlpha = 1;
+  },
+};
+
 const MAP = {
+  ...RENNES,
   fifties_wall03: (c, w, h, s) => G.creamWall(c, w, h, s),
   tnnl_crt1b: (c, w, h, s) => G.floorTiles(c, w, h, s, hex('#8e8b84')),
   core_urban_027: (c, w, h, s) => G.ceilingTiles(c, w, h, s),

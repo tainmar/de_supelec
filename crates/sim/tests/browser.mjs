@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import * as C from '../../../shared/constants.js';
 import { MAPS, DEFAULT_MAP } from '../../../shared/maps.js';
-import { ACTS, CAMPUS, EAT_MS, LOOKS, PIZZA_REACH, TALK_REACH } from '../../../shared/campus.js';
+import { ACTS, CAMPUS, EAT_MS, GATES, LOOKS, PIZZA_REACH, TALK_REACH } from '../../../shared/campus.js';
 import { OUTLINES, PLACES } from '../../../shared/places.js';
 import { POUR_MS } from '../../../shared/cafeteria.js';
 import { DIST_EPSILON, World } from '../../../shared/collision.js';
@@ -31,7 +31,7 @@ say({
     w.burst && [w.burst.cycle, w.burst.count, w.burst.gap, w.burst.dmg, w.burst.range, w.burst.spread], w.silencer && [w.silencer.dmg, w.silencer.range, w.silencer.time]].map((v) => v ?? null)),
   MAPS: Object.entries(MAPS).map(([id, m]) => [id, m.file, !!m.stroll]), DEFAULT_MAP,
   CAMPUS, LOOKS: LOOKS.map(([name]) => name), ACTS, PLACES: PLACES.map(([name, x0, y0, x1, y1, low = -1e9, high = 1e9]) => [name, x0, y0, x1, y1, low, high]),
-  OUTLINES: Object.entries(OUTLINES),
+  OUTLINES: Object.entries(OUTLINES), GATES: Object.entries(GATES).map(([map, g]) => [map, g.to, ...g.at, g.yaw, g.look]),
 });
 
 // An event, reduced to what the server uses of it.
@@ -56,7 +56,7 @@ for (const id of Object.keys(MAPS)) {
   const near = (o, r) => o.map((v, k) => v + rnd(-r, r) * (k === 2 ? 0.3 : 1));
 
   for (let i = 0; i < 25; i++) {
-    const unarmed = id === 'campus' && i % 2 === 0, plants = id !== 'campus' && i % 5 === 0;
+    const unarmed = !!MAPS[id].stroll && i % 2 === 0, plants = !MAPS[id].stroll && i % 5 === 0;
     const start = i % 5 === 1 ? [...pick(world.spawns[1]).origin] : spot(plants ? (o) => !!world.inBombTarget(o) : undefined);
     const guns = plants ? ['c4'] : [pick(WEAPON_IDS), pick(WEAPON_IDS), 'usp'].filter((w) => w !== 'c4' && w !== 'knife');
     const box = near(start, 90), bomb = i % 5 === 2 ? start : null, shotSeed = int(1e9);

@@ -1028,6 +1028,16 @@ export const SCENARIOS = {
       await phone.stick(0, 1); await sleep(700); await phone.stick();
       const [X, Y] = await at();
       assert.ok(Math.hypot(X - x, Y - y) > 40, 'and one plays on');
+      // whoever is put out sees their body fall from outside: from inside, it was large dark triangles across the screen
+      await phone.page.evaluate(() => window.__S.link.send({ t: 'team', team: 'CT' }));
+      await phone.until(() => !window.__S.alive && window.__S.corpses.length, { seconds: 5 });
+      const away = [];
+      for (let i = 0; i < 6; i++) {
+        await sleep(200);
+        if (i === 2) await shot('put out', phone);
+        away.push(await phone.page.evaluate(() => { const { camera: { position: p }, deathPos: d } = window.__S; return Math.round(Math.hypot(p.x - d[0], -p.z - d[1], p.y - d[2])); }));
+      }
+      assert.ok(Math.min(...away) > 40, `the camera is ${away.join(', ')} units from the body that falls`);
       bob.leave(); carl.leave();
       // without a network one can still leave the match, and is told in French why the campus does not come
       await cutOff(phone, network);

@@ -91,6 +91,33 @@ test('the earth along a path lies on the lawn: it never stands over it like a wa
   assert.ok(banks > 1000, `${banks}`);
 });
 
+test('along a slab, earth neither goes down its side nor stands over a lawn well below it: grass goes down to that lawn', () => {
+  const height = ({ pts, n }, x, y) => pts[0][2] - (n[0] * (x - pts[0][0]) + n[1] * (y - pts[0][1])) / n[2];
+  // how far a point is out of a floor, seen from above
+  const out = (f, [x, y]) => Math.max(...f.pts.map((p, k) => { const q = f.pts[(k + 1) % f.pts.length]; return ((q[1] - p[1]) * (x - p[0]) - (q[0] - p[0]) * (y - p[1])) / Math.hypot(q[0] - p[0], q[1] - p[1]); }));
+  const slabs = [...faces.values()].filter((f) => f.name === 'red_concrete' && f.n[2] > 0.9), beside = around(slabs, 6), floors = around([...faces.values()].filter((f) => f.n[2] > 0.9), 0);
+  // the same campus with its lawns 1.5 lower: some of them are then more than 3 under the concrete
+  const low = { ...map, verts: map.verts.slice() }, I = map.faceInts;
+  for (const [fi, f] of faces) if (f.name === 'grass') for (let k = 0; k < f.pts.length; k++) low.verts[(I[fi * FACE_INTS] + k) * 3 + 2] -= 1.5;
+  for (const [list, sunk] of [[squares, 0], [trims(low).squares, 1.5]]) {
+    let earth = 0, turf = 0;
+    for (const { pos, color, face } of list) for (let i = 0; i < face.length; i++) {
+      const name = names[color[i]];
+      if (name !== 'soil' && name !== 'turf') continue;
+      const p = [...pos.slice(i * 3, i * 3 + 3)], slab = faces.get(face[i]), over = height(slab, p[0], p[1]) - p[2];
+      if (name === 'soil') {
+        earth++;
+        assert.ok(beside(p).includes(slab), `the earth at ${p.map(Math.round)} is not beside its slab`);
+        assert.ok(over < 0.95, `the earth at ${p.map(Math.round)} goes ${over.toFixed(2)} down the side of the slab`);
+      } else turf++;
+      if (beside(p).some((f) => Math.abs(height(f, p[0], p[1]) - p[2]) < 3 && out(f, p) < 0.5)) continue; // on the concrete
+      const floor = Math.max(-Infinity, ...floors(p).filter((f) => out(f, p) < 0.05).map((f) => height(f, p[0], p[1]) - (f.name === 'grass' ? sunk : 0)).filter((h) => h < p[2] + 1));
+      if (floor > -Infinity) assert.ok(p[2] - floor < 1, `the ${name} at ${p.map(Math.round)} stands ${(p[2] - floor).toFixed(2)} over the floor`);
+    }
+    assert.ok(earth > 1000 && turf > 1000, `${earth} of earth, ${turf} of turf`);
+  }
+});
+
 test('trims have sound corners', () => {
   for (const { p, n, name } of corners()) {
     assert.ok(p.every(Number.isFinite), name);

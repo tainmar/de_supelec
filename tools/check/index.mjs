@@ -170,7 +170,7 @@ async function allViews() {
     const r = await views(ROOT, path.join(OUT, 'views'));
     report.views = r.views;
     for (const k of ['draws', 'triangles', 'passes', 'textures', 'buffers', 'programs']) report.measured[k] = Math.max(report.measured[k] ?? 0, ...Object.values(r.views).map((v) => v[k]));
-    Object.assign(report.measured, { download: r.bytes, requests: r.requests });
+    for (const [k, v] of [['download', r.bytes], ['requests', r.requests]]) report.measured[k] = Math.max(report.measured[k] ?? 0, v);
     if (r.problems.length) throw new Error(r.problems.join('\n'));
   });
   if (HEAVY) await step('the eleven views in high quality', async () => {

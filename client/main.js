@@ -45,6 +45,7 @@ import { goalsLeft } from '/shared/quests.js';
 import { ListsMenu } from './lists.js';
 import { listsOf, LISTS, YEARS, watchable } from '/shared/lists.js';
 import { amphiAction } from '/shared/places.js';
+import { drawSafetySlide } from './render/safety.js';
 import { limitTextureSize } from './render/materials.js';
 import { usePacked } from './render/packed.js';
 import { showcaseAt, asked as fineAsked } from './render/area.js';
@@ -1291,7 +1292,7 @@ function useCampus() {
     unlockPointer();
     keys.clear();
     const canvas = $('projection');
-    import('./render/safety.js').then(({ drawSafetySlide }) => drawSafetySlide(canvas.getContext('2d'), canvas.width, canvas.height)).catch(console.warn);
+    drawSafetySlide(canvas.getContext('2d'), canvas.width, canvas.height);
     showScreen('projectionMenu');
     audio.ui();
   } else if (action === 'exam') {

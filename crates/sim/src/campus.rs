@@ -60,7 +60,7 @@ pub struct Place {
     pub feet: [f64; 2],
 }
 
-pub static PLACES: [Place; 46] = [
+pub static PLACES: [Place; 51] = [
     Place { name: "Entrée nord", min: [616.0, 3990.0], max: [1746.0, 4460.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
     Place { name: "Parvis nord", min: [0.0, 4000.0], max: [1960.0, 5680.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
     Place { name: "Self du RU", min: [-334.0, -545.0], max: [421.0, -224.0], feet: [-1000000000.0, 130.0] },
@@ -106,13 +106,47 @@ pub static PLACES: [Place; 46] = [
     Place { name: "Résidence C", min: [-6620.0, -2060.0], max: [-4244.0, -1150.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
     Place { name: "Résidence D", min: [-8620.0, -4750.0], max: [-7590.0, -3400.0], feet: [f64::NEG_INFINITY, f64::INFINITY] }, // closed: the ground around it
     Place { name: "Résidence I", min: [-11672.0, -3238.0], max: [-7272.0, 1722.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
+    Place { name: "Le stu", min: [-5696.0, 2618.0], max: [-5168.0, 2960.0], feet: [190.0, f64::INFINITY] },
+    Place { name: "La radio", min: [-5923.0, 2891.0], max: [-5507.0, 3247.0], feet: [190.0, f64::INFINITY] },
+    Place { name: "La coopé", min: [-6264.0, 2850.0], max: [-5657.0, 3674.0], feet: [f64::NEG_INFINITY, 190.0] },
+    Place { name: "Toilettes", min: [-5207.0, 2850.0], max: [-4600.0, 3682.0], feet: [f64::NEG_INFINITY, 190.0] },
+    Place { name: "La poly", min: [-6264.0, 2680.0], max: [-4600.0, 4282.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
     Place { name: "Parvis", min: [-900.0, -2900.0], max: [1100.0, -2063.0], feet: [f64::NEG_INFINITY, f64::INFINITY] },
 ];
 
+/// The rooms of the poly do not stand along the axes: their walls, [x, y] of each corner.
+pub static OUTLINES: [(&str, &[[f64; 2]]); 4] = [
+    ("La coopé", &[[-6032.0, 2850.0], [-5657.0, 2850.0], [-5657.0, 3300.0], [-6031.0, 3674.0], [-6264.0, 3450.0], [-6032.0, 3218.0]]),
+    ("Toilettes", &[[-5207.0, 2850.0], [-4832.0, 2850.0], [-4832.0, 3218.0], [-4600.0, 3450.0], [-4832.0, 3682.0], [-4832.0, 3465.0], [-5127.0, 3170.0], [-5207.0, 3150.0]]),
+    ("Le stu", &[[-5507.0, 2960.0], [-5696.0, 2891.0], [-5432.0, 2618.0], [-5168.0, 2891.0], [-5357.0, 2960.0]]),
+    ("La radio", &[[-5507.0, 2960.0], [-5795.0, 3247.0], [-5923.0, 3119.0], [-5696.0, 2891.0]]),
+];
+
+/// Whether a point is between the walls of a place: how many of them a line to the east crosses.
+fn between(outline: &[[f64; 2]], x: f64, y: f64) -> bool {
+    let mut odd = false;
+    let mut last = outline.len() - 1;
+    for i in 0..outline.len() {
+        let ([ax, ay], [bx, by]) = (outline[i], outline[last]);
+        if (ay > y) != (by > y) && x < ax + ((y - ay) / (by - ay)) * (bx - ax) {
+            odd = !odd;
+        }
+        last = i;
+    }
+    odd
+}
+
 /// The place that contains a point, feet being its height.
 pub fn place_at(x: f64, y: f64, feet: f64) -> Option<&'static str> {
-    let within =
-        |p: &&Place| x >= p.min[0] && x <= p.max[0] && y >= p.min[1] && y <= p.max[1] && feet >= p.feet[0] && feet < p.feet[1];
+    let within = |p: &&Place| {
+        x >= p.min[0]
+            && x <= p.max[0]
+            && y >= p.min[1]
+            && y <= p.max[1]
+            && feet >= p.feet[0]
+            && feet < p.feet[1]
+            && OUTLINES.iter().find(|o| o.0 == p.name).is_none_or(|o| between(o.1, x, y))
+    };
     PLACES.iter().find(within).map(|p| p.name)
 }
 

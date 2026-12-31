@@ -6,6 +6,7 @@ import { PLACES, placeAt } from '/shared/places.js';
 import { PlanView, apart, areaOf, atHome, placeNames } from './plan.js';
 
 const STOREY = 220, GROUND = 17; // the storeys of the school
+const SHUT = new Set(['La poly', 'La coopé', 'Toilettes', 'Le stu', 'La radio']); // open on the campus only
 const SPAN = 2300; // units across the small plan
 // Drawn by the processor: with the graphics memory full, Chromium leaves a large accelerated canvas empty, without an error.
 const paint = (canvas) => canvas.getContext('2d', { willReadFrequently: true });
@@ -25,7 +26,7 @@ export class Radar {
 
   setMap(map, sites, id) {
     this.map = map;
-    this.places = PLACES.filter(([, , , x1]) => id === 'campus' || (x1 < -2600) === (id === 'residences'));
+    this.places = PLACES.filter(([name, , , x1]) => id === 'campus' || ((x1 < -2600) === (id === 'residences') && !SHUT.has(name)));
     this.storeys.clear(); this.kept = this.joined = null; this.home = undefined;
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     const I = map.faceInts, V = map.verts;

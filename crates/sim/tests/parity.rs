@@ -89,7 +89,7 @@ fn constants() -> Value {
         "WEAPONS": WEAPONS.iter().map(weapon).collect::<Vec<_>>(),
         "MAPS": MAPS.iter().map(|m| json!([m.id, m.file, m.stroll])).collect::<Vec<_>>(), "DEFAULT_MAP": MAPS[0].id,
         "CAMPUS": { "map": MAPS[sim::maps::CAMPUS].id, "maxPlayers": campus::MAX_PLAYERS, "walk": campus::WALK, "speed": campus::SPEED, "sprint": campus::SPRINT },
-        "LOOKS": LOOKS, "ACTS": ACTS, "PLACES": PLACES.iter().map(place).collect::<Vec<_>>(),
+        "LOOKS": LOOKS, "ACTS": ACTS, "PLACES": PLACES.iter().map(place).collect::<Vec<_>>(), "OUTLINES": campus::OUTLINES,
         "EQUIPMENT_FLAGS": { "CARRY": flags::CARRY, "GUARD": flags::GUARD, "PIN": flags::PIN, "THROW": flags::THROW },
         "SHIELD": { "forward": shield::FORWARD, "halfWidth": shield::HALF_WIDTH, "halfHeight": shield::HALF_HEIGHT, "standing": shield::STANDING, "crouched": shield::CROUCHED },
         "BTN": { "ATTACK": btn::ATTACK, "ATTACK2": btn::ATTACK2, "JUMP": btn::JUMP, "DUCK": btn::DUCK, "USE": btn::USE, "RELOAD": btn::RELOAD, "WALK": btn::WALK,

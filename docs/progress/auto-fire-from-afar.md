@@ -18,8 +18,12 @@ Part of the goal: the match stays fair between a phone and a mouse. Asked in the
 
 - Up to 250 units, the first shot still leaves after 0.13 s.
 - The delay grows with the distance, to 0.35 s at 900 units and beyond, and to 0.5 s with a sniper rifle.
-- A crosshair that passes over somebody at 900 units, at 10 degrees per second, does not shoot.
+- A crosshair that passes over somebody at 900 units, at 4 degrees per second, does not shoot. It did.
+- A thumb that follows somebody who strafes from afar, and slips off now and then, still shoots.
+- The time spent on somebody does not count for another one far away.
 
 ## Where it stands
 
 `reactionTime` in `shared/touch-assist.js`. Only the delay before the first shot changes: the pace and the bursts are the same. The values are a first guess, to be tried between a phone and a mouse.
+
+The first version forgot somebody after 0.25 s beside them, whatever the delay. In a simulation, a thumb that followed a strafing man at 900 units then never shot in 68 % of the tries with an AK-47, and 98 % with an AWP. The time to forget is now twice the delay, and none is left without a shot: the first one leaves after 0.95 s and 1.4 s, for 0.4 s before this change.

@@ -35,7 +35,7 @@ import { SunMap } from './sun.js';
 import { Clouds } from './clouds.js';
 import { Occlusion } from './occlusion.js';
 import { lastFrame } from './post.js';
-import { sentOnce, pictureSentOnce, directions, places, repeats, send } from './memory.js';
+import { sentOnce, pictureSentOnce, paper, directions, places, repeats, send } from './memory.js';
 import { Numbers } from './numbers.js';
 import { EVENING_SKY, SUN_ANGLES, SUNLIGHT as EVENING_SUN, dressed, shareSun } from './evening.js';
 
@@ -902,13 +902,12 @@ export class WorldRenderer {
   }
 
   addWallLogos() {
-    const cv = document.createElement('canvas');
-    cv.width = 1024; cv.height = Math.round(1024 * LOGO_ASPECT);
-    drawSupelecLogo(cv.getContext('2d'), 16, 4, cv.width - 32); // the lettering is slightly wider than the panel
-    const map = new THREE.CanvasTexture(cv);
+    const ctx = paper(1024, Math.round(1024 * LOGO_ASPECT));
+    drawSupelecLogo(ctx, 16, 4, 1024 - 32); // the lettering is slightly wider than the panel
+    const map = new THREE.CanvasTexture(ctx.canvas);
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = Math.min(8, this.maxAniso);
-    pictureSentOnce(map);
+    pictureSentOnce(map, this.renderer);
     const mat = new THREE.MeshBasicMaterial({ map, transparent: true, depthWrite: false, color: new THREE.Color(0.75, 0.73, 0.68) });
     for (const { at, n, w } of WALL_LOGOS) {
       const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, w * LOGO_ASPECT), mat);
@@ -1038,13 +1037,12 @@ export class WorldRenderer {
 
   addMural() {
     const w = MURAL.x[1] - MURAL.x[0], h = MURAL.z[1] - MURAL.z[0];
-    const cv = document.createElement('canvas');
-    cv.width = 1536; cv.height = Math.round(1536 * h / w);
-    drawMural(cv.getContext('2d'), cv.width, cv.height);
-    const map = new THREE.CanvasTexture(cv);
+    const ctx = paper(1536, Math.round(1536 * h / w));
+    drawMural(ctx, ctx.canvas.width, ctx.canvas.height);
+    const map = new THREE.CanvasTexture(ctx.canvas);
     map.colorSpace = THREE.SRGBColorSpace;
     map.anisotropy = Math.min(8, this.maxAniso);
-    pictureSentOnce(map);
+    pictureSentOnce(map, this.renderer);
     const mesh = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map, color: new THREE.Color(0.6, 0.58, 0.53) }));
     q2t([(MURAL.x[0] + MURAL.x[1]) / 2, MURAL.y - 0.6, (MURAL.z[0] + MURAL.z[1]) / 2], mesh.position); // a plane faces +z, i.e. the map's -y
     this.group.add(mesh);

@@ -1093,6 +1093,53 @@ G.schoolName = (ctx, w, h, seed, ground = '#e9e5da') => {
   text(ctx, 'SUPÉLEC', w / 2, h * 0.54, h * 0.72, '#660a1e', { weight: '700', font: 'Arial, Helvetica, sans-serif' });
 };
 
+// « La poly », the party hall: beige and pinkish tiles, one row in four paler, with the marks of many evenings.
+G.partyTiles = (ctx, w, h, seed) => {
+  const r = rng(seed), n = 6, s = w / n, joint = Math.max(1, w / 220);
+  noiseFill(ctx, w, h, hex('#a9998a'), 0.1, seed, 6, 3);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+    const [R, V, B] = hex(j === 1 ? '#d3bfa8' : r() < 0.5 ? '#c5a08c' : '#bf9883'), k = 0.95 + r() * 0.09;
+    ctx.fillStyle = `rgb(${R * k | 0},${V * k | 0},${B * k | 0})`;
+    ctx.fillRect(i * s + joint / 2, j * s + joint / 2, s - joint, s - joint);
+  }
+  ctx.globalAlpha = 0.12;
+  for (let i = 0; i < 26; i++) { ctx.fillStyle = r() < 0.7 ? '#4a372c' : '#f1e6d6'; ctx.beginPath(); ctx.ellipse(r() * w, r() * h, w * (0.004 + r() * 0.02), w * (0.003 + r() * 0.012), r() * 3, 0, 7); ctx.fill(); }
+  ctx.globalAlpha = 1;
+};
+// The foot of its walls: two brown rows of tiles, a paler one between them.
+G.tiledBase = (ctx, w, h, seed) => {
+  const r = rng(seed), n = 5, s = w / n, joint = Math.max(1, h / 60);
+  noiseFill(ctx, w, h, hex('#8d7a6c'), 0.08, seed, 6, 3);
+  for (const [y, z, c] of [[0, 0.32, '#8b6351'], [0.32, 0.64, '#bda895'], [0.64, 1, '#845d4c']]) for (let i = 0; i < n; i++) {
+    const [R, V, B] = hex(c), k = 0.95 + r() * 0.09;
+    ctx.fillStyle = `rgb(${R * k | 0},${V * k | 0},${B * k | 0})`;
+    ctx.fillRect(i * s + joint / 2, y * h + joint / 2, s - joint, (z - y) * h - joint);
+  }
+};
+// Grey steel leaf with a small square porthole.
+G.portholeDoor = (ctx, w, h, seed) => {
+  noiseFill(ctx, w, h, hex('#7c7f83'), 0.05, seed, 3, 3);
+  const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,255,255,0.07)'); g.addColorStop(1, 'rgba(0,0,0,0.16)');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+  scratches(ctx, w, h, 14, seed, 0.06);
+  const s = w * 0.32, x = (w - s) / 2, y = h * 0.22;
+  ctx.fillStyle = '#4b4e52'; ctx.fillRect(x - s * 0.14, y - s * 0.14, s * 1.28, s * 1.28);
+  ctx.fillStyle = '#a7abae'; ctx.fillRect(x - s * 0.1, y - s * 0.1, s * 1.2, s * 1.2);
+  const p = ctx.createLinearGradient(x, y, x + s, y + s); p.addColorStop(0, '#2b3338'); p.addColorStop(0.5, '#4a565c'); p.addColorStop(1, '#1c2125');
+  ctx.fillStyle = p; ctx.fillRect(x, y, s, s);
+};
+
+// What the coopé sells, in chalk on a slate. Nothing that exists.
+G.barPrices = (ctx, w, h, seed) => {
+  noiseFill(ctx, w, h, hex('#23272a'), 0.12, seed, 5, 4);
+  const chalk = 'Segoe Print, Comic Sans MS, Chalkboard, cursive', line = (l, x, y, size, color, align = 'left') => text(ctx, l, w * x, h * y, h * size, color, { weight: '600', font: chalk, align });
+  line('LA COOPÉ', 0.5, 0.11, 0.12, '#f2efe6', 'center');
+  [['Blonde du Plateau', '1,20'], ['Ambrée de l’Yvette', '1,30'], ['Brune du Partiel', '1,50'], ['Cidre de la Lune', '1,20'], ['Sirop, dix parfums', '0,40'], ['Café du matin', '0,30']].forEach(([a, b], i) => { line(a, 0.06, 0.27 + i * 0.1, 0.075, i % 2 ? '#dfe7ec' : '#f2efe6'); line(b, 0.94, 0.27 + i * 0.1, 0.075, '#f0d889', 'right'); });
+  line('La maison ne fait pas crédit,', 0.5, 0.875, 0.058, '#e6a9a0', 'center'); line('sauf au trésorier.', 0.5, 0.945, 0.058, '#e6a9a0', 'center');
+  ctx.strokeStyle = 'rgba(242,239,230,0.6)'; ctx.lineWidth = Math.max(1, h * 0.008); ctx.beginPath(); ctx.moveTo(w * 0.22, h * 0.19); ctx.quadraticCurveTo(w * 0.5, h * 0.17, w * 0.78, h * 0.195); ctx.stroke();
+  frame(ctx, w, h, h * 0.03, '#6b4526');
+};
+
 const MAP = {
   fifties_wall03: (c, w, h, s) => G.creamWall(c, w, h, s),
   tnnl_crt1b: (c, w, h, s) => G.floorTiles(c, w, h, s, hex('#8e8b84')),
@@ -1112,6 +1159,13 @@ const MAP = {
   lab_beam: (c, w, h, s) => G.solid(c, w, h, s, hex('#b0713a')),
   lab_rail: (c, w, h) => G.guardRail(c, w, h),
   lab_green: (c, w, h, s) => G.paintedWall(c, w, h, s, hex('#1d8a55')),
+  poly_floor: (c, w, h, s) => G.partyTiles(c, w, h, s),
+  poly_base: (c, w, h, s) => G.tiledBase(c, w, h, s),
+  poly_door: (c, w, h, s) => G.portholeDoor(c, w, h, s),
+  coope_tarifs: (c, w, h, s) => G.barPrices(c, w, h, s),
+  poly_band: (c, w, h, s) => G.solid(c, w, h, s, hex('#a5402c')),
+  poly_grey: (c, w, h, s) => G.solid(c, w, h, s, hex('#7d8084')),
+  poly_ceiling: (c, w, h, s) => G.solid(c, w, h, s, hex('#c07a42')),
   murblanc: (c, w, h, s) => G.paintedWall(c, w, h, s, hex('#e6e3da')),
   lab1_comp3f: (c, w, h, s) => G.compLights(c, w, h, s),
   tnnl_flr1: (c, w, h, s) => G.metalFloor(c, w, h, s),

@@ -43,7 +43,7 @@ const WINDOWS = {
   facade: { panes: [0, 1, 2, 3].map((i) => [i / 4, 0.01, 0.25, 0.42]), color: DARK, frame: 2.5, out: 3, sill: 7 },
   vitres_nord: { panes: [0, 1, 2, 3].map((i) => [i / 4, 0.23, 0.25, 0.47]), color: DARK, frame: 2, out: 2.5, sill: 3 },
 };
-const DOORS = new Set(['c1a1_dr1b', 'c1a3firedr01', 'core_urban_090']);
+const DOORS = new Set(['c1a1_dr1b', 'c1a3firedr01', 'core_urban_090', 'poly_door']);
 
 // Calls box(face, centre, half sizes along [across the face, up, outwards], axes, colour) and
 // disc(face, centre, radius, thickness, axes, colour). blocked(a, b): whether something solid stands between two points.

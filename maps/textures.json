@@ -166,5 +166,12 @@
   "lab_floor": {"size": [128, 128], "reflect": [0.1, 0.12, 0.15]},
   "lab_green": {"size": [64, 64], "reflect": [0.08, 0.4, 0.2]},
   "lab_beam": {"size": [64, 64], "reflect": [0.5, 0.28, 0.13]},
-  "{lab_rail": {"size": [32, 38], "reflect": [0.75, 0.73, 0.68]}
+  "{lab_rail": {"size": [32, 38], "reflect": [0.75, 0.73, 0.68]},
+  "poly_floor": {"size": [96, 96], "reflect": [0.52, 0.4, 0.32]},
+  "poly_base": {"size": [64, 40], "reflect": [0.4, 0.26, 0.2]},
+  "poly_band": {"size": [64, 64], "reflect": [0.55, 0.13, 0.08]},
+  "poly_grey": {"size": [64, 64], "reflect": [0.28, 0.29, 0.31]},
+  "poly_ceiling": {"size": [64, 64], "reflect": [0.6, 0.32, 0.15]},
+  "poly_door": {"size": [48, 96], "reflect": [0.3, 0.31, 0.33]},
+  "coope_tarifs": {"size": [232, 160], "reflect": [0.05, 0.05, 0.06]}
 }

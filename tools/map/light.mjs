@@ -63,9 +63,9 @@ export function lightLeaves(map) {
   const { faceInts: I, faceFloats: F, lighting: L } = map;
   for (const e of map.entities) if (e.pivot) {
     const m = map.models[Number(e.model.slice(1))], faces = Array.from({ length: m.numfaces }, (_, i) => m.firstface + i);
-    const thin = m.maxs[0] - m.mins[0] < m.maxs[1] - m.mins[1] ? 0 : 1, sum = [0, 0, 0];
-    const luxels = (f) => { const o = f * FACE_INTS; return [I[o + 3], I[o + 4] * I[o + 5]]; };
-    const isSide = (f) => Math.abs(F[f * FACE_FLOATS + thin]) > 0.9;
+    const luxels = (f) => { const o = f * FACE_INTS; return [I[o + 3], I[o + 4] * I[o + 5]]; }, sum = [0, 0, 0];
+    const normal = (f) => F.subarray(f * FACE_FLOATS, f * FACE_FLOATS + 3), [x, y] = normal(faces.reduce((a, b) => (luxels(b)[1] > luxels(a)[1] ? b : a))); // the largest, however the door is turned
+    const isSide = (f) => Math.abs(normal(f)[0] * x + normal(f)[1] * y) > 0.9;
     let count = 0;
     for (const f of faces.filter(isSide)) { const [at, k] = luxels(f); for (let i = 0; i < k * 3; i++) sum[i % 3] += L[at + i]; count += k; }
     for (const f of faces.filter((x) => !isSide(x))) { const [at, k] = luxels(f); for (let i = 0; i < k * 3; i++) L[at + i] = Math.round(sum[i % 3] / count); }

@@ -19,6 +19,7 @@ Somebody who comes back late from a cut is told who won, and hears the words tha
 - Words waiting for their turn are still said if their author leaves the room.
 - Beyond 300 messages at once, the page is told which numbered ones were not heard.
 - `cutOrWrong` (`client/render/players.js`) tells a network that fails from a file that cannot be read: a damaged model that raises a `TypeError` still fails the check.
+- What was on its way when the connection broke is told again: a slice of pizza won, somebody killed. `come_back` in `room.rs` goes on from `last_snapshot`, which counts what was sent, not what arrived.
 - Each of them has a test, or a scenario that cuts the network.
 
 ## Where it stands

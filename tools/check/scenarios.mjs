@@ -59,11 +59,12 @@ async function onABadNetwork(first, query, play, start = () => startServer({ see
 const cutShown = (phone) => phone.visible('#cut');
 async function cutAndBack(phone, network, { hush = false, seconds = 4, shot } = {}) {
   assert.ok(!await cutShown(phone));
-  if (hush) network.hush(); else network.cut();
+  if (hush) network.hush(true); else network.cut(); // the page calls again after six seconds: nobody answers before one has looked
   await phone.until(() => document.getElementById('cut').checkVisibility(), { seconds: 8 });
   assert.equal(await text(phone, '#cut'), 'Reconnexion…');
   await shot?.();
-  if (!hush) { await sleep(seconds * 1000); network.mend(); }
+  assert.ok(await cutShown(phone), 'the network came back while one was looking');
+  if (hush) network.open(); else { await sleep(seconds * 1000); network.mend(); }
   await phone.until(() => !document.getElementById('cut').checkVisibility(), { seconds: 20 });
 }
 
@@ -77,11 +78,12 @@ async function backAgain(phone, network) {
 }
 
 // Without news everybody stands still, and no step is heard. How they stand: the stride of each player, and how many of the
-// inhabitants walk.
+// inhabitants walk. at: where they are.
 const stance = (phone) => phone.page.evaluate(() => {
   const { foot, self, pred, bodies, people } = window.__S;
   const strides = foot.playing ? foot.stage.bodies.map((b) => b.model.gait.phase) : [self, ...[...bodies.values()].map((b) => b.model)].map((m) => m.gait.phase);
-  return { heard: window.__heard, strides, speed: foot.playing ? 0 : Math.hypot(...pred.velocity), walkers: foot.playing ? 0 : [...people.all.values()].filter((p) => p.pos && (p.act === 1 || p.act === 2)).length };
+  const at = foot.playing ? foot.stage.bodies.flatMap(({ root: { position: p } }) => [p.x, p.z]) : [...pred.origin, ...[...bodies.values()].flatMap((b) => b.pos ?? [])];
+  return { heard: window.__heard, strides, at, speed: foot.playing ? 0 : Math.hypot(...pred.velocity), walkers: foot.playing ? 0 : [...people.all.values()].filter((p) => p.pos && (p.act === 1 || p.act === 2)).length };
 });
 // Lets the page draw that many seconds. A computer that is busy elsewhere may draw nothing for a while: that does not count,
 // the game itself does not count more than a quarter of a second for a picture.
@@ -97,6 +99,7 @@ async function assertStill(phone) {
   const after = await stance(phone), seen = JSON.stringify([before, after]);
   assert.equal(after.heard, before.heard, 'no sound');
   assert.ok(before.strides.length && before.strides.every((s, i) => Math.abs(s - after.strides[i]) < 0.01), seen);
+  assert.ok(before.at.length === after.at.length && before.at.every((v, i) => Math.abs(v - after.at[i]) < 0.5), 'nobody slides: ' + seen);
   assert.deepEqual([before.speed, before.walkers, after.speed, after.walkers], [0, 0, 0, 0], seen);
 }
 const listen = (phone) => phone.page.evaluate(() => {
@@ -1119,7 +1122,7 @@ export const SCENARIOS = {
   },
 
   // The same during a football match: the same place in the same match, which went on.
-  async stoppage(first) {
+  async stoppage(first, { note }) {
     await onABadNetwork(first, 'foot', async (phone, network) => {
       await phone.enter('Zinedine');
       await phone.until(() => window.__S.foot.playing && window.__S.foot.last, { seconds: 30 });
@@ -1128,11 +1131,16 @@ export const SCENARIOS = {
       // towards the corner where the thumb is; for half a second at most, a shot or a shove may hold them back
       const runs = () => phone.until(() => { const { last } = window.__S.foot, { vx, vy } = last.players[last.me]; return vx > 1 && vy < -1; }, { seconds: 3 });
       const match = () => phone.page.evaluate(() => { const { foot, myId } = window.__S; return { playing: foot.playing, code: foot.match?.code, slot: foot.match?.slot, tick: foot.match?.tick, id: myId, people: foot.humans.length }; });
+      // told apart in the report: a thumb that no longer counts, and a player whom the match holds back
+      const how = async (when) => note(`${when}: ${await phone.page.evaluate(() => { const { controls: { push }, last } = window.__S.foot, { x, y, vx, vy } = last.players[last.me]; return `thumb ${push.x.toFixed(1)} ${push.y.toFixed(1)}, phase ${last.phase}, ${Math.hypot(vx, vy).toFixed(1)} m/s at ${x.toFixed(1)} ${y.toFixed(1)}`; })}`);
       for (const hush of [false, true]) {
-        const before = await match();
+        const before = await match(), what = hush ? 'silent' : 'cut';
         await phone.stick(0.7, -0.7);
-        await cutAndBack(phone, network, { hush, shot: () => assertStill(phone) });
+        await sleep(500);
+        await how(`${what}, before`);
+        await cutAndBack(phone, network, { hush, shot: async () => { await assertStill(phone); await how('during'); } });
         await sleep(1000);
+        await how('after');
         await runs(); // the thumb that never left the stick still counts
         await phone.stick();
         const { tick, ...after } = await match(), { tick: then, ...same } = before;

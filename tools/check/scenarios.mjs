@@ -557,7 +557,8 @@ export const SCENARIOS = {
     assert.equal(await steps(), before, 'one step in the history for the whole visit');
     await shot('in a match', phone);
 
-    await back(); await back(); // twice: the first asks, the second leaves
+    await back(); // twice: the first asks, the second leaves, and takes with it the page that would answer
+    await phone.page.evaluate(() => { history.back(); }).catch(() => {});
     await phone.page.waitForURL('**/health', { timeout: 5000 });
   },
 

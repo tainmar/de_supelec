@@ -1,10 +1,11 @@
 ---
 title: Reserved nicknames, compared as they are shown
-status: in-progress
+status: done
 priority: P2
 domain: bugs
 gpu: no
 assignee: Straussette
+merged: 2026-12-31 08:29
 files: crates/server/src/accounts.rs, crates/server/tests/accounts.rs
 ---
 
@@ -23,3 +24,10 @@ Part of the goal: meeting on the campus the people one thinks one is meeting.
 ## Where it stands
 
 Accounts are not open on the website yet. The letters come from the tables of Unicode, completed by hand for the other alphabets: rare ones may be missing, and are added to `ALIKE` in `accounts.rs`.
+
+## Proof
+
+- 14 of 14 tests of the accounts on Postgres; the new ones failed before. Tests in Rust: 191 passed.
+- `npm run check` with the three changes of the day together on `dev`: 42 of 45 steps. `newcomer` passed when run again, `words` also fails on `dev` without them, and the third was repaired in the change of the pizza.
+- Independent review: approved, 4 for stability, played with rows stored by the earlier version. Ordinary French nicknames still get in.
+- Not checked: rare alphabets, one by one.

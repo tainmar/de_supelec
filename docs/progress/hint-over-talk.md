@@ -1,10 +1,10 @@
 ---
 title: The gesture shown to a newcomer lies on the button it speaks of
-status: ready
+status: in-progress
 priority: P2
 domain: interface
 gpu: no
-assignee: none
+assignee: JustinPar
 files: client/style.css, client/guide.js, tools/check/scenarios.mjs
 ---
 

@@ -57,6 +57,7 @@ import { AirPass } from './render/air.js';
 import { Games, asked } from './games/index.js';
 import { ball } from './football/kit.js';
 import { Guide, isNewcomer } from './guide.js';
+import { Trail } from './render/trail.js';
 import { Version } from './version.js';
 import { Link } from './link.js';
 import { Back, setAddress } from './back.js';
@@ -1889,6 +1890,7 @@ function handleEvent(ev, priv = false) {
     case 'round': break;
     case 'quest': quests.achieved(ev.q); break;
     case 'guide': guide.stage(ev.s, ev.n); break;
+    case 'way': guide.way(ev.p); break;
     case 'bomb': {
       if (ev.s === 'exploded') {
         effects.explosion(ev.p);
@@ -2577,7 +2579,7 @@ function updateHud(now, dt) {
 }
 
 // The first minute of a newcomer, see guide.js.
-const guide = new Guide({ store, send: (m) => S.link?.keep(m), people, labels, keys: () => LAYOUTS[layout].move, touch: () => S.touch });
+const guide = new Guide({ store, send: (m) => S.link?.keep(m), people, labels, keys: () => LAYOUTS[layout].move, touch: () => S.touch, trail: new Trail(scene), floor: (x, y, z) => S.world.traceLine([x, y, z + 20], [x, y, z - 20]).endpos[2] });
 
 // ------------------------------------------------------------------ main loop
 

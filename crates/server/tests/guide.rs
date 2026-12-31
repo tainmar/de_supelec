@@ -591,19 +591,25 @@ fn wherever_a_newcomer_goes_the_guide_walks_like_anybody() {
 }
 
 /// With the thumb held towards the guide, or in their steps: some paces behind them, and up to them when they stand and wait.
+/// Those who never come closer see only that they wait, and follow the line on the floor when there is one.
 /// Until the pitch; returns the seconds it took.
-fn walk_towards(seed: u64, apart: f64, in_their_steps: bool) -> f64 {
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum How {
+    Straight,
+    InTheirSteps,
+    NeverCloser,
+}
+fn walk_towards(seed: u64, apart: f64, how: How) -> f64 {
     let mut r = seeded_room("campus", seed);
-    let (a, _) = newcomer(&mut r, "Alice");
+    let (a, ear) = newcomer(&mut r, "Alice");
     follow(&mut r, a, Stage::Meet, true);
+    let mut line = vec![];
     let (from, mut stood, mut was, mut steps, mut n) = (r.time, 0, [0.0; 2], VecDeque::new(), 0);
     while stage(&r, a) != Some(Stage::There) {
         let (now, o, p) = (stage(&r, a).unwrap(), r.players[&a].sim.origin, person(&r, a));
         let (at, number) = ([p.x, p.y], p.id);
-        let what = format!(
-            "{now:?} at {o:?}, the guide at {:?}, seed {seed}, {apart} apart, in their steps: {in_their_steps}",
-            (p.x, p.y, p.z)
-        );
+        let what =
+            format!("{now:?} at {o:?}, the guide at {:?}, seed {seed}, {apart} apart, {how:?}, shown: {line:?}", (p.x, p.y, p.z));
         assert!(r.time - from < 120_000.0 && now != Stage::Over, "{what}");
         stood = if hypot(&[at[0] - was[0], at[1] - was[1]]) < 0.1 { stood + 1 } else { 0 };
         (was, n) = (at, n + 1);
@@ -631,24 +637,56 @@ fn walk_towards(seed: u64, apart: f64, in_their_steps: bool) -> f64 {
                 while steps.len() > 1 && far(steps[0]) < 24.0 {
                     steps.pop_front();
                 }
-                let near = if stood > 64 { 45.0 } else { apart };
+                if how == How::NeverCloser {
+                    if let Some(told) = ear.events("pev", "way").pop() {
+                        line = told["p"]
+                            .as_array()
+                            .unwrap()
+                            .iter()
+                            .map(|q| [0, 1].map(|k| q[k].as_f64().unwrap()))
+                            .collect::<Vec<_>>();
+                    }
+                    ear.forget();
+                    while line.len() > 1 && far(line[0]) < 24.0 {
+                        line.remove(0);
+                    }
+                }
+                let near = if stood > 64 && how != How::NeverCloser { 45.0 } else { apart };
                 let run = if now == Stage::Run { btn::SPRINT } else { 0 };
-                let keys = if far(at) > near { btn::FORWARD | run } else { 0 };
-                r.press(a, keys, 0.0, towards(if in_their_steps { steps[0] } else { at }));
+                let keys = if far(at) > near || !line.is_empty() { btn::FORWARD | run } else { 0 };
+                r.press(
+                    a,
+                    keys,
+                    0.0,
+                    towards(if how == How::InTheirSteps { steps[0] } else { line.first().copied().unwrap_or(at) }),
+                );
             }
         }
         r.step();
     }
+    assert!(how == How::NeverCloser || ear.events("pev", "way").is_empty(), "nothing shows for whoever follows, {apart} behind");
     (r.time - from) / 1000.0
 }
 
 #[test]
 fn whoever_walks_towards_the_guide_gets_round_every_corner_to_the_pitch() {
-    let visits = |apart: f64| (1..=3).flat_map(move |seed| [false, true].map(|steps| walk_towards(seed, apart, steps)));
+    let visits =
+        |apart: f64| (1..=3).flat_map(move |seed| [How::Straight, How::InTheirSteps].map(|how| walk_towards(seed, apart, how)));
     std::thread::scope(|s| {
         let all = [60.0, 80.0, 95.0, 110.0, 130.0, 160.0].map(|apart| s.spawn(move || visits(apart).fold(0.0, f64::max)));
         for (longest, limit) in all.into_iter().map(|t| t.join().unwrap()).zip([60.0, 75.0, 85.0, 85.0, 90.0, 95.0]) {
             assert!(longest < limit, "{longest} s rather than {limit}");
+        }
+    });
+}
+
+#[test]
+fn whoever_stays_behind_a_railing_finds_the_way_shown_on_the_floor() {
+    std::thread::scope(|s| {
+        let all = [110.0, 130.0, 160.0, 190.0]
+            .map(|apart| s.spawn(move || (1..=3).map(|seed| walk_towards(seed, apart, How::NeverCloser)).fold(0.0, f64::max)));
+        for longest in all.map(|t| t.join().unwrap()) {
+            assert!(longest < 105.0, "{longest} s");
         }
     });
 }

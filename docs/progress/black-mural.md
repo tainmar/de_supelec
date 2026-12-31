@@ -1,0 +1,24 @@
+---
+title: The mural of the hall is never black
+status: ready
+priority: P2
+domain: bugs
+gpu: no
+assignee: none
+files: client/render/world.js, client/render/memory.js, tools/check/
+---
+
+## What the player will see
+
+The abstract mural beside the pizzeria, every time.
+
+## Done when
+
+- The cause is known, or the mural no longer depends on what is suspected below.
+- A check fails when a picture drawn by the page (mural, menus, posters) is sent empty to the graphics card.
+
+## Where it stands
+
+Seen once, on 31 December 2026: in the picture `pizzeria` of a full `npm run check -- --gpu`, the mural is entirely black and all the rest is right. That code did not change with the delivery it was checked for. Played again 24 times, three browsers at once, on that version and 24 times on `dev`: drawn every time.
+
+Suspected, not proven: `addMural` draws on a canvas, and `pictureSentOnce` empties that canvas as soon as three.js says that it has sent it. If the browser draws canvases on the graphics card and is late, it may send an empty one. Sending it at once with the renderer, or emptying it a few frames later, would be ways out.

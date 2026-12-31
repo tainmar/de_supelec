@@ -478,6 +478,22 @@ fn use_door(r: &mut Room, id: u32, pitch: f64, yaw: f64) {
     r.press(id, btn::USE, pitch, yaw);
 }
 
+/// The middle of a door at its foot, then two directions: through it, and along it from its first hinge to the other. Most
+/// stand along an axis, some of those of the poly at an angle.
+fn set(r: &Room, i: usize) -> ([f64; 2], [f64; 2], [f64; 2], f64) {
+    let d = &r.doors.all[i];
+    let hinges: Vec<_> = d.leaves.iter().map(|&l| r.world.parts[l].hinge.as_ref().unwrap().pivot).collect();
+    let mid = [0, 1].map(|k| (d.min[k] + d.max[k]) / 2.0);
+    let (x, y) = (hinges[hinges.len() - 1][0] - hinges[0][0], hinges[hinges.len() - 1][1] - hinges[0][1]);
+    if x.abs() > 1.0 && y.abs() > 1.0 {
+        let long = x.hypot(y);
+        return (mid, [-y / long, x / long], [x / long, y / long], long);
+    }
+    let thin = usize::from(d.max[0] - d.min[0] >= d.max[1] - d.min[1]);
+    let axis = |k: usize| std::array::from_fn(|i| f64::from(u8::from(i == k)));
+    (mid, axis(thin), axis(1 - thin), d.max[1 - thin] - d.min[1 - thin])
+}
+
 #[test]
 fn a_match_has_no_door_its_routes_do_not_depend_on_one() {
     assert!(room("ecole").doors.all.is_empty());
@@ -486,24 +502,21 @@ fn a_match_has_no_door_its_routes_do_not_depend_on_one() {
 #[test]
 fn every_door_starts_shut_opens_from_both_sides_and_shuts_again() {
     let (mut r, a, b) = alone();
-    assert_eq!(r.doors.all.len(), 20);
+    assert_eq!(r.doors.all.len(), 32);
     r.put(b, AWAY);
     for i in 0..r.doors.all.len() {
-        let (min, max) = (r.doors.all[i].min, r.doors.all[i].max);
-        let thin = usize::from(max[0] - min[0] >= max[1] - min[1]);
-        let mid = [0, 1].map(|k| (min[k] + max[k]) / 2.0);
+        let (mid, through, along, wide) = set(&r, i);
+        let foot = r.doors.all[i].min[2];
         // facing the middle of a leaf, on each side
-        let spot = |d: f64, along: f64| {
-            let mut o = [mid[0], mid[1], min[2] + 37.0];
-            o[thin] += d;
-            o[1 - thin] = along;
-            o
+        let spot = |d: f64, aside: f64| {
+            [mid[0] + through[0] * d + along[0] * aside, mid[1] + through[1] * d + along[1] * aside, foot + 37.0]
         };
-        let (leaf, middle) = (min[1 - thin] + 24.0, mid[1 - thin] + 1.0);
+        let body = 16.0 * (along[0].abs() + along[1].abs());
+        let (leaf, middle) = (8.0 + body - wide / 2.0, 1.0);
         let crossed = |r: &Room| r.world.player_trace(spot(-45.0, leaf), spot(45.0, leaf), 0, &[]).fraction == 1.0;
         let seen = |r: &Room| r.world.trace_line(spot(-45.0, middle), spot(45.0, middle)).fraction == 1.0;
         for d in [-45.0, 45.0] {
-            let yaw = if thin == 1 { 90.0 } else { 0.0 } + if d > 0.0 { 180.0 } else { 0.0 };
+            let yaw = through[1].atan2(through[0]).to_degrees() + if d > 0.0 { 180.0 } else { 0.0 };
             r.put(a, spot(d, leaf));
             assert!(!crossed(&r) && !seen(&r), "{i} is shut");
             use_door(&mut r, a, 0.0, yaw + 180.0);
@@ -524,17 +537,48 @@ fn a_door_opens_from_right_in_its_middle_too() {
     let (mut r, a, b) = alone();
     r.put(b, AWAY);
     for i in 0..r.doors.all.len() {
-        let (min, max) = (r.doors.all[i].min, r.doors.all[i].max);
-        let thin = usize::from(max[0] - min[0] >= max[1] - min[1]);
+        let (mid, through, along, _) = set(&r, i);
+        let yaw = through[1].atan2(through[0]).to_degrees();
         for aside in [-0.4, 0.0, 0.4] {
-            let mut o = [(min[0] + max[0]) / 2.0, (min[1] + max[1]) / 2.0, min[2] + 37.0];
-            o[thin] -= 40.0;
-            o[1 - thin] += aside;
-            r.put(a, o);
-            use_door(&mut r, a, 6.0, if thin == 1 { 90.0 } else { 0.0 } - 0.4);
+            let at = |k: usize| mid[k] - through[k] * 40.0 + along[k] * aside;
+            r.put(a, [at(0), at(1), r.doors.all[i].min[2] + 37.0]);
+            use_door(&mut r, a, 6.0, yaw - 0.4);
             assert!(r.doors.all[i].is_open(), "{}, {aside} aside", r.doors.all[i].name);
             r.doors.all.iter_mut().for_each(|d| d.last = None);
             r.steps(1);
+        }
+    }
+}
+
+/// The box around a door at an angle takes all that is within arm's reach of it.
+#[test]
+fn a_door_at_an_angle_shuts_in_front_of_whoever_stands_by_it_not_on_somebody() {
+    let (mut r, a, b) = alone();
+    let slanted: Vec<_> = (0..r.doors.all.len()).filter(|&i| set(&r, i).1.iter().all(|v| v.abs() > 0.1)).collect();
+    assert_eq!(slanted.len(), 6);
+    for i in slanted {
+        let (mid, through, _, _) = set(&r, i);
+        let name = r.doors.all[i].name.clone();
+        let spot = |d: f64| [mid[0] + through[0] * d, mid[1] + through[1] * d, r.doors.all[i].min[2] + 37.0];
+        let (sides, inside) = ([spot(-45.0), spot(45.0)], spot(0.0));
+        for side in sides {
+            r.put(b, AWAY);
+            r.put(a, side);
+            let yaw = (mid[1] - side[1]).atan2(mid[0] - side[0]).to_degrees();
+            use_door(&mut r, a, 0.0, yaw);
+            r.steps(40);
+            assert!(r.doors.all[i].is_open(), "{name} opens");
+            // the leaf that one can reach: it stands open on this side, or beyond the doorway
+            let leaf = r.world.parts[r.doors.all[i].leaves[0]].centre();
+            let (pitch, yaw) = aim([side[0], side[1], side[2] + 17.0], leaf);
+            r.put(b, inside);
+            use_door(&mut r, a, pitch, yaw);
+            r.steps(40);
+            assert!(r.doors.all[i].is_open(), "{name}: somebody stands in the doorway");
+            r.put(b, AWAY);
+            use_door(&mut r, a, pitch, yaw);
+            r.steps(40);
+            assert!(!r.doors.all[i].is_open(), "{name} shuts");
         }
     }
 }

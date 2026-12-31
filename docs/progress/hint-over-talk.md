@@ -22,4 +22,8 @@ files: client/style.css, client/guide.js, tools/check/scenarios.mjs
 
 ## Where it stands
 
-Seen on 31 December 2026 on the pictures of the scenario `invitation`: the line covers the lower 16 points of the button, and "Passer" begins right under it.
+Seen on 31 December 2026 on the pictures of the scenario `invitation`: the line covered the lower 16 points of the button, and "Passer" began right under it.
+
+Done, to be read: the line stays between the stick and the button, however wide what the button says, and breaks in two when it has to. The scenario `newcomer` lays the ten gestures beside four labels at the three sizes. Without the change it fails: 16 points over the button, "Passer" 7 points under it.
+
+On a phone 667 points wide, a long gesture beside a long label still covers the edge of the resting stick. It lets the thumb through.

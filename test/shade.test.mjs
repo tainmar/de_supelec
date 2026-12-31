@@ -5,7 +5,7 @@ import { registerHooks } from 'node:module';
 import { openMap } from './map-tools.mjs';
 
 registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) });
-const { flatShadow, lay, castShadow, layShadow } = await import('../client/render/evening.js');
+const { flatShadow, lay, castShadow, layShadow, liftShadow } = await import('../client/render/evening.js');
 
 const LONG = 200, away = [1, 0];
 // ground: the height of the floor at a place of the map, null where there is none
@@ -93,6 +93,17 @@ test('on the steps of the south entrance, it goes up them, one after the other',
     assert.deepEqual(mesh.onGround.laid.value.toArray(), [x, 200.8, 2130, 1], 'and it stays on the steps meanwhile');
   }
   sun.copy(was);
+});
+
+test('it stays under whoever nobody lays it for: a player of football, somebody far away, even after the steps', () => {
+  const { world } = openMap('campus'), mesh = castShadow(), { spots, high, laid } = mesh.onGround;
+  const follows = () => laid.value.w === 0 && high.value === 0 && mesh.visible && spots.value.every((v, i) => v === flatShadow()[i]); // w: 1 where it was laid, 0 at the feet
+  assert.ok(follows(), 'one that was never laid');
+  layShadow(mesh, world, [0, -2130, 200.8]);
+  assert.ok(!follows());
+  liftShadow(mesh);
+  assert.ok(follows(), 'once far away');
+  assert.ok(layShadow(mesh, world, [0, -2130, 200.8]), 'and it is laid again when they come back');
 });
 
 test('on steps that go down, the front of a step is not drawn through the step for whoever looks from above', () => {

@@ -964,7 +964,13 @@ export const SCENARIOS = {
     assert.equal(last.teams[0][0], 6);
     assert.ok(last.teams[0][2] >= 30 && last.teams[0][3] === 6, `touches on the beat are perfect and hand over: ${last.teams[0]}`);
     assert.ok(last.teams[1][0] < 6, 'and win against the first-year students');
-    await phone.seconds(2.6);
+    for (let i = 0; i < 15; i++) { // the winner jumps for joy, the last glass on the head and not in it
+      await phone.seconds(0.16);
+      const sunk = i < 4 ? 0 : await phone.page.evaluate(() => { const { stage, table, race: { rules, side } } = window.__S.games.get('relais').visit, b = stage.seats[side * 3 + rules.drinkers[5]]; return b.root.position.y + b.head.top.y + 4.9 - table.glasses.all[5].at.y; });
+      assert.ok(Math.abs(sunk) < 0.2, `the glass is ${sunk} into the head`);
+      if (i === 9) { await phone.frames(1, 0.001, { drawn: true }); await shot('crown'); }
+    }
+    await phone.seconds(0.4);
     await phone.frames(1, 0.001, { drawn: true }); await shot('end');
     assert.match(await text(phone, '.relais .end h2'), /^Victoire/);
     for (const [width, height] of SIZES) {

@@ -22,8 +22,10 @@ export function wordFor(rules, before, { verdict, tick }) {
   return typeof word === 'string' ? word : word[off < 0 ? 0 : 1];
 }
 
-// And of a whole race, when they are nearly always on the same side of it. offs: ticks from the beat, of each tap. '' otherwise.
-export function advice(rules, offs) {
+// And of a whole race, when they are nearly always on the same side of it. offs: ticks from the beat, of each tap; idle: what to do,
+// for whoever has never done it. '' otherwise.
+export function advice(rules, offs, idle = '') {
+  if (!offs.length) return idle;
   const missed = offs.filter((d) => Math.abs(d) > rules.windows[1]), late = missed.filter((d) => d > 0).length;
   if (missed.length < 6 || missed.length < offs.length / 3) return '';
   if (late > missed.length * 0.75) return 'Tu tapes trop tard : devance le cercle.';
@@ -92,7 +94,10 @@ export class Screen {
     this.wordEnds = performance.now() + ms;
   }
 
-  verdict(verdict, word, now) { this.popped = { verdict, word, at: now }; if (verdict < CHOKED) this.flash = 1; }
+  verdict(verdict, word, now) {
+    this.popped = { verdict, word, at: now, free: [this.strips[0].box.getBoundingClientRect().right, this.strips[1].box.getBoundingClientRect().left] };
+    if (verdict < CHOKED) this.flash = 1;
+  }
 
   // The circle, at that point of the screen. team: who drinks; turn: whether it is ours to drink; tick: now
   circle(rules, team, at, tick, now, dt, turn) {
@@ -128,11 +133,14 @@ export class Screen {
     }
     const age = this.popped ? (now - this.popped.at) / 1000 : POP;
     if (age < POP) {
-      const { verdict, word } = this.popped, up = Math.min(1, age * 9), y = -(R + (upright ? 34 : 30)) - 10 * Math.min(1, age * 2.5);
+      const { verdict, word, free: [left, right] } = this.popped, up = Math.min(1, age * 9);
+      const under = !done && !wait && turn && isLast(rules, team) && rules.ways[team.glass] === 4; // the arrow is above
+      const y = (R + (upright ? 34 : 30) + 10 * Math.min(1, age * 2.5)) * (under ? 1 : -1);
       c.globalAlpha = Math.min(1, (POP - age) * 5);
       c.font = `800 ${(upright ? 26 : 24) * (0.6 + 0.55 * up - 0.15 * Math.min(1, age * 4.5))}px system-ui, sans-serif`;
-      c.lineWidth = 5; c.strokeStyle = 'rgba(0,0,0,.6)'; c.strokeText(word, 0, y);
-      c.fillStyle = INKS[verdict]; c.fillText(word, 0, y);
+      const half = c.measureText(word).width / 2 + 10, x = upright || under ? 0 : Math.max(left + half, Math.min(right - half, at.x)) - at.x; // between the glasses of both teams
+      c.lineWidth = 5; c.strokeStyle = 'rgba(0,0,0,.6)'; c.strokeText(word, x, y);
+      c.fillStyle = INKS[verdict]; c.fillText(word, x, y);
     }
     c.globalAlpha = 1;
   }

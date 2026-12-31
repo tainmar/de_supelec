@@ -96,6 +96,43 @@ fn lend_a_hand_to_the_sono() {
 }
 
 #[test]
+fn the_room_keeps_the_route_across_a_cut_and_only_shares_the_badge() {
+    let mut campus = room("campus");
+    let (a, first) = join(&mut campus, "Alice");
+    let (b, other) = join(&mut campus, "Bob");
+    let hello = campus.welcome(a);
+    let list = |welcome: &Value| welcome["errands"].as_array().unwrap().iter().find(|q| q["q"] == "annales").unwrap().clone();
+    let mut page = list(&hello);
+    campus.say(a, json!({"t":"errand", "q":"annales", "n":0, "pick":0, "at":page["at"], "badge":"Forged"}));
+    assert_eq!(first.of_type("errand").last().unwrap()["page"]["n"], 0, "the page cannot say where it stands");
+    let second = Ear::default();
+    for (n, pick) in [0, 0, 1, 0].into_iter().enumerate() {
+        let [x, y, z] = target(&page);
+        campus.put(a, [x, y, z + 36.0]);
+        campus.say(a, json!({"t":"errand", "q":"annales", "n":n, "pick":pick}));
+        if n == 1 {
+            let mut link: Option<Box<dyn server::link::Link>> = Some(Box::new(second.clone()));
+            assert_eq!(campus.come_back(hello["key"].as_str().unwrap(), &mut link), Some(a));
+        }
+        page = list(&campus.welcome(a));
+        assert_eq!(page["n"], n + 1);
+    }
+    campus.steps(4);
+    assert_eq!(page["badge"], "Marge de sécurité");
+    assert_eq!(second.of_type("errand").last().unwrap()["page"]["badge"], page["badge"]);
+    assert_eq!(list(&campus.welcome(b))["n"], 0);
+    assert!(other.of_type("errand").is_empty());
+    let lists = other.of_type("r");
+    let row = lists.last().unwrap()["l"].as_array().unwrap().iter().find(|p| p[0] == a).unwrap();
+    assert_eq!(row[10], page["badge"]);
+    let mut game = room("ecole");
+    let (player, ear) = join(&mut game, "Alice");
+    game.say(player, json!({"t":"errand","q":"annales"}));
+    assert!(ear.of_type("errand").is_empty());
+    assert!(game.welcome(player).get("errands").is_none());
+}
+
+#[test]
 fn every_subject_has_more_questions_than_an_exam_each_with_four_different_answers_and_an_explanation() {
     assert_eq!(POOLS.len(), 8);
     for (subject, pool) in POOLS.iter() {

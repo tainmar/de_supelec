@@ -93,7 +93,7 @@ export class Radar {
   }
 
   // me: { x, y, feet, yaw (rad), team, alive }; mates: [{ x, y, yaw, team, name }]; bomb: { x, y } or null; goals(me): where the quests left take place, [{ text, x, y }], or null
-  draw(me, mates, bomb, goals = null) {
+  draw(me, mates, bomb, goals = null, target = null) {
     if (!this.map) return;
     const name = this.place(me.x, me.y, me.feet);
     if (name !== this.name) this.label.textContent = this.name = name;
@@ -120,6 +120,14 @@ export class Radar {
     for (const s of this.sites) this.letter(ctx, ...at(s.x, s.y, 11 * dot), s.name, dot);
     if (bomb) this.bomb(ctx, ...at(bomb.x, bomb.y, 7 * dot), dot);
     for (const m of mates) this.arrow(ctx, ...at(m.x, m.y, 6 * dot), turn - m.yaw + Math.PI / 2, TEAM_COLOR[m.team], 5 * dot);
+    if (target && !target.near) {
+      const { x, y } = target, distance = Math.hypot(x - me.x, y - me.y) * k;
+      if (distance > r - 15 * dot) {
+        this.arrow(ctx, ...at(x, y, 14 * dot), me.yaw - Math.atan2(y - me.y, x - me.x), '#ffd23f', 12 * dot);
+      } else {
+        this.letter(ctx, ...at(x, y, 13 * dot), target.level || '!', 1.35 * dot, '#ffd23f', '#1a1a1a');
+      }
+    }
     this.arrow(ctx, r, r, 0, '#ffffff', 7 * dot);
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)'; ctx.lineWidth = dot * 1.5;
     ctx.beginPath(); ctx.arc(r, r, r - dot, 0, Math.PI * 2); ctx.stroke();

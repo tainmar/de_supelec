@@ -1,11 +1,11 @@
 ---
 title: The invitation to football hides what the guide says
-status: ready
+status: in-progress
 priority: P2
 domain: interface
 gpu: no
-assignee: none
-files: client/games/index.js, client/style.css, client/guide.js, tools/check/scenarios.mjs
+assignee: JustinPar
+files: client/main.js, client/people.js, test/labels.test.mjs, tools/check/scenarios.mjs
 ---
 
 **The goal it serves:** someone who opens the link for the first time understands within ten seconds.
@@ -23,3 +23,9 @@ A newcomer reads the first sentence of the guide. The invitation to a match come
 ## Where it stands
 
 Seen on 31 December 2026 on the picture of a visit to the website: a match was waiting for players, and its banner covered the bubble of the guide during the first seconds.
+
+Bubbles already went below the banner of a lost connection. They now do the same with an invitation, for everybody and not only for a newcomer: one reads both. One observer measures the two banners again whenever they appear, change size, or are moved by the chat or by a rotation of the phone.
+
+The place given to the invitation by `map-away-from-thumb`, between the buttons and the map, had already removed the worst of it on a phone: what is left there shows with the eyes a little lowered, and at all times on a computer.
+
+The scenario `invitation` has a match started by somebody else while the guide speaks, on three sizes of phones. It fails without the change on two of them.

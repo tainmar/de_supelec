@@ -8,8 +8,6 @@ import { GLTFLoader } from '/vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '/vendor/jsm/geometries/RoundedBoxGeometry.js';
 import * as SkeletonUtils from '/vendor/jsm/utils/SkeletonUtils.js';
 import { EQUIPMENT_FLAGS as F, WEAPONS } from '/shared/constants.js';
-import { studioHeld } from './studio.js';
-import { gunMesh } from './character.js';
 import { pictureSentOnce } from './memory.js';
 import { packed, fill, cutOrWrong } from './packed.js';
 import { evening, dressBody, castShadow, otherColours } from './evening.js';
@@ -41,6 +39,10 @@ function holdOf(id) {
   if (kind === 'shotgun' || kind === 'heavy') return HOLD.rifle;
   return HOLD[kind] || HOLD[id] || HOLD.pistol;
 }
+
+// What they hold: weapons.js, once a match has loaded it. Nobody holds a weapon on the campus.
+let weapons = null;
+export function armBodies(w) { weapons = w; }
 
 const LOOPS = { idle: 1, walk: 140, run: 307, crouch: 1, crouchwalk: 95, jump: 1, brisk: 200, sprint: 584 }; // speed of the clip, cm/s
 
@@ -513,7 +515,7 @@ export class CharacterModel extends Bones {
     this.weaponKey = key;
     this.weaponId = id;
     if (this.weapon) this.gun.remove(this.weapon);
-    this.weapon = id === 'c4' ? studioHeld(id) : id ? gunMesh(id, silenced) : null;
+    this.weapon = id === 'c4' ? weapons?.studioHeld(id) : id ? weapons?.gunMesh(id, silenced) : null;
     if (this.weapon) this.gun.add(this.weapon);
   }
 

@@ -1286,9 +1286,9 @@
 {
 "classname" "env_prop"
 "kind" "car"
-"origin" "-3991 -639 71"
-"angles" "0 180 0"
-"look" "paintBlue"
+"origin" "-3991 -639 69.3"
+"angles" "0.8 180 -1.9"
+"look" "twingo outremer"
 }
 // entity 3
 {
@@ -1296,7 +1296,7 @@
 "kind" "car"
 "origin" "-3991 61 62.7"
 "angles" "0 0 0"
-"look" "paintBlack"
+"look" "golf sapin"
 }
 // entity 4
 {
@@ -1304,7 +1304,7 @@
 "kind" "car"
 "origin" "-3991 161 62.1"
 "angles" "0 180 0"
-"look" "paintGrey"
+"look" "206 grise"
 }
 // entity 5
 {
@@ -1312,7 +1312,7 @@
 "kind" "car"
 "origin" "-3991 761 61"
 "angles" "0 0 0"
-"look" "paintRed"
+"look" "golf rouge"
 }
 // entity 6
 {
@@ -1320,23 +1320,23 @@
 "kind" "car"
 "origin" "-3991 1461 61"
 "angles" "0 180 0"
-"look" "paintWhite"
+"look" "super5 beige"
 }
 // entity 7
 {
 "classname" "env_prop"
 "kind" "car"
-"origin" "-3321 -739 128.9"
-"angles" "0 0 0"
-"look" "paintBlack"
+"origin" "-3321 -739 119.6"
+"angles" "-3.3 0 5.5"
+"look" "super5 turquoise"
 }
 // entity 8
 {
 "classname" "env_prop"
 "kind" "car"
-"origin" "-3321 -239 92.3"
-"angles" "0 0 0"
-"look" "paintGrey"
+"origin" "-3321 -239 88.6"
+"angles" "-3.8 0 1.6"
+"look" "206 bordeaux"
 }
 // entity 9
 {
@@ -1344,7 +1344,7 @@
 "kind" "car"
 "origin" "-3321 261 63.7"
 "angles" "0 180 0"
-"look" "paintRed"
+"look" "twingo indien"
 }
 // entity 10
 {
@@ -1352,7 +1352,7 @@
 "kind" "car"
 "origin" "-3321 961 61"
 "angles" "0 180 0"
-"look" "paintWhite"
+"look" "golf blanche"
 }
 // entity 11
 {
@@ -1360,7 +1360,7 @@
 "kind" "car"
 "origin" "-3321 1561 61"
 "angles" "0 0 0"
-"look" "paintBlue"
+"look" "twingo coriandre"
 }
 // entity 12
 {
@@ -1368,5 +1368,5 @@
 "kind" "car"
 "origin" "-3321 1661 61"
 "angles" "0 0 0"
-"look" "paintBlack"
+"look" "206 recife"
 }

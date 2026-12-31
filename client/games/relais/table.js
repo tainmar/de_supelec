@@ -4,6 +4,7 @@
 import * as THREE from '/vendor/three.module.js';
 import { mergeGeometries } from '/vendor/jsm/utils/BufferGeometryUtils.js';
 import { dressBody } from '../../render/evening.js';
+import { paper as sheet } from '../../render/memory.js';
 
 // Where it stands on the map: the middle of the table on the floor, and how much it is turned. In the « coopé », on the free
 // floor between the low seats and the bar, which is behind our team in the picture.
@@ -26,9 +27,9 @@ export const FULL = [[5.5, -13.5], [-0.5, -13.5]], EMPTY = [[10.5, -17.5], [4.5,
 const white = new THREE.Color(), m4 = new THREE.Matrix4(), v = new THREE.Vector3(), up = new THREE.Vector3(), q = new THREE.Quaternion();
 
 function canvas(w, h, draw) {
-  const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
-  draw(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c);
+  const c = sheet(w, h);
+  draw(c, w, h);
+  const t = new THREE.CanvasTexture(c.canvas);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 4;
   return t;

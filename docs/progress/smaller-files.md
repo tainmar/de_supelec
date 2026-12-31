@@ -32,3 +32,4 @@ The same campus, sooner: about 0.8 MB less out of 11, and no picture loses anyth
 
 - `crates/server/tests/files.rs`: who accepts `br` gets it, who refuses it (`br;q=0`) or does not know it gets gzip, who accepts nothing gets the file itself; a proxy keeps them apart (`Vary`), and a file changed since the compression is never given in its old version.
 - On a trial page at Railway, built and served as the website is: `br` arrives as it left. The map of the campus: 695 KB instead of 987. A phone that enters and stays twenty seconds: 11.30 MB instead of 12.55 on the website the same minute, 224 files in brotli, none refused.
+- `npm run check` with the graphics card: 49 steps of 49. A phone that walks on the campus on the first day downloads 9.9 MB instead of 10.7, in 218 files.

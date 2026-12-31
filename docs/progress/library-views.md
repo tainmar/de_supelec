@@ -22,4 +22,4 @@ The same places, without the picture that slows down when one looks through the 
 
 ## Where it stands
 
-Done with `far-furniture`, in the same pull request: see there. `hidden-faces` had already taken the ways to the residences under the limits; 24 of the 25 views still over were by the windows of the library.
+Done with `far-furniture`, in the same pull request: see there. `hidden-faces` had already taken the ways to the residences under the limits; 21 of the 27 views still over were by the windows of the library.

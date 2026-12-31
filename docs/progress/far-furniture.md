@@ -20,11 +20,11 @@ The same picture, and a smoother walk on the west lawn.
 
 ## Where it stands
 
-Measured first, over the whole campus: 8,264 views in medium quality, on every way that people take and on the lawns, in eight directions, seen from behind. 25 were over the limits of a phone, all in triangles, all but one in the corridor of the library: 371,261 at worst.
+Measured over the whole campus, with the students of the day in it: 8,456 views in medium quality, on every way that people take and on the lawns, in eight directions, seen from behind. 27 were over the limits of a phone, all in triangles: 21 by the library, the others in the main hall and the cafeteria. 363,802 at worst.
 
 - Library shelves were the heaviest: each of the books drawn whole, even the sides that its neighbours hide. These are left out.
 - A box that is only turned (`bend`) was cut into small squares as if it were bent. It is not any more, in any quality. Same picture.
-- `afar` in the card of an object says from how far a phone draws it with fewer triangles: 38 metres for cars, 8 for library shelves. Both versions share one mesh (`twin` in `client/render/world.js`): no draw call more.
+- `afar` in the card of an object says from how far a phone draws it with fewer triangles: 38 metres for cars, 8 for library shelves, the tables of the RU (seen through the stairs from the cafeteria) and the high tables. Both versions share one mesh (`twin` in `client/render/world.js`): no draw call more.
 - Rounded edges of less than 3 centimetres have half the points on a phone in high quality, the only one there that rounds them: a fifth fewer triangles for all the furniture.
 
-After: none of the 8,264 views is over, 285,259 triangles at worst, 277 draws. At (-2000, 3100) looking towards 270: 225,000 instead of 332,070. `heaviest` in `npm run check` looks at six of the worst views each time, `everywhere` in `npm run check:heavy` at all of them.
+After: none of the 8,456 views is over, 289,416 triangles at worst, 287 draws as before. At (-2000, 3100) looking towards 270: about 230,000 instead of 332,070. `heaviest` in `npm run check` looks at eight of the worst views each time, `everywhere` in `npm run check:heavy` at all of them.

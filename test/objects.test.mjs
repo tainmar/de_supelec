@@ -113,13 +113,15 @@ test('a library shelf of a phone is only without the sides of books that nobody 
   }
 });
 
-test('from afar, a phone draws cars and library shelves with fewer triangles, at the same place', () => {
-  const entities = ['stack', 'car', 'table'].map((kind, i) => ({ classname: 'env_prop', kind, origin: `${100 + i * 600} 100 18`, angles: '0 30 0' }));
+test('from afar, a phone draws cars, library shelves and the tables of the RU with fewer triangles, at the same place', () => {
+  const entities = ['stack', 'car', 'table', 'canteen'].map((kind, i) => ({ classname: 'env_prop', kind, origin: `${100 + i * 600} 100 18`, angles: '0 30 0' }));
   const batches = [...furnish(entities, () => [0, 0], 2, true)].filter(Boolean), ends = (pos) => [0, 1, 2].flatMap((k) => { const v = pos.filter((_, i) => i % 3 === k); return [Math.min(...v), Math.max(...v)]; });
   const twins = batches.filter((b) => b.twin);
-  assert.ok(twins.some((b) => b.far) && twins.some((b) => !b.far), 'cars and shelves');
+  assert.ok(twins.some((b) => b.far) && twins.some((b) => !b.far), 'cars, shelves and tables of the RU');
   assert.ok(batches.some((b) => !b.twin), 'a table has none');
-  for (const [k, sum] of [0, 1].map((far) => [far, (key) => twins.filter((b) => b.far === !!far).reduce((n, b) => n + (key ? b[key] : b).idx.length, 0)])) assert.ok(sum('twin') < sum() * (k ? 0.5 : 0.75), `${k ? 'cars' : 'shelves'}: ${sum('twin') / 3} triangles instead of ${sum() / 3}`);
+  const at = (x) => twins.filter((b) => b.pos[0] > x - 100 && b.pos[0] < x + 100);
+  assert.ok(at(1900).reduce((n, b) => n + b.twin.idx.length, 0) < at(1900).reduce((n, b) => n + b.idx.length, 0) * 0.8, 'a table of the RU');
+  for (const [k, sum] of [0, 1].map((far) => [far, (key) => twins.filter((b) => b.far === !!far).reduce((n, b) => n + (key ? b[key] : b).idx.length, 0)])) assert.ok(sum('twin') < sum() * (k ? 0.5 : 0.75), `${k ? 'cars' : 'indoors'}: ${sum('twin') / 3} triangles instead of ${sum() / 3}`);
   for (const b of twins) {
     assert.ok(b.afar > 0);
     ends(b.pos).forEach((v, i) => assert.ok(Math.abs(v - ends(b.twin.pos)[i]) < 3, `${b.material}: ends at ${ends(b.twin.pos)[i]} instead of ${v}`));

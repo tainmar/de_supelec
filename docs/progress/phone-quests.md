@@ -5,7 +5,7 @@ priority: P2
 domain: gameplay
 gpu: no
 assignee: jeremk
-files: shared/quests.js, client/quests.js, client/errands.css, client/index.html, client/hud.js, client/link.js, client/main.js, client/radar.js, crates/server/src/room.rs, crates/server/src/quests.rs, crates/server/src/quests/, crates/server/data/quests.json, crates/server/tests/quests.rs, test/quests.test.mjs, test/link.test.mjs
+files: shared/quests.js, client/quests.js, client/errands.css, client/index.html, client/hud.js, client/link.js, client/main.js, client/radar.js, crates/server/src/room.rs, crates/server/src/quests.rs, crates/server/src/quests/, crates/server/data/quests.json, crates/server/tests/quests.rs, test/quests.test.mjs, test/link.test.mjs, tools/check/errands.mjs, README.md
 ---
 
 ## What the player will see
@@ -38,4 +38,8 @@ Checked the menu, the two answers and a second visitor on emulated 844 × 390 an
 
 The three files listed when taking the task were free. Connecting the menu, the roster and the compass also needed small edits in `room.rs`, `main.js` and `radar.js`. Compared each open branch touching them with dev and with the integration using `git merge-tree`. No new conflicts with #50, #92, #101, #109, #110 or #112. The existing conflicts on #101 are unchanged.
 
-First independent review at `2f96251` passed 44 checks but refused the change on stability. Entering a match through the PC could hide its objectives, reconnecting could lose a reply, and going back to the list too soon could leave a badge off it. All three new regression tests failed before the repairs. The 34 focused tests on quests, the link, the plan and the backlog now pass. Repeat the independent phone review before marking the draft ready.
+First independent review at `2f96251` passed 44 checks but refused the change on stability. Entering a match through the PC could hide its objectives, reconnecting could lose a reply, and going back to the list too soon could leave a badge off it. All three new regression tests failed before the repairs. The 34 focused tests on quests, the link, the plan and the backlog then passed.
+
+Second review at `45df9a0` verified the three repairs on both phones. 186 Rust and 278 JS tests passed. The full check passed 43/44 steps in 610 s. [Slow arrival](slow-arrival-crowd.md) saw the guide for 878 frames and met three people where it expects four. QA also found that touching the word « Parler » missed the button and the notice during a cut covered « Fermer ».
+
+The flag and the text now form one button 44 pixels high. The queued reply notice fits below the menu and clears when the link returns. The new `node tools/check/errands.mjs --gpu` reproduced the misses before the repairs and passed at 844 × 390, 915 × 412 and 568 × 320 afterwards. Floor arrows now appear above or below the destination. Walking downhill from the forecourt to residence B no longer looks like a change of floor. The flag test covers both the slope and the library above the TD rooms. Awaiting the third independent review.

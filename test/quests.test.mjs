@@ -112,6 +112,8 @@ test('the flag tells a visitor in the library to go down to the TD rooms, then t
   const stop = { place: 'Salles de TD', at: [-1120, 2896, 16] }, me = { x: -1120, y: 2896, feet: 237 };
   const down = errandTarget(stop, me);
   assert.equal(down.level, '↓');
+  assert.equal(errandTarget(stop, { x: -1056, y: 2512, feet: 238 }).level, '↓');
+  assert.equal(errandTarget({ place: 'Résidence B', at: [-4656, 704, 62] }, { x: 30, y: -2150, feet: 237 }).level, '', 'no stairs on the forecourt');
   assert.equal(down.near, false);
   assert.deepEqual(goalsLeft({}, me, down), [down]);
   assert.equal(errandTarget(stop, { ...me, feet: 16 }).near, true);

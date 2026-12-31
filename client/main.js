@@ -586,6 +586,7 @@ function lastVisit() {
 
 // No news from the server, for now: nothing moves, and the screen says why.
 const isCut = () => !!S.link?.lost;
+const QUEUED = 'Ce sera envoyé dès le retour du réseau';
 let cutBox = null; // where it says so: the bubbles leave that place free
 function showCut() {
   $('cut').classList.toggle('hidden', !(S.connected && (isCut() || games.cut)));
@@ -594,6 +595,7 @@ function showCut() {
 // Nobody walks on alone meanwhile. What is still held when the network is back counts, but not what was only tapped: no late shot.
 function onLost(lost) {
   if (lost && S.pred) S.pred.velocity = [0, 0, 0];
+  if (!lost && $('toast').textContent === QUEUED) $('toast').classList.remove('show');
   mouseClicks = touch.clicks = 0;
   useTap = false;
   showCut();
@@ -1454,7 +1456,7 @@ function send(obj) {
 // For what the player expects to arrive, now or once the network is back.
 function sendSurely(obj) {
   if (!(S.link?.keep(obj) ?? true)) toast('Trop de messages en attente : celui-ci ne partira pas');
-  else if (isCut()) toast('Ce sera envoyé dès le retour du réseau');
+  else if (isCut()) toast(QUEUED);
 }
 
 // Tells the server that someone is there: it shows as away, then removes, those who touch nothing (RULES.awayAfter, idleKick).

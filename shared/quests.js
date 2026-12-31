@@ -48,7 +48,9 @@ export function errandTarget(stop, me) {
   if (!stop || stop.badge) return null;
   const [x, y, floor] = stop.at, dz = floor - me.feet;
   const near = Math.abs(dz) <= 64 && Math.hypot(me.x - x, me.y - y) <= 200 && placeAt(PLACES, me.x, me.y, me.feet) === stop.place;
-  return { text: stop.place, x, y, near, level: Math.abs(dz) <= 64 ? '' : dz > 0 ? '↑' : '↓' };
+  // Show a change of floor above or below the destination. The land also slopes towards the residences.
+  const otherFloor = Math.abs(dz) > 64 && placeAt(PLACES, me.x, me.y, floor) === stop.place;
+  return { text: stop.place, x, y, near, level: otherFloor ? dz > 0 ? '↑' : '↓' : '' };
 }
 
 // While following someone, keep their mark clear of the others on the large plan too.

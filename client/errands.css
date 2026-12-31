@@ -17,14 +17,24 @@
 #errands .answers button { text-align: left; padding: 8px 12px; }
 #questMenu:has(#errands:not(.hidden)) :is(#questList, #questKept, .ranksBtn) { display: none; }
 #questMenu:has(#errands:not(.hidden)) #questClose { flex: none; }
-#errandTouch:not(:empty) { position: absolute; left: 47px; font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 6px; background: var(--panel); white-space: nowrap; pointer-events: none; }
+/* The flag and the word beside it are one touch target. */
+html.touch .t-quests { width: auto; min-width: 44px; height: 44px; }
+.t-quests svg { width: 23px; height: 23px; margin: 0 9px; }
+.t-quests:not(.arrived):has(#errandTouch:not(:empty)) { background: var(--panel); }
+#errandTouch:not(:empty) { padding-right: 11px; font-size: 13px; white-space: nowrap; }
 html.touch .t-quests.arrived { color: #191507; background: var(--accent); }
-.t-quests.arrived #errandTouch { color: var(--accent); }
+/* On a cut the reconnect notice is above the menu and the queued reply below it. */
+html:has(#toast.show) #questMenu { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 32px); }
+html:has(#questMenu:not(.hidden)) #toast {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 4px); font-size: 13px; padding: 2px 12px;
+  white-space: nowrap; max-width: 98vw; overflow: hidden; text-overflow: ellipsis; transition: none;
+}
 #scoreboardBody .badge { display: block; width: fit-content; font-size: 12px; color: var(--accent); }
 @media (max-width: 470px) {
   #errands .stops { grid-template-columns: 1fr; }
 }
 @media (max-height: 360px) {
+  #questMenu .panel { padding-block: 6px; }
   html:has(#questDone:not(.hidden), #cut:not(.hidden)) #errands:has(.stops) > .hint { display: none; }
   #errands .stops button { font-size: 13px; padding: 4px 8px; }
   #errands .speech { font-size: 15px; }

@@ -22,7 +22,7 @@ import { Grass } from './grass.js';
 import { asked, photos, inShowcase } from './area.js';
 import { trims, STONE } from './trim.js';
 import { FRONT, PAINTED } from './fronts.js';
-import { Walls, Pieces, Lists } from './walls.js';
+import { Walls, Pieces, Lists, MOVE } from './walls.js';
 import { sees, both } from './sight.js';
 import { crown } from '/shared/trees.js';
 import { PHOTO, inLight, MATTE, GRAIN, FURNITURE, contactShadow, photoMaterial, photosLoaded, showNextPhoto, loadPhoto } from './materials.js';
@@ -178,7 +178,7 @@ export class WorldRenderer {
     this.walls = []; // what is drawn according to it
     this.row = null; // what is seen now; null: everything
     this.boxLists = new Lists();
-    this.edges = this.eye = null; // the trims, and where from they were last sorted
+    this.edges = this.eye = this.view = null; // the trims, and where from the walls were last sorted
     this.was = null; // where the eye was in the last frame
     this.ceilings = []; // where lamps hang
     this.fineLight = fineLight;
@@ -1140,7 +1140,7 @@ export class WorldRenderer {
       this.mirror.visible = fine.mirror && this.seesMirror(camera);
       this.gymInMirror = this.seesGym(camera);
     }
-    if (this.sun.on && !(fine.surfaces && this.probes.queue.length)) this.look(eye);
+    if (this.sun.on && !(fine.surfaces && this.probes.queue.length)) this.look(eye, camera.position);
     this.time.value = performance.now() / 1000 % 3600;
     if (fine.grass && !this.light && !this.grass && photosLoaded()) {
       this.grass = new Grass(this.map, this.atlas, this.soil, this.sun, this.sunDir, this.time);
@@ -1159,20 +1159,23 @@ export class WorldRenderer {
     this.runOven(performance.now() / 1000, camera);
   }
 
-  // Draws what is seen from there, or everything.
-  look(eye) {
+  // Draws what is seen from there, or everything. camera: where the camera is, see update()
+  look(eye, camera = eye) {
     const from = (p) => (p && this.sight?.from(p.x, -p.z, p.y)) ?? null;
     let row = from(eye);
     if (row && this.mirror?.visible) row = both(row, this.sight.from(MIRROR.x + 40, 2743, 81)); // and what the mirror sees
-    const other = row !== this.row, seen = this.boxLists.of(row);
+    const other = row !== this.row, seen = this.boxLists.of(row), view = this.mirror?.visible ? null : camera;
     if (other) {
       this.row = row;
-      for (const walls of this.walls) if (walls !== this.edges) walls.show(seen, eye);
       this.pieces?.show(row);
       if (this.sight) this.occlusion.look(row, this.sight);
     }
-    // the trims also change with the distance
-    if (this.edges && (other || !eye !== !this.eye || eye?.distanceTo(this.eye) > 150)) { this.eye = eye?.clone() ?? null; this.edges.show(seen, eye); }
+    const moved = (a, b) => !a !== !b || a?.distanceTo(b) > MOVE;
+    if (other || moved(eye, this.eye) || moved(view, this.view)) {
+      this.eye = eye?.clone() ?? null;
+      this.view = view?.clone() ?? null;
+      for (const walls of this.walls) walls.show(seen, eye, view);
+    }
     else if (eye && this.was) { // where it will be in half a second
       const next = from(ahead.copy(eye).sub(this.was).multiplyScalar(30).add(eye));
       if (next !== row) this.boxLists.prepare(next);

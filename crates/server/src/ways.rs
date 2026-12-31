@@ -88,6 +88,12 @@ fn steps(world: &World, a: &Point, b: &Point, reach: f64) -> Option<Vec<Point>> 
     ((b[2] - way[way.len() - 1][2]).abs() < 60.0).then_some(way)
 }
 
+/// Whether one gets from there to one of the ways in a few steps.
+pub fn beside_a_way(world: &World, feet: &Point) -> bool {
+    let near = PATHS.routes.values().map(|way| nearest(way, middle(feet))).filter(|on| on.far < 60.0);
+    near.min_by(|a, b| a.far.total_cmp(&b.far)).is_some_and(|on| steps(world, &on.at, feet, 0.0).is_some())
+}
+
 /// Whether somebody whose middle is at o gets to `to` straight ahead: no corner, wall nor railing in between.
 pub fn straight(world: &World, o: V3, to: &Point) -> bool {
     // the floor under them: they may be crouched, or in the middle of a jump

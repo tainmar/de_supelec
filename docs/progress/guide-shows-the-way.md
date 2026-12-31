@@ -24,11 +24,16 @@ From [guide-round-corners](guide-round-corners.md): up to 130 behind, everybody 
 
 Now, once the guide has been out of sight for three and a half seconds, the server sends the way to them (`way_to_show`), and again twice a second as the newcomer walks, until they see each other. The page draws it (`client/render/trail.js`): golden strokes that run towards the guide, laid on every step of the stairs, one draw call. « Suis la lumière au sol » is written at the top of the screen and not at the bottom, where it would hide the floor.
 
+The mark over the head of the guide moves over the line meanwhile: towards the guide, it led against the wall in between. Where no way starts, against the wall of a class for instance, the line first goes back by the newcomer's own steps, to the last place beside one of the ways of the campus. The strokes stay where they are on the floor while the guide walks on.
+
+The first QA (31 December 2026) refused it. Where no way led, the server looked for one at each step, forty times the work of a visit: now four seconds later at the soonest, and a test counts. In the classes beside the way, whoever walked against the wall had no line: hence their own steps. The strokes jumped twice a second, the words lay on the invitation to a match, and the line showed with the guide in plain sight.
+
 ## Proof
 
 - `whoever_stays_behind_a_railing_finds_the_way_shown_on_the_floor`: a newcomer who goes straight towards the guide and never comes closer than 110, 130, 160 or 190. Before, all four stayed against a railing until the guide gave up; now they are at the pitch after 81 to 95 seconds.
+- `from_the_wall_of_a_room_beside_the_way_the_line_goes_back_by_their_own_steps`, in two rooms: at the pitch after 91 and 96 seconds. `where_no_way_leads_it_is_not_looked_for_all_the_time`.
 - Nothing shows for whoever follows, from 60 to 160 behind: `whoever_walks_towards_the_guide_gets_round_every_corner_to_the_pitch` looks at it too.
 - The scenario `newcomer` stops on those stairs, thumbs only, waits for the line and follows it.
 - [On the stairs](img/guide-line.webp), on a phone.
-- `npm run check` with the graphics card, against `dev`: 53 steps of 53, no more draw calls nor triangles than before, one more file.
+- `npm run check` with the graphics card, against `dev`: 53 steps of 53, no more draw calls nor triangles than before. The line is one more file, for newcomers only.
 - Laying the line on the floor takes 0.3 ms for 25 metres of it, twice a second.

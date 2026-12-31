@@ -470,7 +470,7 @@ export const SCENARIOS = {
     assert.equal(await stage(), 'run');
     const stopped = (await phone.at())[2];
     await phone.stick();
-    const line = () => phone.page.evaluate(() => { const { trail } = window.__S.guide; return trail.wanted ? trail.points : null; });
+    const line = () => phone.page.evaluate(() => { const { trail } = window.__S.guide; return trail?.wanted ? trail.points : null; });
     for (let i = 0; !await line(); i++) { assert.ok(i < 80, `no line on the floor, at ${(await phone.at()).map(Math.round)}, the guide at ${(await guide())?.map(Math.round)}`); await phone.frames(16); }
     await shown('lumière', 3);
     const first = (await line())[6];

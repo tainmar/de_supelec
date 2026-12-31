@@ -3,7 +3,7 @@
 //! page says so. The student is one of the people of the campus (people.rs) and goes back to their own life afterwards. What
 //! to press is shown by the browser (client/guide.js), told here of each stage.
 use crate::people::{LINES, PATHS, People, Point, SEEN, direction, route};
-use crate::ways::{ASIDE, corners, nearest, round_to, straight, towards};
+use crate::ways::{ASIDE, beside_a_way, corners, nearest, round_to, straight, towards};
 use sim::collision::World;
 use sim::math::{V3, hypot};
 use sim::player::Body;
@@ -26,6 +26,8 @@ const AT_THE_DOOR: f64 = 700.0; // whoever is that near may have opened it just 
 const AHEAD: f64 = 25.0; // they stop that much before a corner hides them
 const PATIENCE: f64 = 2500.0; // ms, for somebody they are about to lose sight of
 const LOST: f64 = 3500.0; // ms out of sight, after which the way to them shows on the floor
+const STEPS_APART: f64 = 40.0;
+const MOST_STEPS: usize = 80;
 const BEFORE_DOOR: f64 = 118.0; // further than the people reach for a door
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -67,7 +69,7 @@ pub struct Tour {
     pub talked: bool,
     /// where the newcomer was when a way to them was last looked for, when that was, and whether there was one
     sought: V3,
-    looked: f64,
+    pub looked: f64,
     found: bool,
     /// the door they will have to open: which one, and where to wait in front of it, from the end of the way until they
     /// set out, then from its start
@@ -82,6 +84,10 @@ pub struct Tour {
     hidden: Option<f64>,
     /// the way to the guide shows on the floor
     shown: bool,
+    /// when the newcomer last had them in sight, though not the corner ahead of them
+    seen: f64,
+    /// where the newcomer walked, from the last place beside one of the ways: how to go back there
+    steps: Vec<Point>,
     /// since when one waits for them, and when one last called
     waiting: Option<f64>,
     called: f64,
@@ -92,6 +98,20 @@ impl Tour {
     /// The newcomer comes back after a cut: what was shown last may never have arrived.
     pub fn show_again(&mut self) {
         self.shown = false;
+    }
+    fn remember(&mut self, world: &World, o: V3) {
+        let at = [o[0], o[1], o[2] - 36.0, ASIDE];
+        let far = |q: &Point| hypot(&[q[0] - at[0], q[1] - at[1], q[2] - at[2]]);
+        let walked = self.steps.last().map_or(f64::INFINITY, far);
+        if walked < STEPS_APART {
+            return;
+        }
+        if walked > 4.0 * STEPS_APART || self.steps.len() >= MOST_STEPS || beside_a_way(world, &at) {
+            self.steps.clear();
+        } else if let Some(k) = self.steps.iter().position(|q| far(q) < STEPS_APART) {
+            self.steps.truncate(k + 1); // they are on their way back already
+        }
+        self.steps.push(at);
     }
     fn opened(&self, open: impl Fn(usize) -> bool) -> Option<Point> {
         self.doorways.iter().find(|(d, _)| open(*d)).map(|(_, at)| *at)
@@ -155,6 +175,8 @@ impl People {
             end: 0.0,
             hidden: None,
             shown: false,
+            seen: f64::NEG_INFINITY,
+            steps: vec![],
             waiting: None,
             called: 0.0,
             remarks: [false; 2],
@@ -367,25 +389,54 @@ impl People {
     /// they see each other. None: what is shown stays.
     pub fn way_to_show(&mut self, player: u32, o: V3, world: &World) -> Option<Vec<Point>> {
         let time = self.time;
-        let tour = self.tours.get_mut(&player)?;
-        let lost = matches!(tour.stage, Stage::Lead | Stage::Run) && tour.hidden.is_some_and(|since| time - since > LOST);
-        if !lost {
-            return std::mem::take(&mut tour.shown).then(Vec::new);
+        let tour = self.tours.get_mut(&player).filter(|t| t.stage != Stage::Over)?;
+        let leads = matches!(tour.stage, Stage::Lead | Stage::Run);
+        if leads {
+            tour.remember(world, o);
         }
-        if tour.shown && time - tour.looked < 500.0 {
+        let nothing = |tour: &mut Tour| std::mem::take(&mut tour.shown).then(Vec::new);
+        if !leads || tour.hidden.is_none_or(|since| time - since.max(tour.seen) < LOST) {
+            return nothing(tour);
+        }
+        // often enough for a line that leads somewhere. Where no way does, every one of them has been tried: not again at once
+        let moved = hypot(&[o[0] - tour.sought[0], o[1] - tour.sought[1], o[2] - tour.sought[2]]) > 40.0;
+        if time - tour.looked
+            < if tour.shown {
+                500.0
+            } else if moved {
+                1000.0
+            } else {
+                4000.0
+            }
+        {
             return None;
         }
         (tour.looked, tour.sought) = (time, o);
         let i = tour.person;
+        let p = &self.all[i];
+        if straight(world, o, &[p.x, p.y, p.z, ASIDE]) {
+            tour.seen = time; // it is only the corner in front of them that hides the rest of their way
+            return nothing(tour);
+        }
         let back = self.all[i].back();
-        let way = towards(world, &back, o, REACH).map(|mut way| {
-            way.reverse();
-            corners(&way)
-        });
         let tour = self.tours.get_mut(&player)?;
+        let mut way = towards(world, &back, o, REACH);
+        if way.is_none()
+            && let Some(q) = tour.steps.first()
+        {
+            // against a wall, or between two tables: back by their own steps first
+            way = towards(world, &back, [q[0], q[1], q[2] + 36.0], REACH);
+            if let Some(way) = &mut way {
+                way.extend(&tour.steps);
+                way.push([o[0], o[1], o[2] - 36.0, ASIDE]);
+            }
+        }
         (tour.shown || way.is_some()).then(|| {
             tour.shown = way.is_some();
-            way.unwrap_or_default()
+            way.map_or(vec![], |mut way| {
+                way.reverse();
+                corners(&way)
+            })
         })
     }
 
@@ -425,6 +476,9 @@ impl People {
         let (length, in_gym, on_pitch) = (person.length(), person.last_points(last.max(1) - 1), person.last_points(last));
         if let Some(tour) = self.tours.get_mut(&player) {
             (tour.stage, tour.since, tour.waiting) = (next, self.time, None);
+            if before == Stage::Door {
+                tour.hidden = None; // not looked at meanwhile
+            }
             if next == Stage::Lead {
                 tour.end = length - on_pitch + 240.0;
                 let at = |left: f64| length - in_gym - left;

@@ -138,7 +138,7 @@ export class Mesher {
 
   // Round tube through points, its corners rounded off.
   tube(points, r, sides = 8, corner = 2.5) {
-    if (this.coarse) sides = this.coarse > 1 ? 4 : 5;
+    if (this.coarse) sides = this.afar ? 3 : this.coarse > 1 ? 4 : 5;
     const steps = this.coarse > 1 ? 1 : 4, path = [points[0]];
     for (let i = 1; i + 1 < points.length; i++) {
       const [a, b, c] = [points[i - 1], points[i], points[i + 1]], la = Math.hypot(...a.map((x, k) => x - b[k])), lc = Math.hypot(...c.map((x, k) => x - b[k])), q = Math.min(corner, la / 2, lc / 2);

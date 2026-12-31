@@ -7,7 +7,7 @@ import fs from 'node:fs';
 import { parseMap } from '../../shared/mapdata.js';
 import { MAPS } from '../../shared/maps.js';
 import { World } from '../../shared/collision.js';
-import { PLACES } from '../../shared/places.js';
+import { OUTLINES, PLACES, placeAt } from '../../shared/places.js';
 import { mulberry32 as rng } from '../../shared/sim.js';
 import { G, walkable } from './walkable.mjs';
 
@@ -35,10 +35,12 @@ for (let n = 0; n < N; n++) if (space[n] === 255) space[n] = 8;
 
 // ---- places
 const r = rng(4), places = [];
-for (const [name, x0, y0, x1, y1, low = -1e9, high = 1e9] of PLACES) {
+for (const place of PLACES) {
+  const [name, x0, y0, x1, y1, low = -1e9, high = 1e9] = place;
   if (SKIP.has(name) || places.some((p) => p.name === name)) continue;
   const all = [];
-  for (let n = 0; n < N; n++) if (X[n] > x0 && X[n] < x1 && Y[n] > y0 && Y[n] < y1 && Z[n] - FEET >= low && Z[n] - FEET <= high) all.push(n);
+  for (let n = 0; n < N; n++) if (X[n] > x0 && X[n] < x1 && Y[n] > y0 && Y[n] < y1 && Z[n] - FEET >= low && Z[n] - FEET <= high
+    && (!OUTLINES[name] || placeAt([place], X[n], Y[n], Z[n] - FEET))) all.push(n);
   // the storey most of it is on
   const floors = new Map();
   for (const n of all) { const k = Math.round(Z[n] / 60); floors.set(k, (floors.get(k) || 0) + 1); }

@@ -47,12 +47,36 @@ export const PLACES = [
   ['Résidence C', -6620, -2060, -4244, -1150],
   ['Résidence D', -8620, -4750, -7590, -3400], // closed: the ground around it
   ['Résidence I', -11672, -3238, -7272, 1722],
+  ['Le stu', -5696, 2618, -5168, 2960, 190],
+  ['La radio', -5923, 2891, -5507, 3247, 190],
+  ['La coopé', -6264, 2850, -5657, 3674, -1e9, 190],
+  ['Toilettes', -5207, 2850, -4600, 3682, -1e9, 190],
+  ['La poly', -6264, 2680, -4600, 4282],
   ['Parvis', -900, -2900, 1100, -2063],
 ];
 
+// The rooms of the poly do not stand along the axes: their walls, [x, y] of each corner.
+export const OUTLINES = {
+  'La coopé': [[-6032, 2850], [-5657, 2850], [-5657, 3300], [-6031, 3674], [-6264, 3450], [-6032, 3218]],
+  'Toilettes': [[-5207, 2850], [-4832, 2850], [-4832, 3218], [-4600, 3450], [-4832, 3682], [-4832, 3465], [-5127, 3170], [-5207, 3150]],
+  'Le stu': [[-5507, 2960], [-5696, 2891], [-5432, 2618], [-5168, 2891], [-5357, 2960]],
+  'La radio': [[-5507, 2960], [-5795, 3247], [-5923, 3119], [-5696, 2891]],
+};
+
+// Whether a point is between the walls of a place: how many of them a line to the east crosses.
+function within(outline, x, y) {
+  let odd = false;
+  for (let i = 0, j = outline.length - 1; i < outline.length; j = i++) {
+    const [ax, ay] = outline[i], [bx, by] = outline[j];
+    if (ay > y !== by > y && x < ax + ((y - ay) / (by - ay)) * (bx - ax)) odd = !odd;
+  }
+  return odd;
+}
+
 // The place that contains a point, feet being its height; undefined outside of them all.
 export function placeAt(places, x, y, feet) {
-  return places.find(([, x0, y0, x1, y1, lo = -1e9, hi = 1e9]) => x >= x0 && x <= x1 && y >= y0 && y <= y1 && feet >= lo && feet < hi)?.[0];
+  return places.find(([name, x0, y0, x1, y1, lo = -1e9, hi = 1e9]) => x >= x0 && x <= x1 && y >= y0 && y <= y1 && feet >= lo && feet < hi
+    && (!OUTLINES[name] || within(OUTLINES[name], x, y)))?.[0];
 }
 
 // The lecture theatres' rectangles spill over the lawn, so check for a roof too.

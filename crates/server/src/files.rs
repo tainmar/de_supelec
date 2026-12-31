@@ -14,8 +14,8 @@ use std::time::SystemTime;
 
 /// Folders open to everyone, and nothing else is.
 const OPEN: [&str; 3] = ["client", "shared", "vendor"];
-/// Where `server --compress` keeps the files in brotli, each under the fingerprint of what it holds. It takes minutes: done when
-/// the server is built, for it sleeps when nobody plays and wakes up with the first visitor.
+/// Where `server --compress` keeps the files in brotli, each under the fingerprint of what it holds. It takes half a minute: done
+/// when the server is built, for it sleeps when nobody plays and wakes up with the first visitor.
 const SMALL: &str = "bin/small";
 const POLICY: &str = "default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data: blob:; \
                       style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; \
@@ -94,7 +94,9 @@ fn accepts(headers: &HeaderMap, coding: &str) -> bool {
     let list = headers.get(header::ACCEPT_ENCODING).and_then(|v| v.to_str().ok()).unwrap_or("");
     list.split(',').any(|one| {
         let mut parts = one.split(';').map(str::trim);
-        let refused = |p: &str| p.strip_prefix("q=").and_then(|q| q.parse::<f32>().ok()) == Some(0.0);
+        let refused = |p: &str| {
+            p.split_once('=').is_some_and(|(q, much)| q.eq_ignore_ascii_case("q") && much.parse::<f32>().is_ok_and(|m| m == 0.0))
+        };
         parts.next().is_some_and(|name| name.eq_ignore_ascii_case(coding)) && !parts.any(refused)
     })
 }
@@ -104,6 +106,12 @@ fn brotli(raw: &[u8]) -> io::Result<Vec<u8>> {
     let mut small = vec![];
     brotli::BrotliCompress(&mut &raw[..], &mut small, &how)?;
     Ok(small)
+}
+
+/// Whether this is the brotli of that, whole.
+fn whole(small: &[u8], raw: &[u8]) -> bool {
+    let mut plain = vec![];
+    brotli::BrotliDecompress(&mut &small[..], &mut plain).is_ok() && plain == raw
 }
 
 /// Every file under a folder.
@@ -180,7 +188,8 @@ impl Files {
         }
     }
 
-    /// Makes the brotli of everything browsers ask for, unless it is there already, and forgets those of files that have changed.
+    /// Makes the brotli of everything browsers ask for but pictures, unless it is there already, and forgets those of files that have
+    /// changed.
     /// Returns how many files, and how much they weigh in gzip and in brotli.
     pub fn compress(&self) -> io::Result<(usize, usize, usize)> {
         let small = self.root.join(SMALL);
@@ -198,7 +207,11 @@ impl Files {
                 let file = read(&path, about.modified()?, &self.version, &small)?;
                 let Some(gzip) = file.gzip else { continue }; // pictures
                 let print = file.etag.to_str().map_err(io::Error::other)?.trim_matches('"').to_owned();
-                let size = match file.brotli {
+                // files that hold the same have one brotli, made by whoever comes first
+                if !done.lock().unwrap_or_else(PoisonError::into_inner).0.insert(print.clone()) {
+                    continue;
+                }
+                let size = match file.brotli.filter(|b| whole(b, &file.raw)) {
                     Some(there) => there.len(),
                     None => {
                         let made = brotli(&file.raw)?;
@@ -210,9 +223,7 @@ impl Files {
                     }
                 };
                 let mut done = done.lock().unwrap_or_else(PoisonError::into_inner);
-                if done.0.insert(print) {
-                    (done.1, done.2) = (done.1 + gzip.len(), done.2 + size);
-                }
+                (done.1, done.2) = (done.1 + gzip.len(), done.2 + size);
             }
         };
         std::thread::scope(|s| {

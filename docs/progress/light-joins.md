@@ -1,6 +1,7 @@
 ---
 title: One wall, one light: the cuts of the map no longer show
-status: in-progress
+status: done
+merged: 2026-12-31 04:45
 priority: P2
 domain: graphics
 gpu: yes
@@ -27,6 +28,12 @@ Walls lit in one go, from one end to the other. Until now the light had a small 
 - Compression put a part of the steps back: `walls.webp` is saved with a quality of 93 instead of 85, 1.14 MB instead of 0.74.
 - Measured in the browser by the scenario `stripes`, after compression, at 256,742 places along the cuts: half of them have a step under 3.2 % (4.6 % before), three quarters under 8.2 % (11.9 % before). It fails with the light of before.
 - On its own, from what Blender has already computed: `node tools/scene/bake.mjs` does all, `finish.py` alone takes 25 seconds.
+
+## Proof
+
+- QA of 31 December 2026: approved. 54 places in medium quality and 26 in high, before and after. Blind, 32 pictures: the new light chosen 14 times out of 17, no preference for the others.
+- Real shadows stay where they were. The other pictures of the light, the draws, triangles and textures do not change; 8.43 MB to arrive instead of 8.03.
+- To be confirmed on a real phone, with the next benchmark.
 
 ## Not done
 

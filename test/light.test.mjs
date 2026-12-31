@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { registerHooks } from 'node:module';
 
-registerHooks({ resolve: (name, context, next) => next(name.startsWith('/shared/') ? new URL(`..${name}`, import.meta.url).href : name, context) });
+registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL(`..${name}`, import.meta.url).href : name, context) });
 const { parseMap } = await import('../shared/mapdata.js');
 const { fineLayout, finePoints, WIDTH } = await import('../client/render/fine-layout.js');
 const { LIGHT } = await import('../client/render/area.js');
@@ -53,4 +53,14 @@ test('the light in the air is known in every place of the school, for the furnit
   for (const [name, x0, y0, x1, y1] of PLACES) if (x0 > LIGHT.school) assert.ok(x0 >= xs[0] && x1 <= xs.at(-1) && y0 >= ys[0] && y1 <= ys.at(-1), `${name}: the light of somewhere else`);
   const room = PLACES.find(([name]) => name === 'La fosse'), inside = xs.filter((x) => x > room[1] && x < room[3]);
   assert.ok(inside.length > 15, 'and closely in the lab, where the lamps hang low');
+});
+
+test('the page never takes the light of an older version that the browser has kept', async () => {
+  const asked = [], { fetch } = globalThis;
+  globalThis.fetch = async (url, how) => { asked.push([url, how?.cache]); return { ok: false, status: 404 }; };
+  try {
+    const { fetched } = await import('../client/render/fine.js');
+    for (const name of ['walls', 'sun', 'air', 'shine']) await assert.rejects(fetched(name));
+  } finally { globalThis.fetch = fetch; }
+  assert.deepEqual(asked, ['walls', 'sun', 'air', 'shine'].map((name) => [`/client/assets/light/${name}.webp`, 'no-cache']));
 });

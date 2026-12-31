@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { packMap } from '../shared/mapdata.js';
-import { build } from '../tools/map/compile.mjs';
+import { build, keepLight } from '../tools/map/compile.mjs';
 import { explore, staysAt } from '../tools/check/explore.mjs';
 
 const textures = JSON.parse(fs.readFileSync(new URL('../maps/textures.json', import.meta.url), 'utf8')), PAINT = Object.keys(textures)[0];
@@ -17,11 +17,13 @@ function box(lo, hi, ...more) {
   return `{\n${[...sides, ...more].join('\n')}\n}`;
 }
 // A closed room of 1000 by 1000, 300 high, its floor at 0.
-function room(floor, ...things) {
+function drawn(floor, ...things) {
   const walls = [box([-500, -500, 300], [500, 500, 320]), ...[[-520, -500, -500, 500], [500, -500, 520, 500], [-500, -520, 500, -500], [-500, 500, 500, 520]].map(([x0, y0, x1, y1]) => box([x0, y0, -200], [x1, y1, 320]))];
   const start = '{\n"classname" "info_player_start"\n"origin" "-300 -300 37"\n"angles" "0 0 0"\n}';
-  const map = build([{ file: 'room.map', text: `{\n"classname" "worldspawn"\n${[...walls, ...floor, ...things].join('\n')}\n}\n${start}\n` }], textures);
-  const { entities, textures: names, models, ...arrays } = map;
+  return build([{ file: 'room.map', text: `{\n"classname" "worldspawn"\n${[...walls, ...floor, ...things].join('\n')}\n}\n${start}\n` }], textures);
+}
+function room(...parts) {
+  const { entities, textures: names, models, ...arrays } = drawn(...parts);
   return packMap({ entities, textures: names, models }, arrays);
 }
 const FLAT = [box([-500, -500, -20], [500, 500, 0])];
@@ -62,4 +64,18 @@ test('a slanted edge that holds a player against the wall is found', async () =>
 
 test('nobody stays in the hollow of the sculpture of the hall, where one could fall crouched', () => {
   for (const map of ['campus', 'ecole']) for (const x of [896, 900, 902]) for (const z of [262, 275]) assert.equal(staysAt(map, [x, 3333.5, z], true), false, `${map}, at ${x}, ${z} high`);
+});
+
+test('nobody hangs between a parked car and the invisible wall behind it, at the edge of the halls of residence', () => {
+  for (const [y, z] of [[229, 131], [261, 131], [293, 131], [929, 129], [961, 129], [993, 129]]) assert.equal(staysAt('residences', [-3246, y, z], true), false, `at ${y}`);
+});
+
+test('an invisible wall leaves the light of a map as it was, and nothing else does', () => {
+  const invisible = (block) => block.replaceAll(` ${PAINT} [`, ' clip ['), table = box([100, 100, 0], [200, 200, 40]), was = drawn(FLAT, table);
+  was.lighting.fill(77);
+  const same = drawn(FLAT, table, invisible(box([300, 300, 0], [340, 340, 90])));
+  assert.ok(same.brushes.length > was.brushes.length);
+  keepLight(same, was);
+  assert.equal(same.lighting, was.lighting);
+  for (const other of [drawn(FLAT, table, box([300, 300, 0], [340, 340, 90])), drawn(FLAT, invisible(table)), drawn(FLAT, box([110, 100, 0], [210, 200, 40]))]) assert.throws(() => keepLight(other, was), /light has to be computed again/);
 });

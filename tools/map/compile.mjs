@@ -2,7 +2,7 @@
 //   maps/src/*.map (one file per zone) + maps/textures.json -> maps/*.dsm, one per map of shared/maps.js
 // The light of the campus goes to maps/campus.light: the browser only asks for it when there is none by Blender (npm run light).
 // Name maps to build only those; --fast skips the bounced light; --light=kept takes the light of the last build, when only
-// furniture has moved: it does not count in it.
+// furniture and invisible walls (clip) have moved: they do not count in it.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,7 +10,7 @@ import { packMap, parseMap, FACE_INTS, FACE_FLOATS, FACE_LIGHT, BRUSH_INTS } fro
 import { MAPS } from '../../shared/maps.js';
 import { readMap } from './mapfile.mjs';
 import { bounds } from './geom.mjs';
-import { toSolid, bevels, visibleFaces, mergeFaces, fixJunctions } from './brushes.mjs';
+import { CLIP, toSolid, bevels, visibleFaces, mergeFaces, fixJunctions } from './brushes.mjs';
 import { bake } from './light.mjs';
 import { settle } from './settle.mjs';
 
@@ -71,10 +71,16 @@ export function build(sources, textures, { drop } = {}) {
   return map;
 }
 
+// What stops the light: every block but those that only stop players (clip).
+function opaque({ brushes: B, planes }) {
+  const out = [];
+  for (let i = 0; i < B.length; i += BRUSH_INTS) if (B[i + 3] !== CLIP) out.push(B[i + 2], B[i + 3], ...planes.subarray(B[i] * 4, (B[i] + B[i + 1]) * 4));
+  return out;
+}
 // The light of the map as it was, if nothing that counts in it has moved.
-function keepLight(map, was, apart) {
+export function keepLight(map, was, apart) {
   const same = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]), lights = ({ entities }) => entities.filter((e) => /^light|^env_tree/.test(e.classname));
-  for (const k of ['verts', 'faceInts', 'faceFloats', 'planes', 'brushes']) if (!same(map[k], was[k])) throw new Error(`the map itself has changed (${k}): its light has to be computed again`);
+  for (const [k, of] of [...['verts', 'faceInts', 'faceFloats'].map((k) => [k, (m) => m[k]]), ['blocks', opaque]]) if (!same(of(map), of(was))) throw new Error(`the map itself has changed (${k}): its light has to be computed again`);
   if (JSON.stringify([map.textures, lights(map)]) !== JSON.stringify([was.textures, lights(was)])) throw new Error('its lamps, its trees or its textures have changed: its light has to be computed again');
   map.lighting = apart ? new Uint8Array(apart) : was.lighting;
 }

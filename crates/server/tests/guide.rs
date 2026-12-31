@@ -712,9 +712,9 @@ fn a_door_does_not_shut_in_the_face_of_whoever_opened_it_because_another_newcome
 #[test]
 fn only_the_one_who_opened_the_door_is_thanked() {
     let mut r = room("campus");
+    // each needs a student: whoever queues for lunch has no time for a newcomer
+    let second = r.campus.as_ref().unwrap().people.all.iter().rposition(Person::is_free).unwrap();
     quiet(&mut r);
-    // each needs a student
-    let second = r.campus.as_ref().unwrap().people.all.iter().rposition(|p| p.job == Job::Student && p.z == -5000.0).unwrap();
     r.campus.as_mut().unwrap().people.all[second].seated = false;
     let (a, ear_a) = newcomer(&mut r, "Alice");
     let (b, ear_b) = newcomer(&mut r, "Bob");

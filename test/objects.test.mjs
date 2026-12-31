@@ -8,6 +8,13 @@ registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.te
 globalThis.Path2D ??= class {}; // drawn textures are described with it
 const { books } = await import('../client/objects/small.js');
 const { furnish, drawObject } = await import('../client/objects/index.js');
+const { Mesher, at } = await import('../client/objects/shape.js');
+
+const less = (a, b) => a.map((x, k) => x - b[k]), dot = (a, b) => a.reduce((sum, x, k) => sum + x * b[k], 0), cross = ([a, b, c], [d, e, f]) => [b * f - c * e, c * d - a * f, a * e - b * d];
+// The triangles of an object, as three points each: x, up, south.
+const triangles = (parts) => parts.flatMap(({ pos, idx }) => Array.from({ length: idx.length / 3 }, (_, i) => [0, 1, 2].map((k) => [0, 1, 2].map((m) => pos[idx[i * 3 + k] * 3 + m]))));
+// One box alone.
+const box = (coarse, ...args) => { const m = new Mesher(coarse); m.use('oak'); m.block(...args); return Array.from(m.batches.values(), ({ pos, idx }) => ({ pos: pos.done(), idx: idx.done() })); };
 
 test('books that do not stand against anything have a rear', () => {
   const rows = (how) => { const hidden = []; books({ use() {}, block: (a, b, r, o) => hidden.push(o.hidden) }, () => 0.5, 0, 20, 0, 0, 11, how); return hidden; };
@@ -56,4 +63,66 @@ test('a jacket covers the top of the back of its chair, however few its triangle
     }
     assert.ok(worn >= 3, `${worn} jackets`);
   }
+});
+
+test('a rounded box of a phone has half the points, no hole, and the same shape', () => {
+  for (const [a, b, r, bend] of [[[-20, -10, 0], [20, 10, 1.5], 0.5], [[0, 0, 0], [2, 2, 27], 1], [[0, 0, 0], [30, 1, 1], 0.5], [[-20, -10, 0], [20, 10, 1.5], 0.5, at(5, 5, 0.7)]]) {
+    const [fine] = box(0, a, b, r, { bend, fine: 1 }), [phone] = box(1, a, b, r, { bend });
+    const volume = (part) => triangles([part]).reduce((sum, [p, q, t]) => sum + dot(p, cross(q, t)) / 6, 0);
+    assert.ok(phone.pos.length <= fine.pos.length * 0.6, `${phone.pos.length / 3} points instead of ${fine.pos.length / 3}`);
+    assert.ok(Math.abs(volume(phone) / volume(fine) - 1) < 0.02, `${volume(phone)} instead of ${volume(fine)}: turned inside out, or dented`);
+    const edges = new Map(); // each edge of a triangle is that of another one, the other way round
+    for (const t of triangles([phone])) for (let k = 0; k < 3; k++) {
+      const [p, q] = [t[k], t[(k + 1) % 3]].map((v) => v.map((x) => Math.round(x * 1000)).join()), key = p < q ? `${p} ${q}` : `${q} ${p}`;
+      edges.set(key, (edges.get(key) ?? 0) + (p < q ? 1 : -1));
+    }
+    assert.ok([...edges.values()].every((n) => !n), 'one sees through an edge');
+  }
+});
+
+test('turning a box adds no point to it, bending it does', () => {
+  const count = (coarse, bend) => box(coarse, [-20, -10, 0], [20, 10, 10], 0.5, { bend })[0].pos.length;
+  for (const coarse of [0, 1, 2]) {
+    assert.equal(count(coarse, at(100, 50, 0.4)), count(coarse, null));
+    assert.ok(count(coarse, ([x, y, z]) => [x, y + x * x * 0.01, z]) > count(coarse, null));
+  }
+});
+
+test('a library shelf of a phone is only without the sides of books that nobody sees', () => {
+  // How far a ray goes before it meets the front of a triangle: from behind, they are not drawn.
+  const meets = (list, from, way) => {
+    let near = Infinity;
+    for (const [p, q, t] of list) {
+      const e = less(q, p), f = less(t, p), n = cross(e, f), facing = dot(n, way);
+      if (facing >= 0) continue;
+      const h = dot(n, less(p, from)) / facing;
+      if (h <= 0 || h >= near) continue;
+      const x = less(from.map((v, k) => v + way[k] * h), p), nn = dot(n, n), u = dot(cross(x, f), n) / nn, v = dot(cross(e, x), n) / nn;
+      if (u >= 0 && v >= 0 && u + v <= 1) near = h;
+    }
+    return near;
+  };
+  for (const [look, front] of [['82x36x94', 16.4], ['89x19x94', 7.9]]) {
+    const [all, ...phones] = [0, 1, 2].map((coarse) => triangles(drawObject('stack', look, 1, coarse))), through = [0, 0];
+    for (const phone of phones) assert.ok(phone.length < all.length * 0.85, `${phone.length} triangles instead of ${all.length}`);
+    for (let i = 0; i < 150; i++) { // eyes in front of it, from its left to its right, looking at a point of a row of books
+      const eye = [-160 + (i % 9) * 40, 20 + (i % 7) * 13, 70 + (i % 5) * 20], to = [-37 + ((i * 7.31) % 74), 8 + ((i * 3.17) % 80), front], way = less(to, eye).map((x, _, v) => x / Math.hypot(...v)), far = meets(all, eye, way);
+      phones.forEach((phone, k) => { if (Math.abs(meets(phone, eye, way) - far) > 1) through[k]++; });
+    }
+    assert.ok(Math.max(...through) < 5, `${look}: one sees through a book ${through} times out of 150`);
+  }
+});
+
+test('from afar, a phone draws cars and library shelves with fewer triangles, at the same place', () => {
+  const entities = ['stack', 'car', 'table'].map((kind, i) => ({ classname: 'env_prop', kind, origin: `${100 + i * 600} 100 18`, angles: '0 30 0' }));
+  const batches = [...furnish(entities, () => [0, 0], 2, true)].filter(Boolean), ends = (pos) => [0, 1, 2].flatMap((k) => { const v = pos.filter((_, i) => i % 3 === k); return [Math.min(...v), Math.max(...v)]; });
+  const twins = batches.filter((b) => b.twin);
+  assert.ok(twins.some((b) => b.far) && twins.some((b) => !b.far), 'cars and shelves');
+  assert.ok(batches.some((b) => !b.twin), 'a table has none');
+  for (const [k, sum] of [0, 1].map((far) => [far, (key) => twins.filter((b) => b.far === !!far).reduce((n, b) => n + (key ? b[key] : b).idx.length, 0)])) assert.ok(sum('twin') < sum() * (k ? 0.5 : 0.75), `${k ? 'cars' : 'shelves'}: ${sum('twin') / 3} triangles instead of ${sum() / 3}`);
+  for (const b of twins) {
+    assert.ok(b.afar > 0);
+    ends(b.pos).forEach((v, i) => assert.ok(Math.abs(v - ends(b.twin.pos)[i]) < 3, `${b.material}: ends at ${ends(b.twin.pos)[i]} instead of ${v}`));
+  }
+  assert.ok([...furnish(entities, () => [0, 0], 2)].filter(Boolean).every((b) => !b.twin), 'not where one shoots');
 });

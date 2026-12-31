@@ -715,20 +715,23 @@ export class WorldRenderer {
     if (!this.map.entities.some((e) => e.classname === 'env_prop')) return;
     this.furnitureTools ??= this.furnitureLight();
     const { lightAt, materialOf } = this.furnitureTools;
-    for (const b of furnish(this.map.entities, lightAt, coarse)) {
+    const shape = ({ pos, uv, lm, nrm, idx }) => {
+      const g = new THREE.BufferGeometry();
+      for (const [name, values] of Object.entries({ position: new THREE.BufferAttribute(pos, 3), uv: repeats(uv), lmuv: places(lm), normal: directions(nrm) })) g.setAttribute(name, values);
+      return sentOnce(g.setIndex(new THREE.BufferAttribute(idx, 1)));
+    };
+    for (const b of furnish(this.map.entities, lightAt, coarse, !!this.sight && coarse === 2)) {
       yield;
       if (!b) continue;
-      const g = new THREE.BufferGeometry();
-      for (const [name, values] of Object.entries({ position: new THREE.BufferAttribute(b.pos, 3), uv: repeats(b.uv), lmuv: places(b.lm), normal: directions(b.nrm) })) g.setAttribute(name, values);
-      g.setIndex(new THREE.BufferAttribute(b.idx, 1));
-      sentOnce(g);
+      const g = shape(b), twin = b.twin && shape(b.twin);
       if (!this.sight) this.fragile.add(g.index, b.breaks); // nobody shoots on the campus
       const mesh = new THREE.Mesh(g, materialOf(b.material));
       mesh.visible = false;
       g.computeBoundingBox();
-      send(this.renderer, [g]);
+      if (twin) { twin.boundingBox = g.boundingBox; twin.boundingSphere = g.boundingSphere; } // it appears where the other does
+      send(this.renderer, twin ? [g, twin] : [g]);
       const { x, z } = g.boundingBox.getCenter(ahead), home = this.sight && HOMES.find((h) => x > h[0] && -z > h[1] && x < h[2] && -z < h[3]);
-      list.push({ mesh, far: b.far, from: b.from, home, boxes: this.sight && touchedBy(this.sight, b.pos), test: coarse === 2 ? this.occlusion.add(g.boundingBox) : null });
+      list.push({ mesh, close: g, twin, afar: b.afar, far: b.far, from: b.from, home, boxes: this.sight && touchedBy(this.sight, b.pos), test: coarse === 2 ? this.occlusion.add(g.boundingBox) : null });
       this.group.add(mesh);
     }
   }
@@ -1103,6 +1106,7 @@ export class WorldRenderer {
     this.occlusion.dispose();
     this.clouds?.dispose();
     const seen = new Set([this.atlas.tex, this.soil.tex, this.skyUniforms.skyMap.value, ...this.drawn]);
+    for (const { list } of this.furniture.values()) for (const { close, twin } of list) { close.dispose(); twin?.dispose(); }
     this.group.traverse((o) => {
       o.geometry?.dispose();
       o.userData.dispose?.();
@@ -1208,7 +1212,8 @@ export class WorldRenderer {
   // drawn behind the panes only for whoever walks along them.
   showSeen(camera, view = null) {
     const { x, y: z, z: south } = camera.position, eye = [x, -south, z], inside = (box) => eye.every((v, k) => v > box[k] && v < box[k + 3]);
-    for (const { mesh, far, from, home, test, boxes } of this.shown) {
+    for (const { mesh, close, twin, afar, far, from, home, test, boxes } of this.shown) {
+      if (twin) mesh.geometry = close.boundingBox.distanceToPoint(camera.position) > afar ? twin : close;
       const { boundingSphere: { center, radius }, boundingBox } = mesh.geometry, passing = home && !(x > home[0] && -south > home[1] && x < home[2] && -south < home[3]);
       mesh.visible = !test?.hidden && sees(this.row, boxes) && (far || (passing ? boundingBox.distanceToPoint(camera.position) < 900 : center.distanceTo(camera.position) < 1500 + radius)) && (!from || from.some(inside)) && (!view || view.intersectsBox(mesh.geometry.boundingBox));
     }

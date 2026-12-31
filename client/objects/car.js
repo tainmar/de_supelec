@@ -67,5 +67,5 @@ function car(m, r, look = 'paintGrey') {
 }
 
 export default {
-  car: { name: 'Voiture', on: 'floor', looks: ['paintWhite', 'paintRed', 'paintBlue', 'paintGrey', 'paintBlack'], draw: car },
+  car: { name: 'Voiture', on: 'floor', afar: 1500, looks: ['paintWhite', 'paintRed', 'paintBlue', 'paintGrey', 'paintBlack'], draw: car },
 };

@@ -109,16 +109,23 @@ function stack(m, r, look = '82x36x94') {
   for (let i = 0; i < rows; i++) m.block([-W + 1, -D + 0.6, foot + i * step - 1.1], [W - 1, D - 0.6, foot + i * step], 0.2, { fine: 1 });
   m.block([-W + 1, -D + 2, 0], [W - 1, D - 2, foot - 1], 0);
   for (const s of both ? [1, -1] : [1]) for (let i = 0; i < rows; i++) {
-    const z = foot + i * step, tall = step - 2.6;
+    const z = foot + i * step, tall = step - 2.6, books = [];
     let color = pick(r, COVERS), run = 0;
     for (let x = -W + 1.6; x < W - 3;) {
       if (r() < 0.035) { x += 3 + r() * 9; continue; } // some are out on loan
       if (run-- <= 0) { color = pick(r, COVERS); run = r() < 0.3 ? 4 + Math.floor(r() * 7) : 0; } // volumes of a same series
       const t = 1.1 + r() * 1.7, k = tall * (0.68 + r() * 0.3), deep = 8 + r() * 2.5, y = -D + 1.6 + r() * 0.6, lean = r() < 0.05 ? 0.12 : 0;
-      const box = (a, b) => m.block([Math.min(a[0] * s, b[0] * s), Math.min(a[1] * s, b[1] * s), a[2]], [Math.max(a[0] * s, b[0] * s), Math.max(a[1] * s, b[1] * s), b[2]], 0, { hidden: ['-z', s > 0 ? '+y' : '-y'], bend: lean ? ([p, q, o]) => [p - s * (o - z) * lean, q, o] : null });
-      m.use(C[color]); box([x, y, z], [x + t - 0.08, y + deep, z + k]);
-      if (t > 1.5) { m.use(C[color === 'paper' || color === 'card' ? 'book2' : 'paper']); const o = z + k * 0.62; m.sheet((u, v) => { const p = x + 0.2 + (s > 0 ? u : 1 - u) * (t - 0.5); return [p * s, (y - 0.04) * s, o + v * k * 0.16]; }, 1, 1); }
+      books.push({ x, t, k, deep, y, lean, color });
       x += t;
+    }
+    for (const [j, { x, t, k, deep, y, lean, color }] of books.entries()) {
+      // The side of a book against a neighbour as tall and as far forward: nobody sees it
+      const against = (b) => m.coarse && !lean && b && !b.lean && b.k >= k && (m.afar || b.y <= y) && Math.abs(b.x < x ? b.x + b.t - x : x + t - b.x) < 0.01;
+      const hidden = ['-z', s > 0 ? '+y' : '-y', against(books[j - 1]) && (s > 0 ? '-x' : '+x'), against(books[j + 1]) && (s > 0 ? '+x' : '-x')];
+      if (m.afar) hidden.push('+z');
+      const box = (a, b) => m.block([Math.min(a[0] * s, b[0] * s), Math.min(a[1] * s, b[1] * s), a[2]], [Math.max(a[0] * s, b[0] * s), Math.max(a[1] * s, b[1] * s), b[2]], 0, { hidden, bend: lean ? ([p, q, o]) => [p - s * (o - z) * lean, q, o] : null });
+      m.use(C[color]); box([x, y, z], [x + t - (m.coarse ? 0 : 0.08), y + deep, z + k]);
+      if (t > 1.5) { m.use(C[color === 'paper' || color === 'card' ? 'book2' : 'paper']); const o = z + k * 0.62; m.sheet((u, v) => { const p = x + 0.2 + (s > 0 ? u : 1 - u) * (t - 0.5); return [p * s, (y - 0.04) * s, o + v * k * 0.16]; }, 1, 1); }
     }
   }
 }
@@ -149,6 +156,6 @@ export default {
   seat: { name: 'Chaise d’école', on: 'floor', looks: ['oak', 'shellOrange', 'shellGreen', 'shellBlue'], draw: seat },
   lecture: { name: 'Table d’amphi', on: 'floor', looks: ['110x24', '83x24', '69x24'], draw: lecture, top: sizes },
   reading: { name: 'Table de lecture', on: 'floor', looks: ['120x58'], draw: reading, top: sizes },
-  stack: { name: 'Rayonnage', on: 'floor', looks: ['82x36x94', '89x19x94'], draw: stack },
+  stack: { name: 'Rayonnage', on: 'floor', afar: 300, looks: ['82x36x94', '89x19x94'], draw: stack },
   counter: { name: 'Bureau de la bibliothèque', on: 'floor', looks: [''], draw: counter },
 };

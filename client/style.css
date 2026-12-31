@@ -655,6 +655,7 @@ html.touch #footHint { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 5
 #footGo, #footAgain { min-height: 44px; white-space: nowrap; }
 #foot kbd { margin-left: 8px; padding: 1px 6px; border-radius: 5px; background: rgba(27, 20, 4, .16); font: inherit; font-size: .8em; }
 #foot.warm #footHint { top: auto; bottom: calc(env(safe-area-inset-bottom, 0px) + 12px); max-width: 44vw; }
+html.touch #foot.warm #footHint { left: calc(50vw - 36px); max-width: min(44vw, calc(100vw - 390px)); } /* between the stick and « Sprint » */
 /* the end of a match */
 #footEnd .panel { width: min(560px, 100%); text-align: center; }
 #footEnd h2 { margin: 0; font-size: clamp(26px, 8vmin, 40px); font-weight: 900; font-style: italic; letter-spacing: -.5px; line-height: 1.05; }

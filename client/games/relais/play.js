@@ -27,7 +27,7 @@ const spot = new THREE.Vector3();
 export class Play {
   // on: { enter(), out(message) }: the player is in, and out by the doing of the game
   constructor(game, table, code, on) {
-    Object.assign(this, { game, table, code, on, race: null, stage: null, humans: [], waits: [], finger: null, ending: null, wish: null, offs: [], level: Math.min(LEVELS.length - 1, Number(saved(LEVEL)) || 0), closed: false, in: false, tick: 0, touches: 0 });
+    Object.assign(this, { game, table, code, on, race: null, stage: null, humans: [], waits: [], finger: null, ending: null, wish: null, offs: [], level: Math.min(LEVELS.length - 1, Number(saved(LEVEL)) || 0), closed: false, in: false, tick: 0, tapping: false });
     this.sounds = new Sounds(game.audio, [PLACE.at[0], PLACE.at[1], PLACE.at[2] + 50]);
     this.screen = new Screen(game.root, {
       leave: () => on.out(),
@@ -161,7 +161,7 @@ export class Play {
     if (told.verdict === CHOKED) { if (mine) sounds.cough(); } else sounds.gulp(told.verdict, mine ? 1 : 0.3);
     if (!mine) return;
     if (before) screen.verdict(told.verdict, wordFor(race.rules, before, told), now);
-    if (before && told.verdict !== CHOKED && before.drinker === race.slot) this.offs.push(told.tick - (beatOf(race.rules, before, told.tick) ?? told.tick));
+    if (this.tapping && told.verdict !== CHOKED) this.offs.push(told.tick - (beatOf(race.rules, before, told.tick) ?? told.tick));
     if (told.verdict === PERFECT) stage?.perfect();
     if (told.passed === null || !before) return;
     const team = race.teams[side];
@@ -221,8 +221,9 @@ export class Play {
   sip(at, way) {
     this.game.touched(performance.now());
     if (!this.race?.ready || this.screen.veil.classList.contains('on')) return;
-    this.touches++;
+    this.tapping = true; // the computer drinks too, for whoever sleeps
     this.race.tap(at, way);
+    this.tapping = false;
   }
 
   again() {
@@ -245,8 +246,8 @@ export class Play {
     this.drank ||= !over && race.myTurn && tick > team.beat;
     if (!over) this.sounds.follow({ beat: team.beat, every: rules.paces[team.pace], tick, now, rate: rules.rate, from: race.state.start, start: begin, until: isDone(rules, team) ? tick : Infinity });
     if (this.ending && !stage.over) { stage.end(this.ending.m.won, tick); this.sounds.hush(); this.sounds.end(this.ending.m.won === side); }
-    if (this.ending && now > this.ending.at && !this.ending.shown) { this.ending.shown = true; screen.finish(this.ending.m, side, rules, this.alone, this.level, this.first, advice(rules, this.offs, this.drank ? `${this.game.phone ? 'Touche l’écran' : 'Appuie sur espace'} quand le cercle se ferme : tu bois une gorgée.` : '')); if (this.first) { save(WON, '1'); this.first = false; } }
-    if (this.wish && this.ending?.shown) screen.wished(`${this.wish.name} veut sa revanche : départ dans ${Math.max(0, Math.ceil((this.wish.until - now) / 1000))} s`);
+    if (this.ending && now > this.ending.at && !this.ending.shown) { const idle = this.drank && !this.offs.length; this.ending.shown = true; screen.finish(this.ending.m, side, rules, this.alone, this.level, this.first, advice(rules, this.offs, !idle ? '' : `${this.game.phone ? 'Touche l’écran' : 'Appuie sur espace'} quand le cercle se ferme.`), idle); if (this.first) { save(WON, '1'); this.first = false; } }
+    if (this.wish && this.ending?.shown) screen.wished(`${this.wish.name} veut sa revanche : départ dans ${Math.max(0, Math.ceil((this.wish.until - now) / 1000))} s`);
     this.words(race, team, tick, begin);
     screen.score(rules, [team, teams[1 - side]], !race.lesson);
   }

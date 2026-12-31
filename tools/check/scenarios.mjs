@@ -350,6 +350,8 @@ export const SCENARIOS = {
     await phone.stick(0, 1); await phone.seconds(0.6); await phone.stick();
     for (let i = 0; await stage() === 'come'; i++) { assert.ok(i < 60, 'nobody comes'); await phone.frames(16); }
     await face(await guide());
+    // the test turned the view, not a thumb: wherever the guide comes from, how to look around is still to be learnt
+    await phone.page.evaluate(() => { const { guide: { lesson }, yaw } = window.__S; if (lesson.last) lesson.last.yaw = yaw; });
     await shown('Réponds');
     await see('2-talk');
     await phone.tap('.t-action');

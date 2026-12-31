@@ -20,3 +20,5 @@ The names under the BDE and BDL logos stay legible while a student is within spe
 ## Where it stands
 
 Independent QA of the logo repair on dev at `2e29c9b` found that the [talk button covers the captions](img/list-action-overlap.webp) at 915 × 412 even though both logos have finished loading. The labels under Dix’It and Insomnia are behind the top edge of the button.
+
+QA on `4fb6587` reproduced this at both sizes. Stand at `[-1045, -44, 237]` in first person, yaw 180°, pitch −15°, with a student in reach.

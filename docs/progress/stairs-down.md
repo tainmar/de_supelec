@@ -1,10 +1,10 @@
 ---
 title: Going down the stairs, one walks down each step instead of jumping over them
-status: ready
+status: in-progress
 priority: P2
 domain: bugs
 gpu: no
-assignee: none
+assignee: JustinPar
 files: shared/pmove.js, crates/sim/, client/feel.js, client/main.js, test/
 ---
 

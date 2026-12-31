@@ -1,11 +1,12 @@
 ---
 title: Movement after a football connection comes back
-status: in-progress
+status: done
 priority: P2
 domain: bugs
 gpu: no
 assignee: JustinPar
-files: tools/check/scenarios.mjs, tools/check/wire.mjs
+merged: 2026-12-31 15:25
+files: tools/check/scenarios.mjs, tools/check/wire.mjs, tools/check/index.mjs
 ---
 
 ## What the player will see
@@ -35,3 +36,9 @@ The look also compares where everybody is: a player who slides without a stride 
 The second QA (31 December 2026) found everything repaired but one line: what `stoppage` notes was lost when it failed, the only time one needs it. A scenario that fails now says what it had noted until then. The inhabitants of the campus too are compared: one who slides during a cut fails `reconnection`.
 
 Without a graphics card, `reconnection` failed at "the others walk", its two looks falling on the same picture. They are now half a second of drawn pictures apart, and it passes.
+
+## Proof
+
+- The QA (31 December 2026): 32 plays out of 32 pass on pages that draw a picture every 150 to 1000 milliseconds, and `stoppage` 4 of 4 without a graphics card on a busy computer, where it was 0 of 4. Clients broken on purpose are caught: a movement that does not stop, sounds that go on, people who slide.
+- With a page that drops the thumb during a cut, `stoppage` fails and says `before: thumb 0.7 -0.7 … after: thumb 0.0 0.0`.
+- `stoppage` and `reconnection` pass without a graphics card, on a computer that computed the light at the same time.

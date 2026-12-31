@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { PlanView, apart, areaOf, atHome, placeNames } from '../client/plan.js';
-import { PLACES } from '../shared/places.js';
+import { PlanView, apart, areaOf, atHome, choices, namesOf, pinned, placeNames } from '../client/plan.js';
+import { PLACES, placeAt } from '../shared/places.js';
 import { QUESTS, cleanProgress, goalsLeft } from '../shared/quests.js';
 
 const WIDE = [743 * 2, 304 * 2], TALL = [343 * 2, 658 * 2]; // the panel of a phone, lying and standing, in pixels
@@ -75,15 +75,51 @@ test('two fingers zoom around the point between them, one finger drags, and the 
   assert.ok(school.every((p) => inside(view, p)), 'and back to the whole, everything fits again');
 });
 
+// As client/radar.js does, on the screen of a phone with two pixels to a point: the names it writes, for somebody at this height.
+const DOT = 1.9, LINE = 13 * DOT, half = (text) => (text.length * 3.4 + 3) * DOT;
+const at = (feet) => PLACES.filter(([, , , , , lo = -1e9, hi = 1e9]) => feet >= lo && feet < hi);
+const written = (view, places, feet, taken = []) => placeNames(choices(view, namesOf(places, (all, x, y) => placeAt(all, x, y, feet)), half, LINE), view.width, view.height, LINE, taken);
+const PHONES = [WIDE, [805 * 2, 321 * 2], TALL]; // 844x390, 915x412, and standing
+
 test('names never overlap, nor leave the panel', () => {
-  const view = new PlanView().frame(areaOf(PLACES, centre('BDE')), ...WIDE);
-  const all = PLACES.map(([text, x0, y0, x1, y1]) => { const [x, y] = view.at((x0 + x1) / 2, (y0 + y1) / 2); return { text, x, y, half: text.length * 6 }; });
-  const shown = placeNames(all, ...WIDE, 26, [[700, 300, 20, 20]]);
-  assert.ok(shown.length >= 8, `${shown.length} names`);
-  for (const [i, a] of shown.entries()) {
-    assert.ok(a.x >= a.half && a.x <= WIDE[0] - a.half && a.y >= 13 && a.y <= WIDE[1] - 13, a.text);
-    assert.ok(Math.abs(a.x - 700) >= a.half + 20 || Math.abs(a.y - 300) >= 33, `${a.text} on the mark`);
-    for (const b of shown.slice(i + 1)) assert.ok(Math.abs(a.x - b.x) >= a.half + b.half || Math.abs(a.y - b.y) >= 26, `${a.text} / ${b.text}`);
+  for (const [w, h] of PHONES) for (const name of ['BDE', 'Restaurant U', 'Résidence I', 'La poly']) for (const zoom of [1, 2.3, 5]) for (const feet of [17, 62, 237]) {
+    const view = new PlanView(), area = areaOf(PLACES, centre(name));
+    view.zoom = zoom; view.frame(area, w, h);
+    const box = [w / 2, h / 2, 20, 20], shown = written(view, at(feet), feet, [box]);
+    if (zoom === 1) assert.ok(shown.length >= 8, `${shown.length} names from ${name}`);
+    for (const [i, a] of shown.entries()) {
+      assert.ok(a.x >= a.half && a.x <= w - a.half && a.y >= LINE / 2 && a.y <= h - LINE / 2, a.text);
+      assert.ok(Math.abs(a.x - box[0]) >= a.half + 20 || Math.abs(a.y - box[1]) >= 20 + LINE / 2, `${a.text} on the mark`);
+      for (const b of shown.slice(i + 1)) assert.ok(Math.abs(a.x - b.x) >= a.half + b.half || Math.abs(a.y - b.y) >= LINE, `${a.text} / ${b.text}`);
+    }
+  }
+});
+
+test('each name of the plan is written over the place that has it, on every storey', () => {
+  for (const feet of [17, 62, 237, 300]) {
+    const places = at(feet), names = namesOf(places, (all, x, y) => placeAt(all, x, y, feet));
+    for (const { text, spot } of names) assert.equal(placeAt(PLACES, ...spot, feet), text, `« ${text} » at height ${feet}`);
+    // a place without a name is one that others cover whole
+    for (const place of places) {
+      if (names.some((n) => n.text === place[0])) continue;
+      const [text, x0, y0, x1, y1] = place;
+      for (let x = x0 + 20; x < x1; x += 40) for (let y = y0 + 20; y < y1; y += 40) assert.notEqual(placeAt(PLACES, x, y, feet), text, `« ${text} » could be written at ${x} ${y}`);
+    }
+    for (const [w, h] of PHONES) for (const name of ['Grand hall', 'Résidence I']) for (const zoom of [1, 1.7, 3]) {
+      const view = new PlanView();
+      view.zoom = zoom; view.frame(areaOf(PLACES, centre(name)), w, h);
+      for (const n of written(view, places, feet)) assert.equal(placeAt(PLACES, ...view.under(n.x, n.y), feet), n.text, `« ${n.text} » in ${w}x${h}, ${zoom} times larger`);
+    }
+  }
+});
+
+test('in a match, the places that players call by their names have them', () => {
+  const sites = [[167, 2166], [-1603, -1557]], me = { x: 0, y: -2300, feet: 230 }; // the campus, seen by a terrorist who comes in
+  const xs = [me.x, ...sites.map((s) => s[0])], ys = [me.y, ...sites.map((s) => s[1])], area = [Math.min(...xs) - 900, Math.min(...ys) - 1200, Math.max(...xs) + 900, Math.max(...ys) + 1200];
+  for (const [w, h] of PHONES.slice(0, 2)) {
+    const view = new PlanView().frame(area, w, h, false), letters = sites.map(([x, y]) => { const [a, b] = view.at(x, y); return [a, b - 16 * DOT, 11 * DOT, 11 * DOT]; });
+    const shown = written(view, at(me.feet).filter((p) => p[3] >= -2600), me.feet, [[w - 15 * DOT, 19 * DOT, 9 * DOT, 17 * DOT], [...view.at(me.x, me.y), 12 * DOT, 12 * DOT], ...letters]).map((n) => n.text);
+    for (const name of ['Gymnase', 'Entrée sud', 'Couloir des assos', 'Aile ouest']) assert.ok(shown.includes(name), `« ${name} » in ${w}x${h}, among ${shown.join(', ')}`);
   }
 });
 
@@ -121,5 +157,35 @@ test('the quests that are left are on the plan, each at its nearest place', () =
   for (const room of ['Amphi Mesny', 'Amphi Ferrié', 'Amphi Blondel', 'Amphi Boucherot']) {
     const here = centre(room);
     assert.deepEqual(goalsLeft(none, here).at(-1), { text: 'amphis hors Janet', ...here });
+  }
+});
+
+test('a quest that is out of the plan points towards its place, and each has its name or is counted', () => {
+  const [w, h] = WIDE, edge = 15 * DOT, self = [w / 2, h / 2], shown = (goals) => pinned(goals.map(([text, x, y]) => ({ text, x, y })), [self], w, h, DOT, half, [[...self, 12 * DOT, 12 * DOT]]);
+  const all = (goals) => {
+    const { pins, names } = shown(goals);
+    assert.equal(pins.reduce((n, p) => n + p.count, 0), goals.length, 'none is lost');
+    for (const p of pins) {
+      assert.ok(p.x >= edge - 1e-6 && p.y >= edge - 1e-6 && p.x <= w - edge + 1e-6 && p.y <= h - edge + 1e-6);
+      if (p.to !== null) assert.ok(names.some((n) => n.pin === p), `${p.text} has no name`);
+    }
+    return { pins, names };
+  };
+  // one there, one farther to the right, above
+  const { pins: [here, far] } = all([['Cratère', 300, 200], ['Gymnase', w + 400, 100]]);
+  assert.equal(here.to, null);
+  assert.ok(Math.abs(far.to) < 0.2, `${far.to}`);
+  assert.ok(Math.abs(shown([['Cratère', 700, -500]]).pins[0].to + Math.PI / 2) < 0.01, 'straight up');
+  // in the same corner, there is room for three names, one below the other
+  assert.deepEqual(all([['Cratère', -50, -40], ['Gymnase', -300, -200], ['amphis hors Janet', -90, -600]]).names.map((n) => n.text), ['Cratère', 'Gymnase', 'amphis hors Janet']);
+  // along the lower side there is not: one mark, with their number
+  const five = all([0, 1, 2, 3, 4].map((i) => [`Restaurant universitaire ${i}`, 700 + i * 4, h + 300]));
+  assert.ok(five.pins.some((p) => p.count > 1) && five.names.some((n) => /^\d quêtes$/.test(n.text)), five.names.map((n) => n.text).join(', '));
+  // wherever the fingers go, with the quests of the game
+  const me = centre('BDE'), goals = goalsLeft(cleanProgress(null), me), view = new PlanView();
+  for (let i = 0; i < 400; i++) {
+    view.zoom = 1 + (i % 11) / 2; view.dx = Math.sin(i) * 3; view.dy = Math.cos(i * 1.7) * 3;
+    view.frame(areaOf(PLACES, me), w, h);
+    all(goals.map((g) => [g.text, ...view.at(g.x, g.y)]));
   }
 });

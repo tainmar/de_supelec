@@ -34,8 +34,10 @@ Written and tested; looked at in the hall at the break, in the lecture theatres,
 - With twice as many people, two with the same body and the same top came side by side. Whoever has the same body as others now has a top one tells from theirs (`topOf` in `client/render/looks.js`). The twelve regulars keep the clothes they had.
 - More people in sight on arrival is more to download: 10.1 MB instead of 8.0 to walk on the campus, 212 requests instead of 189. The bodies come after the campus is there, the nearest first.
 
-- The second QA (31 December 2026) refused it for the triangles: 304,000 on the forecourt just after an arrival, up to 324,000 on other days, for a limit of 300,000. On a phone, the frames of the windows and the copings more than 115 metres away are no longer drawn (22,000 triangles on the forecourt at every picture, and at most 0.3 % of the pixels of a view change), and people have their lightest body from 18 metres instead of 25. At most 289,000 now on eight days.
+- The second QA (31 December 2026) refused it for the triangles: 304,000 on the forecourt just after an arrival, up to 324,000 on other days, for a limit of 300,000. On a phone, the frames of the windows and the copings more than 115 metres away are no longer drawn (22,000 triangles on the forecourt at every picture, and at most 0.3 % of the pixels of a view change), and people have their lightest body from 18 metres instead of 25. At most 290,000 now on eight days.
 - It also saw somebody close by appear a few pictures late when one turns round. The bodies of those behind the player are now ready before.
+
+- Whoever ran to a lecture could go through a door that was still shutting: about once in twelve days of the campus. A door that shuts opens again for them, and they reach for it sooner. None in 240 days since (`whoever_runs_to_a_door_finds_it_open_even_when_it_was_shutting`).
 
 ## Not done
 

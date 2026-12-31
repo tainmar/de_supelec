@@ -12,6 +12,10 @@ const SWING_MS: f64 = 520.0;
 const REACH: f64 = 80.0;
 // The people of the campus: how far ahead they reach for a door, when it shuts behind them.
 const AHEAD: f64 = 75.0;
+/// Whoever runs does it sooner: for them to find it open, that long before they are there.
+const SOONER: f64 = 0.6;
+/// How far from a door nobody is looked at.
+const FAR: f64 = 140.0;
 /// Half the width of a look: there is daylight between the two leaves of a door, right in its middle.
 const LOOK: V3 = [2.0, 2.0, 2.0];
 const HOLD_MS: f64 = 2500.0;
@@ -78,6 +82,8 @@ impl Door {
 /// Somebody of the campus on their way: where they are, and where their way takes them.
 pub trait Walker {
     fn feet(&self) -> Option<V3>;
+    /// Units a second.
+    fn pace(&self) -> f64;
     fn ahead(&mut self, distance: f64) -> [f64; 2];
 }
 
@@ -160,24 +166,27 @@ impl Doors {
     pub fn serve<W: Walker>(&mut self, people: &mut [W], now: f64, bodies: &[Body]) -> bool {
         let mut changed = false;
         for door in &mut self.all {
-            if door.swinging(now) || door.last.is_some_and(|s| s.open && s.held.is_none()) {
+            let shutting = door.last.filter(|s| !s.open && now - s.at < SWING_MS);
+            if door.swinging(now) && shutting.is_none() || door.last.is_some_and(|s| s.open && s.held.is_none()) {
                 continue;
             }
             let (min, max) = (door.min, door.max);
             let coming = people.iter_mut().any(|p| {
                 let Some([x, y, z]) = p.feet() else { return false };
-                let far = |v: f64, k: usize| v < min[k] - 120.0 || v > max[k] + 120.0;
+                let far = |v: f64, k: usize| v < min[k] - FAR || v > max[k] + FAR;
                 if z > max[2] || z + 72.0 < min[2] || far(x, 0) || far(y, 1) {
                     return false;
                 }
-                let ([tx, ty], z) = (p.ahead(AHEAD), (min[2] + max[2]) / 2.0);
+                let ([tx, ty], z) = (p.ahead(AHEAD.max(p.pace() * SOONER)), (min[2] + max[2]) / 2.0);
                 let (lo, hi) = ([min[0] - 16.0, min[1] - 16.0, min[2]], [max[0] + 16.0, max[1] + 16.0, max[2]]);
                 trace_aabb([x, y, z], [tx, ty, z], lo, hi).is_some() && door.on_line([x, y], [tx, ty], [16.0, 16.0])
             });
             let held = door.last.filter(|s| s.open).and_then(|s| s.held);
             if coming {
                 if held.is_none() {
-                    door.last = Some(Swing { open: true, at: now, held: None });
+                    // from where it is, when it was shutting
+                    let at = shutting.map_or(now, |s| now - (SWING_MS - (now - s.at)));
+                    door.last = Some(Swing { open: true, at, held: None });
                     changed = true;
                 }
                 if let Some(s) = &mut door.last {

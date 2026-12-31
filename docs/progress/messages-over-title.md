@@ -19,6 +19,6 @@ The name of the campus alone on arrival, without the last messages of the match 
 
 ## Where it stands
 
-The page empties the messages, the list of eliminations and the title in the middle of the screen when it leaves a room (`Hud.forget`), before the next one says anything, and when a match of football begins. What is said on the campus during the football is there when one comes back: it is said there.
+The page empties the messages, the list of eliminations and the title in the middle of the screen when it leaves a room (`Hud.forget`), before the next one says anything, whether the player leaves, is put out for doing nothing or loses the connection for good, and when a match of football begins. What is said on the campus during the football is there when one comes back: it is said there.
 
-The scenario `surprise` speaks on the campus, then in the match, and reads the screen each time. With the code of before it fails.
+The scenario `surprise` speaks on the campus, then in the match, then on the campus where the player is put out, and reads the screen each time. With the code of before it fails.

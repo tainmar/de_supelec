@@ -917,6 +917,9 @@ export const SCENARIOS = {
     assert.match(await colours(), /^evening/);
     assert.doesNotMatch(await said(), /Bien joué/, 'and what was said in the match, there');
     await nothingOnTheCampus();
+    await say('Je ne touche plus à rien');
+    await phone.page.evaluate(() => window.__S.link.end(4001)); // as when the server puts out whoever does nothing
+    assert.equal(await said(), '', 'whoever is put out takes nothing along either');
     await phone.page.goto(`${phone.server.url}/?debug=1`);
     await phone.until(() => !document.getElementById('campusBtn').disabled);
     assert.deepEqual(await chosen(), { autoFire: false, button: false, aimAssist: true }, 'the choice is kept for the next visit');

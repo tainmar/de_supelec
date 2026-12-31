@@ -604,7 +604,6 @@ function leaveRoom() {
   showCut();
   unlockPointer();
   hud.show(false);
-  hud.forget();
   resetGameState();
   updateClickToPlay();
   $('pcMenu').classList.add('alone');
@@ -635,6 +634,7 @@ $('nameInput').addEventListener('keydown', (e) => {
 });
 
 function resetGameState() {
+  hud.forget();
   foot.away();
   utility.clear();
   for (const b of S.bodies.values()) scene.remove(b.model.root);

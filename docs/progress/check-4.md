@@ -6,7 +6,7 @@ domain: gameplay
 gpu: no
 assignee: tainmar
 files: docs/progress/check-4.md
-asked: 2026-12-31 23:10
+asked: 2026-12-31 22:40
 ---
 
 ## What the player will see
@@ -19,7 +19,7 @@ asked: 2026-12-31 23:10
 | Les tables du RU | [alignées au cordeau](img/rows-ru-before.webp) | [un peu de travers](img/rows-ru-after.webp) |
 | Descendre un escalier du campus | les pieds en l'air entre deux marches | les pieds sur chaque marche |
 
-Le chargement du campus passe sous 10,5 Mo au lieu de 12,5 environ.
+Le campus se charge plus vite : un téléphone qui entre et reste vingt secondes reçoit 11,3 Mo au lieu de 12,55, et `crowd-weight` a encore allégé la foule depuis.
 
 ## Done when
 

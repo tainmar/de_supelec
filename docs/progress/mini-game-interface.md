@@ -1,6 +1,7 @@
 ---
 title: One interface for every mini-game
-status: in-progress
+status: done
+merged: 2026-12-31 03:32
 priority: P1
 domain: harness
 gpu: no
@@ -20,9 +21,13 @@ Nothing yet: the next mini-games come faster, start and end the same way, and al
 - A test enters and leaves each game twenty times and finds neither a listener, nor a mesh, nor a picture left behind.
 - `/?game=<name>` starts one directly, for the tests and the invitations.
 
-## Where it stands
+## Proof
 
-30 December 2026: written, on top of the reconnection (pull request #76), waiting for the QA.
+Pull request #100, accepted by the QA on 31 December 2026: every way in and out played on a computer and on an emulated phone beside `dev`, without a difference for the player. Over ten matches, 1154 to 1159 geometries, 239 to 245 textures and 152 listeners throughout; on `dev`, 1154 to 1157, 247 to 250 and 152. A toy game written from `client/games/README.md` alone took one folder and one line. Full check with #98 and #99: 41 steps of 42, all but `slow-arrival` (task `slow-arrival-crowd`). A real phone and the sound were not checked.
+
+Left aside: if the file of a game cannot be downloaded, an invitation does nothing and says nothing (`games-leftovers`).
+
+## Where it stands
 
 **The page.** `client/games/index.js` holds the list and is the only file `main.js` speaks to; `client/games/README.md` is the contract, with how « le tempo », darts and hide-and-seek plug in. A game is a class with `init(game)`, `update(dt)`, `end(reason)`, `score()` and `dispose()`. The campus lends it an element, a group in the scene and listeners, and takes them back; a game that throws is put away and the campus goes on. Football goes through it from `client/football/`, where it stays while its picture is being worked on. `/?game=football` and `/?game=football&code=ABCDE` do what `/?foot` and `/?foot=ABCDE` still do.
 

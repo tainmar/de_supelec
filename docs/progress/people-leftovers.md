@@ -33,3 +33,5 @@ Its second review adds:
 - From the 25th person in sight on, the lightest body is used at any distance, and its eyes are hollow from eight metres.
 - When `moves.glb` or `gestures.glb` fails to load once, nobody appears: it is not asked for again.
 - Indoors, bodies are too bright until the file of the light is there.
+- In the lecture theatres « Passer un examen » takes the place of « Parler » beside somebody seated: one can hardly speak to them.
+- On a very slow network (1.6 Mbit/s) the first body comes 46 s after the start, against 28 s before the campus had its crowd.

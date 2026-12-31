@@ -2,7 +2,7 @@
 //! football in the gym. On the way they walk, talk, open a door and sprint, because somebody needs them to and not because a
 //! page says so. The student is one of the people of the campus (people.rs) and goes back to their own life afterwards. What
 //! to press is shown by the browser (client/guide.js), told here of each stage.
-use crate::people::{Job, LINES, PATHS, People, Point, SEEN, direction, route};
+use crate::people::{LINES, PATHS, People, Point, SEEN, direction, route};
 use crate::ways::{ASIDE, nearest, round_to, straight, towards};
 use sim::collision::World;
 use sim::math::{V3, hypot};
@@ -195,8 +195,7 @@ impl People {
     fn set_out(&mut self, i: usize, world: &World) {
         let (from, gym) = (place(MEET), place(TO));
         self.all[i].place = gym;
-        let spot = self.free_spot(gym, Job::Student);
-        self.settle(i, spot);
+        self.settle(i);
         let (back, usual) = (self.all[i].back(), way());
         let [x, y, z, _] = back[0];
         let on = nearest(&usual, [x, y, z + 36.0]);
@@ -204,7 +203,7 @@ impl People {
             Some(way) => [&way[..], &[on.at], &usual[on.leg + 1..]].concat(),
             None => [round_to(&back, from), usual].concat(),
         };
-        whole.extend(PATHS.places[gym].way_to(spot));
+        whole.extend(self.last_steps(i));
         let p = &self.all[i];
         self.turn_to(i, &[[p.x, p.y, p.z, ASIDE], back[0]], &whole);
     }
@@ -388,7 +387,7 @@ impl People {
         }
         let person = &self.all[i];
         // their way ends at a spot of the gym, after its middle: the last points
-        let last = PATHS.places[person.place].way_to(person.spot()).len();
+        let last = self.last_steps(i).len();
         let (length, in_gym, on_pitch) = (person.length(), person.last_points(last.max(1) - 1), person.last_points(last));
         if let Some(tour) = self.tours.get_mut(&player) {
             (tour.stage, tour.since, tour.waiting) = (next, self.time, None);

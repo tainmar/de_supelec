@@ -2691,7 +2691,7 @@ function frame(now) {
       const { eye, pitch, yaw } = bench.frame(now);
       setCameraFrom(eye, pitch, yaw);
     }
-    if (S.stroll) people.update(renderTime(), dt, camera, S.world, S.worldRenderer.mirror?.visible ? S.worldRenderer : null);
+    if (S.stroll) people.update(renderTime(), dt, camera, S.world, S.worldRenderer.mirror?.visible ? S.worldRenderer : null, S.pred?.origin);
     bench?.step('gens');
     openEye(outputPass, S.worldRenderer.fineLight, filmed?.eye ?? camera.position, dt, now); // the camera of a match is behind a wall
     labels.update(camera, now, hud.hintBox, cutBox, radar.corner);

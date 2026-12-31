@@ -46,23 +46,23 @@ test('as many people as the pictures leave time for', () => {
 });
 
 // People standing where they are told, seen by a camera at the origin that looks east
-function view(people, room, phone = true) {
+function view(people, room, phone = true, act = 'stand') {
   const labels = { set() {} }, scene = new THREE.Scene(), v = new PeopleView(scene, labels, { room, far: 2600, phone });
   const camera = new THREE.PerspectiveCamera(60, 16 / 9, 1, 9000), world = { traceLine: () => ({ fraction: 1 }) };
   v.setRoster(people.map((_, i) => [i, 'eleve1', 'Élève']));
   // bodies without a mesh: only what is asked of them
-  for (const p of v.all.values()) p.body = { root: new THREE.Object3D(), level: 0, moved: 0, do() {}, settle() {}, update() { this.moved++; }, detail(l) { this.level = l; } };
+  for (const p of v.all.values()) p.body = { root: new THREE.Object3D(), level: 0, moved: 0, do() {}, settle() {}, lasts: () => 1, look(yaw) { this.gaze = yaw; }, update() { this.moved++; }, detail(l) { this.level = l; } };
   let time = 0;
   return {
-    all: v.all, camera,
+    all: v.all, camera, view: v,
     shown: () => [...v.all.values()].filter((p) => p.shown).map((p) => p.id),
     picture(yaw = 0) {
       time += 1000 / 60;
-      v.news(time, people.map(([x, y], i) => [i, x, y, 0, 0, ACTS.indexOf('stand'), 0]));
+      v.news(time, people.map(([x, y], i) => [i, x, y, 0, 0, ACTS.indexOf(act), 0]));
       camera.position.set(0, 64, 0);
       camera.lookAt(Math.cos(yaw), 64, -Math.sin(yaw));
       camera.updateMatrixWorld();
-      v.update(time, 1 / 60, camera, world);
+      v.update(time, 1 / 60, camera, world, null, this.me);
     },
   };
 }
@@ -134,4 +134,18 @@ test('each knows how many have the same body before them, and the regulars keep 
   };
   assert.deepEqual(roster(5).slice(0, 5).map((p) => [p.model, p.copy]), [['eleve1', 0], ['eleve2', 0], ['eleve1', 1], ['eleve2', 1], ['eleve1', 2]]);
   for (const passers of [46, 100]) assert.deepEqual(roster(passers).slice(-2).map((p) => [p.name, p.number, p.copy]), [['Alix', 47, undefined], ['Dominique', 48, undefined]]);
+});
+
+test('somebody seated turns the head to the player they speak to, wherever the camera is', () => {
+  const v = view([[200, 0]], new Room(9, 9), true, 'sit'), [p] = v.all.values(); // they look east
+  v.view.furnish([]);
+  v.me = [200, 60, 36]; // on their left; the camera is 200 units behind
+  v.picture();
+  assert.equal(p.body.gaze, undefined, 'nobody has said anything');
+  p.speaks = performance.now() + 5000;
+  v.picture();
+  assert.ok(Math.abs(p.body.gaze - Math.PI / 2) < 0.2, `${p.body.gaze}`);
+  v.me = [200, 600, 36];
+  v.picture();
+  assert.equal(p.body.gaze, null, 'too far away to be spoken to');
 });

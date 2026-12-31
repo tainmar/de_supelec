@@ -274,23 +274,41 @@ async fn what_is_cut_from_a_nickname_does_not_make_it_another_one() {
     assert_eq!(desk.accounts.open_session("tiers@example.com", &code, &asked).await.unwrap_err(), No::Taken);
 }
 
-/// The page that asked is closed at every moment of the change: the server drops its request.
+/// Whoever asked closes the page while the change waits for a row that is held: no clock decides, whatever the computer.
 #[tokio::test]
-async fn a_change_goes_to_its_end_when_whoever_asked_has_left() {
+async fn a_change_goes_to_its_end_when_whoever_asked_leaves_in_the_middle() {
     let desk = desk!();
     let token = desk.sign("hugo@example.com", "Hugo").await;
-    let (names, mut left) = (["Hugo", "Marc"], 0);
-    for i in 0..120 {
-        let limit = Duration::from_micros(100 * (i % 40));
-        left += u32::from(timeout(limit, desk.accounts.rename(Some(&token), names[i as usize % 2])).await.is_err());
-        sleep(Duration::from_millis(20)).await;
+    let mut hold = desk.db.begin().await.unwrap();
+    query("select from accounts for update").execute(&mut *hold).await.unwrap();
+    let asked = timeout(Duration::from_millis(100), desk.accounts.rename(Some(&token), "Marc")).await;
+    assert!(asked.is_err(), "it waits for the row");
+    hold.commit().await.unwrap();
+    let free = |name: &str| desk.accounts.name_for(&Guest::Unknown, name).is_ok();
+    for _ in 0..500 {
         let held: String = query_scalar("select name from accounts").fetch_one(&desk.db).await.unwrap();
-        for name in names {
-            let free = desk.accounts.name_for(&Guest::Unknown, name).is_ok();
-            assert_eq!(free, name != held, "{name} after {limit:?}, the account is {held}");
+        if held == "Marc" && !free("Marc") && free("Hugo") {
+            return;
         }
+        sleep(Duration::from_millis(10)).await;
     }
-    assert!(left > 10, "only {left} left before the end");
+    panic!("five seconds later, a guest is not told what the database holds");
+}
+
+/// The account is erased from another device while its change waits for the row.
+#[tokio::test]
+async fn an_account_that_is_gone_reserves_nothing() {
+    let desk = desk!();
+    let token = desk.sign("hugo@example.com", "Hugo").await;
+    let mut hold = desk.db.begin().await.unwrap();
+    query("delete from accounts").execute(&mut *hold).await.unwrap();
+    let erase = async {
+        sleep(Duration::from_millis(100)).await;
+        hold.commit().await.unwrap();
+    };
+    let (asked, ()) = tokio::join!(desk.accounts.rename(Some(&token), "Marc"), erase);
+    assert_eq!(asked.unwrap_err(), No::SignedOut);
+    assert!(desk.accounts.name_for(&Guest::Unknown, "Marc").is_ok());
 }
 
 async fn call(app: &Router, method: &str, path: &str, cookie: &str, body: Value) -> (StatusCode, String, Value) {

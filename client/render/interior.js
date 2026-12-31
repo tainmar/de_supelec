@@ -11,6 +11,7 @@ const CORRIDORS = [[-1168, -246, -963, 481], [1061, -245, 1266, 481], [981, 1234
 const SPORTS = [[-602, 1041, 724, 3200], [-870, 2335, -629, 3006]]; // the gym and the weight room, downstairs
 const JANET = { x: [-2010, -236], y: [4100, 5262] };
 const PAINT = new Set(['fifties_wall03', 'murblanc', 'generic99', 'enjoy', 'enjoymirror', 'enjoyblak', 'enjoyblakmirror']); // the painted walls: one paint, or the two sides of a corridor differ
+const POLY = [-6264, 2618, -4600, 4282]; // the party hall
 const CEILING_Z = 395, FLOOR_Z = 237;
 
 const within = ([x0, y0, x1, y1], x, y, m = 0) => x >= x0 - m && x <= x1 + m && y >= y0 - m && y <= y1 + m;
@@ -33,6 +34,7 @@ export function lookOf(name, lo, hi, n, fine = false, outdoors = false) {
   }
   const better = fine && fineLook(name, lo, hi, n, x, y, outdoors);
   if (better) return better;
+  if (name === 'core_urban_027' && within(POLY, x, y)) return { look: 'corridor_ceiling', flat: true };
   if (name === 'core_urban_027' && Math.abs(lo[2] - CEILING_Z) < 2) {
     if (CORRIDORS.some((c) => within(c, x, y) && hi[0] - lo[0] < 260 && lo[1] > c[1] - 5 && hi[1] < c[3] + 5)) return { look: 'corridor_ceiling', flat: true };
     if (HALL.some((h) => within(h, x, y)) && !within(STAND, x, y)) return { look: 'hall_ceiling', flat: true };
@@ -56,6 +58,7 @@ function fineLook(name, lo, hi, n, x, y, outdoors) {
   if (name === 'kerb') return { look: 'step' };
   if (name === 'sign_supelec' && inShowcase(lo, hi)) return { look: 'sign_south' };
   if (!outdoors) return null;
+  if (name === 'rez_white' && within(POLY, x, y) && Math.abs(n[2]) < 0.1) return { look: 'cladding' };
   if (!school) return name.startsWith('rez1') ? { look: 'render1' } : name === 'rez_white' || name === 'flat_wall' ? { look: 'render2', flat: Math.abs(n[2]) > 0.9 } : name === 'rez2_win' || name === 'rez2_bay' ? { look: 'infill' } : null;
   if (name === 'rez_white' && inShowcase(lo, hi) && lo[2] < 300 && Math.abs(n[2]) < 0.1) return { look: 'post' };
   if (name === 'facade' || name === 'rez_white' || name === 'acrotere') return n[2] < -0.9 ? { look: 'soffit', flat: true } : { look: 'precast' };

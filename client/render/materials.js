@@ -69,6 +69,9 @@ Object.assign(PHOTO, {
   lab_floor: { id: 'darkFloor', size: 192, tint: [0.82, 1, 1.3], normal: 0.4, wear: 0.25, gloss: 1.1, f0: 0.08 }, // lab « La fosse »: blue-black lino, polished by the steps
   lab_beam: { id: 'paleWood', size: 110, tint: [0.92, 0.46, 0.16], normal: 0.4, wear: 0.2, bounce: 0.3 }, // glued timber
   lab_green: { id: 'plaster', size: 128, tint: [0.03, 0.42, 0.17], normal: 0.2 },
+  poly_ceiling: { id: 'paleWood', size: 150, tint: [0.98, 0.56, 0.26], normal: 0.4, wear: 0.15, bounce: 0.3 }, // « La poly »: panels between the beams
+  poly_band: { id: 'paint', size: 90, tint: [0.42, 0.085, 0.045], normal: 0.5, wear: 0.08 },
+  poly_grey: { id: 'paint', size: 90, tint: [0.22, 0.23, 0.25], normal: 0.5, wear: 0.06, gloss: 1.2 },
   bib_panel: { id: 'creamPanel', size: 96, tint: [1, 1, 1], normal: 1, ...PLINTH },
   bib_yellow: { id: 'plaster', size: 128, tint: [0.951, 0.72, 0.152], normal: 0.2 },
   bib_table: { id: 'plaster', size: 128, tint: [0.951, 0.9, 0.703], normal: 0.05, wear: 0.12 },
@@ -99,6 +102,7 @@ Object.assign(PHOTO, {
   soffit: { id: 'precast', size: 126, tint: [0.86, 0.85, 0.82], normal: 1, wear: 0.12 },
   step: { id: 'precast', size: 90, tint: [0.66, 0.65, 0.63], normal: 1.4, wear: 0.4 },
   render1: { id: 'precast', size: 150, tint: [1.12, 1.09, 0.98], normal: 1.4, wear: 0.3, runs: { rain: 1, joints: [0, 0, 120, 180] } },
+  cladding: { id: 'precast', size: 150, tint: [1.14, 1.12, 1.06], normal: 0.8, wear: 0.15, runs: { rain: 0.6, joints: [168, 0, 56.67, 182] } }, // « La poly »: white panels
   render2: { id: 'precast', size: 150, tint: [1.12, 1.09, 0.98], normal: 1.4, wear: 0.3, runs: { rain: 1, joints: [0, 0, 125, 185] } },
   infill: { id: 'paint', size: 90, tint: [0.045, 0.053, 0.072], normal: 0.6, wear: 0.2, gloss: 1.4 },
   hall_floor: { id: 'stonestrips', size: 190, tint: [1.12, 1.31, 1.56], normal: 0.8, wear: 0.1, gloss: 1.05, f0: 0.09 },
@@ -151,6 +155,7 @@ export const GRAIN = {
   kerb: concrete, facade: concrete, rez1_facade: concrete, rez1_end: concrete, red_concrete: { ...tarmac, amount: 0.6 }, acrotere: { ...plastered, amount: 0.35, wear: 0.07 },
   rez_white: { ...plastered, amount: 0.35, wear: 0.07 }, rez2_win: plastered, rez2_bay: plastered, rez2_side: plastered,
   sign_south: { id: 'precast', size: 126, amount: 0.6, wear: 0.2 },
+  poly_floor: { ...concrete, amount: 0.35 }, poly_base: { ...concrete, amount: 0.3 },
   sand: { id: 'gravel', size: 60, amount: 0.35 }, tk_fabric: concrete, carrelage: { ...concrete, amount: 0.4 },
 };
 

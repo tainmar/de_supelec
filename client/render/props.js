@@ -4,7 +4,7 @@ import { FACE_INTS, FACE_FLOATS } from '/shared/mapdata.js';
 import { baseTextureName } from './textures.js';
 
 const WALLS = new Set(['murrouge', 'murorange', 'murvert', 'murblanc', 'fifties_wall03', 'generic99', 'generic102b', 'c1a4_silo2b', 'bib_panel', 'rez_white', 'cstrike_ca2st', 'c1a0_labglu']);
-const DOORS = new Set(['c1a1_dr1b', 'c1a3firedr01', 'core_urban_090']);
+const DOORS = new Set(['c1a1_dr1b', 'c1a3firedr01', 'core_urban_090', 'poly_door']);
 
 // Pictures of the sheet: x, y, w, h in a 1024 x 1024 canvas.
 const SHEET = {

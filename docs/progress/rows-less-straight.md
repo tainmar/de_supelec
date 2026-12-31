@@ -5,7 +5,7 @@ priority: P2
 domain: graphics
 gpu: no
 assignee: OrqueStoique21
-merged: 2026-12-31 19:51
+merged: 2026-12-31 19:58
 files: maps/src/, tools/map/settle.mjs
 ---
 

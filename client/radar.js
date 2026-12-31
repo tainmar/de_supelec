@@ -4,7 +4,7 @@
 import { FACE_INTS, FACE_FLOATS } from '/shared/mapdata.js';
 import { PLACES, RENNES, placeAt } from '/shared/places.js';
 import { GATES } from '/shared/campus.js';
-import { PlanView, apart, areaOf, atHome, placeNames } from './plan.js';
+import { PlanView, aim, apart, areaOf, atHome, choices, namesOf, pinned, placeNames } from './plan.js';
 
 const STOREY = { rennes: 168, else: 220 }, GROUND = 17; // from one floor to the next
 const SHUT = new Set(['La poly', 'La coopé', 'Toilettes', 'Le stu', 'La radio']); // open on the campus only
@@ -42,7 +42,7 @@ export class Radar {
     this.gate = GATES[id]?.at; // to the other campus
     this.high = STOREY[id] ?? STOREY.else;
     this.places = id === 'rennes' ? RENNES : PLACES.filter(([name, , , x1]) => id === 'campus' || ((x1 < -2600) === (id === 'residences') && !SHUT.has(name)));
-    this.storeys.clear(); this.kept = this.joined = null; this.home = undefined;
+    this.storeys.clear(); this.kept = this.joined = this.written = null; this.home = undefined;
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     const I = map.faceInts, V = map.verts;
     for (let i = 0; i < I.length; i += FACE_INTS) {
@@ -195,32 +195,36 @@ export class Radar {
     ctx.drawImage(this.ground(v, picture, match), 0, 0);
     ctx.font = `600 ${11 * dot}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     // what is left to do comes first, then the sites and oneself, then the largest places
-    const width = (text) => ctx.measureText(text).width / 2 + 3 * dot, left = goals ? goals(me) : [], north = [c.width - 15 * dot, 19 * dot];
-    const [, self, ...spots] = apart([north, v.at(me.x, me.y), ...left.map((g) => v.at(g.x, g.y))], c.width, c.height, 15 * dot, 25 * dot);
-    const pins = left.map(({ text }, i) => ({ text, px: spots[i][0], py: spots[i][1] }));
-    const taken = [[...self, 12 * dot, 12 * dot], ...pins.map((p) => [p.px, p.py, 9 * dot, 9 * dot]), ...this.sites.map((s) => { const [x, y] = v.at(s.x, s.y); return [x, y - 16 * dot, 11 * dot, 11 * dot]; })];
-    const names = pins.map(({ text, px, py }) => { const half = width(text); return { text, x: Math.max(half, Math.min(c.width - half, px)), y: py + (py > c.height - 26 * dot || (py < self[1] && self[1] - py < 34 * dot && Math.abs(px - self[0]) < half + 12 * dot) ? -17 : 17) * dot, half, goal: true }; });
-    const size = ([, ax, ay, bx, by]) => (bx - ax) * (by - ay);
-    for (const [text, x0, y0, x1, y1, lo = -1e9, hi = 1e9] of this.places.slice().sort((p, q) => size(q) - size(p))) {
-      if (me.feet < lo || me.feet >= hi) continue;
-      const [x, y] = v.at((x0 + x1) / 2, (y0 + y1) / 2);
-      names.push({ text, x, y, half: width(text) });
-    }
+    const half = (text) => ctx.measureText(text).width / 2 + 3 * dot, north = [c.width - 15 * dot, 19 * dot], mine = v.at(me.x, me.y);
+    const self = aim(mine, apart([north, mine], c.width, c.height, 15 * dot, 25 * dot)[1], c.width, c.height, 15 * dot);
+    const taken = [[...north, 9 * dot, 17 * dot], [self.x, self.y, 12 * dot, 12 * dot], ...this.sites.map((s) => { const [x, y] = v.at(s.x, s.y); return [x, y - 16 * dot, 11 * dot, 11 * dot]; })];
+    if (this.gate) taken.push([...v.at(...this.gate), 7 * dot, 9 * dot]);
+    const { pins, names } = pinned((goals ? goals(me) : []).map((g) => { const [x, y] = v.at(g.x, g.y); return { text: g.text, x, y }; }), [north, [self.x, self.y]], c.width, c.height, dot, half, taken);
+    taken.push(...pins.map((p) => [p.x, p.y, 9 * dot, 9 * dot]), ...names.map((n) => [n.x, n.y, n.half, 6.5 * dot]));
     ctx.lineWidth = 3 * dot; ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
-    for (const n of placeNames(names, c.width, c.height, 13 * dot, taken)) {
-      ctx.fillStyle = n.goal ? '#ffd23f' : '#ffe9c4';
-      ctx.strokeText(n.text, n.x, n.y); ctx.fillText(n.text, n.x, n.y);
+    for (const [color, list] of [['#ffd23f', names], ['#ffe9c4', placeNames(choices(v, this.names(me.feet), half, 13 * dot), c.width, c.height, 13 * dot, taken)]]) {
+      ctx.fillStyle = color;
+      for (const n of list) { ctx.strokeText(n.text, n.x, n.y); ctx.fillText(n.text, n.x, n.y); }
     }
     for (const s of this.sites) { const [x, y] = v.at(s.x, s.y); this.letter(ctx, x, y - 16 * dot, s.name, dot * 1.2); }
     if (this.gate) this.ring(ctx, ...v.at(...this.gate), dot * 1.2);
-    for (const p of pins) this.letter(ctx, p.px, p.py, '!', dot, '#ffd23f', '#1a1a1a');
+    for (const p of pins) this.goal(ctx, p, dot);
     if (bomb) this.bomb(ctx, ...v.at(bomb.x, bomb.y), dot);
     for (const m of mates) this.arrow(ctx, ...v.at(m.x, m.y), v.angle(m.yaw), TEAM_COLOR[m.team], 7 * dot);
-    ctx.fillStyle = 'rgba(90, 170, 255, 0.35)'; ctx.strokeStyle = '#7fc0ff'; ctx.lineWidth = 1.5 * dot;
-    ctx.beginPath(); ctx.arc(...self, 15 * dot, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    this.arrow(ctx, ...self, v.angle(me.yaw), '#ffffff', 9 * dot);
+    if (self.to === null) {
+      ctx.fillStyle = 'rgba(90, 170, 255, 0.35)'; ctx.strokeStyle = '#7fc0ff'; ctx.lineWidth = 1.5 * dot;
+      ctx.beginPath(); ctx.arc(self.x, self.y, 15 * dot, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+    } else this.drop(ctx, self, dot, '#1f3a56', '#7fc0ff');
+    this.arrow(ctx, self.x, self.y, v.angle(me.yaw), '#ffffff', (self.to === null ? 9 : 5.5) * dot);
     this.arrow(ctx, c.width - 14 * dot, 26 * dot, v.angle(Math.PI / 2), '#eef1f5', 7 * dot); // the north
     ctx.fillStyle = '#eef1f5'; ctx.font = `700 ${10 * dot}px system-ui, sans-serif`; ctx.fillText('N', c.width - 14 * dot, 10 * dot);
+  }
+
+  // The names one may read at this height, kept as long as the same places are there.
+  names(feet) {
+    const here = this.places.filter(([, , , , , lo = -1e9, hi = 1e9]) => feet >= lo && feet < hi);
+    if (this.written?.here.length !== here.length || this.written.here.some((p, i) => p !== here[i])) this.written = { here, names: namesOf(here, (places, x, y) => placeAt(places, x, y, feet)) };
+    return this.written.names;
   }
 
   // The storey as the view shows it, kept until the view changes: turning it takes the processor longer than all the rest.
@@ -267,6 +271,23 @@ export class Radar {
   ring(ctx, x, y, dot) {
     ctx.fillStyle = 'rgba(120, 200, 255, 0.55)'; ctx.strokeStyle = '#e8f6ff'; ctx.lineWidth = 1.5 * dot;
     ctx.beginPath(); ctx.ellipse(x, y, 5 * dot, 7 * dot, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  }
+
+  // What is left to do: a full disc on its place; when that is out of the plan, a dark one with a tip towards it.
+  goal(ctx, p, dot) {
+    const text = p.count > 1 ? String(p.count) : '!';
+    if (p.to === null) { this.letter(ctx, p.x, p.y, text, dot, '#ffd23f', '#1a1a1a'); return; }
+    this.drop(ctx, p, dot, '#2b2410', '#ffd23f');
+    ctx.fillStyle = '#ffd23f'; ctx.font = `800 ${11 * dot}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, p.x, p.y + dot * 0.5);
+  }
+
+  // A disc with a tip in the direction `to`.
+  drop(ctx, { x, y, to }, dot, color, line) {
+    ctx.fillStyle = color; ctx.strokeStyle = line; ctx.lineWidth = 1.8 * dot;
+    ctx.beginPath(); ctx.arc(x, y, 8.5 * dot, to + 0.75, to - 0.75 + Math.PI * 2);
+    ctx.lineTo(x + Math.cos(to) * 14.5 * dot, y + Math.sin(to) * 14.5 * dot);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
   }
 
   bomb(ctx, x, y, dot) {

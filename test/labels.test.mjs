@@ -34,10 +34,24 @@ test('while the network is away, no bubble goes behind the banner that says so',
   labels.update(camera, 0);
   assert.ok(['a', 'b', 'c'].some((id) => over(box(id), banner)), 'one would');
   const aside = box('d');
-  labels.update(camera, 0, null, banner);
+  labels.update(camera, 0, null, [banner]);
   for (const id of ['a', 'b', 'c']) assert.ok(!over(box(id), banner) && box(id).top > banner.bottom, id);
   for (const [p, q] of [['a', 'b'], ['b', 'c'], ['a', 'c']]) assert.ok(!over(box(p), box(q)), p + q);
   assert.deepEqual(box('d'), aside, 'the one beside it stays above its head');
+});
+
+test('an invitation to a match does not cover what somebody says, with a lost network either', () => {
+  const labels = new Labels({ clientWidth: 844, clientHeight: 390, append() {} }), camera = new PerspectiveCamera(60, 844 / 390, 1, 9000);
+  const invitation = { left: 214, right: 726, top: 8, bottom: 58 }, cut = { left: 340, right: 505, top: 74, bottom: 102 };
+  camera.updateMatrixWorld();
+  labels.set('a', 'speech', 'Léo', 'Salut ! Tu viens d’arriver ?', (v) => v.set(0, 45, -100));
+  const top = () => { const l = labels.all.get('a'); return l.y - l.h * l.k; };
+  labels.update(camera, 0);
+  assert.ok(top() < invitation.bottom, 'it would');
+  labels.update(camera, 0, null, [invitation]);
+  assert.ok(top() > invitation.bottom && top() < cut.top);
+  labels.update(camera, 0, null, [cut, invitation]);
+  assert.ok(top() > cut.bottom, 'below both');
 });
 
 test('a bubble goes beside the small map, not behind it', () => {
@@ -49,13 +63,13 @@ test('a bubble goes beside the small map, not behind it', () => {
     labels.set('a', 'speech', 'Élève', 'Salut !', (v) => v.set(side * 100, 35, -100));
     labels.update(camera, 0);
     assert.ok(over(box(), map), 'it would');
-    labels.update(camera, 0, null, null, map);
+    labels.update(camera, 0, null, [], map);
     assert.ok(!over(box(), map) && box().left > 0 && box().right < 844);
     // low enough, it stays above its head
     labels.set('a', 'speech', 'Élève', 'Salut !', (v) => v.set(side * 100, -20, -100));
     labels.update(camera, 0);
     const alone = box();
-    labels.update(camera, 0, null, null, map);
+    labels.update(camera, 0, null, [], map);
     assert.deepEqual(box(), alone);
   }
 });

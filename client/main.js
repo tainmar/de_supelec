@@ -602,11 +602,12 @@ function lastVisit() {
 
 // No news from the server, for now: nothing moves, and the screen says why.
 const isCut = () => !!S.link?.lost;
-let cutBox = null; // where it says so: the bubbles leave that place free
-function showCut() {
-  $('cut').classList.toggle('hidden', !(S.connected && (isCut() || games.cut)));
-  cutBox = $('cut').classList.contains('hidden') ? null : $('cut').getBoundingClientRect();
-}
+function showCut() { $('cut').classList.toggle('hidden', !(S.connected && (isCut() || games.cut))); }
+// Where it says so, and where one is invited to a match: the bubbles leave these places free. The size of the picture, each
+// other and an open chat move them.
+let banners = [];
+const banner = new ResizeObserver(() => { banners = [$('cut'), $('gameNotice')].map((el) => el.getBoundingClientRect()).filter((box) => box.width); });
+for (const id of ['game', 'cut', 'gameNotice', 'chat']) banner.observe($(id));
 // Nobody walks on alone meanwhile. What is still held when the network is back counts, but not what was only tapped: no late shot.
 function onLost(lost) {
   if (lost && S.pred) S.pred.velocity = [0, 0, 0];
@@ -2694,7 +2695,7 @@ function frame(now) {
     if (S.stroll) people.update(renderTime(), dt, camera, S.world, S.worldRenderer.mirror?.visible ? S.worldRenderer : null, S.pred?.origin);
     bench?.step('gens');
     openEye(outputPass, S.worldRenderer.fineLight, filmed?.eye ?? camera.position, dt, now); // the camera of a match is behind a wall
-    labels.update(camera, now, hud.hintBox, cutBox, radar.corner);
+    labels.update(camera, now, hud.hintBox, banners, radar.corner);
     utility.update(serverNow(), camera, S.world);
     effects.update(dt);
     S.worldRenderer.update(camera, S.cafe, serverNow(), filmed?.eye);

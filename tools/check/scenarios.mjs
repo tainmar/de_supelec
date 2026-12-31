@@ -425,6 +425,35 @@ export const SCENARIOS = {
     note(Object.entries(times).map(([k, t]) => `${k} ${t} s`).join(', '));
   },
 
+  // Somebody starts a match at the very moment when the student who came for the newcomer speaks: one can read both.
+  async invitation(phone, { shot }) {
+    await phone.enter();
+    await phone.settle();
+    const speaks = () => phone.page.evaluate(() => { const { guide, people } = window.__S, l = people.labels.all.get('p' + guide.who); return !!l?.on && l.kind === 'speech'; });
+    await phone.stick(0, 1); await phone.seconds(0.6); await phone.stick();
+    for (let i = 0; !await speaks(); i++) {
+      assert.ok(i < 80, 'nobody speaks to them');
+      await phone.page.evaluate(() => { const { guide, people, pred, yaw } = window.__S, to = people.all.get(guide.who)?.pos; window.__S.yaw = to ? (Math.atan2(to[1] - pred.origin[1], to[0] - pred.origin[0]) * 180 / Math.PI + 360) % 360 : yaw; });
+      await phone.frames(12);
+    }
+    await phone.page.evaluate(() => { window.__S.pitch = 14; }); // a phone held low: their bubble goes up to the top of the picture
+    await phone.frames(4);
+    const other = new WebSocket(phone.server.url.replace('http', 'ws') + '/ws');
+    try {
+      await new Promise((ok) => other.on('open', ok));
+      other.send(JSON.stringify({ t: 'create', name: 'Quelqu’un', map: 'de_supelec' }));
+      for (let i = 0; !await phone.visible('#gameNotice'); i++) { assert.ok(i < 60, 'no invitation'); await phone.frames(4); }
+      const bad = [];
+      for (const [width, height] of [[667, 375], [844, 390], [915, 412]]) {
+        await phone.page.setViewportSize({ width, height });
+        await sleep(100); await phone.frames(3);
+        bad.push(...await hiddenBy(phone, 'gameNotice', '.label.speech', '#guideHint:not(.hidden)'));
+        await phone.frames(2, 16, { drawn: true }); await shot(`invitation ${width}x${height}`);
+      }
+      assert.deepEqual(bad, [], 'behind the invitation');
+    } finally { other.close(); }
+  },
+
   // Janet offers the safety slide, then Ferrié offers the full exam.
   async exam(phone, { shot }) {
     await phone.enter();
@@ -1783,4 +1812,4 @@ export const SCENARIOS = {
     assert.deepEqual(bad, []);
   },
 };
-export const OPTIONS = { football: { query: 'foot' }, upright: { query: 'foot' }, games: { query: 'game=football' }, match: { query: 'cs' }, bench: { query: 'bench', sharp: 2 }, quality: { quality: '', sharp: 3 }, objects: { touch: false }, newcomer: { newcomer: true } };
+export const OPTIONS = { football: { query: 'foot' }, upright: { query: 'foot' }, games: { query: 'game=football' }, match: { query: 'cs' }, bench: { query: 'bench', sharp: 2 }, quality: { quality: '', sharp: 3 }, objects: { touch: false }, newcomer: { newcomer: true }, invitation: { newcomer: true } };

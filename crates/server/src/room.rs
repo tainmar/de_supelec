@@ -488,8 +488,11 @@ impl Room {
         // whatever was on its way to them may never have arrived
         (p.last_world_version, p.last_people, p.roster_due) = (0, 0, true);
         // the one who shows them around went on meanwhile, or gave up
-        if let Some((people, tour)) = self.campus.as_ref().and_then(|c| Some((&c.people, c.people.tours.get(&p.id)?))) {
-            p.tell(json!({ "e": "guide", "s": tour.stage.name(), "n": people.all[tour.person].id }));
+        if let Some(campus) = &mut self.campus
+            && let Some(tour) = campus.people.tours.get_mut(&p.id)
+        {
+            p.tell(json!({ "e": "guide", "s": tour.stage.name(), "n": campus.people.all[tour.person].id }));
+            tour.show_again();
         }
         let lately = |at: f64| self.time - at < rules::COME_BACK * 1000.0;
         if let Some((_, grade)) = p.grade.as_ref().filter(|(at, _)| lately(*at)) {

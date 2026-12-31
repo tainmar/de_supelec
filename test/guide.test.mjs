@@ -22,11 +22,11 @@ test('the first minute is for those who have never been here, and came for no ot
 });
 
 // Plays the same thing for a while, ten pictures a second. at: moves from the picture before, turn: degrees per second.
-function live(lesson, seconds, { speed = 0, turn = 0, away = 200, waits = false, action = null } = {}) {
+function live(lesson, seconds, { speed = 0, turn = 0, away = 200, waits = false, line = false, action = null } = {}) {
   const me = lesson.me ??= { pos: [0, 0, 0], yaw: 0 }, seen = [];
   for (let t = 0; t < seconds; t += 0.1) {
     me.pos[0] += speed * 0.1; me.yaw = (me.yaw + turn * 0.1 + 360) % 360;
-    const g = lesson.step(0.1, { ...me, speed, away, waits, action });
+    const g = lesson.step(0.1, { ...me, speed, away, waits, line, action });
     if (seen.at(-1) !== g) seen.push(g);
   }
   return seen;
@@ -48,6 +48,26 @@ test('one gesture at a time, only when it is of use, and gone once made', () => 
   assert.equal(live(l, 1.5, { away: 350, waits: true }).at(-1), null, 'they stop for a moment');
   assert.equal(live(l, 1, { away: 350, waits: true }).at(-1), 'follow', 'the guide waits for them');
   assert.equal(live(l, 1, { away: 340 }).at(-1), null, 'on their way again');
+});
+
+test('while the way to the guide shows on the floor, that is all there is to say', () => {
+  const l = new Lesson();
+  l.stage = 'lead';
+  assert.equal(live(l, 1, { line: true }).at(-1), 'line', 'even to somebody who has never looked round');
+  l.stage = 'run';
+  assert.deepEqual(live(l, 1, { line: true }), ['line']);
+  assert.equal(live(l, 1).at(-1), 'run', 'they see each other again');
+});
+
+test('the line lies on every step of the stairs, from the one who follows it to its end, and stays when they walk on', async () => {
+  const { laid } = await import('../client/render/trail.js'), stairs = (x) => -Math.floor(Math.min(Math.round(x), 119) / 12) * 8;
+  const way = [[0, 0, 0], [120, 0, -80], [120, 60, -80]], line = laid(way, stairs);
+  assert.equal(line.length, 18);
+  assert.deepEqual(line.at(-1), [120, 60, stairs(119), 0]);
+  assert.ok(line.every(([x, , z]) => z === stairs(x)), 'on the floor and not on the slope between its two ends');
+  for (let i = 1; i < line.length; i++) assert.equal(line[i - 1][3] - line[i][3], 10, 'the same distance from one point to the next, round the corner too');
+  const later = laid([[33, 0, -22], ...way.slice(1)], stairs);
+  assert.deepEqual(later.map((p) => p.map(Math.round)), line.slice(-later.length).map((p) => p.map(Math.round)), 'measured from its end: the strokes do not jump when it is told again');
 });
 
 test('who knows the gestures already is told nothing', () => {

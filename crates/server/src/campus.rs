@@ -80,6 +80,11 @@ impl Room {
             if let Some(stage) = campus.people.lead(id, p.sim.origin, p.sim.velocity, world, |d| doors[d].is_open()) {
                 p.tell(json!({ "e": "guide", "s": stage.name() }));
             }
+            if let Some(way) = campus.people.way_to_show(id, p.sim.origin, world) {
+                p.tell(
+                    json!({ "e": "way", "p": way.iter().map(|q| [q[0].round(), q[1].round(), q[2].round()]).collect::<Vec<_>>() }),
+                );
+            }
             // nobody shuts a door that a player opened: there would be nothing left to learn after the first newcomer
             for d in campus.people.doors_to_find_shut(id, &visitors) {
                 self.world_version += u64::from(self.doors.let_go(d, self.time));

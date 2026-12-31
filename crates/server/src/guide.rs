@@ -3,7 +3,7 @@
 //! page says so. The student is one of the people of the campus (people.rs) and goes back to their own life afterwards. What
 //! to press is shown by the browser (client/guide.js), told here of each stage.
 use crate::people::{LINES, PATHS, People, Point, SEEN, direction, route};
-use crate::ways::{ASIDE, nearest, round_to, straight, towards};
+use crate::ways::{ASIDE, corners, nearest, round_to, straight, towards};
 use sim::collision::World;
 use sim::math::{V3, hypot};
 use sim::player::Body;
@@ -25,6 +25,7 @@ const SIDE_BY_SIDE: f64 = 130.0; // two doors of the same wall that lead to the 
 const AT_THE_DOOR: f64 = 700.0; // whoever is that near may have opened it just now, or get there before it has shut
 const AHEAD: f64 = 25.0; // they stop that much before a corner hides them
 const PATIENCE: f64 = 2500.0; // ms, for somebody they are about to lose sight of
+const LOST: f64 = 3500.0; // ms out of sight, after which the way to them shows on the floor
 const BEFORE_DOOR: f64 = 118.0; // further than the people reach for a door
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -79,6 +80,8 @@ pub struct Tour {
     end: f64,
     /// since when a corner is between them
     hidden: Option<f64>,
+    /// the way to the guide shows on the floor
+    shown: bool,
     /// since when one waits for them, and when one last called
     waiting: Option<f64>,
     called: f64,
@@ -86,6 +89,10 @@ pub struct Tour {
 }
 
 impl Tour {
+    /// The newcomer comes back after a cut: what was shown last may never have arrived.
+    pub fn show_again(&mut self) {
+        self.shown = false;
+    }
     fn opened(&self, open: impl Fn(usize) -> bool) -> Option<Point> {
         self.doorways.iter().find(|(d, _)| open(*d)).map(|(_, at)| *at)
     }
@@ -147,6 +154,7 @@ impl People {
             opened_it: false,
             end: 0.0,
             hidden: None,
+            shown: false,
             waiting: None,
             called: 0.0,
             remarks: [false; 2],
@@ -353,6 +361,32 @@ impl People {
         }
         self.begin(player, i, stage, next, world, &open);
         Some(next)
+    }
+
+    /// The way from a newcomer to the guide they have lost sight of, on the floor: what to show them from now on, nothing once
+    /// they see each other. None: what is shown stays.
+    pub fn way_to_show(&mut self, player: u32, o: V3, world: &World) -> Option<Vec<Point>> {
+        let time = self.time;
+        let tour = self.tours.get_mut(&player)?;
+        let lost = matches!(tour.stage, Stage::Lead | Stage::Run) && tour.hidden.is_some_and(|since| time - since > LOST);
+        if !lost {
+            return std::mem::take(&mut tour.shown).then(Vec::new);
+        }
+        if tour.shown && time - tour.looked < 500.0 {
+            return None;
+        }
+        (tour.looked, tour.sought) = (time, o);
+        let i = tour.person;
+        let back = self.all[i].back();
+        let way = towards(world, &back, o, REACH).map(|mut way| {
+            way.reverse();
+            corners(&way)
+        });
+        let tour = self.tours.get_mut(&player)?;
+        (tour.shown || way.is_some()).then(|| {
+            tour.shown = way.is_some();
+            way.unwrap_or_default()
+        })
     }
 
     fn begin(&mut self, player: u32, i: usize, before: Stage, next: Stage, world: &World, open: &impl Fn(usize) -> bool) {

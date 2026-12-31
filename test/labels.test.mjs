@@ -40,6 +40,26 @@ test('while the network is away, no bubble goes behind the banner that says so',
   assert.deepEqual(box('d'), aside, 'the one beside it stays above its head');
 });
 
+test('a bubble goes beside the small map, not behind it', () => {
+  const camera = new PerspectiveCamera(60, 844 / 390, 1, 9000);
+  camera.updateMatrixWorld();
+  for (const [side, map] of [[1, { left: 736, right: 832, top: 8, bottom: 126 }], [-1, { left: 12, right: 108, top: 56, bottom: 174 }]]) {
+    const labels = new Labels({ clientWidth: 844, clientHeight: 390, append() {} }), box = () => { const l = labels.all.get('a'); return { left: l.x - l.w * l.k / 2, right: l.x + l.w * l.k / 2, top: l.y - l.h * l.k, bottom: l.y }; };
+    const over = (p, q) => p.left < q.right && p.right > q.left && p.top < q.bottom && p.bottom > q.top;
+    labels.set('a', 'speech', 'Élève', 'Salut !', (v) => v.set(side * 100, 35, -100));
+    labels.update(camera, 0);
+    assert.ok(over(box(), map), 'it would');
+    labels.update(camera, 0, null, null, map);
+    assert.ok(!over(box(), map) && box().left > 0 && box().right < 844);
+    // low enough, it stays above its head
+    labels.set('a', 'speech', 'Élève', 'Salut !', (v) => v.set(side * 100, -20, -100));
+    labels.update(camera, 0);
+    const alone = box();
+    labels.update(camera, 0, null, null, map);
+    assert.deepEqual(box(), alone);
+  }
+});
+
 test('a « ? » does not start a line alone', () => {
   assert.equal(typeset('Tu cherches le « vieux PC » ? Moi aussi !'), 'Tu cherches le «\u00a0vieux PC\u00a0»\u00a0? Moi aussi\u00a0!');
   assert.equal(typeset('Oui. Non'), 'Oui. Non');

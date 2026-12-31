@@ -65,8 +65,8 @@ export class Labels {
   remove(key) { this.all.get(key)?.el.remove(); this.all.delete(key); }
   clear() { for (const key of [...this.all.keys()]) this.remove(key); }
 
-  // free: a place that bubbles leave free, { left, right, top, bottom }, or null. banner: the same, at the top of the picture
-  update(camera, now, free = null, banner = null) {
+  // free: a place that bubbles leave free, { left, right, top, bottom }, or null. banner: the same, at the top of the picture. map: the same, in a corner of it
+  update(camera, now, free = null, banner = null, map = null) {
     const w = this.layer.clientWidth, h = this.layer.clientHeight, shown = [];
     for (const [key, l] of this.all) {
       if (now > l.until) { this.remove(key); continue; }
@@ -88,6 +88,7 @@ export class Labels {
         const margin = 6 + l.w * l.k / 2;
         l.x = Math.max(margin, Math.min(w - margin, l.x));
         l.y = Math.max(6 + l.h * l.k, Math.min(h - 10, l.y));
+        if (map && l.y - l.h * l.k < map.bottom && l.x + margin > map.left && l.x - margin < map.right) l.x = map.left + map.right < w ? map.right + margin : map.left - margin;
       }
     }
     if (free) for (const l of shown) {

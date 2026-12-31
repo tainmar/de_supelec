@@ -30,8 +30,9 @@ const misplaced = (phone, root) => phone.page.evaluate((root) => {
 const SIZES = [[667, 375], [844, 390], [932, 430], [375, 667], [430, 932], [1024, 768]];
 
 // A server whose time passes as the clock does, or faster: a minute goes by while the phone waits a few seconds.
-async function fastServer() {
-  const server = await startServer(), hand = new WebSocket(server.url.replace('http', 'ws') + '/ws'), { stop } = server;
+// seed: another crowd.
+async function fastServer(seed = 1) {
+  const server = await startServer({ seed }), hand = new WebSocket(server.url.replace('http', 'ws') + '/ws'), { stop } = server;
   await new Promise((ok) => { hand.on('open', ok); });
   let last = performance.now(), due = 0;
   const clock = setInterval(() => {
@@ -250,7 +251,7 @@ export const SCENARIOS = {
   },
 
   // A newcomer on a slow 4G: whoever comes to meet them is themselves from the first to the last picture, and so is everybody.
-  async 'slow-arrival'(first, { shot, note }) {
+  async 'slow-arrival'(first, { gpu, shot, note }) {
     await onABadNetwork(first, '', async (phone) => {
       await phone.cdp.send('Network.emulateNetworkConditions', { offline: false, latency: 100, downloadThroughput: 5e6 / 8, uploadThroughput: 2e6 / 8 });
       await phone.enter('Camille');
@@ -277,15 +278,34 @@ export const SCENARIOS = {
           if (guide?.shown) { seen.guide++; if (guide.body.standIn) seen.wrong.push('the guide is not themselves'); }
         };
       });
+      // the processor draws one picture a second: the page then lives without drawing, but for the pictures one looks at
+      if (!gpu) {
+        const shoot = phone.shot.bind(phone), draw = (on) => phone.page.evaluate((on) => { const { composer: c } = window.__S; c.real ??= c.render; c.render = on ? c.real : () => {}; }, on);
+        phone.shot = async (file) => { await draw(true); await sleep(1500); await shoot(file); await draw(false); };
+        await draw(false);
+      }
       await phone.until(() => window.__S.guide.lesson?.stage === 'meet', { seconds: 30 });
       await sleep(1000);
       await shot('slow-arrival', phone);
-      await sleep(15000);
+      // The forecourt may be almost empty at that moment: they go in, as newcomers do, to where there are always people.
+      const yaw = (degrees) => phone.page.evaluate((degrees) => { window.__S.yaw = degrees; }, degrees);
+      for (const to of [[67, -2060], [50, -1800], [120, -1500], [144, -1340]]) { // through the doors, past the pillar, wherever they had arrived
+        for (let i = 0; i < 40; i++) {
+          const at = await phone.at();
+          if (Math.hypot(to[0] - at[0], to[1] - at[1]) < 40) break;
+          await yaw(angle(at, to));
+          await phone.stick(0, 1);
+          await sleep(200);
+        }
+      }
+      await phone.stick();
+      for (const degrees of [130, 180, 60, 10, 90]) { await yaw(degrees); await sleep(1500); }
+      await shot('inside', phone);
       const { wrong, met, guide } = await phone.page.evaluate(() => ({ ...window.__seen, met: window.__seen.met.size }));
       assert.deepEqual([...new Set(wrong)], []);
-      assert.ok(guide > 60 && met > 3, `the guide in ${guide} pictures, ${met} people in all`);
+      assert.ok(guide > 60 && met > 3, `the guide in ${guide} pictures, ${met} people in all, from ${(await phone.at()).map(Math.round)}`);
       note(`${met} people met`);
-    }, undefined, { newcomer: true });
+    }, () => fastServer(2), { newcomer: true });
   },
 
   // A door is opened with the yellow button, and walked through.
@@ -623,6 +643,72 @@ export const SCENARIOS = {
     await back(); // twice: the first asks, the second leaves, and takes with it the page that would answer
     await phone.page.evaluate(() => { history.back(); }).catch(() => {});
     await phone.page.waitForURL('**/health', { timeout: 5000 });
+  },
+
+  // One walks forward for as long as one likes: the thumb climbs, lands again where it was, and never opens the plan.
+  async thumb(phone, { shot }) {
+    const open = () => phone.visible('#plan'), menus = () => phone.page.evaluate(() => [...document.querySelectorAll('.screen, #chatLine')].filter((e) => e.checkVisibility()).map((e) => e.id));
+    const state = () => phone.page.evaluate(() => ({ at: [...window.__S.pred.origin], yaw: window.__S.yaw }));
+    // a thumb that lands there, waits a little, and pushes: how far it walks
+    const push = async (x, y) => {
+      const { at } = await state();
+      await phone.down(1, x, y); await phone.frames(3);
+      for (let up = 8; up <= 40; up += 8) { await phone.move(1, x, y - up); await phone.frames(3); }
+      await phone.frames(8);
+      const now = (await state()).at;
+      await phone.up(1); await phone.frames(2);
+      return Math.hypot(now[0] - at[0], now[1] - at[1]);
+    };
+    // from the corner of the stick up to the row of buttons, twenty times, then all over what the map covers in a match
+    const landings = (left) => [...Array.from({ length: 20 }, (_, i) => [left + 82, 312 - i * 12.5]), ...[24, 60, 96].flatMap((x) => [70, 100, 140].map((y) => [left + x - 12, y]))];
+    const climbs = async (where, back) => {
+      const bad = [];
+      for (const [i, [x, y]] of landings(12).entries()) {
+        if (i % 4 === 0) await back();
+        const far = await push(x, y);
+        if (far < 8) bad.push(`at ${Math.round(x)},${Math.round(y)} the thumb walks ${far.toFixed(1)}`);
+        const over = [...await open() ? ['the plan'] : [], ...await menus()];
+        if (over.length) { bad.push(`at ${Math.round(x)},${Math.round(y)} it opens ${over}`); break; }
+      }
+      assert.deepEqual(bad, [], where);
+    };
+    await phone.enter();
+    await phone.settle();
+    const { at, yaw } = await state();
+    await climbs('on the campus', () => phone.stand(at, yaw));
+    await phone.frames(1, 16, { drawn: true });
+    await shot('the map on the other side', phone);
+
+    // the map opens for a tap, takes the fingers that move it, and closes for another
+    await phone.stand(at, yaw); await phone.seconds(1);
+    await phone.tap('.t-map');
+    assert.ok(await open(), 'a tap opens the plan');
+    const before = await state();
+    const [x, y] = [phone.width / 2, phone.height / 2];
+    await phone.down(3, x, y); for (let i = 1; i <= 6; i++) { await phone.move(3, x - i * 15, y); await phone.frames(2); } await phone.up(3); await phone.frames(2);
+    assert.ok(await open(), 'a finger that moves the plan does not close it');
+    assert.deepEqual(await state(), before, 'nor walks, nor looks around');
+    await phone.tap('.t-map');
+    assert.ok(!await open(), 'a tap closes it');
+    // from the map, a finger that slides looks around, as beside it
+    const [mx, my] = await phone.middle('.t-map');
+    await phone.down(3, mx, my); for (let i = 1; i <= 6; i++) { await phone.move(3, mx - i * 12, my); await phone.frames(2); } await phone.up(3); await phone.frames(2);
+    const after = await state();
+    assert.ok(!await open() && Math.abs(after.yaw - before.yaw) > 2, `the view turns from ${before.yaw} to ${after.yaw}`);
+
+    // in a match the map stays on the left: the thumb walks from there too
+    await phone.page.goto(`${phone.server.url}/?debug=1&cs`);
+    await phone.until(() => !document.getElementById('createBtn').disabled);
+    await phone.page.check('#privateInput');
+    await phone.tap('#createBtn');
+    await phone.until(() => window.__S.connected && window.__S.mapReady && !document.getElementById('teamMenu').classList.contains('hidden'), { seconds: 120 });
+    await phone.tap('[data-team="T"]');
+    await phone.until(() => window.__S.alive && window.__S.pred, { seconds: 20 });
+    await phone.seconds(8); // nobody moves before the round starts
+    const spawn = await state();
+    await climbs('in a match', () => phone.stand(spawn.at, spawn.yaw));
+    await phone.tap('.t-map');
+    assert.ok(await open(), 'and a tap opens the plan');
   },
 
   // In and out of every mini-game twenty times, by the way back to the campus and by leaving it: no listener, no element,
@@ -1581,6 +1667,49 @@ export const SCENARIOS = {
     await phone.enter();
     await phone.frames(20);
     await see('campus', '#touchPad');
+    // the map on the right: an invitation, a bubble right in front of it, what one said and the buttons stay beside it
+    await phone.page.evaluate(() => {
+      document.getElementById('noticeName').textContent = 'Un pseudo bien long'.slice(0, 16);
+      document.getElementById('noticeWhat').textContent = 'lance un match de foot dans le Cratère : viens, il reste des places';
+      document.getElementById('noticeJoin').textContent = 'Rejoindre';
+      document.getElementById('gameNotice').classList.remove('hidden');
+      const { people, camera } = window.__S;
+      people.labels.set('test', 'speech', 'Élève', 'On se retrouve devant la cafeteria à midi ?', (v) => v.set(0.8, 0.6, 0.98).unproject(camera).sub(camera.position).setLength(200).add(camera.position));
+    });
+    for (const [width, height] of SIZES) {
+      if (width < height) continue; // the phone asks to be turned
+      await phone.page.setViewportSize({ width, height });
+      await sleep(100); await phone.frames(3);
+      const covered = await hiddenBy(phone, 'radar', '#gameNotice', '#chatLog .chatline', '#netinfo', '#touchPad .tb', '.label.speech');
+      if (covered.length) bad.push(`the map hides ${covered.join(', ')}`);
+      const under = await hiddenBy(phone, 'gameNotice', '#chatLog .chatline', '#netinfo', '#touchPad .tb');
+      if (under.length) bad.push(`the invitation hides ${under.join(', ')}`);
+      await phone.frames(2, 16, { drawn: true }); await shot(`map ${width}x${height}`);
+      // the network cut meanwhile, on a phone with a notch too
+      for (const side of [0, 47]) {
+        await phone.cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: { left: side, right: side, top: 0, bottom: side && 21 } });
+        await phone.page.evaluate(() => document.getElementById('cut').classList.remove('hidden'));
+        await phone.frames(3);
+        const both = [...await hiddenByCut(phone, '#gameNotice'), ...await hiddenBy(phone, 'gameNotice', '#touchPad .tb'), ...await hiddenBy(phone, 'radar', '#gameNotice')];
+        if (both.length) { bad.push(`in a cut${side ? ', with a notch' : ''}: ${both.join(', ')}`); await phone.frames(2, 16, { drawn: true }); await shot(`invitation, cut ${width}x${height} ${side}`); }
+        await phone.page.evaluate(() => document.getElementById('cut').classList.add('hidden'));
+      }
+      await phone.cdp.send('Emulation.setSafeAreaInsetsOverride', { insets: {} });
+    }
+    await phone.page.evaluate(() => { document.getElementById('gameNotice').classList.add('hidden'); });
+    await phone.page.setViewportSize({ width: phone.width, height: phone.height });
+    // a match puts the map on the other side, without a resize nor another place: the bubbles know it within a second
+    for (const campus of [false, true]) {
+      await phone.page.evaluate((campus) => document.documentElement.classList.toggle('campus', campus), campus);
+      await phone.seconds(1.3); await sleep(1100); await phone.frames(2);
+      await phone.page.evaluate((x) => { const { people, camera } = window.__S; people.labels.set('test', 'speech', 'Élève', 'On se retrouve devant la cafeteria à midi ?', (v) => v.set(x, 0.6, 0.98).unproject(camera).sub(camera.position).setLength(200).add(camera.position)); }, campus ? 0.8 : -0.8);
+      await phone.frames(3);
+      const covered = await hiddenBy(phone, 'radar', '.label.speech');
+      if (covered.length) bad.push(`the map, ${campus ? 'back on the right' : 'on the left'}, hides ${covered.join(', ')}`);
+    }
+    await phone.page.evaluate(() => { window.__S.people.labels.remove('test'); });
+    await phone.page.setViewportSize({ width: phone.width, height: phone.height });
+    await phone.frames(3);
     // the banner of a lost connection hides neither what one writes, nor the score
     const banner = (on) => phone.page.evaluate((on) => document.getElementById('cut').classList.toggle('hidden', !on), on);
     const seeBanner = async (what, ...under) => {

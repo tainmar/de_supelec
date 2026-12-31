@@ -10,7 +10,8 @@ export function inject({ seed }) {
   // page would go on drawing what is hidden, and pictures would pile up until the browser gives up waiting for the last.
   check.finish = async () => {
     const S = window.__S, gl = S?.renderer.getContext(), done = gl?.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-    const late = ({ waiting, query }) => waiting && !gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE);
+    // in real time the page goes on drawing, and asking: without a graphics card, there is always one that waits
+    const late = ({ waiting, query }) => seed !== null && waiting && !gl.getQueryParameter(query, gl.QUERY_RESULT_AVAILABLE);
     gl?.flush();
     for (let i = 0; gl && (gl.getSyncParameter(done, gl.SYNC_STATUS) !== gl.SIGNALED || S.worldRenderer?.occlusion.items.some(late)); i++) {
       if (i === 60000) throw new Error('the picture is never finished');

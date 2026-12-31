@@ -8,6 +8,11 @@ const HIDDEN = 3, SEEN = 12; // frames between two tests of the same object
 const FRESH = 6; // of what comes into view, how many are tested at once in each frame, the heaviest first: the others wait for their turn
 const AFAR = 1500; // what is hidden there is tested half as often: a tenth of a second late, nobody sees it
 const NEAR = 512, MOVED = 120; // on a turn, show nearby objects immediately. Further away, keep the test until the eye has moved.
+const STILL = Math.cos(1 * Math.PI / 180); // turned by more than that, the picture is another one at its edges
+
+const look = new THREE.Vector3();
+// Whether part of the box is out of the picture.
+const isCut = ({ planes }, { min, max }) => planes.some(({ normal: n, constant }) => n.x * (n.x > 0 ? min.x : max.x) + n.y * (n.y > 0 ? min.y : max.y) + n.z * (n.z > 0 ? min.z : max.z) + constant < 0);
 
 export class Occlusion {
   constructor(renderer) {
@@ -23,16 +28,17 @@ export class Occlusion {
 
   // Returns the object to look at: hidden is true when nothing of the box can be seen; out, when it is not even in one of
   // the boxes of space seen from there: then it is not tested. waiting: the tests of the picture whose answer it waits for.
-  // weight: how many triangles it is worth.
+  // weight: how many triangles it is worth. cut, look: whether the edge of the picture cut the box when it was tested, and where one
+  // was looking.
   add(bounds, weight = 0) {
     const { gl } = this, box = bounds.clone().expandByScalar(4), mesh = new THREE.Mesh(this.shape, this.material);
-    const item = { box, weight, near: box.clone().expandByScalar(8), mesh, hidden: false, out: false, away: false, query: null, waiting: null, valid: false, eye: new THREE.Vector3(), turn: this.items.length };
+    const item = { box, weight, near: box.clone().expandByScalar(8), mesh, hidden: false, out: false, away: false, query: null, waiting: null, valid: false, cut: false, eye: new THREE.Vector3(), look: new THREE.Vector3(), turn: this.items.length };
     box.getCenter(mesh.position);
     box.getSize(mesh.scale);
     mesh.renderOrder = 9;
     mesh.visible = false;
     mesh.userData.noShadow = true;
-    mesh.onBeforeRender = (_, __, camera) => { item.query ??= gl.createQuery(); gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, item.query); item.eye.copy(camera.position); item.valid = true; };
+    mesh.onBeforeRender = (_, __, camera) => { item.query ??= gl.createQuery(); gl.beginQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE, item.query); item.eye.copy(camera.position); item.look.setFromMatrixColumn(camera.matrixWorld, 2); item.valid = true; };
     mesh.onAfterRender = () => { gl.endQuery(gl.ANY_SAMPLES_PASSED_CONSERVATIVE); item.waiting = this.asked.at(-1); item.waiting.push(item); };
     const lighter = this.items.findIndex((i) => i.weight < weight);
     this.items.splice(lighter < 0 ? this.items.length : lighter, 0, item);
@@ -58,6 +64,7 @@ export class Occlusion {
       if (!asked.length) asked.push([]);
     }
     if (asked.at(-1).length) asked.push([]);
+    look.setFromMatrixColumn(camera.matrixWorld, 2);
     let fresh = 0;
     for (const item of items) {
       const { mesh } = item;
@@ -72,7 +79,10 @@ export class Occlusion {
       // Measure on return. The camera can swing to the other side of a player who has hardly moved.
       if (item.away && item.valid && (item.eye.distanceTo(eye) > MOVED || item.box.distanceToPoint(eye) < NEAR)) item.hidden = item.valid = false;
       item.away = false;
+      // A wall hides what one sees of it at the edge of the picture. Once one has turned, the rest of it is there too.
+      if (item.cut && item.valid && item.look.dot(look) < STILL) item.hidden = item.valid = false;
       if (!item.waiting) mesh.visible = !item.valid && fresh++ < FRESH || (this.frame + item.turn) % (!item.hidden ? SEEN : item.box.distanceToPoint(eye) > AFAR ? HIDDEN * 2 : HIDDEN) === 0;
+      if (mesh.visible) item.cut = isCut(frustum, item.box);
     }
   }
 

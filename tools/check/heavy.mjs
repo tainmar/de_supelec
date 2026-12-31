@@ -124,11 +124,13 @@ export const STEPS = {
       for (let k = 0; k <= n; k++) { const [x, y, z] = a.map((v, j) => v + ((b[j] - v) * k) / n); add(x, y, z + 50, z - 60); }
     }
     for (let x = -11800; x < 3600; x += LAWN) for (let y = -4200; y < 6200; y += LAWN) add(x, y, 700, -200);
-    const list = [...spots.values()], seen = [], server = await startServer(), browser = await launch({ gpu: true });
+    const list = [...spots.values()], seen = [], servers = [], browser = await launch({ gpu: true });
     try {
       await Promise.all(Array.from({ length: WINDOWS }, async (_, window) => {
+        const server = await startServer(); // each on its own campus: they would stand in each other's pictures
+        servers.push(server);
         const phone = await Phone.open(browser, server);
-        await phone.enter(`Arpenteur ${window}`);
+        await phone.enter('Arpenteur');
         await phone.settle();
         await phone.frames(2, 16, { drawn: true });
         for (let i = window; i < list.length; i += WINDOWS) {
@@ -136,7 +138,7 @@ export const STEPS = {
           for (let yaw = 11; yaw < 360; yaw += 45) seen.push({ at: list[i].map(Math.round), yaw, ...await phone.turn(yaw) });
         }
       }));
-    } finally { await browser.close(); server.stop(); }
+    } finally { await browser.close(); for (const server of servers) server.stop(); }
     assert.ok(seen.length > 5000, `only ${seen.length} views`);
     const worst = (what) => seen.toSorted((a, b) => b[what] - a[what]), over = seen.filter((v) => v.draws > limits.draws.limit || v.triangles > limits.triangles.limit);
     const tell = ({ at, yaw, draws, triangles }) => `${at}, looking to ${yaw}: ${draws} draws, ${triangles} triangles`;

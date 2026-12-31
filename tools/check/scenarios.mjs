@@ -82,7 +82,7 @@ async function backAgain(phone, network) {
 const stance = (phone) => phone.page.evaluate(() => {
   const { foot, self, pred, bodies, people } = window.__S;
   const strides = foot.playing ? foot.stage.bodies.map((b) => b.model.gait.phase) : [self, ...[...bodies.values()].map((b) => b.model)].map((m) => m.gait.phase);
-  const at = foot.playing ? foot.stage.bodies.flatMap(({ root: { position: p } }) => [p.x, p.z]) : [...pred.origin, ...[...bodies.values()].flatMap((b) => b.pos ?? [])];
+  const at = foot.playing ? foot.stage.bodies.flatMap(({ root: { position: p } }) => [p.x, p.z]) : [...pred.origin, ...[...bodies.values(), ...people.all.values()].flatMap((b) => b.pos ?? [])];
   return { heard: window.__heard, strides, at, speed: foot.playing ? 0 : Math.hypot(...pred.velocity), walkers: foot.playing ? 0 : [...people.all.values()].filter((p) => p.pos && (p.act === 1 || p.act === 2)).length };
 });
 // Lets the page draw that many seconds. A computer that is busy elsewhere may draw nothing for a while: that does not count,

@@ -1,10 +1,11 @@
 ---
 title: The invitation to football hides what the guide says
-status: in-progress
+status: done
 priority: P2
 domain: interface
 gpu: no
 assignee: JustinPar
+merged: 2026-12-31 13:55
 files: client/main.js, client/people.js, test/labels.test.mjs, tools/check/scenarios.mjs
 ---
 
@@ -29,3 +30,9 @@ Bubbles already went below the banner of a lost connection. They now do the same
 The place given to the invitation by `map-away-from-thumb`, between the buttons and the map, had already removed the worst of it on a phone: what is left there shows with the eyes a little lowered, and at all times on a computer.
 
 The scenario `invitation` has a match started by somebody else while the guide speaks, on three sizes of phones. It fails without the change on two of them.
+
+## Proof
+
+- Approved by the QA on 31 December 2026: a newcomer with their guide and a real invitation, on phones, tablets and a computer, with the chat open, a cut of the network, a refusal and an acceptance. The bubble always goes below the banner; on the real clock they overlap for one picture at most.
+- `invitation`, `newcomer`, `screens` and `thumb` pass. `invitation` fails with the page before the change.
+- What is left: with three bubbles, a cut, an invitation and the chat open at once on 844x390, the lowest bubble leaves the screen by 22 points.

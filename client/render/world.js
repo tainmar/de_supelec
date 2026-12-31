@@ -901,7 +901,7 @@ export class WorldRenderer {
     }
     this.ceilings = null;
     this.viewLights = spots.map((s) => s.point);
-    if (spots.length) hangLamps(this.group, spots, detectors, Math.min(8, this.maxAniso));
+    if (spots.length) hangLamps(this.group, spots, detectors, Math.min(8, this.maxAniso), this.light);
   }
 
   addWallLogos() {

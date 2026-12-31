@@ -32,9 +32,9 @@ export function grow(kind, { limbs, boughs, sprays, spray, needles }, seed, thin
   const { r: R, z0, z1 } = crown(kind, 1), r = rng(kind.length * 97 + seed * 1013), mid = (z0 + z1) / 2, half = (z1 - z0) / 2;
   const wood = { pos: [], nrm: [], uv: [], depth: [], idx: [] }, leaf = { pos: [], nrm: [], uv: [], depth: [], tone: [], idx: [] };
   const V = (x, y, z) => new THREE.Vector3(x, y, z), at = V(), a1 = V(), a2 = V(), d = V(), n = V();
-  // bent tube through the points, from one radius to the other
+  // bent tube through the points, from one radius to the other. A hundred metres away, only the trunk bends
   const tube = (pts, r0, r1, sides, foot = 0) => {
-    const curve = new THREE.CatmullRomCurve3(pts), N = pts.length > 2 ? (thin === SIMPLEST ? 2 : thin > 1 ? 3 : 7) : 2, base = wood.pos.length / 3, len = curve.getLength();
+    const curve = new THREE.CatmullRomCurve3(pts), N = pts.length > 2 ? (thin === SIMPLEST ? foot ? 2 : 1 : thin > 1 ? 3 : 7) : 2, base = wood.pos.length / 3, len = curve.getLength();
     for (let i = 0; i <= N; i++) {
       const t = i / N;
       curve.getPoint(t, at); curve.getTangent(t, d);

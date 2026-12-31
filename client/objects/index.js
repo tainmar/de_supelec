@@ -8,7 +8,8 @@
 //
 // Each card:  name: shown in the catalogue;  looks: its variants (colour, size), the first one by default;
 // on: what its origin is on: 'floor', 'wall' (on the floor, its back to a wall at +y), 'hung' (on that wall), 'ceiling';
-// afar: from how far a phone draws it with fewer triangles still, for what has many and is seen from afar; m.afar is then true.
+// afar: from how far a phone draws it with fewer triangles still, for what has many and is seen from afar; m.afar is then true;
+// part: with it, the side of the part of the map whose objects are drawn together, smaller than SIDE for the heaviest ones.
 // draw(m, r, look): models it with the tools of shape.js. x to its right, y to its back, z up, in game units (an inch).
 // r() draws random numbers, always the same for the same place.
 import { Mesher, rng } from './shape.js';
@@ -81,8 +82,9 @@ export function* furnish(entities, lightAt, coarse, simpler = false) {
     const o = e.origin.split(/\s+/).map(Number), [, a = 0, tilt = 0] = (e.angles ?? '').split(/\s+/).map((v) => (Number(v) * Math.PI) / 180);
     const place = { i, x: o[0], y: o[2] + Number(e.height ?? 0), z: -o[1], c: Math.cos(a), s: Math.sin(a), tc: Math.cos(tilt), ts: Math.sin(tilt), light: lightAt(o[0], o[1], o[2], REACH[e.kind] ?? 24) };
     const model = models.get(name);
+    const side = simpler && card.part || SIDE; // smaller parts: only the nearest ones have to be whole
     for (const part of model.parts) {
-      const key = `${part.material} ${Math.floor(o[0] / SIDE)} ${Math.floor(o[1] / SIDE)} ${Math.floor(o[2] / HIGH)} ${far} ${e.seenfrom ?? ''}`;
+      const key = `${part.material} ${side} ${Math.floor(o[0] / side)} ${Math.floor(o[1] / side)} ${Math.floor(o[2] / HIGH)} ${far} ${e.seenfrom ?? ''}`;
       let b = batches.get(key);
       if (!b) batches.set(key, b = { material: part.material, far, from: roomsOf(e.seenfrom), afar: 0, parts: [] });
       b.parts.push([part, place, simpler && card.afar ? model : null]);

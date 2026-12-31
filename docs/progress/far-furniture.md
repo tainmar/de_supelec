@@ -5,7 +5,7 @@ priority: P2
 domain: performance
 gpu: no
 assignee: JustinPar
-files: client/render/world.js, client/render/props.js, client/objects/, tools/check/scenarios.mjs
+files: client/render/world.js, client/render/lamps.js, client/render/trees.js, client/objects/, tools/check/scenarios.mjs
 ---
 
 ## What the player will see
@@ -27,8 +27,15 @@ Measured over the whole campus, with the students of the day in it: 8,456 views 
 - `afar` in the card of an object says from how far a phone draws it with fewer triangles: 38 metres for cars, 8 for library shelves, the tables of the RU (seen through the stairs from the cafeteria) and the high tables, 13 for the tables of the clubs and the desks of the students, 8 for the trolleys of balls. Both versions are in the same buffers, and the page draws one part of them or the other (`near` and `beyond` in `client/objects/index.js`): no draw call more, and what stands beside is kept once. A first way kept a second copy of the whole batch: 124 MB of geometry with the desks, for a limit of 115.
 - Rounded edges of less than 3 centimetres have half the points on a phone in high quality, the only one there that rounds them: a fifth fewer triangles for all the furniture.
 
-After, with the open hall of residence I: none of 10,560 views is over, 293,543 triangles at worst, 298 draws. The crowd is not the same each time: `heaviest` found 298,249 on another occasion, by the library. At (-2000, 3100) looking towards 270: about 230,000 instead of 332,070. `heaviest` in `npm run check` looks at eight of the worst views each time, `everywhere` in `npm run check:heavy` at all of them.
+- The shelves of the library are drawn in groups half as wide (`part` in the card): only the nearest ones are whole.
+- What nobody sees of the lamps is left out: the side against the ceiling, the inside of the domes. On a phone, what is round has fewer sides. Those of the whole school are drawn at once: 21,000 triangles in the main hall, 10,000 now.
+- A hundred metres away, the limbs of a tree are straight: 376 triangles for the wood of a pine instead of 736.
+- A shape turned around an axis had triangles without a surface where it closes: a tenth of a table of the RU.
+
+`heaviest` in `npm run check` looks at eight of the worst views, `days` at the same ones on four different days, three times each, and `everywhere` in `npm run check:heavy` at 10,560 views.
 
 The first QA (31 December 2026) refused it for the plants of the RU: they lost their leaves from afar, because what stood beside a table of the RU was simplified with it. Only what has `afar` in its card is now, and a test looks at every other object beside such a table. A scenario played alone (`--only scenarios:heaviest`) now fails when it goes over a limit.
+
+The second QA (31 December 2026) refused it for the people: with a crowd at another place, 15 of 144 pictures were still over just after a turn, 316,757 triangles at worst. Hence the shelves in smaller groups, the lamps and the trees, and `days`, which finds 330,430 triangles without them.
 
 Known: 6.5 MB more geometry in medium quality, 110.2 MB of the 115 allowed. The test of the holes in a shelf aims at the rows of books, not at the gaps between them.

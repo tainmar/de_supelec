@@ -5,7 +5,7 @@ priority: P2
 domain: gameplay
 gpu: no
 assignee: jeremk
-files: shared/quests.js, client/quests.js, client/errands.css, client/index.html, client/hud.js, crates/server/src/quests.rs, crates/server/src/quests/, crates/server/data/quests.json, crates/server/tests/quests.rs, test/quests.test.mjs
+files: shared/quests.js, client/quests.js, client/errands.css, client/index.html, client/hud.js, client/link.js, client/main.js, client/radar.js, crates/server/src/room.rs, crates/server/src/quests.rs, crates/server/src/quests/, crates/server/data/quests.json, crates/server/tests/quests.rs, test/quests.test.mjs, test/link.test.mjs
 ---
 
 ## What the player will see
@@ -28,7 +28,7 @@ Reserved at `aeeb798`. The QA check on the same code passed 44/44 steps. Only th
 
 The six errands have two routes each. A first choice determines whom to visit, a clue helps with a question and the last person gives a badge. The twelve routes use 17 places. From the forecourt the lengths in the campus paths amount to 86–126 seconds at 190 units/s, before opening doors, reading or turning. Measure play time separately.
 
-The server checks the stop, the reply, the room, floor and distance to a walkable point. The 16 Rust tests in `quests` and 22 JS tests on the quests, plan and docs passed. An extra integration test covers leaving and coming back, a made-up position and how the other player sees a badge.
+The server checks the stop, the reply, the room, floor and distance to a walkable point. All 17 Rust tests in `quests` passed, including leaving and coming back, a made-up position and how the other player sees a badge.
 
 [Missions on main](img/phone-quests-before.webp) and [the six errands](img/phone-quests-after.webp) at 844 × 390. Tap one and close the menu. The [flag and the yellow arrow](img/phone-quests-flag.webp) give the destination and bearing. The marker points straight at the destination, even across a wall. At the stop the flag says « Parler ». Open it to [reply](img/phone-quests-dialogue.webp). Someone else can see the [badge](img/phone-quests-badge.webp) on their [list of visitors](img/phone-quests-roster.webp) for the rest of the visit.
 
@@ -36,4 +36,6 @@ On the local integration branch all twelve routes were walked with the stick fro
 
 Checked the menu, the two answers and a second visitor on emulated 844 × 390 and 915 × 412 phones. At 568 × 320 the answers fit side by side and the close button stays on screen after winning a badge. One route also passed with keyboard and mouse on a release server, moving the visitor to each stop for that check. No real phone measurement.
 
-Integration is still local on `verification/111-aeeb798` while other pull requests use `room.rs`, `main.js` and `radar.js` (#50, #92, #101, #109 and #110). Check those files before publishing the connections. This draft alone does not enable the missions in the live game.
+The three files listed when taking the task were free. Connecting the menu, the roster and the compass also needed small edits in `room.rs`, `main.js` and `radar.js`. Compared each open branch touching them with dev and with the integration using `git merge-tree`. No new conflicts with #50, #92, #101, #109, #110 or #112. The existing conflicts on #101 are unchanged.
+
+First independent review at `2f96251` passed 44 checks but refused the change on stability. Entering a match through the PC could hide its objectives, reconnecting could lose a reply, and going back to the list too soon could leave a badge off it. All three new regression tests failed before the repairs. The 34 focused tests on quests, the link, the plan and the backlog now pass. Repeat the independent phone review before marking the draft ready.

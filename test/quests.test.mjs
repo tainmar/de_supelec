@@ -7,7 +7,56 @@ import { spawn } from 'node:child_process';
 import WebSocket from 'ws';
 import { EXAMS, EXAM_QUESTIONS, EXAM_POINTS, QUESTS, cleanProgress, errandTarget, goalsLeft, passed, questDone, questState } from '../shared/quests.js';
 import { PLACES, placeAt } from '../shared/places.js';
+import { Quests } from '../client/quests.js';
 import { ROOT, SERVER, listening } from './server.mjs';
+
+// Enough of the menu to switch tabs before an answer arrives, or enter a match at the PC.
+function menu(t) {
+  const nodes = {}, old = globalThis.document;
+  const element = () => ({
+    children: [], parentElement: {},
+    classList: {
+      names: new Set(), contains(c) { return this.names.has(c); },
+      add(c) { this.names.add(c); }, remove(c) { this.names.delete(c); },
+      toggle(c, yes) { if (yes) this.add(c); else this.remove(c); },
+    },
+    append(...items) { this.children.push(...items); },
+    replaceChildren(...items) { this.children = items; },
+  });
+  const get = (id) => nodes[id] ??= element();
+  get('errandTouch').parentElement = element();
+  globalThis.document = { createElement: element, getElementById: get };
+  t.after(() => { if (old) globalThis.document = old; else delete globalThis.document; });
+  const book = Object.assign(Object.create(Quests.prototype), { progress: cleanProgress(), send() {}, banner() {} });
+  book.arrive([{ q: 'annales', n: 3, place: 'Amphi Ferrié' }]);
+  return { book, get };
+}
+
+test('entering a match through the PC leaves the classic missions available', (t) => {
+  const { book, get } = menu(t);
+  book.visit(book.errands[0]);
+  get('errandTouch').textContent = 'Parler';
+  book.arrive();
+  book.open();
+  assert.ok(get('errands').classList.contains('hidden'));
+  assert.equal(get('errands').children.length, 0);
+  assert.equal(get('errandTouch').textContent, '');
+  assert.equal(get('questList').children.length, QUESTS.length);
+});
+
+test('a late badge updates the list without reopening the mission or switching tabs', (t) => {
+  const { book, get } = menu(t);
+  book.visit(book.errands[0]);
+  get('switchMissions').onclick();
+  const won = { q: 'annales', n: 4, badge: 'Marge de sécurité' };
+  book.onErrand(won);
+  const button = get('errands').children.at(-1).children[0];
+  assert.ok(button.disabled);
+  assert.match(button.children.at(-1).textContent, /Marge de sécurité/);
+  get('switchMissions').onclick();
+  book.onErrand(won);
+  assert.ok(get('errands').classList.contains('hidden'));
+});
 
 test('the page and the server have the same subjects, and an exam is out of 20', () => {
   const pools = JSON.parse(fs.readFileSync(path.join(ROOT, 'crates/server/data/exams.json')));

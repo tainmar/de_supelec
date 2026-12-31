@@ -34,8 +34,10 @@ export class Link {
   // has heard, and does not listen twice to the same (Room::on_message in crates/server). False: too many words wait already.
   keep(m) {
     if (m.t === 'chat' && this.kept.filter((k) => k.m.t === 'chat').length >= WORDS) return false;
-    this.kept = this.kept.filter((k) => k.m.t !== m.t || m.t === 'chat'); // of two choices, only the last one counts
-    this.kept.push({ m: { ...m, k: ++this.number }, by: null });
+    // Keep the last choice. Reopening a page on welcome must not replace a reply still waiting to leave.
+    const choice = m.t === 'errand' && m.pick !== undefined ? 'reply:' + m.q : m.t;
+    this.kept = this.kept.filter((k) => k.choice !== choice || m.t === 'chat');
+    this.kept.push({ choice, m: { ...m, k: ++this.number }, by: null });
     if (!this.lost) this.tell();
     return true;
   }

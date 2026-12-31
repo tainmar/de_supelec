@@ -1,7 +1,7 @@
 // The quests on screen: the list, the exam and its correction, and the banner when one is achieved.
 // The server draws the questions and grades them (crates/server/src/quests.rs); the browser keeps the progress,
 // and so does the server for somebody signed in.
-import { EXAMS, QUESTS, cleanProgress, errandTarget, passed, questDone, questState } from '/shared/quests.js';
+import { EXAMS, QUESTS, cleanProgress, errandTarget, passed, questDone, questState } from '../shared/quests.js';
 
 const KEY = 'desupelec.quests';
 const $ = (id) => document.getElementById(id);
@@ -84,6 +84,15 @@ export class Quests {
     this.followed = errands.find((q) => q.q === keep && !q.badge);
     this.render();
     $('switchMissions').classList.toggle('hidden', !errands.length);
+    if (!errands.length) {
+      // The PC reuses this menu in the match, where only the classic objectives apply.
+      $('errands').classList.add('hidden');
+      $('errands').replaceChildren();
+      $('switchMissions').onclick = null;
+      this.target(null);
+      return;
+    }
+    if (back && !keep && $('errands').classList.contains('hidden')) return;
     if (!$('questMenu').classList.contains('hidden')) this.open();
   }
 
@@ -130,7 +139,11 @@ export class Quests {
       this.banner('Badge obtenu', page.badge);
       this.render();
     }
-    if (this.followed !== stop) return; // the player changed missions while the reply was on its way
+    if (this.followed !== stop) {
+      // The player may have gone back to the list before the reply arrived.
+      if (!this.followed && !$('errands').classList.contains('hidden') && !$('questMenu').classList.contains('hidden')) this.listErrands();
+      return;
+    }
     if (page.badge) this.listErrands();
     else this.showStop(stop, page);
   }

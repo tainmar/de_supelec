@@ -32,7 +32,7 @@
     "offer": ["BDS", "Un gars du BDS", "Une école vient de rappeler. Ils arrivent à onze samedi. Nous, on est dix. Tu vas chercher qui ?"],
     "paths": [
       {
-        "take": "Le gars qui fait yoga.",
+        "take": "Le gars qui fait du yoga.",
         "clue": ["Gymnase", "Le onzième", "Je peux faire gardien. Préviens les autres, faut me réveiller avant le coup d’envoi."],
         "ask": ["Salles de TD", "La capitaine", "T’as trouvé quelqu’un ? Il joue où ? Je finis la feuille avant que le prof arrive."],
         "choices": ["Dans les buts.", "Devant. Il part très vite."],

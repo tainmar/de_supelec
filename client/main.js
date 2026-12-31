@@ -42,11 +42,9 @@ import { TouchControls, noDefault } from './touch.js';
 import { Account } from './account.js';
 import { Quests } from './quests.js';
 import { goalsLeft } from '/shared/quests.js';
-import { loadRanks } from './ranks.js';
 import { ListsMenu } from './lists.js';
 import { listsOf, LISTS, YEARS, watchable } from '/shared/lists.js';
 import { amphiAction } from '/shared/places.js';
-import { drawSafetySlide } from './render/safety.js';
 import { limitTextureSize } from './render/materials.js';
 import { usePacked } from './render/packed.js';
 import { showcaseAt, asked as fineAsked } from './render/area.js';
@@ -766,7 +764,10 @@ $('unstuckBtn').addEventListener('click', () => {
 });
 $('projectionClose').addEventListener('click', closeMenus);
 $('questBtn').addEventListener('click', () => showScreen('questMenu'));
-for (const b of document.querySelectorAll('.ranksBtn')) b.addEventListener('click', () => { showScreen('ranksMenu'); loadRanks(account.name); });
+for (const b of document.querySelectorAll('.ranksBtn')) b.addEventListener('click', () => {
+  showScreen('ranksMenu');
+  import('./ranks.js').then(({ loadRanks }) => loadRanks(account.name), () => { $('ranksBody').textContent = 'Les classements ne répondent pas pour le moment.'; });
+});
 const closeRanks = () => { if (S.connected) closeMenus(); else showScreen('lobby'); };
 $('ranksClose').addEventListener('click', closeRanks);
 $('pauseTeamBtn').addEventListener('click', () => openTeamMenu());
@@ -1290,7 +1291,7 @@ function useCampus() {
     unlockPointer();
     keys.clear();
     const canvas = $('projection');
-    drawSafetySlide(canvas.getContext('2d'), canvas.width, canvas.height);
+    import('./render/safety.js').then(({ drawSafetySlide }) => drawSafetySlide(canvas.getContext('2d'), canvas.width, canvas.height)).catch(console.warn);
     showScreen('projectionMenu');
     audio.ui();
   } else if (action === 'exam') {

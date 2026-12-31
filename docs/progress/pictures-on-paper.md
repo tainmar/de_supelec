@@ -36,5 +36,5 @@ The fault can now be seen at will: the browser empties an ordinary canvas when t
 | now | 0 of 9, twice |
 
 - 300 arrivals on the campus: no empty picture.
-- The arrival on a processor made four times slower, four times each by turns: 14.86 s, 14.77 before. A tenth of a second apart, less than from one time to the next.
+- The arrival on a processor made four times slower, four times each by turns: 14.86 s, 14.77 before. Within 1 %.
 - `npm run check` with the graphics card: 52 steps of 52.

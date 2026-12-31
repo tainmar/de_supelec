@@ -4,7 +4,7 @@
 import * as THREE from '/vendor/three.module.js';
 import { ACTS, TALK_REACH } from '/shared/campus.js';
 import { Person, peopleReady, personReady, dressed } from './render/players.js';
-import { layShadow } from './render/evening.js';
+import { layShadow, liftShadow } from './render/evening.js';
 import { accessory, costume } from './objects/accessories.js';
 import { Tables, Sitter } from './seated.js';
 
@@ -277,7 +277,7 @@ export class PeopleView {
       const face = (p.yaw + p.turn) * DEG;
       p.body.root.position.set(p.pos[0] + Math.cos(face) * p.slide, p.pos[2], -(p.pos[1] + Math.sin(face) * p.slide));
       p.body.root.rotation.y = face - Math.PI / 2;
-      if (p.d < SHADE && laid < 2 && layShadow(p.body.shade, world, p.pos, 3)) laid++;
+      if (p.d > SHADE) liftShadow(p.body.shade); else if (laid < 2 && layShadow(p.body.shade, world, p.pos, 3)) laid++;
       if (sits) p.body.do(sits.pose(performance.now() / 1000, sitters, (name) => p.body.lasts(name)), 0, p.wasSitting ? 0.9 : 0.3);
       else p.body.do(ACTS[p.act], p.speed);
       p.wasSitting = !!sits;

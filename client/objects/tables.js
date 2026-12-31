@@ -1,6 +1,6 @@
 // Tables and desks, laid with what their owners left there.
 import { C, STEEL } from './colors.js';
-import { work } from './school.js';
+import { work, sizes } from './school.js';
 import { books, cup, bottle, pizza, fruit, lamp, laptop } from './small.js';
 
 // look: length x depth; with "travail", papers and pads for those who sit on both sides instead of what is left of a meal.
@@ -46,14 +46,16 @@ function desk(m, r, look = '45x42') {
   for (const z of [9.6, 15.6, 21.6]) { m.use('oak'); m.block([w - 13.7, -d + 1.2, z], [w - 1.7, -d + 2.2, z + 5.6], 0.3); m.use(STEEL); m.tube([[w - 9.6, -d + 1.2, z + 3.6], [w - 9.6, -d + 0.2, z + 3.6], [w - 5.8, -d + 0.2, z + 3.6], [w - 5.8, -d + 1.2, z + 3.6]], 0.2, 6, 0.6); }
   if (bare) return;
   lamp(m, -w + 5, d - 6, 29, r);
-  if (r() < 0.75) laptop(m, 2, -2, 29, r);
+  const open = r() < 0.75;
+  m.note(open ? 'laptop' : 'paper', 2, -2);
+  if (open) laptop(m, 2, -2, 29, r);
   else { m.use(C.paper); for (let i = 0; i < 3; i++) m.block([-4 + r() * 3, -8 + r() * 3, 29 + i * 0.12], [5 + r() * 3, 4 + r() * 3, 29.1 + i * 0.12], 0.05, { fine: 1 }); }
   books(m, r, w - 13, w - 2, d - 1, 29, 11);
   if (r() < 0.6) cup(m, r, w - 8, -d + 8, 29);
 }
 
 export default {
-  table: { name: 'Table à manger', on: 'floor', looks: ['98x54', '70x40', '98x54 travail', '70x40 travail'], draw: table },
+  table: { name: 'Table à manger', on: 'floor', looks: ['98x54', '70x40', '98x54 travail', '70x40 travail'], draw: table, top: sizes },
   coffee: { name: 'Table basse', on: 'floor', looks: [''], draw: coffee },
-  desk: { name: "Bureau d'étudiant", on: 'wall', looks: ['36x25', '45x42', '45x42 vide'], draw: desk },
+  desk: { name: "Bureau d'étudiant", on: 'wall', looks: ['36x25', '45x42', '45x42 vide'], draw: desk, top: sizes },
 };

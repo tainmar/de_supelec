@@ -314,6 +314,7 @@ async function loadMap(id, show) {
   S.doors = new Doors(S.world);
   S.pc = armed ? null : findPc(S.map.entities);
   S.pizza = armed ? null : findPizza(S.map.entities);
+  people.furnish(S.map.entities);
   radar.setMap(S.map, S.world.bombTargets, id);
   S.glass = glassPanes(S.world);
   await new Promise((r) => setTimeout(r, 0));

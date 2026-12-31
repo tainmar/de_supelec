@@ -203,6 +203,12 @@
     "T’es en retard à ce point ?",
     "Ça va pas, non ?"
   ],
+  "late": [
+    "Pardon, pardon, j’ai amphi !",
+    "Il fait l’appel aujourd’hui ?!",
+    "Huit heures, c’est inhumain. Même à dix heures.",
+    "Garde-moi une place au fond !"
+  ],
   "flee": [
     "Mais il est fou !",
     "Au secours, un deuxième année !",

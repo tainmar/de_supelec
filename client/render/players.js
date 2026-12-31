@@ -17,6 +17,7 @@ import { outfit, build } from './looks.js';
 import { maxSize } from './materials.js';
 import { unfold, unfoldClips } from './folded.js';
 import { Slice, biteOf, meal } from './pizza.js';
+import { SEATED, ONCE } from '../seated.js';
 
 const CAST = {
   1: ['etudiant1', 'prof1', 'etudiante', 'prof2', 'etudiant2', 'prof3'],
@@ -43,7 +44,7 @@ function holdOf(id) {
 
 const LOOPS = { idle: 1, walk: 140, run: 307, crouch: 1, crouchwalk: 95, jump: 1, brisk: 200, sprint: 584 }; // speed of the clip, cm/s
 
-const V = '?v=6'; // to change with the files: browsers keep them for an hour
+const V = '?v=7'; // to change with the files: browsers keep them for an hour
 
 // Strides one goes through when speeding up on the campus: clip, its speed (cm/s), and when its left foot is in front (0 to 1)
 const STRIDES = [['walk', 140, 0.2], ['brisk', 200, 0.22], ['run', 307, 0.25], ['sprint', 584, 0.72]];
@@ -200,7 +201,27 @@ export function personReady(name, patient = false, soon = true, id = undefined) 
   return dressed(bodyOf(name, id));
 }
 
-const ONCE_BACK = new Set(['talk', 'talk2', 'talk3', 'listen', 'laugh', 'phone', 'text', 'wait', 'sit']); // pieces of clips, played back and forth
+const ONCE_BACK = new Set(['talk', 'talk2', 'talk3', 'listen', 'laugh', 'phone', 'text', 'wait', ...SEATED]); // pieces of clips, played back and forth
+
+// The clip of somebody who would do the same with the other hand, turned to the other side: 'write~' for 'write'. Across the body
+// is the second axis of the root of the skeleton, and the third of every other bone.
+const I = new THREE.Quaternion(1, 0, 0, 0), J = new THREE.Quaternion(0, 1, 0, 0), K = new THREE.Quaternion(0, 0, 1, 0), BACK = K.clone().invert();
+export function mirrored(clip) {
+  const q = new THREE.Quaternion();
+  return new THREE.AnimationClip(clip.name + '~', clip.duration, clip.tracks.map((track) => {
+    const values = track.values.slice(), bone = track.name.split('.')[0];
+    if (track.getValueSize() === 3) for (let i = 0; i < values.length; i += 3) values[i] *= -1;
+    else for (let i = 0; i < values.length; i += 4) {
+      q.fromArray(values, i);
+      (bone === 'Bip01' ? q.premultiply(I).multiply(J) : bone === 'Bip01_Pelvis' ? q.premultiply(J).multiply(K) : q.premultiply(K).multiply(BACK)).toArray(values, i);
+    }
+    return new track.constructor(track.name.replace(/_([LR])_/, (_, s) => (s === 'L' ? '_R_' : '_L_')), track.times, values);
+  }));
+}
+function clipOf(name) {
+  if (name.endsWith('~') && !cast.clips.has(name) && cast.clips.has(name.slice(0, -1))) cast.clips.set(name, mirrored(cast.clips.get(name.slice(0, -1))));
+  return cast.clips.get(name) ?? cast.clips.get('idle');
+}
 
 // Soft shadow under the feet, or people seem to hover over a sunlit ground.
 let shadowMesh = null;
@@ -322,6 +343,7 @@ export class Person extends Bones {
     wear(body);
     this.inner = SkeletonUtils.clone(cast.bodies.get(body));
     const { tall, broad } = build(id);
+    this.tall = tall;
     this.inner.scale.set(SCALE * broad, SCALE * tall, SCALE * broad);
     this.inner.rotation.y = Math.PI;
     this.root.add(this.inner, footShadow());
@@ -350,15 +372,18 @@ export class Person extends Bones {
     this.mesh.geometry = levels[Math.min(level, levels.length - 1)];
   }
 
-  do(name, speed) {
+  // fade: seconds to go from what they were doing to this
+  do(name, speed, fade = 0.3) {
     if (name === 'run' && speed > 150 && cast.clips.has('sprint')) name = 'sprint';
-    const a = this.mixer.clipAction(cast.clips.get(name) ?? cast.clips.get('idle'));
+    const a = this.mixer.clipAction(clipOf(name));
     if (name === 'walk' || name === 'run' || name === 'sprint') a.timeScale = Math.max(0.4, Math.min(2.2, speed / SCALE / LOOPS[name]));
     if (this.move === a) return;
-    if (ONCE_BACK.has(name)) a.setLoop(THREE.LoopPingPong, Infinity);
+    const plain = name.replace('~', ''), once = ONCE.has(plain);
+    if (ONCE_BACK.has(plain)) a.setLoop(THREE.LoopPingPong, Infinity);
+    if (once) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; }
     a.reset().play();
-    a.time = (this.id * 1.7) % a.getClip().duration; // not all in step
-    if (this.move) this.move.crossFadeTo(a, 0.3, false);
+    if (!once) a.time = (this.id * 1.7) % a.getClip().duration; // not all in step
+    if (this.move) this.move.crossFadeTo(a, fade, false);
     this.move = a;
   }
   // Fit a costume in the pose at rest. The clip will then move it with its bone.
@@ -368,6 +393,19 @@ export class Person extends Bones {
     this.root.add(piece);
     this.bones[bone].attach(piece);
     dressBody(piece);
+  }
+
+  // On a chair they are nearly all as tall, or their hands would be in the table or above it. k: 0 standing, 1 seated.
+  settle(k) { this.inner.scale.y = SCALE * (1 + (this.tall - 1) * (1 - 0.8 * k)); }
+
+  // Seconds that a clip lasts.
+  lasts(name) { return clipOf(name).duration; }
+
+  // The head goes towards somebody. yaw: rad from where the body faces, positive to their left, or null to stop.
+  look(yaw, dt) {
+    const want = yaw === null ? 0 : Math.max(-1.05, Math.min(1.05, yaw));
+    this.gaze = (this.gaze ?? 0) + (want - (this.gaze ?? 0)) * (1 - Math.exp(-dt * 5));
+    if (Math.abs(this.gaze) < 0.01) this.gaze = 0;
   }
 
   // A ball under the left arm, or a smaller object in the right hand.
@@ -389,6 +427,10 @@ export class Person extends Bones {
 
   update(dt) {
     this.mixer.update(dt);
+    if (this.gaze) for (const [name, share] of [['Neck', 0.4], ['Head', 0.6]]) {
+      const bone = (this.bones ??= bonesOf(this.inner))[name];
+      this.setTurn(bone, q2.setFromAxisAngle(Y, this.gaze * share).multiply(this.turnOf(bone, q1)).clone());
+    }
     if (!this.gun) return;
     if (this.item !== 'ball') {
       // Keep the glass upright and the keys hanging while the other arm gestures.

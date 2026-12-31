@@ -43,6 +43,15 @@ const REACH = { car: 62, bed: 36, table: 60, rug: 70, sofa: 36, lecture: 30, rea
 const DRAWS = 4, MORE = { seat: 23, bin: 7, posters: 9, frame: 9, lecture: 7, stack: 7 }; // more of what one sees rows of
 const SIDE = 500, HIGH = 110; // of the part of the map whose objects are drawn together: those of the floor below are not seen from here
 
+export const seedOf = (kind, i) => i % (MORE[kind] ?? DRAWS); // i: place of the object among the entities of the map
+
+// What an object holds for whoever sits there, as [what, x, y] in its own axes. Nothing is modelled.
+export function whatIsOn(kind, look, seed) {
+  const notes = [], m = new Proxy({}, { get: (_, name) => name === 'note' ? (...n) => { notes.push(n); } : () => {} });
+  CATALOG[kind].draw(m, rng(seed * 7919 + 13), look);
+  return notes;
+}
+
 // One object alone, around the origin: a list of triangles per material.
 export function drawObject(kind, look, seed, coarse) {
   const m = new Mesher(coarse);
@@ -64,7 +73,7 @@ export function* furnish(entities, lightAt, coarse) {
   for (const [i, e] of entities.entries()) {
     const card = e.classname === 'env_prop' && CATALOG[e.kind];
     if (!card) continue;
-    const look = e.look || card.looks[0], seed = i % (MORE[e.kind] ?? DRAWS), name = `${e.kind} ${look} ${seed}`, far = e.kind === 'car' || !!card.far;
+    const look = e.look || card.looks[0], seed = seedOf(e.kind, i), name = `${e.kind} ${look} ${seed}`, far = e.kind === 'car' || !!card.far;
     if (!models.has(name)) { models.set(name, drawObject(e.kind, look, seed, coarse)); yield null; }
     const o = e.origin.split(/\s+/).map(Number), [, a = 0, tilt = 0] = (e.angles ?? '').split(/\s+/).map((v) => (Number(v) * Math.PI) / 180);
     const place = { i, x: o[0], y: o[2] + Number(e.height ?? 0), z: -o[1], c: Math.cos(a), s: Math.sin(a), tc: Math.cos(tilt), ts: Math.sin(tilt), light: lightAt(o[0], o[1], o[2], REACH[e.kind] ?? 24) };

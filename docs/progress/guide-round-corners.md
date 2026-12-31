@@ -1,10 +1,10 @@
 ---
 title: Follow the guide without looking for them
-status: in-progress
+status: blocked
 priority: P2
 domain: gameplay
 gpu: no
-assignee: OrqueStoique21
+assignee: none
 files: crates/server/src/guide.rs, crates/server/src/ways.rs, crates/server/tests/guide.rs, tools/map/paths.mjs
 ---
 
@@ -32,3 +32,17 @@ What is left:
 - The guide takes 15 to 30 seconds more in all for somebody who follows straight towards them from afar.
 
 Ideas: draw the way on the floor for a moment, or an arrow, when the guide has been waiting for some seconds.
+
+Measured on 31 December 2026 (OrqueStoique21), with a newcomer who never comes closer when the guide waits (`walk_towards` with `stood > 64` taking them no nearer), 3 seeds, straight towards the guide or in their steps:
+
+| Behind | Straight towards the guide | In their steps |
+|---|---|---|
+| 60 | 43 to 45 s | 36 to 38 s |
+| 80 | 58 to 59 s | 37 to 39 s |
+| 110 | 72 to 78 s | 45 to 47 s |
+| 130 | 78 to 81 s | 49 to 52 s |
+| 160 | never: against the railing at the top of the stairs, near `27 3440 273` | 61 s |
+
+Tried: the guide goes back along the way for whoever stays more than 300 behind for 4 s, until they see each other within 200. The guide does come back into sight, but whoever keeps 160 away and heads straight for them walks into the railing again as soon as the guide goes down: the stairs turn under the landing. The numbers stayed the same to the second, so it was taken out. Measured along the way, the distance behind is no use there: 77 off the way, it jumps from 120 to 500 between the two flights.
+
+Blocked: what is left needs the way to be shown, not a guide who waits better: [guide-shows-the-way](guide-shows-the-way.md).

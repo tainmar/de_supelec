@@ -1,11 +1,12 @@
 ---
 title: Mini-jeu de référence : le relais, « Trophée Ricard »
-status: in-progress
+status: done
 priority: P1
 domain: gameplay
 gpu: no
 assignee: JustinPar
-files: client/games/relais/, crates/relay/, crates/relay-server/, maps/src/poly.map, maps/campus.paths.json, tools/check/scenarios.mjs
+files: client/games/relais/, crates/relay/, crates/relay-server/, crates/play-server/, maps/src/poly.map, maps/campus.paths.json, tools/check/scenarios.mjs
+merged: 2026-12-31 23:21
 ---
 
 La mécanique et le nom sont choisis. Dans le jeu, le relais s'appelle **« Trophée Ricard »** et se joue au tempo (mécanique B).
@@ -41,7 +42,7 @@ Deux équipes de trois, deux verres par joueur. J1 boit un verre, J2 un verre, J
 
 **Le jeu.** `/?game=relais`, ou « Faire un relais » devant la table. Un tutoriel de douze secondes la première fois, une course de 40 à 70 secondes, trois niveaux (1A, 2A, 3A), la revanche en un appui, le lien pour inviter, et une quête, « Gagner le Trophée Ricard ». Seul, on boit pour trois ; à deux ou trois du même côté, on se relaie et l'écran dit à qui c'est. Le code est dans `client/games/relais/` (le mode d'emploi est dans `client/games/README.md`), les règles dans `crates/relay/`, les tables dans `crates/relay-server/`.
 
-**La place.** La table est dans la coopé, entre les banquettes et le bar : c'est là que ça se jouait. Dans l'image, le bar est derrière notre équipe. `PLACE` dans `client/games/relais/table.js`. Elle est solide, comme les autres : un bloc invisible dans `maps/src/poly.map`, et les élèves en font le tour.
+**La place.** La table est dans la coopé, entre les banquettes et le bar : c'est là que ça se jouait. Dans l'image, le bar est derrière notre équipe. `PLACE` dans `client/games/relais/index.js`. La table et son style ne sont chargés que quand on s'en approche, pour ne pas alourdir l'arrivée. Elle est solide, comme les autres : un bloc invisible dans `maps/src/poly.map`, et les élèves en font le tour.
 
 **Changé par rapport au dessin de départ.** Les verres vides sont reposés debout, pas retournés ; seul le dernier finit sur la tête. Qui lit la fin d'une course n'est plus pris pour un absent : le serveur attend 30 secondes avant de croire quelqu'un parti, sinon « Revanche » partait sans lui. Les ordinateurs sont toujours des élèves, jamais des profs.
 
@@ -49,6 +50,14 @@ Deux équipes de trois, deux verres par joueur. J1 boit un verre, J2 un verre, J
 
 **31 décembre 2026, relu par le contrôle qualité, refusé puis réparé.** Le cercle se fermait aux pieds de celui qui boit, à moitié hors de l'écran : `Person` avait reçu entre-temps un `tall` qui n'est pas la même chose. Le scénario `relais` vérifie maintenant à chaque gorgée que le cercle est entier et sur la bouche, sur quatre tailles d'écran couché ; il échoue avec l'ancien code. Aussi : une gorgée à côté dit de quel côté (« Un peu tôt », « Trop tard »), et le panneau de fin le redit à qui se trompe toujours dans le même sens ; celui qui n'a pas fini son verre le repose, il ne flotte plus ; dormir ne rapporte plus que 2,8 verres contre les 1A, moins que taper mal (3,7) ; la demande de revanche se voit chez l'autre, avec le compte à rebours ; en cas de victoire, le panneau laisse voir le verre sur la tête. Tenu debout, le téléphone demande à être tourné, comme pour tous les jeux.
 
+**Relu trois fois de plus, puis accepté.** Le verre du gagnant ne s'enfonce plus dans sa tête quand il saute, le mot de chaque gorgée a sa place, et qui n'a pas touché l'écran s'entend dire de le faire. La quête menait encore à la cafétéria, où la table était d'abord : elle mène à la coopé, et un test compare les deux.
+
 **Pas vérifié.** Un vrai téléphone, et le son avec une oreille humaine : les claps sont mesurés à 8 ms près sur l'ordinateur, mais des écouteurs Bluetooth ajoutent leur retard et seul le cercle le compense.
 
 **Ce qui manque.** Ceux qui passent voient la table, pas la course des autres. La basse qualité dessine le même public que la moyenne.
+
+## Proof
+
+- [Le tutoriel, un passage de relais, la victoire et le panneau de fin](img/trophee-ricard.webp), sur un écran de téléphone.
+- `node tools/check/index.mjs --gpu --against origin/dev` : 57 étapes sur 57, aucun budget relevé. La course demande 76 dessins et 98 000 triangles ; la page, 219 fichiers à l'arrivée pour 220 permis.
+- Règles : `crates/relay/src/tests.rs`, `crates/relay-server/src/tests.rs`. Page : `test/relais.test.mjs`. Scénarios : `relais`, `duel`, `games`.

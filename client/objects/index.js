@@ -69,8 +69,9 @@ const roomsOf = (text) => text?.split(',').map((box) => box.trim().split(/\s+/).
 // Gives the triangles of all of them, by material and by part of the map. Those marked far can be seen from afar, unlike
 // what stands in a room; from: the boxes of space from which they can be seen, null for anywhere. Gives null after each object
 // modelled: this takes time, and the caller can pause there.
-// coarse: see shape.js. twins: also gives, as twin, what to draw of a batch instead of it from further than its afar.
-export function* furnish(entities, lightAt, coarse, twins = false) {
+// coarse: see shape.js. simpler: a batch also has what to draw of it from further than its afar. It holds what has an afar as it is,
+// then all the rest, then what has an afar made simpler: near and beyond say which of its indices to draw, from where and how many.
+export function* furnish(entities, lightAt, coarse, simpler = false) {
   const models = new Map(), batches = new Map();
   for (const [i, e] of entities.entries()) {
     const card = e.classname === 'env_prop' && CATALOG[e.kind];
@@ -84,24 +85,20 @@ export function* furnish(entities, lightAt, coarse, twins = false) {
       const key = `${part.material} ${Math.floor(o[0] / SIDE)} ${Math.floor(o[1] / SIDE)} ${Math.floor(o[2] / HIGH)} ${far} ${e.seenfrom ?? ''}`;
       let b = batches.get(key);
       if (!b) batches.set(key, b = { material: part.material, far, from: roomsOf(e.seenfrom), afar: 0, parts: [] });
-      b.parts.push([part, place, twins && card.afar ? model : null]);
-      if (twins && card.afar) b.afar = Math.max(b.afar, card.afar);
+      b.parts.push([part, place, simpler && card.afar ? model : null]);
+      if (simpler && card.afar) b.afar = Math.max(b.afar, card.afar);
     }
   }
   for (const b of batches.values()) {
-    const out = gather(b);
-    if (b.afar) {
-      const parts = [];
-      for (const [part, place, model] of b.parts) {
-        if (!model) { parts.push([part, place]); continue; } // what has no afar stays as it is, whatever stands beside it
-        if (typeof model.afar === 'function') { model.afar = model.afar(); yield null; }
-        const simple = model.afar.find((p) => p.material === part.material);
-        if (simple) parts.push([simple, place]);
-      }
-      out.afar = b.afar;
-      out.twin = gather({ ...b, parts });
+    if (!b.afar) { yield gather(b); continue; }
+    const whole = b.parts.filter(([, , model]) => model), rest = b.parts.filter(([, , model]) => !model), simple = [];
+    for (const [{ material }, place, model] of whole) {
+      if (typeof model.afar === 'function') { model.afar = model.afar(); yield null; }
+      const part = model.afar.find((p) => p.material === material);
+      if (part) simple.push([part, place]);
     }
-    yield out;
+    const [w, r, s] = [whole, rest, simple].map((parts) => parts.reduce((sum, [part]) => sum + part.idx.length, 0));
+    yield { ...gather({ ...b, parts: [...whole, ...rest, ...simple] }), afar: b.afar, near: [0, w + r], beyond: [w, r + s] };
   }
 }
 

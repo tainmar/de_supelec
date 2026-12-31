@@ -28,4 +28,10 @@ The light of `campus` and `residences`, computed on the machine with the graphic
 
 ## Where it stands
 
-Taken. Not known yet, and not to be invented: where the stairs were, what the railing was made of, whether daylight came in from above.
+The walls are in `maps/src/residence-1.map`: the middle of the building, between the ends of the four wings, is open from the ground to a roof 6 m high; the gallery is 2 m wide, with a railing and a double door towards each wing. On the four sides without a wing, windows look over the low roofs. One does not go up there.
+
+Seen in pictures only, with a light of a few seconds. The compiled maps are not in this branch yet: they come with the final light, after `natural-sitting` (#101), which rewrites them too.
+
+Supposed, and to be corrected by whoever remembers: the material of the railing (thin bars, as in la fosse), the windows of the first floor, a closed roof without daylight from above. Not known: where the stairs were. None was built.
+
+Left: the answers of Justin, the light, `sight`, the paths, the same for the match in the residences, the full check and the QA.

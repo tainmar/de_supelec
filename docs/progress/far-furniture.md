@@ -38,4 +38,16 @@ The first QA (31 December 2026) refused it for the plants of the RU: they lost t
 
 The second QA (31 December 2026) refused it for the people: with a crowd at another place, 15 of 144 pictures were still over just after a turn, 316,757 triangles at worst. Hence the shelves in smaller groups, the lamps and the trees, and `days`, which finds 330,430 triangles without them.
 
-Known: 6.5 MB more geometry in medium quality, 110.2 MB of the 115 allowed. The test of the holes in a shelf aims at the rows of books, not at the gaps between them.
+Known: 4.8 MB more geometry in medium quality, 108.5 MB of the 115 allowed. The test of the holes in a shelf aims at the rows of books, not at the gaps between them.
+
+## Proof
+
+| medium quality | before | now | limit |
+|---|---|---|---|
+| views of the campus over the limits | 27 of 8,456 | 0 of 10,560 | 0 |
+| most triangles there | 363,802 | 268,589 | 300,000 |
+| the eight worst views, several crowds, six times each | 378,201 | 295,012, none of 288 over | 300,000 |
+| the west lawn, from (-2000, 3100) towards 270 | 332,070 | 210,177 | 300,000 |
+
+- `npm run check` with the graphics card, against `dev`: 52 steps of 52. No more than 0.7 % of a picture changes in the eleven views.
+- Pictures before and after, in eight places, of the lamps, the trees and the shelves: the same, enlarged too.

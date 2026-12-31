@@ -27,4 +27,8 @@ Written and looked at on seven sizes of screens. The scenario `screens` now also
 
 Justin has seen the page and agrees with the words (31 December 2026).
 
-The first QA refused it: on low screens the box shrank to make room for the line, and with the accounts on the characters disappeared under the button. Now the page itself scrolls, and the box takes no less than before. Compared with `dev` on 26 sizes, with and without accounts: the characters as high as before, the button as much in sight or more. The scenario `screens` looks at eight sizes with and without accounts, and failed with the refused layout. To be read again.
+The first QA refused it: on low screens the box shrank to make room for the line, and with the accounts on the characters disappeared under the button. Now the page itself scrolls, and the box takes no less than before. Compared with `dev` on 26 sizes, with and without accounts: the characters as high as before, the button as much in sight or more. The scenario `screens` looks at eight sizes with and without accounts, and failed with the refused layout.
+
+The second QA found that on a recent Chrome a finger that strokes the box no longer scrolled anything: the box kept the stroke for itself. It has no scroll of its own any more, and `screens` strokes it with a finger, which failed before. To be read again.
+
+To know before the accounts open: with their lines in the box, the address is below the screen on arrival on most phones held sideways.

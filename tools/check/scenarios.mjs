@@ -1728,6 +1728,17 @@ export const SCENARIOS = {
           document.getElementById('lobby').scrollTop = 0;
           return out;
         });
+        if (accounts && (height === 331 || height === 629)) { // with a finger that strokes the box itself, to the end
+          const left = () => phone.page.evaluate(() => { const l = document.getElementById('lobby'); return Math.round(l.scrollHeight - l.clientHeight - l.scrollTop); });
+          for (let i = 0; i < 4 && await left() > 2; i++) {
+            await phone.down(1, width / 2, height - 60);
+            for (let up = 40; up <= height - 100; up += 40) await phone.move(1, width / 2, height - 60 - up);
+            await phone.up(1);
+            await sleep(200);
+          }
+          if (await left() > 2) wrong.push(`a finger leaves ${await left()} points out of sight`);
+          await phone.page.evaluate(() => { document.getElementById('lobby').scrollTop = 0; });
+        }
         if (wrong.length) bad.push(`lobby${accounts ? ' with accounts' : ''}, ${width}x${height}: ${wrong.join('; ')}`);
       }
     }

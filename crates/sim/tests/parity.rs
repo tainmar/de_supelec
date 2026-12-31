@@ -91,6 +91,7 @@ fn constants() -> Value {
         "MAPS": MAPS.iter().map(|m| json!([m.id, m.file, m.stroll])).collect::<Vec<_>>(), "DEFAULT_MAP": MAPS[0].id,
         "CAMPUS": { "map": MAPS[sim::maps::CAMPUS].id, "maxPlayers": campus::MAX_PLAYERS, "walk": campus::WALK, "speed": campus::SPEED, "sprint": campus::SPRINT },
         "LOOKS": LOOKS, "ACTS": ACTS, "PLACES": PLACES.iter().map(place).collect::<Vec<_>>(), "OUTLINES": campus::OUTLINES,
+        "GATES": campus::GATES.iter().map(|g| json!([g.map, g.to, g.at[0], g.at[1], g.at[2], g.yaw, g.look])).collect::<Vec<_>>(),
         "EQUIPMENT_FLAGS": { "CARRY": flags::CARRY, "GUARD": flags::GUARD, "PIN": flags::PIN, "THROW": flags::THROW },
         "SHIELD": { "forward": shield::FORWARD, "halfWidth": shield::HALF_WIDTH, "halfHeight": shield::HALF_HEIGHT, "standing": shield::STANDING, "crouched": shield::CROUCHED },
         "BTN": { "ATTACK": btn::ATTACK, "ATTACK2": btn::ATTACK2, "JUMP": btn::JUMP, "DUCK": btn::DUCK, "USE": btn::USE, "RELOAD": btn::RELOAD, "WALK": btn::WALK,
@@ -245,5 +246,5 @@ fn the_browser_and_the_server_compute_the_same() {
             done[2] += 1;
         }
     }
-    assert_eq!(done, [(25 * 3 + 6) * 240, 1500 * 3, 300]);
+    assert_eq!(done, [(25 * MAPS.len() + 6) * 240, 1500 * MAPS.len(), 300]);
 }

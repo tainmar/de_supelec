@@ -2,7 +2,7 @@
 mod common;
 use common::{Drive, Ear, join, room};
 use serde_json::{Value, json};
-use server::people::{Job, LINES, PATHS, Person};
+use server::people::{GIF, Job, LINES, PATHS, Paths, Person, RENNES};
 use server::room::Room;
 use sim::campus::{EAT_MS, LOOKS, PLACES, find_pc, find_pizza};
 use sim::collision::PART;
@@ -29,7 +29,11 @@ fn spoken(ear: &Ear, id: usize) -> Vec<String> {
 
 #[test]
 fn the_ways_of_the_people_fit_the_map() {
-    let room = room("campus");
+    for (map, town) in [("campus", &*GIF), ("rennes", &*RENNES)] {
+        ways_fit(&room(map), town.paths);
+    }
+}
+fn ways_fit(room: &Room, paths: &Paths) {
     let mut wrong = vec![];
     let mut look = |name: &str, way: &[[f64; 4]]| {
         for (i, [x, y, z, _]) in way.iter().enumerate() {
@@ -49,10 +53,10 @@ fn the_ways_of_the_people_fit_the_map() {
             }
         }
     };
-    for p in &PATHS.places {
+    for p in &paths.places {
         p.spots.iter().for_each(|w| look(&p.name, w));
     }
-    PATHS.routes.iter().for_each(|(k, w)| look(k, w));
+    paths.routes.iter().for_each(|(k, w)| look(k, w));
     assert!(wrong.is_empty(), "run node tools/map/paths.mjs: {:?}", &wrong[..wrong.len().min(10)]);
 }
 

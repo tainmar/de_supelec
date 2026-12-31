@@ -2,10 +2,11 @@
 // the map, one picture per storey. Shows teammates, the sites and the bomb, never the enemies.
 
 import { FACE_INTS, FACE_FLOATS } from '/shared/mapdata.js';
-import { PLACES, placeAt } from '/shared/places.js';
+import { PLACES, RENNES, placeAt } from '/shared/places.js';
+import { GATES } from '/shared/campus.js';
 import { PlanView, apart, areaOf, atHome, placeNames } from './plan.js';
 
-const STOREY = 220, GROUND = 17; // the storeys of the school
+const STOREY = { rennes: 168, else: 220 }, GROUND = 17; // from one floor to the next
 const SHUT = new Set(['La poly', 'La coopé', 'Toilettes', 'Le stu', 'La radio']); // open on the campus only
 const SPAN = 2300; // units across the small plan
 // Drawn by the processor: with the graphics memory full, Chromium leaves a large accelerated canvas empty, without an error.
@@ -38,7 +39,9 @@ export class Radar {
 
   setMap(map, sites, id) {
     this.map = map;
-    this.places = PLACES.filter(([name, , , x1]) => id === 'campus' || ((x1 < -2600) === (id === 'residences') && !SHUT.has(name)));
+    this.gate = GATES[id]?.at; // to the other campus
+    this.high = STOREY[id] ?? STOREY.else;
+    this.places = id === 'rennes' ? RENNES : PLACES.filter(([name, , , x1]) => id === 'campus' || ((x1 < -2600) === (id === 'residences') && !SHUT.has(name)));
     this.storeys.clear(); this.kept = this.joined = null; this.home = undefined;
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     const I = map.faceInts, V = map.verts;
@@ -64,7 +67,7 @@ export class Radar {
     const [x0, y0, x1, y1] = this.box, { map, upp } = this;
     c = document.createElement('canvas');
     c.width = Math.ceil((x1 - x0) / upp); c.height = Math.ceil((y1 - y0) / upp);
-    const ctx = paint(c), base = GROUND + n * STOREY;
+    const ctx = paint(c), base = GROUND + n * this.high;
     const I = map.faceInts, F = map.faceFloats, V = map.verts;
     const px = (v) => (V[v * 3] - x0) / upp, py = (v) => (y1 - V[v * 3 + 1]) / upp;
     const floors = [], walls = [];
@@ -110,7 +113,7 @@ export class Radar {
     if (!this.map) return;
     const name = this.place(me.x, me.y, me.feet);
     if (name !== this.name) { this.label.textContent = this.name = name; this.measured = null; }
-    const n = Math.max(0, Math.round((me.feet - GROUND) / STOREY)), picture = this.storey(n);
+    const n = Math.max(0, Math.round((me.feet - GROUND) / this.high)), picture = this.storey(n);
     const c = this.fit(this.small), ctx = paint(c), r = c.width / 2;
     ctx.save();
     ctx.clearRect(0, 0, c.width, c.height);
@@ -131,6 +134,7 @@ export class Radar {
       return [r + sx, r + sy];
     };
     for (const s of this.sites) this.letter(ctx, ...at(s.x, s.y, 11 * dot), s.name, dot);
+    if (this.gate && Math.hypot(this.gate[0] - me.x, this.gate[1] - me.y) * k < r - 9 * dot) this.ring(ctx, ...at(...this.gate, 0), dot);
     if (bomb) this.bomb(ctx, ...at(bomb.x, bomb.y, 7 * dot), dot);
     for (const m of mates) this.arrow(ctx, ...at(m.x, m.y, 6 * dot), turn - m.yaw + Math.PI / 2, TEAM_COLOR[m.team], 5 * dot);
     this.arrow(ctx, r, r, 0, '#ffffff', 7 * dot);
@@ -208,6 +212,7 @@ export class Radar {
       ctx.strokeText(n.text, n.x, n.y); ctx.fillText(n.text, n.x, n.y);
     }
     for (const s of this.sites) { const [x, y] = v.at(s.x, s.y); this.letter(ctx, x, y - 16 * dot, s.name, dot * 1.2); }
+    if (this.gate) this.ring(ctx, ...v.at(...this.gate), dot * 1.2);
     for (const p of pins) this.letter(ctx, p.px, p.py, '!', dot, '#ffd23f', '#1a1a1a');
     if (bomb) this.bomb(ctx, ...v.at(bomb.x, bomb.y), dot);
     for (const m of mates) this.arrow(ctx, ...v.at(m.x, m.y), v.angle(m.yaw), TEAM_COLOR[m.team], 7 * dot);
@@ -256,6 +261,12 @@ export class Radar {
     ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, 9 * dot, 0, Math.PI * 2); ctx.fill();
     ctx.fillStyle = ink; ctx.font = `800 ${12 * dot}px system-ui, sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(text, x, y + dot * 0.5);
+  }
+
+  // The gate to the other campus.
+  ring(ctx, x, y, dot) {
+    ctx.fillStyle = 'rgba(120, 200, 255, 0.55)'; ctx.strokeStyle = '#e8f6ff'; ctx.lineWidth = 1.5 * dot;
+    ctx.beginPath(); ctx.ellipse(x, y, 5 * dot, 7 * dot, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
   }
 
   bomb(ctx, x, y, dot) {

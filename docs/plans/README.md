@@ -9,7 +9,7 @@ The old building of Supélec at Gif, called Breguet today. To check the map agai
 | `breguet2.svg` to `breguet4.svg` | upper floors | closed, only seen from outside |
 | `rooms.json` | number, type and position of each room, by file | `x`, `y` in units of the game |
 
-They come from [CentraleSupelec/maps](https://github.com/CentraleSupelec/maps) (MIT, see `LICENSE.md`). The SVG files are untouched; `rooms.json` is derived from its data. The halls of residence, the grounds and Metz or Rennes are not here.
+They come from [CentraleSupelec/maps](https://github.com/CentraleSupelec/maps) (MIT, see `LICENSE.md`). The SVG files are untouched; `rooms.json` is derived from its data. The halls of residence, the grounds and Metz are not here. Those of Rennes come from the same place and are not copied: the map (`maps/src/rennes.map`) follows its levels 1 and 2 to scale, see [the README](../../README.md#editing-the-map).
 
 ## What they are worth
 

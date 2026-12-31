@@ -1,6 +1,6 @@
 // Computes where the people of the campus walk, from the collisions of the compiled map:
-//   node tools/map/paths.mjs
-// Writes maps/campus.paths.json: for each place, a few spots where one can stand, and the way from each spot to the
+//   node tools/map/paths.mjs [rennes]
+// Writes maps/campus.paths.json, or maps/rennes.paths.json: for each place, a few spots where one can stand, and the way from each spot to the
 // middle of the place and from there to the middle of every other place. Points are [x, y, floor, free space around].
 // Then the seats one can walk to, where the cooks stand, and the queue of the restaurant.
 // The ways that were there and still hold are kept as they were: a new building does not move the people at the other end of
@@ -10,16 +10,16 @@ import fs from 'node:fs';
 import { parseMap } from '../../shared/mapdata.js';
 import { MAPS } from '../../shared/maps.js';
 import { World } from '../../shared/collision.js';
-import { OUTLINES, PLACES, placeAt } from '../../shared/places.js';
+import { OUTLINES, PLACES, RENNES, placeAt } from '../../shared/places.js';
 import { mulberry32 as rng } from '../../shared/sim.js';
 import { G, walkable } from './walkable.mjs';
 
-const FEET = 36;
+const FEET = 36, gif = process.argv[2] !== 'rennes', id = gif ? 'campus' : 'rennes', PLACED = gif ? PLACES : RENNES;
 // Nobody goes there: passages rather than places, or locked away from the people.
-const SKIP = new Set(['Escalier du RU', 'Sous-sol', 'Aile est', 'Aile ouest', 'Bureaux', 'Salles est', 'Terrain de sport']);
+const SKIP = new Set(!gif ? ['Couloir', 'Sous le hall', 'Hall du gymnase', 'Parking'] : ['Escalier du RU', 'Sous-sol', 'Aile est', 'Aile ouest', 'Bureaux', 'Salles est', 'Terrain de sport']);
 const MAX_SPOTS = 7;
 
-const map = parseMap(fs.readFileSync(new URL(`../../maps/${MAPS.campus.file}.dsm`, import.meta.url)));
+const map = parseMap(fs.readFileSync(new URL(`../../maps/${MAPS[id].file}.dsm`, import.meta.url)));
 const world = new World(map);
 
 const { X, Y, Z, ids, links, column } = walkable(world), N = X.length;
@@ -38,12 +38,12 @@ for (let n = 0; n < N; n++) if (space[n] === 255) space[n] = 8;
 
 // ---- places
 const r = rng(4), places = [];
-for (const place of PLACES) {
+for (const place of PLACED) {
   const [name, x0, y0, x1, y1, low = -1e9, high = 1e9] = place;
   if (SKIP.has(name) || places.some((p) => p.name === name)) continue;
   const all = [];
   for (let n = 0; n < N; n++) if (X[n] > x0 && X[n] < x1 && Y[n] > y0 && Y[n] < y1 && Z[n] - FEET >= low && Z[n] - FEET <= high
-    && (!OUTLINES[name] || placeAt([place], X[n], Y[n], Z[n] - FEET))) all.push(n);
+    && (gif ? !OUTLINES[name] || placeAt([place], X[n], Y[n], Z[n] - FEET) : placeAt(PLACED, X[n], Y[n], Z[n] - FEET) === name)) all.push(n);
   // the storey most of it is on
   const floors = new Map();
   for (const n of all) { const k = Math.round(Z[n] / 60); floors.set(k, (floors.get(k) || 0) + 1); }
@@ -270,7 +270,7 @@ function line(back, to, between = false) {
   return measured(whole).map(([x, y, z, free]) => [x, y, Math.round(z - FEET), free]);
 }
 
-const file = new URL('../../maps/campus.paths.json', import.meta.url);
+const file = new URL(`../../maps/${id}.paths.json`, import.meta.url);
 const before = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : { places: [], routes: {} };
 for (const way of [...Object.values(before.routes), ...before.places.flatMap((p) => p.spots)]) for (const point of way) point[3] = Math.min(WIDE, point[3]);
 const drawn = (name) => before.places.findIndex((p) => p.name === name);
@@ -299,7 +299,7 @@ for (const p of places) {
   ok.push(p);
 }
 // ---- seats: the way ends beside the chair, its last point is [x, y, floor, the direction one faces]
-const SEATS = { 'Restaurant U': 48, 'Bibliothèque': 14, 'Salles de TD': 18 }; // how many at most, 26 in a lecture theatre
+const SEATS = !gif ? { 'Cafétéria': 14, 'Restaurant': 30, 'Bibliothèque': 14, 'Salle 218': 12, 'Salle 221': 12 } : { 'Restaurant U': 48, 'Bibliothèque': 14, 'Salles de TD': 18 }; // how many at most, 26 in a lecture theatre
 const spin = (e) => Number(String(e.angles ?? '0 0 0').split(' ')[1]) || 0, spot = (e) => String(e.origin).split(/[ ,]/).map(Number);
 const chairs = map.entities.filter((e) => e.kind === 'seat').map((e) => [...spot(e), spin(e) - 90]);
 for (const e of map.entities.filter((e) => e.kind === 'canteen')) { // tables for eight: client/objects/canteen.js
@@ -313,11 +313,13 @@ const closest = (w, [x, y, z], reach) => { // the position one can walk to that 
 };
 const taken = new Set(), round = (v) => Math.round(v * 10) / 10;
 for (const p of ok) {
-  const [, x0, y0, x1, y1] = PLACES.find(([name]) => name === p.name), floor = Z[p.hub] - FEET, amphi = p.name.startsWith('Amphi'), w = ways(p.hub);
+  const [, x0, y0, x1, y1] = PLACED.find(([name]) => name === p.name), floor = Z[p.hub] - FEET, amphi = p.name.startsWith('Amphi'), w = ways(p.hub);
+  // a chair may be close to somebody on the other side of a wall
+  const behindWall = (n, [x, y, z]) => world.sets[0].trace([X[n], Y[n], Z[n] + 24], [x, y, z + FEET + 24], null).fraction < 1;
   const all = chairs.filter((c) => !taken.has(c) && c[0] > x0 && c[0] < x1 && c[1] > y0 && c[1] < y1 && Math.abs(c[2] - floor) < (amphi ? 130 : 20)), found = [];
   while (all.length && found.length < (SEATS[p.name] ?? (amphi ? 26 : 8))) {
     const [c] = all.splice(Math.floor(r() * all.length), 1), n = closest(w, c, 46);
-    if (n < 0 || w.cost[n] > 160 + (Math.hypot(X[n] - X[p.hub], Y[n] - Y[p.hub]) / G) * 5) continue;
+    if (n < 0 || w.cost[n] > 160 + (Math.hypot(X[n] - X[p.hub], Y[n] - Y[p.hub]) / G) * 5 || behindWall(n, c)) continue;
     taken.add(c);
     found.push([...line(w.back, n), [round(c[0]), round(c[1]), c[2], ((c[3] % 360) + 360) % 360]]);
   }
@@ -334,12 +336,16 @@ const straightLine = (points) => { // checked step by step
   for (const [x, y, z] of points) out.push([x, y, z, 16]);
   return out;
 };
-const self = ok.find((p) => p.name === 'Self du RU'), dining = ok.find((p) => p.name === 'Restaurant U'), w = ways(dining.hub);
-const QUEUE = [[-196, -466, 17], [352, -466, 17], [352, -700, 17]];
-const queue = { line: straightLine(QUEUE), in: line(w.back, closest(w, QUEUE.at(-1), 24)), out: line(w.back, closest(w, [-272, -496, 17], 24)).reverse() };
-const kitchen = ways(self.hub); // behind the counter, facing who comes; and at the cash desk
-self.posts = [[-60, -326, 17, 270], [170, -326, 17, 270], [-240, -372, 17, 300]].map((q) => { const n = closest(kitchen, q, 40); if (n < 0) throw new Error('no way to the kitchen'); return [...line(kitchen.back, n), q]; });
+function selfService() {
+  const self = ok.find((p) => p.name === 'Self du RU'), dining = ok.find((p) => p.name === 'Restaurant U'), w = ways(dining.hub);
+  const QUEUE = [[-196, -466, 17], [352, -466, 17], [352, -700, 17]];
+  const queue = { line: straightLine(QUEUE), in: line(w.back, closest(w, QUEUE.at(-1), 24)), out: line(w.back, closest(w, [-272, -496, 17], 24)).reverse() };
+  const kitchen = ways(self.hub); // behind the counter, facing who comes; and at the cash desk
+  self.posts = [[-60, -326, 17, 270], [170, -326, 17, 270], [-240, -372, 17, 300]].map((q) => { const n = closest(kitchen, q, 40); if (n < 0) throw new Error('no way to the kitchen'); return [...line(kitchen.back, n), q]; });
+  return queue;
+}
+const queue = gif ? selfService() : undefined; // in Rennes nobody queues yet
 
-fs.writeFileSync(file, `{"places":[\n${ok.map((p) => JSON.stringify({ name: p.name, spots: p.out, seats: p.seats, posts: p.posts })).join(',\n')}],\n"queue":${JSON.stringify(queue)},\n"routes":{\n${Object.entries(routes).map(([k, v]) => `"${k}":${JSON.stringify(v)}`).join(',\n')}}}\n`);
+fs.writeFileSync(file, `{"places":[\n${ok.map((p) => JSON.stringify({ name: p.name, spots: p.out, seats: p.seats, posts: p.posts })).join(',\n')}],\n${queue ? `"queue":${JSON.stringify(queue)},\n` : ''}"routes":{\n${Object.entries(routes).map(([k, v]) => `"${k}":${JSON.stringify(v)}`).join(',\n')}}}\n`);
 console.log(ok.map((p) => `${p.name} (${p.out.length}${p.seats ? ' and ' + p.seats.length + ' seats' : ''})`).join(', '));
 console.log(Object.keys(routes).length, 'ways,', (fs.statSync(file).size / 1024).toFixed(0), 'KB');

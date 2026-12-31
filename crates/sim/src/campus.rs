@@ -62,6 +62,35 @@ pub fn find_pc(entities: &[Entity]) -> Option<Pc> {
     })
 }
 
+/// A gate between two campuses, before the entrance of each: the same as in `shared/campus.js`.
+pub struct Gate {
+    /// the map where it stands, and the one it leads to
+    pub map: &'static str,
+    pub to: &'static str,
+    /// its foot
+    pub at: V3,
+    /// where its front looks, and where one looks on coming out of it
+    pub yaw: f64,
+    pub look: f64,
+}
+
+pub static GATES: [Gate; 2] = [
+    Gate { map: "campus", to: "rennes", at: [415.0, -2165.0, 201.0], yaw: 215.0, look: 135.0 },
+    Gate { map: "rennes", to: "campus", at: [-31160.0, -100.0, 181.0], yaw: 135.0, look: 0.0 },
+];
+
+impl Gate {
+    /// Where those who come out of it stand, the best place first: the middle of their bodies.
+    pub fn arrivals(&self) -> impl Iterator<Item = V3> {
+        let ([x, y, feet], front) = (self.at, [cos(self.yaw * DEG), sin(self.yaw * DEG)]);
+        let rows = [70.0, 115.0, 160.0].into_iter().flat_map(|far| [0.0, 45.0, -45.0].map(|aside| (far, aside)));
+        rows.map(move |(far, aside)| {
+            let side = |k: usize| front[k] * far + [-front[1], front[0]][k] * aside;
+            [x + side(0), y + side(1), feet + PLAYER_MAXS[0][2] + 1.0]
+        })
+    }
+}
+
 /// A named part of the campus: a box on the plan, and the lowest and highest feet it holds.
 pub struct Place {
     pub name: &'static str,

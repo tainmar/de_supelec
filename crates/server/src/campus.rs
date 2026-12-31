@@ -1,10 +1,11 @@
 //! The open campus: everyone walks around unarmed, among its people. A room without teams, rounds, weapons or damage.
 use crate::link::Link;
-use crate::people::People;
+use crate::people::{GIF, People, RENNES};
 use crate::room::Room;
 use serde_json::json;
-use sim::campus::{EAT_MS, LOOKS, PIZZA_REACH, Pc, find_pc, find_pizza};
+use sim::campus::{EAT_MS, GATES, LOOKS, PIZZA_REACH, Pc, find_pc, find_pizza};
 use sim::constants::T;
+use sim::maps::{CAMPUS, MAPS};
 use sim::math::{V3, hypot};
 use sim::player::Body;
 use sim::sim::{Sim, num};
@@ -20,12 +21,15 @@ pub struct Campus {
 impl Campus {
     pub fn new(room: &Room) -> Self {
         let entities = &room.world.map.data.entities;
-        Self { people: People::new(entities, room.random.clone()), pc: find_pc(entities), pizza: find_pizza(entities) }
+        let town = if MAPS[CAMPUS].id == room.map_id { &*GIF } else { &*RENNES };
+        let people = People::new(town, entities, room.random.clone());
+        Self { people, pc: find_pc(entities), pizza: find_pizza(entities) }
     }
 }
 
 impl Room {
-    /// at: "pc" to come back in front of the computer that runs Counter-Strike. look: the character they chose.
+    /// at: "pc" to come back in front of the computer that runs Counter-Strike, "gate" to come out of the gate between the
+    /// campuses. look: the character they chose.
     pub fn add_visitor(&mut self, link: Box<dyn Link>, name: Option<&str>, at: Option<&str>, look: Option<&str>) -> Option<u32> {
         let id = self.add_player(link, name)?;
         let chosen = LOOKS.into_iter().find(|l| Some(*l) == look);
@@ -33,18 +37,21 @@ impl Room {
             p.look = Some(chosen.unwrap_or(LOOKS[id as usize % LOOKS.len()]));
             p.team = T; // everyone is a student here
         }
-        self.place_visitor(id, at == Some("pc"));
+        self.place_visitor(id, at);
         Some(id)
     }
 
-    fn place_visitor(&mut self, id: u32, at_pc: bool) {
+    fn place_visitor(&mut self, id: u32, at: Option<&str>) {
         let taken: Vec<_> = self.players.values().filter(|q| q.id != id && q.alive).map(|q| q.sim.origin).collect();
-        let pc = self.campus.as_ref().and_then(|c| c.pc.as_ref()).filter(|_| at_pc);
-        let free = pc.filter(|pc| taken.iter().all(|o| hypot(&[o[0] - pc.stand[0], o[1] - pc.stand[1]]) > 33.0));
-        let (origin, yaw) = match free {
-            Some(pc) => (pc.stand, pc.yaw),
-            None => self.find_spawn(T, &taken),
+        let free = |to: &V3| taken.iter().all(|o| hypot(&[o[0] - to[0], o[1] - to[1]]) > 33.0);
+        let pc = || self.campus.as_ref().and_then(|c| c.pc.as_ref()).map(|pc| (pc.stand, pc.yaw)).filter(|(to, _)| free(to));
+        let gate = || GATES.iter().find(|g| g.map == self.map_id).and_then(|g| Some((g.arrivals().find(free)?, g.look)));
+        let asked = match at {
+            Some("pc") => pc(),
+            Some("gate") => gate(),
+            _ => None,
         };
+        let (origin, yaw) = asked.unwrap_or_else(|| self.find_spawn(T, &taken));
         let Some(p) = self.players.get_mut(&id) else { return };
         p.sim = Sim::default();
         p.sim.origin = origin;

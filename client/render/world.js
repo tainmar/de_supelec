@@ -560,7 +560,8 @@ export class WorldRenderer {
 
   // Meshes that draw the triangles idx of a geometry: what is seen from where the player is, or by squares when that is not known.
   inBoxes(g, idx, material, side) {
-    if (!this.sight || !idx.length) return inSquares(g, idx, material, side);
+    // a campus is seen from one end to the other: large squares, or their number alone is too much for a phone
+    if (!this.sight || !idx.length) return inSquares(g, idx, material, this.stroll ? 3200 : side);
     const walls = new Walls(g, [{ idx }], material, this.sight, this.boxLists);
     this.walls.push(walls);
     return [walls.mesh];

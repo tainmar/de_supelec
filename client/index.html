@@ -127,7 +127,7 @@
   <div id="lobby" class="screen">
     <div class="panel lobbypanel">
       <h1>su<span>pélec</span></h1>
-      <p class="tag">Le campus de Gif, en ligne, avec ceux qui y sont</p>
+      <p class="tag" id="lobbyTag">Le campus de Gif, en ligne, avec ceux qui y sont</p>
       <div class="nameSlot"><div id="nameBox">
         <label>Pseudo <input id="nameInput" maxlength="20" autocomplete="off" spellcheck="false"></label>
         <div id="account" class="hidden">
@@ -152,6 +152,7 @@
       <div class="row">
         <button id="campusBtn" class="primary">Entrer sur le campus</button>
       </div>
+      <button id="toGif" class="link hidden" type="button">Plutôt le campus de Gif</button>
       <button class="ranksBtn with-accounts link">Classements</button>
       <div id="lobbyMsg"></div>
       <details class="help">
@@ -168,7 +169,7 @@
           <li><b>E</b> parler, écrire à un joueur, ouvrir, se servir · <b>V</b> vue à la première personne</li>
           <li><b>O</b> missions · <b>N</b> plan · <b>Entrée / Y</b> dire quelque chose · <b>Tab</b> qui est là · <b>Échap</b> menu</li>
         </ul>
-        <ul><li class="credits">Crédits : personnages et gestes Microsoft Rocketbox (MIT) ; animations « Animated Base Character » par Quaternius (CC-BY 3.0) ; textures ambientCG et Poly Haven, sons OpenGameArt (CC0).</li></ul>
+        <ul><li class="credits">Crédits : personnages et gestes Microsoft Rocketbox (MIT) ; animations « Animated Base Character » par Quaternius (CC-BY 3.0) ; textures ambientCG et Poly Haven, sons OpenGameArt (CC0). Rennes : plans CentraleSupélec (MIT), © les contributeurs d’OpenStreetMap.</li></ul>
       </details>
     </div>
     <p class="contact"><b>Un lieu te manque ? On t’y ramène.</b> <span>Maison de famille, domaine, école, village : on les reconstruit, et tu y invites les tiens.</span> <a href="mailto:contact@bije.dev">contact@bije.dev</a></p>
@@ -251,6 +252,7 @@
   <div id="questMenu" class="screen hidden">
     <div class="panel">
       <h2>Missions</h2>
+      <p id="questPlace" class="hint hidden">Tout se passe au campus de Gif : la porte du parvis y ramène.</p>
       <ul id="questList"></ul>
       <p id="questKept" class="hint"></p>
       <button class="ranksBtn with-accounts">Classements</button>

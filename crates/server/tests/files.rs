@@ -84,9 +84,14 @@ async fn each_browser_gets_the_smallest_it_can_read() {
     let files = Arc::new(Files::new(root.clone()));
     let (coding, text, small) = ask(&files, "/client/main.js", all).await;
     assert_eq!((&coding[..], text == words), ("br", true));
-    for (reads, coding) in
-        [("gzip, deflate", "gzip"), ("gzip, br;q=0", "gzip"), ("identity", ""), ("", ""), ("BR;q=1.0, gzip;q=0.5", "br")]
-    {
+    for (reads, coding) in [
+        ("gzip, deflate", "gzip"),
+        ("gzip, br;q=0", "gzip"),
+        ("identity", ""),
+        ("", ""),
+        ("BR;q=1.0, gzip;q=0.5", "br"),
+        ("gzip, br;Q=0", "gzip"),
+    ] {
         let (given, text, size) = ask(&files, "/client/main.js", reads).await;
         assert_eq!((&given[..], text == words), (coding, true), "{reads}");
         assert!(size >= small);
@@ -102,5 +107,23 @@ async fn each_browser_gets_the_smallest_it_can_read() {
     assert_eq!(fs::read_dir(root.join("bin/small")).unwrap().count(), 1, "the one of before is gone");
     let (coding, text, _) = ask(&Arc::new(Files::new(root.clone())), "/client/main.js", all).await;
     assert_eq!((&coding[..], text == new), ("br", true));
+
+    // one that is damaged is made again
+    let made = fs::read_dir(root.join("bin/small")).unwrap().next().unwrap().unwrap().path();
+    let whole = fs::read(&made).unwrap();
+    for damaged in [&whole[..whole.len() / 2], b"rubbish", b""] {
+        fs::write(&made, damaged).unwrap();
+        Files::new(root.clone()).compress().unwrap();
+        assert_eq!(fs::read(&made).unwrap(), whole);
+    }
+
+    // files that hold the same, which several hands take at the same time
+    for i in 0..300 {
+        for twin in ["a", "b", "c"] {
+            fs::write(root.join(format!("client/{twin}{i}.js")), format!("const twin = {i};").repeat(20)).unwrap();
+        }
+    }
+    assert_eq!(Files::new(root.clone()).compress().unwrap().0, 301);
+    assert_eq!(fs::read_dir(root.join("bin/small")).unwrap().count(), 301);
     fs::remove_dir_all(root).unwrap();
 }

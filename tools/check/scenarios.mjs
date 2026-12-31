@@ -1277,11 +1277,24 @@ export const SCENARIOS = {
         network.release();
         await check(word, word);
       }
-      network.hush();
       const three = ['before 1', 'before 2', 'before 3'], five = [1, 2, 3, 4, 5].map((n) => `after ${n}`);
-      for (const word of three) await say(word);
-      await phone.until(() => document.getElementById('cut').checkVisibility(), { seconds: 8 });
-      for (const word of five) await say(word);
+      network.hush();
+      // The banner stays three seconds or so, less than a finger takes to write three words when the processor draws. The
+      // page itself writes them, with its keys, at the moments that matter.
+      const during = await phone.page.evaluate(([three, five]) => new Promise((ok) => {
+        const cut = document.getElementById('cut'), input = document.getElementById('chatInput');
+        const press = (on, code) => on.dispatchEvent(new KeyboardEvent('keydown', { code, key: code, bubbles: true, cancelable: true }));
+        const write = (words) => {
+          const shown = cut.checkVisibility();
+          for (const word of words) { press(document, 'KeyY'); input.value = word; press(input, 'Enter'); }
+          return shown;
+        };
+        const before = write(three), end = (after) => { watch.disconnect(); clearTimeout(late); ok([before, after]); };
+        const watch = new MutationObserver(() => { if (cut.checkVisibility()) end(write(five)); });
+        watch.observe(cut, { attributes: true });
+        const late = setTimeout(() => end('never'), 20000);
+      }), [three, five]);
+      assert.deepEqual(during, [false, true], 'three words before the banner, five under it');
       await check('silent', ...three, ...five);
       for (const cut of ['a', 'b']) {
         await cutOff(phone, network);

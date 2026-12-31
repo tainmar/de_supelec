@@ -5,7 +5,7 @@ priority: P2
 domain: bugs
 gpu: no
 assignee: JustinPar
-merged: 2026-12-31 16:45
+merged: 2026-12-31 16:40
 files: maps/src/match-residences.map, maps/residences.dsm, tools/check/known.json, tools/map/compile.mjs
 ---
 

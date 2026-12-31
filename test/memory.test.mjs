@@ -8,6 +8,9 @@ const THREE = await import('../vendor/three.module.js');
 const { drawOnce, repeats } = await import('../client/render/memory.js');
 const { Occlusion } = await import('../client/render/occlusion.js');
 
+const seen = (x, y, z) => { const camera = new THREE.PerspectiveCamera(); camera.position.set(x, y, z); return camera; };
+const showing = (there) => ({ planes: [], intersectsBox: () => there }); // a picture that sees everything whole, or nothing
+
 test('it draws what is hidden too, but asks nothing about what the walls hide from there', () => {
   let asked = 0;
   const drawn = [], renderer = {
@@ -29,7 +32,7 @@ test('the graphics card is asked once per picture whether it is done, not once p
     beginQuery: (_, q) => { q.done = false; }, endQuery() {},
     getQueryParameter: (q, what) => { if (what === 1) { calls.done++; return q.done; } if (!q.done) calls.early++; return q.seen; },
   };
-  const occlusion = new Occlusion({ getContext: () => gl }), camera = { position: new THREE.Vector3(0, 0, 500) }, all = { intersectsBox: () => true };
+  const occlusion = new Occlusion({ getContext: () => gl }), camera = seen(0, 0, 500), all = showing(true);
   const items = Array.from({ length: 60 }, (_, i) => occlusion.add(new THREE.Box3(new THREE.Vector3(i * 20, 0, 0), new THREE.Vector3(i * 20 + 9, 9, 9))));
   const picture = () => { occlusion.update(camera, all); const tested = items.filter((i) => i.mesh.visible); for (const { mesh } of tested) { mesh.onBeforeRender(null, null, camera); mesh.onAfterRender(); } return tested; };
   const first = picture(), second = picture();
@@ -51,7 +54,7 @@ test('the graphics card is asked once per picture whether it is done, not once p
 
 test('of what comes into view, the heaviest is tested at once: a phone does not draw it for long behind a wall', () => {
   const gl = { QUERY_RESULT_AVAILABLE: 1, QUERY_RESULT: 2, createQuery: () => ({}), beginQuery() {}, endQuery() {}, getQueryParameter: (_, what) => what === 1 };
-  const occlusion = new Occlusion({ getContext: () => gl }), camera = { position: new THREE.Vector3(0, 0, 2000) }, all = { intersectsBox: () => true };
+  const occlusion = new Occlusion({ getContext: () => gl }), camera = seen(0, 0, 2000), all = showing(true);
   const weights = Array.from({ length: 100 }, (_, i) => (i * 37) % 100), items = weights.map((w, i) => occlusion.add(new THREE.Box3(new THREE.Vector3(i * 20, 0, 0), new THREE.Vector3(i * 20 + 9, 9, 9)), w));
   const picture = () => { occlusion.update(camera, all); const drawn = items.filter((i) => !i.hidden).reduce((n, i) => n + i.weight, 0), tested = items.filter((i) => i.mesh.visible); for (const { mesh } of tested) { mesh.onBeforeRender(null, null, camera); mesh.onAfterRender(); } return { drawn, tested: tested.length }; };
   const pictures = Array.from({ length: 5 }, picture), whole = weights.reduce((a, b) => a + b);
@@ -95,6 +98,27 @@ test('a late answer from before a half turn cannot hide the first frame back', (
   assert.ok(!item.hidden, 'an answer already read before the turn is stale too');
 });
 
+test('a wall hides the corner of a machine at the edge of the picture: the machine is there as soon as one turns to it', () => {
+  const gl = { QUERY_RESULT_AVAILABLE: 1, QUERY_RESULT: 2, createQuery: () => ({}), beginQuery() {}, endQuery() {}, getQueryParameter: (_, what) => what === 1 };
+  const occlusion = new Occlusion({ getContext: () => gl }), camera = new THREE.PerspectiveCamera(60, 2, 1, 4000), frustum = new THREE.Frustum();
+  const at = (x) => occlusion.add(new THREE.Box3(new THREE.Vector3(x - 100, -50, -1000), new THREE.Vector3(x + 100, 50, -900)), 10);
+  const machine = at(1100), ahead = at(0); // every answer is « hidden »
+  function picture(degrees) {
+    camera.rotation.y = -degrees * Math.PI / 180;
+    camera.updateMatrixWorld();
+    frustum.setFromProjectionMatrix(new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+    occlusion.update(camera, frustum);
+    for (const { mesh } of [machine, ahead]) if (mesh.visible) { mesh.onBeforeRender(null, null, camera); mesh.onAfterRender(); }
+  }
+  picture(0);
+  picture(0.5);
+  assert.ok(machine.hidden, 'nothing of it is seen in a still picture');
+  assert.ok(ahead.hidden);
+  picture(12);
+  assert.ok(!machine.hidden, 'the rest of it comes into the picture');
+  assert.ok(ahead.hidden, 'the wall hid the whole of that one: turning changes nothing');
+});
+
 test('a swing behind the player keeps the wall hiding a distant object only on a short return', () => {
   const gl = {
     QUERY_RESULT_AVAILABLE: 1, QUERY_RESULT: 2, createQuery: () => ({}),
@@ -102,10 +126,10 @@ test('a swing behind the player keeps the wall hiding a distant object only on a
   };
   const occlusion = new Occlusion({ getContext: () => gl });
   const item = occlusion.add(new THREE.Box3(new THREE.Vector3(-15, 0, -15), new THREE.Vector3(15, 38, 15)));
-  const camera = { position: new THREE.Vector3() };
+  const camera = seen(0, 0, 0);
   function picture(z, facing) {
     camera.position.set(0, 55, z);
-    occlusion.update(camera, { intersectsBox: () => facing });
+    occlusion.update(camera, showing(facing));
     if (item.mesh.visible) { item.mesh.onBeforeRender(null, null, camera); item.mesh.onAfterRender(); }
   }
   for (let i = 0; i < 13; i++) picture(1500, true);

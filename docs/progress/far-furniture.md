@@ -28,7 +28,7 @@ Measured over the whole campus, with the students of the day in it: 8,456 views 
 - Rounded edges of less than 3 centimetres have half the points on a phone in high quality, the only one there that rounds them: a fifth fewer triangles for all the furniture.
 
 - The shelves of the library are drawn in groups a fifth narrower (`part` in the card): only the nearest ones are whole. That is a few more draw calls in the south of the library.
-- Just after a turn, the page draws what the walls hide too, until the graphics card has been asked. Each object waited for its turn, up to twelve pictures. The six heaviest that nobody has asked about yet are now asked about in each picture (`FRESH` in `client/render/occlusion.js`): 250,000 triangles instead of 297,000 on the way into the main hall.
+- Just after a turn, the page draws what the walls hide too, until the graphics card has been asked. Each object waited for its turn, up to twelve pictures. The six heaviest that nobody has asked about yet are now asked about in each picture (`FRESH` in `client/render/occlusion.js`): 251,000 triangles instead of 297,000 on the way into the main hall.
 - The handles of the doors, one or two draw calls for each leaf, are not drawn from further than 40 metres: twenty fewer in the library, whose windows look onto the doors of the poly.
 - What nobody sees of the lamps is left out: the side against the ceiling, the inside of the domes. On a phone, what is round has fewer sides. Those of the whole school are drawn at once: 21,000 triangles in the main hall, 10,000 now.
 - A hundred metres away, the limbs of a tree are straight: 376 triangles for the wood of a pine instead of 736.
@@ -42,6 +42,8 @@ The second QA (31 December 2026) refused it for the people: with a crowd at anot
 
 The third (31 December 2026) approved it, and found four things that are repaired: with groups half as wide, up to 338 draw calls just after a turn in the south of the library, for a limit of 320 (that view is now one of those of `heaviest`); domes whose sides could be counted; a dotted white line along thin rounded edges on a phone in high quality, lit at both ends as corners are; and « no draw call more », which was not true of the shelves. The whole check then found 302,165 triangles in the main hall with one crowd: hence the heaviest asked about first.
 
+The fourth (31 December 2026) refused that last change: after a fast turn, a machine of the weight room or the wood of a shelf was missing for three to five pictures. It had been asked about while the edge of the picture still cut it, and a wall hid that corner. Such an answer is not believed any more once one has turned by more than a degree (`cut` in `client/render/occlusion.js`). `dev` had the same fault, less often: ten places, twelve turns each, at 20, 8 and 3 degrees a picture, 53 pictures with something missing before, none now.
+
 Known: 4.8 MB more geometry in medium quality, 108.5 MB of the 115 allowed. The test of the holes in a shelf aims at the rows of books, not at the gaps between them.
 
 ## Proof
@@ -52,6 +54,7 @@ Known: 4.8 MB more geometry in medium quality, 108.5 MB of the 115 allowed. The 
 | most triangles there | 363,802 | 260,411 | 300,000 |
 | most triangles in the nine worst views, twelve crowds, six times each, just after a turn | 378,201 | 271,415, none of 648 over | 300,000 |
 | the library from its south end, three crowds, 546 pictures just after a turn | not measured | 289,119 triangles and 310 draw calls at worst | 300,000 and 320 |
+| something in plain sight missing while turning, 360 turns in ten places | 53 pictures | 0 | 0 |
 | the west lawn, from (-2000, 3100) towards 270 | 332,070 | 210,177 | 300,000 |
 
 - `npm run check` with the graphics card, against `dev`: 52 steps of 52. No more than 0.7 % of a picture changes in the eleven views.

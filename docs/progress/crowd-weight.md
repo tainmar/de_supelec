@@ -26,7 +26,7 @@ Found by the QA of `natural-sitting` on 31 December 2026: 9 days out of 18 are o
 
 A phone starts with nine people and gives a place to one more every half second. It did so while the photos and the furniture of the campus were still coming, and while those who had a place waited for their body: up to fourteen different bodies at once, 0.17 MB and two files each, that slowed each other down.
 
-- **The nearest first.** While the campus is coming, the network only brings the bodies of the nine nearest people in sight. Whoever has one of these bodies comes too, the others wait until the campus is there, for a minute at most should something never come.
+- **The nearest first.** While the campus is coming, the network only brings the bodies of the nine nearest people in sight. Whoever has one of these bodies comes too, the others wait until the campus is there, for 20 seconds at most should something never come.
 - **Nobody looks more like somebody else.** Fewer bodies near the entrance would have done it too, at the price of twins where everybody arrives.
 - **The picture of the reflections was asked for twice** on a phone, and read twice: once when the quality is chosen, once with the map.
 - **The check plays the heaviest days** (`days`), not only the first one, and refuses a picture asked for twice.
@@ -44,7 +44,8 @@ This puts off what can wait, it does not spare it: after a minute, a phone has d
 | heaviest arrival | 11.27 MB | 10.42 MB | 10.26 MB |
 | most files | 224 | 224 | 219 |
 
-- Limits: 10.5 MB, 220 files. The table is for four days at a time, when a few more people have the time to come. One after the other, as `days` plays the four heaviest: 10.07 MB and 217 files at worst.
+- Limits: 10.5 MB, 220 files. `days` plays the four heaviest, one after the other: 9.85 to 10.26 MB and 215 to 219 files from one time to the next.
 - Without the rule of the nearest nine, day 2 goes back to 222 files: it stays.
-- `exam` opens the leaderboards and waits for what they show.
+- `exam` opens the leaderboards and waits for what they show. `match` starts without network, reads « Pas de réseau pour le moment », and starts again.
+- QA of 31 December 2026: approved, fluidity 4, stability 4. As many people as before from 8 seconds on, on networks of 5 and 1.5 Mb/s. Repaired since: an arrival that never ended kept people away for a minute, 20 seconds now; a match that could not start said why in English.
 - `test/crowd.test.mjs`: who waits, who comes, and that an arrival ends whatever happens.

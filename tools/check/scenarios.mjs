@@ -866,6 +866,13 @@ export const SCENARIOS = {
   async match(phone, { shot }) {
     await phone.until(() => !document.getElementById('createBtn').disabled);
     await phone.page.check('#privateInput');
+    // what weapons reflect only comes now: without network, the page says so, and one tries again
+    const late = '**/RoomEnvironment.js';
+    await phone.page.route(late, (r) => r.abort());
+    await phone.tap('#createBtn');
+    await phone.until(() => !document.getElementById('createBtn').disabled && /^Pas de réseau pour le moment/.test(document.getElementById('lobbyMsg').textContent), { seconds: 120 });
+    await phone.page.unroute(late);
+    phone.problems.splice(0, Infinity, ...phone.problems.filter((p) => !/ERR_FAILED/.test(p)));
     await phone.tap('#createBtn');
     await phone.until(() => window.__S.connected && window.__S.mapReady && !document.getElementById('teamMenu').classList.contains('hidden'), { seconds: 120 });
     await phone.tap('[data-team="T"]');

@@ -7,8 +7,8 @@ import { openMap, stroll, near, assertNoHole } from './map-tools.mjs';
 import { PLACES, placeAt } from '../shared/places.js';
 import { Doors } from '../shared/doors.js';
 
-registerHooks({ resolve: (name, context, next) => next(name.startsWith('/shared/') ? new URL('..' + name, import.meta.url).href : name, context) }); // the addresses of the page
-const { Radar } = await import('../client/radar.js');
+registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) }); // the addresses of the page
+const { Radar } = await import('../client/radar.js'), { PLACE, TABLE } = await import('../client/games/relais/table.js');
 
 const campus = openMap('campus'), { world } = campus;
 const X = -5432, Y = 3450, FLOOR = 64, UP = 200; // the middle of the building, and its two floors
@@ -56,7 +56,7 @@ test('up one stair, along the mezzanine and down the other, and back', () => {
 
 test('through every door: the coopé, its back room, the toilets, and the five rooms upstairs', () => {
   for (const [name, x, y, feet] of [
-    ['the coopé', -400, -200, FLOOR], ['its far end', -700, 40, FLOOR], ['behind the bar', -330, -410, FLOOR], ['the barrels', -340, -530, FLOOR],
+    ['the coopé', -400, -260, FLOOR], ['its far end', -700, 40, FLOOR], ['behind the bar', -330, -410, FLOOR], ['the barrels', -340, -530, FLOOR],
     ['the toilets', 400, -450, FLOOR], ['their far end', 660, 60, FLOOR], ['the tip of the big room', 0, 720, FLOOR], ['the recess by the toilets', 540, 110, FLOOR],
     ['the storage of the projector', -620, -60, UP], ['the radio', -300, -330, UP], ['the stu', 0, -580, UP], ['the storage of the sound', 260, -380, UP], ['the tables and chairs', 620, -30, UP],
   ]) assert.ok(reached(x, y, feet), name);
@@ -127,9 +127,10 @@ test('one walks straight through each door, and a door at an angle shuts again i
   doors.state = {}; for (const { leaves } of doors.all.values()) for (const leaf of leaves) world.turn(leaf, Number(leaf.keys.distance)); // as openMap leaves them
 });
 
-test('the middle of the coopé is free, for a table with three people on each side', () => {
-  for (let a = 0; a < 16; a++) for (const r of [0, 50, 100]) {
+test('the middle of the coopé is free, but for the table with three people on each side', () => {
+  for (let a = 0; a < 16; a++) for (const r of [50, 75, 100]) {
     const x = -410 + Math.cos(a * Math.PI / 8) * r, y = -185 + Math.sin(a * Math.PI / 8) * r;
+    if (Math.abs(x + 410) < TABLE.long / 2 + 16 && Math.abs(y + 185) < TABLE.deep / 2 + 16) continue; // against the table
     assert.ok(!world.playerTrace(at(x, y), at(x, y), 0).startsolid, `something stands at ${Math.round(x)} ${Math.round(y)}`);
   }
 });
@@ -168,4 +169,15 @@ test('in a match it is a white box, shut, and the plan does not name it', () => 
     radar.setMap(id === 'campus' ? campus.map : match.map, [], id);
     assert.equal(radar.places.filter(([name]) => names.has(name)).length, id === 'campus' ? 5 : 0, id);
   }
+});
+
+test('the table of the « Trophée Ricard » is as solid as it looks: one walks around it, or jumps on it', () => {
+  const [x, y, floor] = PLACE.at, z = floor + 37, side = 16, stopped = (from, to) => world.playerTrace(from, to, 0).endpos;
+  assert.equal(PLACE.yaw % 180, 0, 'along x');
+  for (const way of [-1, 1]) {
+    const across = stopped([x, y + way * 60, z], [x, y - way * 60, z])[1], along = stopped([x + way * 100, y, z], [x - way * 100, y, z])[0];
+    assert.ok(Math.abs(Math.abs(across - y) - TABLE.deep / 2 - side) < 1, `one stops at its long side: ${across}`);
+    assert.ok(Math.abs(Math.abs(along - x) - TABLE.long / 2 - side) < 1, `and at its short side: ${along}`);
+  }
+  assert.ok(Math.abs(stopped([x, y, z + 40], [x, y, z])[2] - 36 - floor - TABLE.high) < 1, 'and on top');
 });

@@ -1,0 +1,303 @@
+// One visit to the table: the lesson the first time, then as many races as one likes. Loaded when somebody plays (index.js).
+import * as THREE from '/vendor/three.module.js';
+import { dressed, hasBody, peopleReady, visitorReady } from '../../render/players.js';
+import { LOOKS } from '/shared/campus.js';
+import { CLOSE_IDLE } from '/shared/constants.js';
+import { Race } from './race.js';
+import { Lesson } from './lesson.js';
+import { Stage } from './stage.js';
+import { LEVELS, Screen } from './screen.js';
+import { Sounds } from './sounds.js';
+import { PLACE } from './table.js';
+import { CHOKED, PERFECT, isDone, isLast, swipe } from './rules.js';
+
+const SWIPE = 180;       // ms left to a finger to become a swipe, on the last sip
+const WAIT = 12000;      // ms at most for one's own body to come
+const FACES = 6, MORE = 5000; // so many different people around the table, and ms at most to wait for them once one is there oneself
+const SHOWN = 1200;      // ms from the end of a race to its panel
+const LEARNT = 'relais.learnt', LEVEL = 'relais.level', WON = 'relais.won';
+const KEYS = { ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3, ArrowUp: 4 };
+const saved = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
+const save = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private browsing */ } };
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const REFUSED = { notfound: 'Ce relais est terminé.', roomfull: 'Il n’y a plus de place à cette table.', full: 'Toutes les tables sont prises.', nametaken: 'Ce pseudo est réservé : change-le ou connecte-toi à l’accueil.' };
+const STUDENTS = LOOKS.map(([l]) => l).filter((l) => !/^prof/.test(l));
+const spot = new THREE.Vector3();
+
+export class Play {
+  // on: { enter(), out(message) }: the player is in, and out by the doing of the game
+  constructor(game, table, code, on) {
+    Object.assign(this, { game, table, code, on, race: null, stage: null, humans: [], waits: [], finger: null, ending: null, level: Math.min(LEVELS.length - 1, Number(saved(LEVEL)) || 0), closed: false, in: false, tick: 0, touches: 0 });
+    this.sounds = new Sounds(game.audio, [PLACE.at[0], PLACE.at[1], PLACE.at[2] + 50]);
+    this.screen = new Screen(game.root, {
+      leave: () => on.out(),
+      again: () => this.again(),
+      invite: () => game.invite(`${location.origin}/?game=relais&code=${this.race.code}`, 'Viens boire ton verre au Trophée Ricard'),
+      level: (n) => { this.level = n; save(LEVEL, n); this.screen.choose(n); },
+      skip: () => this.learnt(),
+    }, game.phone);
+    this.listen();
+    this.open().catch((e) => { console.error(e); if (!this.closed) on.out('Le relais est fermé pour le moment.'); });
+  }
+
+  get playing() { return this.in; }
+  get cut() { return !!this.race?.link?.lost; }
+
+  // The bodies first: a race does not wait for them. Whoever comes by a link has only their own: the others are asked for.
+  async open() {
+    this.screen.veil.classList.add('on');
+    const hello = this.game.hello(), until = performance.now() + WAIT;
+    let there = null; // since when one is there oneself
+    this.enter();
+    for (let now; !this.closed && (now = performance.now()) < until; await sleep(60)) {
+      if (!there && !(peopleReady() && visitorReady(hello.look, 0) && dressed(hello.look))) continue;
+      there ??= now;
+      const ready = STUDENTS.filter((l) => hasBody(l) && dressed(l)).length;
+      if (ready >= FACES || now - there > MORE) break;
+      STUDENTS.filter((l) => !hasBody(l)).slice(0, FACES - ready).forEach(dressed);
+    }
+    if (this.closed) return;
+    if (this.code || saved(LEARNT)) this.sit(hello); else this.learn(hello);
+  }
+
+  enter() { this.in = true; this.on.enter(); }
+
+  learn(hello) {
+    this.race = new Lesson({
+      told: (...a) => this.told(...a),
+      missed: () => { this.sounds.slam(0.6); this.screen.say('Encore !', '', 1300, 'missed'); },
+    });
+    this.hello = hello;
+    this.seats([hello.look], [0]);
+    this.stage.start(this.race.teams);
+  }
+
+  // The lesson is over, or passed: now the real one.
+  learnt() {
+    if (!this.race?.lesson) return;
+    save(LEARNT, '1');
+    this.race = null;
+    this.screen.teach(null);
+    this.screen.veil.classList.add('on');
+    this.sounds.hush();
+    this.stage.dispose(); this.stage = null;
+    this.sit(this.hello);
+  }
+
+  sit(hello) {
+    this.race = new Race({ t: 'play', ...hello, code: this.code || undefined, level: this.level }, {
+      text: (m) => this.hear(m),
+      told: (...a) => this.told(...a),
+      changed: (told) => { if (told?.passed === false) this.told(this.race.side, told, null); },
+      start: () => this.start(),
+      lost: () => { this.finger = null; this.game.lost(); },
+      close: (code) => { if (!this.closed) this.on.out(code === CLOSE_IDLE ? 'Sorti du relais : plus personne au verre.' : 'Connexion au relais perdue.'); },
+    });
+  }
+
+  hear(m) {
+    const { race } = this;
+    if (m.t === 'welcome') {
+      history.replaceState(null, '', '/?game=relais&code=' + m.code);
+    } else if (m.t === 'roster') {
+      this.humans = m.humans;
+      this.waits = m.waits; // the places of those who came during the race: they play the next one
+      if (!this.ending) this.level = m.level;
+      this.wear(m.looks);
+      this.names();
+    } else if (m.t === 'start') { this.level = m.level; this.ending = null; this.waits = []; this.wear(m.looks); this.sounds.pour(); }
+    else if (m.t === 'end') this.ending = { m, at: performance.now() + (m.again ? 0 : SHOWN) };
+    else if (m.t === 'quest') { this.quest = m.q; this.first ??= !saved(WON); }
+    else if (m.t === 'idle') this.screen.say('Tu es toujours là ?', `Touche l’écran, ou tu quittes la table dans ${m.s} s`, 6000);
+    else if (m.t === 'error') this.on.out(REFUSED[m.k] ?? 'Impossible de jouer.');
+  }
+
+  // Who drinks on a side, by place.
+  team(side) { return this.humans.filter((h) => h.team === side && !this.waits.includes(h.slot)).sort((a, b) => a.slot - b.slot); }
+  get waiting() { return this.waits.includes(this.race.slot); }
+
+  names() {
+    const { side } = this.race, [us, them] = [side, 1 - side].map((s) => this.team(s).map((h) => h.name));
+    this.alone = !them.length;
+    this.screen.names(us.join(', ') || 'Nous', them.join(', ') || `Adversaires · ${LEVELS[this.level] ?? ''}`);
+  }
+
+  // Everybody's clothes. Those of people come from afar if they must; a computer makes do with what is there.
+  wear(looks) {
+    const { side } = this.race, own = [];
+    for (const s of [0, 1]) this.team(s).forEach((h, i) => own.push(s * 3 + i));
+    this.seats(looks, own, side);
+  }
+
+  seats(looks, own, side = 0) {
+    const there = STUDENTS.filter((l) => hasBody(l) && dressed(l)), used = new Set(own.map((i) => looks[i])), all = [];
+    for (let i = 0; i < 6; i++) {
+      const free = there.filter((l) => !used.has(l));
+      all[i] = own.includes(i) || (there.includes(looks[i]) && !all.includes(looks[i])) ? looks[i] : free[(i * 2) % free.length] ?? there[i % there.length] ?? 'etudiant1';
+      used.add(all[i]);
+    }
+    if (this.stage && this.stage.side !== side) { this.stage.dispose(); this.stage = null; }
+    this.stage ??= new Stage(this.game.scene, this.table, this.race.rules, side, this.game.phone);
+    this.stage.dress(all, own);
+  }
+
+  start() {
+    const { race } = this;
+    this.ending = race.state.over ? this.ending : null;
+    this.finger = null;
+    this.stage.start(race.teams);
+    this.screen.start();
+    this.sounds.hush();
+    this.names();
+    this.greeted = null;
+  }
+
+  // A tap has been judged. before: the team as it was; null when it has only just been told.
+  told(side, told, before) {
+    const { race, screen, sounds, stage } = this, mine = side === race.side, now = performance.now();
+    if (told.verdict === CHOKED) { if (mine) sounds.cough(); } else sounds.gulp(told.verdict, mine ? 1 : 0.3);
+    if (!mine) return;
+    if (before) screen.verdict(told.verdict, now);
+    if (told.verdict === PERFECT) stage?.perfect();
+    if (told.passed === null || !before) return;
+    const team = race.teams[side];
+    if (isDone(race.rules, team)) screen.say('Cul sec !', '', 1100, 'kept');
+    else if (told.passed) screen.say(`Relais ! ×${team.pace + 1}`, '', 900, 'kept');
+    else screen.say('Relais raté', 'On repart doucement', 1000, 'missed');
+  }
+
+  // ---- the hands
+  listen() {
+    const box = this.screen.box, when = (e) => { const now = performance.now(); return Math.abs(now - e.timeStamp) < 1000 ? Math.min(now, e.timeStamp) : now; };
+    box.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button, .end') || e.button > 0) return;
+      e.preventDefault();
+      this.down(when(e), e.pointerId, e.clientX, e.clientY);
+    });
+    box.addEventListener('pointermove', (e) => {
+      const f = this.finger;
+      if (f?.id !== e.pointerId) return;
+      const way = swipe(e.clientX - f.x, e.clientY - f.y, f.wanted);
+      if (way) this.up(way);
+    });
+    for (const type of ['pointerup', 'pointercancel']) box.addEventListener(type, (e) => { if (this.finger?.id === e.pointerId) this.up(0); });
+    // no zoom when one taps twice, no menu when one holds
+    box.addEventListener('touchstart', (e) => { if (!e.target.closest('button')) e.preventDefault(); }, { passive: false });
+    box.addEventListener('contextmenu', (e) => e.preventDefault());
+    this.key = (e) => {
+      if (!this.in || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+      const way = KEYS[e.code], on = e.target.closest?.('button');
+      if (e.code === 'Escape') this.on.out();
+      else if (e.code === 'Enter' && !on && !this.screen.again.classList.contains('hidden')) this.again();
+      else if (e.code === 'Space' && !on) this.sip(when(e), 0);
+      else if (way) this.sip(when(e), way);
+      else return;
+      e.preventDefault(); e.stopPropagation();
+    };
+    this.tells = () => this.tell(); // the page goes away
+    window.addEventListener('pagehide', this.tells);
+    document.addEventListener('keydown', this.key, true);
+  }
+
+  // On the last sip one waits to know whether the finger goes somewhere; the time is that of the touch.
+  down(at, id, x, y) {
+    const { race } = this;
+    if (this.finger) this.up(0);
+    if (race?.ready && race.myTurn && isLast(race.rules, race.mine) && race.tick(performance.now()) > race.mine.beat - race.rules.paces[race.mine.pace] / 2) this.finger = { at, id, x, y, wanted: race.rules.ways[race.mine.glass] };
+    else this.sip(at, 0);
+    this.game.touched(performance.now());
+  }
+
+  up(way) {
+    const { at } = this.finger;
+    this.finger = null;
+    this.sip(at, way);
+  }
+
+  sip(at, way) {
+    this.game.touched(performance.now());
+    if (!this.race?.ready || this.screen.veil.classList.contains('on')) return;
+    this.touches++;
+    this.race.tap(at, way);
+  }
+
+  again() {
+    if (!this.race?.again || this.screen.again.disabled) return;
+    this.race.again(this.level);
+    const others = this.humans.filter((h) => h.slot !== this.race.slot).length;
+    this.screen.asked(others ? 'On attend que tout le monde repose son verre…' : 'On remplit les verres…');
+  }
+
+  // ---- every picture
+  update(dt) {
+    const now = performance.now(), { race, stage, screen } = this;
+    if (this.finger && now - this.finger.at > SWIPE) this.up(0);
+    if (!race?.ready || !stage) return;
+    if (race.lesson && race.step(now)) { this.learnt(); return; }
+    const tick = this.tick = race.tick(now), { teams, rules, side } = race;
+    if (stage.gather()) { screen.veil.classList.remove('on'); stage.spare(); }
+    stage.draw(teams, tick, dt, (s, kept) => { this.sounds.slam(s === side ? 1 : 0.35); if (s === side && kept !== null) this.sounds.relay(kept); });
+    const team = teams[side], over = race.state.over, begin = this.begin(rules);
+    if (!over) this.sounds.follow({ beat: team.beat, every: rules.paces[team.pace], tick, now, rate: rules.rate, from: race.state.start, start: begin, until: isDone(rules, team) ? tick : Infinity });
+    if (this.ending && !stage.over) { stage.end(this.ending.m.won, tick); this.sounds.hush(); this.sounds.end(this.ending.m.won === side); }
+    if (this.ending && now > this.ending.at && !this.ending.shown) { this.ending.shown = true; screen.finish(this.ending.m, side, rules, this.alone, this.level, this.first); if (this.first) { save(WON, '1'); this.first = false; } }
+    this.words(race, team, tick, begin);
+    screen.score(rules, [team, teams[1 - side]], !race.lesson);
+  }
+
+  begin(rules) { return this.race.state.start + rules.countIn * rules.paces[0]; }
+
+  words(race, team, tick, begin) {
+    const { screen } = this, { rules } = race, mates = race.lesson ? 1 : this.team(race.side).length, done = isDone(rules, team), over = race.state.over;
+    screen.teach(race.lesson ? race.text : null);
+    if (!race.lesson && !over && this.greeted !== race.state.start && !screen.veil.classList.contains('on')) {
+      this.greeted = race.state.start;
+      if (this.waiting) screen.say('La course est lancée', 'Tu bois à la prochaine', 2500);
+      else if (tick < begin - 60) screen.say('À vos verres…', mates === 1 ? 'Tu bois pour trois.' : '', 2600);
+    }
+    const who = this.humans.find((h) => h.slot === team.drinker), after = !done && this.holder(team.glass + 1) === race.slot;
+    const text = mates < 2 || over || done || this.waiting ? '' : race.myTurn ? 'À toi !' : `${who?.name ?? 'L’ordinateur'} boit${after ? ', prépare-toi' : ''}`;
+    if (screen.turn.textContent !== text) screen.turn.textContent = text;
+    screen.turn.classList.toggle('me', !race.lesson && race.myTurn);
+    screen.hint.classList.toggle('used', team.glass > 1 || over);
+    screen.hint.classList.toggle('hidden', over || (!race.lesson && this.waiting));
+  }
+
+  // Who drinks a glass of our team, as the server deals them (Table::holder in crates/relay-server).
+  holder(glass) {
+    const { rules, side } = this.race, all = this.team(side).map((h) => h.slot);
+    return glass >= rules.drinkers.length ? null : all.length === 3 ? all[rules.drinkers[glass]] : all[glass % all.length];
+  }
+
+  film(camera, dt) {
+    const { race, stage, screen } = this;
+    if (!stage || !race?.ready) return;
+    stage.look(camera, dt);
+    const at = race.state.over ? null : stage.target(spot)?.project(camera), { teams, rules, side } = race;
+    screen.circle(rules, teams[side], at && { x: (at.x + 1) / 2 * innerWidth, y: (1 - at.y) / 2 * innerHeight }, this.tick, performance.now(), dt, race.myTurn);
+  }
+
+  score() {
+    const { race } = this;
+    if (!this.in || !race?.ready || race.lesson) return null;
+    return { points: race.teams.map((t) => t.glass), side: race.side, over: race.state.over };
+  }
+
+  hides(room, id) { return this.humans.some((h) => h.campus?.[0] === room && h.campus[1] === id); }
+
+  // The campus shows a quest in the middle of the picture, where the next race would be: it is told once there is none.
+  tell() { if (this.quest) this.game.quest(this.quest); this.quest = null; }
+
+  close() {
+    this.closed = true;
+    this.tell();
+    this.in = false;
+    this.race?.close();
+    this.sounds.hush();
+    this.stage?.dispose();
+    this.screen.dispose();
+    window.removeEventListener('pagehide', this.tells);
+    document.removeEventListener('keydown', this.key, true);
+    this.table.glasses.lay();
+  }
+}

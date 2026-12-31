@@ -1,6 +1,6 @@
 # Mini-games
 
-A mini-game is something one plays on the campus for a few minutes: football in the Cratère today, « le tempo », darts and hide-and-seek next. Each is **a folder with one entry**, and `index.js` here is the only file that knows them all. `main.js` speaks to `index.js`, never to a game.
+A mini-game is something one plays on the campus for a few minutes: football in the Cratère and the « Trophée Ricard » today, darts and hide-and-seek next. Each is **a folder with one entry**, and `index.js` here is the only file that knows them all. `main.js` speaks to `index.js`, never to a game.
 
 ## Adding one
 
@@ -9,7 +9,7 @@ A mini-game is something one plays on the campus for a few minutes: football in 
 
 Nothing else changes: not `main.js`, not `index.html`, not `style.css`, not `audio.js`. `/?game=<name>` then starts it, and `/?game=<name>&code=ABCDE` joins the game of a friend. The scenario `games` of `tools/check/scenarios.mjs` enters and leaves every game of the list twenty times without being told about the new one.
 
-Football was written before this folder: it stays in `client/football/`, its screen in `index.html` and `style.css`, its sounds in `audio.js`. A new game keeps all of that in its own folder.
+Football was written before this folder: it stays in `client/football/`, its screen in `index.html` and `style.css`, its sounds in `audio.js`. A new game keeps all of that in its own folder: `relais/` is the one to copy.
 
 Every game is played with the phone on its side, as the campus is: held upright, the page asks to turn it (`#rotate`), and the game goes on underneath.
 
@@ -50,14 +50,14 @@ What the campus reads besides. Only `playing`, `opening` and `play` are needed t
 | `name` | its name in the list |
 | `root` | an empty element over the picture, for everything the game shows: buttons, score, its `<link rel="stylesheet">`. Removed with all it holds after `dispose()` |
 | `scene` | an empty group in the scene of the campus, for everything the game draws. Units are inches, y is up |
-| `on(target, type, heed, options)` | `addEventListener`, taken back after `dispose()`. Use it for every listener |
+| `on(target, type, heed, options)` | `addEventListener`, taken back after `dispose()`, not when a game ends: use it for the listeners of `init`. A visit takes back its own, or they add up from one game to the next |
 | `camera`, `renderer`, `audio`, `phone` | those of the campus; `phone` is true on a phone or a tablet. `audio.ctx` and `audio.out(pos, gain)` are enough to make one's own sounds |
 | `at()` | where the player stands on the campus, `[x, y, z]`, or nothing yet |
 | `hello()` | who they are: `{ name, look, campus: [room, id] }`, to send to the server |
 | `enter()` | **call it when the player is in.** The campus puts away its menus, notices, keys and pointer, and its screen unless the game `walks` |
 | `left(message)` | **call it when the player is out by the game's own doing**: its button, the end, a lost server. `message`, if any, is shown |
 | `lost()` | call it when `cut` changes |
-| `toast(text)`, `invite(url, text)`, `quest(id)` | a short word on the screen; the share sheet or the clipboard; a quest achieved, as told by the server |
+| `toast(text)`, `invite(url, text)`, `quest(id)` | a short word on the screen; the share sheet or the clipboard; a quest achieved, as told by the server. The campus then shows a notice in the middle of the screen: a game with a panel at its end tells the quest once one leaves |
 | `touched(now)` | call it while the player touches the controls of the game: nobody is sent away for idleness meanwhile |
 
 ## Leave nothing
@@ -81,9 +81,22 @@ The server decides the result; the page shows it and, if the game needs it, play
 2. a crate for its `Game`, and `pub type MyGame = Rooms<…>`;
 3. in `crates/server`, its router, its summary in `/health` and its announcement, beside those of football.
 
-## How the next ones plug in
+## The example: the « Trophée Ricard »
 
-**« Le tempo »** (`relais/`, three against three). `init` puts the table and its glasses in `game.scene`; `near` and `label` offer « Faire un relais ». `play(code)` opens `new Link('/relais', { t: 'play', ...game.hello(), code, level })`, and `game.enter()` at the welcome. `film` frames the table. The circle that closes, the one large button and the rematch button are in `game.root`; the claps are scheduled ahead on `game.audio.ctx` from the beats the server announces, never played when a message arrives. A tap is shown at once and sent with its time; the server judges it. The rematch is one message on the same connection, so the same object goes on: no `end`, no `init`. The level of the computers goes in the hello. On the server: a crate for the rules, compiled for the page too if it must judge ahead, and a room like the one of football: the places not taken go to computers, the end is told once with its number.
+`relais/` is what a game looks like, one file for each thing it does:
+
+| | |
+|---|---|
+| `index.js` | the entry, and all that is loaded when nobody plays, with the table and its place on the campus (`table.js`) |
+| `play.js` | one visit, loaded when somebody plays: the lesson the first time, the hands, the races one after the other, the end |
+| `race.js`, `rules.js`, `clock.js` | the connection, the tap judged at once and corrected by the server, the ticks of the server without a jolt. Nothing of the page in them: `test/relais.test.mjs` plays them against the real server |
+| `lesson.js` | the same race without a server, slower: twelve seconds, once |
+| `stage.js`, `people.js` | the camera, the glasses, and the gestures, computed from the ticks and not played from a file: they are exact on the beat |
+| `screen.js`, `style.css`, `sounds.js` | the circle, the words and the panel; the claps, scheduled ahead on `game.audio.ctx` and never when a message arrives |
+
+A rematch is one message on the same connection: no `end`, no `init`. The level of the computers goes in the hello and in the rematch. The bodies are those the campus has loaded (`client/render/players.js`), so a game waits for them behind its own veil before it says hello to the server.
+
+## How the next ones plug in
 
 **Darts** (`flechettes/`). The target is in `game.scene` from `init`; `near` is true in front of it. Alone, there is no server to wait for: `play()` calls `game.enter()` at once, and the server only keeps the result. `film` looks at the target, the thumb aims and swipes in `game.root`. Against somebody: the same room as the relay, a turn each.
 

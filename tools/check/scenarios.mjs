@@ -54,6 +54,25 @@ async function heavyViews(phone, tell) {
   return seen;
 }
 
+// The « Trophée Ricard », as whoever drinks sees it: how many ticks until the circle closes, and what the glass asks. Null while
+// it opens, or when a neighbour drinks.
+const glass = () => {
+  const { visit: v } = window.__S.games.get('relais'), r = v?.race;
+  if (!r?.ready || !v.stage?.seats.every(Boolean) || v.screen.veil.classList.contains('on')) return null;
+  if (r.state.over) return { over: true };
+  const { mine, rules } = r, every = rules.paces[mine.pace], since = (r.lesson ? v.tick : r.tick(performance.now())) - mine.beat;
+  return r.myTurn ? { left: since < 0 ? -since : (every - since % every) % every, late: since < 0 ? Infinity : since % every, glass: mine.glass, way: mine.left <= rules.sips[0] ? rules.ways[mine.glass] : 0, lesson: !!r.lesson } : null;
+};
+const WAYS = [[0, 0], [60, 0], [0, 60], [-60, 0], [0, -60]]; // no swipe, right, down, left, up
+async function sip(phone, way = 0) {
+  const x = phone.width * 0.7, y = phone.height * 0.6;
+  await phone.down(3, x, y);
+  if (way) await phone.move(3, x + WAYS[way][0], y + WAYS[way][1]);
+  await phone.up(3);
+}
+// The table as this page has it.
+const table = (phone) => phone.page.evaluate(() => { const { race } = window.__S.games.get('relais').visit; return { side: race.side, code: race.code, teams: race.teams.map(({ glass, left, perfect, kept }) => [glass, left, perfect, kept]) }; });
+
 // A server whose time passes as the clock does, or faster: a minute goes by while the phone waits a few seconds.
 // seed: another crowd.
 async function fastServer(seed = 1) {
@@ -895,6 +914,98 @@ export const SCENARIOS = {
     await climbs('in a match', () => phone.stand(spawn.at, spawn.yaw));
     await phone.tap('.t-map');
     assert.ok(await open(), 'and a tap opens the plan');
+  },
+
+  // The « Trophée Ricard »: from the table of the cafeteria, the lesson, then a whole race against the first-year students, each
+  // sip a touch when the circle closes; another race; and back to the campus.
+  async relais(phone, { shot, note, tell }) {
+    await phone.enter('Soif'); await phone.settle();
+    await phone.stand([-800, -735, 237], 90, 5);
+    await phone.until(() => window.__S.mini === 'relais', { seconds: 5 });
+    assert.equal(await text(phone, '.t-action'), 'Faire un relais');
+    await phone.tap('.t-action');
+    const step = 1000 / 60, seen = { lesson: 0, race: 0, glasses: new Set() };
+    let last = null, most = null;
+    for (let i = 0; i < 900; i++) {
+      const now = await phone.page.evaluate(glass);
+      if (now?.over) break;
+      if (!now) { await phone.frames(2, step); continue; }
+      if (now.lesson && !seen.lesson) { await phone.frames(1, 0.001, { drawn: true }); await shot('lesson'); assert.equal(await text(phone, '.relais .lesson p'), 'Tape quand le cercle se ferme.'); }
+      if (now.left > 1 && now.late > 1) { await phone.frames(Math.max(1, Math.floor(now.left)), step); continue; }
+      if (!now.lesson && now.way && now.glass === 0) { await phone.frames(1, 0.001, { drawn: true }); await shot('last sip'); assert.deepEqual(await misplaced(phone, '.relais'), []); }
+      if (!now.lesson && now.way && now.glass === 1) { most = await phone.hide(); for (const [k, v] of Object.entries(most)) tell(k, v); } // everybody is there
+      await sip(phone, now.way);
+      seen[now.lesson ? 'lesson' : 'race']++;
+      if (!now.lesson) seen.glasses.add(now.glass);
+      await phone.frames(4, step);
+      if (!now.lesson && now.way && now.glass === 0) { await phone.frames(4, step); await phone.frames(1, 0.001, { drawn: true }); await shot('handover'); }
+    }
+    last = await table(phone);
+    assert.ok(seen.lesson >= 4, `${seen.lesson} touches in the lesson`);
+    assert.deepEqual([...seen.glasses], [0, 1, 2, 3, 4, 5], 'alone, one drinks the six glasses');
+    assert.equal(last.teams[0][0], 6);
+    assert.ok(last.teams[0][2] >= 30 && last.teams[0][3] === 6, `touches on the beat are perfect and hand over: ${last.teams[0]}`);
+    assert.ok(last.teams[1][0] < 6, 'and win against the first-year students');
+    await phone.seconds(1.5);
+    await phone.frames(1, 0.001, { drawn: true }); await shot('end');
+    assert.match(await text(phone, '.relais .end h2'), /^Victoire/);
+    for (const [width, height] of SIZES) {
+      await phone.page.setViewportSize({ width, height }); await phone.frames(2);
+      assert.deepEqual(await misplaced(phone, '.relais'), [], `at ${width}x${height}`);
+    }
+    await phone.page.setViewportSize({ width: phone.width, height: phone.height }); await phone.frames(2);
+    await phone.tap('.relais .levels button:nth-of-type(2)');
+    await phone.tap('.relais .again');
+    await phone.until(() => { const { race, ending } = window.__S.games.get('relais').visit; return !race.state.over && race.state.level === 1 && !ending; }, { seconds: 5 });
+    assert.ok(!await phone.visible('.relais .end'));
+    await phone.tap('.relais .leave');
+    await phone.frames(20);
+    assert.ok(!await phone.page.evaluate(() => window.__S.games.busy || document.documentElement.classList.contains('minigame') || document.querySelector('.relais') || location.search));
+    assert.equal(await phone.page.evaluate(() => JSON.parse(localStorage.getItem('desupelec.quests')).relais), true, 'the quest is achieved');
+    const from = await phone.at();
+    await phone.stick(0, -1); await phone.seconds(1); await phone.stick();
+    assert.ok(Math.hypot(...(await phone.at()).map((v, i) => v - from[i])) > 50, 'one walks again on the campus');
+    note(`alone: ${seen.race} sips, ${last.teams[0][2]} perfect; the first-year students at their ${last.teams[1][0] + 1}th glass; ${most.draws} draw calls and ${most.triangles} triangles`);
+  },
+
+  // Two phones at the same table, one against the other. The clock goes by itself, and nobody waits for a page that is slow to
+  // draw: how good the sips are does not matter.
+  async duel(phone, { note }) {
+    const server = await startServer({ seed: null }), two = [];
+    try {
+      await Promise.all(['Alix', 'Camille'].map(async (name, i) => {
+        const one = two[i] = await Phone.open(phone.context.browser(), server, { quality: 'low' });
+        await one.page.evaluate(() => localStorage.setItem('relais.learnt', '1'));
+        await one.enter(name);
+      }));
+      let code;
+      for (const one of two) {
+        await one.page.evaluate((code) => { window.__S.games.play('relais', code); }, code);
+        await one.until(() => window.__S.games.get('relais').visit?.race?.ready, { seconds: 60 });
+        ({ code } = await table(one));
+      }
+      const race = async (one) => {
+        for (const end = Date.now() + 90000; Date.now() < end;) {
+          const now = await one.page.evaluate(glass);
+          if (now?.over || now?.glass) return;
+          if (!now || (now.left > 8 && now.late > 4)) { await sleep(8); continue; }
+          await sip(one, now.way);
+          await sleep(300);
+        }
+      };
+      await Promise.all(two.map(race));
+      await sleep(1500);
+      const [a, b] = await Promise.all(two.map(table));
+      assert.deepEqual([a.side, b.side, a.code], [0, 1, b.code], 'the same table, face to face');
+      assert.ok(a.teams[0][0] >= 1 && a.teams[1][0] >= 1, `both have drunk a glass: ${JSON.stringify(a.teams)}`);
+      const scores = () => Promise.all(two.map((one) => one.page.evaluate(() => { const g = window.__S.games.current; return JSON.stringify([g.score().points, g.visit.race.state.teams.map((t) => t.perfect)]); })));
+      for (let i = 0, same; !same; i++) { const [x, y] = await scores(); same = x === y; if (!same) { assert.ok(i < 20, `${x} here, ${y} there`); await sleep(50); } }
+      await two[1].page.evaluate(() => document.querySelector('.relais .leave').click());
+      await two[1].until(() => !window.__S.games.busy && !document.documentElement.classList.contains('minigame'), { seconds: 10 });
+      await two[0].until(() => /^Adversaires/.test(document.querySelector('.relais .theirs .name').textContent), { seconds: 10 });
+      note(`${JSON.stringify(a.teams.map(([g]) => g))} glasses on both screens`);
+      phone.problems.push(...two.flatMap((one) => one.problems), ...server.said);
+    } finally { for (const one of two) await one?.close(); server.stop(); }
   },
 
   // In and out of every mini-game twenty times, by the way back to the campus and by leaving it: no listener, no element,

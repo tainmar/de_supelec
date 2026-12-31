@@ -181,12 +181,13 @@ export function inject({ seed }) {
       now = Math.max(now, ARRIVAL - ms); // at once, as if the page had slept: it must not wonder why nothing arrives
       pass(ms);
       state = seed;
-      served = { from: now - ms, campus: 0, foot: 0 };
+      served = { from: now - ms, campus: 0, games: 0 };
     }
-    const elapsed = now - served.from, campus = Math.floor(elapsed * 0.064 + 1e-6) - served.campus, foot = Math.floor(elapsed * 0.06 + 1e-6) - served.foot;
-    served.campus += campus; served.foot += foot;
+    const elapsed = now - served.from, campus = Math.floor(elapsed * 0.064 + 1e-6) - served.campus, games = Math.floor(elapsed * 0.06 + 1e-6) - served.games;
+    served.campus += campus; served.games += games;
     check.ticks = served.campus; // since the arrival
-    const [, match] = await Promise.all([campus && check.ask('/ws', { ticks: campus, brief: true }), foot && check.ask('/foot', { ticks: foot })]);
+    const [, match, race] = await Promise.all([campus && check.ask('/ws', { ticks: campus, brief: true }), ...['/foot', '/relais'].map((game) => games && check.ask(game, { ticks: games }))]);
     check.match = match || (window.__S.foot?.playing ? check.match : null);
+    check.race = race || check.race;
   };
 }

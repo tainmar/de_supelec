@@ -22,3 +22,5 @@ In a match on a phone, the aim stays where it is when the thumb rolls a little o
 Since `spectator-touch`, a touch marks all the other fingers as having moved, so that two fingers count as one touch. The thumb on a button was marked too, and its next move turned the view by all it had rolled since it landed: up to 2.2 degrees, enough to miss. Found by the second reading of that change, before it went online.
 
 Only the fingers that look around are marked now.
+
+`test/fingers.test.mjs` moves fingers on `client/touch.js` without a browser: the view jumped by 7 pixels before the change, and does not move after it. A second test holds that two fingers are one touch while somebody else is followed.

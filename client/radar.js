@@ -25,9 +25,14 @@ export class Radar {
     this.measured = null;
   }
 
-  // Where the small one is on the screen, with the name of the place: the bubbles leave it free.
+  // Where the small one is on the screen, with the name of the place: the bubbles leave it free. Measured again every
+  // second: a match, a finger after the mouse or a phone turned over move it, and nothing says so.
   get corner() {
-    if (!this.measured?.width) this.measured = this.label.parentElement.getBoundingClientRect(); // no width: a mini-game hid it
+    const now = performance.now();
+    if (!this.measured?.width || now - this.since > 1000) { // no width: a mini-game hid it
+      this.measured = this.label.parentElement.getBoundingClientRect();
+      this.since = now;
+    }
     return this.measured;
   }
 

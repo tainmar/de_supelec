@@ -1,10 +1,28 @@
 // Triangles that share a material, in one mesh, of which only those that can be seen from where the player is are drawn:
-// see sight.js. Their list changes when the player goes from one box of space to the next.
+// see sight.js, and that do not turn their back. Their list changes when the player goes from one box of space to the next,
+// and every MOVE units.
 import * as THREE from '/vendor/three.module.js';
 import { sees } from './sight.js';
 import { sentOnce } from './memory.js';
 
 const at = new THREE.Vector3(), box = new THREE.Box3(), matrix = new THREE.Matrix4();
+export const MOVE = 150;
+const BEHIND = MOVE + 50; // how far behind them one must be: one goes on moving before the next list
+
+// Which way a triangle is turned: the sign of each part of its normal, 0 when it is next to nothing.
+function turned(P, a, b, c) {
+  const [ux, uy, uz, vx, vy, vz] = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2], P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]];
+  const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx], least = Math.hypot(...n) * 0.003;
+  const way = n.map((v) => (v > least ? 1 : v < -least ? -1 : 0));
+  return way.some(Boolean) ? way : null; // a sliver
+}
+
+// Whether triangles turned that way, all in this box, show their back to whoever is around there, or was there before the last MOVE units.
+function away([x, y, z], { min, max }, from) {
+  if (x && (x > 0 ? min.x - from.x : from.x - max.x) <= BEHIND) return false;
+  if (y && (y > 0 ? min.y - from.y : from.y - max.y) <= BEHIND) return false;
+  return !z || (z > 0 ? min.z - from.z : from.z - max.z) > BEHIND;
+}
 
 // Going through all the lists of boxes takes a phone half of a frame when the player enters another box: what will be seen
 // from the next one is worked out along the way.
@@ -39,13 +57,14 @@ export class Walls {
   // geometry: the vertices, in three.js axes. parts: the triangles, [{ idx, when }]; when(eye): whether they are drawn from there.
   // sight: null when it is not known; what is hidden is then drawn too. lists: those of all the walls
   constructor(geometry, parts, material, sight, lists) {
-    const P = geometry.attributes.position.array, runs = new Map(), lo = [0, 0, 0], hi = [0, 0, 0];
-    parts.forEach(({ idx, when }, part) => {
+    const P = geometry.attributes.position.array, runs = new Map(), lo = [0, 0, 0], hi = [0, 0, 0], oneSided = material.side === THREE.FrontSide;
+    this.whens = parts.map(({ when }) => when);
+    parts.forEach(({ idx }, part) => {
       for (let i = 0; i < idx.length; i += 3) {
         const [a, b, c] = [idx[i] * 3, idx[i + 1] * 3, idx[i + 2] * 3];
         for (const [k, at, turn] of [[0, 0, 1], [1, 2, -1], [2, 1, 1]]) { const u = P[a + at] * turn, v = P[b + at] * turn, w = P[c + at] * turn; lo[k] = Math.min(u, v, w); hi[k] = Math.max(u, v, w); }
-        const boxes = sight?.touched(lo, hi) ?? null, key = `${part} ${boxes?.join()}`;
-        if (!runs.has(key)) runs.set(key, { boxes, when, list: [], room: new THREE.Box3() });
+        const boxes = sight?.touched(lo, hi) ?? null, way = oneSided ? turned(P, a, b, c) : null, key = `${part} ${way} ${boxes?.join()}`;
+        if (!runs.has(key)) runs.set(key, { boxes, part, way, list: [], room: new THREE.Box3() });
         const run = runs.get(key);
         run.list.push(idx[i], idx[i + 1], idx[i + 2]);
         for (const k of [a, b, c]) run.room.expandByPoint(at.fromArray(P, k));
@@ -55,8 +74,8 @@ export class Walls {
     const sorted = [...runs.values()].sort((a, b) => (a.boxes?.[0] ?? -1) - (b.boxes?.[0] ?? -1));
     this.idx = new Uint32Array(sorted.reduce((n, { list }) => n + list.length, 0));
     let n = 0;
-    this.runs = sorted.map(({ boxes, when, list, room }) => {
-      const run = { id: lists.id(boxes), when, from: n, to: n + list.length, room };
+    this.runs = sorted.map(({ boxes, part, way, list, room }) => {
+      const run = { id: lists.id(boxes), part, way, from: n, to: n + list.length, room };
       this.idx.set(list, n);
       n = run.to;
       if (material.transparent) { run.middle = new THREE.Vector3(); for (const k of list) run.middle.add(at.fromArray(P, k * 3)); run.middle.divideScalar(list.length); }
@@ -72,13 +91,14 @@ export class Walls {
     this.show(null);
   }
 
-  // seen: from Lists.of(). null: everything is. eye: where from; panes are drawn from the furthest to the nearest
-  show(seen, eye = null) {
-    const parts = [];
+  // seen: from Lists.of(). null: everything is. eye: where from; panes are drawn from the furthest to the nearest.
+  // camera: where it is drawn from, often the eye; what turns its back to it is left out. null: for a mirror, or for nobody in particular
+  show(seen, eye = null, camera = null) {
+    const parts = [], shown = this.whens.map((when) => !when || when(eye));
     box.makeEmpty();
     if (eye && this.runs[0]?.middle) this.runs.sort((a, b) => b.middle.distanceToSquared(eye) - a.middle.distanceToSquared(eye));
-    for (const { id, when, from, to, room } of this.runs) {
-      if ((seen && !seen[id]) || (when && !when(eye))) continue;
+    for (const { id, part, way, from, to, room } of this.runs) {
+      if (!shown[part] || (seen && !seen[id]) || (camera && way && away(way, room, camera))) continue;
       box.union(room);
       if (parts.at(-1) === from) parts[parts.length - 1] = to; else parts.push(from, to);
     }

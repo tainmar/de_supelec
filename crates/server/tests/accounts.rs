@@ -83,8 +83,20 @@ fn nicknames_that_look_the_same_are_the_same() {
     ] {
         assert_eq!(fold(same), fold("bob hill"), "{same:?}");
     }
-    // accents above and below, circles, signs, Armenian
-    for same in ["Zo\u{1eb9}", "Zo\u{1ebf}", "\u{24cf}oe", "\u{2124}oe", "Zo\u{212f}", "Z\u{585}e"] {
+    // accents above and below, circles, signs, Armenian, small capitals, Lisu, Cherokee, boxes
+    for same in [
+        "Zo\u{1eb9}",
+        "Zo\u{1ebf}",
+        "\u{24cf}oe",
+        "\u{2124}oe",
+        "Zo\u{212f}",
+        "Z\u{585}e",
+        "Zo\u{1d07}",
+        "\u{a4dc}\u{a4f3}\u{a4f0}",
+        "\u{13c3}oe",
+        "\u{1f149}oe",
+        "\u{1f189}oe",
+    ] {
         assert_eq!(fold(same), "zoe", "{same:?}");
     }
     assert_eq!(clean_name("\u{202e}eoZ"), "eoZ", "nothing writes a nickname backwards");

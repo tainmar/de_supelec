@@ -123,8 +123,8 @@ test('of what is in sight, only what turns its back is left out, and it still do
     const [x, y, z] = [rnd() * 9000 - 6000, rnd() * 400, rnd() * 9000 - 5000];
     for (let i = 0; i < 9; i++) pos.push([x, y, z][i % 3] + (rnd() - 0.5) * (k % 2 ? 60 : [60, 1, 60][i % 3])); // half of them nearly flat
   }
-  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(Float32Array.from(pos), 3)), sight = new Sight(boxesOf(map), data());
-  const [walls, panes] = [THREE.FrontSide, THREE.DoubleSide].map((side) => new Walls(g, [{ idx: Uint32Array.from(idx) }], new THREE.MeshBasicMaterial({ side }), sight, new Lists()));
+  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(Float32Array.from(pos), 3)), sight = new Sight(boxesOf(map), data()), lists = new Lists();
+  const [walls, panes] = [THREE.FrontSide, THREE.DoubleSide].map((side) => new Walls(g, [{ idx: Uint32Array.from(idx) }], new THREE.MeshBasicMaterial({ side }), sight, lists));
   const drawn = ({ mesh, index }) => { const out = new Set(); for (let i = 0; i < mesh.geometry.drawRange.count; i += 3) out.add(index.array.slice(i, i + 3).join()); return out; };
   const [a, b, c, n, to] = Array.from({ length: 5 }, () => new THREE.Vector3());
   let left = 0, backs = 0;
@@ -145,6 +145,8 @@ test('of what is in sight, only what turns its back is left out, and it still do
     }
     walls.show(null, eye);
     assert.equal(drawn(walls).size, idx.length / 3, 'without a camera, for a mirror or the shadows, nothing is left out');
+    const seen = lists.of(sight.from(x, y, z + 64)), [less, whole] = [eye, null].map((camera) => { walls.show(seen, eye, camera); return walls.mesh.boundingSphere.clone(); });
+    assert.ok(less.equals(whole), 'around what turns its back as well: another sphere may be in the picture when that of the whole is not');
   }
   assert.ok(left > backs * 0.3, `only ${left} of the ${backs} that turn their back are left out`);
 });

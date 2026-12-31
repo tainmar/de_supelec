@@ -5,7 +5,7 @@ priority: P2
 domain: bugs
 gpu: no
 assignee: JustinPar
-files: client/main.js, client/version.js, crates/server/src/files.rs, crates/server/src/web.rs, crates/server/tests/files.rs, test/version.test.mjs, tools/check/scenarios.mjs, tools/check/wire.mjs
+files: client/main.js, client/version.js, client/render/fine.js, test/light.test.mjs, crates/server/src/files.rs, crates/server/src/web.rs, crates/server/tests/files.rs, test/version.test.mjs, tools/check/scenarios.mjs, tools/check/wire.mjs
 ---
 
 ## What the player will see
@@ -21,6 +21,8 @@ A tab left open during a deployment goes on by itself with the new version. Nobo
 ## Where it stands
 
 Written, being checked. The server reads the code and the maps at start and gives their fingerprint in `/health`. The page asks for it when it opens, then before it enters the campus or a game, and once more when it is thrown out: if the answer has changed, it loads itself again and says « Le jeu vient d’être mis à jour. C’est reparti ! ». A page less than twenty seconds old never does, so none can go round in circles. Without an answer within three seconds, one goes in as before.
+
+The light had the same fault, seen by Justin on his phone the same day: its pictures were kept for an hour by the browser, so the new map was drawn with the light of the old one, dark and bright in the wrong places all over the campus. They are now asked for again each time (`cache: 'no-cache'`, a few hundred bytes when nothing has changed). Played with one browser and two versions at one address: broken without it, right with it.
 
 It is in `/health` only, and not in the welcome: a page must know before it joins, not after.
 

@@ -1,10 +1,11 @@
 ---
 title: The mural of the hall is never black
-status: in-progress
+status: done
 priority: P2
 domain: bugs
 gpu: no
 assignee: JustinPar
+merged: 2026-12-31 14:15
 files: client/render/world.js, client/render/memory.js, tools/check/inject.js, tools/check/views.mjs
 ---
 
@@ -25,6 +26,13 @@ Suspected, not proven: `addMural` draws on a canvas, and `pictureSentOnce` empti
 
 The mural and the logos of the school are now drawn on canvases that the browser keeps in ordinary memory (`paper` in `client/render/memory.js`), and sent at once. The cause stays unproven: the black mural was never seen again, before nor after.
 
-A picture sent empty is now an error of the page, in the scenarios and in the eleven views, which did not read these errors at all until now. With the mural left empty on purpose, the views fail; without that, nothing on the campus is sent empty.
+A picture sent empty is now an error of the page, in the scenarios and in the eleven views, which did not read these errors at all until now. With the mural left empty on purpose, the views fail.
 
-Left: the panels of the lists (`client/render/lists.js`) are drawn the old way, because `list-logos-after-cut` (#97) changes that file.
+Left, in `pictures-on-paper`: the other pictures that the page draws and sends once.
+
+## Proof
+
+- Approved by the QA on 31 December 2026. The mural and the five logos compared with `dev` from two places: the same but for the last bits of a colour. The same graphics memory to the byte.
+- With the mural emptied on purpose, the eleven views and the scenario `arrival` fail, and name it.
+- `npm run check -- --gpu --against origin/dev`: 48 steps, all is well.
+- Not checked: a real phone, and the black mural itself, never seen again.

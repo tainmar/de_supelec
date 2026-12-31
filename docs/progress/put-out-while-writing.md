@@ -1,10 +1,10 @@
 ---
 title: Put out while writing, the keys walk again
-status: ready
+status: in-progress
 priority: P3
 domain: bugs
 gpu: no
-assignee: none
+assignee: JustinPar
 files: client/main.js, tools/check/scenarios.mjs
 ---
 
@@ -19,4 +19,8 @@ Back on the campus, the keys walk at once, even if the server put them out while
 
 ## Where it stands
 
-Found by the QA of `messages-over-title`, on a computer: the field stays open, and the keys of movement do nothing until Enter or Escape.
+Found by the QA of `messages-over-title`, on a computer: the field stays open, and the keys of movement do nothing until Enter or Escape. Leaving a place, in whatever way, now closes the field (`resetGameState`).
+
+## Proof
+
+- The scenario `surprise` is put out in the middle of a word. It fails with the code of before.

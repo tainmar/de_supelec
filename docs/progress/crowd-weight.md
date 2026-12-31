@@ -31,3 +31,7 @@ A phone starts with nine people and gives a place to one more every half second.
 - **The check plays the heaviest days** (`days`), not only the first one.
 
 Measured on 24 days, in medium quality: 11.27 MB and 224 files at worst before, 10.71 MB and 218 files now, and none over. In sight on arrival: nine people instead of twelve, for the time that the campus takes to come.
+
+This puts off what can wait, it does not spare it: standing still, a phone has downloaded 13.6 MB after thirty seconds instead of 13.8, and the same 14.8 after a minute.
+
+After the first QA (31 December 2026): the hurry of the arrival ends for good once the campus and the nearest people are there, after a minute at most should something never come, and somebody whose body does not come within 8 seconds no longer holds back the others.

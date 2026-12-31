@@ -5,7 +5,7 @@ priority: P3
 domain: bugs
 gpu: no
 assignee: OrqueStoique21
-merged: 2026-12-31 16:30
+merged: 2026-12-31 14:55
 files: shared/places.js, test/campus.test.mjs
 ---
 

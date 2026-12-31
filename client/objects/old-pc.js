@@ -1,12 +1,13 @@
 // The computer of the student union office: a beige tower, a cathode-ray monitor, and an old shooter left running on it.
 // On the open campus it starts the Counter-Strike games: see findPc in shared/campus.js.
 import { C } from './colors.js';
+import { paper } from '../render/memory.js';
 
 const BEIGE = 10, KEY = 0;
 
 // What its monitor shows (invented screen): a corridor, a crosshair, green figures.
 export function pcScreen() {
-  const c = Object.assign(document.createElement('canvas'), { width: 512, height: 384 }), x = c.getContext('2d');
+  const x = paper(512, 384);
   const quad = (color, ...p) => { x.fillStyle = color; x.beginPath(); for (let i = 0; i < p.length; i += 2) x.lineTo(p[i], p[i + 1]); x.fill(); };
   quad('#7fa6c9', 0, 0, 512, 0, 512, 384, 0, 384);
   quad('#c2a877', 0, 384, 512, 384, 300, 190, 210, 190);
@@ -21,7 +22,7 @@ export function pcScreen() {
   x.fillStyle = 'rgba(0,0,0,.55)'; x.fillRect(96, 26, 320, 62); x.fillStyle = '#ffd978'; x.textAlign = 'center'; x.font = '800 27px "Arial Narrow", Arial, sans-serif'; x.fillText('COUNTER-SUPÉLEC', 256, 56);
   x.fillStyle = '#e8e2cf'; x.font = '600 16px Arial, sans-serif'; x.fillText('Partie en cours… une place libre', 256, 78);
   x.fillStyle = 'rgba(0,0,0,.16)'; for (let y = 0; y < 384; y += 4) x.fillRect(0, y, 512, 1.6);
-  return c;
+  return x.canvas;
 }
 
 // On a desk, its back towards +y.

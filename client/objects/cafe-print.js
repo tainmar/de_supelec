@@ -1,6 +1,7 @@
 // One small sheet for the bakery, coffee machines and drinks. UVs are inset to
 // keep the neighbouring artwork out of the texture when viewed from the hall.
 import { rng, TAU } from './shape.js';
+import { paper } from '../render/memory.js';
 
 const areas = {
   cocoa: [0, 0, 256, 256], vanilla: [256, 0, 256, 256],
@@ -19,10 +20,7 @@ export function cafeUV(name, u, v) {
 }
 
 export function cafeSheet() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 512;
-  const c = canvas.getContext('2d'), r = rng(144);
+  const c = paper(1024, 512), r = rng(144);
   function paint(name, draw) {
     const [x, y, w, h] = areas[name];
     c.save();
@@ -138,5 +136,5 @@ export function cafeSheet() {
       for (const x of [64, 192]) text(label, x, 28, 27, '#ffffff');
     });
   }
-  return canvas;
+  return c.canvas;
 }

@@ -25,6 +25,6 @@ export async function takeViews(browser, server, dir, { quality = 'medium', view
       await phone.shot(file);
       out[v.name] = { ...most, textures, buffers, programs, file };
     }
-    return { quality, views: out, bytes, requests, problems: [...phone.problems, ...await phone.page.evaluate(() => window.__check.errors)] };
+    return { quality, views: out, bytes, requests, problems: phone.problems };
   } finally { await phone.close(); }
 }

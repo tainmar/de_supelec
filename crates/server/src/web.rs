@@ -51,6 +51,7 @@ async fn health(State(site): State<Arc<Site>>, Extension(crowd): Extension<Crowd
     let mut all = site.hub.health(site.football.matches());
     all["connections"] = crowd.len().into();
     all["addresses"] = crowd.addresses().into();
+    all["version"] = site.files.version.as_str().into();
     axum::Json(all)
 }
 

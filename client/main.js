@@ -58,6 +58,7 @@ import { AirPass } from './render/air.js';
 import { Games, asked } from './games/index.js';
 import { ball } from './football/kit.js';
 import { Guide, isNewcomer } from './guide.js';
+import { Version } from './version.js';
 import { Link } from './link.js';
 import { Back, setAddress } from './back.js';
 import { develop, cornersOff, dress, openEye } from './render/evening.js';
@@ -101,6 +102,9 @@ function saveSettings() {
 }
 let store = null;
 try { store = localStorage; } catch { /* storage unavailable */ }
+let visit = null;
+try { visit = sessionStorage; } catch { /* storage unavailable */ }
+const version = new Version(visit); // of the server this page came from
 const quality = new Quality({ store, phone: HANDHELD, memory: navigator.deviceMemory, before: qualityBefore, elsewhere: await arrivingElsewhere(), locks: navigator.locks, asked: params.get('bench') === 'details' ? HANDHELD ? 'medium' : 'high' : params.get('bench') });
 // The textures are drawn once, at the level chosen when the first map loads.
 const drawAtLevel = () => { quality.start = quality.level; showcaseAt(quality.level); limitTextureSize(quality.photo); limitDrawing(quality.finest); };
@@ -532,6 +536,7 @@ async function connect(mode, button = $(mode + 'Btn'), at = undefined) {
   if (mode === 'campus') { chooseLook(look); arriveAt = undefined; }
   lobbyMsg('Connexion…');
   lobbyBusy(true);
+  if (!S.connected && await version.old()) { renew(mode, code); return; }
   // The map is only loaded now that it is known: the chosen one, or the one of the room.
   const label = button.textContent;
   try {
@@ -572,10 +577,18 @@ async function connect(mode, button = $(mode + 'Btn'), at = undefined) {
         mapOfRoom(lost).then((map) => { if (!map && S.link === link) forgetRoom(); }).catch(() => { /* offline: it may still be there */ });
       }
       useLobby();
+      if (ended !== CLOSE_IDLE) version.old().then((old) => { if (old && S.link === link) renew(stroll ? 'campus' : 'create'); });
     } else if ($('lobbyMsg').textContent === 'Connexion…') { // otherwise it says why the server refused
       lobbyMsg('Impossible de se connecter au serveur.');
     }
   }
+}
+
+// The server has been updated since this page was opened: opens the new one, on the same screen.
+function renew(mode, code) {
+  version.renew();
+  try { localStorage.setItem('desupelec.name', $('nameInput').value.trim().slice(0, 20)); } catch { /* ignore */ }
+  if (mode === 'campus') location.reload(); else location.href = mode === 'join' ? '/?r=' + encodeURIComponent(code) : '/?cs';
 }
 
 // The key of the last visit. If its connection broke and one comes in anew, the server takes away the body left there.
@@ -805,6 +818,7 @@ for (const input of qualityInputs) input.addEventListener('change', () => {
 let lostBefore = false;
 try { lostBefore = sessionStorage.getItem('desupelec.lost') !== null; sessionStorage.removeItem('desupelec.lost'); } catch { /* storage unavailable */ }
 if (quality.ended) lobbyMsg(quality.notice);
+else if (version.renewed) lobbyMsg('Le jeu vient d’être mis à jour. C’est reparti !');
 else if (lostBefore) lobbyMsg('L’affichage 3D s’est coupé et la page s’est rechargée. Tu peux revenir.');
 document.addEventListener('visibilitychange', () => quality.show(!document.hidden));
 window.addEventListener('pagehide', () => quality.show(false));

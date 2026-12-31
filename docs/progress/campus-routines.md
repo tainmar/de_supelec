@@ -27,7 +27,8 @@ Written and tested; looked at in the hall at the break, in the lecture theatres,
 - A day: break, class (Boucherot and Ferrié), lunch, class (Blondel and Mesny), clubs, evening, morning, class (Ferrié and Mesny). Each room has its own, from the moment it opens (`crates/server/src/day.rs`).
 - 100 people instead of 46, and the twelve regulars, who stay at their post. They choose where to go by taste, which changes with the hour, walk there by the ways already computed, and take a seat that is free.
 - At lunch they queue, take a tray and eat; nobody waits more than two and a half minutes. In the evening they go home to the halls of residence.
-- `crates/server/tests/day.rs` lives eight whole days, second by second: where people are at each hour, at least six in sight at the south entrance 99 % of the time and never fewer than five, nobody stuck, on somebody else's seat or standing in somebody for long, and the same seed gives the same day.
+- `crates/server/tests/day.rs` lives eight whole days, second by second: where people are at each hour, at least six in sight at the south entrance 99 % of the time and never fewer than five, nobody stuck, on somebody else's seat or standing in somebody, and the same seed gives the same day.
+- The first QA (31 December 2026) refused it: up to seven people stood in the same spot, mostly in the rooms of the clubs, which have one or two spots for three. A place with no free spot now draws nobody, a taken spot is never given again, and neighbours seldom have the same body when there is a choice (`choose` and `settle` in `crates/server/src/people.rs`). The new test found 560 such seconds in one day before, none in eight days now.
 - Cost for the server with 24 visitors, over a whole day (`cargo test --release -p server --test cost -- --ignored --nocapture`): 5.3 ms of work a second for 100 people, 4.6 ms before for 46. That is 0.05 ms for each instead of 0.10.
 
 - With twice as many people, two with the same body and the same top came side by side. Whoever has the same body as others now has a top one tells from theirs (`topOf` in `client/render/looks.js`). The twelve regulars keep the clothes they had.
@@ -36,6 +37,9 @@ Written and tested; looked at in the hall at the break, in the lecture theatres,
 ## Not done
 
 - Nothing tells a visitor what hour it is on the campus.
+- BDE, BDS, BDA and the pizza stand have a single spot, three people: more spots would fill them better (`tools/map/paths.mjs`).
+- The Janet lecture theatre has no class, hence nobody.
+- At the restaurant, a third of those seated have no tray before them.
 - The ways do not know the regulars: over two hours of the campus, passers-by were inside Mate-Yeux-Blanche or Make Sense L’Hermite for some twenty seconds.
 
 ![The break, the self-service at lunch, the restaurant, the club corridor in the evening](img/campus-routines.webp)

@@ -198,8 +198,9 @@ export class PeopleView {
     return best;
   }
 
-  // time: of the server, as the players are drawn. mirror: the WorldRenderer, when its mirror is on show
-  update(time, dt, camera, world, mirror) {
+  // time: of the server, as the players are drawn. mirror: the WorldRenderer, when its mirror is on show.
+  // me: where the player is; the camera is a few steps behind them
+  update(time, dt, camera, world, mirror, me) {
     const t = time - LATE, eye = [camera.position.x, -camera.position.z, camera.position.y];
     this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const near = [], cut = t - this.latest > 250; // without news of anybody, nobody walks on the spot
@@ -274,8 +275,9 @@ export class PeopleView {
       else p.body.do(ACTS[p.act], p.speed);
       p.wasSitting = !!sits;
       // from a chair, one only turns the head to whom one speaks to
-      const spoken = sits && p.speaks > performance.now() && p.d < TALK_REACH * 1.5;
-      if (spoken || p.body.gaze) p.body.look(spoken ? (((Math.atan2(eye[1] - p.pos[1], eye[0] - p.pos[0]) - face) / DEG % 360 + 540) % 360 - 180) * DEG : null, dt);
+      const [dx, dy] = me ? [me[0] - p.pos[0], me[1] - p.pos[1]] : [Infinity, 0];
+      const spoken = sits && p.speaks > performance.now() && Math.hypot(dx, dy) < TALK_REACH * 1.5;
+      if (spoken || p.body.gaze) p.body.look(spoken ? (((Math.atan2(dy, dx) - face) / DEG % 360 + 540) % 360 - 180) * DEG : null, dt);
       let level = this.lighter.filter((d, i) => p.d > d * (p.level > i ? BACK : 1)).length;
       if (this.phone) WHOLE.forEach((most, i) => { if (rank >= most + (p.level >= 0 && p.level <= i ? 1 : 0)) level = Math.max(level, i + 1); });
       if (rank >= this.room.most) level = this.lighter.length;

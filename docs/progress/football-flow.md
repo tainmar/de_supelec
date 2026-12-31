@@ -46,6 +46,6 @@ A match for two was played to the end, a computer and a phone: both ready, the e
 
 ## Proof
 
-- Second QA, 31 December 2026: fun 4, readability 4, controls on a phone 4, graphics 4, stability 4; the pitch costs what it did, 70 draws and 143,000 triangles. Played by up to three people at once, at four sizes of phones, with cuts of the network.
+- Fourth QA, 31 December 2026, approved: fun 4, readability 4, controls on a phone 4, graphics 4, stability 4; the pitch costs what it did, 70 draws and 143,000 triangles. Played by up to three people at once, at four sizes of phones, with cuts of the network.
 - Back in play about three seconds after the last « Revanche ».
 - To be confirmed on a real phone and by a real beginner: the three levels, and the feel under the thumb.

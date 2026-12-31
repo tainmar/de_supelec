@@ -1,10 +1,11 @@
 ---
 title: A message is no longer lost when one taps beside it
-status: in-progress
+status: done
 priority: P2
 domain: bugs
 gpu: no
 assignee: JustinPar
+merged: 2026-12-31 01:25
 files: client/main.js, client/index.html, client/style.css, tools/check/scenarios.mjs
 ---
 
@@ -26,4 +27,9 @@ A button to send, and a text that is still there after a tap in the wrong place.
 
 The scenario `arrival` writes, taps beside, opens again and sends with the button.
 
-Next: play it, then the QA. The keyboard of a real phone is still to be seen: the browser of the tests has none.
+The keyboard of a real phone is still to be seen: the browser of the tests has none.
+
+## Proof
+
+- The scenario `arrival`, and by hand at 568x320, 667x375, 844x390 and 932x430, on the campus and in a match, with a network cut, a turned phone and a very long text.
+- Approved by the QA. Not checked: the keyboard of a real phone.

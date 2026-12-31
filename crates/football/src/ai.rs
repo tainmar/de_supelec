@@ -12,7 +12,7 @@ impl Match {
         self.players[p].think -= DT;
         if self.players[p].think <= 0.0 {
             // not all in the same tick, and with the delay of someone who has to look
-            self.players[p].think = 0.12 + 0.08 * self.random();
+            self.players[p].think = (0.12 + 0.08 * self.random()) * self.skill(p).slow;
             if !live {
                 self.players[p].goal = HOME[p % 5] * side(team_of(p)) * 0.9;
                 self.players[p].fast = false;
@@ -27,7 +27,7 @@ impl Match {
         }
         let pl = &self.players[p];
         let way = pl.goal - pl.pos;
-        let dir = if way.len() < 0.12 { V2::ZERO } else { (way * 1.6).cap(1.0) };
+        let dir = if way.len() < 0.12 { V2::ZERO } else { (way * 1.6).cap(self.skill(p).pace) };
         Input { dir, buttons: if pl.fast { button::SPRINT } else { 0 } }
     }
 
@@ -91,6 +91,7 @@ impl Match {
         let pl = self.players[p];
         let goal = V2(GOAL_X * s, 0.0);
         let near = self.clearance_around(p);
+        let skill = self.skill(p);
 
         if is_keeper(p) {
             self.players[p].goal = pl.pos + V2(s * 0.5, 0.0);
@@ -102,7 +103,7 @@ impl Match {
             }
             return;
         }
-        if pl.held < 0.22 {
+        if pl.held < 0.22 * skill.slow {
             return;
         }
         // a teammate at a keyboard asks for it
@@ -117,7 +118,7 @@ impl Match {
         let angle = ((goal - pl.pos).unit().0 * s).max(0.0); // 1 in front of the goal, 0 beside it
         let open = [-0.9, 0.0, 0.9].iter().map(|&y| self.lane(p, V2(goal.0, y))).fold(0.0, f32::max);
         if d < 14.0 && angle > 0.45 && open > 0.45 {
-            let eager = (1.15 - d / 15.0) * angle * if near < 1.3 { 0.75 } else { 0.5 };
+            let eager = (1.15 - d / 15.0) * angle * if near < 1.3 { 0.75 } else { 0.5 } * skill.shoot;
             if self.random() < eager {
                 let power = 0.25 + 0.5 * self.random();
                 self.kick(p, Kick::Shoot, power, V2::ZERO);
@@ -237,9 +238,10 @@ impl Match {
         };
         let mine = cost(p);
         let people = mates.clone().any(|q| q != p && self.human_of(q).is_some() && cost(q) < mine.min(3.0));
-        let first = mates.clone().filter(|&q| self.human_of(q).is_none()).all(|q| q == p || cost(q) > mine);
+        let before = mates.clone().filter(|&q| q != p && self.human_of(q).is_none() && cost(q) <= mine).count();
+        let skill = self.skill(p);
         let hands = self.players[owner].act == Act::Hold;
-        if first && !people && !hands {
+        if before < skill.press && !people && !hands {
             let carrier = self.players[owner];
             let block = (goal - ball.pos).unit();
             // stay goal side, then go in when close
@@ -248,7 +250,7 @@ impl Match {
             // a slide costs a second on the ground: only against a back that would stop a tackle
             let back = self.shielded_from(owner, p);
             let (reach, eager) = if back { (1.7, 0.09) } else { (1.35, 0.2) };
-            if pos.dist(ball.pos) < reach && self.random() < eager {
+            if pos.dist(ball.pos) < reach && self.random() < eager * skill.bite {
                 self.tackle(p, Input::default(), back);
             }
             return;

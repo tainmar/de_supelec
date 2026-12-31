@@ -9,6 +9,7 @@ const KEYS = {
 const WAYS = { KeyW: [0, 1], KeyS: [0, -1], KeyA: [-1, 0], KeyD: [1, 0], ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
 const MOUSE = { 0: PASS, 1: TRICK, 2: SHOOT };
 const PAD = { 0: PASS, 1: SHOOT, 2: TRICK, 3: THROUGH, 5: SPRINT, 7: SPRINT };
+const MENUS = '.fmenu, .fpause, .fready, #footEnd'; // to be tapped as anything else on a page
 const RADIUS = 46, DEAD = 0.16;
 const RUN = 1.45; // the thumb pushed that far past the rim sprints: no second finger needed
 
@@ -37,7 +38,7 @@ export class Controls {
     on(window, 'blur', () => this.reset());
     on(root, 'pointerdown', (e) => this.down(e));
     on(root, 'touchstart', (e) => {
-      if (e.cancelable && (e.touches.length > 1 || !e.target.closest('.fmenu, .fpause'))) e.preventDefault();
+      if (e.cancelable && (e.touches.length > 1 || !e.target.closest(MENUS))) e.preventDefault();
     }, { passive: false });
     on(root, 'contextmenu', (e) => e.preventDefault());
     on(document, 'pointermove', (e) => this.move(e));
@@ -47,10 +48,10 @@ export class Controls {
   down(e) {
     // The browser only clicks for the first thumb. The other can open the menu while a shot is held.
     if (e.pointerType === 'touch' && !e.isPrimary) {
-      const menu = e.target.closest('.fmenu, .fpause button');
+      const menu = e.target.closest('.fmenu, .fpause button, .fready button, #footEnd button');
       if (menu) { this.fingers.set(e.pointerId, { menu }); return; }
     }
-    if (!this.on || e.target.closest('.fmenu, .fpause')) return;
+    if (!this.on || e.target.closest(MENUS)) return;
     this.used = performance.now();
     if (e.pointerType === 'mouse') {
       this.mouse |= MOUSE[e.button] ?? 0; this.tapped |= MOUSE[e.button] ?? 0;

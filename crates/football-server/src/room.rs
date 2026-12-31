@@ -1,4 +1,5 @@
 //! One match and the people in it.
+use crate::story::Story;
 use crate::{Announce, Held, Keep, MAX_WATCHERS, Played, Summary};
 use axum::extract::ws::{CloseFrame, Message};
 use football::{Event, HALF_TIME, HUMANS, Input, Match, PLAYERS, Phase, TICK_RATE, V2, is_keeper};
@@ -134,12 +135,14 @@ struct Person {
     still: u32, // ticks since they touched something
     goals: u32,
     played: u32, // ticks of this match with the ball in play and hands on it
+    ready: bool, // for the kick-off, or for the next match
     /// what was said to them at the end of the last match, and when: it may not have reached them
     ended: Option<(u32, Vec<Value>)>,
 }
 
 struct Live {
     m: Match,
+    story: Story,
     people: HashMap<u32, Person>,
     last_id: u32,
     looks: [usize; PLAYERS],
@@ -162,6 +165,7 @@ impl Live {
         let code = summary.lock().unwrap_or_else(|e| e.into_inner()).code.clone();
         Live {
             m: Match::new(seed as u32),
+            story: Story::default(),
             people: HashMap::new(),
             last_id: 0,
             looks: std::array::from_fn(|i| looks[i]),
@@ -231,6 +235,20 @@ impl Live {
                         }
                         self.tell(id, json!({ "t": "test", "state": self.state() }));
                     }
+                    // the level is for someone alone against the computer, and is not changed on the way
+                    Some("level")
+                        if self.waits() && self.players() == 1 && self.people.get(&id).is_some_and(|p| p.slot.is_some()) =>
+                    {
+                        if let Some(level) = v["n"].as_u64().filter(|n| (1..=3).contains(n)) {
+                            self.m.level = level as u8;
+                        }
+                    }
+                    Some("ready") if self.waits() => {
+                        if let Some(p) = self.people.get_mut(&id).filter(|p| p.slot.is_some() && !p.ready) {
+                            (p.ready, p.still) = (true, 0);
+                            self.dirty = true;
+                        }
+                    }
                     Some("input") => {
                         if let Some(p) = self.people.get_mut(&id) {
                             p.still = 0;
@@ -238,6 +256,26 @@ impl Live {
                     }
                     _ => {}
                 }
+            }
+        }
+    }
+
+    /// Before the first kick-off, or between two matches.
+    fn waits(&self) -> bool {
+        matches!(self.m.phase, Phase::Warmup | Phase::End)
+    }
+
+    /// Everybody wants to play now: nobody is left to wait for. Someone whose connection broke cannot say so.
+    fn start_if_ready(&mut self) {
+        if self.waits() {
+            let mut here = self.people.values().filter(|p| p.slot.is_some() && p.lost.is_none()).peekable();
+            if here.peek().is_some() && here.all(|p| p.ready) {
+                self.m.hurry();
+            }
+        } else {
+            for p in self.people.values_mut().filter(|p| p.ready) {
+                p.ready = false; // and their page is told, or it would still wait for the others at the end
+                self.dirty = true;
             }
         }
     }
@@ -260,6 +298,7 @@ impl Live {
         let ended = self.people[&id].ended.clone().filter(|(at, _)| self.m.tick.wrapping_sub(*at) < COME_BACK);
         for mut words in ended.into_iter().flat_map(|(_, all)| all) {
             words["again"] = json!(true);
+            words["late"] = json!(self.m.phase != Phase::End); // the next match is already on
             self.tell(id, words);
         }
         self.dirty = true;
@@ -289,6 +328,7 @@ impl Live {
             fresh = self.players() == 0;
             if fresh {
                 self.m = Match::new(self.seed.unwrap_or_else(random) as u32);
+                self.story = Story::default();
             }
             let Some(slot) = self.m.join(j.team) else { return };
             // they keep the clothes they wear on the campus; whoever wore them takes theirs
@@ -322,6 +362,7 @@ impl Live {
             still: 0,
             goals: 0,
             played: 0,
+            ready: false,
             ended: None,
         };
         self.people.insert(id, person);
@@ -451,8 +492,11 @@ impl Live {
             self.remove(id);
         }
 
+        self.start_if_ready();
         self.m.step();
+        let mut story = std::mem::take(&mut self.story);
         for e in self.m.events.clone() {
+            story.hear(&e, &self.m, &|p| (self.name_of(p as usize).to_string(), self.m.human_of(p as usize).is_some()));
             match e {
                 Event::Goal { team, scorer, assist, own } => {
                     let by = self.m.human_of(scorer as usize);
@@ -463,9 +507,8 @@ impl Live {
                     self.tell_all(json!({ "t": "goal", "team": team, "who": self.name_of(scorer as usize), "assist": assist, "own": own, "score": self.m.score }));
                 }
                 Event::End => {
-                    let mut best: Vec<_> = self.people.values().filter(|p| p.goals > 0).map(|p| (&p.name, p.goals)).collect();
-                    best.sort_by_key(|b| std::cmp::Reverse(b.1));
-                    let end = json!({ "t": "end", "n": self.m.tick, "score": self.m.score, "scorers": best });
+                    let (scorers, best) = std::mem::take(&mut story).end();
+                    let end = json!({ "t": "end", "n": self.m.tick, "score": self.m.score, "scorers": scorers, "best": best });
                     self.tell_all(end.clone());
                     self.people.values_mut().for_each(|p| p.ended = Some((self.m.tick, vec![end.clone()])));
                     self.reward_winners();
@@ -474,13 +517,14 @@ impl Live {
                 _ => {}
             }
         }
+        self.story = story;
         if self.dirty {
             self.dirty = false;
             let humans: Vec<_> = self
                 .people
                 .values()
                 .filter_map(|p| {
-                    Some(json!({ "slot": p.slot?, "name": p.name, "team": self.m.humans[p.slot?].team, "campus": p.campus }))
+                    Some(json!({ "slot": p.slot?, "name": p.name, "team": self.m.humans[p.slot?].team, "campus": p.campus, "ready": p.ready }))
                 })
                 .collect();
             let looks: Vec<_> = self.looks.iter().map(|&l| LOOKS[l].0).collect();
@@ -623,6 +667,7 @@ mod tests {
         let told = heard(&mut back);
         assert_eq!(told.iter().map(|v| v["t"].as_str().unwrap()).collect::<Vec<_>>(), ["end", "quest"]);
         assert_eq!((&told[0]["n"], &told[0]["score"], &told[0]["again"]), (&said[0]["n"], &json!([2, 1]), &json!(true)));
+        assert_eq!(told[0]["late"], json!(false), "the result can still be read");
         // it is old news a minute later
         let at = live.m.tick;
         play(&mut live, [0, 0], &[b], |m| m.tick > at + COME_BACK);
@@ -656,6 +701,90 @@ mod tests {
         let (id, _inbox) = enter(&mut real, Some(0));
         real.hear(ToRoom::Text { id, text: json!({ "t": "test", "ticks": 60 }).to_string() });
         assert_eq!(real.m.tick, 0, "only for the tests");
+    }
+
+    fn say(live: &mut Live, id: u32, what: Value) {
+        live.hear(ToRoom::Text { id, text: what.to_string() });
+    }
+    /// Seconds until the ball is in play, 40 at most.
+    fn wait(live: &mut Live) -> f32 {
+        (0..40 * TICK_RATE).take_while(|_| (live.tick(), live.m.phase != Phase::Play).1).count() as f32 / TICK_RATE as f32
+    }
+
+    #[tokio::test]
+    async fn alone_one_plays_at_once_and_again_at_once() {
+        let mut live = live();
+        let (a, mut told) = enter(&mut live, Some(0));
+        live.tick();
+        say(&mut live, a, json!({ "t": "ready" }));
+        assert!(wait(&mut live) < 5.0);
+        let rosters = std::iter::from_fn(|| told.try_recv().ok()).filter_map(|m| match m {
+            Message::Text(t) => serde_json::from_str::<Value>(&t).ok().filter(|v| v["t"] == "roster"),
+            _ => None,
+        });
+        let ready: Vec<_> = rosters.map(|r| r["humans"][0]["ready"].clone()).collect();
+        assert_eq!(ready, [false, true, false]);
+        play(&mut live, [1, 0], &[a], |m| m.phase == Phase::End);
+        assert!(!live.people[&a].ready, "said for the first one, not for the next");
+        say(&mut live, a, json!({ "t": "ready" }));
+        assert!(wait(&mut live) < 5.0);
+        assert_eq!((live.m.score, live.m.half), ([0, 0], 0));
+    }
+
+    #[tokio::test]
+    async fn together_everybody_has_to_be_ready() {
+        let mut live = live();
+        let (a, _a) = enter(&mut live, Some(0));
+        let (b, _b) = enter(&mut live, Some(1));
+        let (w, _w) = enter(&mut live, None);
+        let ready = json!({ "t": "ready" });
+        say(&mut live, a, ready.clone());
+        say(&mut live, w, ready.clone());
+        assert!(wait(&mut live) > 25.0, "the other one is still warming up");
+        live.remove(b);
+        for leaves in [false, true] {
+            live.m = Match::new(5);
+            let (b, _b) = enter(&mut live, Some(1));
+            say(&mut live, a, ready.clone());
+            live.tick();
+            assert_eq!(live.m.phase, Phase::Warmup);
+            // it does not hang on somebody who left, or whose connection broke
+            if leaves {
+                live.remove(b)
+            } else {
+                live.lose(b, None)
+            }
+            assert!(wait(&mut live) < 5.0);
+            live.remove(b);
+        }
+        live.m = Match::new(5);
+        let (c, _c) = enter(&mut live, Some(1));
+        say(&mut live, a, ready.clone());
+        say(&mut live, c, ready);
+        assert!(wait(&mut live) < 5.0);
+    }
+
+    #[tokio::test]
+    async fn the_level_is_chosen_by_someone_alone_between_two_matches() {
+        let mut live = live();
+        let level = |live: &mut Live, id: u32, n: Value| {
+            say(live, id, json!({ "t": "level", "n": n }));
+            live.m.level
+        };
+        let (a, _a) = enter(&mut live, Some(0));
+        let (w, _w) = enter(&mut live, None);
+        assert_eq!(level(&mut live, a, json!(1)), 1);
+        assert_eq!(level(&mut live, a, json!(3)), 3);
+        for wrong in [json!(0), json!(4), json!(257), json!(-1), json!("2"), json!(1.5), Value::Null] {
+            assert_eq!(level(&mut live, a, wrong), 3);
+        }
+        assert_eq!(level(&mut live, w, json!(1)), 3, "not by those who watch");
+        play(&mut live, [0, 0], &[a], |m| m.phase == Phase::Play);
+        assert_eq!(level(&mut live, a, json!(1)), 3, "not to win at the last minute");
+        play(&mut live, [0, 1], &[a], |m| m.phase == Phase::End);
+        assert_eq!(level(&mut live, a, json!(1)), 1);
+        let (b, _b) = enter(&mut live, Some(1));
+        assert_eq!(level(&mut live, b, json!(2)), 1, "with two there is nobody to choose for");
     }
 
     #[test]

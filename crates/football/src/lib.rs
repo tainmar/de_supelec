@@ -9,6 +9,7 @@
 
 mod ai;
 mod codec;
+mod level;
 mod math;
 mod physics;
 mod play;
@@ -36,6 +37,7 @@ pub const BODY_R: f32 = 0.32;
 
 pub const HALF_TIME: f32 = 120.0;
 pub const WARMUP: f32 = 30.0;
+pub const REMATCH: f32 = 20.0; // to read how it went, before the next match
 pub const HUMANS: usize = 8;
 pub const PLAYERS: usize = 10;
 
@@ -171,6 +173,7 @@ pub struct Match {
     pub half: u8,
     pub score: [u8; 2],
     pub kicking: u8,     // the team that kicks off
+    pub level: u8,       // how well the computer plays against people, 1 to 3: see level.rs
     pub style: [f32; 2], // the gauge of each team: at 1, their next strong shot is a super shot
     pub ball: Ball,
     pub players: [Player; PLAYERS],
@@ -233,6 +236,7 @@ impl Match {
             half: 0,
             score: [0, 0],
             kicking: (seed & 1) as u8,
+            level: 2,
             style: [0.0; 2],
             ball: Ball {
                 pos: V2::ZERO,
@@ -284,6 +288,13 @@ impl Match {
             charge_t: 0.0,
         };
         Some(slot)
+    }
+
+    /// Nobody is waited for any more: before the first kick-off, or between two matches.
+    pub fn hurry(&mut self) {
+        if matches!(self.phase, Phase::Warmup | Phase::End) {
+            self.phase_t = 0.0;
+        }
     }
 
     pub fn leave(&mut self, slot: usize) {
@@ -390,7 +401,7 @@ impl Match {
                     self.enter(Phase::HalfTime, 5.0);
                     self.events.push(Event::HalfTime);
                 } else {
-                    self.enter(Phase::End, 12.0);
+                    self.enter(Phase::End, REMATCH);
                     self.events.push(Event::End);
                 }
             }

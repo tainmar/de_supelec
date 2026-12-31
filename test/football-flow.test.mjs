@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import { registerHooks } from 'node:module';
 
 registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL(`..${name}`, import.meta.url).href : name, context) });
+globalThis.Path2D ??= class {}; // drawn textures are described with it
 const { best, scorers, LEVELS } = await import('../client/football/flow.js');
 const { ACT, REMATCH } = await import('../client/football/match.js');
 

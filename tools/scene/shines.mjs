@@ -8,8 +8,8 @@ const FLOOR = 0.6; // what a piece of floor STEP wide counts, next to one that p
 const STEP = 64;
 const OUTDOORS = 16; // they see far, and need few
 // Always taken. Stairs have no floor large enough to be found, and people do walk there: the two from the south entrance to the
-// lower floor, those of the lab, and under the stairs of the gym.
-const STAIRS = [[624, -928, 206], [-528, -928, 206], [2216, 3848, 189], [36, 3261, 78]];
+// lower floor, those of the lab, the landing of the north stairs, and under them.
+const STAIRS = [[624, -928, 206], [-528, -928, 206], [2216, 3848, 189], [36, 3261, 78], [20, 3264, 250]];
 
 // Every place one walks through, once however many ways go there, at the height of the eyes.
 export function walked({ places, routes }) {

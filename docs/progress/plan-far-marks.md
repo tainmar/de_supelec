@@ -1,10 +1,10 @@
 ---
 title: On the large plan, what is out of the frame says so
-status: ready
+status: in-progress
 priority: P3
 domain: interface
 gpu: no
-assignee: none
+assignee: JustinPar
 files: client/radar.js, client/plan.js, test/plan.test.mjs
 ---
 

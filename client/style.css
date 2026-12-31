@@ -645,10 +645,9 @@ html.touch #footHint { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 5
 #footPower i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #5fd35f, #f0b93a 60%, #e2554a) left / 170px 100%; }
 #foot .panel { font-weight: 400; text-shadow: none; }
 /* before the match: under the clock, between the two thumbs */
-.fready { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 48px); left: 50%; transform: translateX(-50%); display: grid; grid-template-columns: auto auto; gap: 6px 10px; align-items: center; justify-content: center; padding: 8px 10px; border-radius: 12px; background: rgba(12, 14, 18, .78); text-shadow: none; }
+.fready { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 48px); left: 50%; transform: translateX(-50%); display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; justify-content: center; width: max-content; max-width: min(460px, calc(100vw - 16px)); padding: 8px 10px; border-radius: 12px; background: rgba(12, 14, 18, .78); text-shadow: none; }
 .fready i, .fagain i { font-size: 13px; font-weight: 500; text-align: center; opacity: .85; }
-.fready i { grid-column: 1 / -1; }
-.fready .flevels.hidden + button { grid-column: 1 / -1; }
+.fready i { flex: 0 0 100%; }
 .flevels { display: flex; border-radius: 9px; overflow: hidden; border: 1px solid var(--line); }
 .flevels button { min-height: 44px; padding: 8px 14px; border: 0; border-radius: 0; font-weight: 600; white-space: nowrap; }
 .flevels button + button { border-left: 1px solid var(--line); }

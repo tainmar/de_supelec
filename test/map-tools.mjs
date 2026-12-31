@@ -64,7 +64,7 @@ export function stroll({ world }, ...points) {
 export const near = (a, b, what = 'height') => assert.ok(Math.abs(a - b) < 4, `${what}: ${a}, expected ${b}`);
 
 // Whatever a player looks at is drawn: rays from the places in walk, in every direction.
-export function assertNoHole({ map, world }, walk, rays = 60000) {
+export function assertNoHole({ map, world }, walk, rays = 60000, towards = null) {
   const byPlane = new Map(), m = map.models[0];
   for (let f = m.firstface; f < m.firstface + m.numfaces; f++) {
     const o = f * FACE_FLOATS, n = [...map.faceFloats.subarray(o, o + 3)], v = map.faceInts[f * FACE_INTS];
@@ -87,7 +87,8 @@ export function assertNoHole({ map, world }, walk, rays = 60000) {
   const holes = [];
   for (let i = 0; i < rays; i++) {
     const p = walk[Math.floor(rnd(0, walk.length))], eye = [p[0], p[1], p[2] + 28];
-    const a = rnd(0, Math.PI * 2), z = rnd(-1, 1), c = Math.sqrt(1 - z * z);
+    let a = rnd(0, Math.PI * 2), z = rnd(-1, 1), c = Math.sqrt(1 - z * z);
+    if (towards) { const [x, y, h] = eye.map((v, k) => rnd(towards[0][k], towards[1][k]) - v), l = Math.hypot(x, y, h); a = Math.atan2(y, x); z = h / l; c = Math.hypot(x, y) / l; }
     const t = world.sets[0].trace(eye, [eye[0] + Math.cos(a) * c * 24000, eye[1] + Math.sin(a) * c * 24000, eye[2] + z * 24000], null);
     // the trace stops a hair before the surface; along a wall that hair is long, so go to the surface itself
     const d = [Math.cos(a) * c, Math.sin(a) * c, z], along = DIST_EPSILON / -(d[0] * t.normal[0] + d[1] * t.normal[1] + d[2] * t.normal[2]);

@@ -145,24 +145,36 @@ test('auto-fire: bursts at range, one click per shot with pistols, AWP only when
 });
 
 test('auto-fire: the further the enemy, the longer the crosshair must stay on them, above all with a sniper rifle', () => {
-  const first = (id, dist, seconds = 1.5, sweep = 0) => {
+  // view(t): how far the crosshair is from the enemy, in degrees. others: more enemies, around the same shooter.
+  const first = (id, dist, view = () => 0, others = () => [], seconds = 4) => {
     const g = openGround(dist), s = shooter(g.from, id), af = new AutoFire();
     if (WEAPONS[id].kind === 'sniper') s.zoom = 1;
     for (let i = 0; i < seconds / TICK_DT; i++) {
-      const yaw = g.yaw + (sweep ? sweep * (i * TICK_DT - seconds / 2) : 0), n = nextShot(s, 0, yaw);
-      const pull = af.update(s, targetOnRay(world, glass, n.eye, n.dir, [enemy(g.to)]));
+      const yaw = g.yaw + view(i * TICK_DT), n = nextShot(s, 0, yaw);
+      const pull = af.update(s, targetOnRay(world, glass, n.eye, n.dir, [enemy(g.to), ...others(g)]));
       const evs = simulateCmd(s, { seq: 100 + i, buttons: pull ? BTN.ATTACK : 0, pitch: 0, yaw, slot: 0 }, ctx);
       if (evs.some((e) => e.type === 'fire')) return (i + 1) * TICK_DT;
     }
     return Infinity;
   };
   for (const id of ['usp', 'ak47', 'awp']) {
-    const near = first(id, 300), far = first(id, 900);
-    assert.ok(near < 0.2, `${id} answers at once from close: ${near}`);
-    assert.ok(far >= (id === 'awp' ? 0.45 : 0.32) && far < 0.7, `${id} from afar: ${far}`);
-    // a crosshair that only passes over somebody, at 10 degrees per second
-    assert.equal(first(id, 900, 1, 10), Infinity, id + ' does not shoot in passing');
+    const near = first(id, 250), far = first(id, 900), wanted = id === 'awp' ? 0.5 : 0.35;
+    assert.ok(near >= 0.13 && near < 0.16, `${id} answers at once from close: ${near}`);
+    assert.ok(far >= wanted && far < wanted + 0.03, `${id} from afar: ${far}`);
+    assert.equal(first(id, 900, (t) => 4 * (t - 2)), Infinity, id + ' does not shoot when the crosshair only passes over somebody');
+    // a thumb that follows a runner slips off now and then: 0.1 s on them, 0.3 s beside
+    assert.ok(first(id, 900, (t) => (t % 0.4 < 0.1 ? 0 : 6)) < 2.2, id + ' still shoots somebody it follows with difficulty');
   }
+});
+
+test('auto-fire: the time spent on somebody does not count for another one far away', () => {
+  const g = openGround(900), s = shooter(g.from, 'ak47'), af = new AutoFire(), n = nextShot(s, 0, g.yaw);
+  const hit = targetOnRay(world, glass, n.eye, n.dir, [enemy(g.to)]);
+  const ticks = (sec) => Math.floor(sec / TICK_DT);
+  for (let i = 0; i < ticks(0.33); i++) assert.equal(af.update(s, hit), false);
+  for (let i = 0; i < ticks(0.2); i++) assert.equal(af.update(s, { ...hit, id: 3 }), false, 'the second one');
+  let waited = 0;
+  while (!af.update(s, { ...hit, id: 3 })) assert.ok(++waited < ticks(0.1), 'but not forever');
 });
 
 test('auto-fire: knife only within reach, and an empty gun reloads', () => {

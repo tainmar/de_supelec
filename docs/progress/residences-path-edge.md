@@ -5,7 +5,7 @@ priority: P3
 domain: graphics
 gpu: no
 assignee: OrqueStoique21
-merged: 2026-12-31 16:01
+merged: 2026-12-31 16:08
 files: client/render/grass.js, client/render/trim.js
 ---
 

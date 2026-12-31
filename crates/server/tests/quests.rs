@@ -2,11 +2,98 @@
 mod common;
 use common::{Drive, Ear, join, room};
 use serde_json::{Value, json};
+use server::quests::errands::Errands;
 use server::quests::{EXAM_QUESTIONS, POOLS, ROUNDS_TO_WIN};
 use server::results::{Diary, Feat};
 use server::room::{Phase, Room};
 use sim::constants::{CT, T, Team, rules};
 use std::collections::HashSet;
+
+// --------------------------------------------------------------- short errands
+
+fn target(page: &Value) -> [f64; 3] {
+    serde_json::from_value(page["at"].clone()).unwrap()
+}
+
+fn both_paths(id: &str, right: [u64; 2]) {
+    let mut prizes = HashSet::new();
+    for (branch, correct) in right.into_iter().enumerate() {
+        let mut book = Errands::default();
+        let peek = json!({ "q": id });
+        let mut page = book.menu().into_iter().find(|q| q["q"] == id).unwrap();
+        for (n, pick) in [branch as u64, 0, correct, 0].into_iter().enumerate() {
+            let here = target(&page);
+            let msg = json!({ "q": id, "n": n, "pick": pick });
+            let [x, y, z] = here;
+            for away in [[x, y, z - 220.0], [x + 500.0, y, z]] {
+                let missed = book.talk(away, &msg).unwrap();
+                assert!(missed.earned.is_none() && missed.page.get("line").is_none());
+                assert_eq!(missed.page["n"], n);
+            }
+            let scene = book.talk(here, &peek).unwrap().page;
+            assert_eq!(scene["n"], n);
+            assert_eq!(scene["place"], page["place"]);
+            assert!(scene["choices"][pick as usize].is_string(), "{id} {n} {scene}");
+            assert!(scene.get("right").is_none() && scene.get("badge").is_none());
+            for invalid in [
+                json!({"n": n, "pick": -1}),
+                json!({"n": n, "pick": 2}),
+                json!({"n": n+1, "pick": pick}),
+                json!({"n": n, "pick": "0"}),
+            ] {
+                let mut bad = invalid;
+                bad["q"] = json!(id);
+                assert_eq!(book.talk(here, &bad).unwrap().page, scene);
+            }
+            if n == 2 {
+                let wrong = book.talk(here, &json!({ "q": id, "n": n, "pick": 1 - correct })).unwrap();
+                assert!(wrong.earned.is_none() && wrong.page["hint"].is_string());
+                assert_eq!(wrong.page["n"], n);
+            }
+            let next = book.talk(here, &msg).unwrap();
+            page = next.page;
+            assert_eq!(page["n"], n + 1);
+            if n == 3 {
+                assert_eq!(page["badge"], next.earned.unwrap());
+                assert!(prizes.insert(next.earned.unwrap()));
+            } else {
+                assert!(next.earned.is_none());
+                assert_ne!(target(&page), here);
+            }
+            let again = book.talk(target(&page), &msg).unwrap();
+            assert!(again.earned.is_none());
+            assert_eq!(again.page["n"], n + 1);
+        }
+        let saved = book.menu().into_iter().find(|q| q["q"] == id).unwrap();
+        assert_eq!(saved["badge"], page["badge"]);
+        assert!(book.menu().iter().all(|q| q["q"] == id || q["n"] == 0));
+    }
+}
+
+#[test]
+fn find_the_marked_up_poly_or_the_duplicate_exam() {
+    both_paths("annales", [1, 0]);
+}
+#[test]
+fn get_an_eleventh_player_for_the_toss() {
+    both_paths("toss", [0, 1]);
+}
+#[test]
+fn settle_the_disputed_half_point() {
+    both_paths("blind", [0, 1]);
+}
+#[test]
+fn get_a_friend_ready_for_the_forum() {
+    both_paths("polo", [1, 0]);
+}
+#[test]
+fn find_a_bed_during_the_european_week() {
+    both_paths("europe", [0, 1]);
+}
+#[test]
+fn lend_a_hand_to_the_sono() {
+    both_paths("sono", [1, 0]);
+}
 
 #[test]
 fn every_subject_has_more_questions_than_an_exam_each_with_four_different_answers_and_an_explanation() {

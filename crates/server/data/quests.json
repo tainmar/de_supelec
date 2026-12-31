@@ -1,0 +1,164 @@
+[
+  {
+    "id": "annales",
+    "title": "Le corrigé de trop",
+    "offer": ["Cafétéria", "Ton binôme", "Partiels dans quinze jours. J’ai deux annales et un seul corrigé. Tu commences par quoi ?"],
+    "paths": [
+      {
+        "take": "SS2. Autant avoir peur tout de suite.",
+        "clue": ["Bibliothèque", "Le polar de la promo", "Tiens, mon poly. J’ai refait la question trois en vert dans la marge. Tout le reste est faux."],
+        "ask": ["Salles de TD", "Ton binôme", "J’ai enfin trouvé la question trois. Il y a trois réponses. Je recopie laquelle ?"],
+        "choices": ["Celle du corrigé.", "La verte, dans la marge."],
+        "right": 1,
+        "retry": "Celle-là, même le polar l’a barrée. Regarde sur le côté.",
+        "end": ["Amphi Ferrié", "Le polar de la promo", "C’est qui qui a fait tourner ma marge ? Il y a toute la rangée qui révise sur un bout de mon poly."],
+        "badge": "Marge de sécurité"
+      },
+      {
+        "take": "Nikanal. J’ai besoin d’une bonne nouvelle.",
+        "clue": ["BDE", "Un 2A", "On m’a filé celle de l’an dernier en double. Enfin, sur la deuxième, l’année change."],
+        "ask": ["Salles de TD", "Ton binôme", "J’ai reconnu le schéma, les valeurs et la faute à la question deux. On a bossé combien de sujets ?"],
+        "choices": ["Un seul. Deux fois.", "Deux. On a deux dates."],
+        "right": 0,
+        "retry": "Cache la date avec ton pouce. Maintenant, trouve une différence.",
+        "end": ["Amphi Ferrié", "Ton binôme", "Bonne nouvelle. Je viens de voir le sujet sur le bureau. La faute y est toujours."],
+        "badge": "Mention déjà-vu"
+      }
+    ]
+  },
+  {
+    "id": "toss",
+    "title": "Un de plus pour le TOSS",
+    "offer": ["BDS", "Un gars du BDS", "Une école vient de rappeler. Ils arrivent à onze samedi. Nous, on est dix. Tu vas chercher qui ?"],
+    "paths": [
+      {
+        "take": "Le gars qui fait yoga.",
+        "clue": ["Gymnase", "Le onzième", "Je peux faire gardien. Préviens les autres, faut me réveiller avant le coup d’envoi."],
+        "ask": ["Salles de TD", "La capitaine", "T’as trouvé quelqu’un ? Il joue où ? Je finis la feuille avant que le prof arrive."],
+        "choices": ["Dans les buts.", "Devant. Il part très vite."],
+        "right": 0,
+        "retry": "Il vient de me demander la couleur des gants. T’es sûr ?",
+        "end": ["BDS", "Un gars du BDS", "Il est là, entre les deux poteaux. Il m’a dit de pas m’inquiéter s’il fermait les yeux."],
+        "badge": "Réveil du TOSS"
+      },
+      {
+        "take": "Ma voisine de TD.",
+        "clue": ["Salles de TD", "Ta voisine", "Samedi, ça marche. Par contre, si vous faites un entraînement le midi, je garde ma gym en musique."],
+        "ask": ["Gymnase", "La capitaine", "J’ai le terrain demain à midi ou le soir. On fait comment pour être onze ?"],
+        "choices": ["Midi pile.", "Le soir. À midi elle a gym."],
+        "right": 1,
+        "retry": "Tu sais ce que ça lui a coûté d’avoir un créneau à midi ?",
+        "end": ["BDS", "Ta voisine", "Merci pour le créneau. J’ai proposé de faire l’échauffement. Ils ont dit oui avant de voir la choré."],
+        "badge": "Onze en musique"
+      }
+    ]
+  },
+  {
+    "id": "blind",
+    "title": "Le demi-point du blind test",
+    "offer": ["BDA", "Une fille du BDA", "Deux équipes à égalité. L’une conteste le score, l’autre a déjà choisi ses places de concert."],
+    "paths": [
+      {
+        "take": "Je récupère la feuille à la cafèt’.",
+        "clue": ["Cafétéria", "La marqueuse", "La tache ronde, c’est mon café. Le petit trait à côté, c’est un demi-point pour la table du fond."],
+        "ask": ["Amphi Janet", "Le type au micro", "On reprend le spectacle dans trente secondes. À qui je rajoute le demi-point ?"],
+        "choices": ["À la table du fond.", "À celle du premier rang."],
+        "right": 0,
+        "retry": "La marqueuse me fait des grands signes derrière la dernière rangée.",
+        "end": ["Grand hall", "Une fille du BDA", "Ils ont gagné. Ils viennent de me demander si, au concert, ils peuvent répondre avant le refrain."],
+        "badge": "Arbitre du blind test"
+      },
+      {
+        "take": "Je retrouve le type au micro.",
+        "clue": ["Amphi Janet", "Le type au micro", "J’avais annoncé un demi-point pour le titre, un demi pour l’artiste. J’avais bien allumé le micro ?"],
+        "ask": ["Cafétéria", "La marqueuse", "Ils ont le titre. Pour l’artiste, ils ont mis « le même que tout à l’heure ». Je mets quoi ?"],
+        "choices": ["Un point, il était déjà passé.", "Un demi pour le titre."],
+        "right": 1,
+        "retry": "Il y a juste un souci. Tout à l’heure ils avaient déjà mis ça.",
+        "end": ["Grand hall", "Une fille du BDA", "J’ai rendu la feuille. Pour les places de concert, ils veulent aller voir « le même que l’an dernier »."],
+        "badge": "Oreille du BDA"
+      }
+    ]
+  },
+  {
+    "id": "polo",
+    "title": "Deux polos, un seul CV",
+    "offer": ["Forum", "Un gars du Forum", "Ton binôme a laissé son CV sur notre pile. Il a écrit « Java courant ». Il faut qu’on lui parle."],
+    "paths": [
+      {
+        "take": "Je demande à J2S de le faire répéter.",
+        "clue": ["J2S", "Une fille de la JE", "Fais-lui expliquer le sémaphore du projet. Une seule place, deux threads. Le deuxième attend."],
+        "ask": ["Salles de TD", "Ton binôme", "Il me reste une minute. Quand le premier a fini, qu’est-ce que j’ai oublié de faire ?"],
+        "choices": ["Lancer un troisième thread.", "Rendre la place au suivant."],
+        "right": 1,
+        "retry": "Maintenant j’en ai deux qui attendent. Il n’y a toujours qu’une place.",
+        "end": ["Forum", "Ton binôme", "J’ai réussi à expliquer le sémaphore avec la file devant le stand. Du coup j’ai perdu ma place."],
+        "badge": "Java courant"
+      },
+      {
+        "take": "Je retrouve son projet à la cafèt’.",
+        "clue": ["Cafétéria", "Un copain de promo", "Celui-là, c’était le sujet qu’on nous donnait. Vous, vous aviez proposé le vôtre. Le plan du campus."],
+        "ask": ["Salles de TD", "Ton binôme", "Le recruteur veut une démo. J’ai deux dossiers qui s’appellent « final ». J’ouvre lequel ?"],
+        "choices": ["Le plan de Gif.", "Le sujet distribué à tout le monde."],
+        "right": 0,
+        "retry": "C’est le projet du voisin. Il a même laissé son nom en gros dessus.",
+        "end": ["Forum", "Un gars du Forum", "Le recruteur a testé votre plan. Il a trouvé son stand avant nous. Vous faites quoi cet été ?"],
+        "badge": "Projet maison"
+      }
+    ]
+  },
+  {
+    "id": "europe",
+    "title": "Il fallait bien les loger",
+    "offer": ["Parvis", "Le Cercle Europe", "Premier car de la Semaine Européenne. Deux personnes ont proposé leur piaule. Tu vérifies laquelle ?"],
+    "paths": [
+      {
+        "take": "La piaule de la rez B.",
+        "clue": ["Résidence B", "Ton voisin", "J’ai passé l’aspi, changé les draps et appris à dire bonjour en suédois. Il manque juste le matelas."],
+        "ask": ["Cafétéria", "Le Cercle Europe", "Je descends un truc à la B avant l’accueil en Janet. Qu’est-ce qu’il lui manque ?"],
+        "choices": ["Un matelas.", "Un aspirateur."],
+        "right": 0,
+        "retry": "L’aspi, il l’a déjà. Tout l’étage l’a entendu.",
+        "end": ["Amphi Janet", "Ton voisin", "J’ai dit bonjour en suédois. Il m’a répondu en français. Il a fait son lycée à Orsay."],
+        "badge": "Accueil quatre étoiles"
+      },
+      {
+        "take": "Celle de la rez C.",
+        "clue": ["Résidence C", "Ta voisine", "J’ai deux matelas et deux Suisses. Dis au Cercle Europe que je cherche encore où dormir, moi."],
+        "ask": ["Cafétéria", "Le Cercle Europe", "Je recompte avant l’accueil en Janet. À la C, qui n’a pas de lit ?"],
+        "choices": ["Les deux Suisses.", "Celle qui prête sa piaule."],
+        "right": 1,
+        "retry": "Les deux Suisses viennent de m’envoyer un texto. Ils sont très bien installés.",
+        "end": ["Amphi Janet", "Ta voisine", "C’est réglé. Je dors chez ma binôme. C’est la première fois qu’on se voit en dehors d’un TL."],
+        "badge": "Hébergement complet"
+      }
+    ]
+  },
+  {
+    "id": "sono",
+    "title": "Encore un aller-retour",
+    "offer": ["Couloir des assos", "La SONO", "On cherche quelqu’un de solide pour le spectacle en Janet. T’as fait campagne ? Parfait."],
+    "paths": [
+      {
+        "take": "Je prends les câbles au BDE.",
+        "clue": ["BDE", "Un ancien candidat", "Prends le câble avec du scotch blanc aux deux bouts. Le noir, on s’en sert pour tenir la porte."],
+        "ask": ["Amphi Janet", "La SONO", "On a cinq câbles noirs derrière la scène. C’est lequel qui vient du BDE ?"],
+        "choices": ["Celui qui dépasse sous la porte.", "Celui avec les deux bouts blancs."],
+        "right": 1,
+        "retry": "Si tu tires sur celui-là, tu vas surtout fermer la porte.",
+        "end": ["Restaurant U", "Un ancien candidat", "T’as pu manger ? La SONO te cherchait. Apparemment, celui qui a apporté le câble sait où le ranger."],
+        "badge": "Renfort SONO"
+      },
+      {
+        "take": "Je rejoins les autres au grand hall.",
+        "clue": ["Grand hall", "Une fille du BDL", "On est quatre pour deux enceintes. Moi je porte, toi tu ouvres les portes. Surtout la deuxième."],
+        "ask": ["Amphi Janet", "La SONO", "Ils arrivent avec les enceintes. Tu nous files un coup de main ?"],
+        "choices": ["Je tiens les deux portes.", "Je prends une enceinte de plus."],
+        "right": 0,
+        "retry": "Ils sont déjà quatre dessus. Regarde un peu ce qu’ils essaient de pousser avec le pied.",
+        "end": ["Restaurant U", "Une fille du BDL", "On a perdu la campagne et gagné le droit de tout démonter. Je t’ai gardé une place à table."],
+        "badge": "Portes ouvertes"
+      }
+    ]
+  }
+]

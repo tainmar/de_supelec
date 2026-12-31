@@ -1,0 +1,30 @@
+/* A mission takes four visits. The flag stays under the same thumb on the way there and on arrival. */
+#missionHead { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+#missionHead h2 { margin: 0; }
+#switchMissions { padding: 6px 12px; font-size: 13px; }
+#errands { display: grid; gap: 8px; }
+#errands .stops { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+#errands .stops button { text-align: left; padding: 7px 10px; font-size: 14px; }
+#errands .stops b, #errands .stops small { display: block; }
+#errands .stops small, #errands .speaker, #errands .hint { color: var(--accent); }
+#errands .finished { color: #8fd48f; }
+#errands p { margin: 0; }
+#errands .hint { font-size: 13px; }
+#errands .speaker { font-size: 14px; font-weight: 650; }
+#errands .speech { font-size: 17px; }
+#errands .answers { display: grid; gap: 6px; }
+#errands .answers button { text-align: left; padding: 8px 12px; }
+#questMenu:has(#errands:not(.hidden)) :is(#questList, #questKept, .ranksBtn) { display: none; }
+#questMenu:has(#errands:not(.hidden)) #questClose { flex: none; }
+#errandTouch:not(:empty) { position: absolute; left: 47px; font-size: 12px; font-weight: 700; padding: 4px 8px; border-radius: 6px; background: var(--panel); white-space: nowrap; pointer-events: none; }
+html.touch .t-quests.arrived { color: #191507; background: var(--accent); }
+.t-quests.arrived #errandTouch { color: var(--accent); }
+#scoreboardBody .badge { display: block; font-size: 12px; color: var(--accent); }
+@media (max-width: 470px) {
+  #errands .stops { grid-template-columns: 1fr; }
+}
+@media (max-height: 360px) {
+  #errands .stops button { font-size: 13px; padding: 4px 8px; }
+  #errands .speech { font-size: 15px; }
+  #errands, #questMenu .panel { gap: 5px; }
+}

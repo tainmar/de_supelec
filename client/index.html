@@ -13,6 +13,7 @@
   <meta name="description" content="Se promener en ligne sur le campus de Supélec à Gif-sur-Yvette, dans le navigateur.">
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/client/style.css">
+  <link rel="stylesheet" href="/client/errands.css">
 </head>
 <body>
   <div id="game"></div>
@@ -97,7 +98,7 @@
     <button class="tb t-score" data-t="score" aria-label="Scores"><svg viewBox="0 0 24 24"><use href="#i-score"/></svg></button>
     <button class="t-map" data-t="map" aria-label="Plan"></button>
     <button class="tb t-chat" data-t="chat" aria-label="Chat"><svg viewBox="0 0 24 24"><use href="#i-chat"/></svg></button>
-    <button class="tb t-quests" data-t="quests" aria-label="Missions"><svg viewBox="0 0 24 24"><use href="#i-quest"/></svg></button>
+    <button class="tb t-quests" data-t="quests" aria-label="Missions"><svg viewBox="0 0 24 24"><use href="#i-quest"/></svg><span id="errandTouch"></span></button>
     <button class="tb t-buy hidden" data-t="buy" aria-label="Acheter"><svg viewBox="0 0 24 24"><use href="#i-buy"/></svg></button>
     <button class="tb t-fire play" data-t="fire" aria-label="Tirer"><svg viewBox="0 0 24 24"><use href="#i-fire"/></svg></button>
     <button class="tb t-jump play" data-t="jump" aria-label="Sauter"><svg viewBox="0 0 24 24"><use href="#i-jump"/></svg></button>
@@ -237,7 +238,8 @@
   <!-- ============================== Quests and exams -->
   <div id="questMenu" class="screen hidden">
     <div class="panel">
-      <h2>Missions</h2>
+      <div id="missionHead"><h2>Missions</h2><button id="switchMissions" class="hidden">Matchs et examens</button></div>
+      <section id="errands" class="hidden"></section>
       <ul id="questList"></ul>
       <p id="questKept" class="hint"></p>
       <button class="ranksBtn with-accounts">Classements</button>

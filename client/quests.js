@@ -1,7 +1,7 @@
 // The quests on screen: the list, the exam and its correction, and the banner when one is achieved.
 // The server draws the questions and grades them (crates/server/src/quests.rs); the browser keeps the progress,
 // and so does the server for somebody signed in.
-import { EXAMS, QUESTS, cleanProgress, passed, questDone, questState } from '/shared/quests.js';
+import { EXAMS, QUESTS, cleanProgress, errandTarget, passed, questDone, questState } from '/shared/quests.js';
 
 const KEY = 'desupelec.quests';
 const $ = (id) => document.getElementById(id);
@@ -18,6 +18,7 @@ export class Quests {
   constructor({ send, onDone, close }) {
     Object.assign(this, { send, onDone, close });
     this.load();
+    this.errands = [];
     this.sheet = null; // the exam in progress: { subject, questions, answers }
     // another tab may have played meanwhile
     window.addEventListener('storage', (e) => { if (e.key === KEY) { this.load(); this.render(); } });
@@ -68,9 +69,103 @@ export class Quests {
 
   render() {
     const done = QUESTS.filter((q) => questDone(q, this.progress)).length;
-    $('questCount').textContent = `Missions ${done}/${QUESTS.length}`;
+    this.count = `Missions ${done + this.errands.filter((q) => q.badge).length}/${QUESTS.length + this.errands.length}`;
+    if (!this.followed) $('questCount').textContent = this.count;
     $('questList').replaceChildren(...QUESTS.map((q) => el('li', questDone(q, this.progress) ? 'done' : '', '',
       el('span', '', q.title), el('small', '', q.where), el('b', '', questState(q, this.progress)))));
+  }
+
+  // ---------------------------------------------------------------- errands around Gif
+
+  // Like the roster, a badge belongs to the visit. The server sends the same book after a network cut.
+  arrive(errands = [], back = false) {
+    const keep = back && this.followed?.q;
+    this.errands = errands;
+    this.followed = errands.find((q) => q.q === keep && !q.badge);
+    this.render();
+    $('switchMissions').classList.toggle('hidden', !errands.length);
+    if (!$('questMenu').classList.contains('hidden')) this.open();
+  }
+
+  open() {
+    if (!this.errands.length) return;
+    if (this.followed) this.visit(this.followed);
+    else this.listErrands();
+  }
+
+  listErrands(classic = false) {
+    this.followed = null;
+    const list = $('errands'), tab = $('switchMissions');
+    list.classList.toggle('hidden', classic);
+    tab.textContent = classic ? 'Missions courtes' : 'Matchs et examens';
+    tab.onclick = () => this.listErrands(!classic);
+    if (classic) return;
+    const buttons = this.errands.map((stop) => {
+      const b = el('button', '', '', el('b', '', stop.title), stop.badge
+        ? el('span', 'finished', '✓ ' + stop.badge)
+        : el('small', '', `${stop.place} · ${stop.n + 1}/4`));
+      b.disabled = !!stop.badge;
+      b.onclick = () => this.visit(stop);
+      return b;
+    });
+    list.replaceChildren(el('p', 'hint', 'En solo · 2 à 5 min · Badges pour cette visite'), el('div', 'stops', '', ...buttons));
+    list.parentElement.scrollTop = 0;
+  }
+
+  visit(stop) {
+    this.followed = stop;
+    $('errands').classList.remove('hidden');
+    $('switchMissions').textContent = 'Toutes les missions';
+    $('switchMissions').onclick = () => this.listErrands();
+    this.showStop(stop);
+    this.send({ t: 'errand', q: stop.q });
+  }
+
+  onErrand(page) {
+    const stop = this.errands.find((q) => q.q === page.q);
+    if (!stop || page.n < stop.n) return;
+    const gained = page.badge && !stop.badge;
+    Object.assign(stop, { n: page.n, place: page.place, at: page.at, badge: page.badge });
+    if (gained) {
+      this.banner('Badge obtenu', page.badge);
+      this.render();
+    }
+    if (this.followed !== stop) return; // the player changed missions while the reply was on its way
+    if (page.badge) this.listErrands();
+    else this.showStop(stop, page);
+  }
+
+  showStop(stop, page = {}) {
+    const list = $('errands');
+    list.replaceChildren(el('p', 'hint', `${stop.title} · ${stop.n + 1}/4`));
+    if (page.choices) {
+      list.append(el('b', 'speaker', page.who), el('p', 'speech', page.line));
+      if (page.hint) list.append(el('p', 'hint', page.hint));
+      const buttons = page.choices.map((text, pick) => {
+        const b = el('button', '', text);
+        b.onclick = () => {
+          for (const other of buttons) other.disabled = true;
+          this.send({ t: 'errand', q: stop.q, n: page.n, pick });
+        };
+        return b;
+      });
+      list.append(el('div', 'answers', '', ...buttons));
+    } else {
+      list.append(el('b', 'speech', stop.place), el('p', '', 'Suis le repère jaune du plan. Sur place, rouvre les missions pour parler.'));
+    }
+    list.parentElement.scrollTop = 0;
+  }
+
+  // Called as the plan turns. Change the text only when the destination or the floor changes.
+  target(me) {
+    const goal = errandTarget(this.followed, me);
+    const label = goal ? goal.near ? 'Parler' : `${goal.text} ${goal.level}`.trim() : '';
+    if ($('errandTouch').textContent !== label) {
+      $('errandTouch').textContent = label;
+      $('errandTouch').parentElement.classList.toggle('arrived', !!goal?.near);
+      $('questCount').textContent = label || this.count;
+    }
+    return goal;
   }
 
   // ---------------------------------------------------------------- exams

@@ -7,7 +7,7 @@ use server::room::Room;
 use sim::campus::{EAT_MS, LOOKS, PLACES, find_pc, find_pizza};
 use sim::collision::PART;
 use sim::constants::btn;
-use sim::doors::Swing;
+use sim::doors::{Swing, Walker};
 use sim::math::{aim, hypot};
 use std::collections::HashSet;
 
@@ -266,6 +266,44 @@ fn they_open_the_doors_on_their_way_which_shut_again_a_door_opened_by_a_player_s
     r.doors.all.iter_mut().find(|d| d.name == "amphi_4").unwrap().last = Some(Swing { open: true, at: time, held: None });
     r.seconds(20.0);
     assert!(r.doors.all.iter().any(|d| d.name == "amphi_4" && d.is_open()));
+}
+
+struct Runner([f64; 3]);
+impl Walker for Runner {
+    fn feet(&self) -> Option<[f64; 3]> {
+        Some(self.0)
+    }
+    fn pace(&self) -> f64 {
+        200.0
+    }
+    fn ahead(&mut self, distance: f64) -> [f64; 2] {
+        [self.0[0], self.0[1] - distance]
+    }
+}
+
+#[test]
+fn whoever_runs_to_a_door_finds_it_open_even_when_it_was_shutting() {
+    for late in 0..60 {
+        let mut r = room("campus");
+        let i = r.doors.all.iter().position(|d| d.name == "amphi_3").unwrap();
+        let (min, max) = (r.doors.all[i].min, r.doors.all[i].max);
+        let mut runner = [Runner([(min[0] + max[0]) / 2.0, max[1] + 200.0, min[2]])];
+        let started = f64::from(late) * 20.0 - 200.0; // it began to shut that long after they set off, or before
+        for tick in 0..64 * 2 {
+            let now = 10_000.0 + f64::from(tick) * 1000.0 / 64.0;
+            if r.doors.all[i].last.is_none() && now - 10_000.0 >= started {
+                r.doors.all[i].last = Some(Swing { open: false, at: 10_000.0 + started, held: None });
+            }
+            if tick % 8 == 0 {
+                r.doors.serve(&mut runner, now, &[]);
+            }
+            r.doors.step(&mut r.world, now, &[]);
+            let y = &mut runner[0].0[1];
+            *y -= 200.0 / 64.0;
+            let angle = r.world.parts[r.doors.all[i].leaves[0]].hinge.as_ref().unwrap().angle.abs();
+            assert!(*y > max[1] + 4.0 || *y < min[1] - 4.0 || angle > 45.0, "{started} ms: open by {angle:.0} degrees");
+        }
+    }
 }
 
 #[test]

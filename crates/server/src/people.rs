@@ -472,6 +472,9 @@ impl Walker for Person {
     fn feet(&self) -> Option<V3> {
         self.way.as_ref().map(|_| [self.x, self.y, self.z])
     }
+    fn pace(&self) -> f64 {
+        self.pace_now()
+    }
     fn ahead(&mut self, distance: f64) -> [f64; 2] {
         let p = self.on(self.s + distance);
         [p.x, p.y]

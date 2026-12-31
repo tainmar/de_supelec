@@ -29,3 +29,21 @@ test('a « ? » does not start a line alone', () => {
   assert.equal(typeset('Oui. Non'), 'Oui. Non');
   assert.equal(typeset(undefined), '');
 });
+
+test('a close speaker and one at the edge keep their names and roles in the picture', () => {
+  const labels = new Labels({ clientWidth: 720, clientHeight: 360, append() {} });
+  const camera = new PerspectiveCamera(60, 2, 1, 9000);
+  camera.updateMatrixWorld();
+  labels.set('a', 'speech', 'Gui père de l’eau', 'Vous êtes combien ?', (v) => v.set(0, 20, -23), 5000, 'Gérant de la salle polyvalente');
+  labels.set('b', 'speech', 'John se l’est collé', 'Ma dame…', (v) => v.set(105, 0, -100), 5000, 'Champion de la Coopé');
+  labels.update(camera, 0);
+  for (const l of labels.all.values()) {
+    assert.ok(l.on && l.y >= l.h * l.k);
+    assert.ok(l.x >= l.w * l.k / 2 && l.x <= 720 - l.w * l.k / 2);
+  }
+  // The speaker is still visible, but their overhead anchor is behind the camera.
+  camera.rotation.x = -Math.PI / 3;
+  camera.updateMatrixWorld();
+  labels.update(camera, 1);
+  assert.ok(labels.all.get('a').on);
+});

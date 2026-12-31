@@ -1,12 +1,11 @@
 ---
 title: One's shadow falls on the table, not in the air
-status: ready
+status: in-progress
 priority: P3
 domain: graphics
 gpu: no
-assignee: none
+assignee: JustinPar
 files: client/render/players.js, client/render/evening.js
-after: new-version
 ---
 
 ## What the player will see

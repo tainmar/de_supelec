@@ -5,9 +5,14 @@ import * as THREE from '/vendor/three.module.js';
 import { mergeGeometries } from '/vendor/jsm/utils/BufferGeometryUtils.js';
 import { dressBody } from '../../render/evening.js';
 
-// Where it stands on the map: the middle of the table on the floor, and how much it is turned. This is a stand-in, in the
-// empty west end of the cafeteria, away from the ways people take: the real place is the « coopé », a room still to be built.
-export const PLACE = { at: [-800, -640, 237], yaw: 0 };
+// Where it stands on the map: the middle of the table on the floor, and how much it is turned. In the « coopé », on the free
+// floor between the low seats and the bar, which is behind our team in the picture.
+export const PLACE = { at: [-5842, 3265, 64], yaw: 180 };
+// A point of the map, seen from the table: x along it, y across it, towards the camera.
+export function besideTable([x, y]) {
+  const a = PLACE.yaw * Math.PI / 180, dx = x - PLACE.at[0], dy = y - PLACE.at[1];
+  return [dx * Math.cos(a) + dy * Math.sin(a), dx * Math.sin(a) - dy * Math.cos(a)];
+}
 
 export const TABLE = { long: 104, deep: 36, high: 29.4 };
 export const SEATS = [-29, 0, 29];     // where the three of a team stand along the table, from the first to drink to the last

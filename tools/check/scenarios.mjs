@@ -916,11 +916,11 @@ export const SCENARIOS = {
     assert.ok(await open(), 'and a tap opens the plan');
   },
 
-  // The « Trophée Ricard »: from the table of the cafeteria, the lesson, then a whole race against the first-year students, each
+  // The « Trophée Ricard »: from the table of the coopé, the lesson, then a whole race against the first-year students, each
   // sip a touch when the circle closes; another race; and back to the campus.
   async relais(phone, { shot, note, tell }) {
     await phone.enter('Soif'); await phone.settle();
-    await phone.stand([-800, -735, 237], 90, 5);
+    await phone.stand([-5842, 3360, 64], 270, 5);
     await phone.until(() => window.__S.mini === 'relais', { seconds: 5 });
     assert.equal(await text(phone, '.t-action'), 'Faire un relais');
     await phone.tap('.t-action');

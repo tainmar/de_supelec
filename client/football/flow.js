@@ -33,8 +33,9 @@ export function best(b) {
 
 export class Flow {
   // on: listens until the match is put away; send: to the server of the match; leave: back to the campus
-  constructor({ on, send, leave }) {
-    Object.assign(this, { send, humans: [], slot: null, result: null, seen: null, since: 0 });
+  // touched: they have just chosen something, hence are there
+  constructor({ on, send, leave, touched }) {
+    Object.assign(this, { send, touched, humans: [], slot: null, result: null, seen: null, since: 0, asked: false, wants: false });
     for (const place of document.querySelectorAll('#foot .flevels')) {
       place.replaceChildren(...LEVELS.map(({ name }, i) => {
         const button = document.createElement('button');
@@ -50,11 +51,19 @@ export class Flow {
 
   // Let into a match, under this number.
   enter(slot) {
-    Object.assign(this, { slot, humans: [], result: null, seen: null });
-    let level = FIRST;
-    try { level = Number(localStorage.getItem(KEY)) || FIRST; } catch { /* storage unavailable */ }
-    this.send({ t: 'level', n: level });
+    Object.assign(this, { slot, humans: [], result: null, seen: null, wants: false });
+    this.usual();
   }
+
+  // Their own level, for whoever is alone before a match.
+  usual() {
+    try { this.level ??= Number(localStorage.getItem(KEY)) || FIRST; } catch { this.level = FIRST; /* storage unavailable */ }
+    this.send({ t: 'level', n: this.level });
+    this.asked = true;
+  }
+
+  // The connection is back: what one said meanwhile was heard by nobody.
+  back() { if (this.wants) this.send({ t: 'ready' }); }
 
   hide() { $('footReady').classList.add('hidden'); $('footEnd').classList.add('hidden'); }
 
@@ -63,6 +72,7 @@ export class Flow {
 
   choose(level) {
     if (this.open && !this.sure) return;
+    this.level = level;
     try { localStorage.setItem(KEY, level); } catch { /* kept until the page closes */ }
     this.send({ t: 'level', n: level });
   }
@@ -70,6 +80,8 @@ export class Flow {
   // Is there something to be ready for? Then so is this player.
   ready() {
     if ($('footReady').classList.contains('hidden') && !(this.open && this.sure)) return false;
+    this.wants = true;
+    this.touched();
     this.send({ t: 'ready' });
     return true;
   }
@@ -79,6 +91,7 @@ export class Flow {
     const before = s.phase === PHASE.WARMUP, over = s.phase === PHASE.END && !!this.result && s.left < REMATCH - WHISTLE;
     $('footReady').classList.toggle('hidden', !before);
     $('footEnd').classList.toggle('hidden', !over);
+    if (!before && s.phase !== PHASE.END) this.wants = this.asked = false;
     if (over && this.seen !== this.result) this.tell(this.seen = this.result, team);
     else if (!before && !over) return false;
     const fresh = over && this.since === 0;
@@ -86,6 +99,9 @@ export class Flow {
     if (!over) this.since = 0;
 
     const alone = this.humans.length < 2, mine = !!this.humans.find((h) => h.slot === this.slot)?.ready, count = this.humans.filter((h) => h.ready).length;
+    if (mine) this.wants = false;
+    if (this.humans.length > 1) this.asked = false; // alone again, they choose again
+    else if (!this.asked && this.humans.length) this.usual();
     const agreed = `${count} sur ${this.humans.length} d’accord`;
     for (const place of document.querySelectorAll('#foot .flevels')) {
       place.classList.toggle('hidden', !alone);
@@ -96,15 +112,16 @@ export class Flow {
     text($('footLevelSays'), alone ? LEVELS[s.level - 1].says : agreed);
     const left = ` (${Math.max(0, Math.ceil(s.left))} s)`;
     text($('footGo').firstElementChild, mine ? 'On attend les autres' : alone ? 'Commencer' : 'On commence !');
-    text($('footAgain').firstElementChild, (mine ? 'On attend les autres' : 'Revanche') + left);
+    text($('footAgain').firstElementChild, (mine ? 'On attend les autres' : this.result?.others ? 'Jouer' : 'Revanche') + left);
     for (const b of [$('footGo'), $('footAgain')]) b.disabled = mine;
     return fresh;
   }
 
-  tell({ score, scorers: all, best: action }, team) {
+  // others: this player was not in that match
+  tell({ score, scorers: all, best: action, others }, team) {
     const [ours, theirs] = [score[team], score[1 - team]];
-    $('footEnd').dataset.how = ours > theirs ? 'won' : ours < theirs ? 'lost' : 'drawn';
-    $('footEndTitle').textContent = ours > theirs ? 'Victoire !' : ours < theirs ? 'Défaite' : 'Match nul';
+    $('footEnd').dataset.how = others ? 'others' : ours > theirs ? 'won' : ours < theirs ? 'lost' : 'drawn';
+    $('footEndTitle').textContent = others ? 'Match terminé' : ours > theirs ? 'Victoire !' : ours < theirs ? 'Défaite' : 'Match nul';
     $('footResult').textContent = `${score[0]} – ${score[1]}`;
     TEAMS.forEach(({ name }, i) => { const [b, p] = $('footSide' + i).children; b.textContent = name; p.textContent = scorers(all, i); });
     const said = best(action);

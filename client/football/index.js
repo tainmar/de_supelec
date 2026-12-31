@@ -29,7 +29,7 @@ export default class Football {
     Object.assign(this, { game, match: null, stage: null, last: null, list: [], polled: 0, humans: [], names: [], sayTimer: 0 });
     this.controls = new Controls($('foot'), game.on);
     $('footA').textContent = TEAMS[0].name; $('footB').textContent = TEAMS[1].name;
-    this.flow = new Flow({ on: game.on, send: (m) => this.match?.send(m), leave: () => this.leave() });
+    this.flow = new Flow({ on: game.on, send: (m) => this.match?.send(m), leave: () => this.leave(), touched: () => { this.controls.used = performance.now(); } });
     game.on($('footMenu'), 'click', () => this.pause(true));
     game.on($('footResume'), 'click', () => this.pause(false));
     game.on($('footLeave'), 'click', () => this.leave());
@@ -81,7 +81,7 @@ export default class Football {
   }
 
   hear(m) {
-    if (m.t === 'welcome' && m.back) return; // the same match goes on
+    if (m.t === 'welcome' && m.back) { this.flow.back(); return; } // the same match goes on
     if (m.t === 'welcome') {
       this.ended = null;
       this.stage = new Stage(this.game.scene, this.game.renderer, this.game.phone);
@@ -280,7 +280,7 @@ export default class Football {
     const doze = now - this.controls.used > DOZE;
     const mates = this.humans.filter((h) => h.team === team).length, them = this.humans.length - mates;
     text('footHint', doze ? 'L’ordinateur joue pour toi : touche une commande pour reprendre'
-      : warm ? `Échauffement : tout le campus est prévenu, les places vides vont aux ordinateurs`
+      : warm ? 'Tout le campus est prévenu, les places vides vont aux ordinateurs'
       : s.phase === PHASE.KICKOFF ? `Tu joues avec les ${TEAMS[team].name}, vers la ${team ? 'gauche' : 'droite'}  ·  ${mates} contre ${them} et des ordinateurs`
         : document.documentElement.classList.contains('touch') ? '' : theirs ? 'J changer de joueur · K tacle · I glissade · L presser · Maj sprint' : full ? 'Style au maximum : tiens K pour un super tir' : 'J passe · K tir · L profondeur · I geste · Maj sprint');
     text('footNet', `${Math.round(this.match.rtt)} ms`);

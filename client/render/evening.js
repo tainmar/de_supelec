@@ -275,7 +275,7 @@ const shadowShape = () => {
 let shape = null;
 
 export function castShadow() {
-  const spots = { value: FLAT }, high = { value: 0 }, laid = { value: new THREE.Vector4() };
+  const spots = { value: FLAT }, high = { value: 0 }, laid = { value: new THREE.Vector4(0, 0, 0, 0) }; // under them, flat, as long as nobody lays it
   const m = new THREE.ShaderMaterial({
     uniforms: { ...SUN, get sunOn() { return SUN.sunOn; }, spots, high, laid }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4,
     side: THREE.FrontSide, // the front of a step, seen from behind it, would come through the step
@@ -370,6 +370,15 @@ export function layShadow(mesh, world, feet, near = 2) {
   mine.laid.value.set(feet[0], feet[2], -feet[1], how && !how.level ? 1 : 0);
   mesh.visible = !!how;
   return true;
+}
+
+// Too far for anybody to see what it lies on: flat under them again, or it would stay where it was last laid.
+export function liftShadow(mesh) {
+  const mine = mesh?.onGround;
+  if (!mine?.at) return;
+  mine.at = null;
+  mine.spots.value = FLAT; mine.high.value = 0; mine.laid.value.w = 0;
+  mesh.visible = true;
 }
 
 // ------------------------------------------------------------------ the picture

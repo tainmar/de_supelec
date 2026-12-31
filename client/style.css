@@ -503,7 +503,8 @@ html.touch #guideHint {
   font-size: 15px; line-height: 1.25; white-space: normal; text-wrap: balance;
 }
 @media (max-width: 740px) { html.touch #guideHint { margin-right: 0; } } /* off the stick */
-#guideHint.high, html.touch #guideHint.high { top: calc(env(safe-area-inset-top) + 58px); bottom: auto; }
+/* off the floor, between the news on the left and the small map */
+#guideHint.high, html.touch #guideHint.high { left: 230px; right: 125px; top: calc(env(safe-area-inset-top) + 72px); bottom: auto; transform: none; width: fit-content; margin: 0 auto; z-index: 1; }
 html.touch #guideSkip { min-height: 44px; padding: 5px 16px; }
 html.touch #guideSkip kbd { display: none; }
 #guideMark, #guideThumb { position: fixed; left: 0; top: 0; z-index: 8; pointer-events: none; }

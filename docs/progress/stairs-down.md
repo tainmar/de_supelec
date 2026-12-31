@@ -1,10 +1,11 @@
 ---
 title: Going down the stairs, one walks down each step instead of jumping over them
-status: in-progress
+status: done
 priority: P2
 domain: bugs
 gpu: no
 assignee: JustinPar
+merged: 2026-12-31 19:42
 files: shared/pmove.js, shared/sim.js, crates/sim/, test/campus.test.mjs, tools/check/scenarios.mjs
 ---
 
@@ -40,3 +41,5 @@ Down the stairs of the RU, on a phone of 844 × 390 (`npm run check -- --gpu --o
 | the same in a sprint | 8.3 units | 5.6 (5.8 on the way up) |
 
 - `test/campus.test.mjs` walks, runs and sprints down three flights of the map, the RU, the north entrance and the fosse, and counts the ticks in the air: 208 of 421 without this change.
+- Judged by another agent on 31 December 2026: approved, no defect found. Four flights and the bank of the wood, forwards, backwards, sideways, crouched: no tick in the air. 2,113 random walks over the campus: nobody stuck. 72,000 armed ticks on two maps: none differs from before. With 60 to 100 ms of delay each way, the server pulls the player back by 7 to 15 units at most, 4 to 18 before.
+- Not checked: a real phone.

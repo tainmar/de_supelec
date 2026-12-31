@@ -113,21 +113,16 @@ test('what the furniture is painted with goes away with its map', async () => {
   const context = new Proxy({}, { get: (_, k) => (k === 'measureText' ? () => ({ width: 1 }) : () => context), set: () => true });
   globalThis.document = { createElement: () => ({ getContext: () => context }) };
   globalThis.HTMLCanvasElement ??= class {};
-  const close = new THREE.BufferGeometry(), twin = new THREE.BufferGeometry(); // near and far versions of a shelf: only one is drawn
   try {
     const world = Object.assign(Object.create(WorldRenderer.prototype), {
-      furniture: new Map([[true, { list: [{ close, twin }, { close }] }]]),
       map: { models: [{ firstface: 0, numfaces: 0 }] }, renderer: { initTexture() {} }, group: new THREE.Group(), textures: new Map(), drawn: [], probes: nothing, sun: nothing, occlusion: nothing,
       atlas: { tex: nothing }, soil: { tex: nothing }, skyUniforms: { skyMap: { value: nothing } }, material: ({ tex, relief }) => ({ uniforms: { map: { value: tex }, relief: { value: relief }, minLight: {} }, defines: {} }),
     });
     const { materialOf } = world.furnitureLight(), painted = ['cafe', 'palette'].flatMap((name) => { const { map, relief } = materialOf(name).uniforms; return [map.value, relief.value].filter(Boolean); });
     assert.equal(painted.length, 3);
     for (const t of painted) t.addEventListener('dispose', () => gone.push(t));
-    const shapes = new Set();
-    for (const g of [close, twin]) g.addEventListener('dispose', () => shapes.add(g));
     world.dispose();
     assert.equal(gone.length, 3);
-    assert.equal(shapes.size, 2, 'both versions go');
   } finally { delete globalThis.document; }
 });
 

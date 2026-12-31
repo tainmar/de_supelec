@@ -116,29 +116,31 @@ test('a library shelf of a phone is only without the sides of books that nobody 
 test('from afar, a phone draws cars, library shelves and the tables of the RU with fewer triangles, at the same place', () => {
   const entities = ['stack', 'car', 'table', 'canteen'].map((kind, i) => ({ classname: 'env_prop', kind, origin: `${100 + i * 600} 100 18`, angles: '0 30 0' }));
   const batches = [...furnish(entities, () => [0, 0], 2, true)].filter(Boolean), ends = (pos) => [0, 1, 2].flatMap((k) => { const v = pos.filter((_, i) => i % 3 === k); return [Math.min(...v), Math.max(...v)]; });
-  const twins = batches.filter((b) => b.twin);
+  const twins = batches.filter((b) => b.afar), part = ({ idx }, [from, many]) => idx.subarray(from, from + many), points = (b, range) => [...new Set(part(b, range))].flatMap((i) => [...b.pos.subarray(i * 3, i * 3 + 3)]);
   assert.ok(twins.some((b) => b.far) && twins.some((b) => !b.far), 'cars, shelves and tables of the RU');
-  assert.ok(batches.some((b) => !b.twin), 'a table has none');
+  assert.ok(batches.some((b) => !b.afar), 'a table has none');
   const at = (x) => twins.filter((b) => b.pos[0] > x - 100 && b.pos[0] < x + 100);
-  assert.ok(at(1900).reduce((n, b) => n + b.twin.idx.length, 0) < at(1900).reduce((n, b) => n + b.idx.length, 0) * 0.8, 'a table of the RU');
-  for (const [k, sum] of [0, 1].map((far) => [far, (key) => twins.filter((b) => b.far === !!far).reduce((n, b) => n + (key ? b[key] : b).idx.length, 0)])) assert.ok(sum('twin') < sum() * (k ? 0.5 : 0.75), `${k ? 'cars' : 'indoors'}: ${sum('twin') / 3} triangles instead of ${sum() / 3}`);
+  assert.ok(at(1900).reduce((n, b) => n + b.beyond[1], 0) < at(1900).reduce((n, b) => n + b.near[1], 0) * 0.8, 'a table of the RU');
+  for (const [k, sum] of [0, 1].map((far) => [far, (key) => twins.filter((b) => b.far === !!far).reduce((n, b) => n + b[key][1], 0)])) assert.ok(sum('beyond') < sum('near') * (k ? 0.5 : 0.75), `${k ? 'cars' : 'indoors'}: ${sum('beyond') / 3} triangles instead of ${sum('near') / 3}`);
   for (const b of twins) {
     assert.ok(b.afar > 0);
-    ends(b.pos).forEach((v, i) => assert.ok(Math.abs(v - ends(b.twin.pos)[i]) < 3, `${b.material}: ends at ${ends(b.twin.pos)[i]} instead of ${v}`));
+    const [near, beyond] = [b.near, b.beyond].map((range) => ends(points(b, range)));
+    near.forEach((v, i) => assert.ok(Math.abs(v - beyond[i]) < 3, `${b.material}: ends at ${beyond[i]} instead of ${v}`));
   }
-  assert.ok([...furnish(entities, () => [0, 0], 2)].filter(Boolean).every((b) => !b.twin), 'not where one shoots');
+  assert.ok([...furnish(entities, () => [0, 0], 2)].filter(Boolean).every((b) => !b.afar), 'not where one shoots');
 });
 
 test('from afar, what stands beside a table of the RU stays as it is: a plant keeps its leaves', () => {
   const at = (kind, i) => ({ classname: 'env_prop', kind, origin: `${100 + i * 60} 100 18`, angles: '0 30 0' });
-  const count = (entities) => new Map([...furnish(entities, () => [0, 0], 2, true)].filter((b) => b?.twin).map((b) => [b.material, [b.idx.length, b.twin.idx.length]]));
+  const count = (entities) => new Map([...furnish(entities, () => [0, 0], 2, true)].filter((b) => b?.afar).map((b) => [b.material, [b.near[1], b.beyond[1], b.idx.length]]));
   const alone = count([at('canteen', 0)]);
   let together = 0;
   for (const kind of Object.keys(CATALOG).filter((k) => !CATALOG[k].afar)) {
-    for (const [material, [close, far]] of count([at('canteen', 0), at(kind, 1)])) {
-      const [c, f] = alone.get(material), own = close - c;
+    for (const [material, [close, far, all]] of count([at('canteen', 0), at(kind, 1)])) {
+      const [c, f, a] = alone.get(material), own = close - c;
       if (own) together++;
       assert.equal(far - f, own, `${kind}, ${material}: ${(far - f) / 3} triangles instead of ${own / 3}`);
+      assert.equal(all - a, own, `${kind}, ${material}: kept once in memory`);
     }
   }
   assert.ok(together > 20, `${together} beside each other`);

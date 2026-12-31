@@ -1,10 +1,10 @@
 ---
 title: The library windows and the ways to the residences draw too much for a phone
-status: ready
+status: in-progress
 priority: P2
 domain: performance
 gpu: no
-assignee: none
+assignee: JustinPar
 files: client/render/world.js, client/render/walls.js, tools/map/sight.mjs, tools/check/scenarios.mjs
 ---
 

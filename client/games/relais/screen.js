@@ -102,7 +102,7 @@ export class Screen {
   // The circle, at that point of the screen. team: who drinks; turn: whether it is ours to drink; tick: now
   circle(rules, team, at, tick, now, dt, turn) {
     if (now > (this.wordEnds ?? Infinity)) { this.word.classList.remove('on'); this.wordEnds = undefined; }
-    const upright = innerHeight > innerWidth, R = this.radius = upright ? 52 : 44 * Math.min(1.6, Math.max(1, innerHeight / 430)), size = Math.ceil(R * 7.7), ratio = Math.min(2, devicePixelRatio || 1), c = this.ink;
+    const upright = innerHeight > innerWidth, R = this.radius = upright ? 52 : 44 * Math.min(1.6, Math.max(1, innerHeight / 430)), size = Math.ceil(R * 8.3), ratio = Math.min(2, devicePixelRatio || 1), c = this.ink;
     if (this.size !== size * ratio) { this.size = size * ratio; this.ring.width = this.ring.height = this.size; this.ring.style.width = this.ring.style.height = size + 'px'; }
     c.setTransform(ratio, 0, 0, ratio, 0, 0);
     c.clearRect(0, 0, size, size);

@@ -8,7 +8,7 @@ import { Lesson } from './lesson.js';
 import { Stage } from './stage.js';
 import { LEVELS, Screen, advice, wordFor } from './screen.js';
 import { Sounds } from './sounds.js';
-import { PLACE } from './table.js';
+import { PLACE } from './index.js';
 import { CHOKED, GOOD, PERFECT, beatOf, isDone, isLast, swipe } from './rules.js';
 
 const SWIPE = 180;       // ms left to a finger to become a swipe, on the last sip

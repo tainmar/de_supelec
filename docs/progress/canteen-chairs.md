@@ -1,10 +1,10 @@
 ---
 title: The chairs of a table of the restaurant never go into each other
-status: ready
+status: in-progress
 priority: P3
 domain: graphics
 gpu: no
-assignee: none
+assignee: JustinPar
 files: client/objects/canteen.js, test/
 ---
 

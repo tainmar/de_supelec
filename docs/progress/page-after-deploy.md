@@ -1,11 +1,11 @@
 ---
 title: A page opened before a new version loads itself again
-status: ready
+status: in-progress
 priority: P2
 domain: bugs
 gpu: no
-assignee: none
-files: client/main.js, client/link.js, crates/server/src/web.rs, crates/server/src/hub.rs, tools/check/scenarios.mjs
+assignee: JustinPar
+files: client/main.js, client/version.js, crates/server/src/files.rs, crates/server/src/web.rs, crates/server/tests/files.rs, test/version.test.mjs, tools/check/scenarios.mjs, tools/check/wire.mjs
 ---
 
 ## What the player will see
@@ -14,10 +14,14 @@ A tab left open during a deployment goes on by itself with the new version. Nobo
 
 ## Done when
 
-- The server says which version it runs, in its welcome and in `/health`: something that changes with what it serves, such as a fingerprint of `client/` and `shared/`, computed at start.
+- The server says which version it runs, in `/health`: something that changes with what it serves, such as a fingerprint of `client/` and `shared/`, computed at start.
 - A page whose version is not the one of the server loads itself again, once, when nobody is in the middle of something: back on the title screen, or on entering the campus or a game. The nickname, the character and the settings are kept already. It never does so twice in a row.
 - A scenario of `npm run check` opens a page, restarts the server with another version, and finds the new page after the next « Entrer sur le campus ». It failed before.
 
 ## Where it stands
 
-Not started. Found on 31 December 2026, while changing what travels in a football match: the page keeps the code it was opened with, and the state of a match of the new server is not one it can read (`Match::read` in `crates/football/src/codec.rs` refuses it), so football would stand still until the page is reloaded. In the same way, a page from before the mini-games does not know the message `newplay` and shows no invitation.
+Written, being checked. The server reads the code and the maps at start and gives their fingerprint in `/health`. The page asks for it when it opens, then before it enters the campus or a game, and once more when it is thrown out: if the answer has changed, it loads itself again and says « Le jeu vient d’être mis à jour. C’est reparti ! ». A page less than twenty seconds old never does, so none can go round in circles. Without an answer within three seconds, one goes in as before.
+
+It is in `/health` only, and not in the welcome: a page must know before it joins, not after.
+
+Found on 31 December 2026, while changing what travels in a football match: the page keeps the code it was opened with, and the state of a match of the new server is not one it can read (`Match::read` in `crates/football/src/codec.rs` refuses it), so football would stand still until the page is reloaded. In the same way, a page from before the mini-games does not know the message `newplay` and shows no invitation.

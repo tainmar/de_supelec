@@ -12,6 +12,15 @@ export const SWING_MS = 520;
 const REACH = 80;
 const LOOK = [2, 2, 2]; // half the width of a look: there is daylight between the two leaves of a door, right in its middle
 const AHEAD = 75, HOLD_MS = 2500; // the people of the campus: how far ahead they reach for a door, when it shuts behind them
+const LEAF = 3; // how far a leaf goes on each side of the line through the hinges of its door
+
+// From one hinge of a door to the other, unless it stands along an axis: its normal, and how far that is from the origin.
+function slant([ax, ay], [bx, by]) {
+  const x = bx - ax, y = by - ay;
+  if (Math.abs(x) < 1 || Math.abs(y) < 1) return null;
+  const long = Math.sqrt(x * x + y * y), nx = -y / long, ny = x / long;
+  return [nx, ny, nx * ax + ny * ay];
+}
 
 const ease = (t) => t * t * (3 - 2 * t);
 
@@ -23,7 +32,8 @@ export class Doors {
     for (const leaf of world.brushEnts) {
       if (!leaf.pivot) continue;
       const name = leaf.keys.targetname, { mins, maxs } = leaf.shut;
-      const door = this.all.get(name) ?? { name, leaves: [], min: [...mins], max: [...maxs] };
+      const door = this.all.get(name) ?? { name, leaves: [], min: [...mins], max: [...maxs], slant: null };
+      if (door.leaves.length) door.slant = slant(door.leaves[0].pivot, leaf.pivot);
       door.leaves.push(leaf);
       for (let k = 0; k < 3; k++) { door.min[k] = Math.min(door.min[k], mins[k]); door.max[k] = Math.max(door.max[k], maxs[k]); }
       this.all.set(name, door);
@@ -54,7 +64,16 @@ export class Doors {
 
   // Is there somebody in the doorway? bodies: { o: middle of the body, ext: its half size }
   occupied(door, bodies) {
-    return bodies.some(({ o, ext }) => o.every((v, i) => v + ext[i] > door.min[i] && v - ext[i] < door.max[i]));
+    return bodies.some(({ o, ext }) => o.every((v, i) => v + ext[i] > door.min[i] && v - ext[i] < door.max[i]) && this.onLine(door, o, o, ext));
+  }
+
+  // Does a box of half size ext that goes from one place to another touch the line of the door? Always, along an axis: the
+  // box of the door says it all. That of a door at an angle takes all that is within arm's reach: nobody could shut it.
+  onLine({ slant }, from, to, ext) {
+    if (!slant) return true;
+    const [nx, ny, d] = slant, a = nx * from[0] + ny * from[1] - d, b = nx * to[0] + ny * to[1] - d;
+    const reach = Math.abs(nx) * ext[0] + Math.abs(ny) * ext[1] + LEAF;
+    return Math.min(a, b) < reach && Math.max(a, b) > -reach;
   }
 
   bodies(players, people = []) {
@@ -86,7 +105,7 @@ export class Doors {
       const coming = walkers.some((p) => {
         if (p.z > max[2] || p.z + 72 < min[2] || p.x < min[0] - 120 || p.x > max[0] + 120 || p.y < min[1] - 120 || p.y > max[1] + 120) return false;
         const [x, y] = ahead(p, AHEAD), z = (min[2] + max[2]) / 2, grown = [16, 16, 0];
-        return !!traceAABB([p.x, p.y, z], [x, y, z], min.map((v, i) => v - grown[i]), max.map((v, i) => v + grown[i]));
+        return !!traceAABB([p.x, p.y, z], [x, y, z], min.map((v, i) => v - grown[i]), max.map((v, i) => v + grown[i])) && this.onLine(door, [p.x, p.y], [x, y], grown);
       });
       if (coming) {
         if (s?.open) s.held = now;

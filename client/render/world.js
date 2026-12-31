@@ -731,7 +731,7 @@ export class WorldRenderer {
       if (b.afar) g.setDrawRange(...b.near);
       send(this.renderer, [g]);
       const { x, z } = g.boundingBox.getCenter(ahead), home = this.sight && HOMES.find((h) => x > h[0] && -z > h[1] && x < h[2] && -z < h[3]);
-      list.push({ mesh, afar: b.afar, near: b.near, beyond: b.beyond, far: b.far, from: b.from, home, boxes: this.sight && touchedBy(this.sight, b.pos), test: coarse === 2 ? this.occlusion.add(g.boundingBox) : null });
+      list.push({ mesh, afar: b.afar, near: b.near, beyond: b.beyond, far: b.far, from: b.from, home, boxes: this.sight && touchedBy(this.sight, b.pos), test: coarse === 2 ? this.occlusion.add(g.boundingBox, (b.afar ? b.near[1] : g.index.count) / 3) : null });
       this.group.add(mesh);
     }
   }

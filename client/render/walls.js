@@ -9,19 +9,22 @@ const at = new THREE.Vector3(), box = new THREE.Box3(), matrix = new THREE.Matri
 export const MOVE = 150;
 const BEHIND = MOVE + 50; // how far behind them one must be: one goes on moving before the next list
 
+const WAYS = Array.from({ length: 27 }, (_, i) => [Math.floor(i / 9) - 1, Math.floor(i / 3) % 3 - 1, i % 3 - 1]); // one of each for all
+
 // Which way a triangle is turned: the sign of each part of its normal, 0 when it is next to nothing.
 function turned(P, a, b, c) {
   const [ux, uy, uz, vx, vy, vz] = [P[b] - P[a], P[b + 1] - P[a + 1], P[b + 2] - P[a + 2], P[c] - P[a], P[c + 1] - P[a + 1], P[c + 2] - P[a + 2]];
   const n = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx], least = Math.hypot(...n) * 0.003;
-  const way = n.map((v) => (v > least ? 1 : v < -least ? -1 : 0));
-  return way.some(Boolean) ? way : null; // a sliver
+  const [x, y, z] = n.map((v) => (v > least ? 1 : v < -least ? -1 : 0));
+  return x || y || z ? WAYS[x * 9 + y * 3 + z + 13] : null; // a sliver
 }
 
-// Whether triangles turned that way, all in this box, show their back to whoever is around there, or was there before the last MOVE units.
-function away([x, y, z], { min, max }, from) {
-  if (x && (x > 0 ? min.x - from.x : from.x - max.x) <= BEHIND) return false;
-  if (y && (y > 0 ? min.y - from.y : from.y - max.y) <= BEHIND) return false;
-  return !z || (z > 0 ? min.z - from.z : from.z - max.z) > BEHIND;
+// Whether triangles turned that way, all in one box, show their back to whoever is around there, or was there before the last MOVE units.
+// rooms: the lowest and the highest corner of the boxes, one after the other; that one starts at i
+function away([x, y, z], rooms, i, from) {
+  if (x && (x > 0 ? rooms[i] - from.x : from.x - rooms[i + 3]) <= BEHIND) return false;
+  if (y && (y > 0 ? rooms[i + 1] - from.y : from.y - rooms[i + 4]) <= BEHIND) return false;
+  return !z || (z > 0 ? rooms[i + 2] - from.z : from.z - rooms[i + 5]) > BEHIND;
 }
 
 // Going through all the lists of boxes takes a phone half of a frame when the player enters another box: what will be seen
@@ -64,18 +67,20 @@ export class Walls {
         const [a, b, c] = [idx[i] * 3, idx[i + 1] * 3, idx[i + 2] * 3];
         for (const [k, at, turn] of [[0, 0, 1], [1, 2, -1], [2, 1, 1]]) { const u = P[a + at] * turn, v = P[b + at] * turn, w = P[c + at] * turn; lo[k] = Math.min(u, v, w); hi[k] = Math.max(u, v, w); }
         const boxes = sight?.touched(lo, hi) ?? null, way = oneSided ? turned(P, a, b, c) : null, key = `${part} ${way} ${boxes?.join()}`;
-        if (!runs.has(key)) runs.set(key, { boxes, part, way, list: [], room: new THREE.Box3() });
+        if (!runs.has(key)) runs.set(key, { boxes, part, way, list: [], room: [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity] });
         const run = runs.get(key);
         run.list.push(idx[i], idx[i + 1], idx[i + 2]);
-        for (const k of [a, b, c]) run.room.expandByPoint(at.fromArray(P, k));
+        for (const k of [a, b, c]) for (let i = 0; i < 3; i++) { run.room[i] = Math.min(run.room[i], P[k + i]); run.room[i + 3] = Math.max(run.room[i + 3], P[k + i]); }
       }
     });
     // side by side when they are close to each other: they are then often seen together, and copied at once
     const sorted = [...runs.values()].sort((a, b) => (a.boxes?.[0] ?? -1) - (b.boxes?.[0] ?? -1));
     this.idx = new Uint32Array(sorted.reduce((n, { list }) => n + list.length, 0));
+    this.rooms = new Float32Array(sorted.length * 6); // tens of thousands: far lighter than as many boxes
     let n = 0;
-    this.runs = sorted.map(({ boxes, part, way, list, room }) => {
-      const run = { id: lists.id(boxes), part, way, from: n, to: n + list.length, room };
+    this.runs = sorted.map(({ boxes, part, way, list, room }, i) => {
+      this.rooms.set(room, i * 6);
+      const run = { id: lists.id(boxes), part, way, from: n, to: n + list.length, room: i * 6 };
       this.idx.set(list, n);
       n = run.to;
       if (material.transparent) { run.middle = new THREE.Vector3(); for (const k of list) run.middle.add(at.fromArray(P, k * 3)); run.middle.divideScalar(list.length); }
@@ -94,12 +99,15 @@ export class Walls {
   // seen: from Lists.of(). null: everything is. eye: where from; panes are drawn from the furthest to the nearest.
   // camera: where it is drawn from, often the eye; what turns its back to it is left out. null: for a mirror, or for nobody in particular
   show(seen, eye = null, camera = null) {
-    const parts = [], shown = this.whens.map((when) => !when || when(eye));
+    const parts = [], shown = this.whens.map((when) => !when || when(eye)), { rooms } = this;
     box.makeEmpty();
     if (eye && this.runs[0]?.middle) this.runs.sort((a, b) => b.middle.distanceToSquared(eye) - a.middle.distanceToSquared(eye));
     for (const { id, part, way, from, to, room } of this.runs) {
-      if (!shown[part] || (seen && !seen[id]) || (camera && way && away(way, room, camera))) continue;
-      box.union(room);
+      if (!shown[part] || (seen && !seen[id])) continue;
+      // also around what turns its back: the sphere of a part of them may stick out of that of the whole, into the picture
+      box.min.set(Math.min(box.min.x, rooms[room]), Math.min(box.min.y, rooms[room + 1]), Math.min(box.min.z, rooms[room + 2]));
+      box.max.set(Math.max(box.max.x, rooms[room + 3]), Math.max(box.max.y, rooms[room + 4]), Math.max(box.max.z, rooms[room + 5]));
+      if (camera && way && away(way, rooms, room, camera)) continue;
       if (parts.at(-1) === from) parts[parts.length - 1] = to; else parts.push(from, to);
     }
     if (parts.length === this.shown?.length && parts.every((v, i) => v === this.shown[i])) return;

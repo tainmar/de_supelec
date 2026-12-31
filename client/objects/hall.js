@@ -236,7 +236,7 @@ function balls(m, r) {
 export default {
   board: { name: 'Panneau d’exposition', on: 'floor', looks: ['70x69x28 fabricBlue', '70x69x28 fabricGrey', '109x64x26 fabricRed', '70x69x28 cadre'], draw: board },
   notices: { name: 'Vitrine d’affichage', on: 'hung', looks: ['172x44', '150x44', '110x44'], draw: notices },
-  stall: { name: 'Table d’association', on: 'floor', looks: ['robot', 'labo', 'tracts', 'coupes'], draw: stall },
+  stall: { name: 'Table d’association', on: 'floor', afar: 500, looks: ['robot', 'labo', 'tracts', 'coupes'], draw: stall },
   lecturer: { name: 'Bureau du professeur', on: 'floor', looks: [''], draw: lecturer },
   podium: { name: "Table d'intervenants", on: 'floor', looks: [''], draw: podium },
   motor: { name: 'Moteur électrique ancien', on: 'floor', looks: [''], draw: motor },
@@ -246,5 +246,5 @@ export default {
   gymbench: { name: 'Banc de gymnase', on: 'floor', looks: ['137x24x28'], draw: gymbench },
   hoop: { name: 'Panier de basket', on: 'hung', looks: [''], draw: hoop },
   bars: { name: 'Espalier', on: 'hung', looks: ['36x100'], draw: bars },
-  balls: { name: 'Chariot de ballons', on: 'floor', looks: [''], draw: balls },
+  balls: { name: 'Chariot de ballons', on: 'floor', afar: 300, looks: [''], draw: balls },
 };

@@ -896,21 +896,32 @@ export const SCENARIOS = {
   },
 
   // The server is updated while three pages are open, on the campus, in a match and before going in: they go on with the new version.
+  // So does a fourth one, that the browser opens again as it had kept it.
   async deployment(first, { shot }) {
     let next;
     try {
       await onABadNetwork(first, '', async (walks, network, server) => {
         const open = (query) => Phone.open(first.context.browser(), { ...server, url: network.url }, { query });
-        const plays = await open('cs'), waits = await open(''), opened = Date.now();
-        const isNew = (phone, message = 'lobbyMsg') => phone.page.waitForFunction((id) => document.title === 'La suite' && document.getElementById(id).checkVisibility() && /mis à jour/.test(document.getElementById(id).textContent), message, { timeout: 30000 });
+        const plays = await open('cs'), waits = await open(''), left = await open(''), opened = Date.now(), timeout = 180000; // without a graphics card, that long
+        const isNew = (phone, message = 'lobbyMsg') => phone.page.waitForFunction((id) => {
+          const words = document.getElementById(id), { top, bottom } = words.getBoundingClientRect();
+          return document.title === 'La suite' && words.checkVisibility() && /mis à jour/.test(words.textContent) && top >= 0 && bottom <= innerHeight;
+        }, message, { timeout });
         const enters = async (phone) => {
           await phone.page.waitForFunction(() => !document.getElementById('campusBtn').disabled);
           await phone.tap('#campusBtn');
-          await phone.page.waitForFunction(() => document.documentElement.classList.contains('campus'), null, { timeout: 60000 });
+          await phone.page.waitForFunction(() => document.documentElement.classList.contains('campus'), null, { timeout });
+          await still(phone);
         };
+        const still = (phone) => phone.page.evaluate(() => { if (window.__S) window.__S.composer.render = () => {}; else window.requestAnimationFrame = () => 0; }); // nobody looks at them: the others load faster
+        await left.page.goto(network.url + '/health');
         await walks.enter('Camille');
+        await still(walks);
+        await plays.page.selectOption('#mapInput', 'residences');
+        await plays.page.check('#privateInput');
         await plays.tap('#createBtn');
-        await plays.page.waitForFunction(() => document.getElementById('teamMenu').checkVisibility(), null, { timeout: 60000 });
+        await plays.page.waitForFunction(() => document.getElementById('teamMenu').checkVisibility(), null, { timeout });
+        await still(plays);
         await sleep(opened + 21000 - Date.now()); // a page that has just been opened does not ask
         assert.notEqual(await walks.page.title(), 'La suite');
         network.cut();
@@ -920,6 +931,8 @@ export const SCENARIOS = {
         await Promise.all([isNew(walks), isNew(plays, 'pcMsg')]);
         assert.equal(await walks.page.inputValue('#nameInput'), 'Camille');
         await shot('put back on the title screen', walks);
+        await shot('put back on the screen of the match', plays);
+        assert.deepEqual(await plays.page.evaluate(() => [document.getElementById('mapInput').value, document.getElementById('privateInput').checked]), ['residences', true]);
         await enters(walks);
         await waits.page.fill('#nameInput', 'Dominique');
         assert.notEqual(await waits.page.title(), 'La suite');
@@ -927,6 +940,12 @@ export const SCENARIOS = {
         await isNew(waits);
         assert.equal(await waits.page.inputValue('#nameInput'), 'Dominique');
         await enters(waits);
+        await left.page.goBack();
+        assert.notEqual(await left.page.title(), 'La suite', 'the browser asked for the page again: this proves nothing');
+        await left.page.waitForFunction(() => !document.getElementById('campusBtn').disabled);
+        await left.tap('#campusBtn');
+        await isNew(left);
+        await left.close();
         assert.equal((await (await fetch(next.url + '/health')).json()).players, 2);
         // the match is gone with the old server, and the page asks for it once more
         first.problems.push(...waits.problems, ...plays.problems.filter((p) => !/WebSocket connection to|ERR_(CONNECTION|EMPTY)|404/.test(p)), ...next.said);

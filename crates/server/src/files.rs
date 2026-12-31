@@ -56,9 +56,13 @@ fn kind(extension: &str) -> &'static str {
     }
 }
 
-fn read(path: &Path, modified: SystemTime) -> io::Result<File> {
+fn read(path: &Path, modified: SystemTime, version: &str) -> io::Result<File> {
     let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("");
     let mut raw = std::fs::read(path)?;
+    if extension == "html" {
+        // a browser that opens a tab again takes the page from its own cache: the page tells which one it is, see client/version.js
+        raw = String::from_utf8_lossy(&raw).replacen("<html ", &format!("<html data-version=\"{version}\" "), 1).into_bytes();
+    }
     let mut gzip = None;
     match extension {
         "gz" => {
@@ -134,7 +138,7 @@ impl Files {
         if let Some(file) = slot.as_ref().filter(|f| f.modified == modified) {
             return Some(file.clone());
         }
-        let file = Arc::new(read(&path, modified).inspect_err(|e| eprintln!("{}: {e}", path.display())).ok()?);
+        let file = Arc::new(read(&path, modified, &self.version).inspect_err(|e| eprintln!("{}: {e}", path.display())).ok()?);
         *slot = Some(file.clone());
         Some(file)
     }

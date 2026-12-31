@@ -242,7 +242,7 @@ async fn settle(db: &mut PgConnection, mut waiting: Vec<Waiting>) -> Result<Vec<
     }
 }
 
-/// Goes on even when whoever asked has left: a nickname changes in the database and here, or in neither.
+/// Goes on even when whoever asked has left: what has changed in the database then changes here too.
 async fn to_the_end<T: Send + 'static>(work: impl Future<Output = Result<T, No>> + Send + 'static) -> Result<T, No> {
     tokio::spawn(work).await.unwrap_or(Err(No::Closed))
 }
@@ -474,7 +474,9 @@ impl Accounts {
             let (id, (name, folded)) = (accounts.signed(token.as_deref()).await?.id, reservable(&name)?);
             let mut db = inner.store.db.begin().await?;
             let change = sqlx::query("update accounts set name = $2, folded = $3 where id = $1");
-            change.bind(id).bind(&name).bind(&folded).execute(&mut *db).await?;
+            if change.bind(id).bind(&name).bind(&folded).execute(&mut *db).await?.rows_affected() == 0 {
+                return Err(No::SignedOut); // erased in the meantime
+            }
             let settled = settle(&mut db, inner.waiting()).await?;
             db.commit().await?;
             inner.remember(id, Some(folded), settled);

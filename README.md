@@ -134,7 +134,7 @@ The same link works on mobile: the touch controls appear by themselves (`?touch=
 | Small plan | tap it to open the large one: a finger moves it, two zoom, a tap closes it |
 | **Poser** (plant) / **Désamorcer** (defuse) / cart | appear when they are useful; hold to plant or defuse |
 
-- Auto-fire has a reaction time of 0.13 s, shoots in bursts at long range, and never shoots at a teammate or through a wall. Sniper rifles wait until you are scoped in and standing still.
+- Auto-fire has a reaction time of 0.13 s up to 250 units, which grows to 0.35 s at 900, or 0.5 s with a sniper rifle. It shoots in bursts at long range, and never shoots at a teammate or through a wall. Sniper rifles wait until you are scoped in and standing still.
 - Aim assist slows the view down near a visible enemy and gently pulls it towards them, only while a finger is on the screen. Both can be turned off in the pause menu of the match.
 - Android switches to landscape full screen. The iPhone does not allow a web page to do so: use Share → "Add to Home Screen" to play in full screen.
 - The resolution drops by itself if the phone cannot keep up.

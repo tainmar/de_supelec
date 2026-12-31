@@ -71,7 +71,8 @@ export function nextShot(st, pitch, yaw) {
 // crosshair is, so passing over somebody must not be enough: the thumb has to stay on them, longer with a sniper rifle.
 const REACTION = 0.13, REACTION_FAR = 0.35, REACTION_SNIPER = 0.5;
 const FAR = 900;
-const FORGET = 0.25;     // seconds off target after which the reaction delay applies again
+// Seconds off target after which that delay applies again, in delays: a thumb that follows a runner slips off now and then.
+const FORGET = 2;
 const KNIFE_REACH = 44;
 const CLOSE = 250;       // point-blank: fire whatever the stance
 
@@ -89,7 +90,7 @@ export function reactionTime(def, dist) {
 export class AutoFire {
   constructor() { this.reset(); }
 
-  reset() { this.onTarget = 0; this.offTarget = Infinity; this.resting = false; }
+  reset() { this.onTarget = 0; this.offTarget = Infinity; this.delay = REACTION; this.target = null; this.resting = false; }
 
   // Call once per command. st: predicted state before the command; hit: targetOnRay() result.
   // Returns true when the trigger should be pulled for this command.
@@ -98,12 +99,17 @@ export class AutoFire {
     if (st.shotsFired === 0) this.resting = false;
     if (!hit) {
       this.offTarget += TICK_DT;
-      if (this.offTarget > FORGET) this.onTarget = 0;
+      if (this.offTarget > FORGET * this.delay) this.onTarget = 0;
       return false;
     }
     this.offTarget = 0;
+    // The time spent on somebody does not count for another one far away.
+    if (hit.id !== this.target) this.onTarget = Math.min(this.onTarget, REACTION);
+    this.target = hit.id;
     this.onTarget += TICK_DT;
-    if (!def || this.onTarget < reactionTime(def, hit.dist)) return false;
+    if (!def) return false;
+    this.delay = reactionTime(def, hit.dist);
+    if (this.onTarget < this.delay) return false;
     if (def.id === 'knife') return hit.dist <= KNIFE_REACH;
     const time = st.time + TICK_DT; // the simulation advances its clock before looking at the trigger
     if (!def.clip || !item || item.clip <= 0 || st.reloadEnd || time < st.deployEnd || time < st.nextAttack) return false;

@@ -125,6 +125,17 @@ test('whatever one looks at is drawn, from inside and from the lawns around', ()
   assertNoHole(campus, walk.filter((_, i) => !under(places[i])), 40000);
 });
 
+test('what stands upstairs is drawn from everywhere inside, and not from the lawns, even under the corner that overhangs the door', () => {
+  const props = campus.map.entities.filter((e) => e.classname === 'env_prop' && e.seenfrom), rooms = props[0].seenfrom.split(',').map((b) => b.trim().split(' ').map(Number));
+  assert.ok(props.length > 50 && props.every((e) => Number(e.origin.split(' ')[2]) === UP && e.seenfrom === props[0].seenfrom));
+  const drawn = ([x, y, z]) => rooms.some((b) => x > b[0] && x < b[3] && y > b[1] && y < b[4] && z > b[2] && z < b[5]);
+  walk.forEach((p, i) => {
+    const [x, y, feet] = places[i], inside = feet > UP - 8 || (feet > FLOOR - 1 && under(places[i]) && y > -598), eyes = [28, 46, 64, 92].map((up) => drawn([p[0], p[1], p[2] + up - 36]));
+    if (inside) assert.ok(eyes.every(Boolean), `hidden from ${Math.round(x)} ${Math.round(y)} ${Math.round(feet)}`);
+    else if (y < -602 || Math.abs(x) > 832) assert.ok(!eyes.some(Boolean), `drawn from ${Math.round(x)} ${Math.round(y)} ${Math.round(feet)}`);
+  });
+});
+
 test('each place has its name, and the storage rooms have none of their own', () => {
   for (const [name, x, y, feet] of [
     ['La poly', 0, -450, FLOOR], ['La poly', 0, 300, FLOOR], ['La poly', -300, -110, UP], ['La poly', 500, 60, FLOOR], ['La poly', -560, 130, UP],

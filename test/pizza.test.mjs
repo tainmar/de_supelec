@@ -4,7 +4,6 @@ import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 
 registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) });
-globalThis.Path2D ??= class {}; // drawn textures are described with it
 const THREE = await import('../vendor/three.module.js');
 const { biteOf, meal } = await import('../client/render/pizza.js');
 const { EAT_MS } = await import('../shared/campus.js');

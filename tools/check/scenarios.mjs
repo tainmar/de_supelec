@@ -1100,8 +1100,11 @@ export const SCENARIOS = {
     assert.doesNotMatch(await said(), /Bien joué/, 'and what was said in the match, there');
     await nothingOnTheCampus();
     await say('Je ne touche plus à rien');
+    await phone.tap('.t-chat');
+    await phone.page.fill('#chatInput', 'Attendez-m');
     await phone.page.evaluate(() => window.__S.link.end(4001)); // as when the server puts out whoever does nothing
     assert.equal(await said(), '', 'whoever is put out takes nothing along either');
+    assert.deepEqual(await phone.page.evaluate(() => [window.__S.chatOpen, document.activeElement.id === 'chatInput', document.getElementById('chatInput').value]), [false, false, 'Attendez-m'], 'and the field in which one was writing is closed: back on the campus, the keys walk');
     await phone.page.goto(`${phone.server.url}/?debug=1`);
     await phone.until(() => !document.getElementById('campusBtn').disabled);
     assert.deepEqual(await chosen(), { autoFire: false, button: false, aimAssist: true }, 'the choice is kept for the next visit');

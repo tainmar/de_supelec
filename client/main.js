@@ -639,6 +639,7 @@ $('nameInput').addEventListener('keydown', (e) => {
 });
 
 function resetGameState() {
+  if (S.chatOpen) closeChat(false); // put out while writing: elsewhere, the keys walk
   hud.forget();
   games.dispose();
   utility.clear();

@@ -1,10 +1,11 @@
 ---
 title: On a phone, the automatic fire takes its time from afar
-status: in-progress
+status: done
 priority: P1
 domain: gameplay
 gpu: no
 assignee: Straussette
+merged: 2026-12-31 13:35
 files: shared/touch-assist.js, test/touch.test.mjs
 ---
 
@@ -29,3 +30,11 @@ Part of the goal: the match stays fair between a phone and a mouse. Asked in the
 The first version forgot somebody after 0.25 s beside them, whatever the delay. In a simulation, a thumb that followed a man who strafes at 120 units per second, at 900 units, then never shot in 68 % of the tries with an AK-47, and 98 % with an AWP. The time to forget is now twice the delay, and none is left without a shot: the first one leaves after 0.95 s and 1.4 s, for 0.4 s before this change.
 
 To try first on a real phone: somebody who runs across at full speed from that far. A slow thumb (0.15 s late) then hardly ever gets the automatic fire, where it did before; the fire button still works.
+
+## Proof
+
+- `test/touch.test.mjs`: the delays from close and from afar, a crosshair that passes, a thumb that slips off, a second enemy, and the time to forget. The new tests fail with the rules before.
+- `npm run check`: 48 steps of 48, budgets included.
+- Played on a test page by an emulated phone against a mouse, 230 to 350 ms of delay: the automatic fire of a USP killed at 888 units, and the next round started.
+- Independent review: refused once, for the thumb that lost everything when it slipped off, then approved: 4 for the fun, the readability and the touch controls, 5 for the stability.
+- Not checked: a real phone, and a match between a phone and a mouse held by people. The figures come from a simplified thumb: trust their direction.

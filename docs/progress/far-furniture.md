@@ -1,10 +1,10 @@
 ---
 title: Chairs and cars far away cost less
-status: ready
+status: in-progress
 priority: P2
 domain: performance
 gpu: no
-assignee: none
+assignee: JustinPar
 files: client/render/world.js, client/render/props.js, client/objects/, tools/check/scenarios.mjs
 ---
 

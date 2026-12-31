@@ -139,6 +139,7 @@ fn every_hour_has_its_places() {
         (Hour::Lunch, &["Restaurant U"], 10.0),
         (Hour::Clubs, &clubs, 24.0),
         (Hour::Evening, &home, 8.5),
+        (Hour::Evening, &["La coopé", "La poly"], 4.0),
         (Hour::Morning, &["Cafétéria", "Parvis", "Entrée sud"], 13.0),
     ] {
         let there = usual(hour, places);

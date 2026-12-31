@@ -207,7 +207,7 @@ const SEATED: [([f64; 4], usize); 2] = [
     ([-976.0, -1375.0, 992.0, -245.0], 4),  // cafeteria
 ];
 
-const ALL: usize = 100;
+const ALL: usize = 112;
 const COOKS: usize = 3;
 /// Where one arrives on the campus: never empty, whatever the hour.
 const SOUTH: [&str; 2] = ["Parvis", "Entrée sud"];

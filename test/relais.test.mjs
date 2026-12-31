@@ -78,6 +78,8 @@ test('a tap beside the beat says on which side, and the end says it again to who
   const late = Array(20).fill(poor), mixed = late.map((d, i) => (i % 2 ? d : -d));
   assert.match(advice(RULES, late), /trop tard/); assert.match(advice(RULES, late.map((d) => -d)), /trop tôt/);
   for (const offs of [mixed, [], late.map(() => 1), [...Array(30).fill(0), ...late.slice(0, 7)]]) assert.equal(advice(RULES, offs), '');
+  assert.equal(advice(RULES, [], 'Touche l’écran'), 'Touche l’écran', 'to whoever has not touched it at all');
+  assert.equal(advice(RULES, [0], 'Touche l’écran'), '');
 });
 
 test('a swipe is the way asked for when it goes to that half of the screen', () => {

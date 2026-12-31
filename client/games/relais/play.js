@@ -147,6 +147,7 @@ export class Play {
     this.ending = race.state.over ? this.ending : null;
     this.finger = null;
     this.offs = [];
+    this.drank = false; // whether it has been their turn
     this.stage.start(race.teams);
     this.screen.start();
     this.sounds.hush();
@@ -241,10 +242,11 @@ export class Play {
     if (stage.gather()) { screen.veil.classList.remove('on'); stage.spare(); }
     stage.draw(teams, tick, dt, (s, kept) => { this.sounds.slam(s === side ? 1 : 0.35); if (s === side && kept !== null) this.sounds.relay(kept); });
     const team = teams[side], over = race.state.over, begin = this.begin(rules);
+    this.drank ||= !over && race.myTurn && tick > team.beat;
     if (!over) this.sounds.follow({ beat: team.beat, every: rules.paces[team.pace], tick, now, rate: rules.rate, from: race.state.start, start: begin, until: isDone(rules, team) ? tick : Infinity });
     if (this.ending && !stage.over) { stage.end(this.ending.m.won, tick); this.sounds.hush(); this.sounds.end(this.ending.m.won === side); }
-    if (this.ending && now > this.ending.at && !this.ending.shown) { this.ending.shown = true; screen.finish(this.ending.m, side, rules, this.alone, this.level, this.first, advice(rules, this.offs)); if (this.first) { save(WON, '1'); this.first = false; } }
-    if (this.wish && this.ending?.shown) screen.wished(`${this.wish.name} veut sa revanche : départ dans ${Math.max(0, Math.ceil((this.wish.until - now) / 1000))} s`);
+    if (this.ending && now > this.ending.at && !this.ending.shown) { this.ending.shown = true; screen.finish(this.ending.m, side, rules, this.alone, this.level, this.first, advice(rules, this.offs, this.drank ? `${this.game.phone ? 'Touche l’écran' : 'Appuie sur espace'} quand le cercle se ferme : tu bois une gorgée.` : '')); if (this.first) { save(WON, '1'); this.first = false; } }
+    if (this.wish && this.ending?.shown) screen.wished(`${this.wish.name} veut sa revanche : départ dans ${Math.max(0, Math.ceil((this.wish.until - now) / 1000))} s`);
     this.words(race, team, tick, begin);
     screen.score(rules, [team, teams[1 - side]], !race.lesson);
   }

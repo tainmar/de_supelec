@@ -57,5 +57,5 @@ function desk(m, r, look = '45x42') {
 export default {
   table: { name: 'Table à manger', on: 'floor', looks: ['98x54', '70x40', '98x54 travail', '70x40 travail'], draw: table, top: sizes },
   coffee: { name: 'Table basse', on: 'floor', looks: [''], draw: coffee },
-  desk: { name: "Bureau d'étudiant", on: 'wall', looks: ['36x25', '45x42', '45x42 vide'], draw: desk, top: sizes },
+  desk: { name: "Bureau d'étudiant", on: 'wall', afar: 500, looks: ['36x25', '45x42', '45x42 vide'], draw: desk, top: sizes },
 };

@@ -28,6 +28,7 @@ const STYLES = {
 };
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const heightOn = ({ pts, n }, x, y) => pts[0][2] - (n[0] * (x - pts[0][0]) + n[1] * (y - pts[0][1])) / n[2]; // of a floor, at a point
 const GROUND = new Set(['grass', 'red_concrete', 'asphalt', 'path_dirt', 'pave_rose', 'kerb']);
 const FLOORS = new Set(['lab_floor', 'tnnl_crt1b', 'tk_fabricblu', 'bib_wood', 'bib_table', 'ikgrndte', 'inox', 'janet_stage', 'poly_floor', 'carrelage']), CEILINGS = new Set(['core_urban_027', 'flat_ceiling', 'poly_ceiling']); // of rooms
 // Inside the school: the painted walls, those whose panels stand on a pale skirting, and what people walk on there. The gym, the
@@ -411,17 +412,29 @@ export function trims(map) {
     for (const e of feet) sow(e, 46, 0.5, 0, 3.4);
     when = ALWAYS;
   }
-  // A low bank of earth whose edge wanders: no mower follows a ruler.
+  // A low bank of earth whose edge wanders: no mower follows a ruler. It rises out of the lawn, not out of the concrete: beside
+  // a path higher than the grass, it would stand over it like a brown wall.
   function creep({ fi, n, a, b }) {
     const long = Math.hypot(b[0] - a[0], b[1] - a[1]), steps = Math.max(1, Math.round(long / 13)), spot = (t, d, up) => [a[0] + (b[0] - a[0]) * t + n[0] * d, a[1] + (b[1] - a[1]) * t + n[1] * d, a[2] + (b[2] - a[2]) * t + up];
     let wide = 3, drift = 0;
+    // as high over the lawn as it would be over a lawn level with the concrete, and never higher than that
+    const top = (t) => { const [x, y, z] = spot(t, 4, 0), f = ground.over(x, y, z, 3); return f ? Math.min(0.9, heightOn(f, x, y) - z + 0.9) : 0.9; };
     use('soil');
     for (let i = 0; i < steps; i++) {
       const [s, t] = [i / steps, (i + 1) / steps], was = wide;
       drift = drift * 0.8 + (rnd() - 0.5) * 3.2;
-      wide = i === steps - 1 ? 3 : Math.min(13, Math.max(0.6, 4 + drift * 1.6 + (rnd() - 0.5) * 3));
+      const [hs, ht] = [top(s), top(t)], inner = [-n[0] * 0.3, -n[1] * 0.3, 1], raised = Math.min(hs, ht) < 0.06;
+      // up the side of a raised path, the earth hardly climbs: a wide tongue of it, seen from far, makes teeth
+      wide = i === steps - 1 ? 3 : Math.min(raised ? 3 : 13, Math.max(0.6, 4 + drift * 1.6 + (rnd() - 0.5) * 3));
       at(spot(s, 0, 0));
-      quad(fi, [spot(t, 4, 0.9), spot(t, -wide, 0.06), spot(s, -was, 0.06), spot(s, 4, 0.9)], [[0, 0, 1], [-n[0] * 0.3, -n[1] * 0.3, 1], [-n[0] * 0.3, -n[1] * 0.3, 1], [0, 0, 1]]);
+      if (Math.min(hs, ht) >= 0.06) quad(fi, [spot(t, 4, ht), spot(t, -wide, 0.06), spot(s, -was, 0.06), spot(s, 4, hs)], [[0, 0, 1], inner, inner, [0, 0, 1]]);
+      else {
+        // a lawn lower than the concrete: the earth stays on the concrete up to its edge, then goes down to the grass, so its
+        // slope never crosses the concrete along a line that wanders
+        const edge = (h, w) => Math.max(0.06, 0.06 + (h - 0.06) * w / (w + 4)), down = [n[0] * 0.3, n[1] * 0.3, 1];
+        quad(fi, [spot(t, 0, edge(ht, wide)), spot(t, -wide, 0.06), spot(s, -was, 0.06), spot(s, 0, edge(hs, was))], [[0, 0, 1], inner, inner, [0, 0, 1]]);
+        quad(fi, [spot(t, 4, ht), spot(t, 0, edge(ht, wide)), spot(s, 0, edge(hs, was)), spot(s, 4, hs)], [down, [0, 0, 1], [0, 0, 1], down]);
+      }
     }
   }
   // Dead leaves that the wind left on the concrete, more of them by its edge.

@@ -1,11 +1,12 @@
 ---
 title: Chairs and cars far away cost less
-status: in-progress
+status: done
 priority: P2
 domain: performance
 gpu: no
 assignee: JustinPar
 files: client/render/occlusion.js, client/render/world.js, client/render/lamps.js, client/render/trees.js, client/objects/, tools/check/scenarios.mjs
+merged: 2026-12-31 20:14
 ---
 
 ## What the player will see
@@ -43,6 +44,8 @@ The second QA (31 December 2026) refused it for the people: with a crowd at anot
 The third (31 December 2026) approved it, and found four things that are repaired: with groups half as wide, up to 338 draw calls just after a turn in the south of the library, for a limit of 320 (that view is now one of those of `heaviest`); domes whose sides could be counted; a dotted white line along thin rounded edges on a phone in high quality, lit at both ends as corners are; and « no draw call more », which was not true of the shelves. The whole check then found 302,165 triangles in the main hall with one crowd: hence the heaviest asked about first.
 
 The fourth (31 December 2026) refused that last change: after a fast turn, a machine of the weight room or the wood of a shelf was missing for three to five pictures. It had been asked about while the edge of the picture still cut it, and a wall hid that corner. Such an answer is not believed any more once one has turned by more than a degree (`cut` in `client/render/occlusion.js`). `dev` had the same fault, less often: ten places, twelve turns each, at 20, 8 and 3 degrees a picture, 53 pictures with something missing before, none now.
+
+The fifth (31 December 2026) approved it. Turning, walking, sprinting and looking up and down in nine places, 8,424 pictures: something big is missing in 14, 120 on `dev`. Of 624 views just after a turn, none over the limits, 7 on `dev`. What is left comes from moving sideways, and is a task of its own: [after-a-sidestep](after-a-sidestep.md).
 
 Known: 4.8 MB more geometry in medium quality, 108.5 MB of the 115 allowed. The test of the holes in a shelf aims at the rows of books, not at the gaps between them.
 

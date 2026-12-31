@@ -88,3 +88,18 @@ test('somebody behind the player is not drawn for them, but shows in the mirror'
   assert.deepEqual(people.behind, [], 'drawn already');
   assert.ok(behind.visible);
 });
+
+test('the furniture of a hall of residence is drawn from inside, and behind its panes for whoever walks along them; the cars from anywhere', () => {
+  const world = Object.assign(Object.create(WorldRenderer.prototype), { row: null, fine: { models: {} }, details: [], doors: [], walls: [] }), home = [-5100, -490, -4196, 1886];
+  const part = (from, to, more) => {
+    const b = box(from, to), mesh = new THREE.Mesh(new THREE.BoxGeometry(...b.getSize(new THREE.Vector3())).translate(...b.getCenter(new THREE.Vector3())));
+    mesh.geometry.computeBoundingSphere();
+    mesh.geometry.computeBoundingBox();
+    return { mesh, ...more };
+  };
+  world.shown = [part([-5014, 1012, 62], [-4528, 1468, 144], { home }), part([-5014, 1012, 62], [-4528, 1468, 144], {}), part([-4072, 21, 61], [-3910, 202, 122], { far: true })];
+  const seen = (...at) => { world.showSeen({ position: q2t(at) }); return world.shown.map(({ mesh }) => mesh.visible); };
+  assert.deepEqual(seen(-5560, 2810, 134), [false, true, true], 'from the door of the poly');
+  assert.deepEqual(seen(-5200, 2200, 134), [true, true, true], 'from the lawn in front of it');
+  assert.deepEqual(seen(-4700, -400, 134), [true, true, true], 'from the other end of the building');
+});

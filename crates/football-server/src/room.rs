@@ -137,6 +137,8 @@ struct Person {
     goals: u32,
     played: u32, // ticks of this match with the ball in play and hands on it
     ready: bool, // for the kick-off, or for the next match
+    /// the level they like the computer at, for the matches they start alone
+    level: Option<u8>,
     /// what was said to them at the end of the last match, and when: it may not have reached them
     ended: Option<(u32, Vec<Value>)>,
 }
@@ -242,13 +244,10 @@ impl Live {
                         }
                         self.tell(id, json!({ "t": "test", "state": self.state() }));
                     }
-                    // the level is for someone alone against the computer, and is not changed on the way
-                    Some("level")
-                        if self.waits() && self.players() == 1 && self.people.get(&id).is_some_and(|p| p.slot.is_some()) =>
-                    {
-                        if let Some(level) = v["n"].as_u64().filter(|n| (1..=3).contains(n)) {
-                            self.m.level = level as u8;
-                            self.chose = self.people[&id].slot;
+                    Some("level") => {
+                        if let (Some(p), Some(n @ 1..=3)) = (self.people.get_mut(&id), v["n"].as_u64()) {
+                            p.level = Some(n as u8);
+                            self.own_level();
                         }
                     }
                     Some("ready") if self.waits() => {
@@ -271,6 +270,17 @@ impl Live {
     /// Before the first kick-off, or between two matches.
     fn waits(&self) -> bool {
         matches!(self.m.phase, Phase::Warmup | Phase::End)
+    }
+
+    /// Between two matches, whoever is alone against the computer has it at the level they like, whenever they said so: a friend
+    /// may have been there, or the match may start as soon as the friend has left. It is not changed on the way.
+    fn own_level(&mut self) {
+        if self.waits() && self.players() == 1 {
+            let alone = self.people.values().find(|p| p.slot.is_some());
+            if let Some((level, slot)) = alone.and_then(|p| Some((p.level?, p.slot))) {
+                (self.m.level, self.chose) = (level, slot);
+            }
+        }
     }
 
     /// The level is for someone alone. The others never chose it.
@@ -377,6 +387,7 @@ impl Live {
             goals: 0,
             played: 0,
             ready: false,
+            level: None,
             ended: None,
         };
         self.people.insert(id, person);
@@ -517,6 +528,7 @@ impl Live {
             self.remove(id);
         }
 
+        self.own_level();
         self.start_if_ready();
         let waited = self.waits();
         self.m.step();
@@ -837,6 +849,22 @@ mod tests {
         let (c, _c) = enter(&mut live, Some(0));
         play(&mut live, [0, 0], &[b, c], |m| m.phase == Phase::Play);
         assert_eq!(live.m.level, USUAL_LEVEL);
+    }
+
+    #[tokio::test]
+    async fn once_the_friend_has_left_one_has_ones_own_level_back() {
+        let one = json!({ "t": "level", "n": 1 });
+        let mut live = live();
+        let (a, _a) = enter(&mut live, Some(0));
+        let (b, _b) = enter(&mut live, Some(1));
+        say(&mut live, a, one); // as soon as they come in: the friend is there
+        play(&mut live, [0, 0], &[a, b], |m| m.phase == Phase::Play);
+        assert_eq!(live.m.level, USUAL_LEVEL);
+        play(&mut live, [0, 1], &[a, b], |m| m.phase == Phase::End);
+        say(&mut live, a, json!({ "t": "ready" }));
+        live.remove(b);
+        play(&mut live, [0, 0], &[a], |m| m.phase == Phase::Play); // at once
+        assert_eq!(live.m.level, 1);
     }
 
     #[tokio::test]

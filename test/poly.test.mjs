@@ -68,6 +68,20 @@ test('the cabin and the cupboard under the stairs stay shut', () => {
   assert.ok(!places.some(([x, y, z]) => { const u = y - Math.abs(x), v = y + Math.abs(x); return u > -350 && u < 60 && v > 690 && v < 810 && z < 66; }), 'nobody under the stairs');
 });
 
+test('nobody drops between two objects where one can only jump out', () => {
+  const ways = Array.from({ length: 8 }, (_, k) => [Math.cos(k * Math.PI / 4) * 40, Math.sin(k * Math.PI / 4) * 40]), traps = [];
+  for (const feet of [FLOOR, UP]) for (let x = -830; x <= 830; x += 4) for (let y = -830; y <= 830; y += 4) {
+    const p = at(x, y, feet), cabin = Math.abs(x) < 110 && y > -294 && y < -180;
+    if (cabin || !under([x, y]) || world.playerTrace(p, p, 0).startsolid) continue;
+    const free = (up) => { // to step aside from there, once lifted that much
+      const a = [p[0], p[1], p[2] + up], lift = world.playerTrace(p, a, 0);
+      return !lift.startsolid && lift.fraction === 1 && ways.some(([dx, dy]) => world.playerTrace(a, [a[0] + dx, a[1] + dy, a[2]], 0).fraction === 1);
+    };
+    if (!free(1) && !free(17) && (free(40) || free(60))) traps.push([x, y, feet]); // walking does not get one out, but one came from above
+  }
+  assert.deepEqual(traps.slice(0, 5), []);
+});
+
 test('nobody on its roofs, on air over the big room, or on a railing', () => {
   assert.deepEqual(places.filter((p) => p[2] > 300 && under(p)).slice(0, 5), [], 'on the high roof');
   assert.deepEqual(places.filter((p) => p[2] > 150 && under(p) && Math.abs(p[0]) + Math.abs(p[1]) > 850).slice(0, 5), [], 'on the low one');

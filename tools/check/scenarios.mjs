@@ -1484,6 +1484,36 @@ export const SCENARIOS = {
     assert.deepEqual(bad, []);
   },
 
+  // La poly: out of its door, where the halls of residence fill the picture, seen from behind as one plays; then in, to the bar.
+  async poly(phone, { shot, note, tell }) {
+    await phone.enter();
+    await phone.settle();
+    const most = { draws: 0, triangles: 0 };
+    for (const [x, y, yaw] of [[-5530, 2710, 280], [-5480, 2660, 290], [-5380, 2710, 290]]) {
+      await phone.stand([x, y, 63], yaw);
+      await phone.frames(6);
+      const m = await phone.hide();
+      for (const k of ['draws', 'triangles']) { most[k] = Math.max(most[k], m[k]); tell(k, m[k]); }
+    }
+    await phone.frames(1, 16, { drawn: true });
+    await shot('on the doorstep');
+    const place = (name) => phone.until((name) => document.getElementById('placeName').textContent === name, { seconds: 5, arg: name });
+    await phone.stand([-5456, 2560, 63], 90);
+    await phone.walk([[-5482, 2810], [-5604, 3174]]);
+    await place('La poly');
+    const door = [-5659, 3174];
+    await phone.page.evaluate((yaw) => { window.__S.yaw = yaw; }, angle(await phone.at(), door));
+    await phone.frames(8);
+    assert.equal(await text(phone, '.t-action'), 'Ouvrir la porte');
+    await phone.tap('.t-action');
+    await phone.seconds(1);
+    await phone.walk([door, [-5770, 3190]]);
+    await place('La coopé');
+    await phone.frames(1, 16, { drawn: true });
+    await shot('the bar of the coopé');
+    note(`on the doorstep: ${most.draws} draws, ${most.triangles} triangles`);
+  },
+
   // The buttons on the screens of small and large phones, both ways up, and on a tablet.
   async screens(phone, { shot }) {
     const bad = [];

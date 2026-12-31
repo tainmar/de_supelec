@@ -5,7 +5,7 @@ priority: P1
 domain: bugs
 gpu: no
 assignee: Straussette
-merged: 2026-12-31 10:25
+merged: 2026-12-31 12:32
 files: shared/sim.js, crates/sim/src/sim.rs, test/game.test.mjs
 ---
 

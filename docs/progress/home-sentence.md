@@ -1,10 +1,11 @@
 ---
 title: The sentence under « Un lieu te manque ? » is on every screen
-status: in-progress
+status: done
 priority: P1
 domain: interface
 gpu: no
 assignee: JustinPar
+merged: 2026-12-31 15:15
 files: client/style.css, tools/check/scenarios.mjs
 ---
 
@@ -22,6 +23,13 @@ Asked by Justin (31 December 2026), who looked for it on the site.
 
 ## Where it stands
 
-- On a phone held sideways, the sentence takes one line below the address. The box is tighter by a few points, and the subtitle holds on one line on a phone held upright.
-- Measured on 13 sizes, from 568x320 to 1920x950: the sentence is whole on arrival on all of them, and the button higher than before or at the same place.
-- `screens` passes, and fails with the style of before on every screen where the sentence was hidden.
+On screens less than 800 points high, the box is tighter by a few points. On a wide one the sentence takes one line below the address, elsewhere it stays between the two others.
+
+The first QA (31 December 2026) refused it: from 701 to about 750 points high, the sentence pushed the address off the screen. The tighter box now goes up to 800 points, as far as the sentence used to be hidden, and `screens` looks at the address on arrival too, on twelve sizes.
+
+## Proof
+
+- Compared with `dev` on 115 sizes and six states of the box, 690 pictures, touch and mouse, with the insets of an iPhone: the button and the characters are never less in sight. Without a message nor the accounts, the address loses on two sizes only, 320x568 and 360x612, where one had to scroll already.
+- The sentence is whole on arrival on phones held sideways from 325 points high, on phones held upright from 612, and on computers from 615.
+- `screens` passes, and fails with the style of before.
+- Not checked: a real phone.

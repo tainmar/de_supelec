@@ -31,7 +31,7 @@ The map, the objects, the light and their tests are written, and played. Two rev
 
 What the second review found, and what became of it:
 
-- **The front of the north entrance was torn open**, in the corner where two wings meet: closing the corridor had filled the recess of the band of windows, and the walls behind it were no longer drawn. The recess is back, on both corners; a test now looks at that front from outside.
+- **The front of the north entrance was torn open**, in the corner where two wings meet: closing the corridor had filled the recess of the band of windows, and the walls behind it were no longer drawn. The recess is back, on both corners; a test now looks at that front from outside. It found an older hole on the way, far to the west: `janet-roof-edge`.
 - **Two people could not pass each other on the stairs**: each flight is 90 wide instead of 64, tested step by step.
 
 What the first review found, and what became of it:
@@ -58,10 +58,10 @@ Found on the way, and repaired here:
 
 ## Proof
 
-- `npm run check -- --gpu --against origin/main`: 39 steps out of 40. 167 tests in Rust, 233 in JavaScript. The other one, `slow-arrival`, met two passers-by where it wants four: they are drawn at random (`slow-arrival-crowd`).
+- `npm run check -- --gpu --against origin/main`, on `dev` of 31 December: the 42 steps pass. 177 tests in Rust, 253 in JavaScript.
 - 32,000 newcomers led to the gym on the server, each on another campus: all of them open its door themselves. One in 3,500 found somebody holding it open.
 - Seen from the lab, in medium quality: 102 draws, 237,000 triangles, 236 MB of textures after the tour of the campus. The fullest view of the campus, 24 people in the cafeteria: 257 draws, 295,000 triangles.
-- The eleven views compared with the version online: other passers-by, and other posters drawn at random. Nine of them out of eleven have fewer triangles.
+- The eleven views compared with the version online: other passers-by, and other posters drawn at random, nothing else.
 - Walked with the thumb on an emulated phone, 844x390: main hall, gallery all around, stairs, central aisle, board. In and out with the movements of the game, without a picture: 22 seconds walking and 13 running, from the north entrance.
 
 ![La fosse, from the gallery and from the benches](img/power-lab.webp)

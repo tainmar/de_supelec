@@ -39,3 +39,8 @@ Its second review adds:
 - « Réponds-lui » can answer a passer-by who is nearer than the guide.
 - Clothes: the very light jeans of `prof1` are a little flat, white parts inside a coloured garment take its tint, the pale lining of the orange hoodie turns orange.
 - On the way out of the Ferrié theatre, two walkers can stay merged for some seconds.
+
+The QA of `friends-walk-together` adds:
+
+- Somebody who walks goes through somebody who stands still, for 127 s of a day of 22 minutes, all of them together: 13 s in the hall of the south entrance, around (0, -1600), and 5 s around (-200, -400). See `mind_the_others` in `crates/server/src/people.rs`.
+- They turn sharply 222 times a day, against 199 before that task.

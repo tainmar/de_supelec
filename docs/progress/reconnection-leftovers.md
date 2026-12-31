@@ -1,10 +1,11 @@
 ---
 title: What a cut still spoils
-status: in-progress
+status: done
 priority: P2
 domain: bugs
 gpu: no
 assignee: JustinPar
+merged: 2026-12-31 01:53
 files: client/style.css, client/link.js, client/main.js, client/people.js, client/quests.js, client/football/index.js, client/render/players.js, client/render/packed.js, crates/server/src/room.rs, crates/server/src/quests.rs, crates/football-server/src/room.rs, tools/check/scenarios.mjs, tools/check/wire.mjs
 ---
 
@@ -41,6 +42,7 @@ Found by the QA of `reconnection`; none of it prevented from playing on.
 
 - `words`, a new scenario: a word during ten seconds held back by the network, three before the banner and five after it in a silence, four in each of two close cuts. Each of the 18 is heard once by the others and shown once to its author. The code before fails at the first one.
 - `meanwhile`: the same subject twice within a minute, handed in during a cut, gets its own grade.
+- Approved by the QA at its second look, which played cuts of 3 to 70 seconds, ends of matches, reloads and entering while cut. What it still saw is in `after-a-cut`.
 - `crates/server/tests/come_back.rs`, `test/link.test.mjs` and `test/labels.test.mjs` for the rules.
 
 **Not checked**: a real phone that loses its network.

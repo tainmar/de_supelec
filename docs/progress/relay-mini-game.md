@@ -5,7 +5,7 @@ priority: P1
 domain: gameplay
 gpu: no
 assignee: JustinPar
-files: client/games/relais/, crates/
+files: client/games/relais/, crates/relay/, crates/relay-server/, maps/src/poly.map, maps/campus.paths.json, tools/check/scenarios.mjs
 ---
 
 La mécanique et le nom sont choisis. Dans le jeu, le relais s'appelle **« Trophée Ricard »** et se joue au tempo (mécanique B).
@@ -41,7 +41,7 @@ Deux équipes de trois, deux verres par joueur. J1 boit un verre, J2 un verre, J
 
 **Le jeu.** `/?game=relais`, ou « Faire un relais » devant la table. Un tutoriel de douze secondes la première fois, une course de 40 à 70 secondes, trois niveaux (1A, 2A, 3A), la revanche en un appui, le lien pour inviter, et une quête, « Gagner le Trophée Ricard ». Seul, on boit pour trois ; à deux ou trois du même côté, on se relaie et l'écran dit à qui c'est. Le code est dans `client/games/relais/` (le mode d'emploi est dans `client/games/README.md`), les règles dans `crates/relay/`, les tables dans `crates/relay-server/`.
 
-**La place.** La table est dans la coopé, entre les banquettes et le bar : c'est là que ça se jouait. Dans l'image, le bar est derrière notre équipe. `PLACE` dans `client/games/relais/table.js`.
+**La place.** La table est dans la coopé, entre les banquettes et le bar : c'est là que ça se jouait. Dans l'image, le bar est derrière notre équipe. `PLACE` dans `client/games/relais/table.js`. Elle est solide, comme les autres : un bloc invisible dans `maps/src/poly.map`, et les élèves en font le tour.
 
 **Changé par rapport au dessin de départ.** Les verres vides sont reposés debout, pas retournés ; seul le dernier finit sur la tête. Qui lit la fin d'une course n'est plus pris pour un absent : le serveur attend 30 secondes avant de croire quelqu'un parti, sinon « Revanche » partait sans lui. Les ordinateurs sont toujours des élèves, jamais des profs.
 
@@ -49,4 +49,4 @@ Deux équipes de trois, deux verres par joueur. J1 boit un verre, J2 un verre, J
 
 **Pas vérifié.** Un vrai téléphone, et le son avec une oreille humaine : les claps sont mesurés à 8 ms près sur l'ordinateur, mais des écouteurs Bluetooth ajoutent leur retard et seul le cercle le compense.
 
-**Ce qui manque.** La table ne bloque pas le passage (la carte n'a pas été touchée). Ceux qui passent voient la table, pas la course des autres. Rien ne dit à l'autre joueur qu'on a demandé la revanche. La basse qualité dessine le même public que la moyenne.
+**Ce qui manque.** Ceux qui passent voient la table, pas la course des autres. Rien ne dit à l'autre joueur qu'on a demandé la revanche. La basse qualité dessine le même public que la moyenne.

@@ -151,6 +151,8 @@ float outdoor() {
 }
 #endif
 float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+// what metal sends back of its room: how bright it is, and little of its colour. A panorama is one place of the room, and steel would turn brown or red with it
+vec3 brushed(vec3 c, float metal) { return mix(c, vec3(lum(c)), 0.75 * metal); }
 // photo(s, uv, foot): a single sample, where the anisotropic filter takes up to eight on what is seen at an angle. Up to
 // one level sharper than usual, for the floors. foot: footprint(uv), which several pictures share; what is larger on the
 // surface adds the logarithm of how much.
@@ -371,6 +373,9 @@ void main() {
 
 #ifdef HIGH
   Probes pr = probeLight(vWorld, Nf, N, reflect(-V, N), rough);
+#ifdef EVENING
+  pr.specular = brushed(pr.specular, metal);
+#endif
 #if defined(PROP) && !defined(EVENING)
   // its lightmap is the one of the floor around: turn it towards the light the room really sends on this side
   if (pr.ready > 0.5) lm *= clamp(lum(pr.flat_) / max(lum(probeLight(vWorld, vec3(0.0, 1.0, 0.0), vec3(0.0, 1.0, 0.0), V, 1.0).flat_), 0.004), 0.3, 1.7);
@@ -454,6 +459,7 @@ void main() {
   // last of all: a phone then has little to keep in mind while it works out the reflection, and none of it goes through its memory
   if (rough < 0.7 && matte < 0.5) {
     vec4 room = probeShine(vWorld, Nf, reflect(-V, normalize(mix(Nf, N, 0.6))), rough, outdoor());
+    room.rgb = brushed(room.rgb, metal);
     c += (room.rgb - pr.specular) * share * (room.a * smoothstep(0.7, 0.55, rough) * smoothstep(0.0, 0.12, lum(lm)));
   }
 #endif

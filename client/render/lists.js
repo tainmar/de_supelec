@@ -1,6 +1,6 @@
 // The panels of the student lists in the corridor of the clubs, and the lipdub screen in the opposite one.
 import * as THREE from '/vendor/three.module.js';
-import { pictureSentOnce } from './memory.js';
+import { paper, pictureSentOnce } from './memory.js';
 import { cutOrWrong } from './packed.js';
 import { LISTS, PANELS, PANEL_HEAD, SCREEN, yearsOf } from '/shared/lists.js';
 
@@ -102,7 +102,7 @@ function drawScreen(c, w, h) {
 export function hangLists(group, anisotropy, light) {
   const scale = light ? 6 : 12, logos = new Map();
   const hang = ({ x, n, y: [y0, y1], z: [z0, z1] }, draw, glow) => {
-    const w = y1 - y0, h = z1 - z0, cv = document.createElement('canvas'), c = cv.getContext('2d');
+    const w = y1 - y0, h = z1 - z0, c = paper(1, 1), cv = c.canvas;
     const paint = () => {
       cv.width = Math.round(w * scale); cv.height = Math.round(h * scale);
       c.scale(scale, scale);

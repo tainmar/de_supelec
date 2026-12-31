@@ -2,7 +2,7 @@
 // By hand, the page lives in its own time: __check.frame(ms) lets that much of it pass, then draws one frame, and the
 // server (started with --test) follows. The same inputs give the same game, however slow the computer is.
 export function inject({ seed }) {
-  const check = window.__check = { sockets: [], errors: [], gl: {}, frames: 0 };
+  const check = window.__check = { sockets: [], gl: {}, frames: 0 };
   const later = window.setTimeout.bind(window);
   check.wait = (ms) => new Promise((ok) => later(ok, ms)); // real time
   // Until everything asked of the graphics card is drawn, and what the picture says of the objects hidden by walls
@@ -58,17 +58,25 @@ export function inject({ seed }) {
   const levels = (n, format, w, h, deep) => { let b = 0; for (let i = 0; i < n; i++) b += size(format, Math.max(1, w >> i), Math.max(1, h >> i)) * deep; return b; };
   wrap('texStorage2D', ([t, n, f, w, h]) => put(t, levels(n, f, w, h, t === 0x8513 ? 6 : 1)));
   wrap('texStorage3D', ([t, n, f, w, h, d]) => put(t, levels(n, f, w, h, d)));
-  // a canvas sent with nothing on it: a wall that stays black
+  // A canvas sent with nothing on it: a wall that stays black. And one that is emptied once sent, without being drawn on what
+  // memory.js calls paper: the browser could have emptied it before.
   const small = Object.assign(document.createElement('canvas'), { width: 16, height: 16 }).getContext('2d', { willReadFrequently: true });
+  const sent = new WeakSet(), where = () => new Error().stack.split('\n').slice(4, 10).join(' ').replace(/https?:\/\/[^/]*/g, '');
   const full = (a) => {
     const from = a.at(-1);
     if (!(from instanceof HTMLCanvasElement)) return;
+    sent.add(from);
     small.clearRect(0, 0, 16, 16);
     if (from.width && from.height) small.drawImage(from, 0, 0, 16, 16);
-    if (!small.getImageData(0, 0, 16, 16).data.some(Boolean)) check.errors.push(`an empty picture was sent, ${from.width} x ${from.height}: ${new Error().stack.split('\n').slice(3, 9).join(' ').replace(/https?:\/\/[^/]*/g, '')}`);
+    if (!small.getImageData(0, 0, 16, 16).data.some(Boolean)) console.error(`an empty picture was sent, ${from.width} x ${from.height}: ${where()}`);
   };
   wrap('texImage2D', (a) => { full(a); if (a.length >= 9 && a[3] && a[4]) put(a[0], size(a[2], a[3], a[4])); });
   wrap('texSubImage2D', full);
+  const wide = Object.getOwnPropertyDescriptor(HTMLCanvasElement.prototype, 'width');
+  Object.defineProperty(HTMLCanvasElement.prototype, 'width', { ...wide, set(n) {
+    if (!n && sent.has(this) && this.getContext('2d')?.getContextAttributes().willReadFrequently === false) console.error(`a picture that is sent once is not on paper, ${this.width} x ${this.height}: ${where()}`);
+    wide.set.call(this, n);
+  } });
   wrap('compressedTexImage2D', (a) => put(a[0], size(a[2], a[3], a[4])));
   wrap('deleteTexture', ([x]) => { count.textures -= sizes.get(x) || 0; sizes.delete(x); });
   const buffers = new Map(), buffer = {};
@@ -141,7 +149,7 @@ export function inject({ seed }) {
     t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
   };
-  const guard = (f, ...a) => { try { f(...a); } catch (e) { check.errors.push(String(e?.stack ?? e)); } };
+  const guard = (f, ...a) => { try { f(...a); } catch (e) { console.error(String(e?.stack ?? e)); } };
   function pass(ms) {
     const end = now + ms;
     for (;;) {

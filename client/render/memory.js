@@ -50,6 +50,12 @@ export function drawOnce(renderer, scene, camera, like, except) {
   target.dispose();
 }
 
+// What draws a picture that will be sent once. The processor holds it: when the graphics card runs short, the browser empties
+// the canvases it keeps there, and the wall would stay black.
+export function paper(width, height) {
+  return Object.assign(document.createElement('canvas'), { width, height }).getContext('2d', { willReadFrequently: true });
+}
+
 // The canvas or the photo of a texture that will not change. With a renderer, sends it at once: a page that draws all its
 // pictures before it shows the first one needs room for all of them.
 export function pictureSentOnce(texture, renderer = null) {

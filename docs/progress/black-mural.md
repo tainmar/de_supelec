@@ -1,10 +1,10 @@
 ---
 title: The mural of the hall is never black
-status: ready
+status: in-progress
 priority: P2
 domain: bugs
 gpu: no
-assignee: none
+assignee: JustinPar
 files: client/render/world.js, client/render/memory.js, tools/check/
 ---
 

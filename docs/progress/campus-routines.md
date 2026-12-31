@@ -25,13 +25,14 @@ People who go somewhere for a reason: a queue at the restaurant, a lecture that 
 Written and tested; looked at in the hall at the break, in the lecture theatres, at the restaurant and its queue, in the library and in the club corridor.
 
 - A day: break, class (Boucherot and Ferrié), lunch, class (Blondel and Mesny), clubs, evening, morning, class (Ferrié and Mesny). Each room has its own, from the moment it opens (`crates/server/src/day.rs`).
-- 100 people instead of 46. They choose where to go by taste, which changes with the hour, walk there by the ways already computed, and take a seat that is free.
+- 100 people instead of 46, and the twelve regulars, who stay at their post. They choose where to go by taste, which changes with the hour, walk there by the ways already computed, and take a seat that is free.
 - At lunch they queue, take a tray and eat; nobody waits more than two and a half minutes. In the evening they go home to the halls of residence.
-- `crates/server/tests/day.rs` lives three whole days, second by second: where people are at each hour, at least six in sight at the south entrance 99 % of the time and never fewer than five, nobody stuck, on somebody else's seat or standing in somebody for long, and the same seed gives the same day.
+- `crates/server/tests/day.rs` lives eight whole days, second by second: where people are at each hour, at least six in sight at the south entrance 99 % of the time and never fewer than five, nobody stuck, on somebody else's seat or standing in somebody for long, and the same seed gives the same day.
 - Cost for the server with 24 visitors, over a whole day (`cargo test --release -p server --test cost -- --ignored --nocapture`): 5.3 ms of work a second for 100 people, 4.6 ms before for 46. That is 0.05 ms for each instead of 0.10.
 
 ## Not done
 
 - Nothing tells a visitor what hour it is on the campus.
+- The ways do not know the regulars: over two hours of the campus, passers-by were inside Mate-Yeux-Blanche or Make Sense L’Hermite for some twenty seconds.
 
 ![The break, the self-service at lunch, the restaurant, the club corridor in the evening](img/campus-routines.webp)

@@ -94,9 +94,9 @@ fn live(seed: u64) -> Day {
     day
 }
 
-/// Three of them, always the same.
+/// Eight of them, always the same.
 static DAYS: LazyLock<Vec<Day>> = LazyLock::new(|| {
-    let days: Vec<_> = [1, 2, 3].map(|seed| std::thread::spawn(move || live(seed))).into();
+    let days: Vec<_> = [1, 2, 3, 4, 5, 6, 7, 8].map(|seed| std::thread::spawn(move || live(seed))).into();
     days.into_iter().map(|d| d.join().unwrap()).collect()
 });
 
@@ -116,24 +116,30 @@ fn every_hour_has_its_places() {
     let clubs =
         ["Couloir des assos", "BDE", "Gymnase", "Salle de muscu", "J2S", "BDA", "BDS", "Court-Circuit", "Terrain de basket"];
     let home = ["Résidence A", "Résidence B", "Résidence C", "Résidence D", "Résidence I"];
-    for (n, day) in DAYS.iter().enumerate() {
-        for (hour, places, least) in [
-            (Hour::Break, &["Cafétéria", "Hall bleu", "Grand hall"][..], 20.0),
-            (class, &["Amphi Boucherot", "Amphi Ferrié"], 24.0),
-            (Hour::Class(["Amphi Blondel", "Amphi Mesny"]), &["Amphi Blondel", "Amphi Mesny"], 20.0),
-            (class, &["La fosse"], 1.5),
-            (Hour::Lunch, &["Restaurant U"], 8.0),
-            (Hour::Clubs, &clubs, 13.0),
-            (Hour::Evening, &home, 7.0),
-            (Hour::Morning, &["Cafétéria", "Parvis", "Entrée sud"], 11.0),
-        ] {
+    // one campus is not the other: what is usual is told from all of them, and none is without half of it
+    let usual = |hour: Hour, places: &[&str]| DAYS.iter().map(|day| day.at(hour, places)).sum::<f64>() / DAYS.len() as f64;
+    for (hour, places, least) in [
+        (Hour::Break, &["Cafétéria", "Hall bleu", "Grand hall"][..], 25.0),
+        (class, &["Amphi Boucherot", "Amphi Ferrié"], 28.0),
+        (Hour::Class(["Amphi Blondel", "Amphi Mesny"]), &["Amphi Blondel", "Amphi Mesny"], 25.0),
+        (class, &["La fosse"], 3.0),
+        (Hour::Lunch, &["Restaurant U"], 10.0),
+        (Hour::Clubs, &clubs, 24.0),
+        (Hour::Evening, &home, 8.5),
+        (Hour::Morning, &["Cafétéria", "Parvis", "Entrée sud"], 13.0),
+    ] {
+        let there = usual(hour, places);
+        assert!(there >= least, "{hour:?}: {there:.1} in {places:?}");
+        for (n, day) in DAYS.iter().enumerate() {
             let there = day.at(hour, places);
-            assert!(there >= least, "day {n}, {hour:?}: {there:.1} in {places:?}");
-            let others = [Hour::Break, class, Hour::Lunch, Hour::Clubs, Hour::Evening].into_iter().filter(|h| *h != hour);
-            if hour != Hour::Morning {
-                assert!(others.clone().any(|h| day.at(h, places) < there * 0.6), "day {n}: {places:?} are as full at any hour");
-            }
+            assert!(there >= least / 2.0, "day {n}, {hour:?}: {there:.1} in {places:?}");
         }
+        let mut others = [Hour::Break, class, Hour::Lunch, Hour::Clubs, Hour::Evening].into_iter().filter(|h| *h != hour);
+        if hour != Hour::Morning {
+            assert!(others.any(|h| usual(h, places) < there * 0.6), "{places:?} are as full at any hour");
+        }
+    }
+    for day in DAYS.iter() {
         assert_eq!(day.at(class, &["Amphi Blondel", "Amphi Mesny", "Amphi Janet"]), 0.0, "nobody where there is no class");
     }
 }

@@ -10,8 +10,8 @@ import { Tables, Sitter } from './seated.js';
 const LATE = 160;      // ms behind the players: two positions are needed to move between them
 const GONE = 700;      // ms without news of them, when there are some of the others: they are out of range
 const DEG = Math.PI / 180;
-// Units from the eye, 5, 10 and 25 metres, from which a lighter body is enough. On a computer, where they are seen larger, twice that.
-const LIGHTER = [197, 394, 984];
+// Units from the eye, 5, 10 and 18 metres, from which a lighter body is enough. On a computer, where they are seen larger: 10, 20 and 50.
+const LIGHTER = { phone: [197, 394, 700], computer: [394, 788, 1968] };
 // In a crowd, a phone only gives the whole body to so many of the nearest, and the whole head to so many. One more keeps it.
 const WHOLE = [2, 10];
 const SPARE = 6;       // more than the room there is, for those already in sight when nearer ones arrive
@@ -125,7 +125,7 @@ export class PeopleView {
   // room: how many bodies are drawn at once. far: units, nobody is drawn beyond. phone: a small screen. ball(): a football, for
   // those who have one under the arm
   constructor(scene, labels, { room, far, phone = false, ball }) {
-    Object.assign(this, { scene, labels, room, far, ball, phone, expected: null, lighter: LIGHTER.map((d) => d * (phone ? 1 : 2)) });
+    Object.assign(this, { scene, labels, room, far, ball, phone, expected: null, lighter: LIGHTER[phone ? 'phone' : 'computer'] });
     this.all = new Map();
     this.frustum = new THREE.Frustum(); this.m = new THREE.Matrix4(); this.sphere = new THREE.Sphere(new THREE.Vector3(), 46); this.box = new THREE.Box3();
     this.frame = 0;
@@ -236,7 +236,7 @@ export class PeopleView {
       // asks for their body and their clothes before they come into view. There is no hurry for those the phone cannot draw yet
       const soon = inView && drawn < this.room.now;
       if (open && (soon || behind)) p.waited = (p.waited ?? 0) + dt;
-      const ready = p.body || (p.seen || behind) && personReady(p.model, !(p.waited >= (p === guest ? EXPECTED : PATIENT)), soon || behind, p.id);
+      const ready = p.ready = p.body || (p.seen || behind) && personReady(p.model, !(p.waited >= (p === guest ? EXPECTED : PATIENT)), soon || behind, p.id);
       if (p.body?.standIn) personReady(p.model, false, soon);
       if (!inView && !behind) {
         this.hide(p);
@@ -250,13 +250,7 @@ export class PeopleView {
       if (!p.body) {
         if (built || !ready) continue; // one at a time: a new body takes a few ms
         built = true;
-        p.body = new Person(p.model, p.number, p.copy);
-        p.level = -1; // not chosen yet
-        if (p.costume) costume(p.body, p.costume);
-        if (p.ball) p.body.carry(this.ball());
-        else if (p.item) p.body.carry(accessory(p.item), p.item);
-        p.yaw = p.want;
-        this.scene.add(p.body.root);
+        this.embody(p);
       }
       p.shown = p.body.root.visible = inView;
       if (!inView) this.behind.push(p.body.root);
@@ -286,6 +280,19 @@ export class PeopleView {
       const every = rank >= this.room.now ? 4 : [1, 1, 2, 4][level];
       if ((this.frame + p.id) % every === 0) { p.body.update(p.late); p.late = 0; }
     }
+    // the nearest of those behind the player, one at a time too: on turning round, they are there at once
+    const next = !built && near.slice(0, this.room.now).find((p) => !p.body && p.ready && p.seen);
+    if (next) { this.embody(next); this.hide(next); }
+  }
+
+  embody(p) {
+    p.body = new Person(p.model, p.number, p.copy);
+    p.level = -1; // not chosen yet
+    if (p.costume) costume(p.body, p.costume);
+    if (p.ball) p.body.carry(this.ball());
+    else if (p.item) p.body.carry(accessory(p.item), p.item);
+    p.yaw = p.want;
+    this.scene.add(p.body.root);
   }
 
   // What they do on their chair, if they are on one: see seated.js.

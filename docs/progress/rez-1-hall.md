@@ -32,6 +32,6 @@ The walls are in `maps/src/residence-1.map`: the middle of the building, between
 
 Seen in pictures only, with a light of a few seconds. The compiled maps are not in this branch yet: they come with the final light, after `natural-sitting` (#101), which rewrites them too.
 
-Supposed, and to be corrected by whoever remembers: the material of the railing (thin bars, as in la fosse), the windows of the first floor, a closed roof without daylight from above. Not known: where the stairs were. None was built.
+Validated by Justin on pictures (31 December 2026): the railing of thin bars, the closed roof, no stairs, and the doors of the wings closed. Supposed: the windows of the first floor.
 
-Left: the answers of Justin, the light, `sight`, the paths, the same for the match in the residences, the full check and the QA.
+Left: the light, `sight`, the paths, the same for the match in the residences, the full check and the QA.

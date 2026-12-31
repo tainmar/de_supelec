@@ -1,10 +1,10 @@
 ---
 title: When the guide waits, the way to them shows on the floor
-status: ready
+status: in-progress
 priority: P2
 domain: gameplay
 gpu: no
-assignee: none
+assignee: JustinPar
 files: crates/server/src/guide.rs, crates/server/tests/guide.rs, client/
 ---
 

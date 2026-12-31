@@ -128,7 +128,7 @@ The same link works on mobile: the touch controls appear by themselves (`?touch=
 |---|---|
 | Left thumb | move: push a little to walk silently, all the way to run |
 | Right thumb | aim by sliding, including from the shoot, jump and other buttons |
-| **AUTO** | auto-fire: shoots as soon as the crosshair is on a visible enemy (on by default, tap to turn it off) |
+| **AUTO** | auto-fire: shoots when the crosshair stays on a visible enemy, at once from close, after a moment from afar (on by default, tap to turn it off) |
 | Buttons | shoot, jump, crouch (stays on), reload, scope / silencer / burst, drop the weapon |
 | Bottom bar | tap a weapon to take it |
 | Small plan | tap it to open the large one: a finger moves it, two zoom, a tap closes it |

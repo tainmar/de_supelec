@@ -33,7 +33,7 @@ Whoever has never been here is met by a student with a football, who shows them 
 
 When **Continuer** appears, press **E** again within 10 seconds for the rest of the story. Other visitors can hear and continue it too. Students also talk among themselves when someone is within earshot.
 
-The lines in `crates/server/data/lines.json` are fictional conversations inspired by memories of Gif in 2009–2010. Each array in `student`, `teacher`, `places` and `characters` follows one speaker, one press at a time. In `chatter`, two students alternate automatically. Keep each bubble under 110 characters.
+The lines in `crates/server/data/lines.json` are fictional conversations inspired by memories of Gif in 2009–2010. Each array in `student`, `teacher`, `places` and `characters` follows one speaker, one press at a time. In `chatter`, and in `between` for one place, two students alternate automatically; one who interrupts them hears the rest on leaving. `hours` is what they tell at one hour of the day of the campus (`Hour` in `day.rs`), `again` how they greet somebody they have already spoken to. Keep each bubble under 110 characters.
 
 To add someone visitors can find again, put their alias, role, model and position `[x, y, floor, yaw]` in `crates/server/data/characters.json`. Include the name of the place where it has paths. Give the same alias an entry in `characters` in the lines file. For two people who talk when a visitor comes near, set `partner` on the first speaker and put the alternating lines under that speaker’s alias in `pairs`. Pressing **E** on either one starts their own conversation. Restart the server after editing either file.
 

@@ -5,7 +5,7 @@ use serde_json::json;
 use server::hub::{Hub, Seat};
 use server::people::{Job, LINES, RENNES};
 use server::results::Diary;
-use sim::campus::GATES;
+use sim::campus::{GATES, PLACES};
 use sim::math::hypot;
 use std::path::Path;
 
@@ -94,7 +94,9 @@ fn rennes_has_its_people_who_keep_to_its_hours_and_say_nothing_of_gif() {
     let own = [&l.rennes.student, &l.rennes.chatter, &l.teacher];
     for line in &said {
         let known = own.iter().any(|stories| stories.iter().flatten().any(|s| s == line))
-            || [&l.bump, &l.flee, &l.late].iter().any(|s| s.contains(line));
+            || [&l.bump, &l.flee, &l.late, &l.again].iter().any(|s| s.contains(line));
         assert!(known, "{line}");
+        let gif = PLACES.iter().find(|p| line.contains(p.name));
+        assert!(gif.is_none() && !line.contains("RU"), "{line}");
     }
 }

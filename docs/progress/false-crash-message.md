@@ -1,10 +1,11 @@
 ---
 title: Two windows are not a crash
-status: in-progress
+status: done
 priority: P2
 domain: bugs
 gpu: no
 assignee: JustinPar
+merged: 2026-12-31 01:25
 files: client/quality.js, client/main.js, test/quality.test.mjs, tools/check/scenarios.mjs
 ---
 
@@ -27,3 +28,9 @@ Browsers only have these locks on a safe address (https, or this computer). Else
 The page asks for the locks before anything else: it waits for the answer 300 ms at most, and does as before without one.
 
 The scenario `quality` opens a second window while the first one arrives. With the code of before it fails: the second one says « Automatique (basse) ».
+
+## Proof
+
+- The scenario `quality` with and without a graphics card, and `test/quality.test.mjs`.
+- Approved by the QA. Real crashes are still told: while loading, three seconds after the arrival, twice in a row, beside a living window, with twelve windows out of twelve opened again at once, and when the graphics card is taken back.
+- What is left: `two-windows-leftovers`.

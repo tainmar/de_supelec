@@ -9,9 +9,10 @@ import { defineRailway, github, postgres, preserve, project, service } from "rai
 
 export default defineRailway(() => {
   // Nicknames reserved with an email address. In the same place as the game, in Europe.
-  const db = postgres("postgres", {
+  // With another name, even "postgres", applying this file would delete this database and create an empty one.
+  const db = postgres("Postgres", {
     region: "europe-west4-drams3a",
-    volume: { backupSchedules: ["DAILY", "WEEKLY"] },
+    volume: { backupSchedules: ["DAILY", "WEEKLY", "MONTHLY"] },
   });
 
   const game = service("game", {

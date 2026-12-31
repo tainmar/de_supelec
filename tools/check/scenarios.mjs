@@ -498,6 +498,69 @@ export const SCENARIOS = {
     await plays('turned back');
   },
 
+  // The back button of a phone closes what is open, wherever one is, and asks before it leaves.
+  async back(phone, { shot }) {
+    const back = async () => { await phone.page.evaluate(() => { history.back(); }); await sleep(150); await phone.frames(5); };
+    const shown = (id) => phone.visible('#' + id), steps = () => phone.page.evaluate(() => history.length);
+    const asks = async (where) => { // nothing is open: the pause menu, then on with the game
+      await back();
+      assert.ok(await shown('pauseMenu'), `${where}, with nothing open, it asks`);
+      await phone.page.locator('#resumeBtn').scrollIntoViewIfNeeded();
+      await phone.tap('#resumeBtn'); await sleep(150);
+      assert.ok(!await shown('pauseMenu') && await phone.page.evaluate(() => window.__S.connected), `${where}, one plays on`);
+    };
+    const closes = async (where, id, open) => {
+      await open(); await phone.frames(3);
+      assert.ok(await shown(id), `${where}, #${id} is open`);
+      await back();
+      assert.ok(!await shown(id) && await phone.page.evaluate(() => window.__S.connected), `${where}, it closes #${id}`);
+      assert.ok(!await shown('pauseMenu'), `${where}, and only that`);
+    };
+    const game = phone.page.url();
+    await phone.page.route('**/favicon.ico', (r) => r.fulfill({ status: 204 })); // that page says nothing of its icon
+    await phone.page.goto(phone.server.url + '/health'); // where one comes from
+    await phone.page.goto(game);
+    await phone.enter();
+    await phone.settle();
+    const before = await steps();
+    await asks('on the campus');
+    await closes('on the campus', 'questMenu', () => phone.tap('.t-quests'));
+    await closes('on the campus', 'plan', () => phone.tap('.t-map'));
+    await closes('on the campus', 'chatLine', () => phone.tap('.t-chat'));
+    await closes('on the campus', 'pauseMenu', () => phone.tap('.t-menu'));
+    for (let i = 0; i < 3; i++) { await phone.tap('.t-quests'); await phone.tap('#questClose'); }
+    assert.equal(await steps(), before, 'closing with the button on screen leaves nothing in the history');
+
+    await phone.page.evaluate(() => { window.__S.foot.play(); });
+    await phone.until(() => window.__S.foot.playing && window.__S.foot.last, { seconds: 30 });
+    await back();
+    assert.ok(await shown('footPause'), 'in football, it opens the pause');
+    await back();
+    assert.ok(!await shown('footPause') && await phone.page.evaluate(() => window.__S.foot.playing), 'and closes it');
+    await phone.tap('#footMenu'); await phone.tap('#footLeave'); await phone.frames(5);
+    await asks('back from football');
+
+    const { at, yaw } = await phone.page.evaluate(() => ({ at: [...window.__S.pc.at], yaw: window.__S.pc.yaw }));
+    await phone.stand(at, yaw); await phone.frames(20);
+    await closes('at the old computer', 'pcMenu', () => phone.tap('.t-action'));
+    await phone.tap('.t-action'); await phone.frames(5);
+    await phone.page.check('#privateInput');
+    await phone.page.locator('#createBtn').scrollIntoViewIfNeeded();
+    await phone.tap('#createBtn');
+    await phone.until(() => window.__S.connected && window.__S.mapReady && !window.__S.stroll && !document.getElementById('teamMenu').classList.contains('hidden'), { seconds: 120 });
+    await phone.tap('[data-team="CT"]');
+    await phone.until(() => window.__S.alive && window.__S.pred, { seconds: 20 });
+    await phone.seconds(2);
+    await closes('in a match', 'buyMenu', () => phone.tap('.t-buy'));
+    await closes('in a match', 'scoreboard', () => phone.tap('.t-score'));
+    await asks('in a match');
+    assert.equal(await steps(), before, 'one step in the history for the whole visit');
+    await shot('in a match', phone);
+
+    await back(); await back(); // twice: the first asks, the second leaves
+    await phone.page.waitForURL('**/health', { timeout: 5000 });
+  },
+
   // In and out of every mini-game twenty times, by the way back to the campus and by leaving it: no listener, no element,
   // no timer that repeats and no connection is left behind, and of the meshes and pictures it drew, no more are still held
   // after twenty times than after ten: those it keeps for the next time, not one per game played. The campus itself

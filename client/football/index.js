@@ -7,6 +7,7 @@ import { Stage, TEAMS, ground } from './stage.js';
 import { PITCH, toMap } from './floor.js';
 import { Controls } from './controls.js';
 import { floodlight } from '../render/evening.js';
+import { setAddress } from '../back.js';
 import { CLOSE_IDLE } from '/shared/constants.js';
 
 const $ = (id) => document.getElementById(id);
@@ -90,7 +91,7 @@ export default class Football {
       $('foot').classList.remove('hidden');
       this.said = '';
       this.game.enter();
-      history.replaceState(null, '', '/?foot=' + m.code);
+      setAddress('/?foot=' + m.code);
     } else if (m.t === 'roster') {
       this.humans = m.humans; this.names = m.names;
       this.stage?.setRoster(m.looks, new Map(m.humans.map((h) => [h.slot, h.name])));
@@ -192,7 +193,7 @@ export default class Football {
     $('foot').classList.add('hidden'); $('footPause').classList.add('hidden');
     $('footSay').classList.remove('on'); $('footFlair').classList.remove('on');
     this.game.lost();
-    history.replaceState(null, '', '/');
+    setAddress('/');
     return true;
   }
 

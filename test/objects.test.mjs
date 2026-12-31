@@ -80,6 +80,13 @@ test('a rounded box of a phone has half the points, no hole, and the same shape'
   }
 });
 
+test('on a phone, the long edges of a post are lit alike from one end to the other', () => {
+  const m = new Mesher(1);
+  m.use('chrome'); m.block([-0.8, -0.8, 0], [0.8, 0.8, 60], 0.3);
+  const [{ pos, nrm }] = Array.from(m.batches.values(), ({ pos, nrm }) => ({ pos: pos.done(), nrm: nrm.done() })), across = Array.from({ length: pos.length / 3 }, (_, i) => i).filter((i) => Math.abs(nrm[i * 3]) > 0.5 && Math.abs(nrm[i * 3 + 2]) > 0.5 && Math.abs(nrm[i * 3 + 1]) < 0.1);
+  assert.equal(across.length, 16, 'four sides, two ends, two edges each: ' + across.length);
+});
+
 test('turning a box adds no point to it, bending it does', () => {
   const count = (coarse, bend) => box(coarse, [-20, -10, 0], [20, 10, 10], 0.5, { bend })[0].pos.length;
   for (const coarse of [0, 1, 2]) {
@@ -146,7 +153,7 @@ test('a shape turned around an axis has no triangle without a surface, where it 
 });
 
 test('the shelves of the library are drawn bay by bay on a phone: only the nearest have to be whole', () => {
-  const entities = [0, 1, 2, 3].map((i) => ({ classname: 'env_prop', kind: 'stack', origin: `${60 + i * 100} 100 238`, angles: '0 0 0' })), count = (phone) => [...furnish(entities, () => [0, 0], 2, phone)].filter((b) => b?.material === 'palette').length;
+  const entities = [0, 1, 2, 3].map((i) => ({ classname: 'env_prop', kind: 'stack', origin: `${60 + i * 130} 100 238`, angles: '0 0 0' })), count = (phone) => [...furnish(entities, () => [0, 0], 2, phone)].filter((b) => b?.material === 'palette').length;
   assert.deepEqual([count(true), count(false)], [2, 1]);
 });
 

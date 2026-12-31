@@ -161,6 +161,8 @@ function touchedBy(sight, pos) {
 // further than reach.
 const MIRROR = { x: -867, y: [[2340, 2539], [2603, 3001]], z: [34, 150], room: [-869, 2336, -630, 3005], door: [-690, -634], name: 'muscu', reach: 900 };
 
+const HANDLES = 1600; // from how far a phone does not draw the handles of doors any more
+
 // Procedural textures with painted windows: their dark parts reflect like glass.
 const VEIL = new Set(['lab_rail']); // railings with thin bars, that would break up from afar
 const GLOSSY_DARK = new Set(['facade', 'vitres_nord', 'rez2_win', 'rez2_bay', 'rez1_facade', 'car_glass']);
@@ -824,7 +826,7 @@ export class WorldRenderer {
       if (ent.keys.targetname === 'cafe_service') this.cafeView = new CafeView(this.group, obj, ent, this.map.entities);
       if (ent.pivot) {
         const handles = this.buildDetails(ent), hinge = new THREE.Group();
-        if (handles.length) obj.add(...handles);
+        if (handles.length) obj.add(hinge.userData.handles = new THREE.Group().add(...handles));
         q2t([...ent.pivot, 0], hinge.position);
         obj.position.copy(hinge.position).negate();
         hinge.add(obj);
@@ -1216,11 +1218,15 @@ export class WorldRenderer {
     }
     for (const { mesh, room } of this.walls) mesh.visible = !view || view.intersectsBox(room);
     if (!this.fine.models) for (const { mesh, test } of this.details) mesh.visible = !test.hidden;
-    for (const { hinges, test } of this.doors) for (const h of hinges) h.visible = !!this.fine.models || !(test.hidden || test.out);
+    for (const { hinges, test } of this.doors) {
+      const whole = !!this.fine.models, seen = whole || !(test.hidden || test.out), near = whole || test.box.distanceToPoint(camera.position) < HANDLES;
+      for (const { userData: { handles } } of hinges) if (handles) handles.visible = near;
+      for (const h of hinges) h.visible = seen;
+    }
   }
 
   // All that showSeen() may hide.
-  kept() { return [...this.shown, ...this.details, ...this.walls].map(({ mesh }) => mesh).concat(this.doors.flatMap(({ hinges }) => hinges)); }
+  kept() { return [...this.shown, ...this.details, ...this.walls].map(({ mesh }) => mesh).concat(this.doors.flatMap(({ hinges }) => hinges.flatMap((h) => [h, h.userData.handles ?? []].flat()))); }
 
   showAll() {
     this.look(null);

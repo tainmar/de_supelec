@@ -106,12 +106,13 @@ function walker(url, name) {
   return () => { clearInterval(timer); ws.close(); };
 }
 
-// What the banner of a lost connection hides among these, at that size of the screen.
-const hiddenByCut = (phone, ...what) => phone.page.evaluate((what) => {
-  const box = document.getElementById('cut').getBoundingClientRect(), all = what.flatMap((s) => [...document.querySelectorAll(s)].filter((e) => e.checkVisibility({ visibilityProperty: true })));
+// What a banner hides among these, at that size of the screen.
+const hiddenBy = (phone, banner, ...what) => phone.page.evaluate(([banner, what]) => {
+  const box = document.getElementById(banner).getBoundingClientRect(), all = what.flatMap((s) => [...document.querySelectorAll(s)].filter((e) => e.checkVisibility({ visibilityProperty: true })));
   if (!box.width || !all.length) return ['nothing to see'];
   return all.filter((e) => { const r = e.getBoundingClientRect(); return r.left < box.right && r.right > box.left && r.top < box.bottom && r.bottom > box.top; }).map((e) => `${e.id || e.className} at ${innerWidth}x${innerHeight}`);
-}, what);
+}, [banner, what]);
+const hiddenByCut = (phone, ...what) => hiddenBy(phone, 'cut', ...what); // that of a lost connection
 
 export const SCENARIOS = {
   // Twenty-four people in the cafeteria, all in sight: what a phone draws then, and whether they are all there.
@@ -1385,6 +1386,21 @@ export const SCENARIOS = {
     await phone.until(() => window.__S.foot.playing && window.__S.foot.last, { seconds: 30 });
     await see('football', '#foot');
     await seeBanner('football', '.fscore', '#footHint');
+    // the first win: one opens the menu while the mission is announced
+    await phone.page.evaluate(() => { window.__S.foot.game.quest('foot'); });
+    assert.ok(await phone.visible('#questDone'), 'the mission is announced');
+    await phone.tap('#footMenu');
+    for (const [width, height] of [...SIZES, [568, 320]]) {
+      await phone.page.setViewportSize({ width, height });
+      await phone.frames(3);
+      const covered = await hiddenBy(phone, 'questDone', '#footPause .panel');
+      if (covered.length) bad.push(`the announced mission hides ${covered.join(', ')}`);
+      const small = await phone.page.evaluate(() => [...document.querySelectorAll('#footPause button')].filter((e) => e.getBoundingClientRect().height < 44).map((e) => `${e.id} is ${e.getBoundingClientRect().height} high`));
+      if (small.length) bad.push(`${small.join(', ')} at ${width}x${height}`);
+    }
+    await phone.page.setViewportSize({ width: phone.width, height: phone.height });
+    await phone.frames(1, 16, { drawn: true });
+    await shot('football, mission');
     assert.deepEqual(bad, []);
   },
 };

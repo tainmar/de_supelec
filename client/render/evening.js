@@ -174,7 +174,7 @@ export function dressBody(root) {
 // them and a strip that leads away from the sun, folded on each step of a staircase, TREADS of them at most. Each point lies on
 // what is below, laid by `lay`: across the way of the light, up from the feet, and along it (a part of the length for the strip).
 const SPOKES = 12, TREADS = 12, DISC = 1 + SPOKES, POINTS = DISC + 3 * 2 * TREADS;
-const AT_FEET = 22, BESIDE = 12; // how far the shadow of the feet goes, and the other one to each side
+const AT_FEET = 22, BESIDE = 14; // how far the shadow of the feet goes, and the other one to each side
 const STEP = 14, DROP = 90; // the highest step it climbs or goes down; how far below somebody who jumps the ground is looked for
 const PACE = 8; // between two looks at the ground along the strip: less than a step is deep
 const spokes = Array.from({ length: SPOKES }, (_, i) => [Math.cos((i / SPOKES) * Math.PI * 2), Math.sin((i / SPOKES) * Math.PI * 2)]);
@@ -188,8 +188,8 @@ export function flatShadow() {
 
 // Lays the shadow of somebody on what is under them. ground(x, y, from, to): the height of what is there between these two
 // heights of the map, or null; feet: [x, y, z]; away: the direction of the shadow on the map; long: its length. Where the ground
-// stops, at the edge of a table or in front of a wall, the shadow stops. Returns how high above the ground they are, or null
-// when there is none.
+// stops, at the edge of a table or in front of a wall, the shadow stops. Returns how high above the ground they are, and whether
+// it is level all around; null when there is none.
 const FLAT = flatShadow();
 export function lay(out, ground, [x, y, z], [ax, ay], long) {
   const height = (across, along, near, reach = STEP) => ground(x + ax * along + ay * across, y + ay * along - ax * across, near + reach, near - reach);
@@ -202,7 +202,7 @@ export function lay(out, ground, [x, y, z], [ax, ay], long) {
   const flat = [0, 3, 6, 9].every((i) => level(height(spokes[i][0] * AT_FEET, spokes[i][1] * AT_FEET, under)));
   let clear = flat;
   for (let t = PACE * 2; clear && t < long; t += PACE * 2) clear = level(height(0, t, under));
-  if (clear) return z - under;
+  if (clear) return { high: z - under, level: true };
 
   // the same ground, a slope at most, not another step
   const same = (h, was, far) => h !== null && Math.abs(h - was) < 1 + 0.55 * far;
@@ -230,12 +230,12 @@ export function lay(out, ground, [x, y, z], [ax, ay], long) {
     while (at < long && all.length < TREADS) {
       const next = Math.min(long, at + PACE), there = height(across, next, h), steep = there === null ? 0 : (there - h) / (next - at);
       if (same(there, h, next - at) && (rise === null || Math.abs(steep - rise) < 0.12)) { at = next; h = there; rise ??= steep; continue; }
-      // where it changes, to half a unit
+      // where it changes, as near as a picture shows it
       let on = at, off = next, last = h, then = there;
-      while (off - on > 0.5) { const t = (on + off) / 2, now = height(across, t, last); if (now !== null && Math.abs(now - last) < 1 + 0.2 * (t - on)) { on = t; last = now; } else { off = t; then = now; } }
+      while (off - on > 0.1) { const t = (on + off) / 2, now = height(across, t, last); if (now !== null && Math.abs(now - last) < 1 + 0.2 * (t - on)) { on = t; last = now; } else { off = t; then = now; } }
       all.push([from, first, on, last]);
       if (then === null) return all;
-      from = then < last ? off : on; at = off; first = h = then; rise = null;
+      from = at = off; first = h = then; rise = null;
     }
     if (all.length < TREADS) all.push([from, first, at, h]);
     return all;
@@ -261,7 +261,7 @@ export function lay(out, ground, [x, y, z], [ax, ay], long) {
       out.set([x, h0 - z, t0 / long], at + k * 3); out.set([x, h1 - z, t1 / long], at + 9 + k * 3);
     }
   });
-  return z - under;
+  return { high: z - under, level: false };
 }
 
 const shadowShape = () => {
@@ -275,14 +275,15 @@ const shadowShape = () => {
 let shape = null;
 
 export function castShadow() {
-  const spots = { value: FLAT }, high = { value: 0 };
+  const spots = { value: FLAT }, high = { value: 0 }, laid = { value: new THREE.Vector4() };
   const m = new THREE.ShaderMaterial({
-    uniforms: { ...SUN, get sunOn() { return SUN.sunOn; }, spots, high }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4,
+    uniforms: { ...SUN, get sunOn() { return SUN.sunOn; }, spots, high, laid }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4,
     side: THREE.FrontSide, // the front of a step, seen from behind it, would come through the step
     blending: THREE.MultiplyBlending,
     vertexShader: /* glsl */`
       uniform vec3 sunDir;
       uniform vec3 spots[${POINTS}];
+      uniform vec4 laid; // where they stood when it was, and 1 where it must stay: only its picture goes along with them over the steps
       varying vec2 vAt; // across, and along the shadow: 0 at the feet, 1 at the head
       varying float vFeet; // 1 on the disc, 0 on the strip
       varying vec3 vPlace;
@@ -292,8 +293,10 @@ export function castShadow() {
         vec3 spot = spots[int(position.x)];
         vFeet = position.x < ${DISC}.0 - 0.5 ? 1.0 : 0.0;
         vec2 at = vec2(spot.x, vFeet > 0.5 ? spot.z : spot.z * (len + 8.0));
-        vec4 feet = modelMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-        vPlace = feet.xyz + vec3(away.x * at.y - away.y * at.x, spot.y + 0.7, away.y * at.y + away.x * at.x);
+        vec3 feet = (modelMatrix * vec4(0.0, 0.0, 0.0, 1.0)).xyz, from = laid.w > 0.5 ? laid.xyz : feet;
+        vPlace = from + vec3(away.x * at.y - away.y * at.x, spot.y + 0.4, away.y * at.y + away.x * at.x);
+        vec2 moved = from.xz - feet.xz;
+        at += vec2(dot(moved, vec2(-away.y, away.x)), dot(moved, away));
         vAt = vec2(at.x, at.y / len);
         gl_Position = projectionMatrix * viewMatrix * vec4(vPlace, 1.0);
       }`,
@@ -328,11 +331,11 @@ export function castShadow() {
   const mesh = new THREE.Mesh(shape ??= shadowShape(), m);
   mesh.frustumCulled = false;
   mesh.renderOrder = 1;
-  mesh.onGround = { spots, high, at: null, own: null };
+  mesh.onGround = { spots, high, laid, at: null, own: null };
   return mesh;
 }
 
-// What is under a place, kept: a staircase that everybody takes is looked at once. In squares of two units, looked at a little
+// What is under a place, kept: a staircase that everybody takes is looked at once. In squares of one unit, looked at a little
 // beside their middle: walls and steps stand on whole numbers, and a trace along a face is inside it.
 const known = new Map();
 let of = null, since = 0;
@@ -340,10 +343,10 @@ function groundOf(world) {
   const now = performance.now();
   if (of !== world || now - since > 15000) { known.clear(); of = world; since = now; } // a door has opened, meanwhile
   return (x, y, from, to) => {
-    const i = Math.floor(x / 2), j = Math.floor(y / 2), top = Math.ceil(from / 4), key = ((i + 8192) * 16384 + j + 8192) * 1024 + top + 512;
+    const i = Math.floor(x), j = Math.floor(y), top = Math.ceil(from / 4), key = ((i + 8192) * 16384 + j + 8192) * 1024 + top + 512;
     let h = known.get(key);
     if (h === undefined) {
-      const t = world.traceLine([i * 2 + 1.13, j * 2 + 0.87, top * 4], [i * 2 + 1.13, j * 2 + 0.87, top * 4 - 2 * STEP - 4]);
+      const t = world.traceLine([i + 0.53, j + 0.47, top * 4], [i + 0.53, j + 0.47, top * 4 - 2 * STEP - 4]);
       known.set(key, h = t.startsolid || t.fraction === 1 ? null : t.endpos[2]);
     }
     return h !== null && h >= to ? h : null;
@@ -351,20 +354,21 @@ function groundOf(world) {
 }
 
 // The shadow of a body follows what it stands on. feet: [x, y, z] on the map; near: how far they have to move for it to be laid
-// again. Says whether it was.
-export function layShadow(mesh, world, feet, near = 1.5) {
+// again, where the ground is not level: less than what the strip has to spare on each side; twice that on a level floor. Says whether it was.
+export function layShadow(mesh, world, feet, near = 2) {
   const mine = mesh?.onGround;
-  if (!mine || (mine.at && Math.hypot(feet[0] - mine.at[0], feet[1] - mine.at[1], feet[2] - mine.at[2]) < near)) return false;
+  if (!mine || (mine.at && Math.abs(feet[2] - mine.at[2]) < 1 && Math.hypot(feet[0] - mine.at[0], feet[1] - mine.at[1]) < (mine.laid.value.w ? near : near * 2))) return false;
   const { x, y, z } = SUN.sunDir.value, flat = Math.hypot(x, z) || 1, long = Math.min((70 * flat) / Math.max(y, 0.05), 330) + 8, beside = groundOf(world);
-  const high = lay(mine.own ??= new Float32Array(POINTS * 3), (px, py, from, to) => {
+  const how = lay(mine.own ??= new Float32Array(POINTS * 3), (px, py, from, to) => {
     if (px !== feet[0] || py !== feet[1]) return beside(px, py, from, to);
     const t = world.traceLine([px, py, from], [px, py, to]); // right under them, as far as it is
     return t.startsolid || t.fraction === 1 ? null : t.endpos[2];
   }, feet, [-x / flat, z / flat], long);
   mine.at = feet.slice();
-  mine.spots.value = high === null ? FLAT : mine.own;
-  mine.high.value = high ?? 0;
-  mesh.visible = high !== null;
+  mine.spots.value = how ? mine.own : FLAT;
+  mine.high.value = how?.high ?? 0;
+  mine.laid.value.set(feet[0], feet[2], -feet[1], how && !how.level ? 1 : 0);
+  mesh.visible = !!how;
   return true;
 }
 

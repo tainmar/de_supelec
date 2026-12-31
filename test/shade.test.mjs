@@ -14,11 +14,11 @@ const points = (out, feet) => Array.from({ length: out.length / 3 }, (_, i) => {
   const strip = i >= 13, [across, up, t] = out.subarray(i * 3, i * 3 + 3), along = strip ? t * LONG : t;
   return { strip, x: feet[0] + away[0] * along + away[1] * across, y: feet[1] + away[1] * along - away[0] * across, z: feet[2] + up };
 });
-const laid = (floor, feet) => { const out = flatShadow(), high = lay(out, on(floor), feet, away, LONG); return { high, all: points(out, feet) }; };
+const laid = (floor, feet) => { const out = flatShadow(), how = lay(out, on(floor), feet, away, LONG); return { high: how?.high ?? null, level: how?.level, all: points(out, feet) }; };
 
 test('on a level floor the shadow is whole, and flat', () => {
-  const { high, all } = laid(() => 10, [0, 0, 10]);
-  assert.equal(high, 0);
+  const { high, level, all } = laid(() => 10, [0, 0, 10]);
+  assert.deepEqual([high, level], [0, true]);
   assert.ok(all.every((p) => p.z === 10));
   assert.ok(Math.max(...all.map((p) => p.x)) === LONG && Math.max(...all.filter((p) => !p.strip).map((p) => Math.hypot(p.x, p.y))) > 21.9);
 });
@@ -40,10 +40,10 @@ test('on stairs it is folded on each step, up and down, straight or askew', () =
     const z = stairs(...feet), { high, all } = laid(stairs, [...feet, z]);
     assert.equal(high, 0);
     // on a step, or right at its edge
-    for (const p of all) assert.ok([0, 0.7, -0.7].some((d) => Math.abs(p.z - stairs(p.x + d, p.y)) < 0.01), `${name}: ${p.z} at ${p.x.toFixed(1)} ${p.y.toFixed(1)}, a step at ${stairs(p.x, p.y)}`);
+    for (const p of all) assert.ok([0, 0.1, -0.1].some((d) => Math.abs(p.z - stairs(p.x + d, p.y)) < 0.01), `${name}: ${p.z} at ${p.x.toFixed(1)} ${p.y.toFixed(1)}, a step at ${stairs(p.x, p.y)}`);
     // the middle of it is whole: from one point to the next, either along a step or straight up its front
     const middle = all.filter((p, i) => p.strip && (i - 13) % 3 === 1);
-    for (const [i, q] of middle.slice(1).entries()) assert.ok(Math.abs(q.z - middle[i].z) < 0.01 || Math.hypot(q.x - middle[i].x, q.y - middle[i].y) < 1, `${name}: a slope between two steps`);
+    for (const [i, q] of middle.slice(1).entries()) assert.ok(Math.abs(q.z - middle[i].z) < 0.01 || Math.hypot(q.x - middle[i].x, q.y - middle[i].y) < 0.11, `${name}: a slope between two steps`);
     assert.ok(middle.at(-1).x - feet[0] > 150, `${name}: it stops after ${(middle.at(-1).x - feet[0]).toFixed(0)}`);
   }
 });
@@ -73,7 +73,7 @@ test('on a table of the cafeteria, on the steps of the south entrance and on the
     if (z === null) continue;
     seen++;
     const out = flatShadow(), feet = [x, y, z];
-    assert.ok(Math.abs(lay(out, ground, feet, away, LONG)) < 0.1);
+    assert.ok(Math.abs(lay(out, ground, feet, away, LONG).high) < 0.1);
     for (const p of points(out, feet)) { // a little nearer: right on the face of a wall is inside it
       const h = ground(p.x + (feet[0] - p.x) * 0.02, p.y + (feet[1] - p.y) * 0.02, p.z + 14, p.z - 6);
       assert.ok(h !== null, `in the air at ${p.x.toFixed(1)} ${p.y.toFixed(1)} ${p.z.toFixed(1)}, from ${feet.map(Math.round)}`);
@@ -90,6 +90,7 @@ test('on the steps of the south entrance, it goes up them, one after the other',
     const out = mesh.onGround.spots.value, heights = new Set(Array.from({ length: 24 }, (_, j) => Math.round(out[(13 + j * 3 + 1) * 3 + 1])));
     assert.ok(heights.size >= 4, `at ${x}: ${[...heights].join(', ')}`);
     assert.ok(!layShadow(mesh, world, [x + 0.5, -2130, 200.8]), 'not laid again for half a unit');
+    assert.deepEqual(mesh.onGround.laid.value.toArray(), [x, 200.8, 2130, 1], 'and it stays on the steps meanwhile');
   }
   sun.copy(was);
 });

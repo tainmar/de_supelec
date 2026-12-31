@@ -72,6 +72,7 @@ class PM {
     this.world = world;
     this.boxes = opts.boxes || null;
     this.maxspeed = opts.maxspeed;
+    this.follows = !!opts.follows;
     this.frametime = TICK_DT;
     this.buttons = cmd.buttons | 0;
     this.fmove = cmd.fmove;
@@ -328,6 +329,12 @@ class PM {
     }
   }
 
+  // On the campus, the feet follow the stairs down as they do up. In a match one falls from each step to the next, as in CS 1.6.
+  stepDown() {
+    const o = this.ps.origin, tr = this.trace(o, [o[0], o[1], o[2] - MOVE.stepsize]);
+    if (tr.fraction < 1 && !tr.startsolid && !tr.allsolid && tr.normal[2] >= 0.7) { o[0] = tr.endpos[0]; o[1] = tr.endpos[1]; o[2] = tr.endpos[2]; }
+  }
+
   airMove() {
     const { wishdir, wishspeed } = this.wish();
     this.airAccelerate(wishdir, wishspeed, MOVE.airaccelerate);
@@ -503,8 +510,12 @@ class PM {
         this.friction();
       }
       this.checkVelocity();
-      if (ps.onground !== -1) this.walkMove();
-      else this.airMove();
+      if (ps.onground !== -1) {
+        this.walkMove();
+        if (this.follows) this.stepDown();
+      } else {
+        this.airMove();
+      }
       this.categorizePosition();
       this.checkVelocity();
       this.fixupGravityVelocity();
@@ -519,7 +530,7 @@ class PM {
 }
 
 // cmd: { buttons, fmove, smove, pitch, yaw }
-// opts: { maxspeed, boxes }
+// opts: { maxspeed, boxes, follows }: see stepDown for the last one
 export function playerMove(ps, cmd, world, opts) {
   // Like GoldSrc, oldButtons only tracks JUMP and DUCK (maintained inside the move code).
   const pm = new PM(ps, cmd, world, opts);

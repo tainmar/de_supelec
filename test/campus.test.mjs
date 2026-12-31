@@ -3,6 +3,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PLACES, amphiAction, placeAt } from '../shared/places.js';
 import { Doors } from '../shared/doors.js';
+import { BTN, MOVE } from '../shared/constants.js';
+import { newSimState, simulateCmd } from '../shared/sim.js';
+import { StepSmoother } from '../client/feel.js';
 import { openMap, assertUpToDate, reachable, stroll, near, assertNoHole } from './map-tools.mjs';
 
 const campus = openMap('campus');
@@ -65,6 +68,57 @@ test('north entrance: out of the hall, down both flights of stairs, along the Ja
   const way = [[1181, 3800, 274], [1181, 4060, 274], [1000, 4330, 274], [1181, 4500, 270], [1181, 4650, 225], [1181, 4850, 190], [1181, 5080, 134], [1181, 5390, 120], [0, 5390, 98], [-2590, 5391, 98], [-3200, 5020, 98], [-3420, 4640, 98]];
   near(stroll(campus, ...way), 61);
   near(stroll(campus, ...way.toReversed()), 237);
+});
+
+// Down or up a flight, as the browser does it: whether the feet left the ground, and the largest move of the view in a tick.
+function flight(way, speed, unarmed) {
+  const s = newSimState(), cam = new StepSmoother(), seen = { flying: 0, drop: 0, view: 0, ticks: 0 };
+  const go = (buttons, yaw) => simulateCmd(s, { seq: 1, buttons, yaw, pitch: 0, slot: 0 }, { world: campus.world, boxes: [], unarmed });
+  s.origin = [...way[0]];
+  for (let i = 0; i < 40; i++) go(0, 0);
+  for (const [x, y] of way.slice(1)) while (Math.hypot(x - s.origin[0], y - s.origin[1]) > 12) {
+    assert.ok(seen.ticks++ < 3000, `stuck at ${s.origin.map(Math.round)}`);
+    const z = s.origin[2], ground = s.onground !== -1, eye = z + cam.offset;
+    go(BTN.FORWARD | speed, Math.atan2(y - s.origin[1], x - s.origin[0]) * 180 / Math.PI);
+    if (s.onground === -1) seen.flying++;
+    cam.tick(s.origin[2] - z, ground && s.onground !== -1);
+    seen.drop = Math.max(seen.drop, z - s.origin[2]);
+    seen.view = Math.max(seen.view, Math.abs(s.origin[2] + cam.offset - eye));
+  }
+  return { ...seen, feet: s.origin[2] };
+}
+const FLIGHTS = {
+  RU: [[610, -1130, 274], [610, -620, 54]],
+  'north entrance': [[1000, 4330, 274], [1181, 4500, 270], [1181, 4650, 225], [1181, 4850, 190], [1181, 5080, 134]],
+  fosse: [[2193, 3580, 274], [2193, 3840, 160]],
+};
+
+test('down the stairs of the campus, the feet are on every step and the view goes down as gently as up', () => {
+  for (const [name, down] of Object.entries(FLIGHTS)) for (const [speed, gentle] of [[BTN.WALK, 2], [0, 3.5], [BTN.SPRINT, 8]]) {
+    const there = flight(down, speed, true), back = flight(down.toReversed(), speed, true), what = `${name}, buttons ${speed}`;
+    assert.equal(there.flying, 0, `${what}: ${there.flying} ticks in the air out of ${there.ticks}`);
+    assert.equal(back.flying, 0, what);
+    assert.ok(there.drop <= MOVE.stepsize, `${what}: ${there.drop} in a tick`);
+    assert.ok(there.view < gentle, `${what}: the view goes down by ${there.view} in a tick, ${back.view} on the way up`);
+  }
+});
+
+test('in a match, one still falls from each step to the next, as in CS 1.6', () => {
+  assert.ok(flight(FLIGHTS.RU, 0, false).flying > 50);
+});
+
+test('without a weapon, one still falls off the stage of the Janet theatre, and jumps as high as in a match', () => {
+  const off = flight([[-940, 5136, 160], [-820, 5136, 130]], 0, true);
+  assert.ok(off.flying > 10, `${off.flying} ticks in the air`);
+  const top = (unarmed) => {
+    const s = newSimState(), go = (buttons) => simulateCmd(s, { seq: 1, buttons, yaw: 0, pitch: 0, slot: 0 }, { world: campus.world, boxes: [], unarmed });
+    s.origin = [1181, 3800, 274];
+    for (let i = 0; i < 40; i++) go(0);
+    const from = s.origin[2];
+    return Math.max(...Array.from({ length: 40 }, (_, i) => { go(i < 2 ? BTN.JUMP : 0); return s.origin[2] - from; }));
+  };
+  assert.ok(top(true) > 40);
+  assert.equal(top(true), top(false));
 });
 
 test('the wood lies three metres down: its bank is walked down and up again', () => {

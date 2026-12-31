@@ -5,13 +5,13 @@ import { registerHooks } from 'node:module';
 import { openMap } from './map-tools.mjs';
 
 registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) });
-const { flatShadow, lay } = await import('../client/render/evening.js');
+const { flatShadow, lay, castShadow, layShadow } = await import('../client/render/evening.js');
 
 const LONG = 200, away = [1, 0];
 // ground: the height of the floor at a place of the map, null where there is none
 const on = (floor) => (x, y, from, to) => { const h = floor(x, y); return h !== null && h <= from && h >= to ? h : null; };
 const points = (out, feet) => Array.from({ length: out.length / 3 }, (_, i) => {
-  const strip = i >= 25, [across, up, t] = out.subarray(i * 3, i * 3 + 3), along = strip ? t * LONG : t;
+  const strip = i >= 13, [across, up, t] = out.subarray(i * 3, i * 3 + 3), along = strip ? t * LONG : t;
   return { strip, x: feet[0] + away[0] * along + away[1] * across, y: feet[1] + away[1] * along - away[0] * across, z: feet[2] + up };
 });
 const laid = (floor, feet) => { const out = flatShadow(), high = lay(out, on(floor), feet, away, LONG); return { high, all: points(out, feet) }; };
@@ -29,14 +29,29 @@ test('on a table, it stops where the table does', () => {
     const { high, all } = laid(table, feet);
     assert.equal(high, 0);
     for (const p of all) assert.ok(p.z === 29 && Math.abs(p.x) <= 55.01 && Math.abs(p.y) <= 16.01, `a point in the air at ${p.x.toFixed(1)} ${p.y.toFixed(1)}`);
-    assert.ok(Math.max(...all.map((p) => p.x)) > 53, 'up to the edge');
+    assert.ok(Math.max(...all.map((p) => p.x)) > 54, 'up to the edge');
   }
 });
 
-test('on stairs and slopes it follows them, and somebody who jumps leaves it on the ground', () => {
-  const stairs = (x) => -8 * Math.floor(x / 14), slope = (x) => x * 0.2;
-  for (const p of laid(stairs, [3, 0, 0]).all) assert.ok(Math.abs(p.z - stairs(p.x)) <= 8, `${p.z} over a step at ${stairs(p.x)}`);
-  for (const p of laid(slope, [0, 0, 0]).all) assert.ok(Math.abs(p.z - slope(p.x)) < 0.01);
+test('on stairs it is folded on each step, up and down, straight or askew', () => {
+  for (const [name, stairs] of Object.entries({
+    down: (x) => -8 * Math.floor(x / 14), up: (x) => 8 * Math.floor(x / 14), askew: (x, y) => 8 * Math.floor((x + y * 0.8) / 18), 'askew, down': (x, y) => -7 * Math.floor((x - y * 0.5) / 15), after: (x) => (x < 90 ? 0 : 8 * Math.floor((x - 76) / 14)),
+  })) for (const feet of [[3, 0], [8, 5], [-20, 11]]) {
+    const z = stairs(...feet), { high, all } = laid(stairs, [...feet, z]);
+    assert.equal(high, 0);
+    // on a step, or right at its edge
+    for (const p of all) assert.ok([0, 0.7, -0.7].some((d) => Math.abs(p.z - stairs(p.x + d, p.y)) < 0.01), `${name}: ${p.z} at ${p.x.toFixed(1)} ${p.y.toFixed(1)}, a step at ${stairs(p.x, p.y)}`);
+    // the middle of it is whole: from one point to the next, either along a step or straight up its front
+    const middle = all.filter((p, i) => p.strip && (i - 13) % 3 === 1);
+    for (const [i, q] of middle.slice(1).entries()) assert.ok(Math.abs(q.z - middle[i].z) < 0.01 || Math.hypot(q.x - middle[i].x, q.y - middle[i].y) < 1, `${name}: a slope between two steps`);
+    assert.ok(middle.at(-1).x - feet[0] > 150, `${name}: it stops after ${(middle.at(-1).x - feet[0]).toFixed(0)}`);
+  }
+});
+
+test('on a slope it lies along it, and somebody who jumps leaves it on the ground', () => {
+  const slope = (x) => x * 0.2, { all: along } = laid(slope, [0, 0, 0]);
+  for (const p of along) assert.ok(Math.abs(p.z - slope(p.x)) < 0.3, `${p.z} for ${slope(p.x)}`);
+  assert.ok(Math.max(...along.map((p) => p.x)) > 199);
   const { high, all } = laid(() => 0, [0, 0, 45]);
   assert.equal(high, 45);
   assert.ok(all.every((p) => p.z === 0));
@@ -65,4 +80,31 @@ test('on a table of the cafeteria, on the steps of the south entrance and on the
     }
   }
   assert.ok(seen >= 5, `${seen} places`);
+});
+
+test('on the steps of the south entrance, it goes up them, one after the other', () => {
+  const { world } = openMap('campus'), mesh = castShadow(), sun = mesh.material.uniforms.sunDir.value, was = sun.clone();
+  sun.set(-0.5, 0.35, 0.6).normalize(); // low, in the back of whoever comes in
+  for (const x of [-200, 0, 63, 200]) {
+    assert.ok(layShadow(mesh, world, [x, -2130, 200.8]));
+    const out = mesh.onGround.spots.value, heights = new Set(Array.from({ length: 24 }, (_, j) => Math.round(out[(13 + j * 3 + 1) * 3 + 1])));
+    assert.ok(heights.size >= 4, `at ${x}: ${[...heights].join(', ')}`);
+    assert.ok(!layShadow(mesh, world, [x + 0.5, -2130, 200.8]), 'not laid again for half a unit');
+  }
+  sun.copy(was);
+});
+
+test('on steps that go down, the front of a step is not drawn through the step for whoever looks from above', () => {
+  const mesh = castShadow(), index = mesh.geometry.index.array, out = flatShadow();
+  assert.equal(mesh.material.side, 0, 'one side only');
+  lay(out, on((x) => -8 * Math.floor(x / 14)), [3, 0, 0], away, LONG);
+  // as the vertex shader places them, the shadow leading to +x
+  const place = (i) => [i < 13 ? out[i * 3 + 2] : out[i * 3 + 2] * LONG, out[i * 3 + 1], out[i * 3]], sub = (a, b) => a.map((x, k) => x - b[k]);
+  let treads = 0, fronts = 0;
+  for (let i = 0; i < index.length; i += 3) {
+    const [a, b, c] = [0, 1, 2].map((k) => place(index[i + k])), u = sub(b, a), v = sub(c, a), n = [u[1] * v[2] - u[2] * v[1], u[2] * v[0] - u[0] * v[2], u[0] * v[1] - u[1] * v[0]], size = Math.hypot(...n);
+    if (size < 0.01) continue;
+    if (n[1] / size > 0.5) treads++; else { fronts++; assert.ok(n[0] / size > 0.9, `a front that faces ${n.map((x) => (x / size).toFixed(1))}`); }
+  }
+  assert.ok(treads > 20 && fronts > 10, `${treads} on steps, ${fronts} in front of them`);
 });

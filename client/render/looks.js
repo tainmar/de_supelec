@@ -27,6 +27,10 @@ function among(colours, r, was, least, most) {
   return can[Math.floor(r * can.length)] ?? null;
 }
 
+// How much of the light and dark of the picture is left on a cloth of another colour: all of it on a darker one, less on a
+// lighter one. The shine of black leather would make blots on a pink jacket.
+export const softness = (was, colour) => Math.max(0.4, Math.min(1, (was / lightOf(colour)) ** 0.4));
+
 // The tops of those who have the same body, in the order of their numbers: the first one keeps that of the picture, and each
 // of the others is told from those before, as long as there are colours for it. From afar, it is all one sees of them.
 const TOLD = 0.2, far = (a, b) => Math.hypot(...['r', 'g', 'b'].map((k) => Math.sqrt(a[k]) - Math.sqrt(b[k]))); // as the eye sees it

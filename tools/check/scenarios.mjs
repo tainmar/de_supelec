@@ -1731,6 +1731,8 @@ export const SCENARIOS = {
         tell('download', bytes); tell('requests', requests);
         seen.push(`day ${seed}: ${(bytes / 1e6).toFixed(2)} MB, ${requests} files, ${people} people in sight`);
         assert.ok(people >= 7, `the first people are there: ${seen.at(-1)}`);
+        const files = await phone.page.evaluate(() => performance.getEntriesByType('resource').map((e) => new URL(e.name).pathname).filter((f) => f.startsWith('/client/assets/')));
+        assert.deepEqual(files.filter((f, i) => files.indexOf(f) < i), [], 'nothing is asked for twice');
         first.problems.push(...phone.problems, ...server.said);
         await phone.close();
       } finally { server.stop(); }

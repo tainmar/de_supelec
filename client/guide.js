@@ -91,10 +91,10 @@ export const WORDS = {
 const RING = { talk: 'action', door: 'action', play: 'action', run: 'sprint' }; // the button that is meant
 
 export class Guide {
-  // send(message); people, labels: see people.js; keys(): the letters that move; touch(): with fingers?; trail: the line
-  // of light on the floor (render/trail.js); floor(x, y, z): the height of the ground near there
-  constructor({ store, send, people, labels, keys, touch, trail, floor }) {
-    Object.assign(this, { store, send, people, labels, keys, touch, trail, floor, lesson: null, who: null, asked: false, v: new THREE.Vector3() });
+  // send(message); people, labels: see people.js; keys(): the letters that move; touch(): with fingers?; floor(x, y, z):
+  // the height of the ground near there
+  constructor({ store, send, people, labels, keys, touch, scene, floor }) {
+    Object.assign(this, { store, send, people, labels, keys, touch, scene, floor, trail: null, lesson: null, who: null, asked: false, v: new THREE.Vector3() });
     const $ = (id) => document.getElementById(id);
     this.el = { hint: $('guideHint'), text: $('guideText'), skip: $('guideSkip'), thumb: $('guideThumb'), mark: $('guideMark') };
     const button = document.querySelector('#touchPad [data-t="action"]');
@@ -106,7 +106,11 @@ export class Guide {
   get on() { return !!this.lesson; }
   get arrived() { return this.lesson?.stage === 'there'; } // in the gym
 
-  start() { Object.assign(this, { lesson: new Lesson(), who: null, asked: false, away: true }); }
+  start() {
+    Object.assign(this, { lesson: new Lesson(), who: null, asked: false, away: true });
+    // the line of light on the floor, for them only
+    import('./render/trail.js').then(({ Trail }) => { this.trail ??= new Trail(this.scene); }, () => { /* no network: the guide waits and calls all the same */ });
+  }
 
   // A stage has just begun, says the server. id: who comes
   stage(name, id) {
@@ -121,7 +125,7 @@ export class Guide {
   }
 
   // The guide waits, out of sight: the way to them, from the newcomer, or nothing once they see each other.
-  way(points) { if (this.lesson) this.trail.show(points, this.floor); }
+  way(points) { if (this.lesson) this.trail?.show(points, this.floor); }
 
   never() { try { this.store?.setItem(KEY, OVER); } catch { /* storage unavailable */ } } // comes back
 
@@ -138,7 +142,7 @@ export class Guide {
   leave() { // the campus
     this.lesson = null;
     this.people.expected = null;
-    this.trail.hide();
+    this.trail?.hide();
     this.show(null);
     this.point(null);
   }
@@ -152,10 +156,13 @@ export class Guide {
     const p = this.who === null ? null : this.people.known(this.who), at = p?.pos ?? null; // nobody, as long as one cannot see them
     const away = at && Math.hypot(at[0] - me.pos[0], at[1] - me.pos[1]);
     const action = me.action === 'talk' && me.person !== p ? null : me.action;
-    this.trail.update(dt, [me.pos[0], me.pos[1], me.pos[2] - 36]);
-    const gesture = this.lesson.step(dt, { ...me, away, waits: !!at && p.speed < 12, line: this.trail.wanted, action });
+    const feet = [me.pos[0], me.pos[1], me.pos[2] - 36], line = this.trail?.ahead(feet) ?? null;
+    this.trail?.update(dt, feet);
+    const gesture = this.lesson.step(dt, { ...me, away, waits: !!at && p.speed < 12, line: !!line, action });
     this.show(gesture, this.lesson.praise > 0);
-    this.point(at, camera, !!this.labels.all.get('p' + this.who)?.on);
+    // while the way to them shows, the mark is over it: towards the guide, it would lead against the wall in between
+    if (line) this.point([line[0], line[1], line[2] - 40], camera);
+    else this.point(at, camera, !!this.labels.all.get('p' + this.who)?.on);
     // nobody came: the two first gestures are all there is to say
     if (this.who === null && !gesture && this.lesson.made.has('walk') && this.lesson.made.has('look')) this.end();
   }
@@ -176,7 +183,7 @@ export class Guide {
     text.replaceChildren(...words.split(/(\[[^\]]+\])/).filter(Boolean).map((w) => (w[0] === '[' ? Object.assign(document.createElement('kbd'), { textContent: w.slice(1, -1) }) : w)));
   }
 
-  // The mark: over the head of the guide, or at the edge of the picture on their side. speaking: the bubble already shows them.
+  // The mark: over the head of the guide, or a little over the line on the floor; at the edge of the picture on their side. speaking: the bubble already shows them.
   point(at, camera, speaking = false) {
     const { mark } = this.el, w = innerWidth, h = innerHeight, { v } = this;
     let x, y, turn = 0, hidden = !at;

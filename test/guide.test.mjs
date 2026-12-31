@@ -59,15 +59,20 @@ test('while the way to the guide shows on the floor, that is all there is to say
   assert.equal(live(l, 1).at(-1), 'run', 'they see each other again');
 });
 
-test('the line lies on every step of the stairs, from the one who follows it to its end, and stays when they walk on', async () => {
-  const { laid } = await import('../client/render/trail.js'), stairs = (x) => -Math.floor(Math.min(Math.round(x), 119) / 12) * 8;
+test('the line lies on every step of the stairs, from the one who follows it to its end, and stays when either walks on', async () => {
+  const { laid, walked } = await import('../client/render/trail.js'), stairs = (x) => -Math.floor(Math.min(Math.round(x), 119) / 12) * 8;
   const way = [[0, 0, 0], [120, 0, -80], [120, 60, -80]], line = laid(way, stairs);
   assert.equal(line.length, 18);
-  assert.deepEqual(line.at(-1), [120, 60, stairs(119), 0]);
+  assert.deepEqual(line.at(-1), [120, 60, stairs(119), 0, 0]);
   assert.ok(line.every(([x, , z]) => z === stairs(x)), 'on the floor and not on the slope between its two ends');
   for (let i = 1; i < line.length; i++) assert.equal(line[i - 1][3] - line[i][3], 10, 'the same distance from one point to the next, round the corner too');
   const later = laid([[33, 0, -22], ...way.slice(1)], stairs);
   assert.deepEqual(later.map((p) => p.map(Math.round)), line.slice(-later.length).map((p) => p.map(Math.round)), 'measured from its end: the strokes do not jump when it is told again');
+  // the guide goes 37 further
+  const next = [[20, 0, -14], ...way.slice(1), [120, 97, -80]], moved = walked(line, next), then = laid(next, stairs, moved);
+  assert.ok(Math.abs(moved - 37) < 0.01, `${moved}`);
+  const stroke = (all, x, y) => all.find((p) => Math.hypot(p[0] - x, p[1] - y) < 0.01)?.[4];
+  for (const [x, y] of [[40, 0], [110, 0], [120, 30], [120, 60]]) assert.ok(Math.abs(stroke(then, x, y) - stroke(line, x, y)) < 0.01, `a stroke jumps at ${x} ${y}: ${stroke(line, x, y)}, then ${stroke(then, x, y)}`);
 });
 
 test('who knows the gestures already is told nothing', () => {

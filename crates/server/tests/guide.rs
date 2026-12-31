@@ -598,12 +598,14 @@ enum How {
     Straight,
     InTheirSteps,
     NeverCloser,
+    /// the same, from a room beside the way, where they first walk against its wall for ten seconds
+    FromARoom([f64; 2]),
 }
 fn walk_towards(seed: u64, apart: f64, how: How) -> f64 {
     let mut r = seeded_room("campus", seed);
     let (a, ear) = newcomer(&mut r, "Alice");
     follow(&mut r, a, Stage::Meet, true);
-    let mut line = vec![];
+    let (mut line, mut away) = (vec![], None);
     let (from, mut stood, mut was, mut steps, mut n) = (r.time, 0, [0.0; 2], VecDeque::new(), 0);
     while stage(&r, a) != Some(Stage::There) {
         let (now, o, p) = (stage(&r, a).unwrap(), r.players[&a].sim.origin, person(&r, a));
@@ -637,7 +639,14 @@ fn walk_towards(seed: u64, apart: f64, how: How) -> f64 {
                 while steps.len() > 1 && far(steps[0]) < 24.0 {
                     steps.pop_front();
                 }
-                if how == How::NeverCloser {
+                let alone = matches!(how, How::NeverCloser | How::FromARoom(_));
+                if let (How::FromARoom([x, y]), None) = (how, away)
+                    && at[1] > y + 400.0
+                {
+                    away = Some(r.time);
+                    r.put(a, [x, y, 274.0]);
+                }
+                if alone {
                     if let Some(told) = ear.events("pev", "way").pop() {
                         line = told["p"]
                             .as_array()
@@ -651,7 +660,10 @@ fn walk_towards(seed: u64, apart: f64, how: How) -> f64 {
                         line.remove(0);
                     }
                 }
-                let near = if stood > 64 && how != How::NeverCloser { 45.0 } else { apart };
+                if away.is_some_and(|since| r.time - since < 10_000.0) {
+                    line.clear();
+                }
+                let near = if stood > 64 && !alone { 45.0 } else { apart };
                 let run = if now == Stage::Run { btn::SPRINT } else { 0 };
                 let keys = if far(at) > near || !line.is_empty() { btn::FORWARD | run } else { 0 };
                 r.press(
@@ -664,7 +676,10 @@ fn walk_towards(seed: u64, apart: f64, how: How) -> f64 {
         }
         r.step();
     }
-    assert!(how == How::NeverCloser || ear.events("pev", "way").is_empty(), "nothing shows for whoever follows, {apart} behind");
+    assert!(
+        matches!(how, How::NeverCloser | How::FromARoom(_)) || ear.events("pev", "way").is_empty(),
+        "nothing shows for whoever follows, {apart} behind"
+    );
     (r.time - from) / 1000.0
 }
 
@@ -689,6 +704,36 @@ fn whoever_stays_behind_a_railing_finds_the_way_shown_on_the_floor() {
             assert!(longest < 105.0, "{longest} s");
         }
     });
+}
+
+#[test]
+fn from_the_wall_of_a_room_beside_the_way_the_line_goes_back_by_their_own_steps() {
+    for room in [[1330.0, 1640.0], [1360.0, 3008.0]] {
+        let took = walk_towards(1, 160.0, How::FromARoom(room));
+        assert!(took < 120.0, "{took} s from {room:?}");
+    }
+}
+
+#[test]
+fn where_no_way_leads_it_is_not_looked_for_all_the_time() {
+    let mut r = room("campus");
+    quiet(&mut r);
+    let (a, ear) = newcomer(&mut r, "Alice");
+    follow(&mut r, a, Stage::Run, true);
+    while person(&r, a).y < 2000.0 {
+        follow_a_little(&mut r, a);
+    }
+    r.put(a, [1211.0, 1855.0, 274.0]); // against the wall of a class
+    let (mut times, mut tour) = (vec![], f64::NEG_INFINITY);
+    for _ in 0..64 * 20 {
+        r.step();
+        let looked = r.campus.as_ref().unwrap().people.tours[&a].looked;
+        if looked != std::mem::replace(&mut tour, looked) {
+            times.push(looked);
+        }
+    }
+    assert!(ear.events("pev", "way").is_empty(), "no way from there");
+    assert!((2..=6).contains(&times.len()), "looked for at {times:?}");
 }
 
 #[test]

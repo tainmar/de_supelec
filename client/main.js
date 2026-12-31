@@ -21,7 +21,6 @@ import { EffectComposer } from '/vendor/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from '/vendor/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '/vendor/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from '/vendor/jsm/postprocessing/OutputPass.js';
-import { RoomEnvironment } from '/vendor/jsm/environments/RoomEnvironment.js';
 import { loadStudio, hasStudio, studioFov, studioDropped } from './render/studio.js';
 import { lightWeapon } from './render/view-light.js';
 import { WorldRenderer, q2t } from './render/world.js';
@@ -155,8 +154,9 @@ viewScene.add(viewModel.root);
 // Image-based lighting for characters and weapons (the map itself uses its baked lightmaps): what those of a match
 // reflect. Nothing on the campus in the evening needs it, and it takes the
 // heaviest shaders of all: a phone would wait for them before it even has the map.
-function surroundings() {
+async function surroundings() {
   if (scene.environment) return;
+  const { RoomEnvironment } = await import('/vendor/jsm/environments/RoomEnvironment.js');
   const pmrem = new THREE.PMREMGenerator(renderer);
   const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = env;
@@ -325,7 +325,7 @@ async function loadMap(id, show) {
     S.map.lighting = new Uint8Array(await old.arrayBuffer());
   }
   dress(fine);
-  if (armed || !fine) surroundings();
+  if (armed || !fine) await surroundings();
   performance.mark('lumière');
   const wr = new WorldRenderer(S.map, S.world, renderer, HANDHELD, !armed, fine, await sight);
   wr.setQuality(quality.fine);

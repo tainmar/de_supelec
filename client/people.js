@@ -66,8 +66,8 @@ export class Labels {
   remove(key) { this.all.get(key)?.el.remove(); this.all.delete(key); }
   clear() { for (const key of [...this.all.keys()]) this.remove(key); }
 
-  // free: a place that bubbles leave free, { left, right, top, bottom }, or null. banner: the same, at the top of the picture. map: the same, in a corner of it
-  update(camera, now, free = null, banner = null, map = null) {
+  // free: a place that bubbles leave free, { left, right, top, bottom }, or null. banners: the same, at the top of the picture. map: the same, in a corner of it
+  update(camera, now, free = null, banners = [], map = null) {
     const w = this.layer.clientWidth, h = this.layer.clientHeight, shown = [];
     for (const [key, l] of this.all) {
       if (now > l.until) { this.remove(key); continue; }
@@ -104,10 +104,10 @@ export class Labels {
         if (!beside(o, l) && l.y > o.y - o.h * o.k - 9 && l.y - l.h * l.k < o.y) { l.y = o.y - o.h * o.k - 9; k = -1; }
       }
     });
-    // but not behind the banner: from there down, each pushes the next
-    if (banner) for (let i = speech.length - 1; i >= 0; i--) {
-      const l = speech[i], top = (least) => { l.y = Math.max(l.y, least + l.h * l.k); };
-      if (l.x + (l.w * l.k) / 2 > banner.left && l.x - (l.w * l.k) / 2 < banner.right) top(banner.bottom + 5);
+    // but not behind a banner: from there down, each pushes the next
+    if (banners.length) for (let i = speech.length - 1; i >= 0; i--) {
+      const l = speech[i], half = (l.w * l.k) / 2, top = (least) => { l.y = Math.max(l.y, least + l.h * l.k); };
+      for (const b of banners) if (l.x + half > b.left && l.x - half < b.right) top(b.bottom + 5);
       for (let k = speech.length - 1; k > i; k--) if (!beside(speech[k], l)) top(speech[k].y + 9);
     }
     for (const l of shown) {

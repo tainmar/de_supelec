@@ -148,5 +148,18 @@ test('of what is in sight, only what turns its back is left out, and it still do
     const seen = lists.of(sight.from(x, y, z + 64)), [less, whole] = [eye, null].map((camera) => { walls.show(seen, eye, camera); return walls.mesh.boundingSphere.clone(); });
     assert.ok(less.equals(whole), 'around what turns its back as well: another sphere may be in the picture when that of the whole is not');
   }
+  // from one step to the next as well, when the triangles stay the same and what is in sight does not: small pieces, as the page has them
+  const tiles = Map.groupBy(Array.from({ length: idx.length / 3 }, (_, i) => idx.slice(i * 3, i * 3 + 3)), ([v]) => [0, 2].map((c) => Math.floor(pos[v * 3 + c] / 800)).join());
+  const pairs = [...tiles.values()].slice(0, 40).map((list) => [0, 1].map(() => new Walls(g, [{ idx: Uint32Array.from(list.flat()) }], new THREE.MeshBasicMaterial(), sight, lists)));
+  for (const way of Object.values(paths.routes).slice(0, 8)) {
+    for (const [x, y, z] of way) {
+      const eye = new THREE.Vector3(x, z + 64, -y), seen = lists.of(sight.from(x, y, z + 64));
+      for (const [less, whole] of pairs) {
+        less.show(seen, eye, eye);
+        whole.show(seen, eye);
+        assert.ok(!less.mesh.layers.mask || less.mesh.boundingSphere.equals(whole.mesh.boundingSphere), `another sphere from ${eye.toArray().map(Math.round)}`);
+      }
+    }
+  }
   assert.ok(left > backs * 0.3, `only ${left} of the ${backs} that turn their back are left out`);
 });

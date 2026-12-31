@@ -89,7 +89,8 @@ export function inject({ seed }) {
     ws.asked.push(ok);
     ws.send(JSON.stringify({ t: 'test', ...message }));
   });
-  if (seed === null) return;
+  check.real = seed === null; // the time of the computer: nobody counts the ticks
+  if (check.real) return;
 
   // ---- time and chance
   let now = 1000, ids = 0, served = null;

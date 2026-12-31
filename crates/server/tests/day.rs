@@ -20,6 +20,8 @@ struct Day {
     waited: Vec<usize>,
     /// what should never happen, with the second and who
     wrong: Vec<String>,
+    /// those who stand in somebody else, with the second and where
+    inside: Vec<String>,
     /// how many times somebody walks, and how many of those on somebody else
     walked: usize,
     bumped: usize,
@@ -36,9 +38,10 @@ fn live(seed: u64) -> Day {
     let mut r = seeded_room("campus", seed);
     let (a, _) = join(&mut r, "Alice");
     let eye = r.players[&a].sim.origin;
-    let mut day = Day { places: vec![], south: vec![], waited: vec![], wrong: vec![], walked: 0, bumped: 0 };
+    let mut day = Day { places: vec![], south: vec![], waited: vec![], wrong: vec![], inside: vec![], walked: 0, bumped: 0 };
     let mut since: HashMap<usize, usize> = HashMap::new(); // in the queue, from which second
     let mut still: HashMap<usize, (f64, f64, usize)> = HashMap::new(); // where somebody who walks was last seen to move
+    let mut close: HashMap<(usize, usize), usize> = HashMap::new(); // two who stand in each other, last seen at which second
     for s in 0..1350 {
         for _ in 0..4 {
             r.steps(16);
@@ -79,6 +82,16 @@ fn live(seed: u64) -> Day {
         for (k, p) in sitting.iter().enumerate() {
             if sitting[..k].iter().any(|q| apart(p, q) < 12.0) {
                 day.wrong.push(format!("{s}: two on the same seat, {}", PATHS.places[p.place].name));
+            }
+        }
+        // those who stand, the regulars too. One who arrives may pass by somebody: only those who stay there count
+        let standing: Vec<&Person> = now.all.iter().filter(|p| !p.walking() && !p.sits()).collect();
+        for (k, p) in standing.iter().enumerate() {
+            if let Some(q) = standing[..k].iter().find(|q| apart(p, q) < 16.0)
+                && close.insert((p.id, q.id), s).is_some_and(|before| before + 1 == s)
+            {
+                let [here, there] = [p, q].map(|p| &PATHS.places[p.place].name);
+                day.inside.push(format!("{s}: {} of {here} in {} of {there}", p.name, q.name));
             }
         }
         let mut places = HashMap::new();
@@ -170,6 +183,13 @@ fn nobody_is_stuck_nor_sits_on_somebody() {
         assert!(day.wrong.is_empty(), "day {n}, {} times: {:#?}", day.wrong.len(), &day.wrong[..day.wrong.len().min(8)]);
         let share = day.bumped as f64 / day.walked as f64;
         assert!(share < 0.012, "day {n}: {:.2} % of the time on somebody", share * 100.0);
+    }
+}
+
+#[test]
+fn nobody_stands_in_somebody_else() {
+    for (n, day) in DAYS.iter().enumerate() {
+        assert!(day.inside.is_empty(), "day {n}, {} times: {:#?}", day.inside.len(), &day.inside[..day.inside.len().min(12)]);
     }
 }
 

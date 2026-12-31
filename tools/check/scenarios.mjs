@@ -27,6 +27,8 @@ const misplaced = (phone, root) => phone.page.evaluate((root) => {
 }, root);
 
 // Small and large phones, both ways up, and a tablet.
+// The campuses whose first people were the heaviest, of 24 (31 December 2026)
+const DAYS = [2, 4, 5, 15];
 const SIZES = [[667, 375], [844, 390], [932, 430], [375, 667], [430, 932], [1024, 768]];
 
 // A server whose time passes as the clock does, or faster: a minute goes by while the phone waits a few seconds.
@@ -1714,6 +1716,26 @@ export const SCENARIOS = {
     for (const [k, v] of Object.entries({ textures, buffers, programs })) tell(k, v);
     note(`after the tour: ${Math.round(textures / 1e6)} MB of textures, ${Math.round(buffers / 1e6)} MB of geometry`);
     assert.deepEqual(bad, []);
+  },
+
+  // Other people stand at the entrance each time a campus opens: what a phone downloads to walk there has to hold on every one of them.
+  async days(first, { note, tell }) {
+    const seen = [];
+    for (const seed of DAYS) {
+      const server = await startServer({ seed });
+      try {
+        const phone = await Phone.open(first.context.browser(), server);
+        await phone.enter();
+        await phone.settle();
+        const { bytes, requests } = phone, people = await phone.page.evaluate(() => [...window.__S.people.all.values()].filter((p) => p.shown).length);
+        tell('download', bytes); tell('requests', requests);
+        seen.push(`day ${seed}: ${(bytes / 1e6).toFixed(2)} MB, ${requests} files, ${people} people in sight`);
+        assert.ok(people >= 7, `the first people are there: ${seen.at(-1)}`);
+        first.problems.push(...phone.problems, ...server.said);
+        await phone.close();
+      } finally { server.stop(); }
+    }
+    note(seen.join('; '));
   },
 
   // La poly: out of its door, where the halls of residence fill the picture, seen from behind as one plays; then in, to the bar.

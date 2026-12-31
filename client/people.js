@@ -24,12 +24,13 @@ const PATIENT = 8, EXPECTED = 20;
 export class Room {
   constructor(least, most) { Object.assign(this, { least, most, now: least, dt: 1 / 60, wait: 0 }); }
 
-  // dt: seconds since the last picture
-  picture(dt) {
+  // dt: seconds since the last picture. awaited: the campus is not in its place yet, or somebody who has a place has no body. No
+  // other place meanwhile: the network brings first what is around, and the nearest people.
+  picture(dt, awaited = false) {
     this.dt += (Math.min(dt, 0.1) - this.dt) * 0.03; // over half a second or so
     this.wait -= dt;
     if (this.wait > 0) return;
-    if (this.dt > 1 / 52 && this.now > this.least) { this.now--; this.wait = 1; } else if (this.dt < 1 / 57 && this.now < this.most) { this.now++; this.wait = this.dt < 1 / 58 ? 0.5 : 2; }
+    if (this.dt > 1 / 52 && this.now > this.least) { this.now--; this.wait = 1; } else if (awaited) this.wait = 0.5; else if (this.dt < 1 / 57 && this.now < this.most) { this.now++; this.wait = this.dt < 1 / 58 ? 0.5 : 2; }
   }
 }
 
@@ -130,6 +131,8 @@ export class PeopleView {
     this.frustum = new THREE.Frustum(); this.m = new THREE.Matrix4(); this.sphere = new THREE.Sphere(new THREE.Vector3(), 46); this.box = new THREE.Box3();
     this.frame = 0;
     this.behind = []; // bodies out of the camera's view that the mirror shows
+    this.building = false; // the campus itself is still coming, see Room
+    this.awaited = false;  // somebody whom one should see has no body yet
   }
 
   // The tables they sit at. entities: those of the map
@@ -204,7 +207,9 @@ export class PeopleView {
     const t = time - LATE, eye = [camera.position.x, -camera.position.z, camera.position.y];
     this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const near = [], cut = t - this.latest > 250; // without news of anybody, nobody walks on the spot
-    this.room.picture(dt);
+    const hurry = this.building || this.awaited; // first what is around, and those one should see
+    this.room.picture(dt, hurry);
+    this.awaited = false;
     for (const p of this.all.values()) {
       const { news } = p, last = news.at(-1);
       if (!last || this.latest - last.time > GONE) { p.pos = null; this.hide(p); continue; }
@@ -236,7 +241,7 @@ export class PeopleView {
       // asks for their body and their clothes before they come into view. There is no hurry for those the phone cannot draw yet
       const soon = inView && drawn < this.room.now;
       if (open && (soon || behind)) p.waited = (p.waited ?? 0) + dt;
-      const ready = p.ready = p.body || (p.seen || behind) && personReady(p.model, !(p.waited >= (p === guest ? EXPECTED : PATIENT)), soon || behind, p.id);
+      const ready = p.ready = p.body || (soon || behind || p.seen && !hurry) && personReady(p.model, !(p.waited >= (p === guest ? EXPECTED : PATIENT)), soon || behind, p.id);
       if (p.body?.standIn) personReady(p.model, false, soon);
       if (!inView && !behind) {
         this.hide(p);
@@ -248,6 +253,7 @@ export class PeopleView {
       const rank = drawn++;
       if (p.body?.standIn && !built && dressed(p.model) && (!p.shown || p.d > this.lighter.at(-1))) this.undress(p); // never under one's eyes
       if (!p.body) {
+        if (!ready) this.awaited = true;
         if (built || !ready) continue; // one at a time: a new body takes a few ms
         built = true;
         this.embody(p);

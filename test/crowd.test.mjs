@@ -43,6 +43,10 @@ test('as many people as the pictures leave time for', () => {
   const shaky = new Room(9, 24);
   for (let i = 0; i < 600; i++) shaky.picture(i % 100 ? 1 / 60 : 0.3);
   assert.ok(shaky.now > 9, 'a hiccup is not a slow phone');
+  const early = new Room(9, 24);
+  for (let i = 0; i < 600; i++) early.picture(1 / 60, true);
+  assert.equal(early.now, 9, 'nobody else while those who have a place wait for a body');
+  assert.equal(after(early, 20, 60), 24, 'then all of them');
 });
 
 // People standing where they are told, seen by a camera at the origin that looks east

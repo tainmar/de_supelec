@@ -1,11 +1,11 @@
 ---
 title: The crowd of the campus weighs the same every day
-status: ready
+status: in-progress
 priority: P1
 domain: performance
 gpu: no
-assignee: none
-files: crates/server/src/people.rs, crates/server/src/day.rs, client/people.js, tools/check/scenarios.mjs
+assignee: JustinPar
+files: client/people.js, client/main.js, tools/check/scenarios.mjs, tools/check/index.mjs, test/crowd.test.mjs
 ---
 
 **The goal it serves:** one link and you are in. Keep loading short.
@@ -22,6 +22,12 @@ Nothing. On a phone, the first people around come as soon as before, whatever th
 
 ## Where it stands
 
-Not started. Found by the QA of `natural-sitting` on 31 December 2026: 9 days out of 18 are over at the opening, 11.26 MB and 224 requests on day 2; day 1, the only one that the check plays, is at 10.72 MB. Fourteen later arrivals stay at 10.5 MB or less. Nobody waits for it: one walks at 8.8 MB, and the bodies come after.
+Found by the QA of `natural-sitting` on 31 December 2026: 9 days out of 18 are over at the opening, 11.26 MB and 224 requests on day 2.
 
-Idea: choose the people who stand near the south entrance at the opening among fewer bodies.
+A phone starts with nine people and gives a place to one more every half second. It did so while the photos and the furniture of the campus were still coming, and while those who had a place waited for their body: up to fourteen different bodies at once, 0.17 MB and two files each, that slowed each other down.
+
+- **No other place meanwhile.** Until the campus is in place and the nine nearest are there, nobody else gets a place, and no body is asked for somebody out of sight. Then they come one by one, as before.
+- **Nobody looks more like somebody else.** Fewer bodies near the entrance would have done it too, at the price of twins where everybody arrives.
+- **The check plays the heaviest days** (`days`), not only the first one.
+
+Measured on 24 days, in medium quality: 11.27 MB and 224 files at worst before, 10.71 MB and 218 files now, and none over. In sight on arrival: nine people instead of twelve, for the time that the campus takes to come.

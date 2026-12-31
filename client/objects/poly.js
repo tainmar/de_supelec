@@ -166,7 +166,7 @@ function coats(m, r) {
     const x = -31.5 + i * 9; m.use(STEEL); m.sweep([[x, -1.2, 3.4], [x, -3.6, 2.6], [x, -4, 4.4]], 0.4, 5);
     if (r() < 0.4) continue;
     const w = 6 + r() * 2.5, h = 27 + r() * 9; m.use(C[pick(r, ['black', 'book2', 'fabricGreen', 'lounge2', 'grey', 'book4', 'casing'])]);
-    m.sheet((u, v) => { const a = u * Math.PI, k = 0.3 + 0.7 * Math.min(1, v * 3); return [x + Math.cos(a) * w * k * (1 + 0.12 * v), -1.4 - Math.sin(a) * (3.6 + Math.sin(u * 19 + i) * 0.7 * v) * (0.7 + 0.5 * v), 3.2 - v * h]; }, m.coarse ? 6 : 14, m.coarse ? 3 : 6);
+    m.sheet((u, t) => { const v = t * t, a = u * Math.PI, k = 0.3 + 0.7 * Math.min(1, v * 12); return [x + Math.cos(a) * w * k * (1 + 0.12 * v), -1.4 - Math.sin(a) * (3.6 + Math.sin(u * 19 + i) * 0.7 * v) * (0.7 + 0.5 * v), 3.2 - v * h]; }, m.coarse ? 6 : 14, m.coarse ? 4 : 7);
   }
 }
 

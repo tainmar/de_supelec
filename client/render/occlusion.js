@@ -5,6 +5,7 @@ import * as THREE from '/vendor/three.module.js';
 import { sees } from './sight.js';
 
 const HIDDEN = 3, SEEN = 12; // frames between two tests of the same object
+const AFAR = 1500; // what is hidden there is tested half as often: a tenth of a second late, nobody sees it
 const NEAR = 512, MOVED = 120; // on a turn, show nearby objects immediately. Further away, keep the test until the eye has moved.
 
 export class Occlusion {
@@ -67,7 +68,7 @@ export class Occlusion {
       // Measure on return. The camera can swing to the other side of a player who has hardly moved.
       if (item.away && item.valid && (item.eye.distanceTo(eye) > MOVED || item.box.distanceToPoint(eye) < NEAR)) item.hidden = item.valid = false;
       item.away = false;
-      if (!item.waiting) mesh.visible = (this.frame + item.turn) % (item.hidden ? HIDDEN : SEEN) === 0;
+      if (!item.waiting) mesh.visible = (this.frame + item.turn) % (!item.hidden ? SEEN : item.box.distanceToPoint(eye) > AFAR ? HIDDEN * 2 : HIDDEN) === 0;
     }
   }
 

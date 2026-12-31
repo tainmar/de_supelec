@@ -195,6 +195,7 @@ export class WorldRenderer {
     this.light = light;
     this.time = { value: 0 }; // seconds, for the wind
     this.leaves = new Map(); // index of a door's leaf -> group that turns around its hinge
+    this.doors = []; // the leaves of each, and what tells that a wall hides them
     this.furniture = new Map(); // low quality or not -> its meshes (list), and what is left to model (work)
     this.shown = []; // the list on show. What stands in a room is not drawn from afar
     this.occlusion = new Occlusion(renderer);
@@ -721,7 +722,7 @@ export class WorldRenderer {
       mesh.visible = false;
       g.computeBoundingBox();
       send(this.renderer, [g]);
-      list.push({ mesh, far: b.far, boxes: this.sight && touchedBy(this.sight, b.pos), test: coarse === 2 ? this.occlusion.add(g.boundingBox) : null });
+      list.push({ mesh, far: b.far, from: b.from, boxes: this.sight && touchedBy(this.sight, b.pos), test: coarse === 2 ? this.occlusion.add(g.boundingBox) : null });
       this.group.add(mesh);
     }
   }
@@ -838,6 +839,7 @@ export class WorldRenderer {
     }
     this.trees = new Trees(this.map.entities, this.sun, this.sunDir, this.time, this.light);
     if (this.sight) this.sortPieces();
+    this.testDoors();
     this.group.add(this.trees.group, this.occlusion.group);
   }
 
@@ -848,6 +850,19 @@ export class WorldRenderer {
     this.group.updateMatrixWorld(true);
     for (const hinge of this.leaves.values()) hinge.traverse((o) => { if (o.isMesh) { known.add(o); this.pieces.add(o, hinge); } });
     this.group.traverse((o) => { if (o.isMesh && !known.has(o) && !o.userData.always) this.pieces.add(o); });
+  }
+
+  // Walls hide doors as they hide furniture: one test for each, around all that its leaves sweep.
+  testDoors() {
+    const doors = new Map(), room = new THREE.Box3();
+    for (const [index, hinge] of this.leaves) {
+      const { targetname, distance } = this.world.brushEnts[index].keys;
+      if (!doors.has(targetname)) doors.set(targetname, { hinges: [], box: new THREE.Box3() });
+      const { hinges, box } = doors.get(targetname);
+      hinges.push(hinge);
+      for (let i = 0; i <= 6; i++) { hinge.rotation.y = THREE.MathUtils.degToRad(distance * i / 6); box.union(room.setFromObject(hinge, true)); }
+    }
+    this.doors = [...doors.values()].map(({ hinges, box }) => ({ hinges, test: this.occlusion.add(box) }));
   }
 
   // The map lights its rooms with point lights but has no visible fixtures: see lamps.js.
@@ -980,7 +995,7 @@ export class WorldRenderer {
       this.reflections++;
       const were = [], show = (o, visible) => { if (o.visible !== visible) { were.push(o); o.visible = visible; } }, known = this.gymInMirror ? 'mirroredGym' : 'mirrored';
       // What stands behind the player is not drawn, the mirror shows it; what stands behind the walls of its room, it does not
-      for (const { mesh } of [...this.shown, ...this.details]) show(mesh, true);
+      for (const o of this.kept()) show(o, true);
       show(this.occlusion.group, false); // one box is tested at a time, and for the eyes of the player
       for (const o of [this.trees.group, this.grass?.mesh]) if (o) show(o, false); // no window there
       this.group.traverseVisible((o) => { if (o.isMesh && !(o.userData[known] ??= this.inMirror(bounds(o)))) show(o, false); }); // nothing moves there but doors
@@ -1154,7 +1169,7 @@ export class WorldRenderer {
       this.occlusion.update(camera, frustum);
       this.trees.placeSeen(frustum, this.occlusion, camera.position);
     }
-    this.showSeen(camera);
+    this.showSeen(camera, fine.models ? null : frustum);
     this.lists?.(camera.position);
     this.runOven(performance.now() / 1000, camera);
   }
@@ -1183,18 +1198,26 @@ export class WorldRenderer {
     this.was = eye && (this.was ?? new THREE.Vector3()).copy(eye);
   }
 
-  // The furniture of the rooms from close enough, and in low quality only what no wall hides.
-  showSeen(camera) {
-    for (const { mesh, far, test, boxes } of this.shown) {
+  // The furniture of the rooms from close enough, and in low quality only what no wall hides. view: what the camera takes in, to
+  // leave out what is wholly beside or behind it. Whoever stands in a building is inside the sphere around each of its walls,
+  // the only thing that three.js looks at.
+  showSeen(camera, view = null) {
+    const { x, y: z, z: south } = camera.position, eye = [x, -south, z], inside = (box) => eye.every((v, k) => v > box[k] && v < box[k + 3]);
+    for (const { mesh, far, from, test, boxes } of this.shown) {
       const { center, radius } = mesh.geometry.boundingSphere;
-      mesh.visible = !test?.hidden && sees(this.row, boxes) && (far || center.distanceTo(camera.position) < 1500 + radius);
+      mesh.visible = !test?.hidden && sees(this.row, boxes) && (far || center.distanceTo(camera.position) < 1500 + radius) && (!from || from.some(inside)) && (!view || view.intersectsBox(mesh.geometry.boundingBox));
     }
+    for (const { mesh, room } of this.walls) mesh.visible = !view || view.intersectsBox(room);
     if (!this.fine.models) for (const { mesh, test } of this.details) mesh.visible = !test.hidden;
+    for (const { hinges, test } of this.doors) for (const h of hinges) h.visible = !!this.fine.models || !(test.hidden || test.out);
   }
+
+  // All that showSeen() may hide.
+  kept() { return [...this.shown, ...this.details, ...this.walls].map(({ mesh }) => mesh).concat(this.doors.flatMap(({ hinges }) => hinges)); }
 
   showAll() {
     this.look(null);
-    for (const { mesh } of [...this.shown, ...this.details]) mesh.visible = true;
+    for (const o of this.kept()) o.visible = true;
     this.trees.place(null);
   }
 }

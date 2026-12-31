@@ -6,6 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import WebSocket from 'ws';
 import { BTN } from '../../shared/constants.js';
+import { openMap } from '../../test/map-tools.mjs';
 import { Phone, launch, sleep, startServer } from './browser.mjs';
 
 // One heavy job at a time on the graphics card, whoever started it. The one before may have ended without a word.
@@ -106,5 +107,40 @@ export const STEPS = {
       for (const [k, most] of [['textures', 1.01], ['buffers', 1.01], ['programs', 1], ['script', 1.05]]) assert.ok(last[k] <= first[k] * most, `${k} grow from ${first[k]} to ${last[k]} in four turns`);
       return `textures ${(last.textures / 1e6).toFixed(0)} MB, geometry ${(last.buffers / 1e6).toFixed(0)} MB, script ${(last.script / 1e6).toFixed(0)} MB, the same after six turns`;
     } finally { await browser.close(); server.stop(); }
+  },
+
+  // What a phone draws from everywhere on the campus, in eight directions, seen from behind as one plays: on all the ways that
+  // people take, and on the lawns. Some minutes.
+  async everywhere() {
+    const limits = JSON.parse(fs.readFileSync(new URL('./budgets.json', import.meta.url), 'utf8')), CELL = 250, LAWN = 480, WINDOWS = 4;
+    const { world } = openMap('campus'), { routes } = JSON.parse(fs.readFileSync(new URL('../../maps/campus.paths.json', import.meta.url), 'utf8')), spots = new Map();
+    // Somebody standing there, one for each cell
+    const add = (x, y, above, below) => {
+      const t = world.playerTrace([x, y, above], [x, y, below], 0), feet = t.endpos[2] - 36, key = [x / CELL, y / CELL, feet / 100].map(Math.round).join();
+      if (!t.startsolid && t.fraction < 1 && !spots.has(key)) spots.set(key, [x, y, feet + 3]);
+    };
+    for (const way of Object.values(routes)) for (let i = 1; i < way.length; i++) {
+      const [a, b] = [way[i - 1], way[i]], n = Math.max(1, Math.floor(Math.hypot(a[0] - b[0], a[1] - b[1]) / (CELL * 0.6)));
+      for (let k = 0; k <= n; k++) { const [x, y, z] = a.map((v, j) => v + ((b[j] - v) * k) / n); add(x, y, z + 50, z - 60); }
+    }
+    for (let x = -11800; x < 3600; x += LAWN) for (let y = -4200; y < 6200; y += LAWN) add(x, y, 700, -200);
+    const list = [...spots.values()], seen = [], server = await startServer(), browser = await launch({ gpu: true });
+    try {
+      await Promise.all(Array.from({ length: WINDOWS }, async (_, window) => {
+        const phone = await Phone.open(browser, server);
+        await phone.enter(`Arpenteur ${window}`);
+        await phone.settle();
+        await phone.frames(2, 16, { drawn: true });
+        for (let i = window; i < list.length; i += WINDOWS) {
+          await phone.ask({ to: list[i] });
+          for (let yaw = 11; yaw < 360; yaw += 45) seen.push({ at: list[i].map(Math.round), yaw, ...await phone.turn(yaw) });
+        }
+      }));
+    } finally { await browser.close(); server.stop(); }
+    assert.ok(seen.length > 5000, `only ${seen.length} views`);
+    const worst = (what) => seen.toSorted((a, b) => b[what] - a[what]), over = seen.filter((v) => v.draws > limits.draws.limit || v.triangles > limits.triangles.limit);
+    const tell = ({ at, yaw, draws, triangles }) => `${at}, looking to ${yaw}: ${draws} draws, ${triangles} triangles`;
+    assert.equal(over.length, 0, `${over.length} views of ${seen.length} over the limits:\n${worst('triangles').filter((v) => over.includes(v)).slice(0, 20).map(tell).join('\n')}`);
+    return `${seen.length} views; the most triangles at ${tell(worst('triangles')[0])}; the most draws at ${tell(worst('draws')[0])}`;
   },
 };

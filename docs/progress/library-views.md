@@ -22,4 +22,4 @@ The same places, without the picture that slows down when one looks through the 
 
 ## Where it stands
 
-Measured on 31 December 2026 while judging `natural-sitting`, before `hidden-faces` was merged: up to 390,000 triangles and 348 draws from the windows of the library and on the ways to the residences, on `dev` too. Between 730,000 and 1.4 million for a few seconds while the campus loads. To be measured again first: `hidden-faces` takes 5 to 15 % away.
+Done with `far-furniture`, in the same pull request: see there. `hidden-faces` had already taken the ways to the residences under the limits; 24 of the 25 views still over were by the windows of the library.

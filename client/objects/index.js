@@ -51,9 +51,13 @@ export function drawObject(kind, look, seed, coarse) {
   return Array.from(m.batches.values(), ({ material, pos, nrm, uv, idx }) => ({ material, pos: pos.done(), nrm: nrm.done(), uv: uv.done(), idx: idx.done(), breaks: breaks(material) }));
 }
 
+// "seenfrom": where the eye has to be to see an object, "x0 y0 z0 x1 y1 z1", or several boxes separated by commas.
+const roomsOf = (text) => text?.split(',').map((box) => box.trim().split(/\s+/).map(Number)) ?? null;
+
 // entities: those of the map; lightAt(x, y, z, reach): place in the lightmap of the light around an object.
 // Gives the triangles of all of them, by material and by part of the map. Those marked far can be seen from afar, unlike
-// what stands in a room. Gives null after each object modelled: this takes time, and the caller can pause there.
+// what stands in a room; from: the boxes of space from which they can be seen, null for anywhere. Gives null after each object
+// modelled: this takes time, and the caller can pause there.
 // coarse: see shape.js.
 export function* furnish(entities, lightAt, coarse) {
   const models = new Map(), batches = new Map();
@@ -65,9 +69,9 @@ export function* furnish(entities, lightAt, coarse) {
     const o = e.origin.split(/\s+/).map(Number), [, a = 0, tilt = 0] = (e.angles ?? '').split(/\s+/).map((v) => (Number(v) * Math.PI) / 180);
     const place = { i, x: o[0], y: o[2] + Number(e.height ?? 0), z: -o[1], c: Math.cos(a), s: Math.sin(a), tc: Math.cos(tilt), ts: Math.sin(tilt), light: lightAt(o[0], o[1], o[2], REACH[e.kind] ?? 24) };
     for (const part of models.get(name)) {
-      const key = `${part.material} ${Math.floor(o[0] / SIDE)} ${Math.floor(o[1] / SIDE)} ${Math.floor(o[2] / HIGH)} ${far}`;
+      const key = `${part.material} ${Math.floor(o[0] / SIDE)} ${Math.floor(o[1] / SIDE)} ${Math.floor(o[2] / HIGH)} ${far} ${e.seenfrom ?? ''}`;
       let b = batches.get(key);
-      if (!b) batches.set(key, b = { material: part.material, far, parts: [], vertices: 0, indices: 0 });
+      if (!b) batches.set(key, b = { material: part.material, far, from: roomsOf(e.seenfrom), parts: [], vertices: 0, indices: 0 });
       b.parts.push([part, place]);
       b.vertices += part.pos.length / 3;
       b.indices += part.idx.length;
@@ -77,8 +81,8 @@ export function* furnish(entities, lightAt, coarse) {
 }
 
 // Copies the parts of a batch to their places.
-function gather({ material, far, parts, vertices, indices }) {
-  const out = { material, far, pos: new Float32Array(vertices * 3), nrm: new Float32Array(vertices * 3), uv: new Float32Array(vertices * 2), lm: new Float32Array(vertices * 2), idx: new (vertices > 65535 ? Uint32Array : Uint16Array)(indices), breaks: [] };
+function gather({ material, far, from, parts, vertices, indices }) {
+  const out = { material, far, from, pos: new Float32Array(vertices * 3), nrm: new Float32Array(vertices * 3), uv: new Float32Array(vertices * 2), lm: new Float32Array(vertices * 2), idx: new (vertices > 65535 ? Uint32Array : Uint16Array)(indices), breaks: [] };
   let v = 0, k = 0;
   for (const [{ pos, nrm, uv, idx, breaks }, { i: object, x, y, z, c, s, tc, ts, light }] of parts) {
     const first = k;

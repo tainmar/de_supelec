@@ -58,7 +58,17 @@ export function inject({ seed }) {
   const levels = (n, format, w, h, deep) => { let b = 0; for (let i = 0; i < n; i++) b += size(format, Math.max(1, w >> i), Math.max(1, h >> i)) * deep; return b; };
   wrap('texStorage2D', ([t, n, f, w, h]) => put(t, levels(n, f, w, h, t === 0x8513 ? 6 : 1)));
   wrap('texStorage3D', ([t, n, f, w, h, d]) => put(t, levels(n, f, w, h, d)));
-  wrap('texImage2D', (a) => { if (a.length >= 9 && a[3] && a[4]) put(a[0], size(a[2], a[3], a[4])); });
+  // a canvas sent with nothing on it: a wall that stays black
+  const small = Object.assign(document.createElement('canvas'), { width: 16, height: 16 }).getContext('2d', { willReadFrequently: true });
+  const full = (a) => {
+    const from = a.at(-1);
+    if (!(from instanceof HTMLCanvasElement)) return;
+    small.clearRect(0, 0, 16, 16);
+    if (from.width && from.height) small.drawImage(from, 0, 0, 16, 16);
+    if (!small.getImageData(0, 0, 16, 16).data.some(Boolean)) check.errors.push(`an empty picture was sent, ${from.width} x ${from.height}: ${new Error().stack.split('\n').slice(3, 9).join(' ').replace(/https?:\/\/[^/]*/g, '')}`);
+  };
+  wrap('texImage2D', (a) => { full(a); if (a.length >= 9 && a[3] && a[4]) put(a[0], size(a[2], a[3], a[4])); });
+  wrap('texSubImage2D', full);
   wrap('compressedTexImage2D', (a) => put(a[0], size(a[2], a[3], a[4])));
   wrap('deleteTexture', ([x]) => { count.textures -= sizes.get(x) || 0; sizes.delete(x); });
   const buffers = new Map(), buffer = {};

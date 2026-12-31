@@ -5,7 +5,7 @@ priority: P1
 domain: graphics
 gpu: yes
 assignee: JustinPar
-files: maps/, client/objects/poly.js, client/objects/index.js, client/objects/colors.js, client/render/world.js, client/render/walls.js, client/render/occlusion.js, client/render/interior.js, client/render/materials.js, client/render/textures.js, client/render/trim.js, client/render/details.js, client/render/props.js, client/radar.js, shared/maps.js, shared/places.js, crates/sim/src/campus.rs, shared/doors.js, crates/sim/src/doors.rs, tools/map/compile.mjs, tools/map/light.mjs, tools/map/paths.mjs, tools/map/settle.mjs, tools/map/sight.mjs, client/assets/light/, client/assets/sight.bin.gz
+files: maps/, client/objects/poly.js, client/objects/index.js, client/objects/colors.js, client/render/world.js, client/render/walls.js, client/render/occlusion.js, client/render/interior.js, client/render/materials.js, client/render/textures.js, client/render/trim.js, client/render/details.js, client/render/props.js, client/radar.js, shared/maps.js, shared/places.js, crates/sim/src/campus.rs, shared/doors.js, crates/sim/src/doors.rs, tools/map/compile.mjs, tools/map/light.mjs, tools/map/paths.mjs, tools/map/settle.mjs, tools/map/sight.mjs, client/assets/light/, client/assets/sight.bin.gz, test/props.test.mjs
 ---
 
 Asked by Justin, a former student, who drew it from memory, corrected the plans three times and approved the fourth version. He gave photos of the time, which are not in the repository. The building already stood on the map as a closed white box, between the school and the halls of residence A and B.
@@ -31,20 +31,18 @@ The white box opens. Under its overhanging corner, glass doors lead to an entran
 
 Built: the volumes, the materials, the furniture, the names shown on arrival. They are in a zone of their own, `maps/src/poly.map`, that only the campus loads; the closed box is a group of `maps/src/residence-2.map`, which the campus leaves out. `test/poly.test.mjs` walks through it.
 
-**Still to do**
+The light is computed, with the reflections of the new rooms: six more panoramas, 150 in all. The bright lines in the corners are gone.
 
-- **The light is not computed.** Justin looks at pictures and approves the room first. Until then the campus falls back on the light of the compiler, everywhere, and one test says so on purpose: « the light of the campus was computed for the faces that the map has now ». Then `npm run light`, on the machine with the graphics card.
-- With the light of the compiler, thin bright lines show in some corners: the live shadow of the sun leaks through walls of 12 units. The computed light says where the sun does not come, and they should go. To be looked at.
-- The panels of the white fronts are drawn with the computed light only.
-- Measure the budget of the phone again once the light is computed. With another computed light standing in for it, the worst of 840 views in and around the building are 262 draws out of 320, and 293,023 triangles out of 300,000, under the overhanging corner with the eyes on the school: as many as before there. With the light of the compiler there are some 21,000 triangles more outside, which is over: do not merge before the light is computed.
-- The people of the campus do not sit there: nobody sits anywhere yet but in the lecture theatres.
+Justin walked through it on his phone on 31 December 2026 and liked it. He saw two faults, both repaired: the portholes slid from one leaf to the next, and lit exit signs hung over every shut door of the campus, 101 of them, and over none that opens. There are three now, where one really gets out: the two entrances of the school and the outer door of the coopé. A test goes under each and finds the open air.
 
-**To be confirmed by Justin**, built as on the plan:
+**Not certain, and kept as they are** until other former students have walked through it (Justin, 31 December 2026):
 
 - A. The low seats around low tables, in the coopé.
 - B. The double door to the outside, in its left wall.
 - C. The cupboard under the left stairs: a door that stays shut.
 - D. Upstairs, the video projector on the left and the sound on the right.
+
+The people of the campus do not sit there: nobody sits anywhere yet but in the lecture theatres.
 
 **Chosen here**, where neither the plan nor a photo answers:
 

@@ -222,18 +222,24 @@ fn interrupted_they_go_on_with_what_they_were_saying_once_left_alone() {
     let p = &people(&mut r)[i];
     let (x, y, z, id) = (p.x, p.y, p.z, p.id);
     place(&mut r, a, x, y + 60.0, z);
-    r.seconds(1.0);
-    let first = spoken(&ear, id)[0].clone();
+    // two friends who pass by may be talking already: the table waits for them to be gone
+    let begun = |r: &mut Room| (0..60).find_map(|_| (r.seconds(1.0), spoken(&ear, id).first().cloned()).1);
+    let first = begun(&mut r).expect("those who sit there talk");
     let chat = LINES.chatter.iter().chain(&LINES.between["Cafétéria"]).find(|lines| lines[0] == first).unwrap();
     r.say(a, json!({ "t": "talk", "n": id }));
     r.seconds(2.0);
     let heard = |ear: &Ear| ear.events("ev", "say").iter().map(|e| e["s"].as_str().unwrap().to_owned()).collect::<Vec<_>>();
     assert!(!heard(&ear).contains(&chat[1]), "not while somebody is there");
     place(&mut r, a, x, y + 200.0, z); // still within earshot
-    r.seconds(8.0 * chat.len() as f64);
-    let lines = heard(&ear);
-    let rest: Vec<_> = lines.iter().filter(|l| chat[1..].contains(l)).collect();
-    assert_eq!(rest, chat[1..].iter().collect::<Vec<_>>());
+    let mut rest = vec![];
+    for _ in 0..60 {
+        r.seconds(1.0);
+        rest = heard(&ear).into_iter().filter(|l| chat[1..].contains(l)).collect();
+        if rest.len() == chat.len() - 1 {
+            break;
+        }
+    }
+    assert_eq!(rest, chat[1..]);
 }
 
 #[test]

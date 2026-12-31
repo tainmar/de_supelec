@@ -417,23 +417,29 @@ export function trims(map) {
   function creep({ fi, n, a, b }) {
     const long = Math.hypot(b[0] - a[0], b[1] - a[1]), steps = Math.max(1, Math.round(long / 13)), spot = (t, d, up) => [a[0] + (b[0] - a[0]) * t + n[0] * d, a[1] + (b[1] - a[1]) * t + n[1] * d, a[2] + (b[2] - a[2]) * t + up];
     let wide = 3, drift = 0;
-    // as high over the lawn as it would be over a lawn level with the concrete, and never higher than that
-    const top = (t) => { const [x, y, z] = spot(t, 4, 0), f = ground.over(x, y, z, 3); return f ? Math.min(0.9, heightOn(f, x, y) - z + 0.9) : 0.9; };
+    // as high over the lawn, however low it is, as it would be over a lawn level with the concrete, and never higher than that
+    const lawn = (t, d) => { const [x, y, z] = spot(t, d, 0), f = ground.over(x, y, z, 60, z - 60, z + 3); return f ? heightOn(f, x, y) - z : -99; };
+    const top = (t) => Math.min(0.9, lawn(t, 4) + 0.9);
     use('soil');
     for (let i = 0; i < steps; i++) {
       const [s, t] = [i / steps, (i + 1) / steps], was = wide;
       drift = drift * 0.8 + (rnd() - 0.5) * 3.2;
       const [hs, ht] = [top(s), top(t)], inner = [-n[0] * 0.3, -n[1] * 0.3, 1], raised = Math.min(hs, ht) < 0.06;
       // up the side of a raised path, the earth hardly climbs: a wide tongue of it, seen from far, makes teeth
-      wide = i === steps - 1 ? 3 : Math.min(raised ? 3 : 13, Math.max(0.6, 4 + drift * 1.6 + (rnd() - 0.5) * 3));
+      const wander = drift * 1.6 + (rnd() - 0.5) * 3;
+      wide = i === steps - 1 ? 3 : raised ? Math.min(3, Math.max(0.3, 1.3 + wander * 0.5)) : Math.min(13, Math.max(0.6, 4 + wander));
       at(spot(s, 0, 0));
       if (Math.min(hs, ht) >= 0.06) quad(fi, [spot(t, 4, ht), spot(t, -wide, 0.06), spot(s, -was, 0.06), spot(s, 4, hs)], [[0, 0, 1], inner, inner, [0, 0, 1]]);
       else {
-        // a lawn lower than the concrete: the earth stays on the concrete up to its edge, then goes down to the grass, so its
-        // slope never crosses the concrete along a line that wanders
-        const edge = (h, w) => Math.max(0.06, 0.06 + (h - 0.06) * w / (w + 4)), down = [n[0] * 0.3, n[1] * 0.3, 1];
+        // a lawn lower than the concrete: the earth stops at its edge, and grass goes down to the lawn. In earth it would be a
+        // brown ribbon that follows a ruler; without it, the side of the slab is a black line wherever it is in the shade
+        const edge = (h, w) => Math.max(0.06, 0.06 + (h - 0.06) * w / (w + 4)), down = [n[0] * 0.3, n[1] * 0.3, 1], [ls, lt] = [lawn(s, 2) + 0.1, lawn(t, 2) + 0.1];
         quad(fi, [spot(t, 0, edge(ht, wide)), spot(t, -wide, 0.06), spot(s, -was, 0.06), spot(s, 0, edge(hs, was))], [[0, 0, 1], inner, inner, [0, 0, 1]]);
-        quad(fi, [spot(t, 4, ht), spot(t, 0, edge(ht, wide)), spot(s, 0, edge(hs, was)), spot(s, 4, hs)], [down, [0, 0, 1], [0, 0, 1], down]);
+        if (Math.min(ls, lt) > -60) {
+          use('turf');
+          quad(fi, [spot(t, 2, lt), spot(t, 0, edge(ht, wide)), spot(s, 0, edge(hs, was)), spot(s, 2, ls)], [down, [0, 0, 1], [0, 0, 1], down]);
+          use('soil');
+        }
       }
     }
   }

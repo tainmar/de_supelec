@@ -238,7 +238,7 @@ The map is ours: its sources are in `maps/src/`, one `.map` file per zone (Valve
 | École (school) | `de_supelec.dsm` | The inside of the school, south and north doors shut. Match |
 | Résidences (halls of residence) | `residences.dsm` | Residence I, residences A, B and C (one door each, on the side of the wood), the wood between them and the sports grounds. Match |
 | Campus entier (whole campus) | `campus.dsm`, `campus.light` | Everything, both doors open. The one you arrive on. Its light is by Blender (see below); the one compiled here is apart, and only used when that is out of date |
-| Campus de Rennes | `rennes.dsm`, `rennes.light` | The campus of Rennes, reached by the gate before the south entrance of Gif, or by `/?rennes`. Nobody lives there yet. Its light is the one compiled here |
+| Campus de Rennes | `rennes.dsm`, `rennes.light` | The campus of Rennes, reached by the gate before the south entrance of Gif, or by `/?rennes`. About forty people live there. Its light is the one compiled here |
 
 To add a zone, add a file and list it in `shared/maps.js`. Where two brushes share a surface, the zone listed first draws it: `salles` (student clubs, offices, rooms east of the gym) comes first, to lay its floors over the old ones.
 

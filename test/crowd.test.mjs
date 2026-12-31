@@ -125,3 +125,13 @@ test('lighter bodies with the distance, that move less often', () => {
   far.picture();
   assert.deepEqual([...far.all.values()].map((p) => p.body.level), [1, 2], 'later on a computer');
 });
+
+test('each knows how many have the same body before them, and the regulars keep their clothes however many passers-by there are', () => {
+  const roster = (passers) => {
+    const v = new PeopleView(new THREE.Scene(), { set() {} }, { room: new Room(9, 9), far: 2600 });
+    v.setRoster([...Array.from({ length: passers }, (_, i) => [i + 1, ['eleve1', 'eleve2'][i % 2], 'Élève']), [passers + 1, 'eleve1', 'Alix', 'au bar'], [passers + 2, 'prof1', 'Dominique', 'au labo']]);
+    return [...v.all.values()];
+  };
+  assert.deepEqual(roster(5).slice(0, 5).map((p) => [p.model, p.copy]), [['eleve1', 0], ['eleve2', 0], ['eleve1', 1], ['eleve2', 1], ['eleve1', 2]]);
+  for (const passers of [46, 100]) assert.deepEqual(roster(passers).slice(-2).map((p) => [p.name, p.number, p.copy]), [['Alix', 47, undefined], ['Dominique', 48, undefined]]);
+});

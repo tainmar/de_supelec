@@ -38,6 +38,15 @@ test('a hundred people, and no two of them the same', () => {
   }
 });
 
+test('two people with the same body never have the same top: from afar, it is all one sees of them', () => {
+  const eye = (c) => [c.r, c.g, c.b].map(Math.sqrt), far = (a, b) => Math.hypot(...eye(a).map((v, i) => v - eye(b)[i]));
+  for (const name of [...students, ...teachers]) {
+    const was = people[name].slice(1), tops = Array.from({ length: 5 }, (_, copy) => outfit(50 + copy * 22, name, was, copy)[0]);
+    assert.equal(tops[0], null, 'the first one wears what is in the picture');
+    for (let i = 1; i < 5; i++) for (let j = 1; j < i; j++) assert.ok(far(tops[i], tops[j]) > 0.05, `${name}: ${tops[i].getHexString()} and ${tops[j].getHexString()}`);
+  }
+});
+
 test('the same person is the same for everybody, and stays the size of a person', () => {
   for (let id = 1; id <= 200; id++) {
     const name = students[id % students.length], was = people[name].slice(1);

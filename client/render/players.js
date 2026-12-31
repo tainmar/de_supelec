@@ -336,7 +336,8 @@ const bonesOf = (body) => { const bones = {}; body.traverse((o) => { if (o.isBon
 
 // Someone of the campus: only plays clips. Their hands are empty, except for what carry() gives them.
 export class Person extends Bones {
-  constructor(name, id) {
+  // copy: how many people have the same body before them, see outfit() in looks.js
+  constructor(name, id, copy) {
     super();
     this.root = new THREE.Group();
     const body = bodyOf(name, id);
@@ -351,6 +352,7 @@ export class Person extends Bones {
     this.mixer = new THREE.AnimationMixer(this.inner);
     this.id = id;
     this.standIn = body !== name; // until theirs is loaded
+    this.copy = this.standIn ? undefined : copy;
     this.wears = body;
     this.move = null;
     this.mesh = this.inner.getObjectByProperty('isSkinnedMesh', true);
@@ -363,7 +365,7 @@ export class Person extends Bones {
     const { regions } = cast, known = regions?.people[this.wears];
     if (!known || !evening) return;
     const [at, ...was] = known, { columns, rows, sheet } = regions;
-    this.mesh.material = otherColours(this.mesh.material, { sheet, cell: [(at % columns) / columns, Math.floor(at / columns) / rows, 1 / columns, 1 / rows], was, now: outfit(this.id, this.wears, was) });
+    this.mesh.material = otherColours(this.mesh.material, { sheet, cell: [(at % columns) / columns, Math.floor(at / columns) / rows, 1 / columns, 1 / rows], was, now: outfit(this.id, this.wears, was, this.copy) });
   }
 
   // 0: the whole body. 1: only the head is whole. 2 and 3: with fewer triangles.

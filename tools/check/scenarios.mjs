@@ -1752,16 +1752,19 @@ export const SCENARIOS = {
       for (const [width, height] of [[568, 320], [667, 331], [667, 375], [844, 390], [932, 430], [375, 629], [390, 664], [390, 844]]) {
         await phone.page.setViewportSize({ width, height });
         await phone.frames(2);
-        const wrong = await phone.page.evaluate(() => {
+        const wrong = await phone.page.evaluate((accounts) => {
           const box = (s) => document.querySelector(s).getBoundingClientRect(), whole = (r) => r.top >= 0 && r.bottom <= innerHeight, out = [];
           const face = box('#looks i'), looks = box('#looks'), button = box('#campusBtn'), link = document.querySelector('.contact a');
           if (face.height < 44 || looks.bottom < face.bottom - 1) out.push(`faces ${Math.round(face.height)} high in ${Math.round(looks.height)}`);
           if (!whole(button) || button.top < looks.bottom - 1) out.push('the button is not whole');
+          const said = [...document.querySelectorAll('.contact b, .contact span')].map((e) => e.getBoundingClientRect());
+          if (said.some((r) => !r.height)) out.push('what we do for a lost place is hidden');
+          else if (!accounts && !said.every(whole)) out.push('what we do for a lost place is not in sight on arrival');
           link.scrollIntoView();
           if (!whole(link.getBoundingClientRect())) out.push('the address is out of reach');
           document.getElementById('lobby').scrollTop = 0;
           return out;
-        });
+        }, accounts);
         if (accounts && (height === 331 || height === 629)) { // with a finger that strokes the box itself, to the end
           const left = () => phone.page.evaluate(() => { const l = document.getElementById('lobby'); return Math.round(l.scrollHeight - l.clientHeight - l.scrollTop); });
           for (let i = 0; i < 4 && await left() > 2; i++) {

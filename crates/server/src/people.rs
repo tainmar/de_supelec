@@ -1,6 +1,7 @@
 //! The people of the campus: students, teachers and cooks who walk from one place to another, stop, chat in small groups,
 //! make way for the players and answer them. They follow the ways of maps/campus.paths.json, so that they need no
 //! collision test, and they are not obstacles. Positions are on the floor, in game units; everything is decided here.
+use crate::day::{Hour, hour, taste};
 use crate::guide::{Stage, Tour};
 use crate::random::Random;
 use crate::ways::{ASIDE, Near, length, nearest};
@@ -31,12 +32,50 @@ pub struct PlacePaths {
     pub name: String,
     /// the ways from the middle of the place to each spot where one can stand
     pub spots: Vec<Vec<Point>>,
+    /// and to each chair. The last point says where one faces instead of the free space
+    #[serde(default)]
+    pub seats: Vec<Vec<Point>>,
+    /// where the cooks stand, likewise
+    #[serde(default)]
+    pub posts: Vec<Vec<Point>>,
+}
+
+// Spots, seats and posts are numbered one after the other.
+impl PlacePaths {
+    fn way(&self, spot: usize) -> &[Point] {
+        self.spots.iter().chain(&self.seats).chain(&self.posts).nth(spot).map_or(&[], |w| w)
+    }
+    fn is_seat(&self, spot: usize) -> bool {
+        (self.spots.len()..self.spots.len() + self.seats.len()).contains(&spot)
+    }
+    /// From the middle of the place.
+    pub fn way_to(&self, spot: usize) -> Vec<Point> {
+        let mut way = self.way(spot).to_vec();
+        if let Some(end) = way.last_mut().filter(|_| spot >= self.spots.len()) {
+            end[3] = 6.0; // no room aside
+        }
+        way
+    }
+}
+
+/// The self-service of the restaurant.
+#[derive(Deserialize)]
+pub struct Queue {
+    /// from the cash desk back to the last one who waits
+    pub line: Vec<Point>,
+    /// from the middle of the restaurant to the end of the queue
+    #[serde(rename = "in")]
+    pub arrive: Vec<Point>,
+    /// from the cash desk to the middle of the restaurant
+    #[serde(rename = "out")]
+    pub depart: Vec<Point>,
 }
 
 #[derive(Deserialize)]
 pub struct Paths {
     pub places: Vec<PlacePaths>,
     pub routes: BTreeMap<String, Vec<Point>>,
+    pub queue: Queue,
 }
 
 #[derive(Deserialize)]
@@ -52,6 +91,7 @@ pub struct Lines {
     pub chatter: Vec<Vec<String>>,
     pub bump: Vec<String>,
     pub flee: Vec<String>,
+    pub late: Vec<String>,
     pub guide: GuideLines,
 }
 
@@ -132,39 +172,28 @@ const TEACHERS: [&str; 10] = ["prof1", "prof4", "prof5", "prof2", "prof3", "prof
 const YEARS: [&str; 6] = ["Élève de 1A", "Élève de 2A", "Élève de 3A", "Élève de 1A", "Élève de 2A", "Doctorant"];
 const COURSES: [&str; 5] = ["Prof d’automatique", "Prof de signal", "Prof d’électronique", "Prof de physique", "Prof de maths"];
 
-/// Where they like to be. The other places: a little, for students.
-fn taste(job: Job, place: &str) -> f64 {
-    match job {
-        Job::Student => match place {
-            "Cafétéria" => 9.0,
-            "Restaurant U" => 8.0,
-            "Hall bleu" => 7.0,
-            "Grand hall" | "Entrée sud" | "Parvis" => 6.0,
-            "Parvis nord" | "Cour intérieure" | "Couloir des assos" => 5.0,
-            "BDE" | "Bibliothèque" => 4.0,
-            "Résidence A" | "Résidence B" | "Résidence C" | "Gymnase" | "Terrain de basket" => 3.0,
-            "Résidence I" | "Court de tennis" | "Salles de TD" | "Salle de muscu" => 2.0,
-            _ => 0.7,
-        },
-        Job::Teacher => match place {
-            "Cafétéria" | "Grand hall" => 5.0,
-            "Amphi Janet" | "Amphi Mesny" | "Amphi Boucherot" | "Entrée sud" | "Parvis nord" | "Hall bleu" => 4.0,
-            "Amphi Ferrié" | "Amphi Blondel" | "Bibliothèque" | "Salles de TD" => 3.0,
-            "Parvis" => 2.0,
-            _ => 0.0,
-        },
-        Job::Cook => f64::from(place == "Self du RU"),
-        Job::Manager | Job::Regular => 0.0,
-    }
-}
-
-/// Seats of the map taken by a student who stays there: box, how many.
-const SEATED: [([f64; 4], usize); 4] = [
-    ([1180.0, -2118.0, 1991.0, -1080.0], 7), // Boucherot lecture theatre
-    ([-1521.0, 1344.0, -576.0, 3650.0], 4),  // library
-    ([-976.0, -1375.0, 992.0, -245.0], 4),   // cafeteria
-    ([-2010.0, 4100.0, -236.0, 5262.0], 4),  // Janet lecture theatre
+/// Seats of the map taken by a student who never leaves: box, how many.
+const SEATED: [([f64; 4], usize); 2] = [
+    ([-1521.0, 1344.0, -576.0, 3650.0], 4), // library
+    ([-976.0, -1375.0, 992.0, -245.0], 4),  // cafeteria
 ];
+
+const ALL: usize = 100;
+const COOKS: usize = 3;
+/// Where one arrives on the campus: never empty, whatever the hour.
+const SOUTH: [&str; 2] = ["Parvis", "Entrée sud"];
+const IN_THE_SOUTH: usize = 18;
+const RESTAURANT: &str = "Restaurant U";
+/// The further it is, the fewer go there: about a third of them at that distance.
+const FAR: f64 = 4000.0;
+/// The queue: units from one to the next, how many at most, ms for each at the cash desk.
+const GAP: f64 = 40.0;
+const LINE: usize = 17;
+const SERVED_EVERY: f64 = 6000.0;
+/// People who walk keep that far from one another.
+const ROOM: f64 = 30.0;
+/// Behind somebody they keep at least that much of their pace: nobody ever waits for somebody who waits for them.
+const SLOWEST: f64 = 0.12;
 
 /// The manager of the halls of residence never leaves his office, and lectures whoever comes in.
 const OFFICE: &str = "CESAL";
@@ -185,6 +214,20 @@ pub fn route(a: usize, b: usize) -> Vec<Point> {
     let way = PATHS.routes.get(&format!("{}-{}", a.min(b), a.max(b))).cloned().unwrap_or_default();
     if a < b { way } else { way.into_iter().rev().collect() }
 }
+
+/// How long the way is from each place to each other one.
+static APART: LazyLock<Vec<Vec<f64>>> = LazyLock::new(|| {
+    let long = |way: &[Point]| way.windows(2).map(|w| hypot(&[w[1][0] - w[0][0], w[1][1] - w[0][1]])).sum();
+    let all = 0..PATHS.places.len();
+    all.clone().map(|a| all.clone().map(|b| long(&route(a, b))).collect()).collect()
+});
+
+/// The way of the queue, from the middle of the restaurant to the cash desk.
+static QUEUE_LONG: LazyLock<f64> = LazyLock::new(|| {
+    let Queue { line, arrive, .. } = &PATHS.queue;
+    let way: Vec<&Point> = arrive.iter().chain(line.iter().rev()).collect();
+    way.windows(2).map(|w| hypot(&[w[1][0] - w[0][0], w[1][1] - w[0][1]])).sum()
+});
 
 struct Way {
     points: Vec<Point>,
@@ -242,11 +285,22 @@ pub struct Person {
     left: f64,
     solo: Option<&'static str>,
     pub said: Vec<String>,
+    /// for their lunch
+    pub queueing: bool,
+    /// the class has begun without them
+    pub hurry: bool,
 }
 
 impl Person {
     pub fn walking(&self) -> bool {
         self.way.is_some()
+    }
+    pub fn sits(&self) -> bool {
+        self.seated || !self.walking() && PATHS.places[self.place].is_seat(self.spot)
+    }
+    /// What is left of the way.
+    fn left_to_walk(&self) -> f64 {
+        self.length - self.s
     }
 
     fn on(&mut self, s: f64) -> OnWay {
@@ -272,14 +326,27 @@ impl Person {
     // Moves towards where the way says one should be: on its right side, and out of the way of a player. In the middle for a
     // guide, who hurries through narrow places.
     pub fn follow(&mut self, share: f64) {
-        let OnWay { x, y, free, dx, dy, .. } = self.on(self.s);
-        let side = if self.guide { 0.0 } else { self.side.min(free - 6.0).max(0.0) };
+        let OnWay { x, y, free, .. } = self.on(self.s);
+        let soon = self.on(self.s + 40.0).free;
+        let mut side = self.side.min(free.min(soon) * 0.7 - 4.0).max(0.0); // before a door, back in the middle
+        if self.guide {
+            side = 0.0;
+        }
+        // they cut the corners, all the more as they are far from the middle
+        let (from, to) = (self.on(self.s - side - 12.0), self.on(self.s + side + 12.0));
+        let (dx, dy) = (to.x - from.x, to.y - from.y);
+        let l = hypot(&[dx, dy]);
+        let (dx, dy) = if l > 1.0 { (dx / l, dy / l) } else { (to.dx, to.dy) };
         let l = hypot(&self.push);
         let pushed = ((free - 2.0).max(0.0) / if l == 0.0 { 1.0 } else { l }).min(1.0);
         let wx = x + dy * side + self.push[0] * pushed;
         let wy = y - dx * side + self.push[1] * pushed;
-        self.x += (wx - self.x) * share;
-        self.y += (wy - self.y) * share;
+        let (ax, ay) = ((wx - self.x) * share, (wy - self.y) * share);
+        // no faster aside than a step, except when put there
+        let most = if share < 1.0 { self.speed.unwrap_or(0.0).max(60.0) * DT + 3.0 } else { f64::INFINITY };
+        let k = (most / hypot(&[ax, ay]).max(0.01)).min(1.0);
+        self.x += ax * k;
+        self.y += ay * k;
         // it lags behind by that much, on the stairs as well
         let late = self.speed.unwrap_or(0.0) * DT * (1.0 - share) / share;
         self.z = self.on(self.s - late).z;
@@ -291,7 +358,7 @@ impl Person {
 impl Person {
     /// Can they be asked something?
     pub fn is_free(&self) -> bool {
-        self.job == Job::Student && !self.seated && !self.guide
+        self.job == Job::Student && !self.seated && !self.guide && !self.queueing
     }
     pub fn spot(&self) -> usize {
         self.spot
@@ -409,6 +476,12 @@ pub struct People {
     random: Random,
     pub time: f64,
     ticks: u64,
+    pub hour: Hour,
+    pub hour_ends: f64,
+    /// those in the queue, the first one at the cash desk
+    pub queue: Vec<usize>,
+    /// when somebody last paid
+    paid: f64,
 }
 
 // Two students take turns until one of them leaves or a visitor talks to them.
@@ -420,7 +493,6 @@ struct Chat {
 
 impl People {
     pub fn new(entities: &[Entity], random: Random) -> Self {
-        let count = 46; // seated students, the manager and the walkers
         let mut this = Self {
             all: vec![],
             groups: HashMap::new(),
@@ -431,6 +503,10 @@ impl People {
             random,
             time: 0.0,
             ticks: 0,
+            hour: hour(0.0).0,
+            hour_ends: hour(0.0).1,
+            queue: vec![],
+            paid: 0.0,
         };
         let places = &PATHS.places;
         for ([x0, y0, x1, y1], n) in SEATED {
@@ -449,11 +525,22 @@ impl People {
                 continue;
             }
             let k = seats.len() as f64 / n as f64; // spread over the rows, always the same seats
-            let place = places.iter().position(|p| p.spots.iter().any(|w| w.last().is_some_and(|q| within(q[0], q[1]))));
+            let inside = |p: &PlacePaths| {
+                let there = |w: &&Vec<Point>| w.last().is_some_and(|q| within(q[0], q[1]) && (q[2] - seats[0].0[2]).abs() < 30.0);
+                p.spots.iter().filter(there).count()
+            };
+            let place = (0..places.len()).max_by_key(|i| inside(&places[*i]));
             for i in 0..n {
                 let (o, yaw) = seats[(i as f64 * k + ((i * 7) % 3) as f64 * k * 0.3) as usize];
-                let p = this.add(Job::Student, place.unwrap_or(0), None);
-                let p = &mut this.all[p];
+                let one = this.add(Job::Student, place.unwrap_or(0), None);
+                for (n, q) in places.iter().enumerate() {
+                    for (m, w) in q.seats.iter().enumerate() {
+                        if w.last().is_some_and(|e| hypot(&[e[0] - o[0], e[1] - o[1], e[2] - o[2]]) < 24.0) {
+                            this.groups.insert((n, q.spots.len() + m), vec![one]); // theirs for ever
+                        }
+                    }
+                }
+                let p = &mut this.all[one];
                 (p.act, p.seated) = ("sit", true);
                 (p.x, p.y, p.z, p.yaw) = (o[0], o[1], o[2], (yaw + 360.0) % 360.0);
             }
@@ -470,26 +557,26 @@ impl People {
                 }
             }
         }
-        for i in this.all.len()..count {
-            let job = if i >= count - 2 {
+        for i in this.all.len()..ALL {
+            let job = if i >= ALL - COOKS {
                 Job::Cook
-            } else if i % 5 == 4 {
+            } else if i % 8 == 4 {
                 Job::Teacher
             } else {
                 Job::Student
             };
             let place = this.choose(job, None);
             let p = this.add(job, place, None);
-            let spot = this.free_spot(place);
+            let spot = this.free_spot(place, job);
             this.settle(p, spot);
             let [x, y, z, _] = this.slot(p);
             (this.all[p].x, this.all[p].y, this.all[p].z) = (x, y, z);
-            if i % 2 == 1 {
+            if i % 2 == 1 && job != Job::Cook {
                 // half of them on their way
                 this.leave(p);
                 let r = (this.random)();
                 let p = &mut this.all[p];
-                p.s = r * p.length;
+                p.s = if p.queueing { 0.0 } else { r * p.length };
                 p.follow(1.0);
             }
         }
@@ -527,7 +614,7 @@ impl People {
             Job::Teacher => (TEACHERS[k % TEACHERS.len()], COURSES[k % COURSES.len()]),
             Job::Student => (STUDENTS[k % STUDENTS.len()], YEARS[k % YEARS.len()]),
         };
-        let (pace, side) = if job == Job::Regular { (0.0, 0.0) } else { (self.between(54.0, 74.0), self.between(8.0, 16.0)) };
+        let (pace, side) = if job == Job::Regular { (0.0, 0.0) } else { (self.between(54.0, 74.0), self.between(8.0, 40.0)) };
         self.all.push(Person {
             id: self.all.len() + 1,
             job,
@@ -565,6 +652,8 @@ impl People {
             left: NEVER,
             solo: None,
             said: vec![],
+            queueing: false,
+            hurry: false,
         });
         self.all.len() - 1
     }
@@ -582,7 +671,34 @@ impl People {
     // ---- where to go
 
     fn choose(&mut self, job: Job, not: Option<usize>) -> usize {
-        let weight = |i: usize| if Some(i) == not && job != Job::Cook { 0.0 } else { taste(job, &PATHS.places[i].name) };
+        if job == Job::Student {
+            let there = |p: &&Person| !p.seated && SOUTH.contains(&PATHS.places[p.place].name.as_str());
+            if self.all.iter().filter(there).count() < IN_THE_SOUTH {
+                let name = *self.pick(&SOUTH);
+                return (0..PATHS.places.len()).find(|i| PATHS.places[*i].name == name).unwrap_or(0);
+            }
+        }
+        // no chair left, or too many who wait
+        let full = |i: usize| {
+            let p = &PATHS.places[i];
+            let waiting = || self.all.iter().filter(|q| q.queueing).count() >= LINE;
+            (p.name == RESTAURANT || p.name.starts_with("Amphi") && job == Job::Student)
+                && (p.name == RESTAURANT && waiting()
+                    || (p.spots.len()..p.spots.len() + p.seats.len())
+                        .all(|k| self.groups.get(&(i, k)).is_some_and(|g| !g.is_empty())))
+        };
+        let stay = |i: usize| Some(i) == not && job != Job::Cook;
+        let far = if self.hour == Hour::Evening { FAR * 4.0 } else { FAR }; // one goes home, however far it is
+        let weights: Vec<f64> = (0..PATHS.places.len())
+            .map(|i| {
+                if stay(i) || full(i) {
+                    0.0
+                } else {
+                    taste(job, &PATHS.places[i].name, self.hour) * not.map_or(1.0, |from| exp(-APART[from][i] / far))
+                }
+            })
+            .collect();
+        let weight = |i: usize| weights[i];
         let places = 0..PATHS.places.len();
         let mut r = (self.random)() * places.clone().fold(0.0, |sum, i| sum + weight(i));
         for i in places {
@@ -594,8 +710,26 @@ impl People {
         0
     }
 
-    // A spot of the place, rather one where somebody is alone. Three at most stand together.
-    pub fn free_spot(&mut self, place: usize) -> usize {
+    // A chair when there is one and they feel like it. If not, a spot of the place, rather one where somebody is alone:
+    // three at most stand together.
+    pub fn free_spot(&mut self, place: usize, job: Job) -> usize {
+        let here = &PATHS.places[place];
+        let free =
+            |k: usize, n: usize| (k..k + n).filter(|i| self.groups.get(&(place, *i)).is_none_or(Vec::is_empty)).collect::<Vec<_>>();
+        let (posts, seats) =
+            (free(here.spots.len() + here.seats.len(), here.posts.len()), free(here.spots.len(), here.seats.len()));
+        if job == Job::Cook && !posts.is_empty() {
+            return *self.pick(&posts);
+        }
+        let sits = match here.name.as_str() {
+            RESTAURANT => 1.0,
+            name if name.starts_with("Amphi") => f64::from(job == Job::Student),
+            "Bibliothèque" | "Salles de TD" => 0.8,
+            _ => 0.5,
+        };
+        if !seats.is_empty() && (self.random)() < sits {
+            return *self.pick(&seats);
+        }
         let n = PATHS.places[place].spots.len();
         let there = |i: &usize| self.groups.get(&(place, *i)).map_or(0, Vec::len);
         let open: Vec<usize> = (0..n).filter(|i| there(i) < 3).collect();
@@ -629,23 +763,111 @@ impl People {
     // Around the spot, facing its middle.
     fn slot(&self, i: usize) -> Point {
         let p = &self.all[i];
-        let spot = &PATHS.places[p.place].spots[p.spot];
-        let [x, y, z, _] = spot[spot.len() - 1];
+        let here = &PATHS.places[p.place];
+        let way = here.way(p.spot);
+        let [x, y, z, yaw] = way[way.len() - 1];
+        if p.spot >= here.spots.len() {
+            return [x, y, z, yaw];
+        }
         let a = (p.spot * 77 + p.seat * 150) as f64 / DEG;
         [x + cos(a) * 19.0, y + sin(a) * 19.0, z, (a * DEG + 180.0) % 360.0]
     }
 
     fn leave(&mut self, i: usize) {
         let (from, spot, job) = (self.all[i].place, self.all[i].spot, self.all[i].job);
-        let mut way: Vec<Point> = PATHS.places[from].spots[spot].iter().rev().copied().collect();
+        let mut way = PATHS.places[from].way_to(spot);
+        way.reverse();
         self.unsettle(i);
         let to = self.choose(job, Some(from));
         self.all[i].place = to;
-        let spot = self.free_spot(to);
+        let spot = self.free_spot(to, job);
         self.settle(i, spot); // its place there is kept
         way.extend(route(from, to));
-        way.extend(&PATHS.places[to].spots[spot]);
+        let queueing = PATHS.places[to].name == RESTAURANT;
+        if queueing {
+            way.extend(&PATHS.queue.arrive);
+            way.extend(PATHS.queue.line.iter().rev());
+        } else {
+            way.extend(PATHS.places[to].way_to(spot));
+        }
         self.send(i, way);
+        let begun = self.time - (self.hour_ends - self.hour.lasts());
+        let class = matches!(self.hour, Hour::Class(theatres) if theatres.contains(&PATHS.places[to].name.as_str()));
+        let hurry = class && begun > 22000.0 && job == Job::Student && (self.random)() < 0.5;
+        (self.all[i].queueing, self.all[i].hurry) = (queueing, hurry);
+    }
+
+    // How far they may go on their way: up to the one before them in the queue. Whoever has paid goes to their table.
+    fn queue_up(&mut self, i: usize) -> f64 {
+        if !self.all[i].queueing {
+            return f64::INFINITY;
+        }
+        let (length, left) = (self.all[i].length, self.all[i].left_to_walk());
+        let rank = self.queue.iter().position(|q| *q == i);
+        // those who arrive: one after the other too
+        let shared = *QUEUE_LONG;
+        let ahead = |k: &usize| (self.all[*k].left_to_walk(), *k) < (left, i);
+        let before = (0..self.all.len()).filter(|k| *k != i && self.all[*k].queueing && left < shared).filter(ahead);
+        let before = before.map(|k| self.all[k].left_to_walk() + GAP * 0.9).fold(0.0, f64::max);
+        let Some(rank) = rank else {
+            let end = self.queue.len() as f64 * GAP;
+            if left < end + 12.0 {
+                self.queue.push(i);
+                self.all[i].solo = Some(*self.pick(&["wait", "phone", "idle", "text"]));
+            }
+            return length - end.max(before);
+        };
+        if rank == 0 && left < 6.0 && self.time - self.paid > SERVED_EVERY {
+            self.paid = self.time;
+            self.queue.remove(0);
+            let p = &mut self.all[i];
+            p.queueing = false;
+            let mut way = vec![[p.x, p.y, p.z, 16.0]];
+            way.extend(&PATHS.queue.depart);
+            way.extend(PATHS.places[p.place].way_to(p.spot));
+            self.send(i, way);
+            return f64::INFINITY;
+        }
+        length - before.max(rank as f64 * GAP)
+    }
+
+    // Until when they stay where they have just arrived.
+    fn stay(&mut self, i: usize) -> f64 {
+        let (name, sits) = (PATHS.places[self.all[i].place].name.as_str(), self.all[i].sits());
+        let class = matches!(self.hour, Hour::Class(_)) && (name.starts_with("Amphi") || name == "Salles de TD");
+        if class {
+            return self.hour_ends + self.between(0.0, 20.0) * 1000.0;
+        }
+        if self.hour == Hour::Evening && name.starts_with("Résidence") {
+            return self.hour_ends + self.between(0.0, 60.0) * 1000.0; // the night
+        }
+        self.time
+            + 1000.0
+                * match name {
+                    RESTAURANT => self.between(50.0, 90.0),
+                    "La fosse" => self.between(120.0, 240.0), // practical work lasts longer than a lecture
+                    _ if sits => self.between(50.0, 120.0),
+                    _ => self.between(30.0, 100.0),
+                }
+    }
+
+    // The bell: those who are no longer where they would like to be leave, one after the other.
+    fn next_hour(&mut self) {
+        let before = self.hour;
+        (self.hour, self.hour_ends) = hour(self.time);
+        for i in 0..self.all.len() {
+            let p = &self.all[i];
+            let name = &PATHS.places[p.place].name;
+            if !p.walking()
+                && !p.seated
+                && !p.guide
+                && p.posted.is_none()
+                && taste(p.job, name, self.hour) < taste(p.job, name, before)
+            {
+                let soon = self.time + self.between(0.0, 40.0) * 1000.0;
+                self.all[i].until = self.all[i].until.min(soon);
+            }
+        }
     }
 
     /// On this way, from its start.
@@ -685,6 +907,9 @@ impl People {
             .map(|(o, v)| Visitor { x: o[0], y: o[1], z: o[2] - 36.0, vx: v[0], vy: v[1], speed: hypot(&[v[0], v[1]]) })
             .collect();
         self.kept = self.doors_kept();
+        if time >= self.hour_ends {
+            self.next_hour();
+        }
         for i in 0..self.all.len() {
             let p = &mut self.all[i];
             p.ball &= p.guide || near.iter().any(|q| hypot(&[q.x - p.x, q.y - p.y]) < PUT_AWAY);
@@ -771,6 +996,17 @@ impl People {
                 ahead = 0.35;
             }
         }
+        if self.all[i].walking() && !self.queue.contains(&i) {
+            let (slower, x, y) = self.mind_the_others(i);
+            (ahead, wx, wy) = (slower.min(ahead), wx + x, wy + y);
+        }
+        let limit = self.queue_up(i);
+        if self.all[i].hurry && self.time - self.all[i].spoke > 15000.0 {
+            let p = &self.all[i];
+            if players.iter().any(|q| (q.z - p.z).abs() < 70.0 && hypot(&[q.x - p.x, q.y - p.y]) < 170.0) {
+                self.speak(i, &LINES.late);
+            }
+        }
         let p = &self.all[i];
         // only the nearest: whoever is at one door already goes through, and does not hold it open because of the one beside it
         let kept = self.kept.iter().filter(|q| (p.z - q[2]).abs() < 70.0).map(|q| [q[0] - p.x, q[1] - p.y]);
@@ -790,41 +1026,51 @@ impl People {
             let scared = time < p.fear;
             let want = if answering {
                 0.0
-            } else if scared {
-                200.0
+            } else if scared || p.hurry {
+                200.0 * f64::max(ahead, 0.5)
             } else {
                 p.pace * ahead
             };
+            let want = want.min((limit - p.s).max(0.0) * 2.0);
             let before = p.speed.unwrap_or(want);
             let speed = before + (want - before) * 0.35;
             p.speed = Some(speed);
-            p.s += speed * DT;
+            p.s = (p.s + speed * DT).min(limit.max(p.s));
             let yaw = p.yaw;
             p.follow(1.0 - exp(-DT * 5.0));
             p.act = if answering {
                 "talk"
-            } else if scared {
+            } else if speed > 120.0 {
                 "run"
             } else if speed > 12.0 {
                 "walk"
             } else {
-                "idle"
+                p.solo.filter(|_| p.queueing).unwrap_or("idle")
             };
             if answering {
                 p.yaw = p.face;
             } else if speed <= 12.0 {
                 p.yaw = yaw;
             }
-            if p.s >= p.length {
-                p.way = None;
+            if p.s >= p.length && !p.queueing {
+                (p.way, p.hurry) = (None, false);
                 p.next = 0.0;
-                self.all[i].until = time + self.between(14.0, 48.0) * 1000.0;
+                self.all[i].until = self.stay(i);
                 self.all[i].solo = Some(*self.pick(&["phone", "text", "wait", "idle", "text"]));
             }
             return;
         }
         let [x, y, z, yaw] = self.slot(i);
         let p = &mut self.all[i];
+        if p.sits() {
+            // the last step, to the chair
+            (p.x, p.y, p.z) = (p.x + (x - p.x) * 0.4, p.y + (y - p.y) * 0.4, z);
+            (p.yaw, p.act) = (yaw, "sit");
+            if time > p.until && !answering {
+                self.leave(i);
+            }
+            return;
+        }
         p.x += (x + p.push[0] * 0.5 - p.x) * 0.25;
         p.y += (y + p.push[1] * 0.5 - p.y) * 0.25;
         p.z = z;
@@ -856,15 +1102,49 @@ impl People {
         }
     }
 
+    // Those in the way of somebody who walks: behind whoever goes the same way, aside of the others and when they run. Returns how much of
+    // their pace they keep, and the step aside.
+    fn mind_the_others(&self, i: usize) -> (f64, f64, f64) {
+        let p = &self.all[i];
+        let (hx, hy) = (cos(p.yaw / DEG), sin(p.yaw / DEG));
+        let (mut slower, mut right) = (1.0f64, 0.0);
+        let runs = p.hurry || self.time < p.fear;
+        for (k, q) in self.all.iter().enumerate() {
+            let (dx, dy) = (q.x - p.x, q.y - p.y);
+            if k == i || dx.abs() > 90.0 || dy.abs() > 90.0 || (q.z - p.z).abs() > 40.0 {
+                continue;
+            }
+            let (ahead, left) = (hx * dx + hy * dy, hx * dy - hy * dx);
+            if !(-14.0..90.0).contains(&ahead) || left.abs() > ROOM {
+                continue;
+            }
+            let (qx, qy) = (cos(q.yaw / DEG), sin(q.yaw / DEG));
+            let same = !runs && q.pace_now() > 12.0 && q.walking() && hx * qx + hy * qy > 0.5;
+            if same {
+                // when each is before the other, or side by side, only one of them waits
+                let behind = -(qx * dx + qy * dy);
+                if ahead < ROOM * 1.4 && (ahead > 2.0 && behind < -2.0 || i > k && (ahead > -2.0 || behind > -2.0)) {
+                    let close = ((ahead - 8.0) / ROOM).clamp(0.25, 1.0);
+                    slower = slower.min((q.pace_now() / p.pace * close).max(SLOWEST));
+                }
+            } else if ahead < 2.0 {
+                continue;
+            } else {
+                right += (ROOM - left.abs()) * if left < -6.0 { -1.0 } else { 1.0 };
+            }
+        }
+        (slower, hy * right, -hx * right)
+    }
+
     fn chat(&mut self, players: &[Visitor]) {
         let time = self.time;
         let heard = |p: &Person| players.iter().any(|q| (q.z - p.z).abs() < 70.0 && hypot(&[q.x - p.x, q.y - p.y]) < 300.0);
         let free = |p: &Person| !p.guide && !p.walking() && time >= p.answer && time >= p.fear;
         let together = |p: &Person, q: &Person| {
-            if p.seated && q.seated {
+            if p.sits() && q.sits() {
                 (p.z - q.z).abs() < 18.0 && hypot(&[q.x - p.x, q.y - p.y]) < 130.0
             } else {
-                !p.seated && !q.seated && (p.place, p.spot) == (q.place, q.spot)
+                !p.sits() && !q.sits() && (p.place, p.spot) == (q.place, q.spot)
             }
         };
         self.chats.retain(|c| {
@@ -901,7 +1181,7 @@ impl People {
             chat.rest = &chat.rest[1..];
             chat.pair.swap(0, 1);
             chat.due = time + 2300.0 + line.chars().count() as f64 * 40.0;
-            if !self.all[i].seated {
+            if !self.all[i].sits() {
                 self.all[i].act = "talk";
                 self.all[j].act = "listen";
                 self.all[i].next = chat.due;

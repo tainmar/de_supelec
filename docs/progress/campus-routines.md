@@ -1,11 +1,11 @@
 ---
 title: Students and staff with a day of their own
-status: ready
+status: in-progress
 priority: P1
 domain: gameplay
 gpu: no
-assignee: none
-files: crates/server/src/people.rs, crates/server/data/, maps/campus.paths.json
+assignee: JustinPar
+files: crates/server/src/people.rs, crates/server/src/day.rs, crates/server/tests/day.rs, crates/server/tests/cost.rs, maps/campus.paths.json
 ---
 
 ## What the player will see
@@ -14,7 +14,7 @@ People who go somewhere for a reason: a queue at the restaurant, a lecture that 
 
 ## Done when
 
-- A day of the campus lasts about 20 minutes and is the same for all: classes, meal, clubs, evening. Each person has a job in it, on the ways already computed.
+- A day of the campus lasts 22 minutes and is the same for all: classes, meal, clubs, evening. Each person has a job in it, on the ways already computed.
 - At each moment, at least two places are clearly fuller than the others, and the south entrance always has at least six people in sight (one or two today, G1 in `docs/AUDIT.md`).
 - Nobody blocks a door or a stair, nobody walks through somebody else.
 - The server spends no more than today for each person: a test measures it with 24 visitors.
@@ -22,4 +22,16 @@ People who go somewhere for a reason: a queue at the restaurant, a lecture that 
 
 ## Where it stands
 
-Not started. 46 people today, 19 of whom never leave their seat. How many a phone draws is `campus-crowd`.
+Written and tested; looked at in the hall at the break, in the lecture theatres, at the restaurant and its queue, in the library and in the club corridor.
+
+- A day: break, class (Boucherot and Ferrié), lunch, class (Blondel and Mesny), clubs, evening, morning, class (Ferrié and Mesny). Each room has its own, from the moment it opens (`crates/server/src/day.rs`).
+- 100 people instead of 46. They choose where to go by taste, which changes with the hour, walk there by the ways already computed, and take a seat that is free.
+- At lunch they queue, take a tray and eat; nobody waits more than two and a half minutes. In the evening they go home to the halls of residence.
+- `crates/server/tests/day.rs` lives three whole days, second by second: where people are at each hour, at least six in sight at the south entrance 99 % of the time and never fewer than five, nobody stuck, on somebody else's seat or standing in somebody for long, and the same seed gives the same day.
+- Cost for the server with 24 visitors, over a whole day (`cargo test --release -p server --test cost -- --ignored --nocapture`): 5.3 ms of work a second for 100 people, 4.6 ms before for 46. That is 0.05 ms for each instead of 0.10.
+
+## Not done
+
+- Nothing tells a visitor what hour it is on the campus.
+
+![The break, the self-service at lunch, the restaurant, the club corridor in the evening](img/campus-routines.webp)

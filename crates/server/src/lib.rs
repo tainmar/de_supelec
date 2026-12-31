@@ -4,6 +4,7 @@ pub mod accounts;
 pub mod campus;
 pub mod connection;
 pub mod crowd;
+pub mod day;
 pub mod files;
 pub mod grenades;
 pub mod guide;

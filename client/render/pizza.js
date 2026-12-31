@@ -1,7 +1,7 @@
 // A slice of pizza in somebody's hand, and how it goes down. See shared/campus.js for how long it takes.
 import * as THREE from '/vendor/three.module.js';
 import { EAT_MS } from '/shared/campus.js';
-import { drawPizza } from './textures.js';
+import { drawPizza } from './pizza-top.js';
 
 const R = 10, HALF = Math.PI / 8; // one of eight, as long as those of the stand
 const BITES = [0.15, 0.3, 0.45, 0.6, 0.75, 0.9]; // when, over the whole meal

@@ -28,6 +28,8 @@ pub const LATE: u32 = 24;
 pub const LONGEST: u32 = 90 * RATE;
 /// How far from the beat the computers tap, in ticks (110, 60 and 38 ms), by level.
 pub const SPREAD: [f64; 3] = [6.6, 3.6, 2.28];
+/// And when they only stand in for people who are all asleep: trying, even badly, is worth more.
+pub const ASLEEP: f64 = 30.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 #[repr(u8)]
@@ -181,15 +183,15 @@ impl Race {
         f64::from(t ^ (t >> 14)) / 4_294_967_296.0
     }
 
-    /// One tick. robots: the level of the computer that plays for each team, None where somebody does.
-    pub fn step(&mut self, robots: [Option<usize>; 2]) {
+    /// One tick. robots: how far from the beat the computer that plays for each team taps, None where somebody does.
+    pub fn step(&mut self, robots: [Option<f64>; 2]) {
         self.tick += 1;
         if self.end.is_some() {
             return;
         }
-        for (t, level) in robots.into_iter().enumerate() {
-            match level {
-                Some(level) => self.think(t, SPREAD[level.min(SPREAD.len() - 1)]),
+        for (t, spread) in robots.into_iter().enumerate() {
+            match spread {
+                Some(spread) => self.think(t, spread),
                 None => self.robots[t].next = None,
             }
         }

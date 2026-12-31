@@ -32,6 +32,7 @@ export class Body extends Person {
     this.ease = { reach: 0, clap: 0, lean: 0, table: 0, up: 0, wipe: 0, droop: 0, yaw: 0, hop: 0 }; // from one pose to the next, never at once
     this.carry(new THREE.Group()); // measures the bones; what the right hand holds
     this.head = { mouth: new THREE.Vector3(), top: new THREE.Vector3() };
+    this.headHigh = this.placeOf(this.bones.Head, v0).y; // standing straight; `tall` is a share, of Person
     const arms = ['L', 'R'].flatMap((s) => [`${s}_UpperArm`, `${s}_Forearm`, `${s}_Hand`]);
     this.kept = ['Spine1', 'Spine2', 'Neck', 'Head', ...arms].map((n) => [this.bones[n], this.bones[n].quaternion.clone()]);
     this.do('idle', 0);

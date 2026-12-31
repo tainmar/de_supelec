@@ -54,11 +54,14 @@
 .relais .levels button.chosen { background: rgba(240, 185, 58, .2); border-color: var(--accent); color: var(--accent); }
 .relais .friends { min-height: 44px; margin: 10px 0 6px; }
 .relais small { display: block; color: var(--muted); font-size: 11.5px; white-space: nowrap; }
+.relais small.tip { font-size: 13.5px; color: var(--accent); white-space: normal; }
 .relais .again { right: calc(var(--right) + 12px); bottom: var(--bottom); width: 200px; height: 56px; font-size: 19px; border-radius: 12px; }
 
 .relais .veil { inset: 0; display: grid; place-items: center; background: #0d0f12; font-size: 18px; font-weight: 700; opacity: 0; transition: opacity .3s; }
 .relais .veil.on { opacity: 1; transition: none; }
 
+/* on a small phone the button of the next race is beside the panel, not on it */
+@media (orientation: landscape) and (max-width: 800px) { .relais .end { left: calc(50% - 72px); } }
 @media (orientation: portrait) {
   .relais .strip.mine { left: calc(var(--left) + 54px); right: var(--right); }
   .relais .strip.theirs { left: calc(var(--left) + 54px); right: var(--right); top: calc(var(--top) + 64px); }

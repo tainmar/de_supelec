@@ -154,6 +154,7 @@ export class Stage {
     const drinker = drinkers[Math.min(team.glass, last)];
     if (drinker !== seat) act.look = (drinker > seat ? 1 : -1) * back * -0.95;
     const active = g && (next || g.to !== null && (tick < g.to + SLAM + 7 || i === last));
+    const home = over && active && g.to === null ? smooth((tick - this.over.tick - 4) / 20) : 0; // it ends in the middle of a glass: they put it down
     if (active) {
       act.reach = 1;
       const glass = all[at(i)], table = v0.copy(glass.at).clone(), world = (o) => { // from the table to the body and back: they only stand and turn half round
@@ -204,6 +205,7 @@ export class Stage {
       const place = act.glass;
       act.glass = (head) => {
         const o = typeof place === 'function' ? place(head) : place;
+        if (home && o !== put) { o.at.lerp(put.at, home); o.turn.slerp(put.turn, home); }
         if (o !== put) { // where the glass really is, in the space of the table
           glass.at.set(o.at.x * back + b.root.position.x, o.at.y, o.at.z * back + b.root.position.z);
           glass.turn.copy(o.turn);
@@ -217,8 +219,11 @@ export class Stage {
       else if (!over) act.clap = clapping(line, tick);
     }
     if (line.choked !== undefined && drinker === seat && tick - line.choked < 45) { const k = (tick - line.choked) / 45; act.nod = 0.35 * Math.abs(Math.sin(k * 9)) * (1 - k); act.back = 0; act.lean = (act.lean ?? 0) + 0.12 * (1 - k); }
-    if (won) { act.hop = 1; if (!active) act.up = 1; act.look = 0; }
-    else if (over) { act.droop = active && i === last ? 0.3 : 1; act.reach = 0; act.clap = null; act.up = 0; }
+    const holds = active && (g.to === null ? home < 1 : won);
+    if (home) { act.lean = mix(act.lean ?? 0, 0.27, home); act.back = mix(act.back ?? 0, 0, home); }
+    if (over && !holds) act.reach = 0;
+    if (won) { act.hop = holds && g.to === null ? 0 : 1; if (!holds) act.up = 1; act.look = 0; }
+    else if (over) { act.droop = holds || active && i === last ? 0.3 : 1; act.clap = null; act.up = 0; }
     b.pose(dt, act);
   }
 
@@ -239,8 +244,7 @@ export class Stage {
   target(out) {
     const seat = this.rules.drinkers[Math.min(this.lines?.[this.side].team.glass ?? 0, 5)], b = this.seats[this.side * 3 + seat];
     if (!b) return null;
-    const tall = b.tall ??= b.placeOf(b.bones.Head, v0).y;
-    return this.root.localToWorld(out.set(SEATS[seat], tall + 1.2, -STAND + 6));
+    return this.root.localToWorld(out.set(SEATS[seat], b.headHigh + 1.2, -STAND + 6));
   }
 
   perfect() { this.jolt = 1; }

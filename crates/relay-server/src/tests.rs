@@ -6,13 +6,14 @@ struct Room {
     still: [u32; 2 * TEAM],
     number: u32,
     ends: Vec<(Value, Vec<(usize, bool)>)>,
+    said: Vec<Value>,
 }
 
 impl Room {
     fn new(level: u8) -> Room {
         let mut table = Table::new(5);
         table.open(5, Some(level));
-        Room { table, still: [0; 2 * TEAM], number: 0, ends: vec![] }
+        Room { table, still: [0; 2 * TEAM], number: 0, ends: vec![], said: vec![] }
     }
 
     fn enter(&mut self, team: Option<u8>) -> usize {
@@ -53,8 +54,10 @@ impl Room {
             }
         }
         for word in self.table.step() {
-            if let Word::End(words, outcomes) = word {
-                self.ends.push((words, outcomes.iter().map(|o| (o.slot, o.won)).collect()));
+            match word {
+                Word::End(words, outcomes) => self.ends.push((words, outcomes.iter().map(|o| (o.slot, o.won)).collect())),
+                Word::ToAll(words) => self.said.push(words),
+                Word::Roster => (),
             }
         }
     }
@@ -106,6 +109,41 @@ fn the_next_race_waits_for_whoever_still_reads_how_it_ended() {
     assert!(room.table.race.end.is_some());
     (0..2).for_each(|_| room.tick());
     assert!(room.table.race.end.is_none(), "and is not waited for longer than that");
+}
+
+#[test]
+fn the_others_are_told_who_wants_another_race_and_when_it_starts() {
+    let mut room = Room::new(0);
+    let (a, b) = (room.enter(None), room.enter(None));
+    room.play(&[a, b], 1, OVER);
+    room.said.clear();
+    room.table.asked(b, &json!({ "t": "again" }));
+    (0..RATE).for_each(|_| room.tick());
+    assert_eq!(room.said, [json!({ "t": "asked", "slot": b, "in": PATIENCE / RATE })], "once");
+    room.table.asked(a, &json!({ "t": "again" }));
+    room.tick();
+    assert_eq!(room.said[1]["t"], "start", "both want it: nothing to wait for");
+}
+
+#[test]
+fn drinking_badly_is_worth_more_than_sleeping_and_a_team_does_not_pay_for_one_who_sleeps() {
+    // glasses emptied by our side against the first-year students, on average; everybody taps `off` ticks after the beat
+    let glasses = |people: usize, busy: &[usize], off: u32| -> f64 {
+        let all: u64 = (0..60)
+            .map(|seed| {
+                let mut room = Room::new(0);
+                (0..people).for_each(|_| assert!(room.enter(Some(0)) < TEAM));
+                room.table.race = Race::new(0, seed);
+                room.play(busy, off, OVER);
+                room.ends[0].0["glasses"][0].as_u64().unwrap()
+            })
+            .sum();
+        all as f64 / 60.0
+    };
+    let (asleep, badly, stray) = (glasses(1, &[], 0), glasses(1, &[0], 11), glasses(1, &[0], 20));
+    assert!(asleep + 0.3 < badly && asleep < stray + 0.5, "asleep {asleep}, badly {badly}, beside the beat {stray}");
+    let (both, one) = (glasses(2, &[0, 1], 5), glasses(2, &[0], 5));
+    assert!(one > 4.4, "two awake {both}, one of them asleep {one}: a student of the level drinks for them");
 }
 
 #[test]

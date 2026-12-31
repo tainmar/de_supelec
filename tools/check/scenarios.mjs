@@ -63,6 +63,16 @@ const glass = () => {
   const { mine, rules } = r, every = rules.paces[mine.pace], since = (r.lesson ? v.tick : r.tick(performance.now())) - mine.beat;
   return r.myTurn ? { left: since < 0 ? -since : (every - since % every) % every, late: since < 0 ? Infinity : since % every, glass: mine.glass, way: mine.left <= rules.sips[0] ? rules.ways[mine.glass] : 0, lesson: !!r.lesson } : null;
 };
+// What is wrong with the place of the circle: it is whole on the screen even when it is wide, and closes at the mouth of whoever drinks.
+const ringOff = () => {
+  const { visit: v } = window.__S.games.get('relais'), box = v.screen.ring.getBoundingClientRect(), x = box.x + box.width / 2, y = box.y + box.height / 2, R = v.screen.radius, out = [];
+  const { race: { side, rules, mine }, stage } = v, b = stage.seats[side * 3 + rules.drinkers[Math.min(mine.glass, rules.drinkers.length - 1)]];
+  const m = b.root.localToWorld(b.head.mouth.clone()).project(v.game.camera), far = Math.hypot((m.x + 1) / 2 * innerWidth - x, (1 - m.y) / 2 * innerHeight - y);
+  const where = `at ${Math.round(x)},${Math.round(y)} of ${innerWidth}x${innerHeight}, ${Math.round(R)} wide`;
+  if (!v.screen.ring.checkVisibility() || !(Math.min(x, innerWidth - x, y, innerHeight - y) > 2 * R)) out.push(`the circle is cut, ${where}`);
+  if (!(far < R)) out.push(`the circle is ${Math.round(far)} points from the mouth, ${where}`);
+  return out;
+};
 const WAYS = [[0, 0], [60, 0], [0, 60], [-60, 0], [0, -60]]; // no swipe, right, down, left, up
 async function sip(phone, way = 0) {
   const x = phone.width * 0.7, y = phone.height * 0.6;
@@ -933,7 +943,15 @@ export const SCENARIOS = {
       if (now.lesson && !seen.lesson) { await phone.frames(1, 0.001, { drawn: true }); await shot('lesson'); assert.equal(await text(phone, '.relais .lesson p'), 'Tape quand le cercle se ferme.'); }
       if (now.left > 1 && now.late > 1) { await phone.frames(Math.max(1, Math.floor(now.left)), step); continue; }
       if (!now.lesson && now.way && now.glass === 0) { await phone.frames(1, 0.001, { drawn: true }); await shot('last sip'); assert.deepEqual(await misplaced(phone, '.relais'), []); }
+      if (!now.lesson && now.way && now.glass === 2) {
+        for (const [width, height] of SIZES.filter(([w, h]) => w > h)) {
+          await phone.page.setViewportSize({ width, height }); await phone.frames(1, 0.001);
+          assert.deepEqual(await phone.page.evaluate(ringOff), [], `at ${width}x${height}`);
+        }
+        await phone.page.setViewportSize({ width: phone.width, height: phone.height }); await phone.frames(1, 0.001);
+      }
       if (!now.lesson && now.way && now.glass === 1) { most = await phone.hide(); for (const [k, v] of Object.entries(most)) tell(k, v); } // everybody is there
+      assert.deepEqual(await phone.page.evaluate(ringOff), []);
       await sip(phone, now.way);
       seen[now.lesson ? 'lesson' : 'race']++;
       if (!now.lesson) seen.glasses.add(now.glass);
@@ -946,7 +964,7 @@ export const SCENARIOS = {
     assert.equal(last.teams[0][0], 6);
     assert.ok(last.teams[0][2] >= 30 && last.teams[0][3] === 6, `touches on the beat are perfect and hand over: ${last.teams[0]}`);
     assert.ok(last.teams[1][0] < 6, 'and win against the first-year students');
-    await phone.seconds(1.5);
+    await phone.seconds(2.6);
     await phone.frames(1, 0.001, { drawn: true }); await shot('end');
     assert.match(await text(phone, '.relais .end h2'), /^Victoire/);
     for (const [width, height] of SIZES) {

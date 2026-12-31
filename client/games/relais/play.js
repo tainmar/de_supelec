@@ -6,15 +6,15 @@ import { CLOSE_IDLE } from '/shared/constants.js';
 import { Race } from './race.js';
 import { Lesson } from './lesson.js';
 import { Stage } from './stage.js';
-import { LEVELS, Screen } from './screen.js';
+import { LEVELS, Screen, advice, wordFor } from './screen.js';
 import { Sounds } from './sounds.js';
 import { PLACE } from './table.js';
-import { CHOKED, PERFECT, isDone, isLast, swipe } from './rules.js';
+import { CHOKED, GOOD, PERFECT, beatOf, isDone, isLast, swipe } from './rules.js';
 
 const SWIPE = 180;       // ms left to a finger to become a swipe, on the last sip
 const WAIT = 12000;      // ms at most for one's own body to come
 const FACES = 6, MORE = 5000; // so many different people around the table, and ms at most to wait for them once one is there oneself
-const SHOWN = 1200;      // ms from the end of a race to its panel
+const SHOWN = [1200, 2400]; // ms from the end of a race to its panel: lost, and won, for one to see the glass on the head
 const LEARNT = 'relais.learnt', LEVEL = 'relais.level', WON = 'relais.won';
 const KEYS = { ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3, ArrowUp: 4 };
 const saved = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
@@ -27,7 +27,7 @@ const spot = new THREE.Vector3();
 export class Play {
   // on: { enter(), out(message) }: the player is in, and out by the doing of the game
   constructor(game, table, code, on) {
-    Object.assign(this, { game, table, code, on, race: null, stage: null, humans: [], waits: [], finger: null, ending: null, level: Math.min(LEVELS.length - 1, Number(saved(LEVEL)) || 0), closed: false, in: false, tick: 0, touches: 0 });
+    Object.assign(this, { game, table, code, on, race: null, stage: null, humans: [], waits: [], finger: null, ending: null, wish: null, offs: [], level: Math.min(LEVELS.length - 1, Number(saved(LEVEL)) || 0), closed: false, in: false, tick: 0, touches: 0 });
     this.sounds = new Sounds(game.audio, [PLACE.at[0], PLACE.at[1], PLACE.at[2] + 50]);
     this.screen = new Screen(game.root, {
       leave: () => on.out(),
@@ -105,8 +105,9 @@ export class Play {
       if (!this.ending) this.level = m.level;
       this.wear(m.looks);
       this.names();
-    } else if (m.t === 'start') { this.level = m.level; this.ending = null; this.waits = []; this.wear(m.looks); this.sounds.pour(); }
-    else if (m.t === 'end') this.ending = { m, at: performance.now() + (m.again ? 0 : SHOWN) };
+    } else if (m.t === 'start') { this.level = m.level; this.ending = this.wish = null; this.waits = []; this.wear(m.looks); this.sounds.pour(); }
+    else if (m.t === 'end') this.ending = { m, at: performance.now() + (m.again ? 0 : SHOWN[m.won === race.side ? 1 : 0]) };
+    else if (m.t === 'asked') this.wish = m.slot === race.slot ? null : { name: this.humans.find((h) => h.slot === m.slot)?.name ?? 'Quelqu’un', until: performance.now() + m.in * 1000 };
     else if (m.t === 'quest') { this.quest = m.q; this.first ??= !saved(WON); }
     else if (m.t === 'idle') this.screen.say('Tu es toujours là ?', `Touche l’écran, ou tu quittes la table dans ${m.s} s`, 6000);
     else if (m.t === 'error') this.on.out(REFUSED[m.k] ?? 'Impossible de jouer.');
@@ -145,6 +146,7 @@ export class Play {
     const { race } = this;
     this.ending = race.state.over ? this.ending : null;
     this.finger = null;
+    this.offs = [];
     this.stage.start(race.teams);
     this.screen.start();
     this.sounds.hush();
@@ -157,13 +159,14 @@ export class Play {
     const { race, screen, sounds, stage } = this, mine = side === race.side, now = performance.now();
     if (told.verdict === CHOKED) { if (mine) sounds.cough(); } else sounds.gulp(told.verdict, mine ? 1 : 0.3);
     if (!mine) return;
-    if (before) screen.verdict(told.verdict, now);
+    if (before) screen.verdict(told.verdict, wordFor(race.rules, before, told), now);
+    if (before && told.verdict !== CHOKED && before.drinker === race.slot) this.offs.push(told.tick - (beatOf(race.rules, before, told.tick) ?? told.tick));
     if (told.verdict === PERFECT) stage?.perfect();
     if (told.passed === null || !before) return;
     const team = race.teams[side];
     if (isDone(race.rules, team)) screen.say('Cul sec !', '', 1100, 'kept');
     else if (told.passed) screen.say(`Relais ! ×${team.pace + 1}`, '', 900, 'kept');
-    else screen.say('Relais raté', 'On repart doucement', 1000, 'missed');
+    else screen.say('Relais raté', told.verdict <= GOOD ? 'Il fallait suivre la flèche' : 'On repart doucement', 1000, 'missed');
   }
 
   // ---- the hands
@@ -240,7 +243,8 @@ export class Play {
     const team = teams[side], over = race.state.over, begin = this.begin(rules);
     if (!over) this.sounds.follow({ beat: team.beat, every: rules.paces[team.pace], tick, now, rate: rules.rate, from: race.state.start, start: begin, until: isDone(rules, team) ? tick : Infinity });
     if (this.ending && !stage.over) { stage.end(this.ending.m.won, tick); this.sounds.hush(); this.sounds.end(this.ending.m.won === side); }
-    if (this.ending && now > this.ending.at && !this.ending.shown) { this.ending.shown = true; screen.finish(this.ending.m, side, rules, this.alone, this.level, this.first); if (this.first) { save(WON, '1'); this.first = false; } }
+    if (this.ending && now > this.ending.at && !this.ending.shown) { this.ending.shown = true; screen.finish(this.ending.m, side, rules, this.alone, this.level, this.first, advice(rules, this.offs)); if (this.first) { save(WON, '1'); this.first = false; } }
+    if (this.wish && this.ending?.shown) screen.wished(`${this.wish.name} veut sa revanche : départ dans ${Math.max(0, Math.ceil((this.wish.until - now) / 1000))} s`);
     this.words(race, team, tick, begin);
     screen.score(rules, [team, teams[1 - side]], !race.lesson);
   }

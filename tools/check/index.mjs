@@ -158,7 +158,7 @@ async function views(root, dir, options = {}) {
 
 const SCENARIOS = { ...otherScenarios, furniture };
 const LONG = ['places', 'quality', 'football', 'mirror']; // played first: nobody waits for them at the end
-const buildServer = async () => (wanted('scenarios') || wanted('views')) && step('the server is built', async () => { await command('cargo', ['build', '--release', '--locked', '-p', 'server']); });
+const buildServer = async () => (wanted('scenarios') || wanted('views')) && step('the server is built', async () => { await command('cargo', ['build', '--release', '--locked', '-p', 'server']); return (await command('target/release/server', ['--compress'])).trim(); });
 async function onThePhone() {
   const asked = only?.filter((o) => o.startsWith('scenarios:')).map((o) => o.split(':')[1]) ?? [];
   const names = !wanted('scenarios') ? [] : asked.length ? asked : [...LONG, ...Object.keys(SCENARIOS).filter((name) => !LONG.includes(name))];

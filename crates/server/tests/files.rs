@@ -1,8 +1,9 @@
 //! What browsers download.
 use axum::body::to_bytes;
-use axum::http::{HeaderMap, Method, header};
+use axum::http::{HeaderMap, HeaderValue, Method, header};
 use server::files::Files;
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -50,4 +51,56 @@ async fn the_page_tells_the_version_it_came_with() {
         "{}",
         &words[..80]
     );
+}
+
+/// `server --compress` runs when the server is built. Whoever reads brotli gets it, the others what they can read, and a file
+/// that has changed since never comes out as it was.
+#[tokio::test]
+async fn each_browser_gets_the_smallest_it_can_read() {
+    let root = std::env::temp_dir().join(format!("supelec-small-{}", std::process::id()));
+    fs::create_dir_all(root.join("client")).unwrap();
+    let words = "one walks on the campus, and the campus is large; ".repeat(400);
+    fs::write(root.join("client/main.js"), &words).unwrap();
+    fs::write(root.join("client/face.webp"), "a face").unwrap();
+    let ask = async |files: &Arc<Files>, url: &str, reads: &'static str| {
+        let headers = HeaderMap::from_iter([(header::ACCEPT_ENCODING, HeaderValue::from_static(reads))]);
+        let (head, body) = files.clone().serve(url, &Method::GET, &headers).await.into_parts();
+        assert_eq!(head.headers[header::VARY], "accept-encoding");
+        let coding = head.headers.get(header::CONTENT_ENCODING).map_or("", |v| v.to_str().unwrap()).to_owned();
+        let sent = to_bytes(body, 1 << 20).await.unwrap().to_vec();
+        let mut plain = vec![];
+        match &coding[..] {
+            "br" => brotli::BrotliDecompress(&mut &sent[..], &mut plain).unwrap(),
+            "gzip" => drop(flate2::read::GzDecoder::new(&sent[..]).read_to_end(&mut plain).unwrap()),
+            _ => plain.clone_from(&sent),
+        }
+        (coding, String::from_utf8(plain).unwrap(), sent.len())
+    };
+    let all = "gzip, deflate, br, zstd";
+    let before = Arc::new(Files::new(root.clone()));
+    assert_eq!(ask(&before, "/client/main.js", all).await.0, "gzip", "not compressed yet");
+    assert_eq!(before.compress().unwrap().0, 1, "a picture is small already");
+
+    let files = Arc::new(Files::new(root.clone()));
+    let (coding, text, small) = ask(&files, "/client/main.js", all).await;
+    assert_eq!((&coding[..], text == words), ("br", true));
+    for (reads, coding) in
+        [("gzip, deflate", "gzip"), ("gzip, br;q=0", "gzip"), ("identity", ""), ("", ""), ("BR;q=1.0, gzip;q=0.5", "br")]
+    {
+        let (given, text, size) = ask(&files, "/client/main.js", reads).await;
+        assert_eq!((&given[..], text == words), (coding, true), "{reads}");
+        assert!(size >= small);
+    }
+    assert_eq!(ask(&files, "/client/face.webp", all).await.0, "");
+
+    let new = words.replace("large", "small");
+    fs::write(root.join("client/main.js"), &new).unwrap();
+    let files = Arc::new(Files::new(root.clone()));
+    let (coding, text, _) = ask(&files, "/client/main.js", all).await;
+    assert_eq!((&coding[..], text == new), ("gzip", true), "not the brotli of before");
+    files.compress().unwrap();
+    assert_eq!(fs::read_dir(root.join("bin/small")).unwrap().count(), 1, "the one of before is gone");
+    let (coding, text, _) = ask(&Arc::new(Files::new(root.clone())), "/client/main.js", all).await;
+    assert_eq!((&coding[..], text == new), ("br", true));
+    fs::remove_dir_all(root).unwrap();
 }

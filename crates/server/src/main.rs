@@ -1,4 +1,5 @@
 //! Run from the root of the repository: `cargo run --release -p server`. PORT is 3000 unless set.
+//! `-- --compress` makes the files smaller for browsers, once and for all, and leaves: see files.rs.
 //! `-- --test SEED` for the tests of tools/check: the time only goes on when they say so, and nobody outside this computer gets in.
 use axum::serve::ListenerExt;
 use football_server::Football;
@@ -24,7 +25,12 @@ fn main() -> Result<(), Box<dyn Error>> {
     let seed = match &args.iter().map(String::as_str).collect::<Vec<_>>()[..] {
         [] => None,
         ["--test", seed] => Some(seed.parse::<u64>()?),
-        _ => return Err("usage: server [--test SEED]".into()),
+        ["--compress"] => {
+            let (files, gzip, brotli) = Files::new(root).compress()?;
+            println!("{files} files: {:.1} MB in brotli, {:.1} in gzip", brotli as f64 / 1e6, gzip as f64 / 1e6);
+            return Ok(());
+        }
+        _ => return Err("usage: server [--test SEED | --compress]".into()),
     };
     let (diary, feats) = Diary::new();
     let hub = Arc::new(match seed {

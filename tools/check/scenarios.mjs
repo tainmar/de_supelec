@@ -1104,7 +1104,13 @@ export const SCENARIOS = {
     await phone.page.fill('#chatInput', 'Attendez-m');
     await phone.page.evaluate(() => window.__S.link.end(4001)); // as when the server puts out whoever does nothing
     assert.equal(await said(), '', 'whoever is put out takes nothing along either');
-    assert.deepEqual(await phone.page.evaluate(() => [window.__S.chatOpen, document.activeElement.id === 'chatInput', document.getElementById('chatInput').value]), [false, false, 'Attendez-m'], 'and the field in which one was writing is closed: back on the campus, the keys walk');
+    assert.deepEqual(await phone.page.evaluate(() => [window.__S.chatOpen, document.activeElement.id === 'chatInput', document.getElementById('chatInput').value]), [false, false, 'Attendez-m'], 'and the field in which one was writing is closed');
+    await phone.enter(); // back on the campus, one walks at once
+    await phone.frames(20);
+    const from = await phone.at();
+    await phone.stick(0, 1); await phone.seconds(1); await phone.stick();
+    assert.ok(Math.hypot(...(await phone.at()).map((v, i) => v - from[i])) > 50, 'one walks again');
+    assert.equal(await phone.page.evaluate(() => document.getElementById('chatInput').value), 'Attendez-m', 'and finishes the sentence later');
     await phone.page.goto(`${phone.server.url}/?debug=1`);
     await phone.until(() => !document.getElementById('campusBtn').disabled);
     assert.deepEqual(await chosen(), { autoFire: false, button: false, aimAssist: true }, 'the choice is kept for the next visit');

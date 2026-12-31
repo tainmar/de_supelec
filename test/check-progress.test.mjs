@@ -50,6 +50,19 @@ test('a frozen page cannot hang the deadline or queue a second reading', async (
   assert.equal(requests, 1);
 });
 
+test('a scenario that plays in a second page moves, though the first one stays at the door', async (t) => {
+  const wait = clock(t), game = Promise.withResolvers(), door = { evaluate: () => ({ ticks: 0, frames: 0 }) }, open = [door];
+  let ticks = 0;
+  const watched = whileMoving(game.promise, () => open, 90);
+  await wait(30);
+  open.push({ evaluate: () => ({ ticks: Math.min(++ticks, 40), frames: ticks }) });
+  await wait(200);
+  assert.ok(ticks >= 40, `${ticks} looks at the second page`);
+  const stopped = assert.rejects(watched, /90 s: tick 0, frame 0; page 2: tick 40/);
+  await wait(95);
+  await stopped;
+});
+
 test('a scenario failure is reported immediately', async () => {
   const error = new Error('missed a turn');
   await assert.rejects(whileMoving(Promise.reject(error), {}, 90), (e) => e === error);

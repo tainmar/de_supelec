@@ -486,7 +486,13 @@ html.touch .label.speech span { font-size: 12px; }
 #guideHint kbd { display: inline-block; min-width: 1.6em; margin-right: 4px; padding: 1px 6px; border-radius: 5px; border-bottom: 2px solid #b9b09b; background: #f6f1e2; color: #1b1404; font: inherit; font-size: .88em; text-align: center; }
 #guideSkip { pointer-events: auto; padding: 5px 12px; border: 0; border-radius: 999px; background: rgba(255, 255, 255, .14); color: rgba(255, 255, 255, .8); font-size: 13px; font-weight: 600; }
 #guideSkip kbd { margin: 0 0 0 6px; }
-html.touch #guideHint { bottom: var(--B); font-size: 15px; }
+/* between the stick and the button of the moment, however wide what it says (--action, from guide.js) */
+html.touch #guideHint {
+  --end: calc(var(--R) + var(--s) * 1.5 + max(var(--action, 0px), var(--s) * 2) + 12px);
+  left: max(var(--L), min(var(--L) + 158px, 100vw - var(--end) - 280px)); right: var(--end); bottom: var(--B); transform: none; width: fit-content; margin: 0 auto;
+  font-size: 15px; line-height: 1.25; white-space: normal; text-wrap: balance;
+}
+@media (max-width: 740px) { html.touch #guideHint { margin-right: 0; } } /* off the stick */
 html.touch #guideSkip { min-height: 44px; padding: 5px 16px; }
 html.touch #guideSkip kbd { display: none; }
 #guideMark, #guideThumb { position: fixed; left: 0; top: 0; z-index: 8; pointer-events: none; }

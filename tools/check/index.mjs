@@ -38,7 +38,7 @@ fs.mkdirSync(OUT, { recursive: true });
 async function step(name, run) {
   const began = Date.now();
   let error = null, told;
-  try { told = await run(); } catch (e) { error = e.message; }
+  try { told = await run(); } catch (e) { error = e.message || String(e); }
   const seconds = (Date.now() - began) / 1000;
   report.steps.push({ name, ok: !error, seconds, error, told });
   console.log(`${error ? '✖' : '✔'} ${name} (${seconds.toFixed(0)} s)${told ? ' ' + told : ''}${error ? '\n' + error.replace(/^/gm, '    ') : ''}`);

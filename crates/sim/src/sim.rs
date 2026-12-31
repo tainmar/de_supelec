@@ -401,8 +401,8 @@ impl Sim {
     }
 
     /// Direction of a bullet: the view and the recoil, then a spread both sides draw from the same numbers (FireBullets3).
-    fn shot_direction(&self, cmd: &Cmd, rng: &mut Mulberry32, spread: f64) -> V3 {
-        let axes = angle_vectors(cmd.pitch + self.punch[0], cmd.yaw + self.punch[1]);
+    fn shot_direction(punch: V3, cmd: &Cmd, rng: &mut Mulberry32, spread: f64) -> V3 {
+        let axes = angle_vectors(cmd.pitch + punch[0], cmd.yaw + punch[1]);
         let (x, y) = loop {
             let x = (rng.random() - 0.5) + (rng.random() - 0.5);
             let y = (rng.random() - 0.5) + (rng.random() - 0.5);
@@ -761,6 +761,8 @@ fn use_weapon(s: &mut Sim, cmd: &Cmd, ctx: &Ctx, planting: bool, events: &mut Ve
             s.shots_fired += 1;
             use_round(s);
             let mut rng = shot_rng(ctx.seed, cmd.seq);
+            // As in CS 1.6, the bullet leaves before the gun kicks: only the recoil of the shots before moves it.
+            let punch = s.punch;
             let spread = s.spread_and_kick(&mut rng, prev_shots);
             s.next_attack = s.time + burst.map_or(def.cycle, |b| b.cycle);
             if let Some(b) = burst {
@@ -771,7 +773,7 @@ fn use_weapon(s: &mut Sim, cmd: &Cmd, ctx: &Ctx, planting: bool, events: &mut Ve
                 s.resume_zoom = s.zoom;
                 s.zoom = 0;
             }
-            let dir = s.shot_direction(cmd, &mut rng, spread);
+            let dir = Sim::shot_direction(punch, cmd, &mut rng, spread);
             let silencer = def.silencer.filter(|_| silenced);
             events.push(Event::Fire(Shot {
                 weapon: s.weapon,
@@ -782,7 +784,7 @@ fn use_weapon(s: &mut Sim, cmd: &Cmd, ctx: &Ctx, planting: bool, events: &mut Ve
                 dmg: silencer.map_or(def.dmg, |x| x.dmg),
                 range: silencer.map_or(def.range, |x| x.range),
                 silenced: silencer.is_some() || def.suppressed,
-                pellets: (1..def.pellets).map(|_| s.shot_direction(cmd, &mut rng, spread)).collect(),
+                pellets: (1..def.pellets).map(|_| Sim::shot_direction(punch, cmd, &mut rng, spread)).collect(),
             }));
         }
     } else if s.burst_left > 0 && s.time >= s.burst_next {
@@ -792,7 +794,7 @@ fn use_weapon(s: &mut Sim, cmd: &Cmd, ctx: &Ctx, planting: bool, events: &mut Ve
                 use_round(s);
                 s.burst_left -= 1;
                 s.burst_next = s.time + b.gap;
-                let dir = s.shot_direction(cmd, &mut shot_rng(ctx.seed, cmd.seq), b.spread);
+                let dir = Sim::shot_direction(s.punch, cmd, &mut shot_rng(ctx.seed, cmd.seq), b.spread);
                 events.push(Event::Fire(Shot {
                     weapon: s.weapon,
                     eye: s.eye(),

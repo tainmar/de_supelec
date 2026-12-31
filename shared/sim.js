@@ -250,8 +250,8 @@ export function currentSpread(s) {
 }
 
 // Bullet direction: view + punch, then shared-random spread (FireBullets3).
-function shotDirection(s, cmd, rng, spread) {
-  const ang = angleVectors(cmd.pitch + s.punch[0], cmd.yaw + s.punch[1]);
+function shotDirection(punch, cmd, rng, spread) {
+  const ang = angleVectors(cmd.pitch + punch[0], cmd.yaw + punch[1]);
   let x, y, z;
   do {
     x = (rng() - 0.5) + (rng() - 0.5);
@@ -483,17 +483,19 @@ export function simulateCmd(s, cmd, ctx) {
       s.shotsFired++;
       item.clip--;
       const rng = shotRng(ctx.seed, cmd.seq);
+      // As in CS 1.6, the bullet leaves before the gun kicks: only the recoil of the shots before moves it.
+      const punch = [...s.punch];
       const spread = weaponSpreadAndKick(s, rng, prevShots, item);
       s.nextAttack = s.time + (burst ? burst.cycle : def.cycle);
       if (burst) { s.burstLeft = burst.count - 1; s.burstNext = s.time + burst.gap; }
       if ((def.id === 'awp' || def.id === 'scout') && s.zoom > 0) { s.resumeZoom = s.zoom; s.zoom = 0; }
-      const dir = shotDirection(s, cmd, rng, spread);
+      const dir = shotDirection(punch, cmd, rng, spread);
       const eye = [s.origin[0], s.origin[1], s.origin[2] + s.viewOfs];
       const sil = def.silencer && item.sil ? def.silencer : null;
       events.push({
         type: 'fire', weapon: def.id, eye, dir, seq: cmd.seq, spread,
         dmg: sil ? sil.dmg : def.dmg, range: sil ? sil.range : def.range, sil: !!sil || !!def.suppressed,
-        pellets: def.pellets ? Array.from({ length: def.pellets - 1 }, () => shotDirection(s, cmd, rng, spread)) : undefined,
+        pellets: def.pellets ? Array.from({ length: def.pellets - 1 }, () => shotDirection(punch, cmd, rng, spread)) : undefined,
       });
     }
   } else if (s.burstLeft > 0 && s.time >= s.burstNext) {
@@ -503,7 +505,7 @@ export function simulateCmd(s, cmd, ctx) {
       item.clip--;
       s.burstLeft--;
       s.burstNext = s.time + def.burst.gap;
-      const dir = shotDirection(s, cmd, shotRng(ctx.seed, cmd.seq), def.burst.spread);
+      const dir = shotDirection(s.punch, cmd, shotRng(ctx.seed, cmd.seq), def.burst.spread);
       const eye = [s.origin[0], s.origin[1], s.origin[2] + s.viewOfs];
       events.push({ type: 'fire', weapon: def.id, eye, dir, seq: cmd.seq, spread: def.burst.spread, dmg: def.burst.dmg, range: def.burst.range, sil: false, burst: true });
     }

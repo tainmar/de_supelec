@@ -419,3 +419,26 @@ test('the published weapon library covers the playable inventory, including hand
     for (const action of actions) assert.ok(names.some(name => name.startsWith(action)), id + ' ' + action);
   }
 });
+
+test('a bullet leaves where the crosshair is: the recoil of a shot only moves the next one, as in CS 1.6', () => {
+  for (const [weapon, def] of Object.entries(WEAPONS).filter(([, w]) => w.clip)) {
+    const { s, run } = simAt(weapon);
+    let up = 0;
+    const shots = 200;
+    for (let i = 0; i < shots; i++) {
+      // each shot starts from a gun at rest, held still
+      Object.assign(s, { punch: [0, 0, 0], shotsFired: 0, lastFire: 0, accuracy: 0.99, nextAttack: 0, burstLeft: 0, reloadEnd: 0, resumeZoom: 0, prevButtons: 0 });
+      s.slots[def.slot].clip = def.clip;
+      const [fire] = fires(run(BTN.ATTACK));
+      up += Math.asin(fire.dir[2]) * 180 / Math.PI / shots;
+      assert.ok(s.punch[0] < 0, weapon + ' kicks for the next shot');
+    }
+    // What is left is chance. The recoil of the shot itself put a pistol 2 degrees too high.
+    assert.ok(Math.abs(up) < 0.2, `${weapon} shoots ${up.toFixed(2)} degrees above the crosshair`);
+  }
+  // the recoil left by the shots before does move the bullet, with the view
+  const { s, run } = simAt('usp');
+  Object.assign(s, { punch: [-4, 0, 0], accuracy: 1 });
+  const [fire] = fires(run(BTN.ATTACK));
+  assert.ok(Math.asin(fire.dir[2]) * 180 / Math.PI > 3);
+});

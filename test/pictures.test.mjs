@@ -59,3 +59,15 @@ test('a texture takes either kind of picture', () => {
   fill(plain, image);
   assert.ok(plain.image === image && !plain.isCompressedTexture && plain.generateMipmaps && plain.version === 1);
 });
+
+// A messenger only follows a whole address, and gives up on a heavy picture.
+test('a link to the game that is shared shows a picture of the campus', () => {
+  const page = fs.readFileSync(new URL('../client/index.html', import.meta.url), 'utf8'), said = (name) => new RegExp(`<meta (?:property|name)="${name}" content="([^"]+)">`).exec(page)?.[1];
+  const url = new URL(said('og:image')), file = fs.readFileSync(new URL('..' + url.pathname, import.meta.url));
+  assert.equal(url.protocol, 'https:');
+  assert.ok(file.length < 300000, `${file.length} bytes`);
+  let at = 2; // the frame of a JPEG says its size
+  while (!(file[at + 1] >= 0xc0 && file[at + 1] <= 0xc2)) { assert.equal(file[at], 0xff, 'a JPEG'); at += 2 + file.readUInt16BE(at + 2); }
+  assert.deepEqual([file.readUInt16BE(at + 7), file.readUInt16BE(at + 5)], [said('og:image:width'), said('og:image:height')].map(Number));
+  for (const name of ['og:title', 'og:description', 'og:image:alt', 'twitter:card']) assert.ok(said(name), name);
+});

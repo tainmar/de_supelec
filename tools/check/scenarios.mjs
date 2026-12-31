@@ -951,6 +951,22 @@ export const SCENARIOS = {
         await backAgain(phone, network);
         await sleep(500);
         assert.doesNotMatch(await end().catch(() => '') + await text(phone, '#footSay.on').catch(() => ''), /Match nul|Victoire|Défaite/, 'once');
+        // the friend goes home before the next end. A level then « Revanche » tapped during a cut are sent again when it is over
+        other.close();
+        speed = 30;
+        while (state.phase !== 'End') await sleep(20);
+        speed = 1;
+        await phone.until(() => !document.getElementById('footEnd').classList.contains('hidden'), { seconds: 8 });
+        await sleep(500);
+        assert.equal(await phone.page.evaluate(() => window.__S.foot.last.level), 1);
+        speed = 0; // the next match does not start by itself
+        await cutOff(phone, network);
+        await phone.tap('#footEnd .flevels button:last-child');
+        await phone.tap('#footAgain');
+        await backAgain(phone, network);
+        speed = 1;
+        await phone.until(() => document.getElementById('footEnd').classList.contains('hidden') && window.__S.foot.last.level === 3, { seconds: 4 });
+        assert.notEqual(state.phase, 'End');
       } finally { clearInterval(clock); hand.terminate(); }
     }, fastServer);
   },

@@ -1,6 +1,7 @@
 // The panels of the student lists in the corridor of the clubs, and the lipdub screen in the opposite one.
 import * as THREE from '/vendor/three.module.js';
 import { pictureSentOnce } from './memory.js';
+import { cutOrWrong } from './packed.js';
 import { LISTS, PANELS, PANEL_HEAD, SCREEN, yearsOf } from '/shared/lists.js';
 
 const INK = '#1d2430', PAPER = '#f6f3ea', GOLD = '#e2a92b', GREY = '#8b9099', NAVY = '#16233f';
@@ -37,7 +38,7 @@ function drawList(c, id, tag, x, y, w, h, logos) {
   if (tag) { c.fillStyle = color; c.fillRect(x, y, 7, 3.4); write(c, tag, x + 3.5, y + 1.85, 2.5, 6, '#fff'); }
   const picture = logo && logos.get(id), [bx, by, bw, bh] = flat ? [x + 1, y + 3.8, w - 2, h - 4.4] : [x + 1, y + 4, w - 2, h - 9.5];
   if (picture) {
-    const k = Math.min(bw / picture.naturalWidth, bh / picture.naturalHeight), pw = picture.naturalWidth * k, ph = picture.naturalHeight * k;
+    const k = Math.min(bw / picture.width, bh / picture.height), pw = picture.width * k, ph = picture.height * k;
     c.drawImage(picture, bx + (bw - pw) / 2, by + (bh - ph) / 2, pw, ph);
   }
   if (flat) { if (!picture) write(c, name, x + w / 2, y + h / 2 + 1.4, 4.6, w - 3, INK); }
@@ -123,17 +124,21 @@ export function hangLists(group, anisotropy, light) {
   const far = PANELS.map((panel) => {
     const again = hang(panel, (c, w, h) => drawPanel(c, panel, w, h, logos));
     const ids = yearsOf(panel).flatMap(({ won, lost, open }) => open ?? [won, lost]).filter((id) => id && LISTS[id].logo);
+    // tells whether the network was cut, to be asked again
     return { panel, load: () => Promise.all(ids.map(async (id) => {
-      const img = new Image();
-      img.src = logoUrl(id);
-      await img.decode();
-      logos.set(id, img);
-    })).catch((e) => console.warn('a list logo is missing', e)).then(again) };
+      if (logos.has(id)) return;
+      const r = await fetch(logoUrl(id)); // an image tag would not tell a cut network from a file that is wrong
+      if (!r.ok) throw new Error(`${id}: ${r.status}`);
+      logos.set(id, await createImageBitmap(await r.blob()));
+    })).catch((e) => { cutOrWrong(e)('a list logo is missing', e); return e instanceof TypeError; }).finally(again) };
   });
   return (eye) => {
     for (let i = far.length - 1; i >= 0; i--) {
       const { panel: { x, y, z }, load } = far[i];
-      if (Math.hypot(eye.x - x, -eye.z - (y[0] + y[1]) / 2, eye.y - z[0]) < NEAR) { far.splice(i, 1); load(); }
+      if (Math.hypot(eye.x - x, -eye.z - (y[0] + y[1]) / 2, eye.y - z[0]) < NEAR) {
+        const [panel] = far.splice(i, 1);
+        load().then((cut) => { if (cut) setTimeout(() => far.push(panel), 5000); });
+      }
     }
   };
 }

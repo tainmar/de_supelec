@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { openMap } from './map-tools.mjs';
 import { readSources } from '../tools/map/compile.mjs';
 import { readMap } from '../tools/map/mapfile.mjs';
-import { settle, LOOSE } from '../tools/map/settle.mjs';
+import { settle, LOOSE, ROWS, corners, overlap } from '../tools/map/settle.mjs';
 
 const { map, world } = openMap('campus');
 const placed = readSources('campus').flatMap(({ file, text }) => readMap(text, file)).filter((e) => e.keys.classname === 'env_prop').map((e) => e.keys);
@@ -65,5 +65,23 @@ test('in a row of tables, no two neighbours line up again', () => {
   for (const e of canteen) {
     const [o, by] = neighbour(canteen, e), same = (e.look ?? 'servie') === (o.look ?? 'servie') && seeds.get(e) === seeds.get(o);
     assert.ok(by >= 0.3 || !same, `two tables of the restaurant alike at ${e.origin} and ${o.origin}`);
+  }
+});
+
+test('the tables drawn again stay within their rule, out of the walls and out of each other', () => {
+  const props = map.entities.filter((e) => e.classname === 'env_prop');
+  assert.deepEqual(props.map((e) => e.kind), placed.map((k) => k.kind), 'the map has the props of its sources, in order');
+  const rows = props.map((now, i) => [placed[i], now]).filter(([keys]) => ROWS.has(keys.kind));
+  for (const [keys, now] of rows) {
+    const rule = LOOSE[keys.kind], [x, y, z] = at(keys), [i, j, k] = at(now), turned = apart(yawOf(now), yawOf(keys));
+    assert.ok(Math.hypot(i - x, j - y) <= rule.slide + 0.02 && k === z, `${keys.kind} at ${keys.origin} moves to ${now.origin}`);
+    assert.ok(turned <= rule.turn + 0.02 && turned >= rule.least - 0.02, `${keys.kind} at ${keys.origin} turns by ${turned.toFixed(2)}`);
+    const t = world.traceLine([x, y, z + 6], [i, j, z + 6]);
+    assert.ok(t.startsolid || t.fraction === 1, `${keys.kind} at ${keys.origin} goes through a wall`);
+  }
+  const tables = rows.map(([, now]) => now);
+  for (let a = 0; a < tables.length; a++) for (let b = a + 1; b < tables.length; b++) {
+    const by = overlap(corners(tables[a]), corners(tables[b]));
+    assert.ok(by <= 0.05, `the tables at ${tables[a].origin} and ${tables[b].origin} go ${by.toFixed(2)} into each other`);
   }
 });

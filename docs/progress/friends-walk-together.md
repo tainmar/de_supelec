@@ -1,11 +1,12 @@
 ---
 title: Friends who walk together
-status: in-progress
+status: done
 priority: P2
 domain: gameplay
 gpu: no
 assignee: JustinPar
 files: crates/server/src/people.rs, crates/server/tests/campus.rs, crates/server/tests/day.rs
+merged: 2027-01-01 00:02
 ---
 
 ## What the player will see
@@ -36,3 +37,13 @@ How often one hears people talk beside the largest group, over twelve days:
 
 - Twelve of the last ones wait at the south entrance instead of ten, as two or three may leave it together: over 64 days, never fewer than five in sight, against four before.
 - A crowd that leaves a lecture theatre is slower at the first door: people walk at a crawl 0.2 % of the time instead of 0.1 %. They stand in one another 0.7 % of the time instead of 0.55, and 0.8 instead of 0.75 on the worst day.
+- People walk through somebody who stands still more often than before: 127 s of a day of 22 minutes, all of them together, against 89. Each time is shorter: 1.4 s at most, against 2.9. It is in `people-leftovers`.
+
+## Proof
+
+- `crates/server/tests/day.rs`: `friends_walk_together_and_stay_together_where_they_arrive` and `friends_talk_while_they_walk`. All those that set off together stop together, and nobody is in a wall. Nothing that was in this file has changed.
+- `interrupted_they_go_on_with_what_they_were_saying_once_left_alone` failed about once in a hundred runs before, and five times now: friends who talk as they pass by the table have their turn first. It waits for them. No failure in a thousand runs.
+- `npm run check`: 56 steps of 57 pass, and the last one, that test, passes since.
+- Independent review (31 December 2026): approved. Fun 4, readability 4, graphics 4, stability 4. It wrote down where everybody is eight times a second, for eight days before and eight after. In 24 pairs out of 24, the friend of whoever one speaks to stops, waits, and they set off again together. No jam at the end of a class, as many people on the forecourt.
+
+Not checked: a group of three followed to its end, friends who sit down seen in pictures, a real phone.

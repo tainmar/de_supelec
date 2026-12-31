@@ -9,7 +9,7 @@ registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.te
 const { parseMap, FACE_INTS } = await import('../shared/mapdata.js');
 const { World } = await import('../shared/collision.js');
 const { boxesOf, sightPrint, Sight, sees, both } = await import('../client/render/sight.js');
-const { Walls, Lists } = await import('../client/render/walls.js');
+const { Walls, Lists, MOVE } = await import('../client/render/walls.js');
 const { ChaseCamera } = await import('../client/chase.js');
 const THREE = await import('/vendor/three.module.js');
 
@@ -110,4 +110,41 @@ test('the triangles drawn are those in sight, worked out ahead or not, even when
     assert.ok(around(plain) && around(two), 'a mesh is left out when its sphere is not in the picture: all that is shown must be in it');
     assert.ok(!none.mesh.layers.mask && plain.mesh.layers.mask, 'nothing is asked for a mesh without triangles');
   }
+});
+
+test('of what is in sight, only what turns its back is left out, and it still does until the next list', () => {
+  const { verts, faceInts: I, models: [{ firstface, numfaces }] } = map, pos = [], idx = [];
+  for (let i = 0; i < verts.length; i += 3) pos.push(verts[i], verts[i + 2], -verts[i + 1]);
+  for (let f = firstface; f < firstface + numfaces; f += 3) idx.push(I[f * FACE_INTS], I[f * FACE_INTS] + 2, I[f * FACE_INTS] + 1);
+  let seed = 1;
+  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (let k = 0; k < 3000; k++) { // the map has few slopes
+    idx.push(pos.length / 3, pos.length / 3 + 1, pos.length / 3 + 2);
+    const [x, y, z] = [rnd() * 9000 - 6000, rnd() * 400, rnd() * 9000 - 5000];
+    for (let i = 0; i < 9; i++) pos.push([x, y, z][i % 3] + (rnd() - 0.5) * (k % 2 ? 60 : [60, 1, 60][i % 3])); // half of them nearly flat
+  }
+  const g = new THREE.BufferGeometry().setAttribute('position', new THREE.BufferAttribute(Float32Array.from(pos), 3)), sight = new Sight(boxesOf(map), data());
+  const [walls, panes] = [THREE.FrontSide, THREE.DoubleSide].map((side) => new Walls(g, [{ idx: Uint32Array.from(idx) }], new THREE.MeshBasicMaterial({ side }), sight, new Lists()));
+  const drawn = ({ mesh, index }) => { const out = new Set(); for (let i = 0; i < mesh.geometry.drawRange.count; i += 3) out.add(index.array.slice(i, i + 3).join()); return out; };
+  const [a, b, c, n, to] = Array.from({ length: 5 }, () => new THREE.Vector3());
+  let left = 0, backs = 0;
+  for (const [x, y, z] of Object.values(paths.routes).flat().filter((_, i) => i % 300 === 0)) {
+    const eye = new THREE.Vector3(x, z + 64, -y);
+    walls.show(null, eye, eye);
+    panes.show(null, eye, eye);
+    const some = drawn(walls);
+    assert.equal(drawn(panes).size, idx.length / 3, 'a pane is seen from both sides');
+    for (let i = 0; i < idx.length; i += 3) {
+      [a, b, c].forEach((v, k) => v.fromArray(pos, idx[i + k] * 3));
+      n.copy(b).sub(a).cross(to.copy(c).sub(a)).normalize();
+      const away = -n.dot(to.copy(eye).sub(a)); // how far behind it the eye is
+      if (away > 0) backs++;
+      if (some.has(idx.slice(i, i + 3).join())) continue;
+      left++;
+      assert.ok(away > MOVE, `a triangle at ${a.toArray()} is left out from ${eye.toArray()}, ${away.toFixed()} behind it`);
+    }
+    walls.show(null, eye);
+    assert.equal(drawn(walls).size, idx.length / 3, 'without a camera, for a mirror or the shadows, nothing is left out');
+  }
+  assert.ok(left > backs * 0.3, `only ${left} of the ${backs} that turn their back are left out`);
 });

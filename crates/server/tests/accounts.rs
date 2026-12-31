@@ -12,6 +12,8 @@ use sqlx::postgres::{PgConnectOptions, PgPool};
 use sqlx::{Connection, PgConnection, query, query_scalar};
 use std::str::FromStr;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tokio::time::{sleep, timeout};
 use tower::ServiceExt;
 
 struct Desk {
@@ -102,6 +104,10 @@ fn nicknames_that_look_the_same_are_the_same() {
     assert_eq!(clean_name("\u{202e}eoZ"), "eoZ", "nothing writes a nickname backwards");
     // a dot or an accent of its own, after a letter that has none
     for same in ["Zoe\u{307}", "Z\u{307}oe", "Zoe\u{301}", "Zo\u{323}e\u{308}"] {
+        assert_eq!(fold(same), "zoe", "{same:?}");
+    }
+    // small letters above, points of Hebrew and of Arabic: Unicode counts them as letters
+    for same in ["Zoe\u{364}", "Zo\u{345}e", "Zoe\u{5b4}", "Z\u{64e}oe"] {
         assert_eq!(fold(same), "zoe", "{same:?}");
     }
     assert_eq!(fold("\u{130}lan"), fold("ilan"));
@@ -254,6 +260,37 @@ async fn renaming_frees_the_old_nickname_and_deleting_erases_everything() {
     d.accounts.delete(Some(&token)).await.unwrap();
     assert!(d.accounts.name_for(&Guest::Unknown, "Léa").is_ok());
     assert_eq!((d.count("accounts").await, d.count("sessions").await, d.count("codes").await), (1, 1, 1));
+}
+
+#[tokio::test]
+async fn what_is_cut_from_a_nickname_does_not_make_it_another_one() {
+    let desk = desk!();
+    desk.sign("paul@example.com", "Paul").await;
+    let other = desk.sign("autre@example.com", "Autre").await;
+    let asked = format!("Paul{}xyz", " ".repeat(17));
+    assert_eq!(clean_name(&asked), "Paul");
+    assert_eq!(desk.accounts.rename(Some(&other), &asked).await, Err(No::Taken));
+    let code = desk.code("tiers@example.com").await;
+    assert_eq!(desk.accounts.open_session("tiers@example.com", &code, &asked).await.unwrap_err(), No::Taken);
+}
+
+/// The page that asked is closed at every moment of the change: the server drops its request.
+#[tokio::test]
+async fn a_change_goes_to_its_end_when_whoever_asked_has_left() {
+    let desk = desk!();
+    let token = desk.sign("hugo@example.com", "Hugo").await;
+    let (names, mut left) = (["Hugo", "Marc"], 0);
+    for i in 0..120 {
+        let limit = Duration::from_micros(100 * (i % 40));
+        left += u32::from(timeout(limit, desk.accounts.rename(Some(&token), names[i as usize % 2])).await.is_err());
+        sleep(Duration::from_millis(20)).await;
+        let held: String = query_scalar("select name from accounts").fetch_one(&desk.db).await.unwrap();
+        for name in names {
+            let free = desk.accounts.name_for(&Guest::Unknown, name).is_ok();
+            assert_eq!(free, name != held, "{name} after {limit:?}, the account is {held}");
+        }
+    }
+    assert!(left > 10, "only {left} left before the end");
 }
 
 async fn call(app: &Router, method: &str, path: &str, cookie: &str, body: Value) -> (StatusCode, String, Value) {

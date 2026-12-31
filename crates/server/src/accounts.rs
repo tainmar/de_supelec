@@ -7,7 +7,7 @@ use crate::mail::Mailer;
 use hmac::{Hmac, KeyInit, Mac};
 use rand::RngExt;
 use sha2::{Digest, Sha256};
-use sqlx::postgres::{PgPool, PgPoolOptions};
+use sqlx::postgres::{PgConnection, PgPool, PgPoolOptions};
 use std::collections::HashMap;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
@@ -105,7 +105,7 @@ struct Inner {
     open: AtomicBool,
     /// Every reserved nickname, folded, and whose it is: read each time somebody enters a room.
     names: RwLock<HashMap<String, i64>>,
-    reading: tokio::sync::Mutex<()>,
+    waiting: Mutex<Vec<Waiting>>,
     asks: Mutex<HashMap<String, (Instant, u32)>>,
 }
 
@@ -166,8 +166,15 @@ pub fn fold(name: &str) -> String {
     let ours = |c: char| ALIKE.iter().find(|(_, others)| others.contains(c)).map_or(c, |(plain, _)| *plain);
     // before the small letters too: those of Cherokee do not look like its capitals
     let letters = name.chars().map(plain_form).map(ours).flat_map(char::to_lowercase);
-    let seen = letters.filter(|c| c.is_alphanumeric() && !matches!(c, '\u{115f}' | '\u{1160}' | '\u{3164}' | '\u{ffa0}')); // blank letters
+    let seen =
+        letters.filter(|c| c.is_alphanumeric() && !over(*c) && !matches!(c, '\u{115f}' | '\u{1160}' | '\u{3164}' | '\u{ffa0}')); // blank letters
     seen.map(ours).collect()
+}
+
+/// Marks above, below or inside the letter before them, that Unicode counts as letters: small Latin letters, the points of
+/// Hebrew and Arabic.
+fn over(c: char) -> bool {
+    matches!(u32::from(c), 0x300..=0x36f | 0x591..=0x5c7 | 0x610..=0x61a | 0x64b..=0x65f | 0x670 | 0x6d6..=0x6dc | 0x6df..=0x6e8 | 0x6ea..=0x6ed)
 }
 
 /// Wide letters (Ａ), mathematical ones (𝐀), those in a box and the Greek capitals whose small letter looks like another of ours.
@@ -189,7 +196,8 @@ fn plain_form(c: char) -> char {
 
 /// A nickname one can keep, and its folded form. Not the names given to those who choose none.
 fn reservable(name: &str) -> Result<(String, String), No> {
-    let (name, folded) = (clean_name(name), fold(name));
+    let name = clean_name(name);
+    let folded = fold(&name); // of what is kept: the rest is not shown
     let given =
         folded.strip_prefix("joueur").is_some_and(|rest| rest.chars().all(|c| c.is_ascii_digit() || matches!(c, 'o' | 'i')));
     if folded.chars().count() < 2 || given { Err(No::Name) } else { Ok((name, folded)) }
@@ -205,28 +213,38 @@ fn clean_email(email: &str) -> Result<String, No> {
     if good && plain && email.len() <= 254 { Ok(email) } else { Err(No::Email) }
 }
 
-/// Compares the nicknames reserved by an earlier version as this one does. Of two that have become the same, the older
-/// account answers for both; the other keeps its own when signed in.
-async fn refold(db: &PgPool) -> Result<(), sqlx::Error> {
-    let accounts: Vec<(i64, String, String)> =
-        sqlx::query_as("select id, name, folded from accounts order by id").fetch_all(db).await?;
-    let mut stale: Vec<_> =
-        accounts.into_iter().map(|(id, name, old)| (id, fold(&name), old)).filter(|(_, new, old)| new != old).collect();
+/// An account whose nickname, as nicknames are compared now, another one holds: it gets it when the other leaves it. Until
+/// then it keeps the form of an earlier version.
+#[derive(Clone, sqlx::FromRow)]
+struct Waiting {
+    id: i64,
+    name: String,
+    folded: String,
+}
+
+/// Gives those who wait the nicknames that nobody holds any more. Returns who got theirs.
+async fn settle(db: &mut PgConnection, mut waiting: Vec<Waiting>) -> Result<Vec<Waiting>, sqlx::Error> {
+    let mut settled = vec![];
     loop {
-        let before = stale.len();
+        let before = waiting.len();
         let mut left = vec![];
-        for (id, new, old) in stale {
+        for one in waiting {
             // the place may be free later, when the account that has it has moved
-            let change = "update accounts set folded = $2 where id = $1 and not exists (select from accounts where folded = $2)";
-            if sqlx::query(change).bind(id).bind(&new).execute(db).await?.rows_affected() == 0 {
-                left.push((id, new, old));
-            }
+            let change = "update accounts set folded = $3 where id = $1 and name = $2 \
+                          and not exists (select from accounts where folded = $3)";
+            let done = sqlx::query(change).bind(one.id).bind(&one.name).bind(&one.folded).execute(&mut *db).await?;
+            if done.rows_affected() == 0 { &mut left } else { &mut settled }.push(one);
         }
         if left.len() == before {
-            return Ok(());
+            return Ok(settled);
         }
-        stale = left;
+        waiting = left;
     }
+}
+
+/// Goes on even when whoever asked has left: a nickname changes in the database and here, or in neither.
+async fn to_the_end<T: Send + 'static>(work: impl Future<Output = Result<T, No>> + Send + 'static) -> Result<T, No> {
+    tokio::spawn(work).await.unwrap_or(Err(No::Closed))
 }
 
 fn hashed(token: &str) -> Vec<u8> {
@@ -277,7 +295,7 @@ impl Accounts {
             store,
             open: AtomicBool::new(false),
             names: RwLock::default(),
-            reading: tokio::sync::Mutex::default(),
+            waiting: Mutex::default(),
             asks: Mutex::default(),
         })))
     }
@@ -292,7 +310,18 @@ impl Accounts {
             .execute(db)
             .await?;
         sqlx::query("delete from codes where sent_at < now() - interval '1 day'").execute(db).await?;
-        inner.read_names().await?;
+        // Those reserved by an earlier version are compared as this one does. Of two that have become the same, the older
+        // account answers for both; the other keeps its own when signed in.
+        let mut db = db.begin().await?;
+        let mut waiting: Vec<Waiting> =
+            sqlx::query_as("select id, name, folded from accounts order by id").fetch_all(&mut *db).await?;
+        waiting.retain_mut(|one| fold(&one.name) != std::mem::replace(&mut one.folded, fold(&one.name)));
+        let settled = settle(&mut db, waiting.clone()).await?;
+        waiting.retain(|one| settled.iter().all(|other| other.id != one.id));
+        let names: Vec<(String, i64)> = sqlx::query_as("select folded, id from accounts").fetch_all(&mut *db).await?;
+        db.commit().await?;
+        *inner.names.write().unwrap_or_else(PoisonError::into_inner) = names.into_iter().collect();
+        *inner.waiting.lock().unwrap_or_else(PoisonError::into_inner) = waiting;
         inner.open.store(true, Relaxed);
         Ok(())
     }
@@ -378,6 +407,11 @@ impl Accounts {
 
     /// Signs in with the code. An address without a nickname reserves this one; the others keep theirs.
     pub async fn open_session(&self, email: &str, code: &str, name: &str) -> Result<Opened, No> {
+        let (accounts, email, code, name) = (self.clone(), email.to_owned(), code.to_owned(), name.to_owned());
+        to_the_end(async move { accounts.open(&email, &code, &name).await }).await
+    }
+
+    async fn open(&self, email: &str, code: &str, name: &str) -> Result<Opened, No> {
         let inner = self.inner()?;
         let (email, store) = (clean_email(email)?, &inner.store);
         let (key, code): (_, String) = (store.keyed(&email), code.chars().filter(char::is_ascii_digit).collect());
@@ -392,12 +426,12 @@ impl Accounts {
         let mut db = store.db.begin().await?;
         let known: Option<Account> =
             sqlx::query_as("select id, name from accounts where email = $1").bind(&key).fetch_optional(&mut *db).await?;
-        let account = match known {
-            Some(account) => account,
+        let (account, reserved): (Account, _) = match known {
+            Some(account) => (account, None),
             None => {
                 let (name, folded) = reservable(name)?;
                 let new = "insert into accounts (email, name, folded) values ($1, $2, $3) returning id, name";
-                sqlx::query_as(new).bind(&key).bind(name).bind(folded).fetch_one(&mut *db).await?
+                (sqlx::query_as(new).bind(&key).bind(name).bind(&folded).fetch_one(&mut *db).await?, Some(folded))
             }
         };
         // It counts for the day, but opens nothing more.
@@ -406,7 +440,9 @@ impl Accounts {
         let session = sqlx::query("insert into sessions (token, account) values ($1, $2)");
         session.bind(hashed(&token)).bind(account.id).execute(&mut *db).await?;
         db.commit().await?;
-        inner.names_changed().await;
+        if let Some(folded) = reserved {
+            inner.remember(account.id, Some(folded), vec![]);
+        }
         Ok(Opened { token, account })
     }
 
@@ -432,27 +468,39 @@ impl Accounts {
 
     /// Another nickname instead of the one they had, which anyone can take from now on.
     pub async fn rename(&self, token: Option<&str>, name: &str) -> Result<Account, No> {
-        let inner = self.inner()?;
-        let (id, (name, folded)) = (self.signed(token).await?.id, reservable(name)?);
-        let change = sqlx::query("update accounts set name = $2, folded = $3 where id = $1");
-        change.bind(id).bind(&name).bind(&folded).execute(&inner.store.db).await?;
-        inner.names_changed().await;
-        Ok(Account { id, name })
+        let (accounts, token, name) = (self.clone(), token.map(str::to_owned), name.to_owned());
+        to_the_end(async move {
+            let inner = accounts.inner()?;
+            let (id, (name, folded)) = (accounts.signed(token.as_deref()).await?.id, reservable(&name)?);
+            let mut db = inner.store.db.begin().await?;
+            let change = sqlx::query("update accounts set name = $2, folded = $3 where id = $1");
+            change.bind(id).bind(&name).bind(&folded).execute(&mut *db).await?;
+            let settled = settle(&mut db, inner.waiting()).await?;
+            db.commit().await?;
+            inner.remember(id, Some(folded), settled);
+            Ok(Account { id, name })
+        })
+        .await
     }
 
     /// Erases the account and everything kept with it.
     pub async fn delete(&self, token: Option<&str>) -> Result<(), No> {
-        let inner = self.inner()?;
-        let id = self.signed(token).await?.id;
-        let mut db = inner.store.db.begin().await?;
-        sqlx::query("delete from codes where email = (select email from accounts where id = $1)")
-            .bind(id)
-            .execute(&mut *db)
-            .await?;
-        sqlx::query("delete from accounts where id = $1").bind(id).execute(&mut *db).await?;
-        db.commit().await?;
-        inner.names_changed().await;
-        Ok(())
+        let (accounts, token) = (self.clone(), token.map(str::to_owned));
+        to_the_end(async move {
+            let inner = accounts.inner()?;
+            let id = accounts.signed(token.as_deref()).await?.id;
+            let mut db = inner.store.db.begin().await?;
+            sqlx::query("delete from codes where email = (select email from accounts where id = $1)")
+                .bind(id)
+                .execute(&mut *db)
+                .await?;
+            sqlx::query("delete from accounts where id = $1").bind(id).execute(&mut *db).await?;
+            let settled = settle(&mut db, inner.waiting()).await?;
+            db.commit().await?;
+            inner.remember(id, None, settled);
+            Ok(())
+        })
+        .await
     }
 }
 
@@ -461,20 +509,21 @@ impl Inner {
         self.names.read().unwrap_or_else(PoisonError::into_inner).get(folded).copied()
     }
 
-    /// Reads the reserved nicknames again. One that two accounts share stays reserved when one of them leaves it.
-    async fn read_names(&self) -> Result<(), sqlx::Error> {
-        let _alone = self.reading.lock().await; // the last to read is the last to write
-        let db = &self.store.db;
-        refold(db).await?;
-        let names = sqlx::query_as::<_, (String, i64)>("select folded, id from accounts").fetch_all(db).await?;
-        *self.names.write().unwrap_or_else(PoisonError::into_inner) = names.into_iter().collect();
-        Ok(())
+    fn waiting(&self) -> Vec<Waiting> {
+        self.waiting.lock().unwrap_or_else(PoisonError::into_inner).clone()
     }
 
-    async fn names_changed(&self) {
-        if let Err(e) = self.read_names().await {
-            eprintln!("accounts: the nicknames are those of before: {e}");
-        }
+    /// What has just been written: the nickname that this account holds, if any, and those who got theirs because of it.
+    fn remember(&self, id: i64, folded: Option<String>, settled: Vec<Waiting>) {
+        self.waiting
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .retain(|one| one.id != id && settled.iter().all(|other| other.id != one.id));
+        let mut names = self.names.write().unwrap_or_else(PoisonError::into_inner);
+        // somebody else may already hold what they leave: only their own goes
+        names.retain(|_, holder| *holder != id && settled.iter().all(|one| one.id != *holder));
+        names.extend(folded.map(|name| (name, id)));
+        names.extend(settled.into_iter().map(|one| (one.folded, one.id)));
     }
 
     fn may_ask(&self, from: &str) -> bool {

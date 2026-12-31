@@ -1099,13 +1099,15 @@ export const SCENARIOS = {
   async match(phone, { shot }) {
     await phone.until(() => !document.getElementById('createBtn').disabled);
     await phone.page.check('#privateInput');
-    // what weapons reflect only comes now: without network, the page says so, and one tries again
-    const late = '**/RoomEnvironment.js';
-    await phone.page.route(late, (r) => r.abort());
-    await phone.tap('#createBtn');
-    await phone.until(() => !document.getElementById('createBtn').disabled && /^Pas de réseau pour le moment/.test(document.getElementById('lobbyMsg').textContent), { seconds: 120 });
-    await phone.page.unroute(late);
-    phone.problems.splice(0, Infinity, ...phone.problems.filter((p) => !/ERR_FAILED/.test(p)));
+    // the weapons and what they reflect only come now: without network, the page says so, and one tries again
+    const late = ['**/RoomEnvironment.js', '**/render/weapons.js'];
+    for (const file of late) await phone.page.route(file, (r) => r.abort());
+    for (const file of late) { // none of them, then all but the weapons
+      await phone.tap('#createBtn');
+      await phone.until(() => !document.getElementById('createBtn').disabled && /^Pas de réseau pour le moment/.test(document.getElementById('lobbyMsg').textContent), { seconds: 120 });
+      await phone.page.unroute(file);
+      phone.problems.splice(0, Infinity, ...phone.problems.filter((p) => !/ERR_FAILED|imported module: \S+weapons\.js/.test(p)));
+    }
     await phone.tap('#createBtn');
     await phone.until(() => window.__S.connected && window.__S.mapReady && !document.getElementById('teamMenu').classList.contains('hidden'), { seconds: 120 });
     await phone.tap('[data-team="T"]');
@@ -1130,6 +1132,33 @@ export const SCENARIOS = {
     assert.ok(clip < 26, `a second of fire leaves ${clip} bullets of 30`);
     await phone.tap('.t-reload'); await phone.seconds(4);
     assert.equal((await ammo()).clip, 30);
+  },
+
+  // What serves neither to walk nor to look is not asked for on arrival: the weapons wait for a match, football for whoever gets
+  // near the Cratère. And without network at that moment, one is told so, and may try again.
+  async 'when-needed'(phone, { note }) {
+    const late = /\/render\/(weapons|models|arsenal|rifles|sidearms|hands|equipment|studio|character|utility|view-\w+)\.js$|\/football\/(match|stage|controls|flow|effects)\.js$|\/football\/match\.wasm$|weapons\.bin$/;
+    const asked = async () => (await phone.page.evaluate(() => performance.getEntriesByType('resource').map((e) => new URL(e.name).pathname))).filter((f) => late.test(f));
+    const goals = () => phone.page.evaluate(() => { const g = window.__S.foot.ground; return !!g?.parent && g.children.length > 0; });
+    await phone.enter();
+    await phone.settle();
+    await phone.unhurried(12);
+    assert.deepEqual(await asked(), [], 'on arrival');
+    const files = '**/football/stage.js';
+    await phone.page.route(files, (r) => r.abort());
+    await phone.stand([36, 1500, 18], 90);
+    await phone.unhurried(1);
+    assert.ok(!await goals(), 'cut off on the way');
+    await phone.page.evaluate(() => { window.__S.foot.play(); });
+    await phone.until(() => /fermé pour le moment/.test(document.getElementById('toast').textContent) && !window.__S.foot.opening, { seconds: 20 });
+    await phone.page.unroute(files);
+    phone.problems.splice(0, Infinity, ...phone.problems.filter((p) => !/ERR_FAILED|dynamically imported module/.test(p)));
+    await phone.unhurried(12); // it asks again by itself
+    assert.ok(await goals(), 'the goals stand in the Cratère once one is there');
+    note(`${(await asked()).length} files once in the Cratère`);
+    assert.ok((await asked()).every((f) => f.includes('/football/')), 'and still no weapon');
+    await phone.page.evaluate(() => { window.__S.foot.play(); });
+    await phone.until(() => window.__S.foot.playing && window.__S.foot.last, { seconds: 30 });
   },
 
   // The quality chosen before entering, then in the menu; and what is left of it after a visit that the phone closed.

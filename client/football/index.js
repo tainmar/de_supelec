@@ -2,11 +2,7 @@
 // campus see the match from the edge of the court or from the railings of the first floor.
 // It is a mini-game like the others: ../games/README.md says what the campus asks of it, and what `game` gives.
 import * as THREE from '/vendor/three.module.js';
-import { ACT, FootballMatch, PHASE } from './match.js';
-import { Stage, TEAMS, ground } from './stage.js';
 import { PITCH, toMap } from './floor.js';
-import { Controls } from './controls.js';
-import { Flow } from './flow.js';
 import { floodlight } from '../render/evening.js';
 import { setAddress } from '../back.js';
 import { CLOSE_IDLE } from '/shared/constants.js';
@@ -15,7 +11,15 @@ const $ = (id) => document.getElementById(id);
 const NEAR = 1900;       // units from the pitch: closer, one watches the match
 const POLL = 10000;      // ms between two looks at the list of matches
 const DOZE = 10000;      // as in crates/football-server/src/lib.rs
-const MOVES = { [ACT.NUTMEG]: 'Petit pont !', [ACT.ELASTICO]: 'Crochet !', [ACT.ROULETTE]: 'Roulette !', [ACT.FLICK]: 'Sombrero !' };
+const SEEN = 3000;       // units from the pitch: closer, its goals may be in sight
+
+// What a match is made of. Most visitors never go there: it comes when they get near the pitch, or play.
+let ACT, PHASE, FootballMatch, Stage, TEAMS, ground, Controls, Flow, MOVES, here = false, coming = null;
+const fetched = () => coming ??= Promise.all([import('./match.js'), import('./stage.js'), import('./controls.js'), import('./flow.js')]).then(([match, stage, controls, flow]) => {
+  ({ ACT, PHASE, FootballMatch } = match); ({ Stage, TEAMS, ground } = stage); ({ Controls } = controls); ({ Flow } = flow);
+  MOVES = { [ACT.NUTMEG]: 'Petit pont !', [ACT.ELASTICO]: 'Crochet !', [ACT.ROULETTE]: 'Roulette !', [ACT.FLICK]: 'Sombrero !' };
+  here = true;
+}).catch((e) => { coming = null; throw e; }); // cut off on the way: one may ask again
 
 export default class Football {
   news = 'lance un match de foot dans le Cratère : viens, il reste des places';
@@ -26,7 +30,13 @@ export default class Football {
 
   // Its screen was drawn before the mini-games had a folder each: it is in index.html and style.css, not in game.root.
   init(game) {
-    Object.assign(this, { game, match: null, stage: null, last: null, list: [], polled: 0, humans: [], names: [], sayTimer: 0 });
+    Object.assign(this, { game, match: null, stage: null, last: null, list: [], polled: 0, asked: -Infinity, humans: [], names: [], sayTimer: 0, controls: null, flow: null });
+  }
+
+  // The commands and the screen of a match, once per visit of the campus.
+  setUp() {
+    const { game } = this;
+    if (this.controls) return;
     this.controls = new Controls($('foot'), game.on);
     $('footA').textContent = TEAMS[0].name; $('footB').textContent = TEAMS[1].name;
     this.flow = new Flow({ on: game.on, send: (m) => this.match?.send(m), leave: () => this.leave(), touched: () => { this.controls.used = performance.now(); } });
@@ -61,7 +71,12 @@ export default class Football {
     this.stop();
     this.opening = true;
     const { turn } = this;
-    try { await this.open({ t: 'play', ...this.game.hello(), code: code || undefined }); } catch (e) {
+    try {
+      await fetched();
+      if (turn !== this.turn) return;
+      this.setUp();
+      await this.open({ t: 'play', ...this.game.hello(), code: code || undefined });
+    } catch (e) {
       console.error(e);
       if (turn !== this.turn) return;
       this.opening = false;
@@ -223,6 +238,11 @@ export default class Football {
   // Every frame on the campus.
   update(dt) {
     const now = performance.now(), at = this.game.at(); // where one is, in units
+    if (!here) {
+      if (at && now - this.asked > POLL && Math.hypot(at[0] - PITCH.x, at[1] - PITCH.y) < SEEN) { this.asked = now; fetched().catch(() => {}); }
+      return;
+    }
+    this.setUp();
     this.poll(now);
     if (at && !this.ground?.parent) this.game.scene.add(this.ground ??= ground());
     this.ground?.swing(dt);

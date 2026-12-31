@@ -10,7 +10,6 @@ import { World } from '/shared/collision.js';
 import {
   TICK_DT, TICK_MS, INTERP_MS, BTN, TEAM, WEAPONS, WEAPON_IDS, EQUIPMENT_FLAGS, RULES, AWP_ZOOM, FOV_DEFAULT, PLAYER_MINS, VIEW_DUCK, CLOSE_IDLE,
 } from '/shared/constants.js';
-import { UtilityEffects, poseEquipment } from './render/utility.js';
 import { simulateCmd, unpackSimState, currentItem, currentSpread, hasShield } from '/shared/sim.js';
 import { angleVectors } from '/shared/pmove.js';
 import { rayPlayer, playerBox } from '/shared/hitzones.js';
@@ -21,15 +20,11 @@ import { EffectComposer } from '/vendor/jsm/postprocessing/EffectComposer.js';
 import { RenderPass } from '/vendor/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from '/vendor/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from '/vendor/jsm/postprocessing/OutputPass.js';
-import { loadStudio, hasStudio, studioFov, studioDropped } from './render/studio.js';
-import { lightWeapon } from './render/view-light.js';
 import { WorldRenderer, q2t } from './render/world.js';
-import { PlayerModel, ViewModel, weaponMesh } from './render/models.js';
 import { Radar } from './radar.js';
 import { StepSmoother, LandingDip, spreadPixels } from './feel.js';
 import { addRim, setRimView } from './render/rim.js';
-import { loadAssets, gunMesh } from './render/character.js';
-import { loadPlayers, playersReady, visitorReady, hasBody, dressed, footShadow, CharacterModel } from './render/players.js';
+import { armBodies, loadPlayers, playersReady, visitorReady, hasBody, dressed, footShadow, CharacterModel } from './render/players.js';
 import { holdOn } from './render/marks.js';
 import { beyond, openTo, throughPane } from './render/fragile.js';
 import { Effects } from './render/effects.js';
@@ -147,9 +142,17 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const rim = new THREE.DirectionalLight(0xfff3ce, 1.1);
 rim.position.set(1, 0.6, -1);
 viewScene.add(vsun, vsun.target, rim);
-let studioReady = null; // the weapons: loaded for the first game of Counter-Strike
-const viewModel = new ViewModel();
-viewScene.add(viewModel.root);
+// The weapons (render/weapons.js), the one in hand and what they throw: loaded for the first game of Counter-Strike.
+let armsReady = null, arms = null, viewModel = null, utility = null;
+const arm = () => armsReady ??= import('./render/weapons.js').catch(offline).then(async (w) => {
+  if (!viewModel) {
+    viewModel = new w.ViewModel(); viewScene.add(viewModel.root);
+    utility = new w.UtilityEffects(scene, $('blind'));
+    armBodies(w);
+  }
+  arms = w;
+  await w.loadStudio();
+}).catch((e) => { armsReady = null; throw e; });
 
 // Image-based lighting for characters and weapons (the map itself uses its baked lightmaps): what those of a match
 // reflect. Nothing on the campus in the evening needs it, and it takes the
@@ -235,7 +238,6 @@ const hud = new Hud();
 const audio = new Audio();
 audio.setVolume(settings.volume);
 const effects = new Effects(scene);
-const utility = new UtilityEffects(scene, $('blind'));
 const labels = new Labels($('labels'));
 const people = new PeopleView(scene, labels, { room: HANDHELD ? new Room(9, 24) : new Room(24, 30), far: 2600, phone: HANDHELD, ball: () => ball(1) });
 const chase = new ChaseCamera(), fallen = new DeathCamera();
@@ -304,8 +306,8 @@ async function loadMap(id, show) {
   }
   const armed = !MAPS[id].stroll, normals = bodyNormals();
   audio.loadSamples({ match: armed });
-  if (armed) studioReady ??= loadStudio();
-  Promise.all([armed && studioReady.then(loadAssets), loadPlayers(renderer, { normals, teams: armed ? [1, 2] : [], looks: armed ? [] : [look], people: !armed })])
+  if (armed) arm().catch(() => {}); // what goes wrong is said further down, where it is waited for
+  Promise.all([armed && arm().then(() => arms.loadAssets()), loadPlayers(renderer, { normals, teams: armed ? [1, 2] : [], looks: armed ? [] : [look], people: !armed })])
     .then(() => { S.rebuildBodies = true; S.rebuildItems = true; }).catch((e) => console.warn('character/weapon models unavailable, using fallback', e));
   if (S.worldRenderer) { scene.remove(S.worldRenderer.group); S.worldRenderer.dispose(); S.worldRenderer = worldRenderer = null; }
   S.broken.clear();
@@ -345,7 +347,7 @@ async function loadMap(id, show) {
   performance.mark('matières');
   drawOnce(renderer, scene, camera, composerTarget, wr.occlusion.group); // a test from there would hide the furniture of the first pictures
   performance.mark('premier dessin');
-  if (armed) await studioReady;
+  if (armed) await arm();
   if (armed && !weaponsReady) {
     // Upload the first-person meshes and compile the HDR shaders before
     // joining a round. A tiny viewport keeps the warm-up cheap on dense screens.
@@ -691,7 +693,7 @@ function resetGameState() {
   if (S.chatOpen) closeChat(false); // put out while writing: elsewhere, the keys walk
   hud.forget();
   games.dispose();
-  utility.clear();
+  utility?.clear();
   for (const b of S.bodies.values()) scene.remove(b.model.root);
   S.bodies.clear();
   for (const c of S.corpses) scene.remove(c.root);
@@ -1235,7 +1237,7 @@ function drawnPlayers(rt) {
   const out = [];
   for (const [id, st] of interpolatedBodies(rt)) {
     const b = S.bodies.get(id), team = playerTeam(id);
-    if (id === S.myId || !b || !b.visible || (S.pred && utility.obscured(S.pred.origin, st.pos))) continue;
+    if (id === S.myId || !b || !b.visible || (S.pred && utility?.obscured(S.pred.origin, st.pos))) continue;
     out.push({ id, pos: st.pos, ducked: (st.flags & 1) === 1, enemy: (team === T || team === CT) && team !== S.team });
   }
   return out;
@@ -1691,7 +1693,7 @@ function onSnapshot(m) {
   if (m.me && S.alive) reconcile(m.me, m.ack);
   else S.pending = S.pending.filter((c) => c.seq > m.ack);
 
-  utility.sync(m.gr || [], m.tm, S.world);
+  utility?.sync(m.gr || [], m.tm, S.world);
   for (const ev of m.ev) handleEvent(ev);
   if (before?.be !== m.g.be) newRound();
   if (before?.ph !== m.g.ph) onPhase(before?.ph, m.g.ph);
@@ -1757,8 +1759,8 @@ function applyWorldState(ws) {
   for (const [id, wid, x, y, z, sil] of ws.items) {
     seen.add(id);
     if (S.items.has(id)) continue;
-    const dropped = studioDropped(wid);
-    const g = dropped || gunMesh(wid, !!sil) || weaponMesh(wid);
+    const dropped = arms.studioDropped(wid);
+    const g = dropped || arms.gunMesh(wid, !!sil) || arms.weaponMesh(wid);
     const holder = new THREE.Group();
     holder.add(g);
     if (wid === 'shield') g.rotation.x = Math.PI / 2;
@@ -1837,7 +1839,7 @@ function handleEvent(ev, priv = false) {
     case 'say': people.say(ev.n, ev.s, ev.more); break;
     case 'pizza': S.meals.set(ev.p, performance.now()); break;
     case 'blind':
-      if (S.alive) utility.flash(ev);
+      if (S.alive) utility?.flash(ev);
       break;
     case 'lob':
       if (ev.p !== S.myId && bodyPos(ev.p)) audio.utility('lob', bodyPos(ev.p));
@@ -1972,7 +1974,7 @@ function handleEvent(ev, priv = false) {
       break;
     }
     case 'spawn': {
-      utility.clearFlash();
+      utility?.clearFlash();
       if (Number.isFinite(ev.yaw)) { S.yaw = S.face = ev.yaw; S.pitch = S.stroll ? 6 : 0; }
       S.pred = null;
       stairs.reset();
@@ -2258,7 +2260,7 @@ function updateBodies(dt) {
       const soldier = ready(team, r?.look);
       if (S.stroll && !soldier) continue; // the body that stands in for theirs knows nothing but the match
       if (b) scene.remove(b.model.root);
-      b = { model: soldier ? new CharacterModel(team, id, r?.look) : new PlayerModel(team), soldier, team, stepDist: 0, lastPos: null };
+      b = { model: soldier ? new CharacterModel(team, id, r?.look) : new arms.PlayerModel(team), soldier, team, stepDist: 0, lastPos: null };
       scene.add(b.model.root);
       if (S.stroll) b.model.root.add(b.model.shade = footShadow()); else if (soldier) addRim(b.model.root, team);
       b.face = st.yaw;
@@ -2293,7 +2295,7 @@ function updateBodies(dt) {
     b.model.bombPack.visible = (st.flags & 64) !== 0 && st.weapon !== 'c4';
     b.model.kitPack.visible = (st.flags & 256) !== 0;
     b.guarding = !!(st.flags & EQUIPMENT_FLAGS.GUARD);
-    poseEquipment(b.model, st.flags, dt, duck);
+    arms.poseEquipment(b.model, st.flags, dt, duck);
     b.model.pose(b.ducked ? 1 : duck, speed, dt, st.pitch, (st.flags & 2) !== 0, st.flags, Math.atan2(st.vel[1], st.vel[0]) - st.yaw * DEG);
     }
     // footsteps of others
@@ -2351,7 +2353,7 @@ function spawnCorpse(id) {
   if (id === S.myId && S.deathPos) { pos = S.deathPos; yaw = S.yaw; }
   if (!pos) return;
   const soldier = playersReady(team);
-  const m = soldier ? new CharacterModel(team, id) : new PlayerModel(team);
+  const m = soldier ? new CharacterModel(team, id) : new arms.PlayerModel(team);
   if (soldier) m.die();
   else { m.setWeapon(null); m.pose(0, 0, 0, 0, true); }
   const feet = [pos[0], pos[1], pos[2] - (ducked ? 18 : 36)];
@@ -2394,13 +2396,13 @@ function updateBomb(now) {
   }
   if (!S.bombMesh) {
     S.bombMesh = new THREE.Group();
-    const bomb = studioDropped('c4');
+    const bomb = arms.studioDropped('c4');
     if (bomb) {
-      const led = weaponMesh('c4').getObjectByName('led');
+      const led = arms.weaponMesh('c4').getObjectByName('led');
       led.position.set(1, bomb.geometry.boundingBox.max.y + 0.1, 0);
       bomb.add(led);
     }
-    S.bombMesh.add(bomb || weaponMesh('c4'));
+    S.bombMesh.add(bomb || arms.weaponMesh('c4'));
     scene.add(S.bombMesh);
   }
   S.bombMesh.visible = true;
@@ -2520,7 +2522,7 @@ function updateCamera(now, alpha, dt) {
   if (Math.abs(camera.fov - vfov) > 0.01) { camera.fov = vfov; camera.updateProjectionMatrix(); }
   // Leave the rear of the scope in frame on 4:3 and 16:10 displays.
   const minView = 2 * Math.atan(1.176 / Math.max(viewCamera.aspect, 4 / 3)) / DEG;
-  const vm = viewModel.studio ? studioFov(viewCamera.aspect) : Math.max(minView, verticalFov(Math.min(settings.fov, 100)) * 0.92);
+  const vm = viewModel?.studio ? arms.studioFov(viewCamera.aspect) : Math.max(minView, verticalFov(Math.min(settings.fov, 100)) * 0.92);
   if (Math.abs(viewCamera.fov - vm) > 0.01) { viewCamera.fov = vm; viewCamera.updateProjectionMatrix(); }
 
   // listener
@@ -2607,7 +2609,7 @@ function updateHud(now, dt) {
     for (const [id, b] of S.bodies) {
       if (!b.visible || !b.pos) continue;
       const h = rayPlayer(eye, forward, b.pos, b.ducked, best);
-      if (h) { best = h.t; aim = utility.obscured(eye,b.pos) ? null : id; }
+      if (h) { best = h.t; aim = utility?.obscured(eye, b.pos) ? null : id; }
     }
   }
   if (aim) hud.aimName(playerName(aim) + (awayNote(aim) && ' (absent)'), playerTeam(aim), playerTeam(aim) === S.team);
@@ -2741,7 +2743,7 @@ function frame(now) {
     bench?.step('gens');
     openEye(outputPass, S.worldRenderer.fineLight, filmed?.eye ?? camera.position, dt, now); // the camera of a match is behind a wall
     labels.update(camera, now, [hud.hintBox, radar.corner, ...banners, ...(S.touch ? touch.boxes(now) : [])].filter(Boolean));
-    utility.update(serverNow(), camera, S.world);
+    utility?.update(serverNow(), camera, S.world);
     effects.update(dt);
     S.worldRenderer.update(camera, S.cafe, serverNow(), filmed?.eye);
     reflectSelf(dt);
@@ -2757,9 +2759,9 @@ function frame(now) {
     const screwing = !!(silDef && st.silEnd > st.time);
     let silOn = !!(vit && vit.sil);
     const remaining = screwing ? (st.silEnd - st.time) / silDef.time : 0;
-    if (st?.weapon === 'usp' && remaining > 0.5 && !hasStudio('usp')) silOn = !silOn;
-    viewModel.set((!S.stroll && st?.weapon) || null, S.team, silOn, !!st && hasShield(st) && st.weapon !== 'c4');
-    viewModel.update(dt, {
+    if (st?.weapon === 'usp' && remaining > 0.5 && !arms?.hasStudio('usp')) silOn = !silOn;
+    viewModel?.set((!S.stroll && st?.weapon) || null, S.team, silOn, !!st && hasShield(st) && st.weapon !== 'c4');
+    viewModel?.update(dt, {
       bobSpeed: st && st.onground !== -1 ? Math.hypot(st.velocity[0], st.velocity[1]) : 0,
       time: now / 1000,
       reloading: !!(st && st.reloadEnd) || screwing,
@@ -2778,7 +2780,7 @@ function frame(now) {
 
     viewPass.enabled = !!st && !S.stroll;
     contactPass.enabled = airPass.enabled = quality.fine.air && !filmed; // both read the depth of an ordinary camera
-    if (viewPass.enabled) lightWeapon(dt, camera, viewScene, vsun, viewFill, rim, S.worldRenderer);
+    if (viewPass.enabled) arms.lightWeapon(dt, camera, viewScene, vsun, viewFill, rim, S.worldRenderer);
     drawPart(quality.level === 'high' ? 1 : sharpness.part); // each time: a new size of the window takes the buffers back to the whole
     for (let i = bench?.details?.repeat ?? 1; i > 0; i--) composer.render(dt);
     bench?.step('dessin');

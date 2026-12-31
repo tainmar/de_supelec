@@ -598,3 +598,6 @@ export default {
   labboard: { name: 'Paperboard', on: 'floor', looks: [''], draw: labboard },
   lablectern: { name: 'Pupitre', on: 'floor', looks: [''], draw: lablectern },
 };
+
+// The cheap pieces, for other objects.
+export { bar, coil, fan, flat, front, lead, on, quad, rear, rect, side, stud };

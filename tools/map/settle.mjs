@@ -18,6 +18,9 @@ export const LOOSE = {
   car: { turn: 2.2, slide: 5, out: 5 }, litter: { round: true }, lockers: { turn: 0.5, out: 0.6, width: 36 },
   labstool: { turn: 24, slide: 4, out: 6, wild: 0.22 }, labbench: { turn: 0.5, slide: 0.8 }, labmotors: { turn: 1.8, slide: 1 }, labpc: { turn: 7, slide: 1.5 }, labconverter: { turn: 8, slide: 1.5 },
   labcabinet: { turn: 0.7, out: 1, width: 18 }, labload: { turn: 3, slide: 1.5, out: 1.5, width: 17 }, labtrolley: { turn: 16, slide: 4 }, labboard: { turn: 7, slide: 3 }, lablectern: { turn: 8, slide: 4 },
+  stage: { turn: 0.5, slide: 0.6 }, barrier: { turn: 6, slide: 5 }, flightcase: { turn: 7, slide: 3 }, speaker: { turn: 7, slide: 2 }, distro: { turn: 5, slide: 2 }, cables: { round: true, slide: 4 },
+  keg: { round: true, slide: 1.2 }, bottlecrate: { turn: 9, slide: 2 }, lowseat: { turn: 1.4, slide: 2, out: 0.8, width: 43 }, lowtable: { turn: 9, slide: 3 }, pouf: { round: true, slide: 6 }, barstool: { round: true, slide: 4 }, chairpile: { turn: 16, slide: 3 }, drape: { turn: 2.5, slide: 3 },
+  amp: { turn: 11, slide: 3 }, micstand: { round: true, slide: 4 }, keyboard: { turn: 6, slide: 3 }, drumkit: { turn: 6, slide: 3 }, djdecks: { turn: 0.8, slide: 3 }, projector: { turn: 9, slide: 3 }, projscreen: { turn: 6, slide: 2 }, radiodesk: { turn: 0.8, slide: 2 },
   posters: { hang: 1.4, slide: 5, rise: 3 }, frame: { hang: 1.3, slide: 3, rise: 2 }, notices: { hang: 0.35 }, streetLamp: { hang: 0.7 },
 };
 

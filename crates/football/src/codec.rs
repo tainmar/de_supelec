@@ -104,7 +104,7 @@ fields!(Input: dir, buttons;);
 fields!(Player: pos, vel, face, act, act_t, act_dir, act_z, hands_off, stamina, winded, held, safe, rest, last, think, goal, fast;);
 fields!(Human: used, team, player, away, input, was, charge, charge_t;);
 fields!(Ball: pos, z, vel, vz, owner, touched, assist, target, loose, shot, fire;);
-fields!(Match: tick, phase, phase_t, clock, half, score, kicking, style, ball, players, humans, wants, call, rng; events: Vec::new());
+fields!(Match: tick, phase, phase_t, clock, half, score, kicking, level, style, ball, players, humans, wants, call, rng; events: Vec::new());
 
 impl Match {
     pub fn write(&self, out: &mut Vec<u8>) {
@@ -116,6 +116,7 @@ impl Match {
         let mut r = Reader(bytes);
         let m = Match::take(&mut r)?;
         let known = m.humans.iter().all(|h| (h.player as usize) < PLAYERS && h.team < 2) && (m.ball.touched as usize) < PLAYERS;
-        (r.0.is_empty() && known && m.kicking < 2 && m.call.iter().all(|c| (c.0 as usize) < PLAYERS)).then_some(m)
+        (r.0.is_empty() && known && m.kicking < 2 && (1..=3).contains(&m.level) && m.call.iter().all(|c| (c.0 as usize) < PLAYERS))
+            .then_some(m)
     }
 }

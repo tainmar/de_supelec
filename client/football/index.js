@@ -6,6 +6,7 @@ import { ACT, FootballMatch, PHASE } from './match.js';
 import { Stage, TEAMS, ground } from './stage.js';
 import { PITCH, toMap } from './floor.js';
 import { Controls } from './controls.js';
+import { Flow } from './flow.js';
 import { floodlight } from '../render/evening.js';
 import { setAddress } from '../back.js';
 import { CLOSE_IDLE } from '/shared/constants.js';
@@ -17,7 +18,7 @@ const DOZE = 10000;      // as in crates/football-server/src/room.rs
 const MOVES = { [ACT.NUTMEG]: 'Petit pont !', [ACT.ELASTICO]: 'Crochet !', [ACT.ROULETTE]: 'Roulette !', [ACT.FLICK]: 'Sombrero !' };
 
 export default class Football {
-  news = 'lance un match de foot dans le Cratère, coup d’envoi dans 30 s';
+  news = 'lance un match de foot dans le Cratère : viens, il reste des places';
   awaits = 'le match de foot t’attend dans le Cratère';
   playing = false;
   opening = false;
@@ -28,14 +29,16 @@ export default class Football {
     Object.assign(this, { game, match: null, stage: null, last: null, list: [], polled: 0, humans: [], names: [], sayTimer: 0 });
     this.controls = new Controls($('foot'), game.on);
     $('footA').textContent = TEAMS[0].name; $('footB').textContent = TEAMS[1].name;
+    this.flow = new Flow({ on: game.on, send: (m) => this.match?.send(m), leave: () => this.leave() });
     game.on($('footMenu'), 'click', () => this.pause(true));
     game.on($('footResume'), 'click', () => this.pause(false));
     game.on($('footLeave'), 'click', () => this.leave());
     game.on($('footInvite'), 'click', () => game.invite(`${location.origin}/?foot=${this.match.code}`, 'Rejoins mon match de foot dans le Cratère'));
     game.on(document, 'keydown', (e) => {
-      if (!this.playing || e.code !== 'Escape') return;
+      const paused = !$('footPause').classList.contains('hidden');
+      if (!this.playing || !(e.code === 'Escape' || (e.code === 'Enter' && !e.repeat && !paused && !e.target.closest?.('button') && this.flow.ready()))) return;
       e.preventDefault(); e.stopPropagation();
-      this.pause($('footPause').classList.contains('hidden'));
+      if (e.code === 'Escape') this.pause(!paused);
     }, true);
   }
 
@@ -90,10 +93,11 @@ export default class Football {
       $('footPause').classList.add('hidden');
       $('foot').classList.remove('hidden');
       this.said = '';
+      this.flow.enter(m.slot);
       this.game.enter();
       setAddress('/?foot=' + m.code);
     } else if (m.t === 'roster') {
-      this.humans = m.humans; this.names = m.names;
+      this.humans = this.flow.humans = m.humans; this.names = m.names;
       this.stage?.setRoster(m.looks, new Map(m.humans.map((h) => [h.slot, h.name])));
     } else if (m.t === 'goal') {
       this.stage?.celebrate(m.team);
@@ -102,8 +106,9 @@ export default class Football {
     } else if (m.t === 'end') {
       if (m.n === this.ended) return; // told again to whoever comes back after a cut
       this.ended = m.n;
-      const [a, b] = m.score, best = m.scorers.map(([n, g]) => n + (g > 1 ? ` (${g})` : '')).join(', ');
-      this.say(a === b ? 'Match nul' : `Victoire des ${TEAMS[a > b ? 0 : 1].name}`, `${a} – ${b}${best ? '  ·  ' + best : ''}${m.again ? '' : '  ·  revanche dans 12 s'}`, 10500, a === b ? '#fff' : TEAMS[a > b ? 0 : 1].color);
+      const [a, b] = m.score;
+      if (!m.late) { this.flow.result = m; return; } // shown by the next frames, and until the next match
+      this.say(a === b ? 'Match nul' : `Victoire des ${TEAMS[a > b ? 0 : 1].name}`, `${a} – ${b} au match d’avant`, 6000, a === b ? '#fff' : TEAMS[a > b ? 0 : 1].color);
     } else if (m.t === 'quest') this.game.quest(m.q);
     else if (m.t === 'idle') this.say('Tu es toujours là ?', `Touche quelque chose, ou tu sors du match dans ${m.s} s`, 9000);
     else if (m.t === 'error') {
@@ -130,6 +135,7 @@ export default class Football {
     if (kind === 'net') this.ground?.hit(s.ball);
     else if (kind === 'tackle') this.stage?.bits.dust(s.ball);
     if (kind === 'halftime') this.say('Mi-temps', `${s.score[0]} – ${s.score[1]}`, 4200);
+    else if (kind === 'end') this.say('Terminé !', '', 1300);
   }
 
   // band: a strip in that colour across the bottom of the picture, for a goal
@@ -191,6 +197,7 @@ export default class Football {
     this.game.camera.updateProjectionMatrix();
     this.controls.on = false; this.controls.reset();
     $('foot').classList.add('hidden'); $('footPause').classList.add('hidden');
+    this.flow.hide();
     $('footSay').classList.remove('on'); $('footFlair').classList.remove('on');
     this.game.lost();
     setAddress('/');
@@ -269,6 +276,7 @@ export default class Football {
         button.querySelector('use').setAttribute('href', '#f-' + icon);
       });
     }
+    if (this.flow.draw(s, team)) this.controls.reset();
     const doze = now - this.controls.used > DOZE;
     const mates = this.humans.filter((h) => h.team === team).length, them = this.humans.length - mates;
     text('footHint', doze ? 'L’ordinateur joue pour toi : touche une commande pour reprendre'

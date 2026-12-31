@@ -8,6 +8,7 @@
 
 mod pace;
 mod room;
+mod story;
 
 use axum::extract::ws::{CloseFrame, Message, WebSocket, WebSocketUpgrade};
 use axum::extract::{Extension, State};
@@ -89,7 +90,7 @@ pub struct Summary {
 }
 
 impl Football {
-    /// announce: called when somebody starts a match, which begins half a minute later.
+    /// announce: called when somebody starts a match, which begins half a minute later at most.
     pub fn new(announce: impl Fn(&Summary) + Send + Sync + 'static) -> Self {
         Self { rooms: Arc::default(), announce: Arc::new(announce), keep: Arc::new(|_| {}), seed: None }
     }

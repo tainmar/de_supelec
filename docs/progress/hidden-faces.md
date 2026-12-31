@@ -1,10 +1,11 @@
 ---
 title: What turns its back to the player is not drawn
-status: in-progress
+status: done
 priority: P1
 domain: performance
 gpu: no
 assignee: JustinPar
+merged: 2026-12-31 08:39
 files: client/render/walls.js, client/render/world.js, test/sight.test.mjs
 ---
 
@@ -29,3 +30,14 @@ The list is longer to make: 5.8 ms instead of 2.6 on a processor slowed down six
 `npm run check -- --gpu --against origin/dev` on 31 December 2026: 8 to 12 % fewer triangles on average in the eleven views (parvis 173,910 to 154,116, residences 207,628 to 188,477, terrains 164,150 to 140,343), 0 to 10 draws fewer in ten of them, one more in front of Janet. The pictures are the same but for the people who walk there: 0.000 to 0.142 % of the pixels differ by more than 12. 44 steps of 45 pass; `slow-arrival` met two people where it wants four, as it does on `dev` now and then (`slow-arrival-crowd`).
 
 The one more came from the sphere that three.js compares with the picture: around fewer triangles, it can stick out of that around all of them. It is now taken around all that is in sight, as before, so nothing is drawn that `dev` leaves out; the test compares the two. The room of each group is in one array of numbers rather than in 72,000 objects, which weighed 10 MB on a phone.
+
+## Proof
+
+The QA refused it once, for the draw too many in front of Janet, then approved it on 31 December 2026:
+
+- The eleven views in medium and in high quality: never more draws than `dev`, 0 to 10 fewer, and 3.6 to 14.4 % fewer triangles in medium.
+- 200 places with the people hidden: 188 pictures are the same, the worst differs by 8 pixels. No hole through 19 doors, sprinting or turning round, nor along five walks (1,973 pictures).
+- About 1 MB less memory than `dev` for the page.
+- It found that the sphere could be that of the list before, for a step: repaired, with a test that failed. With it, 1,016 pictures of walks never draw more than `dev`.
+
+Marks: smoothness 4 (on counts, no speed was judged), stability 4, the others unchanged. Making the list more often costs a phone a little: `/?bench` on the iPhone will tell.

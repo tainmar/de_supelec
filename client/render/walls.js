@@ -110,6 +110,7 @@ export class Walls {
       if (camera && way && away(way, rooms, room, camera)) continue;
       if (parts.at(-1) === from) parts[parts.length - 1] = to; else parts.push(from, to);
     }
+    box.getBoundingSphere(this.mesh.boundingSphere);
     if (parts.length === this.shown?.length && parts.every((v, i) => v === this.shown[i])) return;
     this.shown = parts;
     let n = 0;
@@ -118,7 +119,6 @@ export class Walls {
     this.index.addUpdateRange(0, n);
     this.index.needsUpdate = true;
     this.mesh.geometry.setDrawRange(0, n);
-    box.getBoundingSphere(this.mesh.boundingSphere);
     this.mesh.layers.mask = n ? 1 : 0;
   }
 }

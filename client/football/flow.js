@@ -35,7 +35,7 @@ export class Flow {
   // on: listens until the match is put away; send: to the server of the match; leave: back to the campus
   // touched: they have just chosen something, hence are there
   constructor({ on, send, leave, touched }) {
-    Object.assign(this, { send, touched, humans: [], slot: null, result: null, seen: null, since: 0, asked: false, wants: false });
+    Object.assign(this, { send, touched, humans: [], slot: null, result: null, seen: null, since: 0, wants: false });
     for (const place of document.querySelectorAll('#foot .flevels')) {
       place.replaceChildren(...LEVELS.map(({ name }, i) => {
         const button = document.createElement('button');
@@ -55,15 +55,17 @@ export class Flow {
     this.usual();
   }
 
-  // Their own level, for whoever is alone before a match.
+  // The level they like the computer at. The server uses it for the matches that they start alone.
   usual() {
     try { this.level ??= Number(localStorage.getItem(KEY)) || FIRST; } catch { this.level = FIRST; /* storage unavailable */ }
     this.send({ t: 'level', n: this.level });
-    this.asked = true;
   }
 
   // The connection is back: what one said meanwhile was heard by nobody.
-  back() { if (this.wants) this.send({ t: 'ready' }); }
+  back() {
+    this.usual();
+    if (this.wants) this.send({ t: 'ready' });
+  }
 
   hide() { $('footReady').classList.add('hidden'); $('footEnd').classList.add('hidden'); }
 
@@ -91,7 +93,7 @@ export class Flow {
     const before = s.phase === PHASE.WARMUP, over = s.phase === PHASE.END && !!this.result && s.left < REMATCH - WHISTLE;
     $('footReady').classList.toggle('hidden', !before);
     $('footEnd').classList.toggle('hidden', !over);
-    if (!before && s.phase !== PHASE.END) this.wants = this.asked = false;
+    if (!before && s.phase !== PHASE.END) this.wants = false;
     if (over && this.seen !== this.result) this.tell(this.seen = this.result, team);
     else if (!before && !over) return false;
     const fresh = over && this.since === 0;
@@ -100,8 +102,6 @@ export class Flow {
 
     const alone = this.humans.length < 2, mine = !!this.humans.find((h) => h.slot === this.slot)?.ready, count = this.humans.filter((h) => h.ready).length;
     if (mine) this.wants = false;
-    if (this.humans.length > 1) this.asked = false; // alone again, they choose again
-    else if (!this.asked && this.humans.length) this.usual();
     const agreed = `${count} sur ${this.humans.length} d’accord`;
     for (const place of document.querySelectorAll('#foot .flevels')) {
       place.classList.toggle('hidden', !alone);

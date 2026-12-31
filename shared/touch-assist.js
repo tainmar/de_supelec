@@ -67,7 +67,10 @@ export function nextShot(st, pitch, yaw) {
 
 // ------------------------------------------------------------------ auto-fire
 
-const REACTION = 0.13;   // seconds on target before the first shot: a mouse player still wins a clean duel
+// Seconds on target before the first shot: a mouse player still wins a clean duel. From afar a bullet goes where the
+// crosshair is, so passing over somebody must not be enough: the thumb has to stay on them, longer with a sniper rifle.
+const REACTION = 0.13, REACTION_FAR = 0.35, REACTION_SNIPER = 0.5;
+const FAR = 900;
 const FORGET = 0.25;     // seconds off target after which the reaction delay applies again
 const KNIFE_REACH = 44;
 const CLOSE = 250;       // point-blank: fire whatever the stance
@@ -77,6 +80,11 @@ const PISTOL_PACE = { glock: 0.34, usp: 0.32, deagle: 0.42 };
 
 // Rounds per burst for automatic weapons. Up close, recoil lifting the aim off the target is what stops the spray.
 function burstLength(dist) { return dist < 500 ? Infinity : dist < 1000 ? 5 : 3; }
+
+export function reactionTime(def, dist) {
+  const far = def.kind === 'sniper' ? REACTION_SNIPER : REACTION_FAR;
+  return REACTION + (far - REACTION) * clamp((dist - CLOSE) / (FAR - CLOSE), 0, 1);
+}
 
 export class AutoFire {
   constructor() { this.reset(); }
@@ -95,7 +103,7 @@ export class AutoFire {
     }
     this.offTarget = 0;
     this.onTarget += TICK_DT;
-    if (this.onTarget < REACTION || !def) return false;
+    if (!def || this.onTarget < reactionTime(def, hit.dist)) return false;
     if (def.id === 'knife') return hit.dist <= KNIFE_REACH;
     const time = st.time + TICK_DT; // the simulation advances its clock before looking at the trigger
     if (!def.clip || !item || item.clip <= 0 || st.reloadEnd || time < st.deployEnd || time < st.nextAttack) return false;

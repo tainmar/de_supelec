@@ -223,7 +223,7 @@ function clipOf(name) {
   return cast.clips.get(name) ?? cast.clips.get('idle');
 }
 
-// Soft shadow under the feet, or people seem to hover over a sunlit ground.
+// Soft shadow under the feet, or people seem to hover over a sunlit ground. See layShadow in evening.js.
 let shadowMesh = null;
 export function footShadow() {
   if (evening) return castShadow();
@@ -347,7 +347,7 @@ export class Person extends Bones {
     this.tall = tall;
     this.inner.scale.set(SCALE * broad, SCALE * tall, SCALE * broad);
     this.inner.rotation.y = Math.PI;
-    this.root.add(this.inner, footShadow());
+    this.root.add(this.inner, this.shade = footShadow());
     dressBody(this.root);
     this.mixer = new THREE.AnimationMixer(this.inner);
     this.id = id;

@@ -4,6 +4,7 @@
 import * as THREE from '/vendor/three.module.js';
 import { ACTS, TALK_REACH } from '/shared/campus.js';
 import { Person, peopleReady, personReady, dressed } from './render/players.js';
+import { layShadow } from './render/evening.js';
 import { accessory, costume } from './objects/accessories.js';
 import { Tables, Sitter } from './seated.js';
 
@@ -15,6 +16,7 @@ const LIGHTER = { phone: [197, 394, 700], computer: [394, 788, 1968] };
 // In a crowd, a phone only gives the whole body to so many of the nearest, and the whole head to so many. One more keeps it.
 const WHOLE = [2, 10];
 const SPARE = 6;       // more than the room there is, for those already in sight when nearer ones arrive
+const SHADE = 420;     // units from the eye, 11 metres, within which a shadow follows the stairs and the slopes
 const BACK = 0.9;      // one takes the fuller body again a little nearer, not to go back and forth at the limit
 // Seconds during which somebody one should see is awaited in their own body, rather than seen in that of another. The second one is
 // for whoever comes to speak to the player.
@@ -226,7 +228,7 @@ export class PeopleView {
     const sitters = near.map((p) => this.sitter(p)).filter(Boolean);
     this.frame++;
     this.behind = [];
-    let built = false, drawn = 0;
+    let built = false, drawn = 0, laid = 0;
     const guest = this.all.get(this.expected), open = peopleReady();
     if (guest && !guest.body) { personReady(guest.model, true); this.first.add(guest.model); } // the first one to ask for
     for (const p of near) {
@@ -275,6 +277,7 @@ export class PeopleView {
       const face = (p.yaw + p.turn) * DEG;
       p.body.root.position.set(p.pos[0] + Math.cos(face) * p.slide, p.pos[2], -(p.pos[1] + Math.sin(face) * p.slide));
       p.body.root.rotation.y = face - Math.PI / 2;
+      if (p.d < SHADE && laid < 2 && layShadow(p.body.shade, world, p.pos, 8)) laid++;
       if (sits) p.body.do(sits.pose(performance.now() / 1000, sitters, (name) => p.body.lasts(name)), 0, p.wasSitting ? 0.9 : 0.3);
       else p.body.do(ACTS[p.act], p.speed);
       p.wasSitting = !!sits;

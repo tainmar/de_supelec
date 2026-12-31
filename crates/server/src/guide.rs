@@ -391,9 +391,7 @@ impl People {
         let time = self.time;
         let tour = self.tours.get_mut(&player).filter(|t| t.stage != Stage::Over)?;
         let leads = matches!(tour.stage, Stage::Lead | Stage::Run);
-        if leads {
-            tour.remember(world, o);
-        }
+        tour.remember(world, o); // while the guide waits at a door too: one may have gone for a look around
         let nothing = |tour: &mut Tour| std::mem::take(&mut tour.shown).then(Vec::new);
         if !leads || tour.hidden.is_none_or(|since| time - since.max(tour.seen) < LOST) {
             return nothing(tour);

@@ -2,7 +2,6 @@
 
 import * as THREE from '/vendor/three.module.js';
 import { q2t } from './world.js';
-import { flashTexture } from './models.js';
 import { Marks, CHIPS, rng } from './marks.js';
 
 function dotTexture(inner, outer) {
@@ -22,6 +21,30 @@ function dotTexture(inner, outer) {
 
 const PIECES = { wine: '#2f5a34', beer: '#6b3d17', cup: '#d8d2c4' }, MOST_PIECES = 240; // what bottles and cups leave
 const Y_UP = new THREE.Vector3(0, 1, 0);
+
+// The fire at the end of a barrel, from both sides of the gun.
+let _flashTex = null;
+export function flashTexture() {
+  if (_flashTex) return _flashTex;
+  const c = document.createElement('canvas');
+  c.width = c.height = 64;
+  const ctx = c.getContext('2d');
+  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+  g.addColorStop(0, 'rgba(255,255,230,1)');
+  g.addColorStop(0.3, 'rgba(255,200,90,0.9)');
+  g.addColorStop(1, 'rgba(255,120,0,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = (i / 10) * Math.PI * 2;
+    const r = i % 2 ? 12 : 32;
+    ctx.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r);
+  }
+  ctx.fill();
+  _flashTex = new THREE.CanvasTexture(c);
+  _flashTex.colorSpace = THREE.NoColorSpace;
+  return _flashTex;
+}
 
 export class Effects {
   constructor(scene) {

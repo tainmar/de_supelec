@@ -9,6 +9,7 @@ import { hands } from './hands.js';
 import { extraGun, worldGun } from './arsenal.js';
 import { GRENADES, THROW_WINDUP, THROW_RECOVERY, SHIELD_TIME } from '/shared/constants.js';
 import { equipment } from './equipment.js';
+import { flashTexture } from './effects.js';
 
 export function firstPersonModel(id, silenced = false) {
   return equipment(id) || extraGun(id) || rifle(id) || sidearm(id, silenced);
@@ -635,27 +636,4 @@ export class ViewModel {
       this.flashLight.position.y += 1.3;
     } else this.flash.visible = false;
   }
-}
-
-let _flashTex = null;
-export function flashTexture() {
-  if (_flashTex) return _flashTex;
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const ctx = c.getContext('2d');
-  const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-  g.addColorStop(0, 'rgba(255,255,230,1)');
-  g.addColorStop(0.3, 'rgba(255,200,90,0.9)');
-  g.addColorStop(1, 'rgba(255,120,0,0)');
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const a = (i / 10) * Math.PI * 2;
-    const r = i % 2 ? 12 : 32;
-    ctx.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r);
-  }
-  ctx.fill();
-  _flashTex = new THREE.CanvasTexture(c);
-  _flashTex.colorSpace = THREE.NoColorSpace;
-  return _flashTex;
 }

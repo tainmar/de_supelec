@@ -35,4 +35,4 @@ How often one hears people talk beside the largest group, over twelve days:
 | Parvis | 58 % | 67 % |
 
 - Twelve of the last ones wait at the south entrance instead of ten, as two or three may leave it together: over 64 days, never fewer than five in sight, against four before.
-- A crowd that leaves a lecture theatre is slower at the first door: people walk at a crawl 0.2 % of the time instead of 0.1 %. They are in one another no more than before in the worst day.
+- A crowd that leaves a lecture theatre is slower at the first door: people walk at a crawl 0.2 % of the time instead of 0.1 %. They stand in one another 0.7 % of the time instead of 0.55, and 0.8 instead of 0.75 on the worst day.

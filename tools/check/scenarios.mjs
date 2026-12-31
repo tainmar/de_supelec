@@ -316,7 +316,8 @@ export const SCENARIOS = {
     const stage = () => phone.page.evaluate(() => window.__S.guide.lesson?.stage ?? 'over');
     const guide = () => phone.page.evaluate(() => { const { guide, people } = window.__S; return people.all.get(guide.who)?.pos ?? null; });
     const shown = (words, seconds = 12) => phone.until((w) => document.querySelector('#guideHint:not(.hidden):not(.made)') && document.getElementById('guideText').textContent.includes(w), { seconds, arg: words, ms: 60 });
-    const face = async ([x, y]) => { const at = await phone.at(); await phone.page.evaluate((yaw) => { window.__S.yaw = yaw; }, (angle(at, [x, y]) + 360) % 360); };
+    // the check turns them, not their thumb: it does not count as having looked round, wherever one arrives on the forecourt
+    const face = async ([x, y]) => { const at = await phone.at(); await phone.page.evaluate((yaw) => { const { lesson } = window.__S.guide; window.__S.yaw = yaw; if (lesson?.last) lesson.last.yaw = yaw; }, (angle(at, [x, y]) + 360) % 360); };
     const begun = () => phone.page.evaluate(() => window.__check.ticks / 64);
     await phone.enter();
     await phone.settle();

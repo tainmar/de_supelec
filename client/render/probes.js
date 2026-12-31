@@ -6,7 +6,7 @@ import { FACE_LIGHT } from '/shared/mapdata.js';
 
 export const LEVELS = 5; // sharp to very blurred; the last one is the diffuse light around the probe
 export const SHINE_TILE = 96; // pixels of a panorama, for those kept in a picture
-export const MAX_PROBES = 150;
+export const MAX_PROBES = 152;
 const COLS = 8;
 export const CELL = [96, 96, 55], GRID_TOP = 660; // game units covered by one cell of the lookup grid
 export const LEAST = 60, REACH = 0.3; // how much farther than the nearest one a panorama still counts a little

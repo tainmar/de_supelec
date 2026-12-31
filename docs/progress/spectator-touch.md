@@ -18,6 +18,7 @@ Part of the goal: controls that answer on a phone. Told by a player, with a pict
 
 - A touch on the left half, on the right half, and a slow one all follow the next player.
 - With a single player to follow, the text gives the name only.
+- A thumb that waits on the left for the next round walks as soon as it pushes; two fingers at once count as one touch.
 - Nothing changes while one plays, nor for the free camera when nobody can be followed.
 
 ## Where it stands

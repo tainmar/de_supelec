@@ -1233,9 +1233,26 @@ export const SCENARIOS = {
       assert.equal(await touchAt(0.2, 60), start, 'on the left, where the stick is when one walks');
       assert.equal(await touchAt(0.2, 600), other, 'an unhurried thumb');
       assert.ok(!await phone.visible('#tStick'), 'no stick: there is nobody to move');
+      await phone.down(4, phone.width * 0.2, phone.height * 0.6);
+      assert.equal(await touchAt(0.75, 60), start, 'one finger beside another that rests');
+      await phone.up(4); await sleep(300);
+      assert.equal(await whom(), start, 'two fingers are one touch');
+      assert.equal(await touchAt(0.75, 60), other);
       (other === 'Ann' ? ben : ann).leave();
       await phone.until(() => !document.getElementById('spectate').textContent.includes('touchez'), { seconds: 10 });
       assert.match(await text(phone, '#spectate'), new RegExp(other), 'nobody else to follow: nothing is promised');
+
+      // a thumb already on the left when the next round starts walks as soon as it pushes
+      const left = [phone.width * 0.2, phone.height * 0.65];
+      await phone.down(6, ...left);
+      (other === 'Ann' ? ann : ben).say({ t: 'team', team: 'SPEC' }); // nobody is left alive against Foe
+      await phone.until(() => window.__S.alive && window.__S.game.ph === 'live', { seconds: 40 });
+      const at = () => phone.page.evaluate(() => [...window.__S.pred.origin]), [x, y] = await at();
+      for (let i = 1; i <= 5; i++) { await phone.move(6, left[0], left[1] - i * 10); await sleep(40); }
+      await sleep(700);
+      const [X, Y] = await at();
+      await phone.up(6);
+      assert.ok(Math.hypot(X - x, Y - y) > 40, `walked ${Math.round(Math.hypot(X - x, Y - y))} units`);
       ann.leave(); ben.leave(); foe.leave();
     });
   },

@@ -44,7 +44,6 @@ html:not(.touch) .touch-only, html.touch .mouse-only { display: none !important;
 .contact b { color: var(--text); font-size: 15px; white-space: nowrap; }
 .contact span { display: block; }
 .contact a { color: var(--accent); }
-@media (max-height: 800px) { .contact span { display: none; } }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 24px 28px; width: min(460px, 100%); display: flex; flex-direction: column; gap: 12px; box-shadow: 0 20px 60px rgba(0, 0, 0, .5); max-height: 100%; overflow: auto; }
 .panel.wide { width: min(980px, 100%); }
 .panel h1 { margin: 0; font-size: 44px; letter-spacing: -1px; font-weight: 900; }
@@ -414,15 +413,23 @@ html.touch .buyitem b { display: none; }
   #lobby .panel > .quality { grid-area: 1 / 2; margin-left: 8px; }
   #lobby .quality { flex-direction: column; align-items: stretch; gap: 4px; }
   #lobby .ranksBtn { justify-self: start; }
+  /* what we do on one line, below the address */
+  #lobby { gap: 8px; }
+  html:not(.touch) #lobby { padding-top: 8px; padding-bottom: 8px; }
+  #lobby .panel { padding-top: 16px; padding-bottom: 16px; gap: 10px; }
+  .contact { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; column-gap: 6px; max-width: 640px; }
+  .contact span { order: 1; flex: 0 0 100%; }
 }
 @media (orientation: portrait) and (max-height: 700px) { /* a phone held upright, with the bars of its browser */
   #lobby { gap: 8px; }
-  #lobby .panel { padding: 16px 24px; gap: 10px; }
+  #lobby .panel { padding: 12px 24px; gap: 8px; }
   #lobby h1 { font-size: 36px; }
+  #lobby .tag { font-size: 12px; } /* on one line */
 }
 @media (max-height: 500px) {
   #lobby { gap: 6px; }
   .contact b { font-size: 13px; }
+  .contact span { font-size: 12px; }
   #lobby .panel { padding: 12px 16px; gap: 8px; width: min(640px, 100%); } /* the button stays in sight below the characters */
   #lobby h1 { font-size: 30px; }
   #lobby .tag { display: none; }
@@ -440,6 +447,7 @@ html.touch .buyitem b { display: none; }
   html.touch .buyitem { font-size: 13px; }
   html.touch .sbteam td, html.touch .sbteam th { padding: 1px 4px; font-size: 12px; }
 }
+@media (max-height: 340px) { #lobby .panel { padding: 6px 16px; gap: 5px; } }
 #blind { position: fixed; inset: 0; background: #fff; pointer-events: none; z-index: 12; opacity: 0; }
 #buyMenu #buyList .buyitem { padding: 6px; margin-bottom: 4px; }
 #buyMenu .buycat + .buycat { margin-top: 10px; }

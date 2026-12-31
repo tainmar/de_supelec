@@ -1,10 +1,12 @@
 // What hangs on the walls of the school: notice boards, posters, evacuation plans, extinguishers, switches, and exit
-// signs over the doors. Their places are found by looking for bare stretches of wall. Invented content only.
+// signs over the ways out. Their places are found by looking for bare stretches of wall. Invented content only.
 import { FACE_INTS, FACE_FLOATS } from '/shared/mapdata.js';
 import { baseTextureName } from './textures.js';
 
 const WALLS = new Set(['murrouge', 'murorange', 'murvert', 'murblanc', 'fifties_wall03', 'generic99', 'generic102b', 'c1a4_silo2b', 'bib_panel', 'rez_white', 'cstrike_ca2st', 'c1a0_labglu']);
-const DOORS = new Set(['c1a1_dr1b', 'c1a3firedr01', 'core_urban_090', 'poly_door']);
+// The two entrances of the school stand open, without a door to tell where they are: middle of the sign on the lintel, and
+// the way it looks.
+const ENTRANCES = [[1181.5, 3956, 349, 0, -1], [51, -1768, 352, 0, 1]];
 
 // Pictures of the sheet: x, y, w, h in a 1024 x 1024 canvas.
 const SHEET = {
@@ -70,7 +72,7 @@ export function propsSheet() {
     c.strokeStyle = '#fff'; c.lineWidth = 11; c.lineCap = 'round';
     c.beginPath(); c.arc(132, 30, 6, 0, 7); c.stroke();
     c.beginPath(); c.moveTo(126, 50); c.lineTo(112, 74); c.lineTo(132, 88); c.lineTo(126, 106); c.moveTo(112, 74); c.lineTo(92, 100); c.moveTo(126, 52); c.lineTo(150, 66); c.moveTo(122, 52); c.lineTo(98, 62); c.stroke();
-    c.fillStyle = '#fff'; c.beginPath(); c.moveTo(20, 64); c.lineTo(48, 40); c.lineTo(48, 56); c.lineTo(76, 56); c.lineTo(76, 72); c.lineTo(48, 72); c.lineTo(48, 88); c.fill();
+    c.fillStyle = '#fff'; c.beginPath(); c.moveTo(48, 94); c.lineTo(22, 64); c.lineTo(40, 64); c.lineTo(40, 34); c.lineTo(56, 34); c.lineTo(56, 64); c.lineTo(74, 64); c.fill();
   });
   inside('fire', (w, h) => {
     c.fillStyle = '#c4161c'; c.fillRect(0, 0, w, h); c.strokeStyle = '#fff'; c.lineWidth = 5; c.strokeRect(6, 6, w - 12, h - 12);
@@ -170,17 +172,24 @@ export function hangProps(map, { picture, box, disc, clear, taken, colors }) {
       box(f.fi, place(f, a, z, 0.7), [0.9, 1.1, 0.25], axes(f), colors.white);
     }
   }
-  // lit exit sign on the wall above each door
+  // Lit exit signs, only where one really gets out: never over a door that stays shut, or that leads to another room.
+  const exit = (f, a, z, d) => {
+    box(f.fi, place(f, a, z, d + 1.3), [8.6, 4.6, 1.3], axes(f), colors.white);
+    picture(f.fi, place(f, a, z, d + 2.75), 16, 8, axes(f), uv('exit'), true);
+  };
+  for (const [x, y, z, nx, ny] of ENTRANCES) {
+    const a = x * -ny + y * nx, f = [...walls, ...small].find((o) => o.n[0] * nx + o.n[1] * ny > 0.99 && Math.abs(o.d - x * nx - y * ny) < 0.5 && o.a0 < a && o.a1 > a && o.z0 < z && o.z1 > z);
+    if (f) exit(f, a, z, 0);
+  }
+  const openAir = (p) => clear(p, [p[0], p[1], p[2] + 500]), signed = new Set();
   for (const f of small) {
-    const w = f.a1 - f.a0;
-    if (!DOORS.has(f.name) || w < 30 || w > 100 || f.z1 - f.z0 < 85 || f.z1 - f.z0 > 130) continue;
+    const door = leaves.get(f.fi), key = door + side(f.n);
+    if (door === undefined || signed.has(key) || f.a1 - f.a0 < 30) continue;
+    signed.add(key);
     // one sign for the two leaves of a door
-    const pair = leaves.has(f.fi) ? small.filter((o) => leaves.get(o.fi) === leaves.get(f.fi) && side(o.n) === side(f.n) && o.a1 - o.a0 > 30) : [f];
-    if (pair[0] !== f) continue;
-    const a = (Math.min(...pair.map((o) => o.a0)) + Math.max(...pair.map((o) => o.a1))) / 2, z = f.z1 + 11, on = [0.5, 1.5, 3, 5].find((d) => !clear(place(f, a, z, 6), place(f, a, z, -d)));
-    const at = pair[1] ? f.a0 + 8 : a; // on the leaf, not in the gap between two
-    if (on === undefined || !clear(place(f, a, z, 6), place(f, a, z, 30)) || clear(place(f, at, f.z0 + 40, 0.2), place(f, at, f.z0 + 40, -9))) continue;
-    box(f.fi, place(f, a, z, -on + 1.3), [8.6, 4.6, 1.3], axes(f), colors.white);
-    picture(f.fi, place(f, a, z, -on + 2.75), 16, 8, axes(f), uv('exit'), true);
+    const pair = small.filter((o) => leaves.get(o.fi) === door && side(o.n) === side(f.n)), z = f.z1 + 11;
+    const a = (Math.min(...pair.map((o) => o.a0)) + Math.max(...pair.map((o) => o.a1))) / 2;
+    if (openAir(place(f, a, f.z0 + 40, 30)) || !openAir(place(f, a, f.z0 + 40, -30))) continue;
+    for (let d = 20; d > -8; d -= 0.5) if (!clear(place(f, a, z, 30), place(f, a, z, d))) { exit(f, a, z, d); break; }
   }
 }

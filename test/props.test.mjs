@@ -18,6 +18,17 @@ test('posters, extinguishers and switches hang in rooms, not out in the open air
   assert.ok(outside.length < hung.length / 100, `${outside.length} of ${hung.length}, as at ${outside[0]?.map(Math.round)}`);
 });
 
+test('an exit sign is lit only where one gets out, and the two entrances have theirs', () => {
+  const { map, world } = openMap('campus'), signs = [], free = (a, b) => world.traceLine(a, b).fraction === 1;
+  hangProps(map, { picture: (fi, at, w, h, axes, uv, lit) => lit && signs.push([at, axes[2]]), box: () => {}, disc: () => {}, clear: free, taken: [], colors: {} });
+  const ahead = ([[x, y, z], n], far) => [x - n[0] * far, y - n[1] * far, z - 60];
+  for (const sign of signs) {
+    assert.ok(free(ahead(sign, -40), ahead(sign, 300)), `nobody gets through under the sign at ${sign[0].map(Math.round)}`);
+    assert.ok([60, 180, 300].some((d) => { const p = ahead(sign, d); return free(p, [p[0], p[1], p[2] + 600]); }), `the sign at ${sign[0].map(Math.round)} does not lead out`);
+  }
+  for (const [name, x, y] of [['north', 1184, 3956], ['south', 51, -1768]]) assert.ok(signs.some(([at]) => Math.hypot(at[0] - x, at[1] - y) < 20), name);
+});
+
 test('the trunks go into the ground: on a slope, nobody sees under them', () => {
   for (const kind of Object.keys(KINDS)) for (const thin of [1, 6]) {
     const [, wood] = grow(kind, KINDS[kind], 0, thin), { position } = wood.attributes;

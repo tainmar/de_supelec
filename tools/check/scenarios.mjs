@@ -402,7 +402,9 @@ export const SCENARIOS = {
     await phone.settle();
     const start = await begun(), times = {};
     const mark = async (name) => { times[name] = Math.round(await begun() - start); };
-    const see = async (name) => { await phone.frames(24); await phone.frames(1, 16, { drawn: true }); await shot('newcomer-' + name); };
+    // whatever it says and wherever it stands, one can press « Passer »
+    const skip = () => phone.page.evaluate(() => { const b = document.getElementById('guideSkip'), r = b.getBoundingClientRect(), on = r.width && document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return !on || b.contains(on) || `« Passer » is under ${on.className || on.id}`; });
+    const see = async (name) => { await phone.frames(24); await phone.frames(1, 16, { drawn: true }); await shot('newcomer-' + name); assert.equal(await skip(), true); };
 
     await shown('pour marcher');
     await see('1-walk');
@@ -476,6 +478,11 @@ export const SCENARIOS = {
     const first = (await line())[6];
     await face(first);
     await see('7-line');
+    // « Reconnexion… » comes above the words, and the large plan over them
+    assert.ok(await phone.page.evaluate(() => { const cut = document.getElementById('cut'), low = () => cut.getBoundingClientRect().bottom; cut.classList.remove('hidden'); const free = document.getElementById('guideHint').getBoundingClientRect().top >= low(); cut.classList.add('hidden'); return free; }), '« Reconnexion… » lies on the words');
+    await phone.tap('.t-map');
+    assert.equal(await phone.page.evaluate(() => getComputedStyle(document.getElementById('guideHint')).visibility), 'hidden', 'the words lie on the large plan');
+    await phone.tap('.t-map');
     for (let i = 0, p; (p = await line()); i++) {
       assert.ok(i < 150, 'the line leads nowhere');
       const at = await phone.at(), near = p.reduce((best, q, k) => (Math.hypot(q[0] - at[0], q[1] - at[1], q[2] + 36 - at[2]) < Math.hypot(p[best][0] - at[0], p[best][1] - at[1], p[best][2] + 36 - at[2]) ? k : best), 0);

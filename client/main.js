@@ -606,8 +606,8 @@ function showCut() { $('cut').classList.toggle('hidden', !(S.connected && (isCut
 // Where it says so, and where one is invited to a match: the bubbles leave these places free. The size of the picture, each
 // other and an open chat move them.
 let banners = [];
-const banner = new ResizeObserver(() => { banners = [$('cut'), $('gameNotice')].map((el) => el.getBoundingClientRect()).filter((box) => box.width); });
-for (const id of ['game', 'cut', 'gameNotice', 'chat']) banner.observe($(id));
+const banner = new ResizeObserver(() => { banners = [$('cut'), $('gameNotice'), ...document.querySelectorAll('#guideHint.high')].map((el) => el.getBoundingClientRect()).filter((box) => box.width); });
+for (const id of ['game', 'cut', 'gameNotice', 'chat', 'guideHint']) banner.observe($(id));
 // Nobody walks on alone meanwhile. What is still held when the network is back counts, but not what was only tapped: no late shot.
 function onLost(lost) {
   if (lost && S.pred) S.pred.velocity = [0, 0, 0];

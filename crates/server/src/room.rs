@@ -306,10 +306,10 @@ pub fn int32(v: f64) -> i32 {
     if v.is_finite() { (v.trunc() % 4_294_967_296.0) as i64 as i32 } else { 0 }
 }
 
-/// For how many ticks. Words can come late, but not the noise of a shot.
+/// For how many ticks. Words can come late, and so can a slice that one eats for ten seconds, but not the noise of a shot.
 fn still_worth_telling(event: &Value) -> u64 {
-    let words = matches!(event["e"].as_str(), Some("bomb" | "info" | "kill" | "msg" | "say"));
-    (if words { 5.0 } else { 0.5 } * TICK_RATE) as u64
+    let lasting = matches!(event["e"].as_str(), Some("bomb" | "info" | "kill" | "msg" | "pizza" | "say"));
+    (if lasting { 5.0 } else { 0.5 } * TICK_RATE) as u64
 }
 
 fn heading(yaw: f64) -> [f64; 2] {

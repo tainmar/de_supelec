@@ -10,6 +10,7 @@ use sim::constants::btn;
 use sim::doors::{Swing, Walker};
 use sim::math::{aim, hypot};
 use std::collections::HashSet;
+use std::sync::atomic::Ordering::Relaxed;
 
 fn people(room: &mut Room) -> &mut Vec<Person> {
     &mut room.campus.as_mut().unwrap().people.all
@@ -360,6 +361,23 @@ fn a_slice_of_pizza_at_the_stand_one_at_a_time_and_everybody_sees_it() {
     r.seconds(EAT_MS / 1000.0);
     ask(&mut r);
     assert_eq!(slices(&bob), 2, "another one");
+}
+
+#[test]
+fn a_slice_of_pizza_is_seen_by_whoever_was_late_when_it_was_taken() {
+    let mut r = room("campus");
+    let ((a, alice), (_, bob)) = (join(&mut r, "Alice"), join(&mut r, "Bob"));
+    let [x, y, _] = find_pizza(&r.world.map.data.entities).unwrap();
+    r.put(a, [x, y - 44.0, 274.0]);
+    let set = |late| [&alice, &bob].map(|ear| ear.late.store(late, Relaxed));
+    set(true);
+    r.say(a, json!({ "t": "pizza" }));
+    r.seconds(2.0);
+    set(false);
+    r.seconds(0.1);
+    for ear in [&alice, &bob] {
+        assert_eq!(ear.events("pev", "pizza").len(), 1, "the one who eats it too");
+    }
 }
 
 #[test]

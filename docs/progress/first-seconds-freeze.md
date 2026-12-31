@@ -24,3 +24,11 @@ Measured on 31 December 2026 on that iPhone, medium quality, https, on `dev` wit
 - The freeze is in the first three seconds of the walk, two seconds after everything is loaded: that passage has 20 ms a picture and 7 ms of work of the page, the next ones 17 and 3 or 4. So it is the page that works for half a second, not the graphics card. Without that picture, the slowest 1 % would be about 33.
 - Not seen here: on this computer, with a processor six times slower and the network of a phone, nothing longer than 10 ms comes in those seconds, no program is prepared and nothing large is sent.
 - `/?bench` now tells its three longest pictures: when, what the page was doing (players, people, scenery, display, drawing), and how many textures, models and programs were new. To be read on the phone.
+
+**Measured again** the same day at 07:15, same phone, same version of `dev` with this bench: 56.0 images a second on average, 35 for the slowest 1 %, the worst picture 37 ms. The freeze did not come back, although nothing was changed to remove it: it happened once, on a phone that had just woken up. The three longest pictures:
+
+- 37 ms, 21 s into the walk: 20 of work of the page, 17 of them for the players;
+- 32 ms at 21.9 s: 12 for the players;
+- 30 ms at 5.7 s: 13 for the people of the campus.
+
+Both criteria are met on that measure. The bench names a freeze from now on, so the next one can be told apart from a slow scene.

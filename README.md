@@ -41,6 +41,12 @@ Janet hosts welcomes, performances and one lecture on electrical safety. Press *
 
 ### Quests
 
+On the campus, tap the flag or press **O**. Each of the six short missions has four stops. The first reply picks one of two routes. Follow the yellow marker on the plan, tap **Parler** at the destination and remember the clue. A wrong answer gives a hint. Other visitors see your latest badge on the scoreboard. A network cut keeps your place, but leaving the visit ends these missions.
+
+The stories are in `crates/server/data/quests.json`. Each scene lists the place, speaker and line. Use a place with a walking route in `maps/campus.paths.json`. The two entries in `paths` follow the order of the first replies. The answer index `right` starts at zero. The server checks each stop in `crates/server/src/quests/errands.rs`. After building the release server, run `node tools/check/errands.mjs` to check touch and network recovery.
+
+**Matchs et examens** opens the three longer objectives.
+
 - **Gagner un match de Counter-Supélec**: be in the team that wins a match (16 rounds) at the old computer, after at least 8 rounds in that team against someone who was not away.
 - **Gagner un match de foot**: be in the team that wins a football match in the Cratère, after playing at least the length of a half (2 minutes) of it. Beating the computer counts.
 - **Valider le tronc commun**: get more than 10/20 in each of the 8 exams. Press **E** in Mesny, Ferrié, Blondel or Boucherot to sit one. Each exam has 10 multiple-choice questions out of 15, 2 points each, nothing taken off for a mistake, as many attempts as needed. The correction comes with the grade.

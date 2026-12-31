@@ -5,7 +5,7 @@
 // To add one: a line in QUESTS, then the private event { e: 'quest', q: id } from the server when it is achieved
 // (from football, which has its own connection: { t: 'quest', q: id }).
 
-import { PLACES } from './places.js';
+import { PLACES, placeAt } from './places.js';
 
 // The subjects one can sit an exam in, taught to everyone in the first two years around 2010. Questions: crates/server/data/exams.json.
 export const EXAMS = {
@@ -43,8 +43,19 @@ export function questState(quest, progress) {
   return `${steps.filter((s) => passed(progress[quest.id]?.[s] ?? 0)).length}/${steps.length}`;
 }
 
-// Where the quests that are left take place, the nearest place of each: [{ text, x, y }].
-export function goalsLeft(progress, { x, y }) {
+// Only a hint. The visitor still has to be there when the server hears the reply.
+export function errandTarget(stop, me) {
+  if (!stop || stop.badge) return null;
+  const [x, y, floor] = stop.at, dz = floor - me.feet;
+  const near = Math.abs(dz) <= 64 && Math.hypot(me.x - x, me.y - y) <= 200 && placeAt(PLACES, me.x, me.y, me.feet) === stop.place;
+  // Show a change of floor above or below the destination. The land also slopes towards the residences.
+  const otherFloor = Math.abs(dz) > 64 && placeAt(PLACES, me.x, me.y, floor) === stop.place;
+  return { text: stop.place, x, y, near, level: otherFloor ? dz > 0 ? '↑' : '↓' : '' };
+}
+
+// While following someone, keep their mark clear of the others on the large plan too.
+export function goalsLeft(progress, { x, y }, target = null) {
+  if (target) return [target];
   return QUESTS.filter((q) => !questDone(q, progress)).map(({ where, at }) => {
     const spots = PLACES.filter(([name]) => at.includes(name)).map(([, x0, y0, x1, y1]) => ({ text: where, x: (x0 + x1) / 2, y: (y0 + y1) / 2 }));
     return spots.reduce((a, b) => (Math.hypot(b.x - x, b.y - y) < Math.hypot(a.x - x, a.y - y) ? b : a));

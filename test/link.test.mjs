@@ -99,6 +99,22 @@ const back = (heard = 0) => ({ t: 'welcome', code: 'ABCDE', key: KEY, back: 1, h
 const say = (m) => ({ t: 'chat', m });
 const told = (n) => sockets[n].sent.filter((m) => m.t !== 'campus' && m.t !== 'back').map((m) => [m.k, m.m ?? m.team]);
 
+test('opening a mission again on welcome does not lose an answer given during the cut', () => {
+  const link = enter();
+  sockets[0].cut();
+  const answer = { t: 'errand', q: 'annales', n: 0, pick: 0 };
+  const read = { t: 'errand', q: 'annales' };
+  link.keep(answer);
+  link.on.message = (m) => { if (m.back) link.keep(read); };
+  sockets[1].open();
+  sockets[1].say(back());
+  assert.deepEqual(sockets[1].sent.filter((m) => m.t === 'errand'), [{ ...answer, k: 1 }, { ...read, k: 2 }]);
+  sockets[1].cut();
+  sockets[2].open();
+  sockets[2].say(back(1));
+  assert.deepEqual(sockets[2].sent.filter((m) => m.t === 'errand'), [{ ...read, k: 3 }]);
+});
+
 test('of the words written during a cut, one knows which will not leave', () => {
   const link = enter();
   link.keep(say('a')); link.keep(say('b')); // sent, but nothing says that they have arrived

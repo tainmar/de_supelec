@@ -285,6 +285,12 @@ export function renderPresent(roster, myId) {
     const tr = document.createElement('tr');
     if (p.id === myId) tr.className = 'me';
     for (const c of [p.name, p.away ? 'Absent' : '', p.ping + ' ms']) { const td = document.createElement('td'); td.textContent = c; tr.append(td); }
+    if (p.badge) {
+      const badge = document.createElement('b');
+      badge.className = 'badge';
+      badge.textContent = p.badge;
+      tr.firstChild.append(badge);
+    }
     table.append(tr);
   }
   list.append(table);

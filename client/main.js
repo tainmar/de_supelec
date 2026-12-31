@@ -599,6 +599,7 @@ function lastVisit() {
 
 // No news from the server, for now: nothing moves, and the screen says why.
 const isCut = () => !!S.link?.lost;
+const QUEUED = 'Ce sera envoyé dès le retour du réseau';
 let cutBox = null; // where it says so: the bubbles leave that place free
 function showCut() {
   $('cut').classList.toggle('hidden', !(S.connected && (isCut() || games.cut)));
@@ -607,6 +608,7 @@ function showCut() {
 // Nobody walks on alone meanwhile. What is still held when the network is back counts, but not what was only tapped: no late shot.
 function onLost(lost) {
   if (lost && S.pred) S.pred.velocity = [0, 0, 0];
+  if (!lost && $('toast').textContent === QUEUED) $('toast').classList.remove('show');
   mouseClicks = touch.clicks = 0;
   useTap = false;
   showCut();
@@ -701,6 +703,7 @@ function showScreen(name) {
   if (name === 'lobby' || name === 'pcMenu') $(name).querySelector('.nameSlot').append($('nameBox')); // the same field on both
   if (name !== 'listsMenu') listsMenu.closed();
   for (const id of MENUS) $(id).classList.toggle('hidden', id !== name);
+  if (name === 'questMenu') quests.open();
   S.teamOpen = name === 'teamMenu';
   S.buyOpen = name === 'buyMenu';
   updateClickToPlay();
@@ -1473,7 +1476,7 @@ function send(obj) {
 // For what the player expects to arrive, now or once the network is back.
 function sendSurely(obj) {
   if (!(S.link?.keep(obj) ?? true)) toast('Trop de messages en attente : celui-ci ne partira pas');
-  else if (isCut()) toast('Ce sera envoyé dès le retour du réseau');
+  else if (isCut()) toast(QUEUED);
 }
 
 // Tells the server that someone is there: it shows as away, then removes, those who touch nothing (RULES.awayAfter, idleKick).
@@ -1516,6 +1519,7 @@ function onMessage(m) {
     case 'newgame': onNewGame(m); break;
     case 'newplay': onNewPlay(m); break;
     case 'exam': quests.onExam(m); break;
+    case 'errand': quests.onErrand(m.page); break;
     case 'grade': quests.onGrade(m); break;
     case 'pong': {
       if (Number.isFinite(m.c)) S.rtt = performance.now() - m.c;
@@ -1526,6 +1530,7 @@ function onMessage(m) {
 }
 
 function onWelcome(m) {
+  quests.arrive(m.errands, !!m.back);
   try { sessionStorage.setItem(VISIT, m.key); } catch { /* storage unavailable */ }
   if (m.back) { // the same visit goes on: the next snapshot says where everything is
     S.pending = []; S.snaps = []; S.clockOffset = m.tm - performance.now();
@@ -1567,9 +1572,9 @@ function onWelcome(m) {
 function onRoster(m) {
   const seen = new Set();
   for (const r of m.l) {
-    const [id, name, team, kills, deaths, alive, ping, bomb, away, look] = r;
+    const [id, name, team, kills, deaths, alive, ping, bomb, away, look, badge] = r;
     seen.add(id);
-    S.roster.set(id, { id, name, team, kills, deaths, alive: !!alive, ping, bomb: !!bomb, away: !!away, look });
+    S.roster.set(id, { id, name, team, kills, deaths, alive: !!alive, ping, bomb: !!bomb, away: !!away, look, badge });
     if (look && !hasBody(look)) loadPlayers(renderer, { normals: bodyNormals(), teams: [], looks: [look] }).catch(() => { /* asked again with the next list */ });
   }
   for (const id of [...S.roster.keys()]) if (!seen.has(id)) S.roster.delete(id);
@@ -2477,7 +2482,8 @@ function updateRadar() {
   for (const [id, m] of S.bodies) if (m.visible && m.pos && (m.team === S.team || S.team === SPEC) && (S.alive || id !== S.spectateId)) mates.push({ x: m.pos[0], y: m.pos[1], yaw: m.yaw * DEG, team: m.team });
   // the counter-terrorists have to look for it
   const bomb = b.p && S.team === T && (b.s === 'planted' || b.s === 'dropped') ? { x: b.p[0], y: b.p[1] } : null;
-  radar.draw(me, mates, bomb, S.stroll ? (at) => goalsLeft(quests.progress, at) : null);
+  const target = S.stroll ? quests.target(me) : null;
+  radar.draw(me, mates, bomb, S.stroll ? (at) => goalsLeft(quests.progress, at, target) : null, target);
 }
 
 function updateHud(now, dt) {

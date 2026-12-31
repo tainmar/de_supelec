@@ -1,5 +1,7 @@
 //! What the server decides about the quests: the exams and their grades, and who deserves the victory of a match.
 //! The browser remembers what was achieved, and the server too for someone signed in: results.rs. See shared/quests.js.
+pub mod errands;
+
 use crate::random::{Random, shuffle};
 use crate::results::Feat;
 use crate::room::Room;

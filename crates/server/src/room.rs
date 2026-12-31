@@ -2,7 +2,7 @@
 use crate::campus::{Campus, PEOPLE_EVERY};
 use crate::grenades::{Grenades, Target, shield_hit};
 use crate::link::Link;
-use crate::quests::{EXAM_BURST, Sheet};
+use crate::quests::{EXAM_BURST, Sheet, errands::Errands};
 use crate::random::{Random, key, shuffle, whole};
 use crate::results::Diary;
 use football_server::Held;
@@ -168,6 +168,8 @@ pub struct Player {
     pub fought_at: f64,
     /// their character on the campus
     pub look: Option<&'static str>,
+    errands: Errands,
+    badge: Option<&'static str>,
     /// rounds played in this team against someone, see quests.rs
     pub rounds: u32,
     /// their last grade and when it was given: it may not have reached them
@@ -420,6 +422,8 @@ impl Room {
             to_say: VecDeque::new(),
             heard: 0,
             exam_tokens: (EXAM_BURST, self.time),
+            errands: Errands::default(),
+            badge: None,
             grade: None,
             last_input: None,
             away: false,
@@ -1615,6 +1619,9 @@ impl Room {
                     json!([p.id, p.name, p.team, p.kills, p.deaths, i32::from(p.alive), ping, i32::from(bomb), i32::from(p.away)]);
                 if let (Some(look), Some(row)) = (p.look, row.as_array_mut()) {
                     row.push(look.into());
+                    if let Some(badge) = p.badge {
+                        row.push(badge.into());
+                    }
                 }
                 row
             })
@@ -1725,6 +1732,17 @@ impl Room {
             "unstuck" => self.unstuck(id),
             "exam" => self.start_exam(id, text("s")),
             "answers" => self.grade_exam(id, &msg["a"]),
+            "errand" if self.campus.is_some() && p.alive => {
+                let [x, y, z] = p.sim.origin;
+                let feet = [x, y, z - PLAYER_MAXS[p.sim.usehull][2]];
+                if let Some(reply) = p.errands.talk(feet, msg) {
+                    if let Some(badge) = reply.earned {
+                        p.badge = Some(badge);
+                        self.roster_dirty = true;
+                    }
+                    p.link.send(json!({ "t": "errand", "page": reply.page }).to_string());
+                }
+            }
             "guide" => self.guide(id, truthy(&msg["no"])),
             "talk" => self.talk(id, msg["n"].as_f64().map_or(0, int32)),
             "ping" => {
@@ -1810,6 +1828,7 @@ impl Room {
         });
         if let Some(campus) = &self.campus {
             out["people"] = campus.people.roster();
+            out["errands"] = json!(p.errands.menu());
         }
         out
     }

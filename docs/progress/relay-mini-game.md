@@ -1,6 +1,6 @@
 ---
 title: Mini-jeu de référence : le relais, « Trophée Ricard »
-status: blocked
+status: in-progress
 priority: P1
 domain: gameplay
 gpu: no
@@ -8,7 +8,7 @@ assignee: JustinPar
 files: client/games/relais/, crates/
 ---
 
-Bloqué seulement par `mini-game-interface` : la mécanique et le nom sont choisis. Dans le jeu, le relais s'appelle **« Trophée Ricard »** et se joue au tempo (mécanique B).
+La mécanique et le nom sont choisis. Dans le jeu, le relais s'appelle **« Trophée Ricard »** et se joue au tempo (mécanique B).
 
 ## What the player will see
 

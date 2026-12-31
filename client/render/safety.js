@@ -5,11 +5,12 @@ export function drawSafetySlide(c, w, h) {
   c.save();
   c.scale(w / 1280, h / 360);
   c.textBaseline = 'middle';
-  const text = (s, x, y, size, color = navy, weight = 500, align = 'center') => {
+  // most: the room there is for it. Each computer has its own Arial, and some are wide
+  const text = (s, x, y, size, color = navy, weight = 500, align = 'center', most = 480) => {
     c.font = weight + ' ' + size + 'px Arial, sans-serif';
     c.textAlign = align;
     c.fillStyle = color;
-    c.fillText(s, x, y);
+    c.fillText(s, x, y, most);
   };
   const rect = (x, y, width, height, ink) => {
     c.fillStyle = ink;
@@ -31,7 +32,7 @@ export function drawSafetySlide(c, w, h) {
   rect(0, 0, 1280, 360, white);
   rect(0, 0, 1280, 54, navy);
   rect(0, 0, 10, 54, '#efb428');
-  text('Sécurité électrique', 30, 29, 34, white, 700, 'left');
+  text('Sécurité électrique', 30, 29, 34, white, 700, 'left', 315);
   rect(357, 11, 2, 32, '#8baccc');
   text('Électrisation et effet Joule', 380, 29, 31, white, 500, 'left');
   text('Modèle simplifié', 1254, 29, 24, '#c9e6ff', 500, 'right');
@@ -84,6 +85,6 @@ export function drawSafetySlide(c, w, h) {
   line('M 27 350 L 46 317 L 65 350 Z', navy, 2.5);
   text('!', 46, 338, 23, navy, 900);
   text('Risque de fibrillation ventriculaire et de brûlures locales malgré le faible échauffement moyen.',
-    82, 336, 25, '#85241d', 700, 'left');
+    82, 336, 25, '#85241d', 700, 'left', 1180);
   c.restore();
 }

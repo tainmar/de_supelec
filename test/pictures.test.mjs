@@ -10,6 +10,19 @@ const THREE = await import('../vendor/three.module.js'), { fill, packed, unpack,
 const list = JSON.parse(fs.readFileSync(LIST, 'utf8')), read = (name) => { const b = fs.readFileSync(`${ASSETS}${name}.ktx2`); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
 const card = (...names) => ({ extensions: { has: (name) => names.includes(name) } }), ASTC = 'WEBGL_compressed_texture_astc';
 
+test('the slide of the Janet theatre keeps its sentences apart and within its edges, however wide the letters of the computer', async () => {
+  globalThis.Path2D ??= class {};
+  const { drawSafetySlide } = await import('../client/render/safety.js'), said = [];
+  const c = new Proxy({ font: '', textAlign: '', fillText(s, x, y, most = Infinity) {
+    const w = Math.min(most, s.length * parseFloat(this.font.split(' ')[1]) * 0.75), left = this.textAlign === 'left' ? x : this.textAlign === 'right' ? x - w : x - w / 2;
+    said.push({ s, y, left, right: left + w });
+  } }, { get: (o, k) => k in o ? o[k] : () => {} });
+  drawSafetySlide(c, 1280, 360);
+  const lines = said.filter(({ y }) => y === 29 || y > 300).filter(({ s }) => s !== '!').sort((p, q) => p.y - q.y || p.left - q.left);
+  assert.equal(lines.length, 4, 'the title in three parts, the warning');
+  lines.forEach((l, i) => { assert.ok(l.left > 0 && l.right < 1280, `${l.s}: ends at ${l.right}`); if (lines[i + 1]?.y === l.y) assert.ok(l.right < lines[i + 1].left, `${l.s} runs into ${lines[i + 1].s}`); });
+});
+
 test('every compressed picture was made from the .webp next to it', () => {
   assert.deepEqual(Object.keys(list), names(), 'run npm run pictures');
   for (const name of names()) assert.deepEqual(list[name], { ...origin(name), to: hash(fs.readFileSync(`${ASSETS}${name}.ktx2`)) }, `${name} has changed: run npm run pictures`);

@@ -38,5 +38,6 @@ Added on 31 December 2026, after two more reviews, each with a test that failed 
 - What is compared is the nickname as it is kept, cut at 20.
 - A nickname that two accounts share stays reserved when one of the two leaves it, in the same change of the database.
 - A change goes to its end when whoever asked has closed the page: the database and the game say the same.
+- An account erased from another device while it changes its nickname reserves nothing: it is told that it is signed out.
 
 Left to choose, before the accounts open: `i`, `l` and `1` count as the same letter, so that « PauI » is not taken for « Paul ». It also makes one nickname of ordinary ones: Noélie and Noëlle, Elia and Ella, Ilan and Lian. The second to come cannot reserve theirs.

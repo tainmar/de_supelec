@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { registerHooks } from 'node:module';
 
 registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) });
-const { outfit, build } = await import('../client/render/looks.js');
+const { outfit, build, softness } = await import('../client/render/looks.js');
 
 const DIR = new URL('../client/assets/models/players/', import.meta.url), has = (f) => fs.existsSync(new URL(f, DIR));
 const { columns, rows, people } = JSON.parse(fs.readFileSync(new URL('regions.json', DIR)));
@@ -64,4 +64,14 @@ test('black does not become white, it would show the grain of the picture; nobod
     now.forEach((c, k) => assert.ok(!c || light(c) <= was[k] * 6 + 0.016, `${id}: ${c?.getHexString()} from ${was[k]}`));
     if (!was[2]) assert.equal(now[2], null);
   }
+});
+
+test('a cloth much lighter than the one of the picture does not show its shine as blots', () => {
+  const grey = (v) => ({ r: v, g: v, b: v });
+  assert.equal(softness(0.3, grey(0.05)), 1, 'darker: every fold');
+  assert.equal(softness(0.1, grey(0.1)), 1);
+  const lighter = [2, 4, 6].map((k) => softness(0.05, grey(0.05 * k)));
+  assert.ok(lighter[0] < 1 && lighter[1] < lighter[0] && lighter[2] < lighter[1] && lighter[2] >= 0.4, `the lighter, the smoother: ${lighter}`);
+  // a reflection three times lighter than the leather around it, on the lightest top that such a jacket may take
+  assert.ok(3 ** lighter[2] < 1.8);
 });

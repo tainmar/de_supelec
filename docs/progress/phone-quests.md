@@ -1,11 +1,11 @@
 ---
 title: Quests one can do on a phone, in five minutes
-status: ready
+status: in-progress
 priority: P2
 domain: gameplay
 gpu: no
-assignee: none
-files: shared/quests.js, client/quests.js, crates/server/src/quests.rs
+assignee: jeremk
+files: shared/quests.js, client/quests.js, crates/server/src/quests.rs, crates/server/data/quests.json, crates/server/tests/quests.rs, test/quests.test.mjs
 ---
 
 ## What the player will see
@@ -21,4 +21,9 @@ Short things to do around the campus, with the way to them and a real reward, in
 
 ## Where it stands
 
-Not started. G3 in `docs/AUDIT.md`. Good first task for somebody who knows the school.
+Give somebody with a few minutes on a phone a reason to walk to a different part of Gif.
+Pick a short errand, follow the marker and answer the people there with a tap.
+
+Reserved at `aeeb798`. The QA check on the same code passed 44/44 steps. Only the socket task report changed afterwards. See G3 in `docs/AUDIT.md`.
+
+Start with the stops, their dialogue and what the server accepts. Check the open pull requests again before connecting the room, the small plan and the shared controls. Those files are in use by #50, #92, #101, #109 and #110.

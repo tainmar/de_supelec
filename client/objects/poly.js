@@ -316,10 +316,11 @@ function sconce(m) {
   m.use('glow'); fan(m, [[-10, 0, -0.4], ...Array.from({ length: 7 }, (_, i) => { const a = Math.PI * (1 + i / 6); return [Math.cos(a) * 10, Math.sin(a) * 8, -0.4]; })]);
 }
 
-// Loops of cable left on the floor, and one that goes away.
+// Loops of cable left on the floor, and one that goes away. Wider than those of a bench: with as few points they are triangles.
 function cables(m, r) {
-  coil(m, r, 'black', 0, 0, 0.5, 11); coil(m, r, 'black', 5, 3, 0.9, 8); coil(m, r, pick(r, ['shellOrange', 'leadBlue', 'grey']), -8, 4, 0.5, 7);
-  m.use(C.black); const n = m.coarse ? 6 : 14; m.sweep(Array.from({ length: n + 1 }, (_, i) => [8 + i * 40 / n, Math.sin(i * 7 / n + r() * 0.2) * 5, 0.4]), 0.4, 4);
+  const loops = [44, 24, 14][m.coarse], n = m.coarse ? 6 : 14;
+  coil(m, r, 'black', 0, 0, 0.5, 11, loops); coil(m, r, 'black', 5, 3, 0.9, 8, loops); coil(m, r, pick(r, ['shellOrange', 'leadBlue', 'grey']), -8, 4, 0.5, 7, loops);
+  m.use(C.black); m.sweep(Array.from({ length: n + 1 }, (_, i) => [8 + i * 40 / n, Math.sin(i * 7 / n + r() * 0.2) * 5, 0.4]), 0.4, 4);
 }
 
 // Power distribution on wheels, its sockets full.

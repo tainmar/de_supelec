@@ -28,8 +28,8 @@ export function advice(rules, offs, idle = '') {
   if (!offs.length) return idle;
   const missed = offs.filter((d) => Math.abs(d) > rules.windows[1]), late = missed.filter((d) => d > 0).length;
   if (missed.length < 6 || missed.length < offs.length / 3) return '';
-  if (late > missed.length * 0.75) return 'Tu tapes trop tard : devance le cercle.';
-  return late < missed.length * 0.25 ? 'Tu tapes trop tôt : attends le cercle.' : '';
+  if (late > missed.length * 0.75) return 'Tu tapes trop tard : devance le cercle.';
+  return late < missed.length * 0.25 ? 'Tu tapes trop tôt : attends le cercle.' : '';
 }
 
 export class Screen {
@@ -168,12 +168,13 @@ export class Screen {
     if (text !== null) write(this.lesson.firstChild, text);
   }
 
-  // m: the end as the server tells it; side: ours; alone: against computers; first: the quest has just been achieved; tip: what would help next time
-  finish(m, side, rules, alone, level, first, tip) {
+  // m: the end as the server tells it; side: ours; alone: against computers; first: the quest has just been achieved; tip: what would help next time;
+  // idle: they have not drunk once
+  finish(m, side, rules, alone, level, first, tip, idle) {
     const them = 1 - side, time = (s) => (m.ticks[s] === null ? `${m.glasses[s]} verre${m.glasses[s] > 1 ? 's' : ''}` : seconds(m.ticks[s], rules.rate));
     write(this.title, m.won === null ? 'Ex æquo. Tout le monde remet ça.' : m.won === side ? 'Victoire. L’honneur de la promo est sauf.' : 'Défaite. Il reste des verres, et du travail.');
     write(this.facts, `Nous : ${time(side)} · Eux : ${time(them)}`);
-    write(this.more, `${m.kept[side]} relais sur ${rules.drinkers.length} · ${m.perfect[side]} parfait${m.perfect[side] > 1 ? 's' : ''}`);
+    write(this.more, idle ? 'L’ordinateur a bu à ta place.' : `${m.kept[side]} relais sur ${rules.drinkers.length} · ${m.perfect[side]} parfait${m.perfect[side] > 1 ? 's' : ''}`);
     this.quest.classList.toggle('hidden', !first);
     this.end.classList.toggle('won', m.won === side);
     this.levels.classList.toggle('hidden', !alone);

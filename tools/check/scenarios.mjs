@@ -982,6 +982,9 @@ export const SCENARIOS = {
     await phone.tap('.relais .again');
     await phone.until(() => { const { race, ending } = window.__S.games.get('relais').visit; return !race.state.over && race.state.level === 1 && !ending; }, { seconds: 5 });
     assert.ok(!await phone.visible('.relais .end'));
+    // the second race without a touch: the computer drinks for whoever sleeps, slowly, and the end says what to do
+    await phone.until(() => window.__S.games.get('relais').visit.ending?.shown, { seconds: 180 });
+    assert.deepEqual([await text(phone, '.relais .end small'), await text(phone, '.relais .end p:nth-of-type(3)')], ['Touche l’écran quand le cercle se ferme.', 'L’ordinateur a bu à ta place.']);
     await phone.tap('.relais .leave');
     await phone.frames(20);
     assert.ok(!await phone.page.evaluate(() => window.__S.games.busy || document.documentElement.classList.contains('minigame') || document.querySelector('.relais') || location.search));

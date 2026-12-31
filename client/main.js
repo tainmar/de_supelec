@@ -61,7 +61,7 @@ import { Guide, isNewcomer } from './guide.js';
 import { Version } from './version.js';
 import { Link } from './link.js';
 import { Back, setAddress } from './back.js';
-import { develop, cornersOff, dress, openEye } from './render/evening.js';
+import { develop, cornersOff, dress, openEye, layShadow } from './render/evening.js';
 import { FineLight } from './render/fine.js';
 import { Sight } from './render/sight.js';
 
@@ -2223,14 +2223,16 @@ function updateSelf(o, dt) {
   if (!S.self) {
     S.self = new CharacterModel(T, S.myId, look);
     S.self.setWeapon(null);
-    S.self.root.add(footShadow());
+    S.self.root.add(S.self.shade = footShadow());
     scene.add(S.self.root);
   }
   const st = S.pred, speed = Math.hypot(st.velocity[0], st.velocity[1]), { faceTo } = S;
   const to = faceTo?.pos && speed < 20 && performance.now() < faceTo.until ? Math.atan2(faceTo.pos[1] - o[1], faceTo.pos[0] - o[0]) / DEG : null;
   S.face = turnBody(S.face, st.velocity, speed, dt, to);
   S.self.root.visible = !S.firstPerson && chase.far > 24;
-  q2t([o[0], o[1], o[2] - (st.usehull === 1 ? 18 : 36)], S.self.root.position);
+  const feet = [o[0], o[1], o[2] - (st.usehull === 1 ? 18 : 36)];
+  q2t(feet, S.self.root.position);
+  if (S.self.root.visible) layShadow(S.self.shade, S.world, feet, 3);
   S.self.root.rotation.y = (S.face - 90) * DEG;
   if (S.self.stroll(st.usehull === 1 ? 1 : Math.max(0, Math.min(1, (28 - st.viewOfs) / 16)), st.velocity, S.face, S.yaw, S.pitch * 0.6, dt, st.onground !== -1)) audio.step(null, speed > 180 ? 0.35 : 0.2);
   if (eaten(S.self, S.myId)) audio.bite(null);
@@ -2258,7 +2260,7 @@ function updateBodies(dt) {
       if (b) scene.remove(b.model.root);
       b = { model: soldier ? new CharacterModel(team, id, r?.look) : new PlayerModel(team), soldier, team, stepDist: 0, lastPos: null };
       scene.add(b.model.root);
-      if (S.stroll) b.model.root.add(footShadow()); else if (soldier) addRim(b.model.root, team);
+      if (S.stroll) b.model.root.add(b.model.shade = footShadow()); else if (soldier) addRim(b.model.root, team);
       b.face = st.yaw;
       S.bodies.set(id, b);
     }
@@ -2273,6 +2275,7 @@ function updateBodies(dt) {
     const duck = Math.max(0, Math.min(1, (28 - st.viewOfs) / 16));
     const feetZ = st.pos[2] - (b.ducked ? 18 : 36);
     q2t([st.pos[0], st.pos[1], feetZ], b.model.root.position);
+    if (S.stroll && b.visible) layShadow(b.model.shade, S.world, [st.pos[0], st.pos[1], feetZ], 4);
     b.model.root.rotation.y = (st.yaw - 90) * DEG;
     const speed = Math.hypot(st.vel[0], st.vel[1]);
     if (S.stroll) {

@@ -43,17 +43,13 @@ test('as many people as the pictures leave time for', () => {
   const shaky = new Room(9, 24);
   for (let i = 0; i < 600; i++) shaky.picture(i % 100 ? 1 / 60 : 0.3);
   assert.ok(shaky.now > 9, 'a hiccup is not a slow phone');
-  const early = new Room(9, 24);
-  for (let i = 0; i < 600; i++) early.picture(1 / 60, true);
-  assert.equal(early.now, 9, 'nobody else for now');
-  assert.equal(after(early, 20, 60), 24, 'then all of them');
 });
 
 // People standing where they are told, seen by a camera at the origin that looks east
-function view(people, room, phone = true, act = 'stand') {
+function view(people, room, phone = true, act = 'stand', model = () => 'eleve1') {
   const labels = { set() {} }, scene = new THREE.Scene(), v = new PeopleView(scene, labels, { room, far: 2600, phone });
   const camera = new THREE.PerspectiveCamera(60, 16 / 9, 1, 9000), world = { traceLine: () => ({ fraction: 1 }) };
-  v.setRoster(people.map((_, i) => [i, 'eleve1', 'Élève']));
+  v.setRoster(people.map((_, i) => [i, model(i), 'Élève']));
   // bodies without a mesh: only what is asked of them
   for (const p of v.all.values()) p.body = { root: new THREE.Object3D(), level: 0, moved: 0, do() {}, settle() {}, lasts: () => 1, look(yaw) { this.gaze = yaw; }, update() { this.moved++; }, detail(l) { this.level = l; } };
   let time = 0;
@@ -154,23 +150,25 @@ test('somebody seated turns the head to the player they speak to, wherever the c
   assert.equal(p.body.gaze, null, 'too far away to be spoken to');
 });
 
-test('on arrival nobody else gets a place until the campus is there and the nearest have their body, and not for ever', () => {
-  const people = Array.from({ length: 24 }, (_, i) => [300 + 20 * i, 0]), many = (seconds, v) => { for (let i = 0; i < seconds * 60; i++) v.picture(); return v.shown().length; };
-  const slow = view(people, new Room(9, 24));
-  slow.view.building = true;
-  assert.equal(many(20, slow), 9, 'the campus first');
-  slow.view.building = false;
-  assert.equal(many(20, slow), 24);
-  slow.view.building = true;
-  assert.equal(many(5, slow), 24, 'one arrives only once');
-
-  const stuck = view(people, new Room(9, 24));
-  stuck.view.building = true; // something around never comes
-  assert.equal(many(80, stuck), 24);
-
-  const alone = view(people, new Room(9, 24)); // the body of the nearest one never comes
-  alone.all.get(0).body = null;
-  assert.equal(many(5, alone), 8, 'they are waited for');
-  alone.all.get(0).waited = 8; // seconds, counted while bodies can be asked for
-  assert.equal(many(20, alone), 23, 'not for ever');
+test('while the campus is coming, the network only brings the bodies of the nearest people, and whoever has one of these comes too', () => {
+  const row = Array.from({ length: 12 }, (_, i) => [300 + 20 * i, 0]), people = [...row, [-100, 0]]; // the last one behind the player, and nearer than anybody
+  const v = view(people, new Room(3, 24), true, 'stand', (i) => (i < 12 ? 'eleve' + (i % 6) : 'prof1')), all = [...v.all.values()];
+  for (const p of all) p.body = null;
+  v.view.building = true;
+  const some = (seconds) => { for (let i = 0; i < seconds * 60; i++) v.picture(); return [...v.view.first].sort(); };
+  assert.deepEqual(some(20), ['eleve0', 'eleve1', 'eleve2'], 'three bodies for the three nearest, nobody else is asked for');
+  // their bodies have come: the seventh, eighth and ninth have the same
+  for (const p of all) if (v.view.first.has(p.model)) p.body = { root: new THREE.Object3D(), level: 0, do() {}, settle() {}, lasts: () => 1, look() {}, update() {}, detail(l) { this.level = l; } };
+  some(1);
+  assert.deepEqual(v.shown(), [0, 1, 2, 6, 7, 8]);
+  v.view.building = false;
+  v.picture();
+  assert.equal(v.view.arrival, 0, 'everybody else, once the campus is there');
+  v.view.building = true;
+  v.picture();
+  assert.equal(v.view.arrival, 0, 'one arrives only once');
+  const stuck = view(row, new Room(3, 24));
+  stuck.view.building = true;
+  for (let i = 0; i < 61 * 60; i++) stuck.picture();
+  assert.equal(stuck.view.arrival, 0, 'something never comes');
 });

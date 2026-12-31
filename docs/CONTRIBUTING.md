@@ -44,6 +44,7 @@ Good first tasks: `place-names`, `large-plan`, `slow-phone`.
 - **Pull requests go to `dev`**, never to `main`, which is the website.
 - The draft pull request is how an agent says "I have this one". Look at the open ones before you begin.
 - The checks draw with the processor, slowly but the same way everywhere. How fluid the game is there proves nothing: open `/?bench=medium` on your phone.
+- On a Mac, the played scenarios use its graphics chip, because its processor draws them too slowly for those played in real time. The eleven views are still drawn by the processor. A Mac without Metal, such as a virtual machine: `npm run check -- --cpu`.
 - Cannot run `npm run light` or `npm run check:heavy`? Say so in the pull request: somebody with the machine will.
 - An idea or a bug: add a file to `docs/progress/`, in the form its `README.md` gives. As a collaborator, you may set it to `ready`.
 - You know the school? The tasks in French wait for you, `former-students` first.

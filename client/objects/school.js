@@ -156,6 +156,6 @@ export default {
   seat: { name: 'Chaise d’école', on: 'floor', looks: ['oak', 'shellOrange', 'shellGreen', 'shellBlue'], draw: seat },
   lecture: { name: 'Table d’amphi', on: 'floor', looks: ['110x24', '83x24', '69x24'], draw: lecture, top: sizes },
   reading: { name: 'Table de lecture', on: 'floor', looks: ['120x58'], draw: reading, top: sizes },
-  stack: { name: 'Rayonnage', on: 'floor', afar: 300, looks: ['82x36x94', '89x19x94'], draw: stack },
+  stack: { name: 'Rayonnage', on: 'floor', afar: 300, part: 250, looks: ['82x36x94', '89x19x94'], draw: stack },
   counter: { name: 'Bureau de la bibliothèque', on: 'floor', looks: [''], draw: counter },
 };

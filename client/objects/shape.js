@@ -177,7 +177,11 @@ export class Mesher {
         if (axis === 2) this.vertex([c[0] + x * r, c[1] + y * r, c[2] + h], [x * nr, y * nr, nh], [k, h]);
         else if (axis) this.vertex([c[0] + y * r, c[1] + h, c[2] + x * r], [y * nr, nh, x * nr], [k, h]);
         else this.vertex([c[0] + h, c[1] + x * r, c[2] + y * r], [nh, x * nr, y * nr], [k, h]);
-        if (i && k < sides) { const o = first + (i - 1) * (sides + 1) + k, w = sides + 1; idx.push(o, o + 1, o + w + 1, o, o + w + 1, o + w); }
+        if (i && k < sides) {
+          const o = first + (i - 1) * (sides + 1) + k, w = sides + 1;
+          if (profile[i - 1][0]) idx.push(o, o + 1, o + w + 1); // on the axis, one of the two triangles has no surface
+          if (r) idx.push(o, o + w + 1, o + w);
+        }
       }
     });
   }

@@ -254,7 +254,7 @@ The light of the campus walk is computed by Blender: run `npm run light` after a
 
 Furniture, belongings and cars are modelled in code in `client/objects/`, one file per family. Browse them at `/client/objets.html` on a running server: each object turns around, with its variants, its size and its number of triangles.
 
-- `index.js` lists the families and explains what a card holds (name, variants, drawing function). `afar` is for what a room or a car park has many of: from that far, a phone draws a simpler model, where `m.afar` is true.
+- `index.js` lists the families and explains what a card holds (name, variants, drawing function). `afar` is for what a room or a car park has many of: from that far, a phone draws a simpler model, where `m.afar` is true. `part` draws the heaviest ones in smaller groups, for only the nearest to be whole.
 - What a bullet can break in a match is modelled inside `m.fragile(…)` (`cup()` and `bottle()` of `small.js`). A new texture of wall that is neither plaster nor concrete is named in `client/render/marks.js`, which chooses the mark a bullet leaves on it.
 - `shape.js` has the modelling tools (rounded boxes, tubes, turned shapes, free surfaces; fewer triangles on phones, fewer still in low quality), `colors.js` the plain colours, `small.js` what stands on tables and shelves. Textured materials are in `FURNITURE`, in `client/render/materials.js`.
 - To improve an object, edit its function and reload the catalogue: it changes everywhere in the maps, which need no recompiling.

@@ -33,6 +33,19 @@ const HEAVIEST = [[-1056, 1584, 239, 146], [-1056, 1931, 239, 146], [-563, -343,
 // The campuses whose first people were the heaviest, of 24 (31 December 2026).
 const DAYS = [2, 4, 5, 15];
 
+// What a phone draws in each of these views, just after turning there.
+async function heavyViews(phone, tell) {
+  const seen = [];
+  for (const at of HEAVIEST) {
+    const [x, y, z, yaw] = at;
+    await phone.stand([x, y, z], yaw);
+    const { draws, triangles } = await phone.turn(yaw);
+    tell('draws', draws); tell('triangles', triangles);
+    seen.push({ at, draws, triangles });
+  }
+  return seen;
+}
+
 // A server whose time passes as the clock does, or faster: a minute goes by while the phone waits a few seconds.
 // seed: another crowd.
 async function fastServer(seed = 1) {
@@ -1737,13 +1750,15 @@ export const SCENARIOS = {
     assert.deepEqual(bad, []);
   },
 
-  // Other people stand at the entrance each time a campus opens: what a phone downloads to walk there has to hold on every one of them.
+  // Other people stand at the entrance each time a campus opens, and elsewhere: what a phone downloads to walk there, and what it draws in
+  // the heaviest views, have to hold on every one of them.
   async days(first, { note, tell }) {
-    const seen = [];
-    for (const seed of DAYS) {
-      const server = await startServer({ seed });
-      try {
-        const phone = await Phone.open(first.context.browser(), server);
+    const seen = [], open = [];
+    try {
+      for (const seed of DAYS) { // one after the other: a phone that arrives has the network for itself
+        const server = await startServer({ seed });
+        open.push({ server });
+        const phone = open.at(-1).phone = await Phone.open(first.context.browser(), server);
         await phone.enter();
         await phone.settle();
         const { bytes, requests } = phone, people = await phone.page.evaluate(() => [...window.__S.people.all.values()].filter((p) => p.shown).length);
@@ -1752,10 +1767,16 @@ export const SCENARIOS = {
         assert.ok(people >= 7, `the first people are there: ${seen.at(-1)}`);
         const files = await phone.page.evaluate(() => performance.getEntriesByType('resource').map((e) => new URL(e.name).pathname).filter((f) => f.startsWith('/client/assets/')));
         assert.deepEqual(files.filter((f, i) => files.indexOf(f) < i), [], 'nothing is asked for twice');
-        first.problems.push(...phone.problems, ...server.said);
-        await phone.close();
-      } finally { server.stop(); }
-    }
+      }
+      const views = await Promise.all(open.map(async ({ phone }) => {
+        const all = [];
+        for (let k = 0; k < 3; k++) { await phone.unhurried(15); all.push(...await heavyViews(phone, tell)); } // in the meantime, people have moved
+        return all;
+      }));
+      const { at: [x, y, , yaw], triangles } = views.flat().reduce((a, b) => (b.triangles > a.triangles ? b : a));
+      seen.push(`${triangles} triangles at most, at ${x},${y} looking to ${yaw}`);
+      for (const { phone, server } of open) { first.problems.push(...phone.problems, ...server.said); await phone.close(); }
+    } finally { for (const { server } of open) server.stop(); }
     note(seen.join('; '));
   },
 
@@ -1795,19 +1816,16 @@ export const SCENARIOS = {
     }
   },
 
-  // Where a phone draws the most, among the eight thousand views of `everywhere` in heavy.mjs: seen from behind, as one plays.
+  // Where a phone draws the most, among the ten thousand views of `everywhere` in heavy.mjs: seen from behind, as one plays. The people
+  // are not at the same place each time: `days` looks there too.
   async heaviest(phone, { shot, note, tell }) {
     await phone.enter();
     await phone.settle();
-    const seen = [];
-    for (const [x, y, z, yaw] of HEAVIEST) {
-      await phone.stand([x, y, z], yaw);
-      const { draws, triangles } = await phone.turn(yaw);
-      tell('draws', draws); tell('triangles', triangles);
-      seen.push(`${x},${y} looking to ${yaw}: ${draws} draws, ${triangles} triangles`);
-      if (seen.length === 1) { await phone.frames(1, 16, { drawn: true }); await shot('the library'); }
-    }
-    note(seen.join('; '));
+    const seen = await heavyViews(phone, tell);
+    await phone.stand(HEAVIEST[0].slice(0, 3), HEAVIEST[0][3]);
+    await phone.frames(1, 16, { drawn: true });
+    await shot('the library');
+    note(seen.map(({ at: [x, y, , yaw], draws, triangles }) => `${x},${y} looking to ${yaw}: ${draws} draws, ${triangles} triangles`).join('; '));
   },
 
   // La poly: out of its door, where the halls of residence fill the picture, seen from behind as one plays; then in, to the bar.

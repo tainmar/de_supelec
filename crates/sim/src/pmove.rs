@@ -101,6 +101,7 @@ struct Move<'a> {
     world: &'a World,
     boxes: &'a [PlayerBox],
     maxspeed: f64,
+    follows: bool,
     cmd: MoveCmd,
     out: Moved,
 }
@@ -336,6 +337,16 @@ impl Move<'_> {
         }
     }
 
+    /// On the campus, the feet follow the stairs down as they do up. In a match one falls from each step to the next, as in
+    /// CS 1.6.
+    fn step_down(&mut self) {
+        let o = self.ps.origin;
+        let tr = self.trace(o, [o[0], o[1], o[2] - mv::STEPSIZE]);
+        if tr.fraction < 1.0 && !tr.startsolid && !tr.allsolid && tr.normal[2] >= 0.7 {
+            self.ps.origin = tr.endpos;
+        }
+    }
+
     /// Goes there, as far as nothing is in the way.
     fn move_free(&mut self, to: V3) -> Trace {
         let tr = self.trace(self.ps.origin, to);
@@ -522,6 +533,9 @@ impl Move<'_> {
             self.fly_move();
         } else {
             self.walk_move();
+            if self.follows {
+                self.step_down();
+            }
         }
         self.categorize_position();
         self.check_velocity();
@@ -537,9 +551,9 @@ impl Move<'_> {
     }
 }
 
-/// Moves a player by one command. Like GoldSrc, old_buttons only tracks JUMP and DUCK.
-pub fn player_move(ps: &mut Body, cmd: MoveCmd, world: &World, maxspeed: f64, boxes: &[PlayerBox]) -> Moved {
-    Move { ps, world, boxes, maxspeed, cmd, out: Moved::default() }.run()
+/// Moves a player by one command. Like GoldSrc, old_buttons only tracks JUMP and DUCK. follows: see step_down.
+pub fn player_move(ps: &mut Body, cmd: MoveCmd, world: &World, maxspeed: f64, boxes: &[PlayerBox], follows: bool) -> Moved {
+    Move { ps, world, boxes, maxspeed, follows, cmd, out: Moved::default() }.run()
 }
 
 /// Movement intent from buttons, like CL_CreateMove: +/-400 per axis, walking is 0.52 of the maximum speed.

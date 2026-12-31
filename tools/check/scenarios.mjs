@@ -1757,6 +1757,42 @@ export const SCENARIOS = {
     note(seen.join('; '));
   },
 
+  // Down the stairs of the RU and back up, at a walk then in a sprint: the feet are on every step, and the view goes down as
+  // gently as it goes up.
+  async stairs(phone, { shot, note }) {
+    const TOP = [610, -1130, 238], FOOT = [610, -620, 18];
+    await phone.enter();
+    await phone.settle();
+    const go = async (from, to, sprint) => {
+      const yaw = (angle(from, to) + 360) % 360;
+      await phone.stand(from, yaw, 5);
+      await phone.frames(64);
+      await phone.stick(0, 1);
+      if (sprint) await phone.tap('[data-t="sprint"]');
+      const seen = await phone.page.evaluate(async ([y, down]) => {
+        const S = window.__S, all = [];
+        while (all.length < 700 && (down ? S.pred.origin[1] < y : S.pred.origin[1] > y)) {
+          await window.__check.frame(1000 / 64);
+          all.push([S.pred.onground !== -1, S.camera.position.y, S.pred.origin[2], Math.hypot(...S.pred.velocity.slice(0, 2))]);
+        }
+        return all;
+      }, [to[1], to[1] > from[1]]);
+      await phone.stick();
+      const moves = seen.slice(1).map((s, i) => s[1] - seen[i][1]), shakes = moves.slice(1).map((m, i) => Math.abs(m - moves[i]));
+      return { ticks: seen.length, flying: seen.filter(([ground]) => !ground).length, move: Math.max(...moves.map(Math.abs)), shake: shakes.reduce((a, b) => a + b, 0) / shakes.length, speed: Math.max(...seen.map((s) => s[3])), fell: seen[0][2] - seen.at(-1)[2] };
+    };
+    for (const sprint of [false, true]) {
+      const down = await go(TOP, FOOT, sprint);
+      await phone.frames(1, 16, { drawn: true });
+      if (!sprint) await shot('at the foot of the stairs');
+      const up = await go(FOOT, TOP, sprint), say = ({ ticks, flying, move, shake, speed }) => `${flying} of ${ticks} ticks in the air at ${Math.round(speed)}, the view moves by ${move.toFixed(1)} at most and shakes by ${shake.toFixed(2)}`;
+      assert.ok(Math.abs(down.fell - 220) < 5 && Math.abs(up.fell + 220) < 5, `down by ${down.fell}, up by ${-up.fell}`);
+      assert.equal(down.flying, 0, 'on every step on the way down');
+      assert.ok(down.move < up.move * 1.2, `the view goes down by ${down.move} in a tick, up by ${up.move}`);
+      note(`${sprint ? 'in a sprint' : 'at a walk'}: down ${say(down)}; up ${say(up)}`);
+    }
+  },
+
   // La poly: out of its door, where the halls of residence fill the picture, seen from behind as one plays; then in, to the bar.
   async poly(phone, { shot, note, tell }) {
     await phone.enter();

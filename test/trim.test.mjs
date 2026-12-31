@@ -67,6 +67,30 @@ test('trims do not stick out where people walk', () => {
   }
 });
 
+test('the earth along a path lies on the lawn: it never stands over it like a wall', () => {
+  // the highest floor under a point, by its corners
+  const floors = [...faces.values()].filter((f) => f.n[2] > 0.9), near = around(floors, 0);
+  const height = ({ pts, n }, x, y) => pts[0][2] - (n[0] * (x - pts[0][0]) + n[1] * (y - pts[0][1])) / n[2];
+  const under = ([x, y, z]) => Math.max(-Infinity, ...near([x, y]).filter((f) => height(f, x, y) <= z + 0.01 && f.pts.every((p, k) => {
+    const q = f.pts[(k + 1) % f.pts.length];
+    return (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]) > -0.05;
+  })).map((f) => height(f, x, y)));
+  // under a floor a little above it, nobody sees it: the concrete of a slope, the floor of a hall
+  const covered = ([x, y, z]) => near([x, y]).some((f) => { const h = height(f, x, y); return h > z && h < z + 3 && f.pts.every((p, k) => {
+    const q = f.pts[(k + 1) % f.pts.length];
+    return (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]) > -0.05;
+  }); });
+  let banks = 0;
+  for (const { p, name } of corners()) {
+    if (name !== 'soil') continue;
+    banks++;
+    // the highest floor around it: on the edge of a slab, it is that slab
+    const floor = Math.max(...[[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]].map(([dx, dy]) => under([p[0] + dx, p[1] + dy, p[2]])));
+    if (floor > -Infinity && !covered(p)) assert.ok(p[2] - floor < 1, `the earth at ${p.map(Math.round)} stands ${(p[2] - floor).toFixed(2)} over the floor`);
+  }
+  assert.ok(banks > 1000, `${banks}`);
+});
+
 test('trims have sound corners', () => {
   for (const { p, n, name } of corners()) {
     assert.ok(p.every(Number.isFinite), name);

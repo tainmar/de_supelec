@@ -95,7 +95,8 @@ export class Mesher {
       return list.filter((x, i) => !i || x - list[i - 1] > 1e-4);
     });
     // On a phone, thin rounded edges go straight from corner to corner: half the points. Only the corners stick out, by a fifth of r.
-    const lean = this.coarse === 1 && flat && r > 1e-3 && r <= EDGE;
+    // Their long edges are lit as if they went on forever: with the light of a corner at each end, a lamp would draw a line along them.
+    const lean = this.coarse === 1 && flat && r > 1e-3 && r <= EDGE, long = half.indexOf(Math.max(...half));
     const put = (q) => {
       const inside = q.map((x, k) => Math.max(-(half[k] - r), Math.min(half[k] - r, x))), d = q.map((x, k) => x - inside[k]), l = Math.hypot(...d) * (lean && d.every(Boolean) ? Math.sqrt(2 / 3) : 1) || 1;
       const p = inside.map((x, k) => x + (d[k] / l) * r);
@@ -114,7 +115,9 @@ export class Mesher {
         let n;
         if (!swell && !bend) {
           const q = [0, 0, 0]; q[k] = half[k] * s; q[a] = A[i]; q[b] = B[j];
-          const d = q.map((x, m) => x - Math.max(-(half[m] - r), Math.min(half[m] - r, x))), l = Math.hypot(...d) || 1;
+          const d = q.map((x, m) => x - Math.max(-(half[m] - r), Math.min(half[m] - r, x)));
+          if (lean && k !== long && d.every(Boolean)) d[long] = 0;
+          const l = Math.hypot(...d) || 1;
           n = r ? d.map((x) => x / l) : [0, 1, 2].map((m) => (m === k ? s : 0));
         } else {
           const P = at(A[i] + e, B[j]), Q = at(A[i] - e, B[j]), R = at(A[i], B[j] + e), T = at(A[i], B[j] - e), x = P.map((v, m) => v - Q[m]), y = R.map((v, m) => v - T[m]);

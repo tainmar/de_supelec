@@ -29,7 +29,7 @@ const misplaced = (phone, root) => phone.page.evaluate((root) => {
 // Small and large phones, both ways up, and a tablet.
 const SIZES = [[667, 375], [844, 390], [932, 430], [375, 667], [430, 932], [1024, 768]];
 // Where a phone draws the most, x, y, feet, yaw: by the library, from the cafeteria, from the lawn beside the library, in the main hall, towards the halls of residence
-const HEAVIEST = [[-1056, 1584, 239, 146], [-1056, 1931, 239, 146], [-563, -343, 238, 236], [-1056, 2217, 239, 191], [-2000, 3100, 61, 270], [80, -464, 238, 191], [-151, -2060, 238, 146], [-4936, -704, 61, 56]];
+const HEAVIEST = [[-1056, 1584, 239, 146], [-1056, 1931, 239, 146], [-563, -343, 238, 236], [-1056, 2217, 239, 191], [-900, 2750, 239, 230], [-2000, 3100, 61, 270], [80, -464, 238, 191], [-151, -2060, 238, 146], [-4936, -704, 61, 56]];
 // The campuses whose first people were the heaviest, of 24 (31 December 2026).
 const DAYS = [2, 4, 5, 15];
 

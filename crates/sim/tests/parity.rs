@@ -245,5 +245,5 @@ fn the_browser_and_the_server_compute_the_same() {
             done[2] += 1;
         }
     }
-    assert_eq!(done, [25 * 3 * 240, 1500 * 3, 300]);
+    assert_eq!(done, [(25 * 3 + 6) * 240, 1500 * 3, 300]);
 }

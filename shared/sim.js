@@ -348,7 +348,7 @@ export function simulateCmd(s, cmd, ctx) {
     moveButtons &= ~(BTN.JUMP | BTN.FORWARD | BTN.BACK | BTN.LEFT | BTN.RIGHT);
   }
   const mv = moveFromButtons(moveButtons, maxspeed);
-  const mres = playerMove(s, { buttons: moveButtons, fmove: mv.fmove, smove: mv.smove, pitch: cmd.pitch, yaw: cmd.yaw }, ctx.world, { maxspeed: ctx.unarmed ? maxspeed : Math.min(maxspeed, MOVE.maxspeed), boxes: ctx.boxes });
+  const mres = playerMove(s, { buttons: moveButtons, fmove: mv.fmove, smove: mv.smove, pitch: cmd.pitch, yaw: cmd.yaw }, ctx.world, { maxspeed: ctx.unarmed ? maxspeed : Math.min(maxspeed, MOVE.maxspeed), boxes: ctx.boxes, follows: ctx.unarmed });
   if (mres.jumped) events.push({ type: 'jump' });
   if (mres.landed) events.push({ type: 'land', vel: mres.landed });
 

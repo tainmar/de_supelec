@@ -620,7 +620,7 @@ pub fn simulate_cmd(s: &mut Sim, cmd: &Cmd, ctx: &Ctx) -> Vec<Event> {
     let (fmove, smove) = move_from_buttons(move_buttons, maxspeed);
     let limit = if ctx.unarmed { maxspeed } else { maxspeed.min(mv::MAXSPEED) };
     let step = MoveCmd { buttons: move_buttons, fmove, smove, pitch: cmd.pitch, yaw: cmd.yaw };
-    let moved = player_move(&mut s.body, step, ctx.world, limit, ctx.boxes);
+    let moved = player_move(&mut s.body, step, ctx.world, limit, ctx.boxes, ctx.unarmed);
     if moved.landed != 0.0 {
         events.push(Event::Land { vel: moved.landed });
     }

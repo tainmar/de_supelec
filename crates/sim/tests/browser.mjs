@@ -81,6 +81,19 @@ for (const id of Object.keys(MAPS)) {
     }
   }
 
+  // Down the stairs of the RU, at each speed: without a weapon the feet follow the steps, with one the player falls from each to the next.
+  if (id === 'campus') for (const speed of [0, BTN.WALK, BTN.SPRINT]) for (const unarmed of [true, false]) {
+    const s = newSimState(), start = [610, -1100, 274], box = [610, 0, 54];
+    s.origin = [...start]; s.time = 10;
+    giveWeapon(s, 'usp'); deploy(s, 'usp');
+    say({ map: id, start, guns: ['usp'], hand: 'usp', box, bomb: null, unarmed, seed: 1 });
+    for (let seq = 1; seq <= 240; seq++) {
+      const c = { seq, buttons: BTN.FORWARD | speed, yaw: 90, pitch: 10, slot: 0 };
+      const events = simulateCmd(s, c, { world, boxes: [{ id: 7, ...playerBox(box, false) }], frozen: false, unarmed, seed: 1, inBombTarget: (o) => !!world.inBombTarget(o), bomb: null });
+      say({ c: [c.seq, c.buttons, c.pitch, c.yaw, c.slot], s: packSimState(s), e: events.map((e) => [e.type, event(e)]).filter(([, v]) => v) });
+    }
+  }
+
   const trace = (t) => [t.fraction, +t.startsolid, ...t.endpos, ...t.normal, t.ent, +!!t.sky];
   for (let i = 0; i < 1500; i++) {
     const from = spot(), to = near(from, pick([5, 60, 800])), hull = int(2), body = near(from, 60), d = to.map((v, k) => v - from[k]), n = Math.hypot(...d);

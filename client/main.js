@@ -155,7 +155,7 @@ viewScene.add(viewModel.root);
 // heaviest shaders of all: a phone would wait for them before it even has the map.
 async function surroundings() {
   if (scene.environment) return;
-  const { RoomEnvironment } = await import('/vendor/jsm/environments/RoomEnvironment.js');
+  const { RoomEnvironment } = await import('/vendor/jsm/environments/RoomEnvironment.js').catch(offline);
   const pmrem = new THREE.PMREMGenerator(renderer);
   const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = env;
@@ -267,7 +267,8 @@ let weaponsReady = false;
 
 const bodyNormals = () => !HANDHELD && quality.level === 'high';
 
-const reach = (url, how) => fetch(url, how).catch((e) => { throw Object.assign(e, { offline: true }); });
+const offline = (e) => { throw Object.assign(e, { offline: true }); };
+const reach = (url, how) => fetch(url, how).catch(offline);
 
 // Loads a map in place of the current one, unless it is already there. Tells its progress to show(text).
 async function loadMap(id, show) {

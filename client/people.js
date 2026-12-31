@@ -19,8 +19,8 @@ const BACK = 0.9;      // one takes the fuller body again a little nearer, not t
 // Seconds during which somebody one should see is awaited in their own body, rather than seen in that of another. The second one is
 // for whoever comes to speak to the player.
 const PATIENT = 8, EXPECTED = 20;
-// Seconds after which an arrival is over, should something of the campus never come.
-const ARRIVAL = 60;
+// Seconds after which an arrival is over, should something of the campus never come. It takes 1 to 6 on a good network.
+const ARRIVAL = 20;
 
 // How many people are drawn: as many as the pictures leave time for. A phone starts from few, and they come one by one.
 export class Room {

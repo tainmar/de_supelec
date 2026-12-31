@@ -1030,8 +1030,8 @@ export const SCENARIOS = {
       assert.ok(await phone.page.evaluate(() => window.__heard) > 1, 'one hears oneself walk');
       const gone = walker(server.url, 'Dominique');
       await phone.until(() => window.__S.bodies.size === 1, { seconds: 10 });
-      await sleep(500);
-      const seen = [await stance(phone), await sleep(500), await stance(phone)];
+      await drawn(phone, 0.5);
+      const seen = [await stance(phone), await drawn(phone, 0.5), await stance(phone)];
       assert.ok(seen[2].walkers && seen[0].strides[1] !== seen[2].strides[1] && seen[2].heard > seen[0].heard, 'the others walk: ' + JSON.stringify(seen));
       for (const hush of [false, true]) {
         const before = await me();

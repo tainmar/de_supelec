@@ -31,3 +31,7 @@ Two different things, and the game is right in both.
 The first QA refused it: when the network goes silent, the page calls again after six seconds. On a page that draws a picture every half second, the look lasted longer than that, and found people who rightly ran again. The test network now keeps the new calls waiting until the look is over (`hush(true)` and `open()` in `tools/check/wire.mjs`), and the scenario says so if the cut has ended meanwhile.
 
 The look also compares where everybody is: a player who slides without a stride nor a sound fails it, which passed before. And `stoppage` writes in the report, before, during and after each cut, where the thumb is, the phase of the match, the speed and the place of the player: a thumb that no longer counts and a player held back by the match can be told apart.
+
+The second QA (31 December 2026) found everything repaired but one line: what `stoppage` notes was lost when it failed, the only time one needs it. A scenario that fails now says what it had noted until then. The inhabitants of the campus too are compared: one who slides during a cut fails `reconnection`.
+
+Without a graphics card, `reconnection` failed at "the others walk", its two looks falling on the same picture. They are now half a second of drawn pictures apart, and it passes.

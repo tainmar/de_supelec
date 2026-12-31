@@ -135,6 +135,7 @@ async function scenario(name, place) {
         ]),
         new Promise((resolve) => setTimeout(resolve, 5000).unref()),
       ]);
+      if (notes.length) e.message += '\n' + notes.join(', '); // what it had seen until then
       throw e;
     } finally {
       await browser.close();

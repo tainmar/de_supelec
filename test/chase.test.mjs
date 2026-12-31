@@ -11,11 +11,11 @@ const { angleVectors } = await import('../shared/pmove.js');
 const { ChaseCamera, DeathCamera } = await import('../client/chase.js');
 const THREE = await import('/vendor/three.module.js');
 
-const world = new World(parseMap(fs.readFileSync(new URL('../maps/campus.dsm', import.meta.url))));
+const world = new World(parseMap(fs.readFileSync(new URL('../maps/campus.dsm', import.meta.url)))), campus = world;
 const { places, routes } = JSON.parse(fs.readFileSync(new URL('../maps/campus.paths.json', import.meta.url)));
 
 const near = 2, tall = near * Math.tan(37 * Math.PI / 180), wide = tall * 19.5 / 9; // of the game: main.js
-function throughWall(at, pitch, yaw) {
+function throughWall(at, pitch, yaw, world = campus) {
   const { forward, right } = angleVectors(pitch, yaw), over = new THREE.Vector3(...right).cross(new THREE.Vector3(...forward)).toArray();
   return [[-1, -1], [1, -1], [-1, 1], [1, 1], [0, 1], [0, -1], [1, 0], [-1, 0]].some(([a, b]) => world.traceLine(at, at.map((v, i) => v + forward[i] * near + right[i] * wide * a + over[i] * tall * b)).fraction < 1);
 }
@@ -70,6 +70,38 @@ test('whoever is put out sees the room from behind their body, never from inside
   assert.deepEqual(inside, []);
   assert.ok(bad.length < views / 1000, `${bad.length} of ${views} views go through a wall: ${bad.slice(0, 5).join('; ')}`);
   assert.ok(far[far.length >> 1] > 150, `${far[far.length >> 1]} away in the middle`);
+});
+
+test('whoever did it may run on: the camera neither goes back into the body nor jumps', () => {
+  const dt = 1 / 30, inside = [], jumps = [], bad = [];
+  let views = 0;
+  for (const map of ['campus', 'de_supelec', 'residences']) {
+    const world = map === 'campus' ? campus : new World(parseMap(fs.readFileSync(new URL(`../maps/${map}.dsm`, import.meta.url))));
+    // beside a wall, in the stairs and against a building: where the camera went back into the body
+    const spots = { campus: places.flatMap(({ spots }) => spots.flat()).filter((_, n) => n % 12 === 0), de_supelec: [[-944, 3940, 238], [-307, 919, 238], [-382, -961, 18]], residences: [[-6624, 1536, 63]] }[map];
+    const ways = map === 'campus' ? 1 : 24; // from every side
+    spots.flatMap((at, n) => Array.from({ length: ways }, (_, k) => [at, n * 2.4 + k * Math.PI * 2 / ways])).forEach(([[x, y, z], a]) => {
+      const body = [x + 0.3, y + 0.3, z + 36];
+      // across, towards the body and over it, away
+      for (const run of [90, 170, 0]) {
+        const way = a + run * Math.PI / 180, fallen = new DeathCamera();
+        let last = null;
+        for (let t = 0; t < 2; t += dt) {
+          const by = [body[0] + 250 * Math.cos(a) + 250 * t * Math.cos(way), body[1] + 250 * Math.sin(a) + 250 * t * Math.sin(way), body[2]];
+          const { at, pitch, yaw } = fallen.place(world, body, by, 0, dt), here = [map, run, ...[x, y, z, a * 180 / Math.PI].map(Math.round), t.toFixed(2)].join(' ');
+          views++;
+          if (Math.hypot(...at.map((v, i) => v - body[i])) < 40) inside.push(here);
+          if (last && Math.hypot(...at.map((v, i) => v - last[i])) > 30) jumps.push(here);
+          if (throughWall(at, pitch, yaw, world)) bad.push(here);
+          last = at;
+        }
+      }
+    });
+  }
+  assert.ok(views > 20000, `${views} views`);
+  assert.deepEqual([inside.length, inside.slice(0, 5)], [0, []]);
+  assert.deepEqual([jumps.length, jumps.slice(0, 5)], [0, []]);
+  assert.ok(bad.length < views / 1000, `${bad.length} of ${views} views go through a wall: ${bad.slice(0, 5).join('; ')}`);
 });
 
 test('the camera of whoever is put out looks at who did it, and turns with them', () => {

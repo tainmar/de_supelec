@@ -34,32 +34,41 @@ export class ChaseCamera {
 
 // The first seconds of whoever has just been put out. As in CS 1.6: from behind the body that falls, turned towards who did
 // it, and moving away. With a wall at their back, from one side or from higher up.
-const HEAD = 17, NEAR = 64, FAR = 168, AWAY = 96, TURN = 120; // units, units and degrees a second
+const HEAD = 17, NEAR = 64, FAR = 168, AWAY = 96, TURN = 120, CLOSER = 240; // units, units and degrees a second
 const ASIDE = [0, 30, -30, 60, -60, 90, -90].flatMap((y) => [[y, 0], [y, 25]]).concat([[135, 25], [-135, 25], [180, 25]]);
 
 export class DeathCamera {
   constructor() { this.reset(); }
-  reset() { this.far = 0; this.aside = null; this.yaw = 0; }
+  reset() { this.far = 0; this.aside = null; this.yaw = this.tilt = 0; }
 
   // body: the middle of who fell, by: of who did it, or null, yaw: where they looked. Returns the camera and where it looks;
   // this.far tells how far from the body.
   place(world, body, by, yaw, dt) {
     const d = by ? by.map((v, i) => v - body[i]) : [0, 0, 0], flat = Math.hypot(d[0], d[1]), known = flat > 1;
-    const towards = known ? Math.atan2(d[1], d[0]) * 180 / Math.PI : yaw, tilt = known ? Math.max(-15, Math.min(45, -Math.atan2(d[2], flat) * 180 / Math.PI)) : 30;
+    const towards = Math.atan2(d[1], d[0]) * 180 / Math.PI, down = Math.max(-15, Math.min(45, -Math.atan2(d[2], flat) * 180 / Math.PI));
     const b = [body[0], body[1], body[2] + go(world, body, [0, 0, 1], HEAD)];
-    const room = ([y, p]) => { const { forward, right } = angleVectors(tilt + p, this.yaw + y); return roomBehind(world, b, forward, right, FAR); };
+    const room = (y, p) => { const { forward, right } = angleVectors(p + this.aside[1], y + this.aside[0]); return roomBehind(world, b, forward, right, FAR); };
     if (!this.aside) {
-      this.yaw = towards;
-      const rooms = ASIDE.map(room), most = Math.max(...rooms);
+      [this.yaw, this.tilt] = known ? [towards, down] : [yaw, 30];
+      const rooms = ASIDE.map((aside) => { this.aside = aside; return room(this.yaw, this.tilt); }), most = Math.max(...rooms);
       this.aside = ASIDE[rooms.findIndex((r) => r >= Math.min(most, NEAR))]; // the first ones keep who did it in sight
-      this.far = NEAR;
+      this.far = Math.min(NEAR, most);
     } else {
-      const turn = ((towards - this.yaw) % 360 + 540) % 360 - 180;
-      this.yaw += Math.max(-TURN * dt, Math.min(TURN * dt, turn));
-      this.far = Math.min(FAR, this.far + AWAY * dt);
+      // Whoever did it goes on running. It turns with them as far as the walls let it: never back into the body, never at once
+      // from far to near.
+      const step = (v) => Math.max(-TURN * dt, Math.min(TURN * dt, v));
+      const turn = known ? step(((towards - this.yaw) % 360 + 540) % 360 - 180) : 0, tilt = known ? step(down - this.tilt) : 0;
+      let far = room(this.yaw, this.tilt);
+      const least = Math.min(NEAR, this.far, far);
+      for (const [y, p] of [[turn, tilt], [turn / 2, tilt / 2], [turn / 4, tilt / 4], [turn, 0], [0, tilt]]) {
+        const free = y || p ? room(this.yaw + y, this.tilt + p) : 0;
+        if (free < Math.max(least, Math.min(this.far, far) - CLOSER * dt)) continue;
+        this.yaw += y; this.tilt += p; far = free;
+        break;
+      }
+      this.far = Math.min(FAR, this.far + AWAY * dt, far);
     }
-    this.far = Math.min(this.far, room(this.aside));
-    const pitch = tilt + this.aside[1], { forward } = angleVectors(pitch, this.yaw + this.aside[0]);
+    const pitch = this.tilt + this.aside[1], { forward } = angleVectors(pitch, this.yaw + this.aside[0]);
     return { at: b.map((v, i) => v - forward[i] * this.far), pitch, yaw: this.yaw + this.aside[0] };
   }
 }

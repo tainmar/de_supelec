@@ -35,6 +35,7 @@ And what pays for it:
 | Materials, as `docs/ART.md` says they were | `client/render/materials.js`, `interior.js`, `tools/textures/build.mjs` | |
 | Furniture moved by those who use it | `tools/map/settle.mjs`: by little, always the same way | `npm run map` |
 | Compressed pictures | `tools/textures/pack.mjs`, `client/render/packed.js` → `.ktx2` | `npm run pictures` |
+| The colour of each material until its photo has come | `tools/textures/means.mjs` → `client/render/packed-list.js` | `npm run pictures`; alone, and after a material of `client/render/campus.js`: `node tools/textures/means.mjs` |
 | The trees at the edge of the woods | `tools/textures/treeline.mjs` → `client/assets/tex/treeline_color.webp` | the file itself |
 
 ## After a change

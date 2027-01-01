@@ -1539,6 +1539,43 @@ export const SCENARIOS = {
     } finally { await low.close(); }
   },
 
+  // The photos of the surfaces come last. Until then the campus already has its colours, its sky and its sun: the ground was grey,
+  // and in the shade, for the first seconds of every visit.
+  async arrival(phone, { shot, note }) {
+    const held = [];
+    let open = false;
+    await phone.context.route(/\/assets\/(tex|env)\/|campus-worker\.js/, async (route) => { if (!open) await new Promise((come) => held.push(come)); await route.continue().catch(() => {}); });
+    await phone.enter();
+    // the average colour of 8 x 4 parts of the picture, from the bottom left
+    const see = async () => {
+      await phone.stand([0, -3900, 201], 90, 0); // the south entrance from the end of the red path
+      await phone.frames(64);
+      await phone.page.evaluate(() => {
+        const { __S: { renderer }, __check: check } = window, gl = renderer.getContext();
+        check.seen = () => {
+          const { drawingBufferWidth: w, drawingBufferHeight: h } = gl, [a, b] = [w >> 3, h >> 2], px = new Uint8Array(4 * a * b);
+          check.parts = Array.from({ length: 32 }, (_, i) => {
+            gl.readPixels(i % 8 * a, (i >> 3) * b, a, b, gl.RGBA, gl.UNSIGNED_BYTE, px);
+            return [0, 1, 2].map((k) => { let sum = 0; for (let j = k; j < px.length; j += 4) sum += px[j]; return sum / (a * b); });
+          });
+        };
+      });
+      await phone.frames(2, 0.01, { drawn: true });
+      return phone.page.evaluate(() => { window.__check.seen = null; return window.__check.parts; });
+    };
+    const first = await see();
+    await shot('first');
+    assert.ok(held.length > 10, `${held.length} pictures held back`);
+    open = true;
+    for (const come of held) come();
+    await phone.settle();
+    const then = await see(), apart = first.map((a, i) => Math.round(Math.hypot(...a.map((v, k) => v - then[i][k]))));
+    await shot('then');
+    note(`from the first picture to the last, the colours change by ${apart.join(' ')}`);
+    assert.ok(Math.max(...apart.slice(0, 16)) < 12, 'the ground and the walls change colour');
+    assert.ok(Math.max(...apart) < 80, 'the sky changes by more than its clouds');
+  },
+
   // The mirror of the weight room shows the room, whoever stands in it, and leaves the room as it was.
   async mirror(phone, { shot }) {
     await phone.enter();

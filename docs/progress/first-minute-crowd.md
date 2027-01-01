@@ -26,7 +26,10 @@ When several people arrive together, each guide has their own place, and the but
 
 Found by the QA of `first-minute`, which none of this prevents from being played to the end.
 
-- `client/press.js`: a press that comes less than 350 ms after the label has changed does nothing when it would open the chat, shut a door or open a screen. A door, a word to somebody and a coffee are granted at once: whoever runs to a door presses before they have read.
+- `client/press.js`: a press means what the button said 350 ms before, when the thumb left. If it has said something else since, the press does nothing when it would open the chat, shut a door, start a match or leave for the other campus, however short the first label was. The rest is granted at once: whoever runs to a door presses before they have read, and a menu is closed at a touch.
+- « Suis la lumière au sol » and « Touche le coureur pour courir » no longer take turns several times a second as one runs round the corners: one stays until the other has been of use for a while.
+- « Passer » works while the other thumb holds the stick: phones make no click then.
 - Each guide has a rank, hence a side of the way and a place in front of a door. They reach for a door at the last moment, and do not push the one that another newcomer is about to open.
 - One way is looked for at a time, by turns, and it costs three times less: the nearest place of each way is found with squares only.
+- Left: whoever goes elsewhere once the door is open is still told to run for a while.
 - Left: when six come out at the same instant, two who share a side walk through one another for a moment.

@@ -9,7 +9,7 @@ import { RoundedBoxGeometry } from '/vendor/jsm/geometries/RoundedBoxGeometry.js
 import * as SkeletonUtils from '/vendor/jsm/utils/SkeletonUtils.js';
 import { EQUIPMENT_FLAGS as F, WEAPONS } from '/shared/constants.js';
 import { pictureSentOnce } from './memory.js';
-import { packed, fill, cutOrWrong } from './packed.js';
+import { packed, fill, arrived, cutOrWrong } from './packed.js';
 import { evening, dressBody, castShadow, otherColours } from './evening.js';
 import { outfit, build } from './looks.js';
 import { maxSize } from './materials.js';
@@ -133,19 +133,19 @@ export async function loadPlayers(renderer, { normals = true, teams = [1, 2], lo
   const gltf = new GLTFLoader();
   const dir = '/client/assets/models/players/';
   const picture = async (file, srgb) => {
-    const small = await packed(dir + file + V, maxSize), res = small ?? await fetch(dir + file + V);
+    const small = await packed(dir + file + V, maxSize), res = small ?? await arrived(fetch(dir + file + V));
     if (!small && !res.ok) throw new Error(`${res.status} ${file}`);
     const t = new THREE.Texture();
     t.flipY = false;
     if (srgb) t.colorSpace = THREE.SRGBColorSpace;
     t.anisotropy = 4;
-    return [t, small ?? await res.blob()];
+    return [t, small ?? await arrived(res.blob())];
   };
   const once = (name, work) => { if (!asked.has(name)) asked.set(name, work().catch((e) => { asked.delete(name); throw e; })); return asked.get(name); };
   const binary = async (file) => {
-    const res = await fetch(dir + file + V);
+    const res = await arrived(fetch(dir + file + V));
     if (!res.ok) throw new Error(`${res.status} ${file}`);
-    return res.arrayBuffer();
+    return arrived(res.arrayBuffer());
   };
   const clips = (file) => once(file, async () => {
     for (const { name, duration, tracks } of unfoldClips(await binary(file))) cast.clips.set(name, new THREE.AnimationClip(name, duration, tracks.map((t) => new (t.place ? THREE.VectorKeyframeTrack : THREE.QuaternionKeyframeTrack)(t.name, t.times, t.values))));

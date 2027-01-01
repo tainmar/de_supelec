@@ -6,7 +6,7 @@ import { registerHooks } from 'node:module';
 import { ASSETS, LIST, hash, names, origin, recipe } from '../tools/textures/pack.mjs';
 
 registerHooks({ resolve: (name, context, next) => next(name.startsWith('/vendor/') ? new URL('..' + name, import.meta.url).href : name, context) }); // the addresses of the page
-const THREE = await import('../vendor/three.module.js'), { fill, packed, unpack, usePacked } = await import('../client/render/packed.js');
+const THREE = await import('../vendor/three.module.js'), { arrived, cutOrWrong, fill, isCut, packed, unpack, usePacked } = await import('../client/render/packed.js');
 const list = JSON.parse(fs.readFileSync(LIST, 'utf8')), read = (name) => { const b = fs.readFileSync(`${ASSETS}${name}.ktx2`); return b.buffer.slice(b.byteOffset, b.byteOffset + b.length); };
 const card = (...names) => ({ extensions: { has: (name) => names.includes(name) } }), ASTC = 'WEBGL_compressed_texture_astc';
 
@@ -91,4 +91,23 @@ test('a link to the game that is shared shows a picture of the campus', () => {
   while (!(file[at + 1] >= 0xc0 && file[at + 1] <= 0xc2)) { assert.equal(file[at], 0xff, 'a JPEG'); at += 2 + file.readUInt16BE(at + 2); }
   assert.deepEqual([file.readUInt16BE(at + 7), file.readUInt16BE(at + 5)], [said('og:image:width'), said('og:image:height')].map(Number));
   for (const name of ['og:title', 'og:description', 'og:image:alt', 'twitter:card']) assert.ok(said(name), name);
+});
+
+test('a file that the network kept from coming is no mistake, one that is damaged is', async (t) => {
+  const caught = async (promise) => { try { await promise; } catch (e) { return e; } assert.fail('nothing was thrown'); };
+  const cut = await caught(arrived(Promise.reject(new TypeError('Failed to fetch'))));
+  assert.ok(isCut(cut) && cutOrWrong(cut) === console.info);
+  assert.equal(cut.message, 'Failed to fetch');
+  const damaged = await caught((async () => { const file = await arrived(Promise.resolve({})); return file.meshes[0]; })());
+  assert.ok(damaged instanceof TypeError && cutOrWrong(damaged) === console.warn, 'though the code that reads it throws the same');
+  // the same through the page: nothing but the network goes unnoticed
+  const warned = t.mock.method(console, 'warn', () => {}), told = t.mock.method(console, 'info', () => {});
+  usePacked(card(ASTC));
+  const url = `/client/assets/${names()[0]}.webp`;
+  t.mock.method(globalThis, 'fetch', async () => { throw new TypeError('Load failed'); });
+  assert.equal(await packed(url), null);
+  assert.deepEqual([warned.mock.callCount(), told.mock.callCount()], [0, 1]);
+  t.mock.method(globalThis, 'fetch', async () => ({ ok: true, arrayBuffer: async () => undefined })); // reading it throws a TypeError
+  assert.equal(await packed(url), null);
+  assert.deepEqual([warned.mock.callCount(), told.mock.callCount()], [1, 1]);
 });

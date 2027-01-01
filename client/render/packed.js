@@ -12,17 +12,21 @@ let usable = false;
 // Once, before the first picture. Without it, or on a card that does not read ASTC, packed() always gives null.
 export function usePacked(renderer) { usable = renderer.extensions.has('WEBGL_compressed_texture_astc'); }
 
-// How to tell that a file did not come: a network that fails (fetch then throws a TypeError) is not a mistake of the page.
-export const cutOrWrong = (e) => e instanceof TypeError ? console.info : console.warn;
+// A file that the network kept from coming, which is not a mistake of the page. fetch throws a TypeError then, and so does code
+// that reads a damaged file: only the promises of the network go through arrived().
+class Cut extends Error {}
+export const arrived = (promise) => promise.catch((e) => { throw e instanceof TypeError ? new Cut(e.message, { cause: e }) : e; });
+export const isCut = (e) => e instanceof Cut;
+export const cutOrWrong = (e) => isCut(e) ? console.info : console.warn;
 
 // The compressed copy of a .webp of client/assets/, for fill(); null when there is none. most: the widest wanted.
 export async function packed(url, most = Infinity) {
   const [, name, query = ''] = url.match(/^\/client\/assets\/(.+)\.webp(\?.*)?$/) ?? [];
   if (!usable || !name || !isPacked(name)) return null;
   try {
-    const r = await fetch(`${ASSETS}${name}.ktx2${query}`);
+    const r = await arrived(fetch(`${ASSETS}${name}.ktx2${query}`));
     if (!r.ok) throw new Error(String(r.status));
-    return unpack(await r.arrayBuffer(), Math.max(0, Math.log2(SIDE / most)));
+    return unpack(await arrived(r.arrayBuffer()), Math.max(0, Math.log2(SIDE / most)));
   } catch (e) {
     cutOrWrong(e)('compressed picture unavailable', name, e.message);
     return null;

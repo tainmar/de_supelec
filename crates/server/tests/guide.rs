@@ -220,7 +220,7 @@ fn whoever_was_cut_off_learns_what_the_guide_did_meanwhile() {
             assert!(r.p(a).away);
         }
         let ear = Ear::default();
-        r.come_back(&key, &mut Some(Box::new(ear.clone()))).unwrap();
+        r.come_back(&key, &Value::Null, &mut Some(Box::new(ear.clone()))).unwrap();
         r.steps(4);
         let told = &ear.events("pev", "guide")[0];
         assert_eq!((told["s"].as_str(), told["n"].as_u64()), (Some(name), Some(who as u64)));

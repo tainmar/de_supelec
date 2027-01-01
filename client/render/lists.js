@@ -1,7 +1,7 @@
 // The panels of the student lists in the corridor of the clubs, and the lipdub screen in the opposite one.
 import * as THREE from '/vendor/three.module.js';
 import { paper, pictureSentOnce } from './memory.js';
-import { cutOrWrong } from './packed.js';
+import { arrived, isCut, cutOrWrong } from './packed.js';
 import { LISTS, PANELS, PANEL_HEAD, SCREEN, yearsOf } from '/shared/lists.js';
 
 const INK = '#1d2430', PAPER = '#f6f3ea', GOLD = '#e2a92b', GREY = '#8b9099', NAVY = '#16233f';
@@ -127,10 +127,10 @@ export function hangLists(group, anisotropy, light) {
     // tells whether the network was cut, to be asked again
     return { panel, load: () => Promise.all(ids.map(async (id) => {
       if (logos.has(id)) return;
-      const r = await fetch(logoUrl(id)); // an image tag would not tell a cut network from a file that is wrong
+      const r = await arrived(fetch(logoUrl(id))); // an image tag would not tell a cut network from a file that is wrong
       if (!r.ok) throw new Error(`${id}: ${r.status}`);
-      logos.set(id, await createImageBitmap(await r.blob()));
-    })).catch((e) => { cutOrWrong(e)('a list logo is missing', e); return e instanceof TypeError; }).finally(again) };
+      logos.set(id, await createImageBitmap(await arrived(r.blob())));
+    })).catch((e) => { cutOrWrong(e)('a list logo is missing', e); return isCut(e); }).finally(again) };
   });
   return (eye) => {
     for (let i = far.length - 1; i >= 0; i--) {

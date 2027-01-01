@@ -2074,6 +2074,59 @@ export const SCENARIOS = {
     }, fastServer);
   },
 
+  // A match that ends during the cut: whoever comes back reads who won, once, whether the next one has begun or not.
+  async 'who-won'(first, { shot }) {
+    await onABadNetwork(first, 'cs', async (phone, network, server) => {
+      const friend = (code, name, team) => {
+        const ws = new WebSocket(server.url.replace('http', 'ws') + '/ws'), f = { game: null, team: (t) => ws.send(JSON.stringify({ t: 'team', team: t })), leave: () => ws.close() };
+        ws.on('message', (d) => { const m = JSON.parse(d); if (m.t === 's') f.game = m.g; });
+        return new Promise((ok) => { ws.on('open', () => { ws.send(JSON.stringify({ t: 'join', code, name })); f.team(team); ok(f); }); });
+      };
+      await phone.until(() => !document.getElementById('createBtn').disabled);
+      await phone.page.check('#privateInput');
+      await phone.tap('#createBtn');
+      await phone.until(() => window.__S.connected && window.__S.mapReady && !document.getElementById('teamMenu').classList.contains('hidden'), { seconds: 60 });
+      await phone.tap('[data-team="T"]');
+      const code = await phone.page.evaluate(() => window.__S.code);
+      let against = await friend(code, 'Bob', 'CT'), beside = await friend(code, 'Carl', 'T');
+      // one goes over to the other side in the middle of a round and the other leaves it: nobody is left alive against us
+      const game = () => against.game, until = async (right) => { for (let i = 0; !right(game() ?? {}); i++) { assert.ok(i < 1500, JSON.stringify(game())); await sleep(20); } };
+      const win = async () => {
+        await until((g) => g.ph === 'live');
+        const { sc } = game();
+        beside.team('CT'); await sleep(100); against.team('T'); // never a side without anybody: that would end the match
+        [against, beside] = [beside, against];
+        await until((g) => g.sc[0] !== sc[0] || g.ph === 'matchover');
+      };
+      const read = () => phone.page.evaluate(() => { const c = document.getElementById('center'); return { title: c.textContent, sub: c.parentElement.textContent.replace(c.textContent, '').trim(), shown: c.parentElement.classList.contains('show'), chat: [...document.querySelectorAll('.chatline.sys')].filter((l) => /remporté le match/.test(l.textContent)).length }; });
+      await until((g) => g.ph === 'live');
+      assert.deepEqual(await phone.page.evaluate(() => [window.__S.team, window.__S.alive]), [1, true], 'they play');
+      for (const late of [false, true]) {
+        server.speed = 20;
+        while (!(game()?.sc[0] === 15)) await win();
+        await until((g) => g.ph === 'live');
+        server.speed = 1;
+        await cutOff(phone, network);
+        await win();
+        assert.equal(game().ph, 'matchover');
+        if (late) { server.speed = 8; await until((g) => g.sc[0] === 0 && g.ph !== 'matchover'); server.speed = 1; }
+        await backAgain(phone, network);
+        await phone.until(() => /remporté le match/.test(document.getElementById('center').textContent), { seconds: 5 });
+        const { title, sub, shown, chat } = await read();
+        assert.ok(shown && chat === 1, JSON.stringify({ shown, chat }));
+        assert.equal(title, 'Les Terroristes ont remporté le match !');
+        assert.match(sub, late ? /^La partie suivante a commencé/ : /^Nouvelle partie dans \d+ secondes?/);
+        await shot(late ? 'the next match has begun' : 'who won', phone);
+        // one that changes nothing: what was told is not told again
+        await cutAndBack(phone, network, { seconds: 1 });
+        await sleep(500);
+        assert.ok((await read()).chat <= 1, 'once');
+        await phone.page.evaluate(() => document.querySelectorAll('.chatline').forEach((l) => l.remove()));
+      }
+      against.leave(); beside.leave();
+    }, fastServer);
+  },
+
   // Somebody who comes in the middle of a round watches it: a touch anywhere, under the left thumb too, follows the next player.
   async watching(first, { shot }) {
     await onABadNetwork(first, 'cs', async (phone, network, server) => {

@@ -128,7 +128,7 @@ impl Hub {
         let text = |key: &str| msg[key].as_str();
         let mut rooms = lock(&self.rooms);
         if text("t") == Some("back") {
-            return Self::come_back(&rooms, text("key").unwrap_or(""), link).ok_or("gone");
+            return Self::come_back(&rooms, text("key").unwrap_or(""), &msg["team"], link).ok_or("gone");
         }
         // their last visit, when it ended without a goodbye
         if let Some(key) = text("was") {
@@ -174,11 +174,11 @@ impl Hub {
     }
 
     /// Their connection broke: the same player goes on with this one, where they were.
-    fn come_back(rooms: &Rooms, key: &str, link: Box<dyn Link>) -> Option<Seat> {
+    fn come_back(rooms: &Rooms, key: &str, wish: &Value, link: Box<dyn Link>) -> Option<Seat> {
         let mut link = Some(link);
         rooms.all.iter().find_map(|room| {
             let mut r = lock(room);
-            let id = r.come_back(key, &mut link)?;
+            let id = r.come_back(key, wish, &mut link)?;
             let p = &r.players[&id];
             p.link.send(r.welcome(id).to_string());
             Some(Seat { room: room.clone(), id, visit: p.visit, players: r.players.len() })

@@ -1,5 +1,5 @@
 // The pictures of the clothes, the heaviest ones after the map: a phone closes a page that takes too much memory.
-import { test } from 'node:test';
+import { afterEach, test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { registerHooks } from 'node:module';
@@ -15,25 +15,28 @@ const { DefaultLoadingManager } = await import('../vendor/three.module.js');
 const { limitTextureSize } = await import('../client/render/materials.js');
 DefaultLoadingManager.setURLModifier((url) => 'http://game' + url);
 
+let busy = 0; // files on their way or being decoded, whichever page asked for them
+const counted = (work) => async (...a) => { busy++; try { return await work(...a); } finally { busy--; } };
+
 // A page that only counts: which files are decoded, at what height, how many at a time, and what reaches the graphics card.
 function page() {
   const decoded = [], sent = [], held = [], asked = [], lost = new Set();
   let now = 0;
-  globalThis.fetch = async (address) => {
+  globalThis.fetch = counted(async (address) => {
     const file = new URL(address.url ?? address, 'http://game').pathname;
     await Promise.all(held.filter(([which]) => which.test(file)).map(([, come]) => come));
     asked.push(file.split('/').pop());
     for (const name of lost) if (file.includes(name)) { lost.delete(name); throw new TypeError('Failed to fetch'); }
     const data = fs.readFileSync(new URL('..' + file, import.meta.url));
     return { ok: true, status: 200, blob: async () => file, json: async () => JSON.parse(data), arrayBuffer: async () => data.buffer.slice(data.byteOffset, data.byteOffset + data.length) };
-  };
-  globalThis.createImageBitmap = async (file, { resizeHeight = 1024 } = {}) => {
+  });
+  globalThis.createImageBitmap = counted(async (file, { resizeHeight = 1024 } = {}) => {
     assert.equal(++now, 1, 'one at a time');
     await new Promise((r) => setTimeout(r, 1));
     now--;
     decoded.push(file.match(/(\w+)\.webp/)[1]);
     return { height: resizeHeight, width: 1.5 * resizeHeight };
-  };
+  });
   const megabytes = () => sent.reduce((sum, { width, height }) => sum + width * height * 4 * 4 / 3, 0) / 1e6;
   // files that do not come before one says so
   const hold = (which) => { let come; held.push([which, new Promise((r) => { come = r; })]); return () => come(); };
@@ -44,6 +47,8 @@ function page() {
 const later = () => new Promise((r) => setTimeout(r, 30));
 // The same, or longer on a computer that does ten other things.
 const until = async (there) => { do await later(); while (!there() && performance.now() < 60000); };
+// What a page still had to decode would be counted by the next one, which allows one at a time: on a busy computer, its own were refused.
+afterEach(async () => { for (let calm = 0; calm < 3;) { await later(); calm = busy ? 0 : calm + 1; } });
 
 test('a phone gets the clothes of everybody before it sees them, scaled down', async () => {
   for (const [size, most] of [[512, 26], [256, 7]]) {

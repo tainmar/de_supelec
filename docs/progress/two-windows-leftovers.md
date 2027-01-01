@@ -1,11 +1,11 @@
 ---
 title: Two windows, the last cases of a false crash
-status: ready
+status: in-progress
 priority: P3
 domain: bugs
 gpu: no
-assignee: none
-files: client/quality.js, client/main.js, test/quality.test.mjs
+assignee: JustinPar
+files: client/quality.js, client/main.js, test/quality.test.mjs, tools/check/scenarios.mjs
 ---
 
 ## What the player will see

@@ -1,10 +1,11 @@
 ---
 title: Half a second frozen when one starts to walk, on an iPhone
-status: in-progress
+status: done
 priority: P1
 domain: performance
 gpu: no
 assignee: JustinPar
+merged: 2026-12-31 17:43
 files: client/bench.js, client/main.js, test/bench.test.mjs
 ---
 
@@ -32,3 +33,10 @@ Measured on 31 December 2026 on that iPhone, medium quality, https, on `dev` wit
 - 30 ms at 5.7 s: 13 for the people of the campus.
 
 Both criteria are met on that measure. The bench names a freeze from now on, so the next one can be told apart from a slow scene.
+
+## Proof
+
+- The second measure above, on the same iPhone 14 Pro Max with `/?bench=medium` in https: no picture longer than 37 ms, 35 images a second for the slowest 1 %.
+- The bench names the three longest pictures (`client/bench.js`, `test/bench.test.mjs`): should the freeze come back, it will say what the page was doing.
+
+What froze that one time stays unknown. If a later measure shows it again, open a new task with what the bench says.

@@ -28,18 +28,21 @@ impl Room {
         self.table.hear(slot, &bytes, trip.map(Duration::from_millis));
     }
 
-    /// Whoever is in `busy` drinks when it is up to them, `off` ticks after each beat.
+    /// Whoever is in `busy` drinks when it is up to them, `off` ticks after each beat, and holds the long gulps to their end.
     fn play(&mut self, busy: &[usize], off: u32, until: impl Fn(&Table) -> bool) {
         while !until(&self.table) {
             for side in 0..2 {
                 let (team, tick) = (self.table.race.teams[side], self.table.race.tick);
-                if let Some(slot) = self.table.holder(side).filter(|s| busy.contains(s))
-                    && self.table.race.end.is_none()
-                    && tick >= off
-                    && team.beat_of(tick - off) == Some(tick - off)
-                {
-                    let kind = u8::from(team.is_last());
-                    self.tap(slot, tick, kind, Some(20));
+                let Some(slot) = self.table.holder(side).filter(|s| busy.contains(s)) else { continue };
+                if self.table.race.end.is_some() || tick < off {
+                    continue;
+                }
+                if let Some(held) = team.held {
+                    if tick == held.until + off {
+                        self.tap(slot, tick, 1, Some(20));
+                    }
+                } else if team.beat_of(tick - off) == Some(tick - off) {
+                    self.tap(slot, tick, 0, Some(20));
                 }
             }
             self.tick();
@@ -73,7 +76,7 @@ fn alone_one_drinks_for_three_and_beats_the_first_year_students() {
     room.play(&[me], 1, OVER);
     let (words, outcomes) = &room.ends[0];
     assert_eq!((words["won"].as_u64(), outcomes.as_slice()), (Some(0), &[(me, true)][..]));
-    assert_eq!(words["perfect"][0], 36);
+    assert_eq!(words["perfect"][0], 42, "four glasses of nine sips and a long gulp, two in one gulp");
 
     // another one at once, harder
     room.table.asked(me, &json!({ "t": "again", "level": 2 }));
@@ -140,10 +143,10 @@ fn drinking_badly_is_worth_more_than_sleeping_and_a_team_does_not_pay_for_one_wh
             .sum();
         all as f64 / 60.0
     };
-    let (asleep, badly, stray) = (glasses(1, &[], 0), glasses(1, &[0], 11), glasses(1, &[0], 20));
+    let (asleep, badly, stray) = (glasses(1, &[], 0), glasses(1, &[0], 9), glasses(1, &[0], 20));
     assert!(asleep + 0.3 < badly && asleep < stray + 0.5, "asleep {asleep}, badly {badly}, beside the beat {stray}");
     let (both, one) = (glasses(2, &[0, 1], 5), glasses(2, &[0], 5));
-    assert!(one > 4.4, "two awake {both}, one of them asleep {one}: a student of the level drinks for them");
+    assert!(one > 4.2, "two awake {both}, one of them asleep {one}: a student of the level drinks for them");
 }
 
 #[test]
@@ -162,19 +165,12 @@ fn whoever_lets_go_is_replaced_until_they_touch_again_and_wins_nothing_asleep() 
 #[test]
 fn a_tap_is_judged_when_it_was_meant_as_far_as_the_network_explains_it() {
     // milliseconds there and back, how many ticks ago it was, whether it is believed
-    for (trip, ago, kind, believed) in [
-        (Some(100), 12, 0, true),
-        (Some(100), 13, 0, false),
-        (Some(100), 20, 1, true),
-        (None, 30, 0, true),
-        (Some(5000), 61, 0, false),
-    ] {
+    for (trip, ago, believed) in [(Some(100), 12, true), (Some(100), 13, false), (None, 30, true), (Some(5000), 61, false)] {
         let mut room = Room::new(0);
         let me = room.enter(None);
         let beat = room.table.race.teams[0].beat;
         room.play(&[], 0, |t| t.race.tick == beat + ago);
-        room.table.race.teams[0].left = if kind == 0 { GLASS } else { 10 };
-        room.tap(me, beat, kind, trip);
+        room.tap(me, beat, 0, trip);
         let told = room.table.race.teams[0].told.unwrap();
         assert_eq!(told.tick == beat, believed, "{trip:?} {ago}");
         assert!(believed == (told.verdict == Verdict::Perfect));

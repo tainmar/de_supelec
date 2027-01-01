@@ -1,6 +1,6 @@
 //! The « Trophée Ricard » over WebSocket: the race of crates/relay in the rooms of crates/play-server. What travels besides what
 //! that crate says:
-//!   to the server    binary taps [number u32, tick u32 it was meant for, u8: 0 a sip, 1 a swipe: the glass slammed on the table],,
+//!   to the server    binary taps [number u32, tick u32 it was meant for, u8: 0 the finger comes down, 1 it leaves],,
 //!                    and { t: "again", level } once a race is over
 //!   to the browser   the table as `write` below, after each tap and ten times a second; the numbers of the rules with the
 //!                    names, so that the page judges a tap at once without a copy of them; and once a race is over,
@@ -8,17 +8,16 @@
 
 use play_server::{Game, Guest, Outcome, Rooms, Word};
 use relay::{
-    ASLEEP, COUNT_IN, DRINKERS, GAP, GLASS, GLASSES, LONGEST, PACES, RATE, Race, SIPS, SPREAD, Tap, Verdict, WINDOWS,
+    ASLEEP, BLOCK, COUNT_IN, DRINKERS, GAP, GLASS, GLASSES, GLOTTE, LONGEST, PACES, RATE, RELEASE, Race, SIPS, SPREAD, Tap,
+    Verdict, WINDOWS,
 };
 use serde_json::{Value, json};
 use std::time::Duration;
 
 const SEND_EVERY: u32 = 6; // ticks between two states when nobody taps
 const TEAM: usize = 3;
-/// How long after the tick it claims a tap may come: what the network takes, and so many ticks more; a swipe is only known at
-/// its end. Never more than MOST.
+/// How long after the tick it claims a tap may come: what the network takes, and so many ticks more. Never more than MOST.
 const SLACK: u32 = 6;
-const SWIPE: u32 = 11;
 const UNKNOWN: u32 = 30; // the network has not been measured yet
 const MOST: u32 = 60;
 /// Somebody who comes that early in a race starts it again with the others. Later, they wait for the next one.
@@ -213,8 +212,8 @@ impl Game for Table {
         let [a, b, c, d, e, f, g, h, kind] = *bytes else { return };
         let (number, claimed) = (u32::from_le_bytes([a, b, c, d]), u32::from_le_bytes([e, f, g, h]));
         let tap = match kind {
-            0 => Tap::Sip,
-            1 => Tap::Slam,
+            0 => Tap::Down,
+            1 => Tap::Up,
             _ => return,
         };
         let Some(p) = self.people[slot].as_mut().filter(|p| number > p.used) else { return };
@@ -226,11 +225,11 @@ impl Game for Table {
         // they are believed within what the network explains; past that, the tap was when it came
         let now = self.race.tick;
         let network = trip.map_or(UNKNOWN, |t| (t.as_secs_f64() * f64::from(RATE)).ceil() as u32 + SLACK);
-        let most = (network + if tap == Tap::Sip { 0 } else { SWIPE }).min(MOST);
+        let most = network.min(MOST);
         let tick = if claimed <= now && now - claimed <= most { claimed } else { now };
         if let (Some(told), Some(p)) = (self.race.teams[side].tap(tick, tap), self.people[slot].as_mut()) {
-            p.sips += u32::from(told.verdict != Verdict::Choked);
-            p.perfect += u32::from(told.verdict == Verdict::Perfect);
+            p.sips += u32::from(tap == Tap::Down && told.verdict != Verdict::Choked);
+            p.perfect += u32::from(tap == Tap::Down && told.verdict == Verdict::Perfect);
             self.due = true;
         }
     }
@@ -289,7 +288,7 @@ impl Game for Table {
 
     /// tick u32, start u32, u8: 255 a race goes on, 0 or 1 who won, 2 nobody, level u8. Then for each team: glass u8, left u8,
     /// pace u8, choked u8, beat u32, perfect u16, kept u8, place of who drinks u8 (255: a computer), and its last tap: tick u32,
-    /// verdict u8 (255: none yet), u8: 0 a sip, 1 handed over on the beat, 2 not.
+    /// verdict u8 (255: none yet), u8: 0 a sip, 1 handed over on the beat, 2 not, 3 the finger is down for a long gulp.
     fn write(&self, out: &mut Vec<u8>) {
         let race = &self.race;
         out.extend(race.tick.to_le_bytes());
@@ -304,7 +303,11 @@ impl Game for Table {
             out.extend([team.kept, self.holder(side).filter(there).map_or(255, |slot| slot as u8)]);
             out.extend(team.told.map_or(0, |t| t.tick).to_le_bytes());
             out.push(team.told.map_or(255, |t| t.verdict as u8));
-            out.push(team.told.and_then(|t| t.passed).map_or(0, |kept| if kept { 1 } else { 2 }));
+            out.push(team.told.map_or(0, |t| match t.passed {
+                Some(true) => 1,
+                Some(false) => 2,
+                None => 3 * u8::from(t.held),
+            }));
         }
     }
 
@@ -314,7 +317,7 @@ impl Game for Table {
             "looks": self.looks, "waits": waits, "level": self.level,
             "rules": {
                 "rate": RATE, "paces": PACES, "windows": WINDOWS, "sips": SIPS, "glass": GLASS, "drinkers": DRINKERS,
-                "countIn": COUNT_IN, "gap": GAP, "longest": LONGEST,
+                "countIn": COUNT_IN, "gap": GAP, "longest": LONGEST, "release": RELEASE, "glotte": GLOTTE, "block": BLOCK,
             },
         })
     }

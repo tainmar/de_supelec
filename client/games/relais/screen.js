@@ -1,13 +1,13 @@
 // What is written over the picture: the track of the sips to come, the glasses of both teams, and the panel of the end. The whole
 // screen is the button, so nothing here takes a touch but the few buttons.
-import { CHOKED, GOOD, POOR, STRAY, ahead, beatOf, isDone, missed } from './rules.js';
+import { CHOKED, GOOD, POOR, STRAY, ahead, beatOf, held, isDone, missed } from './rules.js';
 
 const WORDS = ['Parfait', 'Bien', ['Un peu tôt', 'Un peu tard'], ['Trop tôt', 'Trop tard'], 'Fausse route !'], INKS = ['#ffd56a', '#ffffff', '#c9ccd1', '#9aa0a8', '#ff8d7e'];
 export const LEVELS = ['1A', '2A', '3A'];
 const POP = 0.75;                       // seconds a verdict is shown
 const AMBER = '#f0b93a', DRINK = '#f3e3a0', RED = '#ff8d7e', DARK = 'rgba(13,15,18,.72)';
 // The track, in points: how high, where its lane and its ring are, how big what travels on it is.
-export const TRACK = { high: 124, lane: 60, ring: 26, at: 54, sip: 16, slam: 21, beats: 3.1 };
+export const TRACK = { high: 124, lane: 60, ring: 26, at: 54, sip: 16, slam: 21, bar: 13, beats: 3.1 };
 
 const el = (tag, cls = '', text = '') => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
 const seconds = (ticks, rate) => (ticks / rate).toFixed(1).replace('.', ',') + ' s';
@@ -26,8 +26,8 @@ export function wordFor(rules, before, { verdict, tick }) {
 export function handover(rules, before, after, keys = false) {
   const { told } = after;
   if (isDone(rules, after)) return ['Cul sec !', told.passed ? 'Le dernier verre finit sur la tête' : '', 'kept'];
-  if (told.passed) return ['Relais !', `Élan ×${after.pace + 1} : ça accélère`, 'kept'];
-  const why = { tap: keys ? 'Flèche du bas pour claquer le verre' : 'Glisse le doigt pour claquer le verre', early: 'Verre claqué trop tôt', late: 'Verre claqué trop tard' }[before ? missed(rules, before, told) : told.verdict <= GOOD ? 'tap' : 'late'];
+  if (told.passed) return after.pace >= rules.glotte && !(before?.pace >= rules.glotte) ? ['Relais !', `Élan ×${after.pace + 1} : glotte bloquée, le verre d’un trait`, 'kept'] : ['Relais !', `Élan ×${after.pace + 1} : ça accélère`, 'kept'];
+  const why = { start: 'Longue gorgée partie à côté du rond', early: 'Lâché trop tôt : le verre n’était pas vide', late: 'Lâché trop tard' }[before ? missed(rules, before, told) : 'late'];
   return ['Relais raté', before?.pace ? `${why} · élan perdu` : why, 'missed'];
 }
 
@@ -35,13 +35,16 @@ export function handover(rules, before, after, keys = false) {
 // for whoever has never done it; misses: why each handover was missed (`missed` of rules.js), which comes first. '' otherwise.
 export function advice(rules, offs, idle = '', misses = [], keys = false) {
   if (!offs.length) return idle;
-  const untold = misses.filter((m) => m === 'tap').length, off = misses.length - untold;
-  if (untold && untold >= off) return keys ? 'Relais ratés : sur le carré, c’est la flèche du bas.' : 'Relais ratés : sur le carré, glisse le doigt.';
-  if (off > 1) return 'Relais ratés : le carré se claque pile dans le rond.';
-  const missed = offs.filter((d) => Math.abs(d) > rules.windows[1]), late = missed.filter((d) => d > 0).length;
+  const count = (why) => misses.filter((m) => m === why).length, [start, early, late] = ['start', 'early', 'late'].map(count);
+  if (misses.length > 1 || (misses.length && offs.length < 12)) {
+    if (early >= late && early >= start) return `Relais ratés : garde ${keys ? 'espace enfoncée' : 'le doigt'} jusqu’à ce que le bout de la barre soit dans le rond.`;
+    if (late >= start) return `Relais ratés : lâche ${keys ? 'espace' : 'le doigt'} dès que le bout de la barre est dans le rond.`;
+    return 'Relais ratés : la barre se commence pile dans le rond.';
+  }
+  const missed = offs.filter((d) => Math.abs(d) > rules.windows[1]), after = missed.filter((d) => d > 0).length;
   if (missed.length < 6 || missed.length < offs.length / 3) return '';
-  if (late > missed.length * 0.75) return 'Tu tapes trop tard : devance le cercle.';
-  return late < missed.length * 0.25 ? 'Tu tapes trop tôt : attends le cercle.' : '';
+  if (after > missed.length * 0.75) return 'Tu tapes trop tard : devance le cercle.';
+  return after < missed.length * 0.25 ? 'Tu tapes trop tôt : attends le cercle.' : '';
 }
 
 export class Screen {
@@ -55,7 +58,7 @@ export class Screen {
     this.board = el('div', 'board'); this.board.append(...this.strips.map((s) => s.box));
     this.leave = el('button', 'leave', '✕'); this.leave.setAttribute('aria-label', 'Quitter');
     this.turn = el('div', 'turn'); this.word = el('div', 'word'); this.word.append(el('b'), el('span'));
-    this.hint = el('div', 'hint', phone ? '' : 'Espace : boire · ↓ : claquer le verre');
+    this.hint = el('div', 'hint', phone ? '' : 'Espace : boire · la garder enfoncée sur la barre, la lâcher au bout');
     this.lesson = el('div', 'lesson hidden'); this.skip = el('button', 'skip', 'Passer'); this.lesson.append(el('p'), this.skip);
     this.veil = el('div', 'veil', 'On sort les verres…');
     this.end = el('div', 'end hidden');
@@ -109,7 +112,7 @@ export class Screen {
 
   // A tap of ours has been judged. before: the team as it was.
   verdict(rules, before, told, now) {
-    const beat = beatOf(rules, before, told.tick) ?? told.tick, slam = told.passed !== null;
+    const slam = told.passed !== null, beat = slam ? held(rules, before)?.until ?? told.tick : beatOf(rules, before, told.tick) ?? told.tick;
     this.popped = { verdict: told.verdict, word: slam ? '' : wordFor(rules, before, told), at: now, off: told.tick - beat, slam, kept: told.passed };
     if (told.verdict < CHOKED) this.flash = 1;
     if (told.verdict === CHOKED || told.passed === false) this.shake = 1;
@@ -145,7 +148,7 @@ export class Screen {
     c.save(); path(); c.clip();
     c.fillStyle = '#fff'; c.globalAlpha = 0.16;
     for (let b = team.beat + Math.ceil((tick - 12 - team.beat) / every) * every; b < tick + far + 8; b += every) c.fillRect(x(b) - 1, y - lane / 2, 2, lane);
-    const owed = ahead(rules, team, tick, far + 10), slam = owed.find((n) => n.slam && n.glass === team.glass);
+    const owed = ahead(rules, team, tick, far + 10), slam = owed.find((n) => n.long && n.glass === team.glass);
     // a small sip has a price: the slam is a beat further. Said where it shows.
     if (this.owed?.glass === team.glass && this.owed.start === team.beat && slam.tick > this.owed.slam) {
       this.extra = { tick: this.owed.slam, at: now };
@@ -154,15 +157,16 @@ export class Screen {
     this.owed = { glass: team.glass, start: team.beat, slam: slam.tick };
     // what links the sips of one glass
     for (const g of [team.glass, team.glass + 1]) {
-      const of = owed.filter((n) => n.glass === g), end = of.find((n) => n.slam);
+      const of = owed.filter((n) => n.glass === g), end = of.find((n) => n.long);
       if (!of.length) continue;
       c.globalAlpha = 0.3 * faint; c.strokeStyle = DRINK; c.lineWidth = 6;
       c.beginPath(); c.moveTo(Math.max(x0, x(of[0].tick)), y); c.lineTo(end ? x(end.tick) : wide, y); c.stroke();
+      if (end) this.bar(c, x(end.tick), x(end.tick + end.long), y, wide, g === team.glass ? faint : 0.55, false);
     }
     c.restore();
     // the ring: where a sip is due
     const next = owed[0], p = ((((tick - team.beat) % every) + every) % every) / every, onIt = tick > team.beat - every / 2 ? Math.max(0, 1 - Math.min(p, 1 - p) * every / 5) : 0;
-    const ink = next.slam ? AMBER : '#ffffff', rx = x0 + this.shake * 4 * Math.sin(now / 18);
+    const ink = next.long ? AMBER : '#ffffff', rx = x0 + this.shake * 4 * Math.sin(now / 18);
     if (this.flash > 0.03) { c.globalAlpha = 0.6 * this.flash; c.fillStyle = INKS[this.popped?.verdict ?? 1]; c.beginPath(); c.arc(x0, y, R + 10 * (1 - this.flash), 0, 7); c.fill(); }
     c.globalAlpha = 0.5 * faint; c.lineWidth = 8 + 2 * onIt; c.strokeStyle = '#000'; c.beginPath(); c.arc(rx, y, R, 0, 7); c.stroke();
     c.globalAlpha = faint; c.lineWidth = 4 + 2 * onIt; c.strokeStyle = ink; c.beginPath(); c.arc(rx, y, R, 0, 7); c.stroke();
@@ -171,18 +175,23 @@ export class Screen {
       const n = owed[i], nx = x(n.tick), mine = n.glass === team.glass;
       const gone = Math.max(0, Math.min(1, (tick - n.tick - rules.windows[POOR]) / 8)), alpha = (1 - gone) * (mine ? faint : 0.55);
       if (nx > wide - 8 || alpha <= 0) continue;
-      const first = owed.findIndex((o) => o.glass === n.glass) === i, last = n.glass === rules.drinkers.length - 1;
-      const label = n.slam && mine && turn ? (last ? 'CUL SEC : ' : '') + (keys ? 'FLÈCHE ↓' : 'GLISSE ↓') : first && !mine ? tag(n.glass) : '';
-      this.shown.push({ tick: n.tick, slam: n.slam, x: nx, label });
+      const first = owed.findIndex((o) => o.glass === n.glass) === i, last = n.glass === rules.drinkers.length - 1, end = n.tick + n.long;
+      const label = !n.long || !mine || !turn ? (first && !mine ? tag(n.glass) : '')
+        : n.down ? (end - tick <= every * 0.6 ? 'LÂCHE !' : 'TIENS…')
+        : (last ? 'CUL SEC : ' : n.whole ? 'GLOTTE BLOQUÉE : ' : '') + (keys ? 'GARDE ESPACE' : 'APPUIE ET TIENS');
+      this.shown.push({ tick: n.tick, slam: !!n.long, long: n.long, end: x(end), x: nx, label });
       c.globalAlpha = alpha;
-      if (n.slam) this.slam(c, nx, y, 1 + 0.08 * Math.sin(now / 110), mine && turn ? AMBER : '#c9a24a');
-      else {
+      if (n.long) {
+        if (n.down) this.bar(c, x0, Math.max(x0, x(end)), y, wide, 1, true, now);
+        this.slam(c, Math.max(n.down ? x0 : -99, x(end)), y, 1 + 0.08 * Math.sin(now / 110), mine && turn ? AMBER : '#c9a24a');
+        if (!n.down) { c.beginPath(); c.arc(nx, y, TRACK.sip + 2, 0, 7); c.fillStyle = mine && turn ? AMBER : '#c9a24a'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = 'rgba(40,30,0,.8)'; c.stroke(); c.beginPath(); c.arc(nx - 4.5, y - 5, 4, 0, 7); c.fillStyle = 'rgba(255,255,255,.75)'; c.fill(); }
+      } else {
         const added = this.extra?.tick === n.tick && now - this.extra.at < 900;
         c.beginPath(); c.arc(nx, y, TRACK.sip, 0, 7); c.fillStyle = added ? RED : DRINK; c.fill(); c.lineWidth = 2.5; c.strokeStyle = 'rgba(40,30,0,.75)'; c.stroke();
         c.beginPath(); c.arc(nx - 4.5, y - 5, 4, 0, 7); c.fillStyle = 'rgba(255,255,255,.75)'; c.fill();
         if (added) text('+1 gorgée', nx, above, RED, 14);
       }
-      if (label) text(label, n.slam ? Math.max(nx, x0 + 84) : nx + 8, above, n.slam ? AMBER : '#ecebe6', n.slam ? 18 : 14);
+      if (label) text(label, n.long ? Math.max(n.down ? x0 + 40 : nx, x0 + 84) : nx + 8, above, n.long ? AMBER : '#ecebe6', n.long ? 18 : 14);
     }
     c.globalAlpha = 1;
     if (tick < team.beat - every / 2 && !team.glass && !this.quiet) { // the count before the first sip
@@ -192,7 +201,7 @@ export class Screen {
     // the tap just judged stays where it was when the finger came down: before the ring is too early, past it too late
     const age = this.popped ? (now - this.popped.at) / 1000 : POP;
     if (age < POP) {
-      const { verdict, word, off, slam: was, kept } = this.popped, px = x0 - off * per, k = Math.min(1, age * 5), ink2 = was && !kept ? RED : INKS[verdict];
+      const { verdict, word, off, slam: was, kept } = this.popped, px = Math.max(14, Math.min(wide - 14, x0 - off * per)), k = Math.min(1, age * 5), ink2 = was && !kept ? RED : INKS[verdict];
       c.globalAlpha = Math.min(1, (POP - age) * 4);
       if (was) this.slam(c, px, y + (kept ? 5 * k : 0), 1 + (kept ? 0.4 * k : 0), ink2);
       else if (verdict !== CHOKED) {
@@ -203,24 +212,36 @@ export class Screen {
     }
     c.globalAlpha = 1;
     if (show && turn) { // the lesson: the word for it, as it comes
-      if (!next.slam && Math.abs(next.tick - tick) < every * 0.45 && age >= POP) text(keys ? 'ESPACE' : 'TAPE', x0 + 6, above, '#fff', 18);
-      this.finger(c, x0, y, next.slam, next.tick - tick, every);
+      if (!next.long && Math.abs(next.tick - tick) < every * 0.45 && age >= POP) text(keys ? 'ESPACE' : 'TAPE', x0 + 6, above, '#fff', 18);
+      this.finger(c, x0, y, next.tick - tick, next.down ? next.long : 0, every, !!next.long && !next.down);
     }
   }
 
-  // The tap that slams the glass: a block, with the way the glass goes.
+  // Where the finger leaves, and the glass is slammed: a block, with the way the glass goes.
   slam(c, x, y, k, ink) {
     const h = TRACK.slam * k;
     c.beginPath(); c.roundRect(x - h, y - h, 2 * h, 2 * h, 7); c.fillStyle = ink; c.fill(); c.lineWidth = 2.5; c.strokeStyle = 'rgba(40,30,0,.8)'; c.stroke();
     c.beginPath(); c.moveTo(x - h * 0.5, y - h * 0.3); c.lineTo(x, y + h * 0.35); c.lineTo(x + h * 0.5, y - h * 0.3); c.lineWidth = 4.5 * k; c.strokeStyle = '#1b1404'; c.stroke();
   }
 
+  // The long gulp: what joins the tap that starts it to the one that slams the glass. on: the finger is down on it.
+  bar(c, from, to, y, wide, alpha, on, now = 0) {
+    const h = TRACK.bar, a = Math.max(-40, from), b = Math.min(wide + 40, to);
+    if (b <= a) return;
+    c.save();
+    c.globalAlpha = alpha * (on ? 0.95 : 0.8);
+    c.beginPath(); c.roundRect(a, y - h, b - a, 2 * h, h); c.fillStyle = on ? '#ffd56a' : AMBER; c.fill(); c.lineWidth = 2.5; c.strokeStyle = 'rgba(40,30,0,.8)'; c.stroke();
+    if (on) { c.globalAlpha = 0.35 + 0.25 * Math.sin(now / 60); c.beginPath(); c.roundRect(a + 4, y - h + 4, Math.max(0, b - a - 8), 6, 3); c.fillStyle = '#fff'; c.fill(); }
+    c.restore();
+  }
+
   // A finger that does what is asked, on the beat, for whoever has never done it: it comes from under the screen. left: ticks
-  // until then.
-  finger(c, x, y, swipes, left, every) {
-    const k = 1 - Math.min(1, Math.abs(left) / (every * 0.45)), press = Math.max(0, 1 - Math.abs(left) / 7), down = swipes ? 26 * Math.max(0, Math.min(1, 0.5 - left / 14)) * Math.min(1, k * 3) : 0;
+  // until it comes down; stay: how long it is down for once it is; waits: it is not down yet, and will have to stay.
+  finger(c, x, y, left, stay, every, waits) {
+    const near = every * 0.45, k = stay ? 1 : 1 - Math.min(1, Math.abs(left) / near);
+    const press = stay ? Math.max(0, Math.min(1, (left + stay) / 7 + 1)) : waits && left < 0 ? 1 : Math.max(0, 1 - Math.abs(left) / 7);
     if (k <= 0) return;
-    const fx = x + 4, fy = y + 14 - 9 * press + down;
+    const fx = x + 4, fy = y + 14 - 9 * press;
     c.globalAlpha = 0.95 * Math.min(1, k * 2.5);
     c.beginPath(); c.roundRect(fx - 9, fy - 6, 18, 90, 9); c.fillStyle = '#fff'; c.fill(); c.lineWidth = 2.5; c.strokeStyle = 'rgba(0,0,0,.7)'; c.stroke();
     if (press > 0.2) { c.globalAlpha = press * 0.9; c.lineWidth = 3; c.strokeStyle = '#fff'; c.beginPath(); c.arc(fx, fy + 3, 14 + 10 * (1 - press), 0, 7); c.stroke(); }

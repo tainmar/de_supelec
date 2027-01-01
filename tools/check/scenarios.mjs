@@ -2203,6 +2203,7 @@ export const SCENARIOS = {
         await win();
         assert.equal(game().ph, 'matchover');
         if (late) { server.speed = 8; await until((g) => g.sc[0] === 0 && g.ph !== 'matchover'); server.speed = 1; }
+        else await sleep(1200); // back within a second, one is told as if one had been there, in other words
         await backAgain(phone, network);
         await phone.until(() => /remporté le match/.test(document.getElementById('center').textContent), { seconds: 5 });
         const { title, sub, shown, chat } = await read();

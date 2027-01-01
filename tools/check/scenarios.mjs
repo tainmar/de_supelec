@@ -34,12 +34,67 @@ const RENNES_VIEWS = [
   ['Rennes, the lecture theatre', [-29320, 600, 187], 0], ['Rennes, the garden', [-29800, -800, 21], 60], ['Rennes, the cafeteria', [-29440, -1200, 187], -40], ['Rennes, the gym', [-31360, -1760, 18], -35],
 ];
 
+// The same at Metz; the heaviest is seen from the road.
+const METZ_VIEWS = [
+  ['Metz, the forecourt', [-62920, 100, 183], 181], ['Metz, the hall', [-64784, 0, 187], 180], ['Metz, the library', [-64872, 416, 187], 128], ['Metz, the top of the lecture theatre', [-65680, 1208, 187], 163],
+  ['Metz, the cafeteria', [-66036, -1064, 187], -62], ['Metz, the restaurant', [-65304, -1624, 19], 190], ['Metz, the gym', [-65760, -780, 19], 112], ['Metz, the lawn', [-67080, 520, 15], 62], ['Metz, the car park', [-63000, 2440, 217], 245], ['Metz, the road', [-61320, 8, 214], 180],
+];
+
 // Small and large phones, both ways up, and a tablet.
 const SIZES = [[667, 375], [844, 390], [932, 430], [375, 667], [430, 932], [1024, 768]];
 // Where a phone draws the most, x, y, feet, yaw: by the library, from the cafeteria, from the lawn beside the library, in the main hall, towards the halls of residence
 const HEAVIEST = [[-1056, 1584, 239, 146], [-1056, 1931, 239, 146], [-563, -343, 238, 236], [-1056, 2217, 239, 191], [-900, 2750, 239, 230], [-2000, 3100, 61, 270], [80, -464, 238, 191], [-151, -2060, 238, 146], [-4936, -704, 61, 56]];
 // The campuses whose first people were the heaviest, of 24 (31 December 2026).
 const DAYS = [2, 4, 5, 15];
+
+// Through the gate before the school to another campus, around it, and back. Then straight there, by its address.
+async function throughGate(phone, { shot, note }, to, name, views) {
+  const arrive = async (map) => {
+    await phone.until((map) => window.__S?.mapId === map && window.__S.mapReady && window.__S.pred, { seconds: 120, ms: 4, arg: map });
+    await phone.settle();
+  };
+  const seen = async (what) => { const { black } = await phone.look(); assert.ok(black < 0.5, `${what}: ${black} is black`); await phone.frames(1, 0.001, { drawn: true }); await shot(what); };
+  const gateOf = (map, to) => GATES[map].find((g) => g.to === to);
+  const near = async (map, to) => { const [x, y] = await phone.at(), [gx, gy] = gateOf(map, to).at; return Math.hypot(x - gx, y - gy); };
+  await phone.enter();
+  const front = (map, to, far) => { const { at: [x, y, z], yaw } = gateOf(map, to), a = yaw * Math.PI / 180; return [x + Math.cos(a) * far, y + Math.sin(a) * far, z]; };
+  await phone.stand(front('campus', to, 200), gateOf('campus', to).yaw + 180);
+  assert.ok(!await phone.visible('.t-action'), 'too far from the gate');
+  await phone.walk([front('campus', to, 50)]);
+  assert.equal(await text(phone, '.t-action'), `Partir au campus de ${name}`);
+  await seen(`the gate of Gif to ${name}`);
+  await phone.seconds(0.5); // one reads it: pressed any sooner, it was perhaps for « Parler »
+  await phone.tap('.t-action');
+  await arrive(to);
+  assert.ok(await near(to, 'campus') < 200, 'one comes out of the gate');
+  assert.match(phone.page.url(), new RegExp(`/\\?${to}$`), 'a reload would stay there');
+  await seen(`${name}, on arrival`);
+  // the hall, the lecture theatre, the garden: nothing black, nothing missing, and within what a phone can draw
+  const most = [], heavy = [];
+  for (const [view, at, yaw] of views) {
+    await phone.stand(at, yaw);
+    const asks = await phone.hide(), seen = await phone.look();
+    await shot(view);
+    assert.ok(seen.black < 0.5 && seen.same < 0.7, `${view}: ${JSON.stringify(seen)}`);
+    most.push(`${view} ${asks.draws} / ${Math.round(asks.triangles / 1000)} k`);
+    for (const what of ['draws', 'triangles']) if (asks[what] > BUDGETS[what].limit) heavy.push(`${view}: ${asks[what]} ${what}, the limit is ${BUDGETS[what].limit}`);
+  }
+  note(`draws / triangles: ${most.join(', ')}`);
+  assert.deepEqual(heavy, []);
+  // a football match is played at Gif: whoever joins it from here goes there first (see joinNotice)
+  await phone.stand(front(to, 'campus', 50), gateOf(to, 'campus').yaw + 180);
+  await phone.seconds(0.5); // one reads the button first: whoever passes by may have been under it a moment ago, see client/press.js
+  assert.equal(await text(phone, '.t-action'), 'Rentrer au campus de Gif');
+  await phone.seconds(0.5); // one reads the button first: a press of what has just appeared does nothing (see READ in press.js)
+  await phone.tap('.t-action');
+  await arrive('campus');
+  assert.ok(await near('campus', to) < 200);
+  const straight = await Phone.open(phone.context.browser(), phone.server, { query: to });
+  await straight.enter();
+  assert.equal(await straight.page.evaluate(() => window.__S.mapId), to);
+  phone.problems.push(...straight.problems);
+  await straight.close();
+}
 
 // What a phone draws in each of these views, just after turning there.
 async function heavyViews(phone, tell) {
@@ -483,54 +538,9 @@ export const SCENARIOS = {
     assert.fail(`only ${opened} doors could be walked through`);
   },
 
-  // Through the gate before the school to the campus of Rennes, around it, and back. Then straight there, by its address.
-  async gates(phone, { shot, note }) {
-    const arrive = async (map) => {
-      await phone.until((map) => window.__S?.mapId === map && window.__S.mapReady && window.__S.pred, { seconds: 120, ms: 4, arg: map });
-      await phone.settle();
-    };
-    const seen = async (name) => { const { black } = await phone.look(); assert.ok(black < 0.5, `${name}: ${black} is black`); await phone.frames(1, 0.001, { drawn: true }); await shot(name); };
-    const gateOf = (map, to) => GATES[map].find((g) => g.to === to);
-    const near = async (map, to) => { const [x, y] = await phone.at(), [gx, gy] = gateOf(map, to).at; return Math.hypot(x - gx, y - gy); };
-    await phone.enter();
-    const front = (map, to, far) => { const { at: [x, y, z], yaw } = gateOf(map, to), a = yaw * Math.PI / 180; return [x + Math.cos(a) * far, y + Math.sin(a) * far, z]; };
-    await phone.stand(front('campus', 'rennes', 200), gateOf('campus', 'rennes').yaw + 180);
-    assert.ok(!await phone.visible('.t-action'), 'too far from the gate');
-    await phone.walk([front('campus', 'rennes', 50)]);
-    assert.equal(await text(phone, '.t-action'), 'Partir au campus de Rennes');
-    await seen('the gate of Gif');
-    await phone.seconds(0.5); // one reads it: pressed any sooner, it was perhaps for « Parler »
-    await phone.tap('.t-action');
-    await arrive('rennes');
-    assert.ok(await near('rennes', 'campus') < 200, 'one comes out of the gate');
-    assert.match(phone.page.url(), /\/\?rennes$/, 'a reload would stay there');
-    await seen('Rennes, on arrival');
-    // the hall, the lecture theatre, the garden: nothing black, nothing missing, and within what a phone can draw
-    const most = [], heavy = [];
-    for (const [name, at, yaw] of RENNES_VIEWS) {
-      await phone.stand(at, yaw);
-      const asks = await phone.hide(), seen = await phone.look();
-      await shot(name);
-      assert.ok(seen.black < 0.5 && seen.same < 0.7, `${name}: ${JSON.stringify(seen)}`);
-      most.push(`${name} ${asks.draws} / ${Math.round(asks.triangles / 1000)} k`);
-      for (const what of ['draws', 'triangles']) if (asks[what] > BUDGETS[what].limit) heavy.push(`${name}: ${asks[what]} ${what}, the limit is ${BUDGETS[what].limit}`);
-    }
-    note(`draws / triangles: ${most.join(', ')}`);
-    assert.deepEqual(heavy, []);
-    // a football match is played at Gif: whoever joins it from here goes there first (see joinNotice)
-    await phone.stand(front('rennes', 'campus', 50), gateOf('rennes', 'campus').yaw + 180);
-    await phone.seconds(0.5); // one reads the button first: whoever passes by may have been under it a moment ago, see client/press.js
-    assert.equal(await text(phone, '.t-action'), 'Rentrer au campus de Gif');
-    await phone.seconds(0.5); // one reads the button first: a press of what has just appeared does nothing (see READ in press.js)
-    await phone.tap('.t-action');
-    await arrive('campus');
-    assert.ok(await near('campus', 'rennes') < 200);
-    const straight = await Phone.open(phone.context.browser(), phone.server, { query: 'rennes' });
-    await straight.enter();
-    assert.equal(await straight.page.evaluate(() => window.__S.mapId), 'rennes');
-    phone.problems.push(...straight.problems);
-    await straight.close();
-  },
+  // The gates before the school, and what is behind each.
+  gates: (phone, tools) => throughGate(phone, tools, 'rennes', 'Rennes', RENNES_VIEWS),
+  metz: (phone, tools) => throughGate(phone, tools, 'metz', 'Metz', METZ_VIEWS),
 
   // Somebody who has never been here: a student comes for them, and each gesture is shown when it is of use. Thumbs only.
   async newcomer(phone, { shot, note }) {

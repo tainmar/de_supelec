@@ -22,7 +22,7 @@ export default {
     "welcome": ["Supélec, Metz", "Le téléporteur ramène à Gif"]
   },
   "gates": [
-    { "on": "metz", "to": "campus", "at": [-63160, 280, 182], "yaw": 225, "look": 180 }
+    { "on": "metz", "to": "campus", "at": [-63160, 280, 182], "yaw": 315, "look": 180 }
   ],
   "places": [
     ["Amphi G", -32.4, 23.2, -16.3, 39.9, -1e9, 260],

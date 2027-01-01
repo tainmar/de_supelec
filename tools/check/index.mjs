@@ -185,6 +185,7 @@ async function against(ref) {
   const sha = (await command('git', ['rev-parse', ref])).trim(), base = path.join(OUT, 'base');
   await command('git', ['worktree', 'prune']);
   await command('git', ['worktree', 'add', '--detach', '--force', base, sha]);
+  fs.cpSync('maps', path.join(base, 'maps'), { recursive: true, force: false }); // the server of now opens the maps added since as well
   const browser = await launch();
   try {
     const before = await views(base, path.join(OUT, 'views before'));

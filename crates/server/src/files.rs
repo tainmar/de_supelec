@@ -17,8 +17,8 @@ const OPEN: [&str; 4] = ["client", "shared", "places", "vendor"];
 /// Where `server --compress` keeps the files in brotli, each under the fingerprint of what it holds. It takes half a minute: done
 /// when the server is built, for it sleeps when nobody plays and wakes up with the first visitor.
 const SMALL: &str = "bin/small";
-const POLICY: &str = "default-src 'self'; connect-src 'self' ws: wss:; img-src 'self' data: blob:; \
-                      style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval'; \
+const POLICY: &str = "default-src 'self'; connect-src 'self' ws: wss: https://umami-sigma-gray.vercel.app; img-src 'self' data: blob:; \
+                      style-src 'self' 'unsafe-inline'; script-src 'self' 'wasm-unsafe-eval' https://umami-sigma-gray.vercel.app; \
                       frame-src https://www.youtube-nocookie.com";
 
 struct File {

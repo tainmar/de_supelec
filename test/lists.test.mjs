@@ -64,9 +64,14 @@ test('the page may show the player of YouTube, and no other site', async () => {
   const port = 9100 + Math.floor(Math.random() * 800), server = spawn(SERVER, { env: { ...process.env, PORT: String(port) } });
   try {
     await new Promise((resolve, reject) => { server.stdout.on('data', (d) => String(d).includes('listening') && resolve()); server.on('exit', reject); });
-    const policy = (await fetch(`http://localhost:${port}/`)).headers.get('content-security-policy');
+    const page = await fetch(`http://localhost:${port}/`), policy = page.headers.get('content-security-policy'), html = await page.text();
     assert.match(policy, /frame-src https:\/\/www\.youtube-nocookie\.com$/);
     assert.match(policy, /script-src 'self'/);
+    // the count of visitors is the one script from elsewhere: allowed to come and to answer, and after the game, which never waits for it
+    const scripts = [...html.matchAll(/<script[^>]* src="([^"]+)"/g)].map((m) => m[1]), away = scripts.filter((s) => s.startsWith('http'));
+    assert.deepEqual(away, scripts.slice(-1));
+    const { origin } = new URL(away[0]), allowed = (kind) => policy.match(new RegExp(`${kind}-src ([^;]+)`))[1].split(' ').filter((w) => w.startsWith('http'));
+    assert.deepEqual([allowed('script'), allowed('connect')], [[origin], [origin]]);
   } finally { server.kill(); }
 });
 

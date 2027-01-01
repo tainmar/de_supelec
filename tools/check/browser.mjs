@@ -78,7 +78,8 @@ export class Phone {
     page.on('pageerror', (e) => phone.problems.push('error: ' + (e.stack ?? e.message)));
     // the last one: a slow computer took more than five seconds to load after the finger, too long for a full screen
     // KHR_parallel_shader_compile: a computer without a graphics card has none, three.js then prepares the shaders one after the other
-    page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/GPU stall|GL Driver Message|KHR_parallel_shader_compile extension not supported|'requestFullscreen'.* user gesture/.test(m.text()) && phone.problems.push(`${m.type()}: ${m.text()}`));
+    // the count of visitors comes from elsewhere: without internet the game is the same
+    page.on('console', (m) => ['error', 'warning'].includes(m.type()) && !/^https:\/\/umami-/.test(m.location().url) && !/GPU stall|GL Driver Message|KHR_parallel_shader_compile extension not supported|'requestFullscreen'.* user gesture/.test(m.text()) && phone.problems.push(`${m.type()}: ${m.text()}`));
     page.on('response', (r) => r.status() >= 400 && phone.problems.push(`${r.status()} ${new URL(r.url()).pathname}`));
     phone.cdp = await context.newCDPSession(page);
     await phone.cdp.send('Network.enable');
@@ -87,6 +88,7 @@ export class Phone {
     phone.cdp.on('Network.loadingFinished', (e) => { phone.coming.delete(e.requestId); phone.bytes += e.encodedDataLength; phone.requests++; });
     await page.addInitScript(inject, { seed: server.seed });
     await page.addInitScript((q) => { if (!q || sessionStorage.checked) return; sessionStorage.checked = 1; localStorage.setItem('desupelec.graphics', q); localStorage.setItem('desupelec.settings', JSON.stringify({ quality: q === 'high' ? 'high' : 'low' })); }, quality);
+    await page.addInitScript(() => localStorage.setItem('umami.disabled', '1')); // a test is not a visitor
     if (!newcomer) await page.addInitScript(() => localStorage.setItem('desupelec.guide', 'over'));
     await page.goto(`${server.url}/?debug=1${query && '&' + query}`);
     return phone;

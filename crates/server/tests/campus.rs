@@ -273,7 +273,8 @@ fn whoever_joins_somebody_finds_them_there_for_a_while() {
         let all = people(&mut r);
         let now: Vec<bool> = all.iter().map(stands).collect();
         for i in (0..all.len()).filter(|&i| now[i] && before.get(i) == Some(&false)) {
-            let near = |k: &usize| *k != i && now[*k] && hypot(&[all[*k].x - all[i].x, all[*k].y - all[i].y]) < 45.0;
+            // beside them for the same talk: two spots may be a step apart, and those of one owe nothing to those of the other
+            let near = |k: &usize| *k != i && now[*k] && all[i].is_with(&all[*k]);
             pairs.extend((0..all.len()).filter(near).map(|k| (i, k, time)));
         }
         for &(i, k, from) in pairs.iter().filter(|(_, _, from)| *from < 70.0 && time - from < 40.0) {

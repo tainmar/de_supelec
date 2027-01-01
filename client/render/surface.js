@@ -141,7 +141,7 @@ ${SUN_GLSL}
 ${HAZE}
 #ifdef EVENING
 uniform sampler2D fineSun;
-uniform float cork; // 1: a cork board, -1: furniture, whose tops are no floors
+uniform float cork; // 1: a cork board, -1: furniture, whose tops are no floors, -2: a floor whose colours are a pattern, to keep apart
 ${AIR_GLSL}
 // how open the sky is there: half of it before a front, all of it above a lawn, a little behind a window
 float open_ = -1.0; // read once

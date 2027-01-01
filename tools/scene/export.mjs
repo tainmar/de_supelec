@@ -1,13 +1,14 @@
 // What the browser draws, written to files for Blender: the light is computed on exactly that.
-//   node tools/scene/export.mjs <folder> [x0,y0,x1,y1 of the map: only around there]
+//   node tools/scene/export.mjs <folder> [x0,y0,x1,y1 of the map: only around there]   MAP=rennes: that campus
 import fs from 'node:fs';
 import path from 'node:path';
 import { Phone, launch, startServer } from '../check/browser.mjs';
+import { addressOf } from './print.mjs';
 
 const [out, box] = process.argv.slice(2), [x0, y0, x1, y1] = (box ?? '-99999,-99999,99999,99999').split(',').map(Number);
 fs.mkdirSync(path.join(out, 'tex'), { recursive: true });
 const server = await startServer(), browser = await launch({ gpu: true });
-const phone = await Phone.open(browser, server, { query: 'vitrine=unlit' });
+const phone = await Phone.open(browser, server, { query: `vitrine=unlit${addressOf(process.env.MAP)}` });
 // keep what the page lets go of once it is on the graphics card
 await phone.context.route('**/client/render/memory.js', async (route) => {
   const r = await route.fetch(), body = (await r.text()).replace(/function letGo\(\) \{[^\n]*\}/, 'function letGo() {}').replace(/texture\.onUpdate = \(\) => \{[\s\S]*?\n {2}\};/, 'texture.onUpdate = null;');

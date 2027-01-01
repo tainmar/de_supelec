@@ -182,6 +182,7 @@
   "ren_pave": {"size": [160, 160], "luxel": 48, "reflect": [0.5, 0.48, 0.43]},
   "ren_schist": {"size": [128, 128], "luxel": 32, "reflect": [0.2, 0.13, 0.12]},
   "ren_step": {"size": [64, 64], "luxel": 32, "reflect": [0.42, 0.41, 0.38]},
+  "ren_lino": {"size": [128, 128], "reflect": [0.1, 0.12, 0.15]},
   "ren_carpet": {"size": [160, 160], "reflect": [0.14, 0.12, 0.12]},
   "ren_wall": {"size": [64, 64], "reflect": [0.78, 0.76, 0.72]},
   "ren_ceiling": {"size": [64, 64], "reflect": [0.8, 0.8, 0.78]},

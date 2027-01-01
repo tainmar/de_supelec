@@ -21,17 +21,16 @@ import { furnish } from '../objects/index.js';
 import { Fragile, letGoOfIndexes } from './fragile.js';
 import { Surfaces } from './marks.js';
 import { Grass } from './grass.js';
-import { asked, photos, inShowcase } from './area.js';
+import { areaOf, asked, photos, inShowcase } from './area.js';
 import { trims, STONE } from './trim.js';
 import { FRONT, PAINTED } from './fronts.js';
 import { Walls, Pieces, Lists, MOVE } from './walls.js';
 import { sees, both } from './sight.js';
 import { crown } from '/shared/trees.js';
 import { PLACES } from '/shared/places.js';
-import { PHOTO, inLight, MATTE, GRAIN, FURNITURE, contactShadow, photoMaterial, photosLoaded, showNextPhoto, loadPhoto } from './materials.js';
+import { PHOTO, inLight, MATTE, GRAIN, LIT, FURNITURE, contactShadow, photoMaterial, photosLoaded, showNextPhoto, loadPhoto } from './materials.js';
 import { VERT, FRAG, SKY_VERT, SKY_FRAG, grainTexture } from './surface.js';
 import { ProbeField, SHINE_TILE } from './probes.js';
-import { SHINES } from './fine-print.js';
 import { SunMap } from './sun.js';
 import { Clouds } from './clouds.js';
 import { Occlusion } from './occlusion.js';
@@ -214,6 +213,8 @@ export class WorldRenderer {
     this.sunDir = new THREE.Vector3(-Math.cos(yaw) * Math.cos(pitch), -Math.sin(pitch), Math.sin(yaw) * Math.cos(pitch));
     const box = new THREE.Box3();
     { const at = new THREE.Vector3(), I = map.faceInts, m = map.models[0]; for (let f = m.firstface; f < m.firstface + m.numfaces; f++) if (!isSky(map.textures[I[f * FACE_INTS + 2]].name)) for (let k = 0; k < I[f * FACE_INTS + 1]; k++) box.expandByPoint(q2t(map.verts.subarray((I[f * FACE_INTS] + k) * 3), at)); }
+    const { shade } = areaOf(map);
+    if (fineLight && shade) box.intersect(new THREE.Box3(new THREE.Vector3(shade.x[0], -Infinity, -shade.y[1]), new THREE.Vector3(shade.x[1], shade.z, -shade.y[0])));
     this.sun = new SunMap(renderer, this.sunDir, box, Math.min(light ? 2048 : 4096, renderer.capabilities.maxTextureSize), fineLight ? EVENING_SUN : undefined);
     shareSun(this.sun.uniforms, this.sunDir);
     const skyTex = loadPhoto('/client/assets/env/sky.webp', false, 1);
@@ -299,7 +300,7 @@ export class WorldRenderer {
   // fine: on the faces that have their own light in fine.js
   material(texInfo, mode, fine = false) {
     // mode: 'opaque' | 'alphatest' | {blend: opacity}
-    const ph = inLight(texInfo.photo, this.fineLight);
+    const ph = inLight(texInfo.photo, this.fineLight), lit = ph ?? (this.fineLight ? LIT[baseTextureName(texInfo.name)] : null);
     const uniforms = {
       ...this.probes.uniforms,
       ...this.sun.uniforms,
@@ -314,7 +315,7 @@ export class WorldRenderer {
       f0: { value: ph?.f0 ?? 0.04 },
       matte: { value: MATTE.has(ph?.id) ? 1 : 0 },
       wear: { value: texInfo.light ? 0 : ph?.wear ?? texInfo.grain?.wear ?? 0.25 },
-      tint: { value: new THREE.Vector3(...(ph ? ph.tint : [1, 1, 1])) },
+      tint: { value: new THREE.Vector3(...(lit?.tint ?? [1, 1, 1])) },
       uvScale: { value: ph ? new THREE.Vector2(texInfo.width / ph.size, texInfo.height / ph.size) : new THREE.Vector2(1, 1) },
       opacity: { value: 1 },
       alphaTest: { value: 0 },
@@ -324,7 +325,7 @@ export class WorldRenderer {
       bandColor: { value: new THREE.Vector3(...(ph?.bandColor ?? [0, 0, 0])) },
       sunDir: { value: this.sunDir },
       ...lastFrame,
-      cork: { value: ['teamenjoy', 'bearingpoint'].includes(baseTextureName(texInfo.name)) ? 1 : texInfo.prop ? -1 : 0 },
+      cork: { value: ['teamenjoy', 'bearingpoint'].includes(baseTextureName(texInfo.name)) ? 1 : texInfo.prop ? -1 : lit?.pattern ? -2 : 0 },
     };
     const defines = { ...dressed(), ...(fine && { FINE: 1 }), ...texInfo.defines };
     if (texInfo.grain) {
@@ -339,7 +340,7 @@ export class WorldRenderer {
     if (ph?.runs) { defines.RUNS = 1; uniforms.rain = { value: ph.runs.rain }; uniforms.joints = { value: new THREE.Vector4(...ph.runs.joints) }; }
     if (GLOSSY_DARK.has(baseTextureName(texInfo.name))) defines.GLOSSY_DARK = 1;
     const mat = new THREE.ShaderMaterial({ uniforms, defines, vertexShader: VERT, fragmentShader: FRAG });
-    mat.userData = { pane: typeof mode === 'object', relief: !!texInfo.relief && !texInfo.grain, prop: !!texInfo.prop, bounce: ph?.bounce ?? 1 };
+    mat.userData = { pane: typeof mode === 'object', relief: !!texInfo.relief && !texInfo.grain, prop: !!texInfo.prop, bounce: lit?.bounce ?? 1 };
     this.surfaces.push(mat);
     if (mode === 'alphatest' || texInfo.transparent) {
       uniforms.alphaTest.value = 0.5;
@@ -363,7 +364,7 @@ export class WorldRenderer {
   placeProbes() {
     const pictured = !!this.fineLight && !this.fine.surfaces && !!this.fine.mirror, old = this.probes;
     if (old && old.pictured === pictured) return;
-    this.probes = new ProbeField(this.map, this.solid, pictured ? SHINE_TILE : this.light ? 64 : 128, this.fineLight ? SHINES : null);
+    this.probes = new ProbeField(this.map, this.solid, pictured ? SHINE_TILE : this.light ? 64 : 128, this.fineLight?.shines ?? null);
     this.probes.pictured = pictured;
     if (pictured) this.probes.uniforms.probeAtlas.value = NOTHING;
     if (!old) return;

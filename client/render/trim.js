@@ -7,7 +7,7 @@ import { FACE_INTS, FACE_FLOATS } from '/shared/mapdata.js';
 import { baseTextureName, isSky, isTransparentName } from './textures.js';
 import { PALETTE } from './details.js';
 import { Numbers } from './numbers.js';
-import { LIGHT, inShowcase } from './area.js';
+import { inSchool, inShowcase } from './area.js';
 import { inSports } from './interior.js';
 import { FRONT, PAINTED, fronts, pointOn, shapes } from './fronts.js';
 
@@ -29,12 +29,12 @@ const STYLES = {
 
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 const heightOn = ({ pts, n }, x, y) => pts[0][2] - (n[0] * (x - pts[0][0]) + n[1] * (y - pts[0][1])) / n[2]; // of a floor, at a point
-const GROUND = new Set(['grass', 'red_concrete', 'asphalt', 'path_dirt', 'pave_rose', 'kerb']);
-const FLOORS = new Set(['lab_floor', 'tnnl_crt1b', 'tk_fabricblu', 'bib_wood', 'bib_table', 'ikgrndte', 'inox', 'janet_stage', 'poly_floor', 'carrelage']), CEILINGS = new Set(['core_urban_027', 'flat_ceiling', 'poly_ceiling']); // of rooms
+const GROUND = new Set(['grass', 'red_concrete', 'asphalt', 'path_dirt', 'pave_rose', 'kerb', 'ren_pave', 'ren_step']);
+const FLOORS = new Set(['lab_floor', 'tnnl_crt1b', 'tk_fabricblu', 'bib_wood', 'bib_table', 'ikgrndte', 'inox', 'janet_stage', 'poly_floor', 'carrelage', 'ren_floor', 'ren_carpet', 'ren_lino']), CEILINGS = new Set(['core_urban_027', 'flat_ceiling', 'poly_ceiling', 'ren_ceiling']); // of rooms
 // Inside the school: the painted walls, those whose panels stand on a pale skirting, and what people walk on there. The gym, the
 // kitchens and the lecture theatre have floors of their own.
-const PLASTER = new Set(['fifties_wall03', 'generic99', 'murblanc', 'lab1_skr3', 'c3a2a_tnk1b', 'bib_yellow', 'logo', 'logoblak']), PANELS = new Set(['murrouge', 'murorange', 'murvert', 'bib_panel']);
-const WALKED = new Set(['tnnl_crt1b', 'tk_fabricblu', 'ikgrndte']);
+const PLASTER = new Set(['fifties_wall03', 'generic99', 'murblanc', 'lab1_skr3', 'c3a2a_tnk1b', 'bib_yellow', 'logo', 'logoblak', 'ren_wall']), PANELS = new Set(['murrouge', 'murorange', 'murvert', 'bib_panel']);
+const WALKED = new Set(['tnnl_crt1b', 'tk_fabricblu', 'ikgrndte', 'ren_floor', 'ren_carpet', 'ren_lino']), STEPS = new Set(['kerb', 'ren_step']);
 const close = (a, b, d = 0.3) => Math.abs(a - b) < d;
 
 // The faces of the map: walls, floors, ceilings. a0, a1: ends of a wall along the way it runs; out: where its plane is.
@@ -321,18 +321,18 @@ export function trims(map) {
 
   // Skirting where a wall meets a floor, a cornice where it meets a ceiling, and the casings of the doorways.
   function rooms() {
-    const school = walls.filter((w) => w.lo[0] > LIGHT.school && !inSports(w.lo, w.hi, w.n)), foot = (names, on) => school.filter((w) => names.has(w.name) && w.hi[2] - w.lo[2] > 30).flatMap((w) => touching(w, w.lo[2], ground, 1.5, 1.6, on));
+    const school = walls.filter((w) => inSchool(w.lo[0]) && !inSports(w.lo, w.hi, w.n)), foot = (names, on) => school.filter((w) => names.has(w.name) && w.hi[2] - w.lo[2] > 30).flatMap((w) => touching(w, w.lo[2], ground, 1.5, 1.6, on));
     const walked = (f) => WALKED.has(f.name), wide = (f) => Math.min(f.hi[0] - f.lo[0], f.hi[1] - f.lo[1]) > 40;
     inside = true;
     use('skirting'); run(foot(PLASTER, walked), SKIRTING);
     use('cornice'); run(foot(PANELS, walked), PANEL_SKIRTING);
-    run(school.filter((w) => PLASTER.has(w.name)).flatMap((w) => touching(w, w.hi[2], above, 1.5, 0.6, (f) => (f.name === 'core_urban_027' || f.name === 'fifties_wall03') && wide(f))), CORNICE);
+    run(school.filter((w) => PLASTER.has(w.name)).flatMap((w) => touching(w, w.hi[2], above, 1.5, 0.6, (f) => ['core_urban_027', 'fifties_wall03', 'ren_ceiling'].includes(f.name) && wide(f))), CORNICE);
     inside = false;
     use('plinth'); run(outer.filter((w) => w.name === 'facade' && w.hi[2] - w.lo[2] > 30).flatMap((w) => touching(w, w.lo[2], ground, 1.5, 1.6, (f) => GROUND.has(f.name) && f.name !== 'grass')), PLINTH);
     // at the halls of residence, the foot of a wall may be a strip of its own: under a door, nothing stands on it
     const plane = (w) => [...w.n, w.out].map((v) => Math.round(v * 4)).join(), standing = new Map();
     for (const w of walls) if (w.name === 'rez_white' || w.name === 'flat_wall') { const key = `${plane(w)} ${Math.round(w.lo[2])}`; if (!standing.has(key)) standing.set(key, []); standing.get(key).push(w); }
-    run(outer.filter((w) => w.name === 'rez_white' && w.hi[0] < LIGHT.school).flatMap((w) => {
+    run(outer.filter((w) => w.name === 'rez_white' && !inSchool(w.hi[0])).flatMap((w) => {
       const over = w.hi[2] - w.lo[2] > 30 ? null : standing.get(`${plane(w)} ${Math.round(w.hi[2])}`) ?? [];
       return touching(w, w.lo[2], ground, 1.5, 1.6, (f, x, y) => { const a = w.along[0] * x + w.along[1] * y; return GROUND.has(f.name) && (!over || over.some((o) => o.a0 < a && o.a1 > a)); });
     }), SOCLE);
@@ -352,7 +352,7 @@ export function trims(map) {
     inside = true;
     for (const f of ceilings) {
       const { lo, hi } = f, thin = hi[0] - lo[0] < hi[1] - lo[1] ? 0 : 1, long = 1 - thin, width = hi[long] - lo[long];
-      if (hi[thin] - lo[thin] < 4 || hi[thin] - lo[thin] > 20 || width < 35 || width > 130 || !(near(f) || (PLASTER.has(f.name) && lo[0] > LIGHT.school))) continue;
+      if (hi[thin] - lo[thin] < 4 || hi[thin] - lo[thin] > 20 || width < 35 || width > 130 || !(near(f) || (PLASTER.has(f.name) && inSchool(lo[0])))) continue;
       for (const w of walls) {
         if (Math.abs(w.n[thin]) < 0.9 || !close(w.lo[2], lo[2], 0.5) || !close(w.out, w.n[thin] * (w.n[thin] > 0 ? hi : lo)[thin], 1.2)) continue;
         const ends = [lo[long], hi[long]].map((v) => v * w.along[long]).sort((p, q) => p - q);
@@ -371,7 +371,7 @@ export function trims(map) {
 
   // Pale nosings, and the stringer that climbs along the wall at each end of the steps.
   function steps() {
-    const edges = walls.filter((w) => w.name === 'kerb' && w.hi[2] - w.lo[2] < 12).flatMap((w) => touching(w, w.hi[2], ground, -1.5, 0.5));
+    const edges = walls.filter((w) => STEPS.has(w.name) && w.hi[2] - w.lo[2] < 12).flatMap((w) => touching(w, w.hi[2], ground, -1.5, 0.5));
     use('nosing'); run(edges, NOSING);
     use('kerb');
     const flights = new Map();

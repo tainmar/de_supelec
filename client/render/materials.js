@@ -152,7 +152,8 @@ Object.assign(PHOTO, {
 Object.assign(PHOTO, {
   ren_wall: { id: 'paint', size: 90, tint: [0.96, 0.95, 0.92], normal: 0.5, wear: 0.03 },
   ren_ceiling: { id: 'tileCeiling', size: 96, tint: [1, 1, 1], normal: 0.6, wear: 0.05 },
-  ren_floor: { id: 'WoodFloor051', size: 85, tint: [0.95, 0.74, 0.58], normal: 0.6, wear: 0.12 },
+  ren_floor: { id: 'WoodFloor051', size: 85, tint: [0.95, 0.74, 0.58], normal: 0.6, wear: 0.12, lit: { tint: [1, 0.98, 0.86], bounce: 0.25 } },
+  ren_lino: { id: 'darkFloor', size: 192, tint: [0.95, 1, 1.08], normal: 0.4, wear: 0.2, f0: 0.07, lit: { tint: [1.4, 1.48, 1.58], gloss: 0.65, f0: 0.05 } }, // of the classrooms
   ren_step: { id: 'Concrete034', size: 110, tint: [0.98, 0.97, 0.9], normal: 1, wear: 0.2 },
   ren_brown: { id: 'paint', size: 90, tint: [0.115, 0.085, 0.07], normal: 0.5, wear: 0.06, gloss: 1.2 },
 });
@@ -168,6 +169,9 @@ export const GRAIN = {
   ren_white: { ...plastered, amount: 0.2, wear: 0.05 }, ren_pave: { ...concrete, amount: 0.7 }, ren_schist: { ...concrete, amount: 1 },
   sand: { id: 'gravel', size: 60, amount: 0.35 }, tk_fabric: concrete, carrelage: { ...concrete, amount: 0.4 },
 };
+
+// What a drawn texture becomes under the light computed by Blender, like lit above.
+export const LIT = { ren_carpet: { tint: [1.3, 1.32, 1.25], bounce: 0.25, pattern: true } };
 
 const cache = new Map();
 export let maxSize = Infinity;

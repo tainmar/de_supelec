@@ -1,6 +1,6 @@
 // Computes what can be seen of the campus from each place where one can stand, so that a phone draws nothing else:
-//   npm run sight
-// Writes client/assets/sight.bin.gz, read by client/render/sight.js. To run again when walls or doors move, after compiling:
+//   npm run sight, or MAP=rennes npm run sight for the campus of Rennes
+// Writes client/assets/sight.bin.gz or sight-rennes.bin.gz, read by client/render/sight.js. To run again when walls or doors move, after compiling:
 // test/sight.test.mjs tells. No graphics card needed, but all the cores for a few minutes. Counter-Strike does the same with
 // its maps.
 //
@@ -152,10 +152,10 @@ if (!isMainThread) {
   });
 } else {
   registerHooks({ resolve: (name, context, next) => next(name.startsWith('/shared/') ? new URL(`../..${name}`, import.meta.url).href : name, context) });
-  const { boxesOf, sightPrint } = await import('../../client/render/sight.js');
+  const { boxesOf, sightPrint, sightFile } = await import('../../client/render/sight.js'), id = process.env.MAP ?? 'campus', name = sightFile(id);
   const { ChaseCamera } = await import('../../client/chase.js');
   const t0 = Date.now(), s = () => `${((Date.now() - t0) / 1000).toFixed(1)} s`;
-  const map = parseMap(fs.readFileSync(new URL(`../../maps/${MAPS.campus.file}.dsm`, import.meta.url))), world = new World(map), solid = world.sets[0];
+  const map = parseMap(fs.readFileSync(new URL(`../../maps/${MAPS[id].file}.dsm`, import.meta.url))), world = new World(map), solid = world.sets[0];
   const boxes = boxesOf(map), { from, size, n, number } = boxes, bytes = Math.ceil(boxes.count / 8);
   const at = (p) => { const [i, j, h] = p.map((v, k) => Math.min(n[k] - 1, Math.floor((v - from[k]) / size[k]))); return i + n[0] * (j + n[1] * h); };
 
@@ -229,6 +229,6 @@ if (!isMainThread) {
   places.forEach(([c, i], k) => { out.writeUInt16LE(c, 12 + k * 2); out.writeUInt16LE(i, 12 + (places.length + k) * 2); });
   list.forEach((g, i) => { const row = new Uint8Array(g.row.buffer), before = i ? new Uint8Array(list[i - 1].row.buffer) : null; for (let k = 0; k < bytes; k++) out[12 + cells.length * 4 + i * bytes + k] = row[k] ^ (before ? before[k] : 0); });
   const small = gzipSync(out, { level: 9 });
-  fs.writeFileSync(process.env.OUT ?? new URL('../../client/assets/sight.bin.gz', import.meta.url), small);
-  console.log(`client/assets/sight.bin.gz : ${(small.length / 1024).toFixed(0)} KB, ${(out.length / 1024).toFixed(0)} KB unpacked; ${more} more seen the other way; boxes seen from each: ${(sum / cells.length).toFixed(0)}, ${(wide / cells.length).toFixed(0)} with those beside it, of ${boxes.count} (${s()})`);
+  fs.writeFileSync(process.env.OUT ?? new URL(`../../client/assets/${name}`, import.meta.url), small);
+  console.log(`client/assets/${name} : ${(small.length / 1024).toFixed(0)} KB, ${(out.length / 1024).toFixed(0)} KB unpacked; ${more} more seen the other way; boxes seen from each: ${(sum / cells.length).toFixed(0)}, ${(wide / cells.length).toFixed(0)} with those beside it, of ${boxes.count} (${s()})`);
 }

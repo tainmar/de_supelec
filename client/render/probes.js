@@ -3,6 +3,7 @@
 // Each panorama is stored unfolded (octahedral mapping) in one atlas, so all the materials share the same textures.
 import * as THREE from '/vendor/three.module.js';
 import { FACE_LIGHT } from '/shared/mapdata.js';
+import { areaOf } from './area.js';
 
 export const LEVELS = 5; // sharp to very blurred; the last one is the diffuse light around the probe
 export const SHINE_TILE = 96; // pixels of a panorama, for those kept in a picture
@@ -204,7 +205,7 @@ export class ProbeField {
     const data = this.data = new THREE.DataTexture(new Float32Array(Math.max(1, n) * 12), 3, Math.max(1, n), THREE.RGBAFormat, THREE.FloatType);
     this.probes.forEach((p, i) => data.image.data.set([p.at[0], p.at[2], -p.at[1], 0, p.lo[0], p.lo[2], -p.hi[1], p.open ? 500 : 0, p.hi[0], p.hi[2], -p.lo[1], 0], i * 12));
     data.needsUpdate = true;
-    this.filling = this.makeGrid(map.models[0]);
+    this.filling = this.makeGrid(map.models[0], areaOf(map).cells);
     const grid = this.filling.next().value; // empty for now: capture() fills it
     this.uniforms = {
       probeAtlas: { value: this.atlas.texture }, probeData: { value: data }, probeGrid: { value: grid.tex },
@@ -263,9 +264,9 @@ export class ProbeField {
   // For every cell of the map, the probes that may be the nearest somewhere in it, those whose room contains it first: four at
   // most, the closest to the cell and to its middle, for a corner of the cell may be near many. Those that count nowhere in the
   // cell are left out: a phone would work out how far they are at each pixel for nothing.
-  // In slices (one per frame): it takes a fifth of a second on a fast machine.
-  *makeGrid({ mins, maxs }) {
-    const lo = [0, 1, 2].map((k) => mins?.[k] ?? 0), hi = [0, 1, 2].map((k) => maxs?.[k] ?? 0);
+  // In slices (one per frame): it takes a fifth of a second on a fast machine. bottom: under the first cells, see area.js.
+  *makeGrid({ mins, maxs }, bottom = mins?.[2] ?? 0) {
+    const lo = [mins?.[0] ?? 0, mins?.[1] ?? 0, bottom], hi = [0, 1, 2].map((k) => maxs?.[k] ?? 0);
     const n = lo.map((x, k) => Math.max(1, Math.min(256, Math.ceil(((k === 2 ? Math.min(hi[2], GRID_TOP) : hi[k]) - x) / CELL[k]))));
     const cells = new Uint8Array(n[0] * n[1] * n[2] * 4).fill(255);
     const tex = new THREE.Data3DTexture(cells, n[0], n[2], n[1]);

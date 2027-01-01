@@ -1165,6 +1165,7 @@ const MAP = {
   murrouge: (c, w, h, s) => G.paintedWall(c, w, h, s, hex('#b23a32')),
   murorange: (c, w, h, s) => G.paintedWall(c, w, h, s, hex('#d9822b')),
   murvert: (c, w, h, s) => G.paintedWall(c, w, h, s, hex('#4f8a3c')),
+  ren_lino: (c, w, h, s) => G.floorTiles(c, w, h, s, hex('#4a4f56')),
   lab_floor: (c, w, h, s) => G.floorTiles(c, w, h, s, hex('#3b424c')), // the dark blue lino of the electrical lab
   lab_beam: (c, w, h, s) => G.solid(c, w, h, s, hex('#b0713a')),
   lab_rail: (c, w, h) => G.guardRail(c, w, h),

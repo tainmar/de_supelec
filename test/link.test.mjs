@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { afterEach, beforeEach, test } from 'node:test';
 import { CLOSE_AGAIN, CLOSE_IDLE } from '../shared/constants.js';
-import { Link } from '../client/link.js';
+import { Link, newsOf } from '../client/link.js';
 
 const real = {}, KEY = 'a key';
 let now, timers, sockets, said;
@@ -217,4 +217,22 @@ test('what is over stays over', () => {
   assert.deepEqual(heard(), ['over 1006']);
   assert.equal(sockets.length, 1);
   assert.equal(timers.size, 0);
+});
+
+test('the server learns which team one chose during the cut, before it says what was told to the other', () => {
+  const link = enter();
+  sockets[0].cut();
+  link.keep({ t: 'team', team: 'T' }); link.keep({ t: 'team', team: 'CT' });
+  sockets[1].open();
+  assert.deepEqual(sockets[1].sent, [{ t: 'back', code: 'ABCDE', key: KEY }], 'it had left already');
+  sockets[1].cut();
+  pass(1500);
+  sockets[2].open();
+  assert.deepEqual(sockets[2].sent, [{ t: 'back', code: 'ABCDE', key: KEY, team: { t: 'team', team: 'CT', k: 2 } }]);
+});
+
+test('what is told again after a cut counts once, and one knows how long ago it was', () => {
+  const kill = { e: 'kill', at: 90 }, won = { e: 'msg', k: 'matchwin', at: 164 }, spawn = { e: 'spawn' };
+  assert.deepEqual(newsOf({ tk: 228, pev: [kill, won, spawn] }, 90), [{ ev: won, late: 1000 }, { ev: spawn, late: 0 }]);
+  assert.deepEqual(newsOf({ tk: 228 }, 90), []);
 });

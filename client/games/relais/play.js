@@ -9,14 +9,13 @@ import { Stage } from './stage.js';
 import { LEVELS, Screen, advice, handover } from './screen.js';
 import { Sounds } from './sounds.js';
 import { PLACE } from './index.js';
-import { CHOKED, PERFECT, beatOf, isDone, isLast, missed, swipe } from './rules.js';
+import { CHOKED, DOWN, PERFECT, UP, beatOf, blocked, isDone, missed, overdue } from './rules.js';
 
-const SWIPE = 180;       // ms left to a finger to become a swipe, on the tap that slams the glass
 const WAIT = 12000;      // ms at most for one's own body to come
 const FACES = 6, MORE = 5000; // so many different people around the table, and ms at most to wait for them once one is there oneself
 const SHOWN = [1200, 2400]; // ms from the end of a race to its panel: lost, and won, for one to see the glass on the head
-const LEARNT = 'relais.learnt', LEVEL = 'relais.level', WON = 'relais.won';
-const SLAMS = ['ArrowDown', 'ArrowRight', 'ArrowLeft', 'ArrowUp']; // the screen says the first; any of them is meant as one
+const LEARNT = 'relais.learnt', LEVEL = 'relais.level', WON = 'relais.won', BLOCKED = 'relais.glotte';
+const KEYS = ['Space', 'ArrowDown']; // the screen says the first
 const saved = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const save = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private browsing */ } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -26,7 +25,7 @@ const STUDENTS = LOOKS.map(([l]) => l).filter((l) => !/^prof/.test(l));
 export class Play {
   // on: { enter(), out(message) }: the player is in, and out by the doing of the game
   constructor(game, table, code, on) {
-    Object.assign(this, { game, table, code, on, race: null, stage: null, humans: [], waits: [], finger: null, ending: null, wish: null, offs: [], misses: [], level: Math.min(LEVELS.length - 1, Number(saved(LEVEL)) || 0), closed: false, in: false, tick: 0, tapping: false });
+    Object.assign(this, { game, table, code, on, race: null, stage: null, humans: [], waits: [], pressed: null, ending: null, wish: null, offs: [], misses: [], level: Math.min(LEVELS.length - 1, Number(saved(LEVEL)) || 0), closed: false, in: false, tick: 0, tapping: false });
     this.sounds = new Sounds(game.audio, [PLACE.at[0], PLACE.at[1], PLACE.at[2] + 50]);
     this.screen = new Screen(game.root, {
       leave: () => on.out(),
@@ -64,7 +63,7 @@ export class Play {
   learn(hello) {
     this.race = new Lesson({
       told: (...a) => this.told(...a),
-      missed: () => { this.sounds.slam(0.6); this.screen.shake = 1; this.screen.say('Encore !', this.game.phone ? 'Glisse le doigt sur le carré' : 'Flèche du bas sur le carré', 1500, 'missed'); },
+      missed: () => { this.sounds.slam(0.6); this.screen.shake = 1; this.screen.say('Encore !', this.game.phone ? 'Garde le doigt jusqu’au bout de la barre' : 'Garde espace jusqu’au bout de la barre', 1500, 'missed'); },
     });
     this.hello = hello;
     this.seats([hello.look], [0]);
@@ -89,7 +88,7 @@ export class Play {
       told: (...a) => this.told(...a),
       changed: (told) => { if (told?.passed === false) this.told(this.race.side, told, null); }, // the server has the last word
       start: () => this.start(),
-      lost: () => { this.finger = null; this.game.lost(); },
+      lost: () => { this.pressed = null; this.game.lost(); },
       close: (code) => { if (!this.closed) this.on.out(code === CLOSE_IDLE ? 'Sorti du relais : plus personne au verre.' : 'Connexion au relais perdue.'); },
     });
   }
@@ -144,7 +143,7 @@ export class Play {
   start() {
     const { race } = this;
     this.ending = race.state.over ? this.ending : null;
-    this.finger = null;
+    this.pressed = null;
     this.offs = []; this.misses = [];
     this.drank = false; // whether it has been their turn
     this.stage.start(race.teams);
@@ -160,8 +159,13 @@ export class Play {
     if (told.verdict === CHOKED) { if (mine) sounds.cough(); } else sounds.gulp(told.verdict, mine ? 1 : 0.3);
     if (!mine) return;
     if (before) screen.verdict(race.rules, before, told, now);
-    if (this.tapping && told.verdict !== CHOKED) this.offs.push(told.tick - (beatOf(race.rules, before, told.tick) ?? told.tick));
+    if (this.tapping && told.verdict !== CHOKED && told.passed === null) this.offs.push(told.tick - (beatOf(race.rules, before, told.tick) ?? told.tick));
     if (told.verdict === PERFECT) stage?.perfect();
+    if (told.held && before && blocked(race.rules, before) && !race.lesson) { // the whole glass in one gulp: said how, the first time
+      screen.say('Glotte bloquée !', saved(BLOCKED) ? 'Le verre d’un trait' : `Garde ${this.game.phone ? 'le doigt' : 'espace'}, lâche au bout de la barre`, 1600, 'kept');
+      save(BLOCKED, '1');
+      stage?.perfect();
+    }
     if (told.passed === null || race.lesson) return;
     if (told.passed === false) this.misses.push(before ? missed(race.rules, before, told) : 'late');
     const [title, sub, kind] = handover(race.rules, before, race.teams[side], !this.game.phone);
@@ -174,46 +178,45 @@ export class Play {
     box.addEventListener('pointerdown', (e) => {
       if (e.target.closest('button, .end') || e.button > 0) return;
       e.preventDefault();
-      this.down(when(e), e.pointerId, e.clientX, e.clientY);
+      try { box.setPointerCapture(e.pointerId); } catch { /* gone already */ }
+      this.down(when(e), e.pointerId);
     });
-    box.addEventListener('pointermove', (e) => {
-      const f = this.finger;
-      if (f?.id !== e.pointerId) return;
-      const way = swipe(e.clientX - f.x, e.clientY - f.y);
-      if (way) this.up(way);
-    });
-    for (const type of ['pointerup', 'pointercancel']) box.addEventListener(type, (e) => { if (this.finger?.id === e.pointerId) this.up(0); });
+    // a finger that leaves, whatever the way: lifted, taken by the system, out of the screen
+    for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) box.addEventListener(type, (e) => { if (this.pressed?.id === e.pointerId) this.up(when(e)); });
     // no zoom when one taps twice, no menu when one holds
-    box.addEventListener('touchstart', (e) => { if (!e.target.closest('button')) e.preventDefault(); }, { passive: false });
+    box.addEventListener('touchstart', (e) => { if (e.cancelable && !e.target.closest('button')) e.preventDefault(); }, { passive: false });
     box.addEventListener('contextmenu', (e) => e.preventDefault());
+    box.addEventListener('selectstart', (e) => e.preventDefault());
     this.key = (e) => {
       if (!this.in || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-      const way = SLAMS.includes(e.code) ? 1 : 0, on = e.target.closest?.('button');
+      const on = e.target.closest?.('button');
       if (e.code === 'Escape') this.on.out();
       else if (e.code === 'Enter' && !on && !this.screen.again.classList.contains('hidden')) this.again();
-      else if (e.code === 'Space' && !on) this.sip(when(e), 0);
-      else if (way) this.sip(when(e), way);
+      else if (KEYS.includes(e.code) && !on) this.down(when(e), e.code);
       else return;
       e.preventDefault(); e.stopPropagation();
     };
-    this.tells = () => this.tell(); // the page goes away
+    this.keyup = (e) => { if (this.pressed?.id === e.code) this.up(when(e)); };
+    this.tells = () => { this.drop(); this.tell(); }; // the page goes away
+    this.drop = () => { if (this.pressed) this.up(performance.now()); }; // a call, another window, the page in the background: nothing stays down
+    this.hidden = () => { if (document.hidden) this.drop(); };
     window.addEventListener('pagehide', this.tells);
+    window.addEventListener('blur', this.drop);
+    document.addEventListener('visibilitychange', this.hidden);
     document.addEventListener('keydown', this.key, true);
+    document.addEventListener('keyup', this.keyup, true);
   }
 
-  // On the tap that ends a glass one waits to know whether the finger goes somewhere; the time is that of the touch.
-  down(at, id, x, y) {
-    const { race } = this;
-    if (this.finger) this.up(0);
-    if (race?.ready && race.myTurn && isLast(race.rules, race.mine) && race.tick(performance.now()) > race.mine.beat - race.rules.paces[race.mine.pace] / 2) this.finger = { at, id, x, y };
-    else this.sip(at, 0);
-    this.game.touched(performance.now());
+  // id: the finger or the key, to know it when it leaves.
+  down(at, id) {
+    if (this.pressed) this.up(at);
+    this.pressed = { id };
+    this.sip(at, DOWN);
   }
 
-  up(way) {
-    const { at } = this.finger;
-    this.finger = null;
-    this.sip(at, way);
+  up(at) {
+    this.pressed = null;
+    this.sip(at, UP);
   }
 
   sip(at, way) {
@@ -234,21 +237,21 @@ export class Play {
   // ---- every picture
   update(dt) {
     const now = performance.now(), { race, stage, screen } = this;
-    if (this.finger && now - this.finger.at > SWIPE) this.up(0);
     if (!race?.ready || !stage) return;
     if (race.lesson && race.step(now)) { this.learnt(); return; }
     const tick = this.tick = race.tick(now), { teams, rules, side } = race;
+    if (race.myTurn && overdue(rules, race.mine, tick)) { this.tapping = true; race.tap(now, UP); this.tapping = false; this.pressed = null; } // too late whatever the finger does now
     if (stage.gather()) { screen.veil.classList.remove('on'); stage.spare(); }
     stage.draw(teams, tick, dt, (s, kept) => { this.sounds.slam(s === side ? 1 : 0.35); if (s === side && kept !== null) this.sounds.relay(kept); });
     const team = teams[side], over = race.state.over, begin = this.begin(rules);
     this.drank ||= !over && race.myTurn && tick > team.beat;
-    if (!over) this.sounds.follow({ beat: team.beat, every: rules.paces[team.pace], tick, now, rate: rules.rate, from: race.state.start, start: begin, until: isDone(rules, team) ? tick : Infinity });
+    if (!over && !isDone(rules, team)) this.sounds.next({ beat: team.beat, every: rules.paces[team.pace], tick, now, rate: rules.rate }); else this.sounds.hush();
     if (this.ending && !stage.over) { stage.end(this.ending.m.won, tick); this.sounds.hush(); this.sounds.end(this.ending.m.won === side); }
     if (this.ending && now > this.ending.at && !this.ending.shown) { const idle = this.drank && !this.offs.length; this.ending.shown = true; screen.finish(this.ending.m, side, rules, this.alone, this.level, this.first, advice(rules, this.offs, !idle ? '' : `${this.game.phone ? 'Touche l’écran' : 'Appuie sur espace'} quand une gorgée arrive dans le rond.`, this.misses, !this.game.phone), idle); if (this.first) { save(WON, '1'); this.first = false; } }
     if (this.wish && this.ending?.shown) screen.wished(`${this.wish.name} veut sa revanche : départ dans ${Math.max(0, Math.ceil((this.wish.until - now) / 1000))} s`);
     this.words(race, team, tick, begin);
     screen.score(rules, [team, teams[1 - side]], !race.lesson);
-    screen.track(rules, team, tick, now, dt, { turn: race.myTurn, tag: (glass) => this.whose(glass), over: over || screen.veil.classList.contains('on') || (!race.lesson && this.waiting), show: !!race.lesson });
+    screen.track(rules, team, tick, now, dt, { turn: race.myTurn, tag: (glass) => this.whose(glass), drinks: (glass) => !race.lesson && this.holder(glass) === race.slot, over: over || screen.veil.classList.contains('on') || (!race.lesson && this.waiting), show: !!race.lesson });
   }
 
   begin(rules) { return this.race.state.start + rules.countIn * rules.paces[0]; }
@@ -308,7 +311,10 @@ export class Play {
     this.stage?.dispose();
     this.screen.dispose();
     window.removeEventListener('pagehide', this.tells);
+    window.removeEventListener('blur', this.drop);
+    document.removeEventListener('visibilitychange', this.hidden);
     document.removeEventListener('keydown', this.key, true);
+    document.removeEventListener('keyup', this.keyup, true);
     this.table.glasses.lay();
   }
 }

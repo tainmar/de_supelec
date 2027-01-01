@@ -4,14 +4,15 @@ import * as THREE from '/vendor/three.module.js';
 import { personReady } from '../../render/players.js';
 import { quality } from '../../state.js';
 import { nightfall } from '../../render/evening.js';
-import { CHOKED } from './rules.js';
+import { CHOKED, held } from './rules.js';
 import { EMPTY, FULL, GLASS, SEATS, STAND, spot } from './table.js';
 import { Body, atMouth, clamp, smooth } from './people.js';
 import { Crowd } from './crowd.js';
 
 const SIP = 5, SLAM = 12;                 // ticks: how long the glass stays tilted for the last sip, and until it hits the table
-const LIFT = 22;                          // then the next one is up
-const AGAIN = 7;                          // for the hand of whoever drinks two in a row to go from one to the other
+const LIFT = 14;                          // then the next one is up, sooner when its first gulp is due sooner
+const TRAVEL = 10;                        // units up or down that make a lift or a descent of a glass, for who counts them
+const AGAIN = 3;                          // for the hand of whoever drinks two in a row to go from one to the other
 const PATIENCE = 9000;                    // ms for a body to come; then another one stands in for it
 // Lying and upright: where the camera is and looks from the place of who drinks, how much it shows across there, and at the end
 const VIEW = [{ from: [-38, 104, 112], to: [4, 47, -14], across: 172, all: 184 }, { from: [-34, 112, 108], to: [0, 50, -14], across: 72, all: 100 }];
@@ -22,7 +23,7 @@ const mix = (a, b, k) => a + (b - a) * k;
 class Line {
   constructor(rules, team) {
     this.rules = rules;
-    this.glasses = rules.drinkers.map(() => ({ from: Infinity, to: null, kept: null, sips: [] }));
+    this.glasses = rules.drinkers.map(() => ({ from: Infinity, to: null, kept: null, sips: [], lifts: 0, drops: 0, apart: 0 }));
     this.glasses[0].from = team.beat - 1.5 * rules.paces[team.pace];
     this.told = null;
     this.follow(team);
@@ -32,7 +33,7 @@ class Line {
     const { glasses, rules } = this, { told } = team;
     this.team = team;
     glasses.forEach((g, i) => {
-      if (i >= team.glass) { g.to = null; g.kept = null; if (i > team.glass) { g.from = Infinity; g.sips = []; } return; }
+      if (i >= team.glass) { g.to = null; g.kept = null; if (i > team.glass) { g.from = Infinity; g.sips = []; g.moved = null; g.lifts = g.drops = g.apart = 0; } return; }
       if (g.to !== null) return;
       const seen = i === team.glass - 1 && told?.passed !== null && told;
       g.to = seen ? told.tick : -Infinity;
@@ -41,7 +42,11 @@ class Line {
     });
     if (told && told.tick !== this.told?.tick) {
       const g = glasses[told.passed === null ? team.glass : team.glass - 1], last = g?.sips.at(-1);
-      if (g && told.verdict !== CHOKED) g.sips.push({ tick: told.tick, was: last ? last.left : rules.glass, left: told.passed === null ? team.left : 0 });
+      const down = held(rules, team);
+      // a long gulp empties what is left while the finger is down, and no further: let go too early, some stays in the glass
+      if (g && down) g.sips.push({ tick: told.tick, was: team.left, left: 0, over: Math.max(1, down.until - told.tick), until: Infinity });
+      else if (g && last?.over) last.until = told.tick;
+      else if (g && told.verdict !== CHOKED) g.sips.push({ tick: told.tick, was: last ? last.left : rules.glass, left: told.passed === null ? team.left : 0 });
     }
     if (told?.verdict === CHOKED) this.choked = told.tick;
     this.told = told;
@@ -53,6 +58,7 @@ class Line {
   level(i, tick) {
     const g = this.glasses[i], sip = g.sips.at(-1);
     if (!sip) return g.to === null ? 1 : 0;
+    if (sip.over) return mix(sip.was, sip.left, clamp((Math.min(tick, sip.until) - sip.tick) / sip.over)) / this.rules.glass;
     return mix(sip.was, sip.left, smooth((tick - sip.tick) / 11)) / this.rules.glass;
   }
 
@@ -150,7 +156,7 @@ export class Stage {
     const { drinkers } = this.rules, { team } = line, side = b.place < 3 ? 0 : 1, all = this.table.glasses.all, back = b.root.rotation.y !== 0 ? -1 : 1;
     const own = drinkers.map((s, i) => i).filter((i) => drinkers[i] === seat);
     // The glass their hand is on: the one just put down until they let go of it, else the one they drink or drink next.
-    let i = own.find((g) => line.glasses[g].to !== null && tick < line.glasses[g].to + SLAM + 7) ?? own.find((g) => line.glasses[g].to === null);
+    let i = own.find((g) => line.glasses[g].to !== null && tick < line.glasses[g].to + SLAM + AGAIN) ?? own.find((g) => line.glasses[g].to === null);
     const last = drinkers.length - 1, crowned = seat === drinkers[last] && line.glasses[last].to !== null;
     if (crowned) i = last;
     const g = i === undefined ? null : line.glasses[i], next = g && g.to === null && (i === team.glass || i === team.glass + 1 && drinkers[team.glass] !== seat);
@@ -159,7 +165,7 @@ export class Stage {
 
     const drinker = drinkers[Math.min(team.glass, last)];
     if (drinker !== seat) act.look = (drinker > seat ? 1 : -1) * back * -0.95;
-    const active = g && (next || g.to !== null && (tick < g.to + SLAM + 7 || i === last));
+    const active = g && (next || g.to !== null && (tick < g.to + SLAM + AGAIN || i === last));
     const home = over && active && g.to === null ? smooth((tick - this.over.tick - 4) / 20) : 0; // it ends in the middle of a glass: they put it down
     if (active) {
       act.reach = 1;
@@ -170,7 +176,7 @@ export class Stage {
       const put = { at: table, turn: new THREE.Quaternion() };
       world(put);
       const since = tick - g.from, sip = g.sips.at(-1), k = sip ? tick - sip.tick : Infinity, level = line.level(i, tick);
-      const pouring = Math.atan2(GLASS.high * (1 - 0.86 * level), GLASS.wide * 1.1), gulp = smooth(k / 4) * (1 - smooth((k - 13) / 11));
+      const pouring = Math.atan2(GLASS.high * (1 - 0.86 * level), GLASS.wide * 1.1), gulp = smooth(k / 4) * (sip?.over ? 1 : 1 - smooth((k - 13) / 11)); // a long gulp does not stop
       const done = g.to === null ? -1 : tick - g.to;
       if (done < 0 && since < 0) { // the hand is on it: ready
         act.lean = 0.27; act.table = 1; act.look *= 0.8;
@@ -179,7 +185,8 @@ export class Stage {
       } else if (done < 0) {
         // Lifted once, and it stays at the lips until it is empty: a sip is a gulp, the glass and the head tip a little
         // further back as it empties. The arm only comes down to slam it.
-        const up = smooth(since / LIFT);
+        const lift = clamp(i === team.glass ? team.beat - this.rules.windows[2] - g.from : LIFT, 4, LIFT), up = smooth(since / lift); // at the lips for the first gulp, even an early one
+        g.lift = lift;
         act.lean = 0.27 * (1 - up);
         act.back = up * (0.06 + 0.12 * (1 - level) + gulp * 0.1);
         act.quick = 14;
@@ -211,6 +218,11 @@ export class Stage {
         const o = typeof place === 'function' ? place(head) : place;
         if (home && o !== put) { o.at.lerp(put.at, home); o.turn.slerp(put.turn, home); }
         if (o !== put) { // where the glass really is, in the space of the table
+          // for who checks the gesture: how far the rim is from the lips between the first gulp and the slam, and how many times the glass goes up and down
+          if (g.to === null && !home && sip && tick >= Math.max(g.sips.find((n) => n.tick > -Infinity)?.tick, g.from + g.lift)) g.apart = Math.max(g.apart, v2.set(0, GLASS.high - 0.35, GLASS.wide * 0.7).applyQuaternion(o.turn).add(o.at).distanceTo(head.mouth));
+          const y = o.at.y, m = g.moved ??= { low: y, high: y, way: 0 };
+          if (m.way <= 0 && y > m.low + TRAVEL) { m.way = 1; m.high = y; g.lifts++; } else if (m.way >= 0 && y < m.high - TRAVEL) { if (m.way) g.drops++; m.way = -1; m.low = y; }
+          if (m.way > 0) m.high = Math.max(m.high, y); else m.low = Math.min(m.low, y);
           glass.at.set(o.at.x * back + b.root.position.x, o.at.y + b.root.position.y * (1 - home), o.at.z * back + b.root.position.z); // it hops with them
           glass.turn.copy(o.turn);
           if (back < 0) glass.turn.set(-o.turn.x, o.turn.y, -o.turn.z, o.turn.w); // half a turn around the vertical

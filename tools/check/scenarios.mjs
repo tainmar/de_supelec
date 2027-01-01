@@ -110,15 +110,16 @@ async function heavyViews(phone, tell) {
   return seen;
 }
 
-// The « Trophée Ricard », as whoever drinks sees it: how many ticks until a sip is due in the ring, whether that one slams the glass
-// (`way`), and the slam as the track shows it now, if it does. Null while it opens, or when a neighbour drinks.
+// The « Trophée Ricard », as whoever drinks sees it: how many ticks until a sip is due in the ring, how long the finger stays down
+// on that one (`hold`, 0 for a sip), and the glasses whose long gulp the track shows now with what it asks. Null while it opens, or when a neighbour drinks.
 const glass = () => {
   const { visit: v } = window.__S.games.get('relais'), r = v?.race;
   if (!r?.ready || !v.stage?.seats.every(Boolean) || v.screen.veil.classList.contains('on')) return null;
   if (r.state.over) return { over: true };
   const { mine, rules } = r, every = rules.paces[mine.pace], tick = r.lesson ? v.tick : r.tick(performance.now()), since = tick - mine.beat;
-  const slam = v.screen.shown?.find((n) => n.slam && n.label) ?? null;
-  return r.myTurn ? { left: since < 0 ? -since : (every - since % every) % every, late: since < 0 ? Infinity : since % every, glass: mine.glass, way: mine.left <= rules.sips[0] ? 1 : 0, lesson: !!r.lesson, tick, every, slam } : null;
+  const slams = (v.screen.shown ?? []).filter((n) => n.slam && n.label).map((n) => n.glass);
+  const hold = (mine.pace >= rules.glotte && mine.left === rules.glass ? rules.block : mine.left <= rules.sips[0] ? 1 : 0) * every;
+  return r.myTurn ? { left: since < 0 ? -since : (every - since % every) % every, late: since < 0 ? Infinity : since % every, glass: mine.glass, hold, way: hold ? 1 : 0, down: !!mine.told?.held, lesson: !!r.lesson, tick, every, slams } : null;
 };
 // What is wrong with the track: it is whole on the screen, between the thumbs, clear of everything else that is written there,
 // and what is owed next is on it.
@@ -130,17 +131,17 @@ const trackOff = () => {
     const e = screen.box.querySelector(other), q = e.getBoundingClientRect();
     if (e.checkVisibility() && q.width && Math.min(r.right, q.right) > Math.max(r.left, q.left) && Math.min(r.bottom, q.bottom) > Math.max(r.top, q.top)) out.push(`the track is under ${other}: ${where}`);
   }
-  const owed = screen.shown.filter((n) => n.x > 0 && n.x < r.width);
+  const owed = screen.shown.filter((n) => (n.x > 0 || n.end > 0) && n.x < r.width); // a long gulp is there until its end
   if (!owed.length) out.push('nothing of what is owed is on the track');
-  const ends = mine.glass === rules.drinkers.length - 1 && mine.left <= rules.sips[0]; // the last slam: nothing comes after it
-  if (owed.length && !ends && !owed.some((n) => n.x > 60)) out.push('only what is due now is on the track: nothing is seen coming');
+  const ends = mine.glass === rules.drinkers.length - 1 && (mine.left <= rules.sips[0] || mine.pace >= rules.glotte); // the last gulp: nothing comes after it
+  if (owed.length && !ends && !owed.some((n) => n.x > 60 || (n.slam && n.end > 60))) out.push('only what is due now is on the track: nothing is seen coming');
   return out;
 };
-const WAYS = [[0, 0], [0, 60]]; // no swipe, and a swipe: down, as the track shows it
-async function sip(phone, way = 0) {
+// A thumb comes down, stays for `hold` ticks, which `wait(ticks)` lets go by, and leaves. mid(): called halfway.
+async function sip(phone, hold = 0, wait = null, mid = null) {
   const x = phone.width * 0.85, y = phone.height * 0.6; // where a thumb is
   await phone.down(3, x, y);
-  if (way) await phone.move(3, x + WAYS[way][0], y + WAYS[way][1]);
+  if (hold) { await wait(Math.floor(hold / 2)); await mid?.(); await wait(hold - Math.floor(hold / 2)); }
   await phone.up(3);
 }
 // The table as this page has it.
@@ -1264,7 +1265,7 @@ export const SCENARIOS = {
   },
 
   // The « Trophée Ricard »: from the table of the coopé, the lesson, then a whole race against the first-year students, each
-  // sip a touch when it is in the ring, each glass slammed by a swipe; another race; and back to the campus.
+  // sip a touch when it is in the ring, each glass ended by a thumb kept down and let go on the beat; another race; and back to the campus.
   async relais(phone, { shot, note, tell }) {
     await phone.enter('Soif'); await phone.settle();
     await phone.stand([-5842, 3360, 64], 270, 5);
@@ -1273,13 +1274,17 @@ export const SCENARIOS = {
     await phone.tap('.t-action');
     const step = 1000 / 60, seen = { lesson: 0, race: 0, glasses: new Set() }, coming = new Map(); // since when the slam of each glass is on the track
     let last = null, most = null;
+    const look = (now) => { for (const g of now?.slams ?? []) if (!coming.has(`${now.lesson}${g}`)) coming.set(`${now.lesson}${g}`, now.tick); };
+    // while the thumb is down too, one sees what comes next
+    const wait = async (ticks) => { for (let left = ticks; left > 0; left -= 8) { await phone.frames(Math.min(8, left), step); look(await phone.page.evaluate(glass)); } };
     for (let i = 0; i < 900; i++) {
       const now = await phone.page.evaluate(glass);
       if (now?.over) break;
       if (!now) { await phone.frames(2, step); continue; }
       if (now.lesson && !seen.lesson) { await phone.frames(1, 0.001, { drawn: true }); await shot('lesson'); assert.equal(await text(phone, '.relais .lesson p'), 'Tape quand une gorgée arrive dans le rond.'); }
       const key = `${now.lesson}${now.glass}`;
-      if (now.slam && !coming.has(key)) coming.set(key, now.tick);
+      look(now);
+      if (now.down) { await phone.frames(1, step); continue; }
       if (now.left > 1 && now.late > 1) { await phone.frames(Math.max(1, Math.floor(now.left)), step); continue; }
       if (!now.lesson && now.way && now.glass === 0) { await phone.frames(1, 0.001, { drawn: true }); await shot('last sip'); assert.deepEqual(await misplaced(phone, '.relais'), []); }
       if (!now.lesson && now.way && now.glass === 2) {
@@ -1292,8 +1297,8 @@ export const SCENARIOS = {
       if (!now.lesson && now.way && now.glass === 1) { most = await phone.hide(); for (const [k, v] of Object.entries(most)) tell(k, v); } // everybody is there
       assert.deepEqual(await phone.page.evaluate(trackOff), []);
       // nobody has to guess what a glass ends with: the slam has been on the track, with what it asks, for a beat and a half at least
-      if (now.way) assert.ok(now.tick - coming.get(key) >= Math.max(80, 1.5 * now.every), `the slam of glass ${now.glass} was only seen coming for ${Math.round(now.tick - (coming.get(key) ?? now.tick))} ticks`);
-      await sip(phone, now.way);
+      if (now.way) assert.ok(now.tick - coming.get(key) >= Math.max(80, 1.5 * now.every), `the long gulp of glass ${now.glass} was only seen coming for ${Math.round(now.tick - (coming.get(key) ?? now.tick))} ticks`);
+      await sip(phone, now.hold, wait, !now.lesson && now.glass === 0 ? async () => { await phone.frames(1, 0.001, { drawn: true }); await shot('held'); assert.deepEqual(await phone.page.evaluate(trackOff), []); } : null);
       seen[now.lesson ? 'lesson' : 'race']++;
       if (!now.lesson) seen.glasses.add(now.glass);
       await phone.frames(4, step);
@@ -1304,6 +1309,15 @@ export const SCENARIOS = {
     assert.deepEqual([...seen.glasses], [0, 1, 2, 3, 4, 5], 'alone, one drinks the six glasses');
     assert.equal(last.teams[0][0], 6);
     assert.ok(last.teams[0][2] >= 30 && last.teams[0][3] === 6, `touches on the beat are perfect and hand over: ${last.teams[0]}`);
+    // The glass stays at the lips: lifted once, down once to be slammed, and between the first gulp and the slam its rim does
+    // not leave the mouth. For the computers too.
+    const gestures = await phone.page.evaluate(() => { const { stage } = window.__S.games.get('relais').visit; return stage.lines.map((line) => line.glasses.slice(0, line.team.glass).map((g) => [g.lifts, g.drops, Math.round(g.apart * 100) / 100])); });
+    gestures.forEach((glasses, side) => glasses.forEach(([lifts, drops, apart], i) => {
+      assert.ok(apart < 1.2, `team ${side}, glass ${i}: its rim was ${apart} units from the lips while they drank`);
+      if (i < 5) assert.deepEqual([lifts, drops], [1, 1], `team ${side}, glass ${i}: lifted ${lifts} times, down ${drops} times`);
+    }));
+    assert.equal(gestures[0].length, 6);
+    note(`rim to lips, at most: ${Math.max(...gestures.flat().map((g) => g[2]))} units (a glass is 5.4 high)`);
     assert.ok(last.teams[1][0] < 6, 'and win against the first-year students');
     for (let i = 0; i < 15; i++) { // the winner jumps for joy, the last glass on the head and not in it
       await phone.seconds(0.16);
@@ -1357,7 +1371,8 @@ export const SCENARIOS = {
           const now = await one.page.evaluate(glass);
           if (now?.over || now?.glass) return;
           if (!now || (now.left > 8 && now.late > 4)) { await sleep(8); continue; }
-          await sip(one, now.way);
+          if (now.down) { await sleep(8); continue; }
+          await sip(one, now.hold, (ticks) => sleep(ticks * 1000 / 60));
           await sleep(300);
         }
       };
@@ -1410,10 +1425,11 @@ export const SCENARIOS = {
         note(`the room of the relay: ${at.crowd.length} watch, ${most.draws} draw calls and ${most.triangles} triangles`);
         await phone.frames(1, 0.001, { drawn: true }); await shot('room');
       }
-      await sip(phone, spoilt ? 0 : now.way);
+      if (now.down) { await phone.frames(1, step); continue; }
+      await sip(phone, spoilt ? Math.floor(now.hold / 3) : now.hold, (ticks) => phone.frames(ticks, step)); // spoilt: the thumb leaves too early
       await phone.frames(3, step);
       if (last && now.glass === 1) assert.deepEqual([await text(phone, '.relais .word b'), await text(phone, '.relais .word span'), await text(phone, '.relais .mine .pace')], ['Relais !', 'Élan ×3 : ça accélère', 'Élan ×3'], 'a handover on the beat says what it brings');
-      if (spoilt) assert.deepEqual([await text(phone, '.relais .word b'), await text(phone, '.relais .word span'), await text(phone, '.relais .mine .pace')], ['Relais raté', 'Glisse le doigt pour claquer le verre · élan perdu', 'Élan ×1'], 'a spoilt handover says why, and what it costs');
+      if (spoilt) assert.deepEqual([await text(phone, '.relais .word b'), await text(phone, '.relais .word span'), await text(phone, '.relais .mine .pace')], ['Relais raté', 'Lâché trop tôt : le verre n’était pas vide · élan perdu', 'Élan ×1'], 'a spoilt handover says why, and what it costs');
       if (last && !spoilt && now.glass === 1) { await phone.frames(22, step); kept = await room(); await phone.frames(1, 0.001, { drawn: true }); await shot('kept'); }
       if (spoilt) { await phone.frames(30, step); missed = await room(); await phone.frames(1, 0.001, { drawn: true }); await shot('missed'); }
     }

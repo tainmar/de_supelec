@@ -4,7 +4,7 @@ import { Link } from '../../link.js';
 import { Clock } from './clock.js';
 import { isDone, read, tap } from './rules.js';
 
-const same = (a, b) => a?.tick === b?.tick && a?.verdict === b?.verdict && a?.passed === b?.passed;
+const same = (a, b) => a?.tick === b?.tick && a?.verdict === b?.verdict && a?.passed === b?.passed && a?.held === b?.held;
 
 export class Race {
   // on: { text(message), told(side, what, team before), changed(what): it was not what we had said, start(), lost(), close(code) }
@@ -52,7 +52,7 @@ export class Race {
   // The tick now, as the server counts them. Without news from it, time stands still.
   tick(now) { return this.stopped ?? this.clock.at(now); }
 
-  // A touch, at that time of the page. way: 0 a sip, else a swipe. What it did, null when it is not known here.
+  // A finger comes down or leaves (DOWN, UP of rules.js), at that time of the page. What it did, null when it is not known here.
   tap(at, way) {
     if (!this.ready || this.link.lost) return null;
     const tick = this.clock.when(at), number = ++this.number, b = new DataView(new ArrayBuffer(9)), turn = this.myTurn;

@@ -27,7 +27,7 @@ export function handover(rules, before, after, keys = false) {
   const { told } = after;
   if (isDone(rules, after)) return ['Cul sec !', told.passed ? 'Le dernier verre finit sur la tête' : '', 'kept'];
   if (told.passed) return after.pace >= rules.glotte && !(before?.pace >= rules.glotte) ? ['Relais !', `Élan ×${after.pace + 1} : glotte bloquée, le verre d’un trait`, 'kept'] : ['Relais !', `Élan ×${after.pace + 1} : ça accélère`, 'kept'];
-  const why = { start: 'Longue gorgée partie à côté du rond', early: 'Lâché trop tôt : le verre n’était pas vide', late: 'Lâché trop tard' }[before ? missed(rules, before, told) : 'late'];
+  const why = { start: 'Longue gorgée partie à côté du rond', early: 'Lâché trop tôt : le verre n’était pas vide', late: 'Lâché trop tard' }[before ? missed(rules, before, told) : ''] ?? 'Verre claqué hors du rythme';
   return ['Relais raté', before?.pace ? `${why} · élan perdu` : why, 'missed'];
 }
 
@@ -36,7 +36,7 @@ export function handover(rules, before, after, keys = false) {
 export function advice(rules, offs, idle = '', misses = [], keys = false) {
   if (!offs.length) return idle;
   const count = (why) => misses.filter((m) => m === why).length, [start, early, late] = ['start', 'early', 'late'].map(count);
-  if (misses.length > 1 || (misses.length && offs.length < 12)) {
+  if (misses.length > 1) {
     if (early >= late && early >= start) return `Relais ratés : garde ${keys ? 'espace enfoncée' : 'le doigt'} jusqu’à ce que le bout de la barre soit dans le rond.`;
     if (late >= start) return `Relais ratés : lâche ${keys ? 'espace' : 'le doigt'} dès que le bout de la barre est dans le rond.`;
     return 'Relais ratés : la barre se commence pile dans le rond.';
@@ -120,8 +120,8 @@ export class Screen {
 
   // The track: the sips our team owes come from the right, each one is due when it is in the ring, and the one that slams the
   // glass looks like nothing else. team: ours; turn: whether this glass is ours to drink; tag(glass): whose it is, in a word;
-  // show: a finger shows what to do.
-  track(rules, team, tick, now, dt, { turn, tag, over = false, show = false }) {
+  // drinks(glass): whether it is ours too; show: a finger shows what to do.
+  track(rules, team, tick, now, dt, { turn, tag, drinks = () => turn, over = false, show = false }) {
     if (now > (this.wordEnds ?? Infinity)) { this.word.classList.remove('on'); this.wordEnds = undefined; }
     const upright = innerHeight > innerWidth, wide = Math.round(upright ? innerWidth - 24 : Math.max(300, Math.min(640, innerWidth * 0.66))), high = TRACK.high;
     const ratio = Math.min(2, devicePixelRatio || 1), c = this.ink;
@@ -131,7 +131,7 @@ export class Screen {
     const done = isDone(rules, team);
     this.lane.classList.toggle('hidden', over || done);
     this.flash *= Math.exp(-dt * 9); this.shake *= Math.exp(-dt * 7);
-    this.shown = []; // what is on the track now, for whoever checks it: { tick, slam, x, label }
+    this.shown = []; // what is on the track now, for whoever checks it: { tick, glass, slam: it is a long gulp, long, x, end, label }
     if (over || done) return;
     const { lane, ring: R, at: x0 } = TRACK, y = high - lane / 2 - 6, every = rules.paces[team.pace], far = rules.paces[0] * (wide < 420 ? 2.5 : TRACK.beats), per = (wide - x0 - 22) / far;
     const x = (t) => x0 + (t - tick) * per, faint = turn ? 1 : 0.5, keys = !this.phone, above = y - lane / 2 - 14;
@@ -161,7 +161,7 @@ export class Screen {
       if (!of.length) continue;
       c.globalAlpha = 0.3 * faint; c.strokeStyle = DRINK; c.lineWidth = 6;
       c.beginPath(); c.moveTo(Math.max(x0, x(of[0].tick)), y); c.lineTo(end ? x(end.tick) : wide, y); c.stroke();
-      if (end) this.bar(c, x(end.tick), x(end.tick + end.long), y, wide, g === team.glass ? faint : 0.55, false);
+      if (end && !end.down) this.bar(c, x(end.tick), x(end.tick + end.long), y, wide, g === team.glass ? faint : 0.55, false);
     }
     c.restore();
     // the ring: where a sip is due
@@ -173,13 +173,13 @@ export class Screen {
     // what is owed, the nearest last so that it is on top
     for (let i = owed.length - 1; i >= 0; i--) {
       const n = owed[i], nx = x(n.tick), mine = n.glass === team.glass;
-      const gone = Math.max(0, Math.min(1, (tick - n.tick - rules.windows[POOR]) / 8)), alpha = (1 - gone) * (mine ? faint : 0.55);
+      const gone = n.down ? 0 : Math.max(0, Math.min(1, (tick - n.tick - rules.windows[POOR]) / 8)), alpha = (1 - gone) * (mine ? faint : 0.55);
       if (nx > wide - 8 || alpha <= 0) continue;
       const first = owed.findIndex((o) => o.glass === n.glass) === i, last = n.glass === rules.drinkers.length - 1, end = n.tick + n.long;
-      const label = !n.long || !mine || !turn ? (first && !mine ? tag(n.glass) : '')
+      const label = !n.long || !(mine ? turn : drinks(n.glass)) ? (first && !mine ? tag(n.glass) : '')
         : n.down ? (end - tick <= every * 0.6 ? 'LÂCHE !' : 'TIENS…')
         : (last ? 'CUL SEC : ' : n.whole ? 'GLOTTE BLOQUÉE : ' : '') + (keys ? 'GARDE ESPACE' : 'APPUIE ET TIENS');
-      this.shown.push({ tick: n.tick, slam: !!n.long, long: n.long, end: x(end), x: nx, label });
+      this.shown.push({ tick: n.tick, glass: n.glass, slam: !!n.long, long: n.long, end: x(end), x: nx, label });
       c.globalAlpha = alpha;
       if (n.long) {
         if (n.down) this.bar(c, x0, Math.max(x0, x(end)), y, wide, 1, true, now);

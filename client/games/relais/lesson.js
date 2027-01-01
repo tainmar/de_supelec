@@ -1,13 +1,13 @@
 // The first time, one learns by drinking: twelve seconds at most, before any server is asked. It is a race like the other as far
 // as the picture is concerned (race.js), but on numbers of its own: slower, wider, and nobody is against us.
-import { beatOf, isDone, isLast, tap } from './rules.js';
+import { DOWN, UP, beatOf, held, isDone, isLast, tap } from './rules.js';
 
-const RULES = { rate: 60, paces: [64, 50], windows: [5, 10, 16], sips: [10, 10, 10, 6], glass: 40, drinkers: [0, 1], countIn: 2, gap: 2 };
-const LONGEST = 11.5 * RULES.rate, NOT_YET = 1e6; // ticks
+const RULES = { rate: 60, paces: [64, 50], windows: [5, 10, 16], sips: [10, 10, 10, 6], glass: 40, drinkers: [0, 1], countIn: 2, gap: 2, release: 14, glotte: 9, block: 9 };
+const LONGEST = 13 * RULES.rate, NOT_YET = 1e6; // ticks
 // What to do now, with a finger and with a keyboard; then what it brought.
 export const TEXTS = [
   ['Tape quand une gorgée arrive dans le rond.', 'Appuie sur espace quand une gorgée arrive dans le rond.'],
-  ['Verre fini : glisse le doigt vers le bas pour le claquer.', 'Verre fini : flèche du bas pour le claquer.'],
+  ['La barre : appuie, garde le doigt, lâche quand le bout est dans le rond.', 'La barre : garde espace enfoncée, lâche quand le bout est dans le rond.'],
   ['Le verre claque, le voisin démarre. En rythme : l’élan monte, on boit plus vite.'],
 ];
 
@@ -27,9 +27,11 @@ export class Lesson {
   tap(at, way) {
     if (!this.myTurn) return null;
     const { mine } = this, tick = Math.max(0, Math.round(this.tick(at)));
-    if (isLast(RULES, mine)) {
-      const after = tap(RULES, mine, tick, way);
-      if (after.told?.passed === false && !this.missed) { this.missed = true; this.on.missed(); return null; } // one more try
+    if (way === UP && held(RULES, mine) && !this.missed && tap(RULES, mine, tick, UP).told.passed === false) { // one more try, on the next beat
+      this.missed = true;
+      this.teams[0] = { ...mine, told: null, beat: beatOf(RULES, mine, tick) + RULES.paces[mine.pace] };
+      this.on.missed();
+      return null;
     }
     return this.sip(tick, way);
   }
@@ -49,7 +51,7 @@ export class Lesson {
       const beat = beatOf(RULES, mine, Math.round(tick));
       if (beat !== null && tick >= beat && mine.told?.tick !== beat) {
         if (isLast(RULES, mine)) return true;
-        this.sip(beat, 0);
+        this.sip(beat, DOWN);
       }
     }
     return tick > LONGEST;

@@ -65,6 +65,7 @@ export class Occlusion {
     }
     if (asked.at(-1).length) asked.push([]);
     look.setFromMatrixColumn(camera.matrixWorld, 2);
+    const pixel = 2 / (camera.projectionMatrix.elements[5] * gl.drawingBufferHeight); // how wide one is, for each unit of distance
     let fresh = 0;
     for (const item of items) {
       const { mesh } = item;
@@ -82,7 +83,11 @@ export class Occlusion {
       // A wall hides what one sees of it at the edge of the picture. Once one has turned, the rest of it is there too.
       if (item.cut && item.valid && item.look.dot(look) < STILL) item.hidden = item.valid = false;
       if (!item.waiting) mesh.visible = !item.valid && fresh++ < FRESH || (this.frame + item.turn) % (!item.hidden ? SEEN : item.box.distanceToPoint(eye) > AFAR ? HIDDEN * 2 : HIDDEN) === 0;
-      if (mesh.visible) item.cut = isCut(frustum, item.box);
+      if (!mesh.visible) continue;
+      item.cut = isCut(frustum, item.box);
+      // Far away, the box is smaller than a pixel, and the card rounds the corners of both: the object would hide its own box, and be
+      // drawn, then not, for ever.
+      item.box.getSize(mesh.scale).addScalar(item.box.distanceToPoint(eye) * pixel);
     }
   }
 

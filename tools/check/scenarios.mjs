@@ -717,6 +717,39 @@ export const SCENARIOS = {
     } finally { other.close(); }
   },
 
+  // Two quick taps on the button of the moment open what it says: the second one does not press what has just come under the thumb.
+  async twice(phone, { shot }) {
+    await phone.enter('Camille');
+    await phone.settle();
+    const twice = async (pause) => {
+      const [x, y] = await phone.middle('.t-action');
+      for (let i = 0; i < 2; i++) { await phone.down(9, x, y); await phone.frames(3); await phone.up(9); await phone.seconds(pause); }
+      await phone.seconds(0.6);
+    };
+    const pc = await phone.page.evaluate(() => ({ at: [...window.__S.pc.at], yaw: window.__S.pc.yaw }));
+    for (const pause of [0.06, 0.16, 0.32]) {
+      await phone.stand([-768, -1568, 266], -90); await phone.seconds(0.5);
+      assert.equal(await text(phone, '.t-action'), 'Passer un examen');
+      await twice(pause);
+      assert.equal(await text(phone, '#examTitle'), 'Examens', `two taps ${pause} s apart begin an exam`);
+      for (const [width, height] of [[667, 375], [844, 390]]) {
+        await phone.page.setViewportSize({ width, height }); await sleep(100); await phone.frames(3);
+        const { y, height: h } = await phone.page.locator('#examButtons button').boundingBox();
+        assert.ok(y >= 0 && y + h <= height, `the way out is at ${Math.round(y)} on a screen of ${height}`);
+      }
+      await phone.frames(1, 16, { drawn: true }); await shot('exams');
+      await phone.page.setViewportSize({ width: phone.width, height: phone.height }); await sleep(100); await phone.frames(3);
+      await phone.tap('#examButtons button');
+      assert.ok(!await phone.visible('#examMenu'));
+
+      await phone.stand(pc.at, pc.yaw); await phone.seconds(0.5);
+      await twice(pause);
+      assert.ok(await phone.visible('#pcMenu') && await phone.page.evaluate(() => window.__S.stroll && window.__S.connected), `two taps ${pause} s apart start a match`);
+      await phone.tap('#pcClose');
+      await phone.frames(5);
+    }
+  },
+
   // The leaderboards, then on the campus Janet offers the safety slide and Ferrié the full exam.
   async exam(phone, { shot }) {
     await phone.until(() => !document.getElementById('campusBtn').disabled);

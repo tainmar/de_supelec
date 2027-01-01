@@ -33,3 +33,30 @@ test('whoever runs to a door, past somebody to talk to, opens it at the first to
   offer.is('open', 3000);
   assert.equal(offer.pressed(3010), 'open');
 });
+
+test('whoever sits down at a computer or for an exam, past somebody to talk to, does too', () => {
+  for (const menu of ['pc', 'exam', 'projection', 'lists', 'lipdub']) {
+    const offer = new Offer();
+    offer.is('talk', 0);
+    offer.is(menu, 3000);
+    assert.equal(offer.pressed(3030), menu);
+  }
+});
+
+test('however short an offer was, the one that takes its place is not pressed for it', () => {
+  for (const [shown, after] of [[94, 30], [203, 60], [297, 30], [297, 120], [297, 250], [453, 60]]) {
+    const offer = new Offer();
+    offer.is(null, 0);
+    offer.is('open', 2000); // one comes within reach of the door, and the thumb leaves
+    offer.is('write', 2000 + shown); // somebody else opened it
+    assert.equal(offer.pressed(2000 + shown + after), null, `seen for ${shown} ms, pressed ${after} ms later`);
+  }
+  const past = new Offer(); // one runs to the door past that visitor, who is there before
+  past.is('write', 0); past.is('open', 2000); past.is('write', 2109);
+  assert.equal(past.pressed(2139), null);
+  assert.equal(past.pressed(2460), 'write');
+  const offer = new Offer();
+  offer.is('game', 0); offer.is('open', 3000); offer.is('game', 3328);
+  assert.equal(offer.pressed(3478), null, 'the thumb left for the door');
+  assert.equal(offer.pressed(3700), 'game');
+});

@@ -8,6 +8,7 @@ const FAR = 380;       // from the guide: the newcomer has stopped following
 const CLOSE = 130;     // enough to turn around
 const WALKED = 70, TURNED = 45, RAN = 0.6; // what it takes to have understood: units, degrees, seconds
 const PATIENCE = { walk: 500, look: 900, talk: 250, join: 1500, follow: 1800, line: 300, door: 250, open: 500, reach: 1200, run: 400, play: 200, pitch: 1500 }; // ms before a gesture is shown
+const INSTEAD = { line: 1500, run: 800 }; // the same, while the other one is written: the light comes and goes as they run round the corners
 const PRAISE = 900;    // ms that a gesture stays once made
 const OVER = 'over';
 
@@ -46,7 +47,8 @@ export class Lesson {
     const want = this.want(away, action, waits, line, beyond);
     if (want !== this.wanted) { this.wanted = want; this.since = 0; }
     this.since += dt * 1000;
-    this.shown = want && this.since >= PATIENCE[want] ? want : null;
+    const instead = INSTEAD[this.shown] && INSTEAD[want];
+    if (want !== this.shown && !(this.since < instead)) this.shown = want && this.since >= PATIENCE[want] ? want : null;
     return this.shown;
   }
 
@@ -104,7 +106,7 @@ export class Guide {
     this.el = { hint: $('guideHint'), text: $('guideText'), skip: $('guideSkip'), thumb: $('guideThumb'), mark: $('guideMark') };
     const button = document.querySelector('#touchPad [data-t="action"]');
     if (button) new ResizeObserver(() => this.el.hint.style.setProperty('--action', `${button.offsetWidth}px`)).observe(button); // the line stays beside it
-    this.el.skip.addEventListener('click', () => this.skip());
+    for (const end of ['pointerup', 'click']) this.el.skip.addEventListener(end, () => this.skip()); // phones make no click while the other thumb holds the stick
     document.addEventListener('keydown', (e) => { if (e.code === 'KeyX' && this.on && !this.away && !e.repeat && !e.target.closest?.('input')) this.skip(); });
   }
 
@@ -135,6 +137,7 @@ export class Guide {
   never() { try { this.store?.setItem(KEY, OVER); } catch { /* storage unavailable */ } } // comes back
 
   skip() {
+    if (!this.on) return;
     this.send({ t: 'guide', no: true });
     this.end();
   }

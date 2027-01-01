@@ -20,6 +20,8 @@ export const SUN_ANGLES = [-23, 50]; // where the sun stands, as the angles of l
 export const SUNLIGHT = [3.5, 2.62, 1.68]; // what a surface facing it receives
 
 // clearSky(d, sun): the sky in that direction, without its clouds. Also what windows reflect.
+// mirrored(d, sun): what the dark glass of a front shows in that direction: the sky, and under it the lawn and the trees. Never a
+// panorama: those around are mostly of rooms, or of a place that a wall hides.
 // haze(c, dir, dist, sun): the air between the eye and what it sees.
 export const EVENING_AIR = /* glsl */`
 vec3 clearSky(vec3 d, vec3 sun) {
@@ -31,6 +33,7 @@ vec3 clearSky(vec3 d, vec3 sun) {
   c = mix(c, vec3(0.1, 0.22, 0.52), smoothstep(0.1, 0.85, up));
   return c + vec3(1.7, 0.85, 0.3) * (0.3 * pow(s, 7.0) + 0.9 * pow(s, 70.0));
 }
+vec3 mirrored(vec3 d, vec3 sun) { return mix(vec3(0.2, 0.2, 0.17), clearSky(d, sun) * 0.8, smoothstep(-0.02, 0.03, d.y)); }
 vec3 haze(vec3 c, vec3 dir, float dist, vec3 sun) {
   if (dist <= 500.0) return c;
   float s = 0.5 + 0.5 * dot(normalize(dir.xz + 1e-4), normalize(sun.xz)), k = 1.0 - exp(-max(dist - 500.0, 0.0) / mix(26000.0, 9500.0, s * s * s));
@@ -82,7 +85,7 @@ export const EVENING_ALBEDO = /* glsl */`
 // Before the end: V, Nf, N, nv, rough, spec are there. outdoor: from 0 in a room to 1 under the open sky.
 // Smooth and dark surfaces outside mirror the evening sky.
 export const EVENING_SPEC = /* glsl */`
-  if (rough < 0.5 && outdoor() > 0.0) {
+  if (rough < 0.5 && pane < 0.5 && outdoor() > 0.0) {
     vec3 r = reflect(-V, normalize(mix(Nf, N, 0.4)));
     if (r.y > -0.05) spec += clearSky(r, sunDir) * (0.04 + 0.96 * pow(1.0 - nv, 5.0)) * outdoor() * smoothstep(0.5, 0.1, rough) * 1.1;
   }`;
@@ -92,7 +95,7 @@ export const EVENING_GLASS = /* glsl */`
   if (dark > 0.0) {
     if (!gl_FrontFacing) discard;
     cover = max(cover, dark);
-    back = mix(vec3(0.2, 0.2, 0.17), back, smoothstep(-0.02, 0.03, reflect(-V, Nf).y)) * (fres + 0.05);
+    back = mirrored(reflect(-V, Nf), sunDir) * (fres + 0.05);
     gl_FragColor = vec4(haze(back / cover, -V, dist, sunDir) * cover, cover);
   } else
   gl_FragColor = vec4(albedo * lm * dirt + back * (fres + 0.05), cover);`;

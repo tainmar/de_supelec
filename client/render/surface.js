@@ -64,7 +64,7 @@ void main() {
 // RUNS (fronts streaked by the rain, from the height "edge"),
 // CUT (holes in the texture: a phone draws what is hidden behind such a surface too), VEIL (with it: thin bars, smoothed by the samples of each pixel), PLAIN and SHADED (without wear, or without the sun: only to measure what they cost),
 // PROP (furniture: takes the light of the floor around it; nothing changes with EVENING, but in high quality), PALETTE (small volumes in plain colours: metal in the green of
-// the relief), TRIM (with it: those of trim.js, some with the grain of concrete), GLOSSY_DARK (painted windows: the dark parts of the texture are glass).
+// the relief, and the dark glass of a front full in its red), TRIM (with it: those of trim.js, some with the grain of concrete), GLOSSY_DARK (painted windows: the dark parts of the texture are glass).
 export const FRAG = /* glsl */`
 #define FLOOR_Z ${FLOOR_Z.toFixed(1)}
 #ifdef PLAIN
@@ -154,6 +154,7 @@ float outdoor() {
 }
 #endif
 float lum(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
+float pane = 0.0; // 1: the dark glass of a front, see paletteMaterial() in world.js
 // what metal sends back of its room: how bright it is, and little of its colour. A panorama is one place of the room, and steel would turn brown or red with it
 vec3 brushed(vec3 c, float metal) { return mix(c, vec3(lum(c)), 0.75 * metal); }
 // photo(s, uv, foot): a single sample, where the anisotropic filter takes up to eight on what is seen at an angle. Up to
@@ -287,6 +288,9 @@ void main() {
 #endif
 #ifdef PALETTE
   float metal = rl.g;
+#ifdef EVENING
+  pane = step(0.75, rl.r);
+#endif
 #ifndef PROP
   lm *= 0.82 + 0.26 * Nf.y;
 #endif
@@ -407,6 +411,7 @@ void main() {
   lm = max(airLight(vWorld + Nf * 6.0, Nf), vec3(minLight));
 #endif
   if (pr.ready < 0.5) pr.specular = lm * 0.5;
+  if (pane > 0.5) { pr.ready = 0.0; pr.specular = mirrored(reflect(-V, Nf), sunDir); }
 #endif
   // the direct sun: it grazes the relief and glints
   float facing = dot(Nf, sunDir);
@@ -460,7 +465,7 @@ void main() {
   vec3 c = albedo * (1.0 - metal) * (lm * shade + direct) + spec;
 #if defined(SHINE) && !defined(HIGH)
   // last of all: a phone then has little to keep in mind while it works out the reflection, and none of it goes through its memory
-  if (rough < 0.7 && matte < 0.5) {
+  if (rough < 0.7 && matte < 0.5 && pane < 0.5) {
     vec4 room = probeShine(vWorld, Nf, reflect(-V, normalize(mix(Nf, N, 0.6))), rough, outdoor());
     room.rgb = brushed(room.rgb, metal);
     c += (room.rgb - pr.specular) * share * (room.a * smoothstep(0.7, 0.55, rough) * smoothstep(0.0, 0.12, lum(lm)));

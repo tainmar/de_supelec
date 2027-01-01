@@ -717,7 +717,7 @@ export class WorldRenderer {
     };
     const tex = row(([c]) => [...c, 255]);
     tex.colorSpace = THREE.SRGBColorSpace;
-    return this.material({ name: 'details', tex, prop, defines: { PALETTE: 1 }, relief: row(([, rough, metal, name]) => [128, metal * 255, rough * 255, STONE.has(name) ? 255 : 0]) }, 'opaque');
+    return this.material({ name: 'details', tex, prop, defines: { PALETTE: 1 }, relief: row(([, rough, metal, name]) => [name === 'glazing' && !prop ? 255 : 128, metal * 255, rough * 255, STONE.has(name) ? 255 : 0]) }, 'opaque');
   }
 
   // Furniture and cars, modelled with fewer triangles in low quality. Both versions stay once they have been needed.

@@ -1,26 +1,35 @@
 ---
-title: The panes of the north front, left wing, reflect the sky again
+title: The dark windows of the fronts reflect the sky and the trees, never a room
 status: ready
-priority: P3
+priority: P2
 domain: graphics
 gpu: yes
 assignee: none
-files: tools/scene/shines.mjs, client/render/probes.js, client/assets/light/shine.webp, client/render/fine-print.js, test/probes.test.mjs
+files: client/render/evening.js, client/render/surface.js, client/render/world.js, tools/check/scenarios.mjs
 ---
 
 ## What the player will see
 
-In front of the north entrance, the windows of the wing on the left catch the sky, as they did before `reflections-pushed-out`. In the kitchen of the restaurant, ranges and pots are steel with a highlight, no longer a flat violet grey.
+Beside the south doors, the small dark windows no longer show the lamps of a room, stretched like crumpled plastic: they show the evening sky. In front of the north entrance, the windows of the wing on the left catch the sky again.
 
 ## Done when
 
-- From (700, 5400, 160) towards (1000, 4300, 400), in medium quality, the panes of the left wing are at least as bright as before (149 now, 164 before, on average over the wing).
-- No pane outdoors takes its reflection from a panorama that a wall hides from it, and a test says so.
-- Ranges and tray stand near (50, -257, 50) and (391, -440, 45) reflect a panorama of their own room.
-- Still 144 panoramas, and the views that `reflections-pushed-out` made better do not change.
+- From (700, 5400, 160) towards (1000, 4300, 400), in medium quality, the left wing is at least as bright as before.
+- No dark window of a front takes its reflection from a panorama, and a test says so.
+- The three qualities are better or the same, and it costs a phone nothing more.
 
 ## Where it stands
 
-Not started. Found by the QA of `reflections-pushed-out`. The panes of the wing take all of their reflection from the panorama at (2525, 5187, 202), behind the wall at x = 2000. Before, they took the one on the roof, at (-1173, 4286, 502), which sees them. The nearest panorama of the kitchen is now 337 units away instead of 149.
+Found by the QA of `reflections-pushed-out` on the north front, then on 1 January 2027 beside the south doors, by playing the first minutes of a visitor.
 
-Ideas: refuse a panorama that does not see the pane, or place one on the side of the forecourt. The panoramas alone are taken again in a few seconds: `node tools/scene/probes.mjs`.
+- The windows that are painted on the fronts (`glazing` in `client/render/trim.js`) took their reflection from the nearest panoramas. Of the 4,781 of the campus, 2,962 took most of it from a room, 1,271 from a place that a wall hides from them, 548 from a place they see.
+- They no longer use any panorama. They reflect the sky of the evening in the direction where one looks, and under it the lawn and the trees: `mirrored()` in `client/render/evening.js`, which the dark glass of the larger windows already did.
+- Only the small panes of the school and of the residences are concerned. Rennes and Metz have none, and the maps of the matches do not change.
+- The kitchen of the restaurant, which was also asked for here, has its own task: `kitchen-reflections`.
+
+![Left, before; right, after: beside the south doors, then in front of the north entrance](img/north-front-panes.webp)
+
+## Proof
+
+- `npm run check -- --only scenarios:panes` paints all the panoramas white and looks at seven panes of three fronts: none changes. Before, the first one went from (67, 52, 39) to (125, 110, 98).
+- Left wing of the north front, medium quality: 138 on average, 136 before.

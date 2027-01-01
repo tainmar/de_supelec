@@ -40,6 +40,13 @@ const METZ_VIEWS = [
   ['Metz, the cafeteria', [-66036, -1064, 187], -62], ['Metz, the restaurant', [-65304, -1624, 19], 190], ['Metz, the gym', [-65760, -780, 19], 112], ['Metz, the lawn', [-67080, 520, 15], 62], ['Metz, the car park', [-63000, 2440, 217], 245], ['Metz, the road', [-61320, 8, 214], 180],
 ];
 
+// Where the dark glass of the fronts is seen from close: where one stands, where one looks, and the middle of some panes.
+const PANES = [
+  ['beside the south doors', [200, -1880, 239], 60, [[289, -1782, 308], [322, -1782, 323], [354, -1782, 308]]],
+  ['the north front', [700, 5400, 113], -73, [[1557, 4093, 325], [1663, 4093, 471]]],
+  ['the residence', [-7528, -700, 64], -90, [[-7784, -1194, 363], [-7528, -1194, 242]]],
+];
+
 // Small and large phones, both ways up, and a tablet.
 const SIZES = [[667, 375], [844, 390], [932, 430], [375, 667], [430, 932], [1024, 768]];
 // Where a phone draws the most, x, y, feet, yaw: by the library, from the cafeteria, from the lawn beside the library, in the main hall, towards the halls of residence
@@ -1729,6 +1736,44 @@ export const SCENARIOS = {
     note(`from the first picture to the last, the colours change by ${apart.join(' ')}`);
     assert.ok(Math.max(...apart.slice(0, 16)) < 12, 'the ground and the walls change colour');
     assert.ok(Math.max(...apart) < 80, 'the sky changes by more than its clouds');
+  },
+
+  // The dark windows of the fronts show the sky and the trees, never the lamps of a room behind a wall: what they look like does not
+  // depend on the pictures the other reflections come from.
+  async panes(phone, { shot, note }) {
+    await phone.enter();
+    await phone.settle();
+    const look = (white, glass) => phone.page.evaluate(([white, glass]) => {
+      const { worldRenderer: { probes }, renderer, camera } = window.__S, check = window.__check, gl = renderer.getContext(), { probeAtlas } = probes.uniforms, was = probeAtlas.value;
+      if (white) {
+        const sheet = Object.assign(document.createElement('canvas'), { width: 4, height: 4 }), all = sheet.getContext('2d');
+        all.fillStyle = '#fff';
+        all.fillRect(0, 0, 4, 4);
+        probeAtlas.value = Object.assign(was.clone(), { source: new was.source.constructor(sheet), needsUpdate: true });
+      }
+      check.seen = () => {
+        const { drawingBufferWidth: w, drawingBufferHeight: h } = gl, px = new Uint8Array(3 * 3 * 4);
+        window.__glass = glass.map(([x, y, z]) => {
+          const p = camera.position.clone().set(x, z, -y).project(camera);
+          gl.readPixels(Math.round((p.x + 1) / 2 * w) - 1, Math.round((p.y + 1) / 2 * h) - 1, 3, 3, gl.RGBA, gl.UNSIGNED_BYTE, px);
+          return [0, 1, 2].map((c) => px.reduce((sum, v, i) => sum + (i % 4 === c ? v : 0), 0) / 9);
+        });
+        probeAtlas.value = was;
+      };
+    }, [white, glass]).then(() => phone.frames(1, 0.001, { drawn: true })).then(() => phone.page.evaluate(() => { window.__check.seen = null; return window.__glass; }));
+    await phone.page.evaluate(() => { window.__S.firstPerson = true; });
+    for (const [name, at, yaw, glass] of PANES) {
+      await phone.stand(at, yaw, 0);
+      await phone.settle();
+      await phone.hide();
+      const now = await look(false, glass), other = await look(true, glass);
+      await shot(name);
+      now.forEach((c, i) => {
+        const apart = Math.max(...c.map((v, k) => Math.abs(v - other[i][k]))), said = `${name}, the glass at ${glass[i]}: ${c.map(Math.round)}, ${other[i].map(Math.round)} if the rooms were white`;
+        note(said);
+        assert.ok(apart < 3, `it mirrors another place: ${said}`);
+      });
+    }
   },
 
   // The mirror of the weight room shows the room, whoever stands in it, and leaves the room as it was.

@@ -1,0 +1,544 @@
+// Game: Half-Life
+// Format: Valve
+// The rugby pitch behind residence I, along the hedge of the chemin de Moulon: as on the IGN photos from above of 2000 to 2015.
+{
+"classname" "worldspawn"
+"mapversion" "220"
+"message" "de_supelec: rugby"
+}
+{
+"classname" "env_prop"
+"kind" "rugbyPosts"
+"origin" "-11700 -1720 60"
+"angles" "0 0 0"
+"look" "plain"
+}
+{
+"classname" "env_prop"
+"kind" "rugbyPosts"
+"origin" "-11700 -5480 60"
+"angles" "0 180 0"
+"look" "plain"
+}
+{
+"classname" "env_prop"
+"kind" "smallGoal"
+"origin" "-12960 -4500 60"
+"angles" "0 90 0"
+"look" "plain"
+}
+{
+"classname" "env_prop"
+"kind" "smallGoal"
+"origin" "-10440 -4500 60"
+"angles" "0 270 0"
+"look" "plain"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-12708 -1460 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-12204 -1460 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-11700 -1460 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-11196 -1460 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-10692 -1460 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-12708 -1720 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-12204 -1720 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-11700 -1720 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-11196 -1720 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-10692 -1720 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-12708 -2586 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-12204 -2586 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-11700 -2586 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-11196 -2586 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-10692 -2586 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-12708 -3600 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-12204 -3600 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-11700 -3600 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-11196 -3600 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-10692 -3600 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-12708 -4614 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-12204 -4614 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-11700 -4614 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-11196 -4614 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-10692 -4614 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-12708 -5480 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-12204 -5480 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-11700 -5480 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-11196 -5480 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-10692 -5480 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-12708 -5740 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-12204 -5740 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-11700 -5740 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-11196 -5740 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-10692 -5740 60"
+"angles" "0 0 0"
+"look" "504"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-12708 -3206 60"
+"angles" "0 0 0"
+"look" "504 dashed"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-12204 -3206 60"
+"angles" "0 0 0"
+"look" "504 dashed"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-11700 -3206 60"
+"angles" "0 0 0"
+"look" "504 dashed"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-11196 -3206 60"
+"angles" "0 0 0"
+"look" "504 dashed"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-10692 -3206 60"
+"angles" "0 0 0"
+"look" "504 dashed"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-12708 -3994 60"
+"angles" "0 0 0"
+"look" "504 dashed"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-12204 -3994 60"
+"angles" "0 0 0"
+"look" "504 dashed"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-11700 -3994 60"
+"angles" "0 0 0"
+"look" "504 dashed"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-11196 -3994 60"
+"angles" "0 0 0"
+"look" "504 dashed"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-10692 -3994 60"
+"angles" "0 0 0"
+"look" "504 dashed"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-12960 -5502.22 60"
+"angles" "0 90 0"
+"look" "476"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-12960 -5026.67 60"
+"angles" "0 90 0"
+"look" "476"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-12960 -4551.11 60"
+"angles" "0 90 0"
+"look" "476"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-12960 -4075.56 60"
+"angles" "0 90 0"
+"look" "476"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-12960 -3600 60"
+"angles" "0 90 0"
+"look" "476"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-12960 -3124.44 60"
+"angles" "0 90 0"
+"look" "476"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-12960 -2648.89 60"
+"angles" "0 90 0"
+"look" "476"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-12960 -2173.33 60"
+"angles" "0 90 0"
+"look" "476"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-12960 -1697.78 60"
+"angles" "0 90 0"
+"look" "476"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-10440 -5502.22 60"
+"angles" "0 90 0"
+"look" "476"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-10440 -5026.67 60"
+"angles" "0 90 0"
+"look" "476"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-10440 -4551.11 60"
+"angles" "0 90 0"
+"look" "476"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-10440 -4075.56 60"
+"angles" "0 90 0"
+"look" "476"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-10440 -3600 60"
+"angles" "0 90 0"
+"look" "476"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-10440 -3124.44 60"
+"angles" "0 90 0"
+"look" "476"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-10440 -2648.89 60"
+"angles" "0 90 0"
+"look" "476"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-10440 -2173.33 60"
+"angles" "0 90 0"
+"look" "476"
+}
+{
+"classname" "env_prop"
+"kind" "pitchLine"
+"origin" "-10440 -1697.78 60"
+"angles" "0 90 0"
+"look" "476"
+}
+{
+"classname" "func_detail"
+{
+( -11813 -1723 380 ) ( -11813 -1717 380 ) ( -11807 -1717 380 ) clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -11813 -1723 58 ) ( -11807 -1723 58 ) ( -11807 -1717 58 ) clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -11813 -1723 58 ) ( -11813 -1723 380 ) ( -11807 -1723 380 ) clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -11807 -1723 58 ) ( -11807 -1723 380 ) ( -11807 -1717 380 ) clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -11807 -1717 58 ) ( -11807 -1717 380 ) ( -11813 -1717 380 ) clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -11813 -1717 58 ) ( -11813 -1717 380 ) ( -11813 -1723 380 ) clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+{
+( -11593 -1723 380 ) ( -11593 -1717 380 ) ( -11587 -1717 380 ) clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -11593 -1723 58 ) ( -11587 -1723 58 ) ( -11587 -1717 58 ) clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -11593 -1723 58 ) ( -11593 -1723 380 ) ( -11587 -1723 380 ) clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -11587 -1723 58 ) ( -11587 -1723 380 ) ( -11587 -1717 380 ) clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -11587 -1717 58 ) ( -11587 -1717 380 ) ( -11593 -1717 380 ) clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -11593 -1717 58 ) ( -11593 -1717 380 ) ( -11593 -1723 380 ) clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+{
+( -11813 -5483 380 ) ( -11813 -5477 380 ) ( -11807 -5477 380 ) clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -11813 -5483 58 ) ( -11807 -5483 58 ) ( -11807 -5477 58 ) clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -11813 -5483 58 ) ( -11813 -5483 380 ) ( -11807 -5483 380 ) clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -11807 -5483 58 ) ( -11807 -5483 380 ) ( -11807 -5477 380 ) clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -11807 -5477 58 ) ( -11807 -5477 380 ) ( -11813 -5477 380 ) clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -11813 -5477 58 ) ( -11813 -5477 380 ) ( -11813 -5483 380 ) clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+{
+( -11593 -5483 380 ) ( -11593 -5477 380 ) ( -11587 -5477 380 ) clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -11593 -5483 58 ) ( -11587 -5483 58 ) ( -11587 -5477 58 ) clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -11593 -5483 58 ) ( -11593 -5483 380 ) ( -11587 -5483 380 ) clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -11587 -5483 58 ) ( -11587 -5483 380 ) ( -11587 -5477 380 ) clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -11587 -5477 58 ) ( -11587 -5477 380 ) ( -11593 -5477 380 ) clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -11593 -5477 58 ) ( -11593 -5477 380 ) ( -11593 -5483 380 ) clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+{
+( -12963 -4621 141 ) ( -12963 -4615 141 ) ( -12957 -4615 141 ) clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -12963 -4621 58 ) ( -12957 -4621 58 ) ( -12957 -4615 58 ) clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -12963 -4621 58 ) ( -12963 -4621 141 ) ( -12957 -4621 141 ) clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -12957 -4621 58 ) ( -12957 -4621 141 ) ( -12957 -4615 141 ) clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -12957 -4615 58 ) ( -12957 -4615 141 ) ( -12963 -4615 141 ) clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -12963 -4615 58 ) ( -12963 -4615 141 ) ( -12963 -4621 141 ) clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+{
+( -12963 -4385 141 ) ( -12963 -4379 141 ) ( -12957 -4379 141 ) clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -12963 -4385 58 ) ( -12957 -4385 58 ) ( -12957 -4379 58 ) clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -12963 -4385 58 ) ( -12963 -4385 141 ) ( -12957 -4385 141 ) clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -12957 -4385 58 ) ( -12957 -4385 141 ) ( -12957 -4379 141 ) clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -12957 -4379 58 ) ( -12957 -4379 141 ) ( -12963 -4379 141 ) clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -12963 -4379 58 ) ( -12963 -4379 141 ) ( -12963 -4385 141 ) clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+{
+( -10443 -4621 141 ) ( -10443 -4615 141 ) ( -10437 -4615 141 ) clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -10443 -4621 58 ) ( -10437 -4621 58 ) ( -10437 -4615 58 ) clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -10443 -4621 58 ) ( -10443 -4621 141 ) ( -10437 -4621 141 ) clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -10437 -4621 58 ) ( -10437 -4621 141 ) ( -10437 -4615 141 ) clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -10437 -4615 58 ) ( -10437 -4615 141 ) ( -10443 -4615 141 ) clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -10443 -4615 58 ) ( -10443 -4615 141 ) ( -10443 -4621 141 ) clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+{
+( -10443 -4385 141 ) ( -10443 -4379 141 ) ( -10437 -4379 141 ) clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -10443 -4385 58 ) ( -10437 -4385 58 ) ( -10437 -4379 58 ) clip [ 1 0 0 0 ] [ 0 -1 0 0 ] 0 1 1
+( -10443 -4385 58 ) ( -10443 -4385 141 ) ( -10437 -4385 141 ) clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -10437 -4385 58 ) ( -10437 -4385 141 ) ( -10437 -4379 141 ) clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -10437 -4379 58 ) ( -10437 -4379 141 ) ( -10443 -4379 141 ) clip [ 1 0 0 0 ] [ 0 0 -1 0 ] 0 1 1
+( -10443 -4379 58 ) ( -10443 -4379 141 ) ( -10443 -4385 141 ) clip [ 0 1 0 0 ] [ 0 0 -1 0 ] 0 1 1
+}
+}

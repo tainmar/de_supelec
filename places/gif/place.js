@@ -28,7 +28,7 @@ export default {
       "file": "campus",
       "stroll": true,
       "fine": true,
-      "zones": ["school", "fosse", "exterieur", "porte-ouverte", "portes", "residence-1", "residence-2", "sport", "poly", "nord", "sud", "balade"],
+      "zones": ["school", "fosse", "exterieur", "porte-ouverte", "portes", "residence-1", "residence-2", "sport", "poly", "nord", "sud", "balade", "rugby"],
       "drop": { "zones": ["school"], "classes": ["func_bomb_target", "info_player_start", "info_player_deathmatch"], "groups": ["poly-fermee", "nord-ferme", "sud-ferme"] }
     }
   ],
@@ -90,6 +90,7 @@ export default {
     ["Résidence B", -5100, -490, -4196, 1886],
     ["Résidence C", -6620, -2060, -4244, -1150],
     ["Résidence D", -8620, -4750, -7590, -3400],
+    ["Terrain de rugby", -12980, -5760, -10420, -1440],
     ["Résidence I", -11672, -3238, -7272, 1722],
     ["Le stu", -5696, 2618, -5168, 2960, 190],
     ["La radio", -5923, 2891, -5507, 3247, 190],

@@ -16,7 +16,7 @@ import { G, walkable } from './walkable.mjs';
 
 const FEET = 36, gif = process.argv[2] !== 'rennes', id = gif ? 'campus' : 'rennes', PLACED = placesOf(id);
 // Nobody goes there: passages rather than places, or locked away from the people.
-const SKIP = new Set(!gif ? ['Couloir', 'Sous le hall', 'Hall du gymnase', 'Parking'] : ['Escalier du RU', 'Sous-sol', 'Aile est', 'Aile ouest', 'Bureaux', 'Salles est', 'Terrain de sport']);
+const SKIP = new Set(!gif ? ['Couloir', 'Sous le hall', 'Hall du gymnase', 'Parking'] : ['Escalier du RU', 'Sous-sol', 'Aile est', 'Aile ouest', 'Bureaux', 'Salles est', 'Terrain de sport', 'Terrain de rugby']);
 const MAX_SPOTS = 7;
 
 const map = parseMap(fs.readFileSync(new URL(`../../maps/${MAPS[id].file}.dsm`, import.meta.url)));

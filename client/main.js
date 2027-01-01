@@ -54,6 +54,7 @@ import { Games, asked } from './games/index.js';
 import { ball } from './football/kit.js';
 import { Guide, isNewcomer } from './guide.js';
 import { Offer } from './press.js';
+import { Answers } from './answers.js';
 import { Version } from './version.js';
 import { Link } from './link.js';
 import { Back, setAddress } from './back.js';
@@ -704,7 +705,7 @@ function resetGameState() {
   if (S.bombMesh) { scene.remove(S.bombMesh); S.bombMesh = null; }
   if (S.self) { scene.remove(S.self.root); S.self = null; }
   if (S.ownBody) { scene.remove(S.ownBody.root); S.ownBody = null; }
-  guide.leave(); people.clear(); labels.clear(); S.person = null; S.stroll = false; S.meals.clear(); mySlice?.update(camera, null);
+  guide.leave(); answers.close(); people.clear(); labels.clear(); S.person = null; S.stroll = false; S.meals.clear(); mySlice?.update(camera, null);
   document.documentElement.classList.remove('campus', 'eyes');
   S.pred = null; S.pending = []; S.snaps = []; S.roster.clear(); S.game = null;
   // player ids and the clock start again in another game: a death left here would hide a player there
@@ -1110,6 +1111,8 @@ document.addEventListener('keydown', (e) => {
   }
   if (e.repeat) return;
   if (e.code === LAYOUTS[layout].team && !S.stroll) { openTeamMenu(); return; }
+  const choice = /^(?:Digit|Numpad)([1-3])$/.exec(e.code);
+  if (choice && answers.choose(choice[1] - 1, performance.now())) return;
   switch (e.code) {
     case 'KeyE': {
       const action = meant();
@@ -1182,6 +1185,7 @@ const touch = new TouchControls({
 });
 const autoFire = new AutoFire();
 const offer = new Offer(); // what the button of the moment says on the campus
+const answers = new Answers($('answers'), (n, a) => { audio.ui(); sendSurely({ t: 'reply', n, a }); }); // to a student who asks something
 let pressed = null; // { action, mate }: what the thumb that is on it came for
 
 // What a press of that button means now, or null.
@@ -1303,7 +1307,7 @@ function playerAhead(origin, person) {
 // On the campus: who or what is within reach. Returns 'pc', 'pizza', 'game' (the mini-game S.mini), 'write' (to the player S.mate), 'talk' (to S.person), 'exam', 'projection', 'lists' and 'lipdub' (S.watch), or null.
 function campusAction(st) {
   S.person = null;
-  if (!S.stroll) return null;
+  if (!S.stroll || answers.on) return null; // one answers first
   const { origin } = st, { pc } = S;
   const gate = GATES[S.mapId], through = atGate(gate, origin);
   if (through && facesGate(gate, origin, S.yaw)) return 'gate';
@@ -1348,6 +1352,7 @@ function useCampus(action) {
     showScreen('pcMenu');
     useLobby(); refreshRooms();
     audio.ui();
+    hasDone('pc');
   } else if (action === 'gate') travel();
   else if (action === 'game') {
     audio.init();
@@ -1636,6 +1641,7 @@ function onWelcome(m) {
   showScreen(null);
   lockPointer();
   if (invited) { games.play(invited.name, invited.code); invited = null; return; }
+  tellDeeds();
   if (campus !== 'campus') { hud.center('Supélec, Rennes', 'Le téléporteur ramène à Gif', 5000); return; }
   const met = isNewcomer(store, { name: savedName, progress: quests.progress, measuring: params.has('bench') });
   if (met) guide.start();
@@ -1862,7 +1868,9 @@ function handleEvent(ev, priv = false) {
       S.idleWarned = true;
       hud.center(S.stroll ? 'Tu es toujours là ?' : 'Vous êtes toujours là ?', `${S.touch ? 'Touche' + (S.stroll ? '' : 'z') + ' l’écran' : 'Bouge' + (S.stroll ? '' : 'z') + ' la souris'} pour rester : sortie dans ${ev.s} s`, 10500);
       break;
-    case 'say': people.say(ev.n, ev.s, ev.more); break;
+    case 'ask': answers.ask(ev, ev.until - serverNow(), performance.now()); break;
+    case 'say': people.say(ev.n, ev.s, ev.more, answers.says(ev.n, ev.s, performance.now())); break;
+    case 'told': deeds.delete(ev.d); break;
     case 'pizza': S.meals.set(ev.p, performance.now()); break;
     case 'blind':
       if (S.alive) utility?.flash(ev);
@@ -1951,7 +1959,7 @@ function handleEvent(ev, priv = false) {
       break;
     }
     case 'round': break;
-    case 'quest': quests.achieved(ev.q); break;
+    case 'quest': quests.achieved(ev.q); hasDone(ev.q); break;
     case 'guide': guide.stage(ev.s, ev.n); break;
     case 'way': guide.way(ev.p); break;
     case 'bomb': {
@@ -2640,10 +2648,18 @@ function updateHud(now, dt) {
   }
   if (aim) hud.aimName(playerName(aim) + (awayNote(aim) && ' (absent)'), playerTeam(aim), playerTeam(aim) === S.team);
   else hud.useHint(!S.touch && S.alive && st && inGame() && actionLabel(availableAction(st)));
-  offer.is(S.stroll && S.alive && st ? availableAction(st) : null, performance.now());
+  const action = S.stroll && S.alive && st ? availableAction(st) : null;
+  offer.is(action, performance.now());
+  // on a phone they are where the button of the moment goes: a door that one has walked to comes first
+  answers.update(now, st?.origin, people.all.get(answers.asked?.n)?.pos, anyMenuOpen() || S.chatOpen || (S.touch && !!action));
   if (S.touch) updateTouchHud();
   if (guide.on && S.stroll) guide.update(dt, S.alive && st && !anyMenuOpen() && !S.chatOpen ? { pos: st.origin, yaw: S.yaw, speed: Math.hypot(st.velocity[0], st.velocity[1]), action: availableAction(st), person: S.person } : null, camera);
 }
+
+// What one has achieved since the page was opened, for the students to speak of: each thing until one of them has.
+const deeds = new Set();
+function hasDone(id) { deeds.add(id); tellDeeds(); }
+function tellDeeds() { if (S.connected && S.stroll && deeds.size) S.link?.keep({ t: 'deeds', d: [...deeds] }); }
 
 // The first minute of a newcomer, see guide.js.
 const guide = new Guide({ store, send: (m) => S.link?.keep(m), people, labels, keys: () => LAYOUTS[layout].move, touch: () => S.touch, scene, floor: (x, y, z) => S.world.traceLine([x, y, z + 20], [x, y, z - 20]).endpos[2] });
@@ -2660,6 +2676,7 @@ games = new Games({
   enter(game) {
     hideNotice();
     if (guide.on) guide.skip(); // there they are
+    answers.close();
     if (game.walks) return; // the campus keeps the screen and the hands
     hud.forget();
     keys.clear();
@@ -2673,7 +2690,7 @@ games = new Games({
     if (message) toast(message);
     if (S.connected) lockPointer();
   },
-  quest: (id) => quests.achieved(id),
+  quest: (id) => { quests.achieved(id); hasDone(id); },
   toast,
   invite: (url, text) => copyInvite(url, text),
   touched: reportInput,
@@ -2769,7 +2786,7 @@ function frame(now) {
     if (S.stroll) people.update(renderTime(), dt, camera, S.world, S.worldRenderer.mirror?.visible ? S.worldRenderer : null, S.pred?.origin);
     bench?.step('gens');
     openEye(outputPass, S.worldRenderer.fineLight, filmed?.eye ?? camera.position, dt, now); // the camera of a match is behind a wall
-    labels.update(camera, now, [hud.hintBox, radar.corner, ...banners, ...(S.touch ? touch.boxes(now) : [])].filter(Boolean));
+    labels.update(camera, now, [hud.hintBox, radar.corner, answers.box, ...banners, ...(S.touch ? touch.boxes(now) : [])].filter(Boolean));
     utility?.update(serverNow(), camera, S.world);
     effects.update(dt);
     S.worldRenderer.update(camera, S.cafe, serverNow(), filmed?.eye);
@@ -2817,5 +2834,5 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Debug hook for testing (state is client-side only; the server stays authoritative).
-if (params.get('debug') === '1') window.__S = Object.assign(S, { leaveOut, people, guide, offer, quests, games, effects, renderer, composer, camera, setCameraFrom, settings, quality, sharpness });
+if (params.get('debug') === '1') window.__S = Object.assign(S, { leaveOut, people, guide, offer, answers, quests, games, effects, renderer, composer, camera, setCameraFrom, settings, quality, sharpness });
 if (window.__S) Object.defineProperty(window.__S, 'foot', { get: () => games.get('football') }); // what the checks look at

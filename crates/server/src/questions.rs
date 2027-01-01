@@ -73,6 +73,11 @@ impl People {
         self.visits.get(&player)?.pending.as_ref()
     }
 
+    /// What the next student will speak to them about.
+    pub fn news_of(&self, player: u32) -> Option<&'static str> {
+        self.visits.get(&player)?.news.first().copied()
+    }
+
     /// They have just achieved that. It changes nothing but what one student says to them, once.
     pub fn heard_of(&mut self, player: u32, deed: &str) {
         let Some((deed, _)) = BOOK.deeds.get_key_value(deed) else { return };

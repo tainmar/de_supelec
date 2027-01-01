@@ -120,13 +120,16 @@ impl Room {
             campus.people.met.retain(|(player, _), _| self.players.contains_key(player));
             campus.people.visits.retain(|player, _| self.players.contains_key(player));
             let before = campus.people.question_to(id).map(|q| q.until);
+            let news = campus.people.news_of(id);
             campus.people.talk(id, to, p.sim.origin);
+            let told = news.filter(|_| campus.people.news_of(id) != news);
             let asked = campus.people.question_to(id).filter(|q| Some(q.until) != before).map(|q| {
                 let answers: Vec<_> = q.question.answers.iter().map(|a| &a.say).collect();
                 json!({ "e": "ask", "n": q.person + 1, "s": q.question.ask, "a": answers, "until": num(q.until) })
             });
-            if let (Some(asked), Some(p)) = (asked, self.players.get_mut(&id)) {
-                p.tell(asked); // the others only hear the question
+            let told = told.map(|d| json!({ "e": "told", "d": d })); // the page will not say it again on their next visit
+            if let Some(p) = self.players.get_mut(&id) {
+                asked.into_iter().chain(told).for_each(|e| p.tell(e)); // the others only hear the words
             }
             self.pass_on_words();
         }

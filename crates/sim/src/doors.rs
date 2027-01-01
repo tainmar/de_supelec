@@ -10,6 +10,8 @@ use serde_json::{Map, Value};
 
 const SWING_MS: f64 = 520.0;
 const REACH: f64 = 80.0;
+/// Of an open door, one reaches the leaves folded on the other side of the wall, through the doorway.
+const THROUGH: f64 = 110.0;
 // The people of the campus: how far ahead they reach for a door, when it shuts behind them.
 const AHEAD: f64 = 75.0;
 /// Whoever runs does it sooner: for them to find it open, that long before they are there.
@@ -69,6 +71,12 @@ impl Door {
             .iter()
             .any(|b| b.touches(self.min, self.max) && self.on_line([b.o[0], b.o[1]], [b.o[0], b.o[1]], [b.ext[0], b.ext[1]]))
     }
+    /// Does one look through the doorway of this door, open, to see what is there?
+    fn seen_through(&self, eye: V3, there: V3) -> bool {
+        self.is_open()
+            && trace_aabb(eye, there, self.min, self.max).is_some()
+            && self.on_line([eye[0], eye[1]], [there[0], there[1]], [0.0, 0.0])
+    }
     /// Does a box of half size ext that goes from one place to another touch the line of the door? Always, along an axis:
     /// the box of the door says it all.
     fn on_line(&self, from: [f64; 2], to: [f64; 2], ext: [f64; 2]) -> bool {
@@ -123,17 +131,21 @@ impl Doors {
     }
 
     /// The door in front of the eyes, within reach, wherever its leaves are.
-    fn facing(&self, world: &World, eye: V3, pitch: f64, yaw: f64) -> Option<usize> {
-        let end = along(eye, angle_vectors(pitch, yaw).forward, REACH);
+    pub fn facing(&self, world: &World, eye: V3, pitch: f64, yaw: f64) -> Option<usize> {
+        let end = along(eye, angle_vectors(pitch, yaw).forward, THROUGH);
         let mut best: Option<(usize, f64)> = None;
         for (i, door) in self.all.iter().enumerate() {
             for &leaf in &door.leaves {
                 let leaf = &world.parts[leaf];
-                if (0..3).any(|k| eye[k] < leaf.mins[k] - REACH || eye[k] > leaf.maxs[k] + REACH) {
+                if (0..3).any(|k| eye[k] < leaf.mins[k] - THROUGH || eye[k] > leaf.maxs[k] + THROUGH) {
                     continue;
                 }
                 let hit = world.trace_part(leaf, eye, end, Some(LOOK));
                 if hit.startsolid || hit.fraction == 1.0 || best.is_some_and(|(_, f)| f <= hit.fraction) {
+                    continue;
+                }
+                let there = std::array::from_fn(|k| eye[k] + (end[k] - eye[k]) * hit.fraction);
+                if hit.fraction * THROUGH > REACH && !door.seen_through(eye, there) {
                     continue;
                 }
                 best = Some((i, hit.fraction));

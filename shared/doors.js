@@ -9,7 +9,7 @@ import { PLAYER_MAXS } from './constants.js';
 import { eyePosition } from './sim.js';
 
 export const SWING_MS = 520;
-const REACH = 80;
+const REACH = 80, THROUGH = 110; // of an open door, one reaches the leaves folded on the other side of the wall, through the doorway
 const LOOK = [2, 2, 2]; // half the width of a look: there is daylight between the two leaves of a door, right in its middle
 const AHEAD = 75, HOLD_MS = 2500; // the people of the campus: how far ahead they reach for a door, when it shuts behind them
 const LEAF = 3; // how far a leaf goes on each side of the line through the hinges of its door
@@ -48,13 +48,19 @@ export class Doors {
     const eye = eyePosition(st);
     let end = null, best = null;
     for (const door of this.all.values()) for (const leaf of door.leaves) {
-      if (leaf.mins.some((v, i) => eye[i] < v - REACH || eye[i] > leaf.maxs[i] + REACH)) continue;
-      if (!end) { const { forward } = angleVectors(view.pitch, view.yaw); end = eye.map((v, i) => v + REACH * forward[i]); }
+      if (leaf.mins.some((v, i) => eye[i] < v - THROUGH || eye[i] > leaf.maxs[i] + THROUGH)) continue;
+      if (!end) { const { forward } = angleVectors(view.pitch, view.yaw); end = eye.map((v, i) => v + THROUGH * forward[i]); }
       const hit = this.world.traceEnt(leaf, eye, end, LOOK);
       if (hit.startsolid || hit.fraction === 1 || (best && best.fraction <= hit.fraction)) continue;
+      if (hit.fraction * THROUGH > REACH && !this.through(door, eye, eye.map((v, i) => v + (end[i] - v) * hit.fraction))) continue;
       best = { door, fraction: hit.fraction };
     }
     return best && this.world.traceLine(eye, end).fraction + 0.001 >= best.fraction ? best.door : null;
+  }
+
+  // Does one look through the doorway of this door, open, to see what is there?
+  through(door, eye, there) {
+    return !!this.state[door.name]?.open && !!traceAABB(eye, there, door.min, door.max) && this.onLine(door, eye, there, [0, 0]);
   }
 
   action(st, view, now) {

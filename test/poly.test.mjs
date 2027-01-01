@@ -89,6 +89,12 @@ test('nobody on its roofs, on air over the big room, or on a railing', () => {
   assert.deepEqual(places.filter(([x, y, z]) => z > 150 && Math.abs(x) - y < 340 && Math.abs(x) + y < 650 && y > -160).slice(0, 5), [], 'at the height of the mezzanine, over the room');
 });
 
+test('beside the stage one stands on the loudspeaker or on the flight case, not on air above them', () => {
+  const pocket = places.filter(([x, y]) => x > 160 && x < 270 && y > 495 && y < 575);
+  assert.ok(pocket.some((p) => p[2] > 120), 'one climbs there from the stage');
+  assert.deepEqual(pocket.filter((p) => p[2] > 131).map((p) => p.map(Math.round).join(' ')), []);
+});
+
 test('two people pass each other in the doors, on the stairs and along the mezzanine', () => {
   const wide = (from, [dx, dy], reach = 200) => { // the free width across a way
     const l = Math.hypot(dx, dy), end = (s) => world.playerTrace(from, [from[0] + (dx / l) * reach * s, from[1] + (dy / l) * reach * s, from[2]], 0).fraction * reach;
@@ -126,6 +132,27 @@ test('one walks straight through each door, and a door at an angle shuts again i
     assert.ok(doors.use(st, view(from, open), now + 3000, new Map([[1, stand(from)]])), `${door.name} does not shut`);
   }
   doors.state = {}; for (const { leaves } of doors.all.values()) for (const leaf of leaves) world.turn(leaf, Number(leaf.keys.distance)); // as openMap leaves them
+});
+
+test('an open door is shut from either side: its leaves, folded on one of them, are seen and reached through the doorway from the other', () => {
+  const doors = new Doors(world), out = [];
+  let sides = 0;
+  for (const door of doors.all.values()) {
+    if (door.leaves.some((l) => Math.abs(l.keys.distance) !== 90)) continue; // flat against the wall: hidden from the other side
+    const middle = ({ mins, maxs }) => mins.map((v, k) => (v + maxs[k]) / 2), shut = door.leaves.map((l) => middle(l.shut));
+    const [px, py] = door.leaves[0].pivot, long = Math.hypot(shut[0][0] - px, shut[0][1] - py), nx = (py - shut[0][1]) / long, ny = (shut[0][0] - px) / long;
+    const way = [0, 1, 2].map((k) => shut.reduce((sum, v) => sum + v[k], 0) / shut.length);
+    doors.state = { [door.name]: { open: true, at: 0 } }; doors.move(5000);
+    for (const side of [-55, 55]) {
+      const st = { origin: [way[0] + nx * side, way[1] + ny * side, door.min[2] + 37], viewOfs: 28 };
+      const offered = door.leaves.some((leaf) => { const m = middle(leaf); return doors.action(st, { pitch: 5, yaw: Math.atan2(m[1] - st.origin[1], m[0] - st.origin[0]) * 180 / Math.PI }, 9000) === 'close'; });
+      sides++;
+      if (!offered) out.push(`${door.name} from ${side}`);
+    }
+  }
+  doors.state = {}; for (const { leaves } of doors.all.values()) for (const leaf of leaves) world.turn(leaf, Number(leaf.keys.distance)); // as openMap leaves them
+  assert.ok(sides > 50, `${sides} sides`);
+  assert.deepEqual(out, []);
 });
 
 test('the middle of the coopé is free, but for the table with three people on each side', () => {

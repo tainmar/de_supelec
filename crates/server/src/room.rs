@@ -1714,6 +1714,9 @@ impl Room {
         let roster = roster_due.then(|| (self.roster_message(true), self.roster_message(false)));
         let changed = |p: &Player| p.last_world_version != self.world_version;
         let world = self.players.values().any(|p| changed(p) && p.is_ready()).then(|| self.world_state());
+        // somebody who is up again is not shown lying on the floor to who hears late of their death
+        let up: Vec<u32> = self.players.values().filter(|p| p.alive).map(|p| p.id).collect();
+        let outdated = |event: &Value| event["e"] == "kill" && up.iter().any(|id| event["v"] == *id);
         for p in self.players.values_mut().filter(|p| p.is_ready()) {
             let mut own = json!({
                 "ack": p.last_seq, "hp": p.health, "ar": p.armor, "hm": i32::from(p.helmet), "mn": p.money,
@@ -1726,8 +1729,11 @@ impl Room {
                 own["np"] = campus.people.around(p.sim.origin);
                 p.last_people = self.tick;
             }
-            let skipped =
-                self.past_events.iter().filter(|(tick, _)| *tick > p.last_snapshot).map(|(tick, event)| dated(*tick, event));
+            let skipped = self
+                .past_events
+                .iter()
+                .filter(|(tick, event)| *tick > p.last_snapshot && !outdated(event))
+                .map(|(tick, event)| dated(*tick, event));
             let own_events = std::mem::take(&mut p.events);
             for event in own_events.iter().filter(|event| counts_after_a_cut(event)) {
                 let at = event["tk"].as_u64().unwrap_or(self.tick); // told again already, and maybe lost again

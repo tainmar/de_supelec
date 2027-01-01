@@ -188,11 +188,12 @@ export class PeopleView {
     else if (p.body) { this.scene.remove(p.body.root); p.body = null; } // empty hands: another body, when they are next seen
   }
 
-  say(id, text, more) {
+  // stays: ms, for a question that waits for its answer
+  say(id, text, more, stays = null) {
     const p = this.all.get(id);
     if (!p?.pos) return;
     p.more = more;
-    const duration = more ? 10000 : 3200 + text.length * 45;
+    const duration = stays ?? (more ? 10000 : 3200 + text.length * 45);
     p.speaks = performance.now() + duration;
     this.labels.set('p' + id, 'speech', p.name, text, (v) => p.shown && p.seen && !!v.set(p.pos[0], p.pos[2] + (ACTS[p.act] === 'sit' ? 58 : 80), -p.pos[1]), p.speaks, p.role);
   }

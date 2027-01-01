@@ -21,7 +21,7 @@ asked: 2027-01-01 12:00
 | Une coupure de réseau à la fin d'un match | on ne savait pas qui avait gagné | [on l'apprend en revenant](img/who-won.webp) |
 | Le bord de la piste d'athlétisme | [un trait noir](img/slab-outline.webp) | [la pelouse monte jusqu'au bord](img/slab-outline.webp) |
 | Les vêtements des étudiants et des cantinières | [des vestes en jean roses, des bottes de la couleur du pantalon](img/people-leftovers.webp) | [chaque chose a sa couleur](img/people-leftovers.webp) |
-| Les voitures du parking | | [le A rouge, et trois modèles plus soignés](img/student-cars-finish.webp) |
+| Les voitures du parking | des formes plus simples, sans poignées ni essuie-glaces | [le A rouge, et trois modèles plus soignés](img/student-cars-finish.webp) |
 
 ## Done when
 

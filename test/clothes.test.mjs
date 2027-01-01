@@ -17,11 +17,12 @@ DefaultLoadingManager.setURLModifier((url) => 'http://game' + url);
 
 // A page that only counts: which files are decoded, at what height, how many at a time, and what reaches the graphics card.
 function page() {
-  const decoded = [], sent = [], held = [], lost = new Set();
+  const decoded = [], sent = [], held = [], asked = [], lost = new Set();
   let now = 0;
   globalThis.fetch = async (address) => {
     const file = new URL(address.url ?? address, 'http://game').pathname;
     await Promise.all(held.filter(([which]) => which.test(file)).map(([, come]) => come));
+    asked.push(file.split('/').pop());
     for (const name of lost) if (file.includes(name)) { lost.delete(name); throw new TypeError('Failed to fetch'); }
     const data = fs.readFileSync(new URL('..' + file, import.meta.url));
     return { ok: true, status: 200, blob: async () => file, json: async () => JSON.parse(data), arrayBuffer: async () => data.buffer.slice(data.byteOffset, data.byteOffset + data.length) };
@@ -37,7 +38,7 @@ function page() {
   // files that do not come before one says so
   const hold = (which) => { let come; held.push([which, new Promise((r) => { come = r; })]); return () => come(); };
   // lose: the next time each of these files is asked for, the network loses it
-  return { decoded, megabytes, hold, lose: (...names) => names.forEach((name) => lost.add(name)), renderer: { initTexture: (t) => sent.push(t.image) } };
+  return { decoded, asked, megabytes, hold, lose: (...names) => names.forEach((name) => lost.add(name)), renderer: { initTexture: (t) => sent.push(t.image) } };
 }
 
 const later = () => new Promise((r) => setTimeout(r, 30));
@@ -126,6 +127,18 @@ test('what makes people move is asked for again when the network loses it', asyn
   lose('moves.glb', 'gestures.glb', 'regions.json');
   await loadPlayers(renderer, { normals: false, teams: [], looks: ['eleve3'], people: true });
   assert.ok(peopleReady() && visitorReady('eleve3'));
+});
+
+test('a body that does not come leaves its turn to the others', async () => {
+  limitTextureSize(512);
+  const { renderer, asked, lose } = page(), { hasBody, loadPlayers, personReady } = await import('../client/render/players.js?missing');
+  await loadPlayers(renderer, { normals: false, teams: [], looks: ['eleve3'], people: true });
+  const missing = ['eleve1.glb', 'eleve2.glb', 'eleve4.glb'], others = ['eleve5', 'eleve6', 'eleve7'];
+  lose(...missing);
+  const end = performance.now() + 3000;
+  await until(() => { for (const name of [...missing.map((f) => f.slice(0, -4)), ...others]) personReady(name, true); return others.every(hasBody) || performance.now() > end; });
+  assert.ok(others.every(hasBody), 'the others are there');
+  for (const file of missing) assert.equal(asked.filter((f) => f === file).length, 1, file + ' is not asked for again at once');
 });
 
 test('on the campus, one’s own body comes first, and the others as one meets them', async () => {

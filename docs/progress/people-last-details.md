@@ -29,6 +29,7 @@ Repaired:
 
 - **Copies of one body.** At 3 Mbit/s `dev` was already right: one person in the body of another, among fourteen. At 1.6 Mbit/s, seven to nine people were copies of the player, for more than thirty seconds. While their own body is on the way, no more than two people in sight now take the same one; the others come a little later.
 - **Files lost on the way.** `moves.glb`, `gestures.glb` and the places of the clothes are asked for again: after one second, two, four, then every fifteen.
+- **A body that does not come** is asked for again ten seconds later, and leaves its turn to the others. It was asked for again at once, and held them up.
 - **Names.** Each student has a first name and their year (« Julie, 2A »), and no two of a campus share one. They are first names usual at that age, nobody's in particular: to be changed in `HER` and `HIS` of `people.rs` if former students prefer others.
 - **The lecture theatres.** One looks at the board, so whoever sits beside is at one's side, where nobody was spoken to. Now they are, when the button would otherwise say « Passer un examen ».
 - **The exam at 568x320.** The eight subjects are above the way out.

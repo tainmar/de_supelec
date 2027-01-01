@@ -99,14 +99,15 @@ function wear(name) {
 // clothes uncompressed makes do with a few.
 const FEW = 10, PAUSE = 2000, AT_ONCE = 3;
 const STAND_INS = ['prof1', 'etudiant1']; // for those whose own body does not come, when nobody like them is there
+const AGAIN = 10000, failed = new Map(); // ms before one that did not come is asked for again, and when that is: meanwhile the others come
 let coming = 0, came = 0;
 // False when this one will not come.
 function askBody(name, soon = true) {
   if (!name || !later || (cast.heavy && cast.bodies.size >= FEW && !STAND_INS.includes(name))) return false;
   const now = soon || maxSize >= TALL || performance.now() - came >= PAUSE;
-  if (coming < (soon ? AT_ONCE : 1) && !asked.has(name) && now) {
+  if (coming < (soon ? AT_ONCE : 1) && !asked.has(name) && !(performance.now() < failed.get(name)) && now) {
     coming++;
-    later(name).catch((e) => { cutOrWrong(e)('body unavailable', name, e); return new Promise((r) => setTimeout(r, 10000)); }).finally(() => { coming--; came = performance.now(); });
+    later(name).catch((e) => { cutOrWrong(e)('body unavailable', name, e); failed.set(name, performance.now() + AGAIN); }).finally(() => { coming--; came = performance.now(); });
   }
   return true;
 }

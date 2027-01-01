@@ -5,7 +5,7 @@ priority: P2
 domain: graphics
 gpu: no
 assignee: Straussette
-files: client/objects/car.js, test/objects.test.mjs
+files: client/objects/car.js, test/objects.test.mjs, tools/check/scenarios.mjs
 ---
 
 Asked for by Paul on 1 January 2027: put the red A of young drivers on many cars, and work on the finish of the three main models. It follows `student-cars.md`.
@@ -28,7 +28,14 @@ Nine cars out of eleven carry the A, at the rear on the left, on the paint or on
 - The red Golf and the turquoise Super 5 have none: their owners passed the test long ago.
 - The Super 5 gets the same details, since the models share their code.
 - In medium quality a car has 3,510 to 3,950 triangles, for a limit of 4,872; before, 3,030 to 3,400. From afar, 1,470 to 1,610.
-- The side window of the 206 sank into the paint at its rear tip. It is fixed, and the test that looks for paint above lamps now looks above the windows and the A too.
+- The side window of the 206 sank into the paint at its rear tip. It is fixed, and the test that looks for paint above lamps now looks above the windows and the A too, on the eleven cars.
+- QA accepted: 4 everywhere. Its remarks are dealt with: the A of the blue 206 left the rear window, where the sun washed it out; the line of the bumper of the 206 goes round to the wheel; the strips of the roof are wider; the test of the paint takes 10 s instead of 58.
+- The check `gates` pressed the button in the very instant it appeared, which does nothing since `press.js`: it failed on `dev` too. It now waits half a second, as somebody who reads.
 - The maps did not change. `npm run light` is still left to do from `student-cars.md`.
+
+## Proof
+
+- On a trial page at Railway, an emulated phone walked from the entrance to the car park: no error.
+- Not checked: a real phone.
 
 ![Before on the left, after on the right, for each](img/student-cars-finish.webp)

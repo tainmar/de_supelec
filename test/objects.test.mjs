@@ -275,17 +275,19 @@ test('the paint of a car never shows through a lamp, a window, the red A or the 
     return u < 0 || v < 0 || u + v > 1 ? Infinity : dot(f, q) / det;
   };
   const within = (name) => { const [[a, b], [c, d]] = [carUV(name, 0, 0), carUV(name, 1, 1)]; return ([u, v]) => u >= Math.min(a, c) - 1e-6 && u <= Math.max(a, c) + 1e-6 && v >= Math.min(b, d) - 1e-6 && v <= Math.max(b, d) + 1e-6; };
-  for (const look of ['twingo outremer', 'golf rouge', '206 recife', 'super5 beige']) for (const coarse of [0, 1, 2, 3]) {
+  for (const look of CATALOG.car.looks) for (const coarse of [0, 1, 2, 3]) {
     const model = MODELS[look.split(' ')[0]], [{ pos, uv, idx }] = drawObject('car', look, 1, coarse);
     const faces = Array.from({ length: idx.length / 3 }, (_, i) => { const k = [0, 1, 2].map((q) => idx[i * 3 + q]); return { at: k.map((q) => [pos[q * 3], pos[q * 3 + 1], pos[q * 3 + 2]]), uv: [0, 1].map((c) => k.reduce((sum, q) => sum + uv[q * 2 + c] / 3, 0)) }; });
-    const paint = faces.filter((f) => within(look.split(' ')[1])(f.uv));
+    const paint = [CARS[look].paint, ...Object.values(CARS[look].other ?? {}).flat().filter((one) => one in PAINTS)].flatMap((one) => faces.filter((f) => within(one)(f.uv)));
+    for (const f of paint) f.box = [0, 1, 2].map((k) => [Math.min(...f.at.map((p) => p[k])) - 3, Math.max(...f.at.map((p) => p[k])) + 3]); // the rays are 3 inches long
     for (const name of [model.rear[0], 'hatch', 'door', 'rearSide', ...(CARS[look].novice ? ['novice'] : []), ...(model.lamp.box ?? model.lamp.cat ?? []).slice(0, 1)]) {
       const lying = faces.filter((f) => within(name)(f.uv));
       assert.ok(lying.length, `${look} has no ${name}`);
       for (const { at: [a, b, c] } of lying) {
+        const close = paint.filter((f) => f.box.every(([lo, hi], k) => Math.max(a[k], b[k], c[k]) >= lo && Math.min(a[k], b[k], c[k]) <= hi));
         const n = cross(less(b, a), less(c, a)), l = Math.hypot(...n);
         for (const [u, v] of [[0.33, 0.33], [0.05, 0.05], [0.9, 0.05], [0.05, 0.9], [0.48, 0.48], [0.48, 0.04], [0.04, 0.48]]) {
-          const from = a.map((x, k) => x + (b[k] - x) * u + (c[k] - x) * v), over = paint.find((f) => { const d = ray(f.at, from, n.map((x) => x / l)); return d > 0.001 && d < 3; });
+          const from = a.map((x, k) => x + (b[k] - x) * u + (c[k] - x) * v), over = close.find((f) => { const d = ray(f.at, from, n.map((x) => x / l)); return d > 0.001 && d < 3; });
           assert.ok(!over, `${look}, ${coarse}: paint over ${name} at ${from.map((x) => x.toFixed(1))}`);
         }
       }

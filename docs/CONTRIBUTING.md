@@ -46,5 +46,6 @@ Good first tasks: `place-names`, `large-plan`, `slow-phone`.
 - On a Mac, the played scenarios use its graphics chip, because its processor draws them too slowly for those played in real time. The eleven views are still drawn by the processor. A Mac without Metal, such as a virtual machine: `npm run check -- --cpu`.
 - Cannot run `npm run light` or `npm run check:heavy`? Say so in the pull request: somebody with the machine will.
 - An idea or a bug: add a file to `docs/progress/`, in the form its `README.md` gives. As a collaborator, you may set it to `ready`.
+- The name of a room, a zone of the map, a gate, a position: in `places/<place>/place.js`, once, for the page and the server. `places/README.md` says how. A test refuses new names and positions of the school in the rest of the code, and tells you what to do.
 - You know the school? The tasks in French wait for you, `former-students` first.
 - You never have to show a photo of the school in public: tell what you see in it, the picture stays with you.

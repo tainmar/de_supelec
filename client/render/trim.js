@@ -8,8 +8,8 @@ import { baseTextureName, isSky, isTransparentName } from './textures.js';
 import { PALETTE } from './details.js';
 import { Numbers } from './memory.js';
 import { inSchool, inShowcase } from './area.js';
-import { inSports } from './interior.js';
-import { FRONT, PAINTED, fronts, pointOn, shapes } from './fronts.js';
+import { BARE, inSports } from './interior.js';
+import { FRONT, PAINTED, cutOut, fronts, pointOn, shapes } from './fronts.js';
 
 export const STONE = new Set(['coping', 'nosing', 'kerb', 'plinth', 'shaft']); // colours that have the grain of concrete
 const COLOR = Object.fromEntries(PALETTE.map((p, i) => [p[3], i]));
@@ -64,6 +64,20 @@ function readFaces(map) {
     walls.push(f);
   }
   return { walls, floors, ceilings };
+}
+
+// The upright panes of the large windows of the school: { lo, hi, thin: the axis they are thin along }.
+function readPanes({ entities, models, brushBounds: B }) {
+  const list = [];
+  for (const { rendermode, model } of entities) {
+    if (rendermode !== '2' || !model) continue;
+    const { firstbrush, numbrushes } = models[+model.slice(1)];
+    for (let i = firstbrush * 6; i < (firstbrush + numbrushes) * 6; i += 6) {
+      const lo = [...B.subarray(i, i + 3)], hi = [...B.subarray(i + 3, i + 6)], [x, y, z] = hi.map((v, c) => v - lo[c]);
+      if (Math.min(x, y) < 12 && Math.max(x, y) > 40 && z > 60 && inSchool(lo[0])) list.push({ lo, hi, thin: x < y ? 0 : 1 });
+    }
+  }
+  return list;
 }
 
 // Horizontal faces, by squares of the map.
@@ -130,10 +144,12 @@ const bar = (h) => BAR[h] ??= section([[-DEEP, 0], [0.7, 0, 0.7], [0.7, h, 0.7],
 
 const [CLOSE, ALWAYS, AFAR] = [0, 1, 2]; // when a face is drawn
 
-// What the map lacks: { squares, left, outside, banks, joins }. A square is { inside, pos, nrm, color: row of PALETTE, face: the one it holds to, for each
+// What the map lacks: { squares, left, outside, banks, joins, tinted }. A square is { inside, pos, nrm, color: row of PALETTE, face: the one it holds to, for each
 // corner, and idx, whose first `afar` numbers are for afar, the last `close` for close by, and those between for both }.
 // left: number of a face -> what is drawn of it, { edge: see fronts.js, polygons }. outside: numbers of the faces of the fronts
-// that are outdoors: they use the same textures as some rooms. banks: number of a face of lawn -> the corners, four by four, of the
+// that are outdoors: they use the same textures as some rooms. tinted: [corners, normal] of the dark glass of the rooms one goes
+// into, see openRooms(). Some squares and polygons have before: { n, out, back }, a plane: they are only drawn for whoever is
+// before it, or only for the others when back is true; the light is computed with what these see. banks: number of a face of lawn -> the corners, four by four, of the
 // grass that climbs from it to the edge of a slab. It is drawn with the lawn itself, whose photo and light it has.
 // joins: the same for a slab, which climbs to a higher one or goes on to the next.
 export function trims(map) {
@@ -146,17 +162,23 @@ export function trims(map) {
     return GROUND.has(floor) || (!FLOORS.has(floor) && !CEILINGS.has(above.over(x, y, z, 0, z, Infinity)?.name));
   };
   const outside = new Set([...walls, ...floors, ...ceilings].filter((f) => (FRONT.has(f.name) || f.name === 'flat_wall') && outdoors(f)).map((f) => f.fi)), outer = walls.filter((w) => FRONT.has(w.name) && outside.has(w.fi));
+  // The fronts of the patio, whose floor is also that of rooms: nothing is over them. And where a front goes on in bare or painted
+  // concrete, it is that front too. None of these has trims of its own.
+  const open = (w) => outdoors(w) || !above.over((w.lo[0] + w.hi[0]) / 2 + w.n[0] * 8, (w.lo[1] + w.hi[1]) / 2 + w.n[1] * 8, w.lo[2], 0, w.lo[2], Infinity), planeOf = (w) => [...w.n, w.out].map((v) => Math.round(v * 4)).join();
+  const lined = new Set(walls.filter((w) => w.name === 'facade' && open(w)).map(planeOf));
+  for (const w of walls) if ((w.name === 'facade' || BARE.has(w.name)) && lined.has(planeOf(w)) && open(w)) outside.add(w.fi);
   // Whether a wall carries a sign that comes up to its top, at the height z.
   const signs = walls.filter((w) => w.name.startsWith('sign_'));
   const signed = (w, z) => signs.some((s) => dot(s.n, w.n) > 0.99 && s.out > w.out && s.out < w.out + 4 && s.lo[2] < z && s.hi[2] > z - 6 && s.a0 < w.a1 && s.a1 > w.a0);
   // The thickness of a sign, which is not a roof.
   const edgeOfSign = (w) => w.a1 - w.a0 < 6 && signs.some((s) => [0, 1, 2].every((c) => w.lo[c] < s.hi[c] + 0.5 && w.hi[c] > s.lo[c] - 0.5));
-  let to, tone, inside = false, when = ALWAYS, seed = 3;
+  let to, tone, inside = false, before = null, when = ALWAYS, seed = 3;
+  const tinted = [];
   const rnd = () => { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   // Where the next faces go: the square of this point.
   const at = ([x, y]) => {
-    const key = `${inside} ${Math.floor(x / SQUARE)} ${Math.floor(y / SQUARE)}`;
-    if (!squares.has(key)) squares.set(key, { inside, pos: new Numbers(), nrm: new Numbers(), color: new Numbers(Uint8Array), face: new Numbers(Uint32Array), idx: [0, 1, 2].map(() => new Numbers(Uint32Array)) });
+    const key = `${inside} ${before ? `${before.n} ${before.out}` : ''} ${Math.floor(x / SQUARE)} ${Math.floor(y / SQUARE)}`;
+    if (!squares.has(key)) squares.set(key, { inside, before, pos: new Numbers(), nrm: new Numbers(), color: new Numbers(Uint8Array), face: new Numbers(Uint32Array), idx: [0, 1, 2].map(() => new Numbers(Uint32Array)) });
     to = squares.get(key);
   };
   const vertex = (fi, p, n) => { const l = Math.hypot(n[0], n[1], n[2]) || 1; to.pos.push(p[0], p[1], p[2]); to.nrm.push(n[0] / l, n[1] / l, n[2] / l); to.color.push(tone); to.face.push(fi); return to.face.length - 1; };
@@ -243,21 +265,23 @@ export function trims(map) {
   rooms();
   steps();
   lawns();
-  for (const [key, { inside, idx: [close, both, afar], ...lists }] of squares) {
+  for (const [key, { inside, before, idx: [close, both, afar], ...lists }] of squares) {
     const idx = new Uint32Array(afar.length + both.length + close.length);
     idx.set(afar.done()); idx.set(both.done(), afar.length); idx.set(close.done(), afar.length + both.length);
-    squares.set(key, { inside, idx, afar: afar.length, close: close.length, ...Object.fromEntries(Object.entries(lists).map(([name, list]) => [name, list.done()])) });
+    squares.set(key, { inside, before, idx, afar: afar.length, close: close.length, ...Object.fromEntries(Object.entries(lists).map(([name, list]) => [name, list.done()])) });
   }
-  return { outside, banks, joins, squares: [...squares.values()], left: new Map([...left].map(([fi, pieces]) => [fi, pieces.map((p) => ({ edge: p.edge, polygons: shapes(byFace.get(fi), p) }))])) };
+  return { outside, banks, joins, tinted, squares: [...squares.values()], left: new Map([...left].map(([fi, pieces]) => [fi, pieces.map((p) => ({ edge: p.edge, before: p.before, polygons: shapes(byFace.get(fi), p) }))])) };
 
   // ---- the fronts
 
+  // No pane is quite upright, nor quite clean: their reflections break from one to the next.
+  function lean(w) { const u = (rnd() - 0.5) * 0.03, v = (rnd() - 0.5) * 0.03; return [w.n[0] + w.along[0] * u, w.n[1] + w.along[1] * u, v]; }
+
   // Windows in one plane, side by side: those drawn on the front, and true openings between what stands under and over them.
   function windows() {
-    const lines = glazed.map((g) => ({ ...g, style: STYLES[g.w.name], glass: true })), strips = new Map(), planes = new Map();
-    const planeOf = (w) => [...w.n, w.out].map((v) => Math.round(v * 4)).join();
+    const lines = glazed.map((g) => ({ ...g, style: STYLES[g.w.name], glass: true })), planes = new Map();
     for (const w of walls) if (w.name === 'facade') { const key = planeOf(w); if (!planes.has(key)) planes.set(key, []); planes.get(key).push(w); }
-    for (const w of walls) if (w.name === 'c1a4_silo2b' || w.name === 'fifties_wall03') planes.get(planeOf(w))?.push(w); // under the canopies, a front goes on in bare or painted concrete
+    for (const w of walls) if (BARE.has(w.name)) planes.get(planeOf(w))?.push(w); // under the canopies, a front goes on in bare or painted concrete
     const { high } = PAINTED.facade, frames = new Spread(floors.filter((f) => f.name === 'black'));
     for (const plane of planes.values()) for (const under of plane) for (const over of plane) {
       const z0 = under.hi[2], z1 = over.lo[2], end = Math.min(under.a1, over.a1);
@@ -274,9 +298,23 @@ export function trims(map) {
         // the map has already put a frame in some of them
         if ([6, 10, 14, 18, 22, 26, 30].some((d) => frames.over(...pointOn(under, (from + a1) / 2, 0, -d).slice(0, 2), z0 + 2, 6))) continue;
         const count = Math.max(1, Math.round((a1 - from) / PAINTED.facade.wide));
-        lines.push({ w: under, a0: from, a1, z0, z1, foot: z0, head: z1, style: SCHOOL, glass: false, panes: Array.from({ length: count }, (_, i) => [i, i + 1].map((k) => from + (a1 - from) * k / count)) });
+        lines.push({ w: under, a0: from, a1, z0, z1, foot: z0, head: z1, style: SCHOOL, glass: false, through: true, panes: Array.from({ length: count }, (_, i) => [i, i + 1].map((k) => from + (a1 - from) * k / count)) });
       }
     }
+    const open = openRooms(lines), fromOutside = new Map(); // what of them is only for whoever is before the front, by plane
+    for (const l of open) { const key = planeOf(l.w); if (!fromOutside.has(key)) fromOutside.set(key, []); fromOutside.get(key).push(l); }
+    hang(lines);
+    for (const list of fromOutside.values()) {
+      before = { n: list[0].w.n, out: list[0].w.out };
+      hang(list.filter((l) => l.solids));
+      for (const l of list) tint(l);
+      before = null;
+    }
+  }
+
+  // The frames and the panes of windows.
+  function hang(lines) {
+    const strips = new Map();
     // each bar, along all the windows that it can follow without a break
     const add = (color, shape, { w, a0, a1 }, z) => {
       if (!strips.has(shape)) strips.set(shape, new Map());
@@ -292,13 +330,13 @@ export function trims(map) {
       if (style.sill && close(z0, foot)) add(style.sill, SILL, l, z0); else add(style.frame, FLOOR, l, z0);
     }
     for (const [shape, colors] of strips) for (const [color, edges] of colors) { use(color); run(edges, shape, shape !== HEAD && shape !== TRANSOM && shape !== FLOOR); }
-    for (const { w, a0, a1, z0, z1, foot, head, panes, style, glass } of lines) {
+    for (const { w, a0, a1, z0, z1, foot, head, panes, style, glass, through } of lines) {
       const p = (a, z, d) => pointOn(w, a, z, d), pane = (l, r, b, t, d, n = w.n) => { if (t - b > 0.5) flat(w.fi, [p(l, b, d), p(r, b, d), p(r, t, d), p(l, t, d)], n); };
       use(style.frame);
-      for (const a of [a0, a1]) post(w, a + (a === a0 ? 0.9 : -0.9), 1.5, z0, z1, -DEEP, 0.3, !glass);
+      for (const a of [a0, a1]) post(w, a + (a === a0 ? 0.9 : -0.9), 1.5, z0, z1, -DEEP, 0.3, through);
       panes.forEach(([l, r], i) => {
-        if (r < a1 - 2) post(w, r, style.post, z0, z1, -DEEP, -0.6, !glass);
-        if (l > a0 + 2 && !(i && close(panes[i - 1][1], l))) post(w, l, style.post, z0, z1, -DEEP, -0.6, !glass);
+        if (r < a1 - 2) post(w, r, style.post, z0, z1, -DEEP, -0.6, through);
+        if (l > a0 + 2 && !(i && close(panes[i - 1][1], l))) post(w, l, style.post, z0, z1, -DEEP, -0.6, through);
       });
       if (!glass) continue;
       if (style.between) { // panels between the panes, as far out as their frames
@@ -309,17 +347,113 @@ export function trims(map) {
       const low = Math.max(z0, foot + style.foot), top = Math.min(z1, head - style.head);
       for (const [l, r] of panes) {
         at(p((l + r) / 2, 0, 0));
-        // no pane is quite upright, nor quite clean: their reflections break from one to the next
-        const lean = () => { const u = (rnd() - 0.5) * 0.03, v = (rnd() - 0.5) * 0.03; return [w.n[0] + w.along[0] * u, w.n[1] + w.along[1] * u, v]; };
         const cut = style.transom ? foot + style.transom : low + (top - low) * (0.35 + rnd() * 0.5), blind = rnd() < style.blinds;
         const lower = blind && style.transom ? 'blind' : 'glazing';
         use('spandrel'); pane(l, r, z0, low, 0.6 - DEEP); pane(l, r, top, z1, 0.6 - DEEP);
         if (style.transom || blind) {
           const upper = !style.transom || rnd() < style.blinds ? 'blind' : 'glazing';
-          use(upper); pane(l, r, cut, top, 0.6 - DEEP, lean());
-          use(lower); pane(l, r, low, cut, 0.6 - DEEP, lean());
-        } else { use('glazing'); pane(l, r, low, top, 0.6 - DEEP, lean()); }
+          use(upper); pane(l, r, cut, top, 0.6 - DEEP, lean(w));
+          use(lower); pane(l, r, low, cut, 0.6 - DEEP, lean(w));
+        } else { use('glazing'); pane(l, r, low, top, 0.6 - DEEP, lean(w)); }
       }
+    }
+  }
+
+  // The windows of the rooms one goes into. From within they are as the map has them: clear, sometimes in red wood, in holes of
+  // their own size. From outdoors they belong to the front: its band, its bars, its dark glass, through which one guesses the
+  // room. lines: the windows known so far. Returns those of open rooms; those that are not among these have solids: what is not
+  // glass behind the band, [from, to].
+  function openRooms(lines) {
+    const found = new Set(), planes = new Map();
+    for (const { lo, hi, thin } of readPanes(map)) for (const side of [-1, 1]) {
+      const n = thin ? [0, side, 0] : [side, 0, 0], middle = lo.map((v, c) => (v + hi[c]) / 2), ahead = (d) => [middle[0] + n[0] * d, middle[1] + n[1] * d, middle[2]], covered = ([x, y, z]) => above.over(x, y, z, 0, z, Infinity);
+      const lawn = (p) => GROUND.has(ground.over(...p, 0, -Infinity, p[2])?.name);
+      if (covered(ahead(60)) && !lawn(ahead(60)) && (covered(ahead(400)) || !lawn(ahead(400)))) continue; // the floor of a terrace is that of a room, but its canopy is not as wide
+      const [x, y] = ahead(-60), floor = ground.over(x, y, middle[2], 0, -Infinity, middle[2]);
+      if (!floor || lo[2] - floor.hi[2] < 20) continue; // a door, or the glass beside it
+      const along = [-n[1], n[0], 0], out = Math.max(dot(lo, n), dot(hi, n)), ends = [dot(lo, along), dot(hi, along)].sort((a, b) => a - b), pane = { a0: ends[0], a1: ends[1], z0: lo[2], z1: hi[2] };
+      const behind = (w) => dot(w.n, n) > 0.99 && w.out > out - 0.5 && w.out < out + 40;
+      // what of it stands behind a pier or in a window already known; the rest is in an opening of its own
+      const taken = walls.filter((w) => (w.name === 'facade' || BARE.has(w.name)) && behind(w) && w.lo[2] < middle[2] && w.hi[2] > middle[2]).map((w) => [w.a0, w.a1]);
+      for (const l of lines) if (l.through && behind(l.w) && l.z0 < middle[2] && l.z1 > middle[2] && Math.min(l.a1, pane.a1) - Math.max(l.a0, pane.a0) > 20) { found.add(l); taken.push([l.a0, l.a1]); }
+      let from = pane.a0;
+      for (const [a0, a1] of [...taken.sort((a, b) => a[0] - b[0]), [pane.a1, pane.a1]]) {
+        const part = { ...pane, a0: from, a1: Math.min(a0, pane.a1) };
+        from = Math.max(from, a1);
+        if (part.a1 - part.a0 < 40) continue;
+        const beside = walls.filter((w) => (w.name === 'facade' || BARE.has(w.name)) && behind(w) && w.a0 < part.a1 + 1 && w.a1 > part.a0 - 1 && w.lo[2] < part.z1 + 1 && w.hi[2] > part.z0 - 1);
+        if (!beside.length) continue;
+        const w = beside.reduce((a, b) => (b.out > a.out ? b : a)), key = `${n} ${Math.round(w.out)}`;
+        if (!planes.has(key)) planes.set(key, { w, panes: [], wall: walls.filter((v) => dot(v.n, n) > 0.99 && close(v.out, w.out)) });
+        planes.get(key).panes.push(part);
+      }
+    }
+    for (const { w, panes, wall } of planes.values()) {
+      if (!wall.some((v) => v.name === 'facade')) continue;
+      const drawn = lines.filter((l) => l.glass && wall.includes(l.w)), openings = [];
+      panes.sort((a, b) => a.a0 - b.a0);
+      for (const p of panes) { // those that only a pier of bare concrete parts are one band
+        const last = openings.findLast((o) => close(o.z0, p.z0) && close(o.z1, p.z1)), middle = last && (last.a1 + p.a0) / 2;
+        if (last && p.a0 - last.a1 < 40 && !drawn.some((l) => l.a0 < middle && l.a1 > middle && l.z0 < p.z1 && l.z1 > p.z0)) { last.a1 = p.a1; last.panes.push(p); } else openings.push({ ...p, panes: [p] });
+      }
+      for (const o of openings) {
+        // as high as the band of the front that it goes on with, and up to it
+        const band = drawn.find((l) => Math.min(l.head, o.z1) - Math.max(l.foot, o.z0) > 0.7 * (l.head - l.foot)), { foot: z0, head: z1 } = band ?? { foot: o.z0, head: o.z1 };
+        const nearby = drawn.filter((l) => close(l.foot, z0)), left_ = nearby.filter((l) => l.a1 < o.a0 + 1 && l.a1 > o.a0 - 40), right = nearby.filter((l) => l.a0 > o.a1 - 1 && l.a0 < o.a1 + 40);
+        const a0 = Math.max(...left_.map((l) => l.a1), left_.length ? -Infinity : o.a0), a1 = Math.min(...right.map((l) => l.a0), right.length ? Infinity : o.a1), count = Math.max(1, Math.round((a1 - a0) / PAINTED.facade.wide));
+        const line = { w, a0, a1, z0, z1, foot: z0, head: z1, style: SCHOOL, glass: false, through: false, solids: [], panes: Array.from({ length: count }, (_, i) => [i, i + 1].map((k) => a0 + (a1 - a0) * k / count)) };
+        let from = a0;
+        for (const p of [...o.panes, { a0: a1, a1 }]) { if (p.a0 - from > 1) line.solids.push([from, p.a0]); from = p.a1; }
+        found.add(line);
+        reshape(line, o, wall);
+      }
+    }
+    return [...found];
+  }
+
+  // The wall around a band that is not where the map has its window: for whoever is before the front, cut between the windows,
+  // and grown over what is open above and under the band.
+  function reshape({ w: { n, out }, a0, a1, z0, z1, solids }, opening, wall) {
+    const front = { n, out }, back = { n, out, back: true };
+    const cut = (v, hole) => {
+      const inner = { a0: Math.max(v.a0, hole.a0), a1: Math.min(v.a1, hole.a1), z0: Math.max(v.lo[2], hole.z0), z1: Math.min(v.hi[2], hole.z1) };
+      if (inner.a1 - inner.a0 < 0.1 || inner.z1 - inner.z0 < 0.1) return;
+      const pieces = left.get(v.fi) ?? [{ a0: v.a0, a1: v.a1, z0: v.lo[2], z1: v.hi[2], edge: null, ends: [null, null] }];
+      left.set(v.fi, pieces.flatMap((p) => (p.before || p.pts ? [p] : cutOut({ ...v, a0: p.a0, a1: p.a1, lo: [0, 0, p.z0], hi: [0, 0, p.z1], square: true }, [inner]).map((q) => ({ ...p, ...q, ends: [q.a0 === p.a0 ? p.ends[0] : null, q.a1 === p.a1 ? p.ends[1] : null] })))).concat({ ...inner, edge: null, ends: [null, null], before: back }));
+    };
+    for (const v of wall) cut(v, { a0, a1, z0, z1 });
+    // the sides of the piers, as far as the glass
+    for (const v of walls) {
+      if (Math.abs(dot(v.n, n)) > 0.01 || v.lo[2] > z1 || v.hi[2] < z0) continue;
+      const turn = dot(v.along, n), [d0, d1] = [v.a0 * turn, v.a1 * turn].sort((a, b) => a - b), a = v.out * (v.n[0] * -n[1] + v.n[1] * n[0]);
+      if (!close(d1, out) || a < a0 + 0.5 || a > a1 - 0.5) continue;
+      const ends = [(out - DEEP) * turn, out * turn].sort((p, q) => p - q);
+      cut(v, { a0: ends[0], a1: ends[1], z0, z1 });
+    }
+    for (const [low, high, from, at] of [[opening.z0, z0, 'hi', opening.z0], [z1, opening.z1, 'lo', opening.z1]]) {
+      if (high - low < 0.1) continue;
+      for (const v of wall) {
+        if (!close(v[from][2], at, 1)) continue;
+        const open = [{ a0, a1, z0: low, z1: high }].flatMap((p) => cutOut({ a0: p.a0, a1: p.a1, lo: [0, 0, low], hi: [0, 0, high], square: true }, solids.map(([l, r]) => ({ a0: l, a1: r, z0: low, z1: high }))));
+        for (const p of open) {
+          const l = Math.max(p.a0, v.a0), r = Math.min(p.a1, v.a1);
+          if (r - l < 0.1) continue;
+          if (!left.has(v.fi)) left.set(v.fi, [{ a0: v.a0, a1: v.a1, z0: v.lo[2], z1: v.hi[2], edge: null, ends: [null, null] }]);
+          left.get(v.fi).push({ a0: l, a1: r, z0: low, z1: high, edge: null, ends: [null, null], before: front });
+        }
+      }
+    }
+  }
+
+  // The dark glass of a window of an open room, between the same dark panels as on the rest of the front.
+  function tint({ w, foot, head, z0, z1, panes, style, solids = [] }) {
+    const p = (a, z, d) => pointOn(w, a, z, d), low = foot + style.foot, top = head - style.head, glass = 0.6 - DEEP, rect = (l, r, b, t, d) => [p(l, b, d), p(r, b, d), p(r, t, d), p(l, t, d)];
+    use('spandrel');
+    for (const [l, r] of solids) { at(p((l + r) / 2, 0, 0)); flat(w.fi, rect(l, r, low, top, glass - 1), w.n); }
+    for (const [l, r] of panes) {
+      at(p((l + r) / 2, 0, 0));
+      flat(w.fi, rect(l, r, z0, low, glass), w.n); flat(w.fi, rect(l, r, top, z1, glass), w.n);
+      for (const [b, t] of [[low, foot + style.transom], [foot + style.transom, top]]) tinted.push([rect(l, r, b, t, glass), lean(w)]);
     }
   }
 
@@ -409,16 +543,16 @@ export function trims(map) {
 
   // Along the lawns, earth and grass that have crept over the concrete, and weeds where nobody walks.
   function lawns() {
-    const lawn = (f) => f.name === 'grass', paved = new Spread(floors.filter((f) => !lawn(f))), edgesOf = (slab, least, beside = lawn) => floors.filter(slab).flatMap(({ fi, pts }) => pts.flatMap((p, k) => {
+    const lawn = (f) => f.name === 'grass', paved = new Spread(floors.filter((f) => !lawn(f))), edgesOf = (slab, least, beside = lawn, strip = 14) => floors.filter(slab).flatMap(({ fi, pts }) => pts.flatMap((p, k) => {
       const q = pts[(k + 1) % pts.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]);
       if (l < least) return [];
       const n = [(q[1] - p[1]) / l, (p[0] - q[0]) / l, 0], along = [-n[1], n[0], 0], w = { fi, n, along, out: dot(p, n), a0: dot(p, along), a1: dot(q, along) }, z = (p[2] + q[2]) / 2;
       const slope = (v) => { const t = (dot(v, along) - w.a0) / l; return [v[0], v[1], p[2] + (q[2] - p[2]) * t]; };
-      return touching(w, z, ground, 2, 3 + Math.abs(q[2] - p[2]) / 2, (f, x, y) => beside(f) && (beside !== lawn || ground.over(x + n[0] * 14, y + n[1] * 14, z, 60)?.name === 'grass' && !paved.over(x, y, slope([x, y, 0])[2], 8))).map((e) => ({ ...e, a: slope(e.a), b: slope(e.b) }));
+      return touching(w, z, ground, 2, 3 + Math.abs(q[2] - p[2]) / 2, (f, x, y) => beside(f) && (beside !== lawn || ground.over(x + n[0] * strip, y + n[1] * strip, z, 60)?.name === 'grass' && !paved.over(x, y, slope([x, y, 0])[2], 8))).map((e) => ({ ...e, a: slope(e.a), b: slope(e.b) }));
     }));
     const edges = edgesOf((f) => f.name === 'red_concrete', 8);
     for (const e of edges) creep(e);
-    for (const e of edgesOf((f) => SLABS.has(f.name), 1)) bank(e);
+    for (const e of edgesOf((f) => SLABS.has(f.name), 1, lawn, 3)) bank(e); // the lawn may be narrow: a hedge often follows a road
     for (const e of edgesOf((f) => COURTS.has(f.name), 16, (f) => f.name === 'court_green')) bank(e, null, 'court_green', joins);
     mend(floors.filter((f) => f.name === 'red_concrete'));
 
@@ -436,7 +570,9 @@ export function trims(map) {
   function creep({ fi, n, a, b }) {
     const long = Math.hypot(b[0] - a[0], b[1] - a[1]), spot = (t, d, up) => [a[0] + (b[0] - a[0]) * t + n[0] * d, a[1] + (b[1] - a[1]) * t + n[1] * d, a[2] + (b[2] - a[2]) * t + up];
     const low = []; // the part that is higher than its lawn, up to where we are
-    let wide = 3, drift = 0;
+    // at a sharp corner, three units in is already out of the slab, in the air
+    const end = (t) => { const [x, y, z] = spot(t + (t ? -0.05 : 0.05) / long, -3, 0); return ground.over(x, y, z, 1.5)?.name === 'red_concrete' ? 3 : 0.02; };
+    let wide = end(0), drift = 0;
     // as high over the lawn, however low it is, as it would be over a lawn level with the concrete, and never higher than that
     const lawn = (t, d) => { const [x, y, z] = spot(t, d, 0), f = ground.over(x, y, z, 60, z - 60, z + 3); return f ? heightOn(f, x, y) - z : -99; };
     const top = (t) => Math.min(0.9, lawn(t, 4) + 0.9);
@@ -448,7 +584,7 @@ export function trims(map) {
       const [hs, ht] = [top(s), top(t)], inner = [-n[0] * 0.3, -n[1] * 0.3, 1], raised = Math.min(hs, ht) < 0.06;
       // up the side of a raised path, the earth hardly climbs: a wide tongue of it, seen from far, makes teeth
       const wander = drift * 1.6 + (rnd() - 0.5) * 3;
-      wide = i === steps - 1 ? 3 : raised ? Math.min(3, Math.max(0.3, 1.3 + wander * 0.5)) : Math.min(13, Math.max(0.6, 4 + wander));
+      wide = i === steps - 1 ? end(1) : raised ? Math.min(3, Math.max(0.3, 1.3 + wander * 0.5)) : Math.min(13, Math.max(0.6, 4 + wander));
       at(spot(s, 0, 0));
       if (Math.min(hs, ht) >= 0.06) quad(fi, [spot(t, 4, ht), spot(t, -wide, 0.06), spot(s, -was, 0.06), spot(s, 4, hs)], [[0, 0, 1], inner, inner, [0, 0, 1]]);
       else {
@@ -468,7 +604,7 @@ export function trims(map) {
   function bank({ n, a, b }, tops = null, from = 'grass', into = banks) {
     const long = Math.hypot(b[0] - a[0], b[1] - a[1]), steps = Math.max(1, Math.round(long / 13)), spot = (t, d) => [0, 1, 2].map((c) => a[c] + (b[c] - a[c]) * t + n[c] * d);
     tops ??= Array.from({ length: steps + 1 }, (_, i) => [i / steps, 0.06]);
-    const foot = (t) => { const [x, y, z] = spot(Math.min(0.999, Math.max(0.001, t)), 2), f = ground.over(x, y, z, 60, z - 60, z + 3); return f ? { fi: f.fi, foot: heightOn(f, x, y) - z + 0.1 } : { foot: NaN }; };
+    const foot = (t) => { const [x, y, z] = spot(Math.min(0.999, Math.max(0.001, t)), 2), f = ground.over(x, y, z, 60, z - 60, z + 3); return f ? { fi: f.fi, level: f.name === from, foot: heightOn(f, x, y) - z + 0.1 } : { foot: NaN }; };
     const list = tops.map(([t, up]) => ({ t, up, ...foot(t) })); // fi: the face of lawn, which has its own piece of the light
     const between = (p, q, r) => ['up', 'foot'].every((k) => Math.abs(p[k] + (r[k] - p[k]) * (q.t - p.t) / (r.t - p.t) - q[k]) < 0.05);
     for (let i = 0, j; i + 1 < list.length; i = j) {
@@ -477,7 +613,8 @@ export function trims(map) {
       if (lawn?.name !== from || !(Math.min(p.foot, q.foot) > -12)) continue; // further down, it is not the lawn beside the slab
       if (!into.has(lawn.fi)) into.set(lawn.fi, []);
       const [s, e] = [p.t ? p.t : -2 / long, q.t === 1 ? 1 + 2 / long : q.t]; // round the corner, to meet the grass of the next edge
-      into.get(lawn.fi).push(...[[e, 2, q.foot], [q.t, 0, q.up], [p.t, 0, p.up], [s, 2, p.foot]].map(([t, d, up]) => { const c = spot(t, d); return [c[0], c[1], c[2] + up]; }));
+      const down = (o) => { const [u, v, w] = spot(o.t, 2); return o.level ? o.foot : heightOn(lawn, u, v) - w + 0.1; }; // where it ends on another slab, it goes on under it
+      into.get(lawn.fi).push(...[[e, 2, down(q)], [q.t, 0, q.up], [p.t, 0, p.up], [s, 2, down(p)]].map(([t, d, up]) => { const c = spot(t, d); return [c[0], c[1], c[2] + up]; }));
     }
   }
   // Two slabs of a path that do not quite meet: the lawn would show through the slit. One of them goes on to the other.

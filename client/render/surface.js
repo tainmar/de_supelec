@@ -111,6 +111,9 @@ uniform float f0; // share of the light reflected head-on
 uniform vec3 tint;
 uniform vec2 uvScale;
 uniform float opacity;
+#ifdef GLASS
+uniform float dark; // what a tinted pane hides of the room behind it; seen from its front only. 0: a clear one
+#endif
 uniform float alphaTest;
 uniform float minLight;
 uniform float matte; // 1: nobody would notice what it reflects

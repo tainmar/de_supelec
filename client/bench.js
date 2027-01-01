@@ -8,11 +8,11 @@ import { PARTS, PHONE_PARTS } from './quality.js';
 // From the square in front of the south entrance to the one behind the north entrance, on the ways of
 // maps/campus.paths.json: outside, cafeteria, clubs, blue hall, gym, main hall. x, y, floor.
 export const ROUTE = [
-  [96, -2480, 201], [75, -2140, 201], [69, -2052, 237], [48, -1712, 237], [128, -1536, 237], [144, -1344, 237],
+  [96, -2480, 70], [75, -2140, 70], [62, -1863, 237], [48, -1712, 237], [128, -1536, 237], [144, -1344, 237],
   [480, -1232, 237], [512, -1072, 237], [528, -480, 237], [80, -464, 237], [-688, -320, 237], [-992, -352, 237],
   [-1072, 112, 237], [-1008, 624, 237], [-848, 736, 237], [-704, 848, 237], [-80, 832, 237], [784, 864, 237],
-  [1008, 960, 237], [1088, 2256, 237], [1056, 2944, 237], [1184, 3856, 237], [1184, 4224, 237], [960, 4256, 237],
-  [965, 4469, 237], [968, 4572, 188], [972, 4754, 188], [976, 4928, 111],
+  [1008, 960, 237], [1088, 2256, 237], [1056, 2944, 237], [1184, 3856, 237], [1130, 4070, 237], [965, 4150, 237],
+  [965, 4469, 237], [968, 4650, 237], [972, 4775, 200], [976, 4928, 181],
 ];
 export const SPEED = 250; // a run
 const EYES = 64, AHEAD = 160; // looks at where it will be, so that it turns before the corner
@@ -42,7 +42,7 @@ export class Walk {
 }
 
 // Each step: a place, and what is left out there. sharp: pixels drawn per point of the screen, at most.
-const FORECOURT = ['Parvis', { eye: [96, -2480, 265], pitch: 0, yaw: 90 }], CAFETERIA = ['Cafétéria', { eye: [480, -1232, 301], pitch: 0, yaw: 150 }];
+const FORECOURT = ['Parvis', { eye: [96, -2480, 134], pitch: 0, yaw: 90 }], CAFETERIA = ['Cafétéria', { eye: [480, -1232, 301], pitch: 0, yaw: 150 }];
 const HALL = { eye: [1141, 3546, 301], pitch: 0, yaw: 82 };
 const NAMES = { surfaces: 'surfaces', floors: 'reflets au sol', models: 'objets et arbres', grass: 'herbe', sky: 'nuages', air: 'ombres et brume', glow: 'halo',
   shine: 'reflets', wear: 'grain et usure', sun: 'soleil', corners: 'coins sombres', trees: 'arbres', smooth: 'bords lissés' };

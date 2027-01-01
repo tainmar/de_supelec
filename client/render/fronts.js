@@ -11,7 +11,7 @@ export const PAINTED = {
   rez1_facade: { top: 0.24, high: 0.4, panes: [[0.05, 0.27], [0.36, 0.1], [0.54, 0.27], [0.85, 0.1]] },
   rez1_end: { top: 0.24, high: 0.36, panes: [[0.47, 0.06]], alone: true },
 };
-const LEAST = 16.5, LOW = 14; // narrower, it is the edge of an opening; lower, what is left of a window behind a roof
+const LEAST = 16.5, LOW = 17; // narrower, it is the edge of an opening; lower, what is left of a window behind a roof
 const ROUND = 12, RADIUS = 2.5; // the least width of a wall whose edges are rounded, and how much
 export const FRONT = new Set([...Object.keys(PAINTED), 'rez_white', 'acrotere', 'ren_white']); // walls that are outdoors, or nearly all
 
@@ -94,6 +94,9 @@ export function shapes(w, piece) {
     const c = w.n[0] * m[0] + w.n[1] * m[1], back = RADIUS * (1 / c - 1) / Math.tan(Math.acos(c)), a = end ? inner.a1 : inner.a0;
     const edge = (z) => { const p = pointOn(w, end ? a1 : a0, z); return [[p[0] - m[0] * back, p[1] - m[1] * back, z], p, m]; }, line = (z) => { const p = pointOn(w, a, z); return [p, p, w.n]; };
     list.push(end ? [line(z0), edge(z0), edge(z1), line(z1)] : [edge(z0), line(z0), line(z1), edge(z1)]);
+    if (z0 > w.lo[2] + 0.01) return;
+    const at = pointOn(w, end ? a1 : a0, z0), sharp = [at, at, w.n]; // the ground stops at the sharp edge: its foot closes the hole
+    list.push(end ? [line(z0), sharp, edge(z0)] : [sharp, line(z0), edge(z0)]);
   });
   return list;
 }

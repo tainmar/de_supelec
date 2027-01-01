@@ -86,9 +86,15 @@ export const EVENING_SPEC = /* glsl */`
     vec3 r = reflect(-V, normalize(mix(Nf, N, 0.4)));
     if (r.y > -0.05) spec += clearSky(r, sunDir) * (0.04 + 0.96 * pow(1.0 - nv, 5.0)) * outdoor() * smoothstep(0.5, 0.1, rough) * 1.1;
   }`;
-// Panes. dirt, fres and cover are there.
+// Panes. dirt, fres and cover are there. Those that are dark mirror the lawn and the trees too, under the sky.
 export const EVENING_GLASS = /* glsl */`
   vec3 back = mix(lm * 0.3, clearSky(reflect(-V, Nf), sunDir) * 0.8, outdoor());
+  if (dark > 0.0) {
+    if (!gl_FrontFacing) discard;
+    cover = max(cover, dark);
+    back = mix(vec3(0.2, 0.2, 0.17), back, smoothstep(-0.02, 0.03, reflect(-V, Nf).y)) * (fres + 0.05);
+    gl_FragColor = vec4(haze(back / cover, -V, dist, sunDir) * cover, cover);
+  } else
   gl_FragColor = vec4(albedo * lm * dirt + back * (fres + 0.05), cover);`;
 
 // ------------------------------------------------------------------ people

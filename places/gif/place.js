@@ -28,8 +28,8 @@ export default {
       "file": "campus",
       "stroll": true,
       "fine": true,
-      "zones": ["school", "fosse", "exterieur", "porte-ouverte", "portes", "residence-1", "residence-2", "sport", "poly", "balade"],
-      "drop": { "zones": ["school"], "classes": ["func_bomb_target", "info_player_start", "info_player_deathmatch"], "groups": ["poly-fermee"] }
+      "zones": ["school", "fosse", "exterieur", "porte-ouverte", "portes", "residence-1", "residence-2", "sport", "poly", "nord", "sud", "balade"],
+      "drop": { "zones": ["school"], "classes": ["func_bomb_target", "info_player_start", "info_player_deathmatch"], "groups": ["poly-fermee", "nord-ferme", "sud-ferme"] }
     }
   ],
   "words": {
@@ -39,18 +39,20 @@ export default {
     "go": "Rentrer au campus de Gif"
   },
   "gates": [
-    { "on": "campus", "to": "rennes", "at": [415, -2165, 201], "yaw": 215, "look": 135 },
-    { "on": "campus", "to": "metz", "at": [-317, -2165, 201], "yaw": 325, "look": 45 }
+    { "on": "campus", "to": "rennes", "at": [290, -2600, 70], "yaw": 215, "look": 135 },
+    { "on": "campus", "to": "metz", "at": [-192, -2600, 70], "yaw": 325, "look": 45 }
   ],
   "places": [
-    ["Entrée nord", 616, 3990, 1746, 4460],
-    ["Parvis nord", 0, 4000, 1960, 5680],
+    ["Entrée nord", 616, 3990, 1746, 4640, 200],
     ["Self du RU", -334, -545, 421, -224, -1e9, 130],
     ["Restaurant U", -334, -1356, 421, -545, -1e9, 130],
     ["Escalier du RU", -800, -1250, -334, -576, -1e9, 130],
     ["Escalier du RU", 421, -1250, 897, -528, -1e9, 130],
     ["Sous-sol", 421, -528, 897, 740, -1e9, 130],
     ["Amphi Janet", -2010, 4100, -236, 5262],
+    ["Parvis nord", -1700, 4640, 1960, 6160, 80],
+    ["Parvis nord", 616, 3990, 1746, 4640, -1e9, 200],
+    ["Parking", -4010, 4880, -1812, 6690],
     ["Gymnase", -570, 1148, 670, 3240],
     ["Salle de muscu", -869, 2336, -630, 3005, -1e9, 130],
     ["Salles de TD", -1489, 2336, -885, 3568, -1e9, 130],
@@ -68,7 +70,7 @@ export default {
     ["Hall bleu", -1521, 118, -132, 1344, 130],
     ["Stand pizza", -330, -1070, 425, -795, 130],
     ["Cafétéria", -976, -1375, 992, -245, 130],
-    ["Entrée sud", -320, -2063, 418, -1375, 130],
+    ["Entrée sud", -320, -1860, 418, -1375, 130],
     ["Amphi Ferrié", -1085, -2118, -320, -1375, 130],
     ["Amphi Blondel", 418, -2118, 1180, -1375, 130],
     ["Amphi Mesny", -1875, -2118, -1085, -1080, 130],
@@ -94,7 +96,7 @@ export default {
     ["La coopé", -6264, 2850, -5657, 3674, -1e9, 190],
     ["Toilettes", -5207, 2850, -4600, 3682, -1e9, 190],
     ["La poly", -6264, 2680, -4600, 4282],
-    ["Parvis", -900, -2900, 1100, -2063]
+    ["Parvis", -900, -3300, 1100, -1860]
   ],
   "outlines": [
     ["La coopé", [[-6032, 2850], [-5657, 2850], [-5657, 3300], [-6031, 3674], [-6264, 3450], [-6032, 3218]]],
@@ -109,16 +111,17 @@ export default {
   "shut": ["La poly", "La coopé", "Toilettes", "Le stu", "La radio"],
   "area": {
     "box": [-900, -3400, 1100, -900],
-    "z": [110, 440],
+    "z": [50, 480],
     "low": 160,
     "faces": [-1110, -3800, 1240, -900],
     "school": -2400,
     "air": [
       [[-10240, -4096, 96], [-4096, -2304, 128], [-2304, 2544, 48], [2544, 3744, 120], [3744, 4752, 48]],
-      [[-4096, -2560, 96], [-2560, 4736, 48], [4736, 5786, 150]],
+      [[-4096, -2560, 96], [-2560, 4736, 48], [4736, 7136, 150]],
       [[-68, 647, 55]]
     ],
-    "sunny": [[3790, 2906, 4735, 4254, 237, 470]],
+    "reflections": [[624, -928, 206], [-528, -928, 206], [2216, 3848, 189], [36, 3261, 78], [20, 3264, 250], [1175, 4270, 222], [1175, 4440, 125], [60, -2480, 134], [-2900, 5790, 126]],
+    "sunny": [[3790, 2906, 4735, 4254, 237, 470], [-10170, -2070, -8410, -320, 60, 63]],
     "sight": { "size": [256, 256, 110], "floor": 10 }
   }
 };

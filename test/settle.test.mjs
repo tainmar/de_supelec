@@ -4,10 +4,11 @@ import assert from 'node:assert/strict';
 import { openMap } from './map-tools.mjs';
 import { readSources } from '../tools/map/compile.mjs';
 import { readMap } from '../tools/map/mapfile.mjs';
+import { MAPS } from '../shared/maps.js';
 import { settle, LOOSE, ROWS, corners, overlap } from '../tools/map/settle.mjs';
 
 const { map, world } = openMap('campus');
-const placed = readSources('campus').flatMap(({ file, text }) => readMap(text, file)).filter((e) => e.keys.classname === 'env_prop').map((e) => e.keys);
+const placed = readSources('campus').flatMap(({ file, text }) => readMap(text, file)).filter((e) => e.keys.classname === 'env_prop' && !MAPS.campus.drop.groups.includes(e.keys._tb_name)).map((e) => e.keys);
 const yawOf = (keys) => Number((keys.angles ?? '0 0 0').split(' ')[1] ?? 0), at = (keys) => keys.origin.split(' ').map(Number);
 const apart = (a, b) => Math.abs(((a - b + 540) % 360) - 180);
 

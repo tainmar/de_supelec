@@ -3,15 +3,17 @@
 const MARGIN = 150, CLOSEST = 6;
 const HOLD = 300; // one who walks along the edge does not see the plan change at each step
 const EDGE = -2300; // between the halls of residence, to the west, and the school
-const WING = 3000; // a place that begins further east is at the end of a wing, far from everything else
+const WING = 3000; // a place that begins further east is at the end of a wing, far from everything else. So is the car park, across the edge
+
+const NORTH = 4700; // up there, by the road, one is at the car park of the school
 
 // Whether the player is on the side of the halls of residence. was: the last answer, which holds a while past the edge.
-export const atHome = (me, was) => me.x < EDGE + (was === undefined ? 0 : was ? HOLD : -HOLD);
+export const atHome = (me, was) => !(me.y >= NORTH) && me.x < EDGE + (was === undefined ? 0 : was ? HOLD : -HOLD);
 
 // The part of the campus around the player: the whole school, or all the halls of residence with the sports ground. What is at
 // the end of a wing would make the rest much smaller: it counts for whoever is there, or with `wings`.
 export function areaOf(places, me, home = atHome(me), wings = false) {
-  const near = places.filter(([, x0, , x1]) => (x1 < EDGE) === home && (wings || x0 < WING || me.x >= x0));
+  const near = places.filter(([, x0, , x1]) => (x1 < EDGE) === home && (wings || (x0 < WING || me.x >= x0) && (home || x0 > EDGE || me.x <= x1)));
   const of = near.length ? near : places;
   return [
     Math.min(me.x, ...of.map((p) => p[1])) - MARGIN, Math.min(me.y, ...of.map((p) => p[2])) - MARGIN,

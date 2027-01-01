@@ -1644,7 +1644,7 @@ export const SCENARIOS = {
     await phone.enter();
     // the average colour of 8 x 4 parts of the picture, from the bottom left
     const see = async () => {
-      await phone.stand([0, -3900, 201], 90, 0); // the south entrance from the end of the red path
+      await phone.stand([60, -3150, 71], 90, 0); // the south entrance from the red path
       await phone.frames(64);
       await phone.page.evaluate(() => {
         const { __S: { renderer }, __check: check } = window, gl = renderer.getContext();
@@ -2382,12 +2382,12 @@ export const SCENARIOS = {
   // The map cuts walls into narrow faces: side by side, they get light of the same tint and strength, or the wall has stripes.
   async stripes(phone, { note }) {
     await phone.enter();
-    const { walls, tint, strength, cuts, step } = await phone.page.evaluate(async () => {
+    const { walls, tint, strength, alone, cuts, step } = await phone.page.evaluate(async () => {
       const { map } = window.__S, { fineLayout, WIDTH } = await import('/client/render/fine-layout.js'), { lightOf } = await import('/client/render/fine.js'), { FACE_INTS, FACE_FLOATS } = await import('/shared/mapdata.js');
       const image = await createImageBitmap(await (await fetch('/client/assets/light/walls.webp')).blob(), { premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
       const x = new OffscreenCanvas(image.width, image.height).getContext('2d', { willReadFrequently: true });
       x.drawImage(image, 0, 0);
-      const { data } = x.getImageData(0, 0, image.width, image.height), walls = new Map();
+      const { data } = x.getImageData(0, 0, image.width, image.height), walls = new Map(), log = Float32Array.from({ length: image.width * image.height }, (_, i) => Math.log(lightOf(data[i * 4], data[i * 4 + 1], data[i * 4 + 2]).reduce((a, b) => a + b, 0)));
       for (const f of fineLayout(map).faces.values()) {
         if (Math.min(f.w, f.h) > 10) continue;
         const sum = [0, 0, 0], n = map.faceFloats.subarray(f.fi * FACE_FLOATS, f.fi * FACE_FLOATS + 3), from = map.faceInts[f.fi * FACE_INTS], at = [0, 1, 2].map((c) => map.verts[from * 3 + c]);
@@ -2402,33 +2402,49 @@ export const SCENARIOS = {
         tint.push(Math.max(off(red), off(blue)));
         strength.push(off(all));
       }
-      // the samples on both sides of each cut, where two faces of the same wall touch
-      const edges = new Map(), steps = [], SIDE = 20;
-      for (const f of fineLayout(map).faces.values()) {
-        const o = f.fi * FACE_FLOATS, F = map.faceFloats, [from, count] = map.faceInts.subarray(f.fi * FACE_INTS), n = F.subarray(o, o + 3), first = map.verts.subarray(from * 3, from * 3 + 3), d = n[0] * first[0] + n[1] * first[1] + n[2] * first[2];
-        const ua = [0, 1, 2].find((a) => F[o + 11 + a]), va = [0, 1, 2].find((a) => F[o + 15 + a]), lo = [Infinity, Infinity, Infinity], hi = [-Infinity, -Infinity, -Infinity];
-        for (let k = from; k < from + count; k++) for (let a = 0; a < 3; a++) { const v = map.verts[k * 3 + a]; lo[a] = Math.min(lo[a], v); hi[a] = Math.max(hi[a], v); }
-        const luxel = 1 / Math.min(Math.abs(f.k * F[o + 11 + ua]), Math.abs(f.k * F[o + 15 + va]));
-        for (let j = 0; j < f.h; j++) for (let i = 0; i < f.w; i++) {
-          if (i && j && i < f.w - 1 && j < f.h - 1) continue;
-          const u = Math.max(lo[ua], Math.min(hi[ua], (i / f.k - F[o + 14]) / F[o + 11 + ua])), v = Math.max(lo[va], Math.min(hi[va], (j / f.k - F[o + 18]) / F[o + 15 + va])), p = ((f.y + j) * WIDTH + f.x + i) * 4;
-          const key = [...n, d].map((c) => Math.round(c * 8)).join() + '/' + Math.floor(u / SIDE) + '/' + Math.floor(v / SIDE), light = lightOf(data[p], data[p + 1], data[p + 2]);
-          if (!edges.has(key)) edges.set(key, []);
-          edges.get(key).push({ fi: f.fi, u, v, luxel, light: light[0] + light[1] + light[2] });
+      // samples in the dark, or in the light, alone in the middle of a face: under the foot of a table, for example
+      let alone = 0;
+      for (const f of fineLayout(map).faces.values()) for (let j = 1; j < f.h - 1; j++) for (let i = 1; i < f.w - 1; i++) {
+        const own = log[(f.y + j) * WIDTH + f.x + i];
+        if ([-1, 0, 1].every((b) => [-1, 0, 1].every((a) => (!a && !b) || Math.abs(log[(f.y + j + b) * WIDTH + f.x + i + a] - own) > 0.4))) alone++;
+      }
+      // what is shown on both sides of each cut, where two faces of the same wall touch: every 10 units, at the very same place
+      const planes = new Map(), steps = [], SIDE = 64, cell = (key, u, v) => `${key}/${Math.floor(u / SIDE)}/${Math.floor(v / SIDE)}`;
+      const all = [...fineLayout(map).faces.values()].map((f) => {
+        const o = f.fi * FACE_FLOATS, F = map.faceFloats, [from, count] = map.faceInts.subarray(f.fi * FACE_INTS), n = F.subarray(o, o + 3), first = map.verts.subarray(from * 3, from * 3 + 3);
+        const ua = [0, 1, 2].find((a) => F[o + 11 + a]), va = [0, 1, 2].find((a) => F[o + 15 + a]), ring = Array.from({ length: count }, (_, k) => [map.verts[(from + k) * 3 + ua], map.verts[(from + k) * 3 + va]]);
+        const turn = Math.sign(ring.reduce((t, [u, v], k) => { const [s, w] = ring[(k + 1) % count]; return t + u * w - s * v; }, 0)), key = [...n, n[0] * first[0] + n[1] * first[1] + n[2] * first[2]].map((c) => Math.round(c * 8)).join();
+        const us = ring.map((p) => p[0]), vs = ring.map((p) => p[1]), face = {
+          fi: f.fi, key, ring,
+          holds: (u, v) => ring.every(([a, b], k) => { const [c, d] = ring[(k + 1) % count], long = Math.hypot(c - a, d - b); return long < 0.01 || turn * ((c - a) * (v - b) - (d - b) * (u - a)) / long > -0.1; }),
+          light: (u, v) => { // as the graphics card reads it, between four samples
+            const i = f.x + f.k * (F[o + 11 + ua] * u + F[o + 14]), j = f.y + f.k * (F[o + 15 + va] * v + F[o + 18]), i0 = Math.floor(i), j0 = Math.floor(j), s = i - i0, t = j - j0;
+            const at = (c) => [[0, 0, (1 - s) * (1 - t)], [1, 0, s * (1 - t)], [0, 1, (1 - s) * t], [1, 1, s * t]].reduce((sum, [di, dj, share]) => sum + share * data[((j0 + dj) * WIDTH + i0 + di) * 4 + c], 0);
+            return lightOf(at(0), at(1), at(2)).reduce((a, b) => a + b, 0);
+          },
+        };
+        for (let u = Math.floor((Math.min(...us) - 1) / SIDE); u <= Math.floor((Math.max(...us) + 1) / SIDE); u++) for (let v = Math.floor((Math.min(...vs) - 1) / SIDE); v <= Math.floor((Math.max(...vs) + 1) / SIDE); v++) {
+          const at = `${key}/${u}/${v}`;
+          if (!planes.has(at)) planes.set(at, []);
+          planes.get(at).push(face);
         }
-      }
-      for (const list of edges.values()) for (const a of list) {
-        let best = null, least = Infinity;
-        for (const b of list) { const far = Math.hypot(a.u - b.u, a.v - b.v); if (b.fi !== a.fi && far < least && far < (a.luxel + b.luxel) * 0.7) { best = b; least = far; } }
-        if (best) steps.push(Math.abs(best.light / a.light - 1));
-      }
+        return face;
+      });
+      for (const face of all) face.ring.forEach(([a, b], k) => {
+        const [c, d] = face.ring[(k + 1) % face.ring.length], parts = Math.ceil(Math.hypot(c - a, d - b) / 10);
+        for (let i = 0; i < parts; i++) {
+          const u = a + (c - a) * (i + 0.5) / parts, v = b + (d - b) * (i + 0.5) / parts, other = planes.get(cell(face.key, u, v))?.find((o) => o !== face && o.holds(u, v));
+          if (other) steps.push(Math.abs(other.light(u, v) / face.light(u, v) - 1));
+        }
+      });
       steps.sort((a, b) => a - b);
-      return { walls: tint.length, tint: middle(tint), strength: middle(strength), cuts: steps.length, step: [0.5, 0.75, 0.9].map((part) => steps[Math.floor(steps.length * part)]) };
+      return { walls: tint.length, tint: middle(tint), strength: middle(strength), alone, cuts: steps.length, step: [0.5, 0.75, 0.9].map((part) => steps[Math.floor(steps.length * part)]) };
     });
-    note(`${walls} walls cut into narrow faces: from one to the next, their tint changes by ${(tint * 100).toFixed(1)} % and their light by ${(strength * 100).toFixed(1)} %; at ${cuts} places of the cuts, the light has a step of ${step.map((v) => (v * 100).toFixed(1)).join(', ')} % (half, three quarters, nine tenths of them)`);
+    note(`${walls} walls cut into narrow faces: from one to the next, their tint changes by ${(tint * 100).toFixed(1)} % and their light by ${(strength * 100).toFixed(1)} %; at ${cuts} places of the cuts, the light has a step of ${step.map((v) => (v * 100).toFixed(1)).join(', ')} % (half, three quarters, nine tenths of them); ${alone} samples have nothing in common with those around`);
     assert.ok(walls > 100, `${walls} walls`);
     assert.ok(tint < 0.027, `the tint changes by ${(tint * 100).toFixed(1)} %`);
-    assert.ok(cuts > 50000 && step[0] < 0.04 && step[1] < 0.1, `the light has a step at the ${cuts} places of the cuts: ${step.map((v) => (v * 100).toFixed(1)).join(', ')} %`); // 4.6 and 11.9 % before tools/scene/joins.mjs
+    assert.ok(cuts > 50000 && step[0] < 0.03 && step[1] < 0.065, `the light has a step at the ${cuts} places of the cuts: ${step.map((v) => (v * 100).toFixed(1)).join(', ')} %`); // 3.1 and 7.0 % before tools/scene/walls.mjs
+    assert.ok(alone < 1000, `${alone} samples of light have nothing in common with those around`); // 1533 before "specks"
   },
 
   // Outdoors the baked sun only says where the sun map is not to be trusted: from one face of the ground to the next it must say

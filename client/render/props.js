@@ -156,7 +156,7 @@ export function hangProps(map, { picture, box, disc, clear, taken, colors }) {
         part(3.9, 0, 3.4, [0.6, 1.8, 0.6], colors.black); // nozzle
         part(0, -3.4, 10, [1.6, 5, 0.8], colors.steel); // wall bracket
         flat(f, 'fire', a, floor + 72, 9, 9);
-        if (bare(f, a + 22, eye, 22, 18)) flat(f, 'plan', a + 22, eye, 20, 14.4, colors.white);
+        if (bare(f, a + 22, eye, 22, 18)) flat(f, 'plan', a + 22, eye, 20, 14.4, colors.steel); // white paper on a white wall: its frame shows it
         taken.push([...c, 45]);
       } else if (kind === 3 && bare(f, a, eye, 44, 28)) { flat(f, 'timetable', a, eye, 40, 22.4, colors.steel); taken.push([...c, 40]); }
       else if (kind !== 6) {

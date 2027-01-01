@@ -7,6 +7,8 @@ The campus of Supélec at Gif-sur-Yvette, and two matches played in parts of it.
 - `aile-b`, `fosse`: the north-east wing is a front with nothing behind it in a match, and leads to the lab on the walk.
 - `ciel-est`: the sky to the east, which that wing goes through on the walk.
 - `poly-fermee` (a group of `residence-2`), `poly`: the party hall is a white box in a match, and one goes in on the walk.
+- `nord-ferme` (a group of `entree-nord` and `exterieur`), `nord`: the forecourt to the north stops at a hedge in a match, and goes down to the road, the bus stop and the car park on the walk.
+- `sud-ferme` (a group of `exterieur`, `facades` and `sport`), `sud`: the forecourt to the south is flat in a match, and a hill with its steps and its red path on the walk.
 - `portes-fixes`, `portes`: the swing doors of the school stay as they are in a match, and open on the walk.
 
 ## Named places
@@ -20,4 +22,5 @@ The campus of Supélec at Gif-sur-Yvette, and two matches played in parts of it.
 
 - The showcase is the forecourt and the south entrance.
 - `air`: 25, 80, 135 and 190 above each floor.
-- `sunny`: the gallery of « La fosse ».
+- `reflections`: the two stairs from the south entrance to the lower floor, those of the lab, the landing of the stairs to the gym and under them, the stairs from the north doors to the road, halfway and under the forecourt, the south forecourt, the car park.
+- `sunny`: the gallery of « La fosse », and the floor of the hall of the residence I.

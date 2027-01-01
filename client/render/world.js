@@ -24,7 +24,7 @@ import { Grass } from './grass.js';
 import { areaOf, asked, photos, inShowcase } from './area.js';
 import { trims, STONE } from './trim.js';
 import { FRONT, PAINTED } from './fronts.js';
-import { Walls, Pieces, Lists, MOVE } from './walls.js';
+import { Walls, Pieces, Lists, MOVE, seenFrom } from './walls.js';
 import { sees, both } from './sight.js';
 import { PLACES } from '/shared/places.js';
 import { PHOTO, inLight, MATTE, GRAIN, LIT, FURNITURE, contactShadow, photoMaterial, photosLoaded, showNextPhoto, loadPhoto } from './materials.js';
@@ -316,6 +316,7 @@ export class WorldRenderer {
       tint: { value: new THREE.Vector3(...(lit?.tint ?? [1, 1, 1])) },
       uvScale: { value: ph ? new THREE.Vector2(texInfo.width / ph.size, texInfo.height / ph.size) : new THREE.Vector2(1, 1) },
       opacity: { value: 1 },
+      dark: { value: 0 },
       alphaTest: { value: 0 },
       minLight: { value: texInfo.light ? 1.4 : texInfo.name === 'janet_screen' ? 0.85 : texInfo.name === '{treeline' ? 0.7 : 0.0 },
       exposure: this.exposure,
@@ -458,6 +459,7 @@ export class WorldRenderer {
     const trimmed = this.trimmed && !modelIndex;
     const round = typeof mode === 'object' || (this.light && !trimmed) ? new Map() : bevels(this.map, modelIndex, trimmed ? (name, pts) => !FRONT.has(name) && (inShowcase(...boundsOf(pts)) ? name !== 'murrouge' : !this.light) : undefined);
     const skyBatch = { pos: [], idx: [] };
+    const sideOf = (batch, before) => { const key = Object.values(before).join(); if (!batch.sides.has(key)) batch.sides.set(key, { before, idx: new Numbers(Uint32Array) }); return batch.sides.get(key).idx; };
     for (const fi of all.flatMap((i) => Array.from({ length: models[i].numfaces }, (_, k) => models[i].firstface + k))) {
       const io = fi * FACE_INTS, fo = fi * FACE_FLOATS;
       const count = I[io + 1], mi = I[io + 2], mt = textures[mi];
@@ -481,10 +483,10 @@ export class WorldRenderer {
       const local = lookOf(baseTextureName(mt.name), lo, hi, [F[fo], F[fo + 1], F[fo + 2]], this.showcase && !modelIndex, this.trims?.outside.has(fi)), look = local?.look ?? null;
       const fine = !!this.fineLight && this.atlas.pos.has(fi), key = `${PHOTO[look] ? '' : mi} ${look} ${fine}`; // several textures may have the same look
       let batch = batches.get(key);
-      if (!batch) { batch = { mi, look, fine, photo: PHOTO[look ?? baseTextureName(mt.name)], pos: new Numbers(), uv: new Numbers(), lm: new Numbers(), idx: new Numbers(Uint32Array), nrm: new Numbers(), ts: new Numbers(), tt: new Numbers(), edge: new Numbers() }; batches.set(key, batch); }
+      if (!batch) { batch = { mi, look, fine, photo: PHOTO[look ?? baseTextureName(mt.name)], pos: new Numbers(), uv: new Numbers(), lm: new Numbers(), idx: new Numbers(Uint32Array), nrm: new Numbers(), ts: new Numbers(), tt: new Numbers(), edge: new Numbers(), sides: new Map() }; batches.set(key, batch); }
       const { photo } = batch, base = batch.pos.length / 3, lp = this.atlas.pos.get(fi);
       const axis = (o) => [F[fo + o], F[fo + o + 1], F[fo + o + 2], F[fo + o + 3]];
-      const n = axis(0), s = local?.flat ? [1, 0, 0, 0] : local?.turned ? [0, 1, 0, 0] : axis(3), t = local?.flat ? [0, -1, 0, 0] : local?.turned ? [1, 0, 0, 0] : axis(7), lu = axis(11), lv = axis(15);
+      const n = axis(0), s = local?.flat ? [1, 0, 0, 0] : local?.turned ? [0, 1, 0, 0] : local?.front ? [Math.abs(Math.round(n[1])), Math.abs(Math.round(n[0])), 0, 0] : axis(3), t = local?.flat ? [0, -1, 0, 0] : local?.turned ? [1, 0, 0, 0] : local?.front ? [0, 0, -1, 368] : axis(7), lu = axis(11), lv = axis(15);
       if (!modelIndex && lp && n[2] > 0.9999) {
         this.lightFloors.push({ x0: lo[0], x1: hi[0], y0: lo[1], y1: hi[1], z: c[2], lu, lv, io });
       }
@@ -506,11 +508,12 @@ export class WorldRenderer {
       };
       const front = trimmed && this.trims.left.get(fi);
       if (front) {
-        for (const { edge, polygons } of front) for (const list of polygons) {
+        for (const { edge, before, polygons } of front) for (const list of polygons) {
           const b = batch.pos.length / 3;
-          for (const [at, p, nm] of list) add(p, at, nm);
+          for (const [at, p, nm] of list) add(p, at, nm, before && ((v, size) => THREE.MathUtils.clamp(v, 0, size - 1)));
           if (list.length > 4) add([0, 1, 2].map((k) => list.reduce((t, [p]) => t + p[k], 0) / list.length));
-          if (list.length > 4) fan(batch.idx, b, list.length); else for (let k = 2; k < list.length; k++) batch.idx.push(b, b + k - 1, b + k);
+          const idx = before ? sideOf(batch, before) : batch.idx;
+          if (list.length > 4) fan(idx, b, list.length); else for (let k = 2; k < list.length; k++) idx.push(b, b + k - 1, b + k);
           while (batch.edge.length < batch.pos.length / 3) batch.edge.push(edge ?? 1e4);
         }
         continue;
@@ -541,7 +544,7 @@ export class WorldRenderer {
       const tex = this.texture(batch.mi, batch.look);
       const idx = batch.idx.done(), lamp = { slatCeiling: 'tray', checkCeiling: 'dome', minerals: 'dome', tileCeiling: 'panel' }[tex.photo?.id];
       if (lamp && !modelIndex) for (const mesh of inSquares(g, idx, this.palette ?? new THREE.MeshBasicMaterial())) { mesh.userData.lamp = lamp; this.ceilings.push(mesh); }
-      for (const mesh of modelIndex && all.length < 2 ? inSquares(g, idx, this.material(tex, mode, batch.fine)) : this.inBoxes(g, idx, this.material(tex, mode, batch.fine))) {
+      for (const mesh of modelIndex && all.length < 2 ? inSquares(g, idx, this.material(tex, mode, batch.fine)) : this.inBoxes(g, idx, this.material(tex, mode, batch.fine), undefined, [...batch.sides.values()].map(({ before, idx }) => ({ idx: idx.done(), when: seenFrom(before) })))) {
         sentOnce(mesh.geometry);
         if (typeof mode === 'object') mesh.renderOrder = 2;
         else if (tex.transparent || mode === 'alphatest') mesh.renderOrder = 1;
@@ -562,10 +565,11 @@ export class WorldRenderer {
   }
 
   // Meshes that draw the triangles idx of a geometry: what is seen from where the player is, or by squares when that is not known.
-  inBoxes(g, idx, material, side) {
+  // more: others, drawn or not according to where the eye is, as in walls.js.
+  inBoxes(g, idx, material, side, more = []) {
     // a campus is seen from one end to the other: large squares, or their number alone is too much for a phone
-    if (!this.sight || !idx.length) return inSquares(g, idx, material, this.stroll ? 3200 : side);
-    const walls = new Walls(g, [{ idx }], material, this.sight, this.boxLists);
+    if (!more.length && (!this.sight || !idx.length)) return inSquares(g, idx, material, this.stroll ? 3200 : side);
+    const walls = new Walls(g, [{ idx }, ...more], material, this.sight, this.boxLists);
     this.walls.push(walls);
     return [walls.mesh];
   }
@@ -663,7 +667,7 @@ export class WorldRenderer {
     }
     const { squares } = this.trims, count = squares.reduce((n, { color }) => n + color.length, 0), at = new Float32Array(count * 3), up = new Float32Array(count * 3), uv = new Float32Array(count * 2).fill(0.5), parts = [];
     let from = 0;
-    for (const { inside, pos, nrm, color, afar, close, idx } of squares) {
+    for (const { inside, before, pos, nrm, color, afar, close, idx } of squares) {
       const box = new THREE.Box3(), n = color.length;
       for (let i = 0; i < n * 3; i += 3) { at.set([pos[i], pos[i + 2], -pos[i + 1]], from * 3 + i); up.set([nrm[i], nrm[i + 2], -nrm[i + 1]], from * 3 + i); }
       color.forEach((c, i) => { uv[(from + i) * 2] = (c + 0.5) / PALETTE.length; });
@@ -671,14 +675,32 @@ export class WorldRenderer {
       for (let i = 0; i < idx.length; i++) idx[i] += from;
       from += n;
       // eye: null when it is drawn for the shadows or the reflections
-      const near = (eye) => !eye || box.distanceToPoint(eye) < (this.fine.models ? 1500 : 600), shown = (eye) => !eye || !inside || box.distanceToPoint(eye) < 1500;
-      parts.push({ idx: idx.subarray(0, afar), when: (eye) => !near(eye) && shown(eye) }, { idx: idx.subarray(afar, idx.length - close), when: shown }, { idx: idx.subarray(idx.length - close), when: near });
+      const near = (eye) => !eye || box.distanceToPoint(eye) < (this.fine.models ? 1500 : 600), side = before && seenFrom(before), shown = (eye) => (side ? side(eye) : !eye || !inside || box.distanceToPoint(eye) < 1500);
+      parts.push({ idx: idx.subarray(0, afar), when: (eye) => !near(eye) && shown(eye) }, { idx: idx.subarray(afar, idx.length - close), when: shown }, { idx: idx.subarray(idx.length - close), when: (eye) => near(eye) && shown(eye) });
     }
     const g = new THREE.BufferGeometry();
     for (const [name, a] of Object.entries({ position: new THREE.BufferAttribute(at, 3), uv: places(uv), normal: directions(up) })) g.setAttribute(name, a);
     this.edges = new Walls(g, parts, mat, this.sight, this.boxLists);
     this.walls.push(this.edges);
     return this.edges.mesh;
+  }
+
+  // The dark glass of the rooms one goes into, seen from outdoors: see openRooms() in trim.js.
+  buildTinted() {
+    const { tinted } = this.trims, pos = new Numbers(), nrm = new Numbers(), idx = new Numbers(Uint32Array), g = new THREE.BufferGeometry();
+    for (const [corners, [x, y, z]] of tinted) {
+      const b = pos.length / 3, l = Math.hypot(x, y, z);
+      for (const p of corners) { pos.push(p[0], p[2], -p[1]); nrm.push(x / l, z / l, -y / l); }
+      idx.push(b, b + 1, b + 2, b, b + 2, b + 3);
+    }
+    if (!pos.length) return [];
+    g.setAttribute('position', new THREE.BufferAttribute(pos.done(), 3));
+    g.setAttribute('normal', directions(nrm.done()));
+    const mat = this.material({ name: 'tinted', tex: NOTHING, relief: null, width: 1, height: 1 }, { blend: 1 });
+    mat.uniforms.dark.value = 0.86;
+    const meshes = this.inBoxes(g, idx.done(), mat, 700);
+    for (const mesh of meshes) { mesh.renderOrder = 3; mesh.userData.noShadow = true; sentOnce(mesh.geometry); } // over the clear panes, which are behind it
+    return meshes;
   }
 
   // On its own: a function written in buildDetails would keep all its lists for as long as the map.
@@ -809,7 +831,7 @@ export class WorldRenderer {
     this.group.add(this.buildModel(0, 'opaque', [0, 0, 0]));
     const details = this.buildDetails();
     this.details = this.sight ? [] : details.map((mesh) => ({ mesh, test: this.occlusion.add(mesh.geometry.boundingBox) }));
-    if (this.trimmed) details.push(this.buildTrims());
+    if (this.trimmed) details.push(this.buildTrims(), ...this.buildTinted());
     this.trims = null;
     for (const mesh of details) this.group.add(mesh); // a map may have none
     send(this.renderer, details.map((mesh) => mesh.geometry));

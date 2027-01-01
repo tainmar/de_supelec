@@ -68,7 +68,7 @@ test('on a table of the cafeteria, on the steps of the south entrance and on the
   const ground = (x, y, from, to) => { const t = world.traceLine([x, y, from], [x, y, to]); return t.startsolid || t.fraction === 1 ? null : t.endpos[2]; };
   const table = map.entities.find((e) => e.kind === 'bistro' || e.kind === 'table'), [tx, ty] = table.origin.split(' ').map(Number);
   let seen = 0;
-  for (const [x, y, from] of [[tx, ty, 300], [0, -2090, 300], [60, -2110, 300], [-120, -2140, 300], [100, -2600, 300], [40, -700, 300]]) {
+  for (const [x, y, from] of [[tx, ty, 300], [0, -2112, 180], [60, -2125, 180], [-120, -2150, 180], [100, -2600, 180], [40, -700, 300]]) {
     const z = ground(x, y, from, from - 200);
     if (z === null) continue;
     seen++;
@@ -85,12 +85,12 @@ test('on a table of the cafeteria, on the steps of the south entrance and on the
 test('on the steps of the south entrance, it goes up them, one after the other', () => {
   const { world } = openMap('campus'), mesh = castShadow(), sun = mesh.material.uniforms.sunDir.value, was = sun.clone();
   sun.set(-0.5, 0.35, 0.6).normalize(); // low, in the back of whoever comes in
-  for (const x of [-200, 0, 63, 200]) {
-    assert.ok(layShadow(mesh, world, [x, -2130, 200.8]));
+  for (const x of [-140, 0, 63, 180]) {
+    assert.ok(layShadow(mesh, world, [x, -2125, 70.8]));
     const out = mesh.onGround.spots.value, heights = new Set(Array.from({ length: 24 }, (_, j) => Math.round(out[(13 + j * 3 + 1) * 3 + 1])));
     assert.ok(heights.size >= 4, `at ${x}: ${[...heights].join(', ')}`);
-    assert.ok(!layShadow(mesh, world, [x + 0.5, -2130, 200.8]), 'not laid again for half a unit');
-    assert.deepEqual(mesh.onGround.laid.value.toArray(), [x, 200.8, 2130, 1], 'and it stays on the steps meanwhile');
+    assert.ok(!layShadow(mesh, world, [x + 0.5, -2125, 70.8]), 'not laid again for half a unit');
+    assert.deepEqual(mesh.onGround.laid.value.toArray(), [x, 70.8, 2125, 1], 'and it stays on the steps meanwhile');
   }
   sun.copy(was);
 });
@@ -99,11 +99,11 @@ test('it stays under whoever nobody lays it for: a player of football, somebody 
   const { world } = openMap('campus'), mesh = castShadow(), { spots, high, laid } = mesh.onGround;
   const follows = () => laid.value.w === 0 && high.value === 0 && mesh.visible && spots.value.every((v, i) => v === flatShadow()[i]); // w: 1 where it was laid, 0 at the feet
   assert.ok(follows(), 'one that was never laid');
-  layShadow(mesh, world, [0, -2130, 200.8]);
+  layShadow(mesh, world, [0, -2125, 70.8]);
   assert.ok(!follows());
   liftShadow(mesh);
   assert.ok(follows(), 'once far away');
-  assert.ok(layShadow(mesh, world, [0, -2130, 200.8]), 'and it is laid again when they come back');
+  assert.ok(layShadow(mesh, world, [0, -2125, 70.8]), 'and it is laid again when they come back');
 });
 
 test('on steps that go down, the front of a step is not drawn through the step for whoever looks from above', () => {

@@ -11,8 +11,10 @@ const { FACE_INTS, FACE_FLOATS } = await import('../shared/mapdata.js');
 const { PALETTE } = await import('../client/render/details.js');
 const { fronts } = await import('../client/render/fronts.js');
 const { trims } = await import('../client/render/trim.js');
+const { seenFrom } = await import('../client/render/walls.js');
+const { lookOf } = await import('../client/render/interior.js');
 
-const { map } = openMap('campus'), { squares, left, banks, joins } = trims(map);
+const { map, world } = openMap('campus'), { squares, left, banks, joins, tinted, outside } = trims(map);
 const WEEDS = new Set(['weed', 'weed2', 'straw']), names = PALETTE.map((p) => p[3]);
 
 const faces = new Map();
@@ -34,11 +36,11 @@ function around(boxes, reach) {
   return (p) => cells.get(`${at(p[0])} ${at(p[1])}`) ?? [];
 }
 function* corners() {
-  for (const { pos, nrm, color, face } of squares) for (let i = 0; i < face.length; i++) yield { p: pos.slice(i * 3, i * 3 + 3), n: nrm.slice(i * 3, i * 3 + 3), name: names[color[i]], face: faces.get(face[i]) };
+  for (const { before, pos, nrm, color, face } of squares) for (let i = 0; i < face.length; i++) yield { before, p: pos.slice(i * 3, i * 3 + 3), n: nrm.slice(i * 3, i * 3 + 3), name: names[color[i]], face: faces.get(face[i]) };
 }
 // The triangles of one of the two versions.
-function* triangles(far) {
-  for (const { pos, nrm, color, afar, close, idx } of squares) for (let i = far ? 0 : afar; i < idx.length - (far ? close : 0); i += 3) {
+function* triangles(far, seen = () => true) {
+  for (const { before, pos, nrm, color, afar, close, idx } of squares) if (seen(before)) for (let i = far ? 0 : afar; i < idx.length - (far ? close : 0); i += 3) {
     const [a, b, c] = idx.slice(i, i + 3), at = (list, k) => list.slice(k * 3, k * 3 + 3);
     yield { pts: [a, b, c].map((k) => at(pos, k)), normals: [a, b, c].map((k) => at(nrm, k)), name: names[color[a]] };
   }
@@ -47,13 +49,15 @@ const cross = ([p, q, r]) => { const u = q.map((v, c) => v - p[c]), w = r.map((v
 const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
 
 test('trims hold to the map', () => {
-  const near = around(faces.values(), 45), done = new Set();
-  for (const { p, name } of corners()) {
+  // what closes a hole of the map for whoever is before the front is a wall too
+  const more = [...left.values()].flat().filter(({ before }) => before && !before.back).flatMap(({ polygons }) => polygons.map((list) => ({ lo: [0, 1, 2].map((c) => Math.min(...list.map(([, p]) => p[c]))), hi: [0, 1, 2].map((c) => Math.max(...list.map(([, p]) => p[c]))) })));
+  const near = around([...faces.values(), ...more], 45), done = new Set();
+  for (const { before, p, name } of corners()) {
     const key = `${name} ${p.map(Math.round)}`;
     if (done.has(key)) continue;
     done.add(key);
-    // the rails and mullions of a true opening hold to its sill and its head, and the back of a coping may be inside a higher wall
-    const reach = name === 'bronze' || name === 'aluminium' ? 45 : WEEDS.has(name) || name === 'coping' ? 12 : 6;
+    // the rails, mullions and dark panels of a true opening hold to its sill and its head, and the back of a coping may be inside a higher wall
+    const reach = before || name === 'bronze' || name === 'aluminium' ? 45 : WEEDS.has(name) || name === 'coping' ? 12 : 6;
     assert.ok(near(p).some(({ lo, hi }) => [0, 1, 2].every((c) => p[c] > lo[c] - reach && p[c] < hi[c] + reach)), `${name} at ${p} holds to nothing`);
   }
   assert.ok(done.size > 100000);
@@ -85,7 +89,9 @@ test('the earth along a path lies on the lawn: it never stands over it like a wa
     if (name !== 'soil') continue;
     banks++;
     // the highest floor around it: on the edge of a slab, it is that slab
-    const floor = Math.max(...[[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]].map(([dx, dy]) => under([p[0] + dx, p[1] + dy, p[2]])));
+    // and at its tip too, however sharp, where nothing of it is found 1.5 away
+    const tips = near(p).flatMap((f) => f.pts).filter((q) => Math.hypot(q[0] - p[0], q[1] - p[1]) < 0.1 && q[2] <= p[2] + 0.01).map((q) => q[2]);
+    const floor = Math.max(...tips, ...[[0, 0], [1.5, 0], [-1.5, 0], [0, 1.5], [0, -1.5]].map(([dx, dy]) => under([p[0] + dx, p[1] + dy, p[2]])));
     if (floor > -Infinity && !covered(p)) assert.ok(p[2] - floor < 1, `the earth at ${p.map(Math.round)} stands ${(p[2] - floor).toFixed(2)} over the floor`);
   }
   assert.ok(banks > 1000, `${banks}`);
@@ -94,7 +100,7 @@ test('the earth along a path lies on the lawn: it never stands over it like a wa
 test('along a slab, earth neither goes down its side nor stands over a lawn well below it: grass goes down to that lawn', () => {
   const height = ({ pts, n }, x, y) => pts[0][2] - (n[0] * (x - pts[0][0]) + n[1] * (y - pts[0][1])) / n[2];
   // how far a point is out of a floor, seen from above
-  const out = (f, [x, y]) => Math.max(...f.pts.map((p, k) => { const q = f.pts[(k + 1) % f.pts.length]; return ((q[1] - p[1]) * (x - p[0]) - (q[0] - p[0]) * (y - p[1])) / Math.hypot(q[0] - p[0], q[1] - p[1]); }));
+  const out = (f, [x, y]) => Math.max(...f.pts.map((p, k) => { const q = f.pts[(k + 1) % f.pts.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]); return l ? ((q[1] - p[1]) * (x - p[0]) - (q[0] - p[0]) * (y - p[1])) / l : -Infinity; })); // two corners may be one above the other
   const slabs = [...faces.values()].filter((f) => f.name === 'red_concrete' && f.n[2] > 0.9), beside = around(slabs, 6), floors = around([...faces.values()].filter((f) => f.n[2] > 0.9), 0);
   // the same campus with its lawns 1.5 lower: some of them are then more than 3 under the concrete
   const low = { ...map, verts: map.verts.slice() }, I = map.faceInts;
@@ -133,6 +139,7 @@ test('the grass climbs to the edge of the sports grounds, of the sand and of the
     for (let s = 1; s < l; s += 8) {
       const [x, y, z] = [0, 1, 2].map((c) => p[c] + (q[c] - p[c]) * s / l), [ox, oy] = [x + (q[1] - p[1]) / l * 2, y - (q[0] - p[0]) / l * 2], around = near([ox, oy, z]).filter((f) => Math.abs(f.pts[0][2] - z) < 40 && inside(f, ox, oy));
       if (!around.length || around.some((f) => f.name !== 'grass')) continue;
+      if (around.every(({ n, pts: [o] }) => o[2] - (n[0] * (ox - o[0]) + n[1] * (oy - o[1])) / n[2] > z + 3)) continue; // the islands of the car park: their kerb stands over the road
       edge++;
       if (!held(x, y)) bare++;
     }
@@ -152,6 +159,21 @@ test('trims have sound corners', () => {
     if (WEEDS.has(name) || Math.hypot(...n) < 0.4 * long) continue; // seen from both sides; slivers
     assert.ok(normals.every((m) => dot(m, n) > 0), `${name} at ${pts[0]} is inside out`);
   }
+});
+
+test('a rounded edge of a front leaves no hole in the ground at its foot', () => {
+  let feet = 0;
+  for (const [fi, pieces] of left) {
+    const { lo, hi } = faces.get(fi), flat = pieces.flatMap((p) => p.polygons).filter((list) => list.every(([at]) => Math.abs(at[2] - lo[2]) < 0.01));
+    for (const { polygons } of pieces) for (const list of polygons) for (const [at, sharp] of list) {
+      if (Math.abs(at[2] - lo[2]) > 0.01 || Math.hypot(at[0] - sharp[0], at[1] - sharp[1]) < 0.1) continue;
+      feet++; // the floor stops at the sharp edge, the wall a little before it
+      const middle = [0, 1].map((c) => (at[c] + sharp[c]) / 2);
+      const near = flat.find((f) => f.some(([p]) => Math.hypot(p[0] - sharp[0], p[1] - sharp[1]) < 0.01) && f.some(([p]) => Math.hypot(p[0] - at[0], p[1] - at[1]) < 0.01));
+      assert.ok(near && cross(near.slice(0, 3).map(([p]) => p))[2] > 0, `${faces.get(fi).name}: one sees through the ground at ${middle.map(Math.round)}, ${lo[2]} (wall ${lo.map(Math.round)} to ${hi.map(Math.round)})`);
+    }
+  }
+  assert.ok(feet > 100, `${feet} rounded edges`);
 });
 
 test('the drawn windows are cut out of the fronts, and nothing else', () => {
@@ -185,21 +207,82 @@ test('the windows are the same from afar: coming closer changes neither the pane
   for (const [d, area] of close.sides) if (area > 2000 && /,-?0$/.test(d)) assert.ok(Math.abs((afar.sides.get(d) ?? 0) / area - 1) < 0.3, `${d}: ${Math.round(area)} from close by, ${Math.round(afar.sides.get(d) ?? 0)} from afar`);
 });
 
-test('there is a window wherever a front is cut', () => {
+// Some of what is drawn is only for whoever is before a front, or only for the others: see before in trims().
+test('there is a window wherever a front is cut, for whoever is before it and for the others', () => {
   const flat = (n, p) => [dot([-n[1], n[0], 0], p), p[2]];
   const inside = (list, [a, z]) => list.every((p, k) => { const q = list[(k + 1) % list.length]; return (q[0] - p[0]) * (z - p[1]) - (q[1] - p[1]) * (a - p[0]) > -0.5; });
-  const versions = [false, true].map((far) => around([...triangles(far)].filter(({ normals: [n] }) => Math.abs(n[2]) < 0.1).map(({ pts, normals }) => ({ pts, n: normals[0], lo: [0, 1].map((c) => Math.min(...pts.map((p) => p[c]))), hi: [0, 1].map((c) => Math.max(...pts.map((p) => p[c]))) })), 8));
-  let cut = 0;
-  for (const [fi, pieces] of left) {
-    const { n, pts, lo, hi } = faces.get(fi), drawn = pieces.flatMap(({ polygons }) => polygons.map((list) => list.map(([, p]) => flat(n, p))));
-    for (let k = 0; k < 40; k++) {
-      const [u, v] = [k * 0.618 % 1, k * 0.381 % 1], p = [...lo.slice(0, 2).map((x, c) => { const forth = n[1 - c] * (c ? 1 : -1) > 0 ? u : 1 - u; return x + (hi[c] - x) * forth; }), lo[2] + (hi[2] - lo[2]) * v], q = flat(n, p);
-      if (!inside(pts.map((x) => flat(n, x)), q) || drawn.some((list) => inside(list, q))) continue;
-      cut++;
-      for (const version of versions) assert.ok(version(p).some((t) => { const d = dot(n, t.pts[0].map((x, c) => x - p[c])); return dot(t.n, n) > 0.3 && d > -7 && d < 3 && inside(t.pts.map((x) => flat(n, x)), q); }), `a hole at ${p.map(Math.round)}`);
+  const quads = tinted.map(([pts, n]) => ({ pts, normals: [n] }));
+  const sides = [true, false].map((front) => ({
+    front,
+    drawnFrom: (before) => !before || front === !before.back,
+    versions: [false, true].map((far) => around([...triangles(far, (before) => !before || front), ...(front ? quads : [])].filter(({ normals: [n] }) => Math.abs(n[2]) < 0.1).map(({ pts, normals }) => ({ pts, n: normals[0], lo: [0, 1].map((c) => Math.min(...pts.map((p) => p[c]))), hi: [0, 1].map((c) => Math.max(...pts.map((p) => p[c]))) })), 8)),
+  }));
+  for (const { front, drawnFrom, versions } of sides) {
+    let cut = 0;
+    for (const [fi, pieces] of left) {
+      const { n, pts, lo, hi } = faces.get(fi), drawn = pieces.filter(({ before }) => drawnFrom(before)).flatMap(({ polygons }) => polygons.map((list) => list.map(([, p]) => flat(n, p))));
+      for (let k = 0; k < 40; k++) {
+        const [u, v] = [k * 0.618 % 1, k * 0.381 % 1], p = [...lo.slice(0, 2).map((x, c) => { const forth = n[1 - c] * (c ? 1 : -1) > 0 ? u : 1 - u; return x + (hi[c] - x) * forth; }), lo[2] + (hi[2] - lo[2]) * v], q = flat(n, p);
+        if (!inside(pts.map((x) => flat(n, x)), q) || drawn.some((list) => inside(list, q))) continue;
+        cut++;
+        // the side of a pier, where it stood out of the dark glass: it is that glass, or what stands on both sides of it, that is before it
+        const pier = pieces.find(({ before, polygons }) => before?.back && Math.abs(dot(before.n, n)) < 0.01 && polygons.some((list) => inside(list.map(([, x]) => flat(n, x)), q))), m = pier && front ? pier.before.n : n, r = flat(m, p);
+        for (const version of versions) assert.ok(version(p).some((t) => { const d = dot(m, t.pts[0].map((x, c) => x - p[c])); return dot(t.n, m) > 0.3 && d > -7 && d < 3 && inside(t.pts.map((x) => flat(m, x)), r); }), `a hole at ${p.map(Math.round)} from ${front ? 'before' : 'elsewhere'}`);
+      }
+    }
+    assert.ok(cut > 5000, `${cut}`);
+  }
+});
+
+// The library had red frames and clear glass in the middle of a dark band: from the lawn, it seemed to be of another building.
+test('from outdoors, the rooms one goes into have the dark glass of the rest of the front, at the same height', () => {
+  const up = ([x, y, z]) => { const t = world.sets[0].trace([x, y, z], [x, y, 3000], null); return !t.startsolid && (t.fraction === 1 || t.endpos[2] > 1100); };
+  const quads = tinted.map(([pts, n]) => ({ n: n.map(Math.round), lo: [0, 1, 2].map((c) => Math.min(...pts.map((p) => p[c]))), hi: [0, 1, 2].map((c) => Math.max(...pts.map((p) => p[c]))) }));
+  let windows = 0;
+  for (const { rendermode, model } of map.entities) {
+    if (rendermode !== '2' || !model) continue;
+    const { firstbrush, numbrushes } = map.models[+model.slice(1)];
+    for (let i = firstbrush; i < firstbrush + numbrushes; i++) {
+      const box = [...map.brushBounds.subarray(i * 6, i * 6 + 6)], lo = box.slice(0, 3), hi = box.slice(3), size = hi.map((v, c) => v - lo[c]), thin = size[0] < size[1] ? 0 : 1, wide = 1 - thin, z = (lo[2] + hi[2]) / 2;
+      if (lo[0] < -2400 || size[thin] > 12 || size[wide] < 40 || size[2] < 60) continue;
+      for (const side of [-1, 1]) {
+        const front = [...faces.values()].filter((f) => f.name === 'facade' && f.n[thin] * side > 0.9 && Math.abs(f.pts[0][thin] - lo[thin]) < 40 && f.lo[wide] < hi[wide] + 1 && f.hi[wide] > lo[wide] - 1);
+        if (!front.length) continue; // not in a front of the school
+        for (let a = lo[wide] + 30; a < hi[wide]; a += 60) {
+          const at = (d) => [0, 1, 2].map((c) => (c === thin ? lo[c] + side * d : c === wide ? a : z)), [x, y] = at(-60), floor = world.sets[0].trace([x, y, z], [x, y, z - 400], null);
+          if (!up(at(60)) || world.sets[0].trace(at(60), at(0), null).fraction < 1 || floor.startsolid || lo[2] - floor.endpos[2] < 20) continue; // indoors, behind a pier, or a door
+          windows++;
+          assert.ok(quads.some((q) => q.n[thin] === side && Math.abs(q.lo[thin] - lo[thin]) < 40 && q.lo[wide] < a + 1 && q.hi[wide] > a - 1), `the window at ${at(0)} is clear`);
+        }
+      }
     }
   }
-  assert.ok(cut > 5000, `${cut}`);
+  assert.ok(windows > 120, `${windows}`);
+  // foot and top of the glass of each front, storey by storey: the same as those of the windows drawn right beside it
+  const levels = (list) => { const m = new Map(); for (const { n, lo, hi } of list) { const c = n[0] ? 0 : 1, key = `${n} ${Math.round(lo[c])} ${Math.floor(lo[2] / 200)}`, [low, high] = m.get(key) ?? [Infinity, -Infinity]; m.set(key, [Math.min(low, lo[2]), Math.max(high, hi[2])]); } return m; };
+  const beside = around(quads, 60), panes = [...triangles(false)].filter(({ name }) => name === 'glazing' || name === 'blind').map(({ pts, normals: [n] }) => ({ n: [...n].map(Math.round), lo: [0, 1, 2].map((c) => Math.min(...pts.map((p) => p[c]))), hi: [0, 1, 2].map((c) => Math.max(...pts.map((p) => p[c]))) }));
+  const drawn = levels(panes.filter((d) => beside(d.lo).some((q) => dot(q.n, d.n) > 0.9 && [0, 1].every((c) => q.lo[c] < d.hi[c] + 60 && q.hi[c] > d.lo[c] - 60))));
+  const shared = [...levels(quads)].filter(([key]) => drawn.has(key));
+  assert.ok(shared.length > 5, `${shared.length}`);
+  for (const [key, [low, high]] of shared) assert.ok(Math.abs(low - drawn.get(key)[0]) < 1 && Math.abs(high - drawn.get(key)[1]) < 1, `${key}: ${low} to ${high} beside ${drawn.get(key)}`);
+});
+
+test('a front is of the same concrete all along, around the rooms one goes into and in the patio', () => {
+  // the look of the wall at a point, seen from the side n
+  const look = (p, n) => {
+    const [fi, f] = [...faces].find(([, f]) => dot(f.n, n) > 0.99 && Math.abs(dot(n, f.pts[0]) - dot(n, p)) < 0.5 && [0, 1, 2].every((c) => Math.abs(n[c]) > 0.5 || (p[c] > f.lo[c] && p[c] < f.hi[c])));
+    return lookOf(f.name, f.lo, f.hi, f.n, true, outside.has(fi))?.look;
+  };
+  for (const [p, n] of [[[-1521, 2200, 230], [-1, 0, 0]], [[-1521, 2660, 120], [-1, 0, 0]], [[-1521, 800, 250], [-1, 0, 0]], [[-1521, 2200, 450], [-1, 0, 0]], [[0, -243, 260], [0, 1, 0]], [[0, -243, 450], [0, 1, 0]]]) assert.equal(look(p, n), 'precast', `at ${p}`);
+  assert.equal(look([0, -255, 260], [0, -1, 0]), 'hall_wall', 'the other side of the same wall, in the cafeteria');
+});
+
+test('what is only for whoever is before a front is there neither from the room, nor for the light computed ahead', () => {
+  const pieces = [...left.values()].flat().filter((p) => p.before), both = { n: [-1, 0, 0], out: 1800 };
+  assert.ok(pieces.length > 20 && squares.some((s) => s.before));
+  for (const [x, front] of [[-1900, true], [-1700, false]]) { assert.equal(seenFrom(both)({ x, y: 0, z: 0 }), front); assert.equal(seenFrom({ ...both, back: true })({ x, y: 0, z: 0 }), !front); }
+  assert.equal(seenFrom(both)(null), false);
+  assert.equal(seenFrom({ ...both, back: true })(null), true);
 });
 
 test('no trim stands in front of a sign, nor level with it', () => {
@@ -232,7 +315,7 @@ test('every large window of the lecture theatres has its bars, also where a pier
 
 // Where two slabs of a path did not quite meet, one saw a strip of grass and the black side of the concrete.
 test('two slabs of a path that almost meet are joined, level with them', () => {
-  for (const [x, y, z, name] of [[-5420, 760, 61.4, 'the slit of four units'], [-2602, 5455, 62, 'the wedge'], [-2604, 5464, 62, 'the wide end of the wedge']]) {
+  for (const [x, y, z, name] of [[-5420, 760, 61.4, 'the slit of four units'], [-7415, -2813, 62, 'a hair'], [-2461, -2795.5, 64.9, 'the wedge where an arm of the south path ends']]) {
     const over = [...joins].filter(([fi, l]) => faces.get(fi).name === 'red_concrete' && Array.from({ length: l.length / 4 }, (_, i) => l.slice(i * 4, i * 4 + 4)).some((c) => c.every((p, k) => { const q = c[(k + 1) % 4]; return (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]) >= -0.1; }) && c.every((p) => Math.abs(p[2] - z) < 0.1)));
     assert.equal(over.length, 1, name);
   }

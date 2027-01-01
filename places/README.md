@@ -46,7 +46,8 @@ And in `area`:
 | `faces` | a face whose middle is there gets the materials (`interior.js`) and the trims (`trim.js`), whole |
 | `school` | the school is east of there, the homes west. `null`: nobody lives there |
 | `air` | where the light in the air is known, along each axis: `[first point, last point, step]`, end to end. At most five parts from west to east, three from south to north, one upwards: see `fine.js` |
-| `sunny` | walls indoors where the sun draws the edge of a skylight, as fine as the showcase: `x` and `y` of a box, then its heights |
+| `reflections` | where a panorama is always taken for what shines, at the height of the eyes: stairs, which have no floor large enough to be found, and where everybody arrives |
+| `sunny` | walls and floors indoors where the sun draws the edge of a window, as fine as the showcase, or else it leaves pale stains: `x` and `y` of a box, then its heights |
 | `sight` | the boxes of space for which one knows what is seen (`sight.js`): their sides, and the height where the second row begins. Two boxes per storey, the lower one from just under the floor |
 | `soft` | the sun of the floors and walls comes from Blender, softer, and not from the picture of the shadows (`sun.js`) |
 | `shade` | where that picture stops, for finer shadows |

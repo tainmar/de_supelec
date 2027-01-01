@@ -9,6 +9,9 @@ const at = new THREE.Vector3(), box = new THREE.Box3(), matrix = new THREE.Matri
 export const MOVE = 150;
 const BEHIND = MOVE + 50; // how far behind them one must be: one goes on moving before the next list
 
+// Whether what has before is drawn from a place: see trims() in trim.js. eye: null for the shadows, the reflections and the light computed ahead.
+export const seenFrom = ({ n, out, back }) => (eye) => (!!eye && eye.x * n[0] - eye.z * n[1] > out) !== !!back;
+
 const WAYS = Array.from({ length: 27 }, (_, i) => [Math.floor(i / 9) - 1, Math.floor(i / 3) % 3 - 1, i % 3 - 1]); // one of each for all
 
 // Which way a triangle is turned: the sign of each part of its normal, 0 when it is next to nothing.

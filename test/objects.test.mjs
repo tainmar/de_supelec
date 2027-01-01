@@ -228,11 +228,11 @@ test('each car is whole, stands on its wheels and fits in the invisible block th
   }
 });
 
-test('the cars of the car park are of the catalogue, and no two of them are the same', () => {
+test('the cars of the campus are of the catalogue, and no two alike are side by side', () => {
   const { entities } = parseMap(fs.readFileSync(new URL('../maps/campus.dsm', import.meta.url)));
-  const looks = entities.filter((e) => e.kind === 'car').map((e) => e.look);
-  assert.equal(looks.length, 11);
-  assert.equal(new Set(looks).size, 11);
+  const cars = entities.filter((e) => e.kind === 'car').map(({ look, origin }) => ({ look, at: origin.split(' ').map(Number) }));
+  assert.ok(cars.length > 40 && new Set(cars.map((c) => c.look)).size === 11, 'all those of the catalogue');
+  for (const [i, a] of cars.entries()) for (const b of cars.slice(0, i)) assert.ok(a.look !== b.look || Math.hypot(a.at[0] - b.at[0], a.at[1] - b.at[1]) > 500, `two « ${a.look} » at ${a.at} and ${b.at}`);
   for (const map of ['campus', 'residences', 'rennes']) { // an unknown look would draw the first car of the list, everywhere
     const { entities: all } = parseMap(fs.readFileSync(new URL(`../maps/${map}.dsm`, import.meta.url)));
     for (const { look } of all.filter((e) => e.kind === 'car')) assert.ok(CATALOG.car.looks.includes(look), `${map}: ${look}`);

@@ -91,7 +91,7 @@ export const STEPS = {
       await phone.enter('Nocturne');
       await phone.settle();
       for (let turn = 0; turn < 6; turn++) {
-        for (const [at, yaw] of [[[96, -2480, 201], 90], [[780, -420, 237], 195], [[300, 1400, 16], 110], [[1180, 5200, 98], -90]]) { await phone.stand(at, yaw, 0); await phone.frames(12, 16, { drawn: true }); }
+        for (const [at, yaw] of [[[96, -2480, 70], 90], [[780, -420, 237], 195], [[300, 1400, 16], 110], [[1180, 5300, 181], -90]]) { await phone.stand(at, yaw, 0); await phone.frames(12, 16, { drawn: true }); }
         await phone.page.evaluate(() => { window.__S.foot.play(); });
         await phone.until(() => window.__S.foot.playing && window.__S.foot.last, { seconds: 30 });
         await phone.frames(20, 33, { drawn: true });

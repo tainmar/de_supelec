@@ -11,7 +11,7 @@ const edgeOf = (k) => (k > 1 ? 2 : 1); // luxels repeated around each face
 // lo, hi: bounds of the face; up: which way it looks; outdoor: lit by the sky.
 function luxelOf({ box: [x0, y0, x1, y1], z, low, sunny }, own, name, lo, hi, up, outdoor) {
   if (hi[0] > x0 && lo[0] < x1 && hi[1] > y0 && lo[1] < y1 && hi[2] >= z[0] && lo[2] < z[1]) return name === 'grass' || hi[2] <= low || up < -0.7 ? 8 : 4;
-  if (Math.abs(up) < 0.5 && sunny.some(([ax, ay, bx, by, from, to]) => lo[0] >= ax && hi[0] <= bx && lo[1] >= ay && hi[1] <= by && lo[2] >= from && hi[2] <= to)) return 4;
+  if (up > -0.5 && sunny.some(([ax, ay, bx, by, from, to]) => lo[0] >= ax && hi[0] <= bx && lo[1] >= ay && hi[1] <= by && lo[2] >= from && hi[2] <= to)) return 4;
   return !outdoor && up > -0.7 && inSchool(lo[0]) ? Math.min(own, 8) : own;
 }
 

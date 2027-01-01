@@ -10,6 +10,7 @@ const STAND = [-330, -1070, 425, -795]; // the pizza kitchen, inside the hall
 const CORRIDORS = [[-1168, -246, -963, 481], [1061, -245, 1266, 481], [981, 1234, 1163, 3026]];
 const SPORTS = [[-602, 1041, 724, 3200], [-870, 2335, -629, 3006]]; // the gym and the weight room, downstairs
 const JANET = { x: [-2010, -236], y: [4100, 5262] };
+export const BARE = new Set(['c1a4_silo2b', 'fifties_wall03']); // bare or painted concrete, with which the map goes on with a front around the rooms one goes into
 const PAINT = new Set(['fifties_wall03', 'murblanc', 'generic99', 'enjoy', 'enjoymirror', 'enjoyblak', 'enjoyblakmirror']); // the painted walls: one paint, or the two sides of a corridor differ
 const POLY = [-6264, 2618, -4600, 4282]; // the party hall
 const CEILING_Z = 395, FLOOR_Z = 237;
@@ -24,7 +25,8 @@ export const inSports = (lo, hi, n) => lo[2] < FLOOR_Z - 2 && SPORTS.some((r) =>
 const inCorridor = (lo, hi) => CORRIDORS.some((c) => within(c, lo[0], lo[1], 2) && within(c, hi[0], hi[1], 2));
 
 // Name of the look (see PHOTO in materials.js, or textures.js) of a face, or null for the usual one of its texture.
-// lo, hi: its bounds; n: its normal. flat: its texture follows the axes of the world, turned: with x and y swapped.
+// lo, hi: its bounds; n: its normal. flat: its texture follows the axes of the world, turned: with x and y swapped;
+// front: it lies as `facade` does in the sources of the map.
 // fine: with the materials taken from photos; outdoors: whether it is one of the fronts.
 export function lookOf(name, lo, hi, n, fine = false, outdoors = false) {
   const x = (lo[0] + hi[0]) / 2, y = (lo[1] + hi[1]) / 2;
@@ -52,6 +54,7 @@ export function lookOf(name, lo, hi, n, fine = false, outdoors = false) {
 function fineLook(name, lo, hi, n, x, y, outdoors) {
   const hall = inHall(lo, hi), school = inSchool(x);
   if (school && name === 'tnnl_crt1b' && n[2] > 0.9) return { look: 'hall_floor', ...(inCorridor(lo, hi) ? { turned: true } : { flat: true }) };
+  if (school && outdoors && BARE.has(name)) return { look: 'precast', front: true }; // in line with the panels beside it
   if (school && PAINT.has(name) && !inSports(lo, hi, n)) return { look: 'hall_wall' };
   if (hall && name === 'core_urban_027' && Math.abs(lo[2] - CEILING_Z) < 2 && !within(STAND, x, y)) return { look: 'hall_tiles', flat: true };
   if (name === 'red_concrete') return { look: 'forecourt', flat: true };

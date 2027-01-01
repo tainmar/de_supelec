@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { World } from '../shared/collision.js';
-import { openMap, assertUpToDate, reachable, stroll, near, assertNoHole } from './map-tools.mjs';
+import { openMap, assertUpToDate, reachable, stroll, near, assertNoHole, assertBareCorners } from './map-tools.mjs';
 
 const school = openMap('ecole');
 
@@ -156,3 +156,5 @@ test('the south and north doors are shut: a match stays inside the school', () =
   const out = walk.filter(([x, y]) => (y > 3990 && x > -200) || y < -2120 || (y < -1790 && x > -320 && x < 420) || (x < -1530 && y > -1000 && y < 3900));
   assert.deepEqual(out.slice(0, 5), []);
 });
+
+test('beside the lecture theatres, outdoors, there is neither a canopy nor a terrace', () => assertBareCorners(school));

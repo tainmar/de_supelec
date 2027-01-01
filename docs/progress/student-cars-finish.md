@@ -1,10 +1,11 @@
 ---
 title: The red A on most cars, and a finer Twingo, Golf and 206
-status: in-progress
+status: done
 priority: P2
 domain: graphics
 gpu: no
 assignee: Straussette
+merged: 2027-01-01 09:43
 files: client/objects/car.js, test/objects.test.mjs, tools/check/scenarios.mjs
 ---
 

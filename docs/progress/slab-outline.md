@@ -1,10 +1,10 @@
 ---
 title: The slab of the sports grounds without a dark outline, and grass with some grain beside the slabs
-status: ready
+status: in-progress
 priority: P3
 domain: graphics
 gpu: no
-assignee: none
+assignee: tainmar
 files: client/render/trim.js, client/render/world.js, test/trim.test.mjs
 after: earth-shoulder
 ---

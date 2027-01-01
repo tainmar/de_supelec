@@ -10,7 +10,7 @@ const FEET: f64 = 36.0; // under the middle of a body
 const STRIDE: f64 = 16.0;
 const STEP: f64 = 18.0; // as high as one goes up without a jump
 const FAR: f64 = 900.0; // from a way: nobody goes there
-const TRIES: usize = 14; // where there is a way, it is among the first ones, but for two places in 7,600; and where there is none, it takes 4 ms to know
+const TRIES: usize = 24; // where there is a way, it is among the first ones; and where there is none, it takes 5 ms at most to know
 
 fn middle(q: &Point) -> V3 {
     [q[0], q[1], q[2] + FEET]
@@ -46,18 +46,25 @@ pub struct Near {
 
 /// o: the middle of a body. Another floor is far.
 pub fn nearest(way: &[Point], o: V3) -> Near {
-    let mut best = Near { leg: 0, along: 0.0, at: way[0], far: f64::INFINITY };
-    for (leg, w) in way.windows(2).enumerate() {
-        let (dx, dy) = (w[1][0] - w[0][0], w[1][1] - w[0][1]);
-        let l = hypot(&[dx, dy]).max(1.0);
-        let along = (((o[0] - w[0][0]) * dx + (o[1] - w[0][1]) * dy) / l).clamp(0.0, l);
-        let at: Point = std::array::from_fn(|k| w[0][k] + (w[1][k] - w[0][k]) * along / l);
-        let far = hypot(&[at[0] - o[0], at[1] - o[1], ((at[2] + FEET - o[2]).abs() - 40.0).max(0.0) * 6.0]);
-        if far < best.far {
-            best = Near { leg, along, at, far };
+    // squares until the end: a guide who looks for somebody asks it of all the ways of the campus, 90,000 legs
+    let (mut leg, mut part, mut least) = (0, 0.0, f64::INFINITY);
+    for (k, w) in way.windows(2).enumerate() {
+        let [dx, dy, dz] = [w[1][0] - w[0][0], w[1][1] - w[0][1], w[1][2] - w[0][2]];
+        let t = (((o[0] - w[0][0]) * dx + (o[1] - w[0][1]) * dy) / (dx * dx + dy * dy).max(1.0)).clamp(0.0, 1.0);
+        let (x, y) = (w[0][0] + dx * t - o[0], w[0][1] + dy * t - o[1]);
+        let z = ((w[0][2] + dz * t + FEET - o[2]).abs() - 40.0).max(0.0) * 6.0;
+        let far = x * x + y * y + z * z;
+        if far < least {
+            (leg, part, least) = (k, t, far);
         }
     }
-    best
+    let (a, b) = (way[leg], way[(leg + 1).min(way.len() - 1)]);
+    Near {
+        leg,
+        along: hypot(&[b[0] - a[0], b[1] - a[1]]) * part,
+        at: std::array::from_fn(|k| a[k] + (b[k] - a[k]) * part),
+        far: least.sqrt(),
+    }
 }
 
 // Straight over the floor from a to b, with the height of the floor at each stride. None when something is in the way, unless

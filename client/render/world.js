@@ -27,7 +27,7 @@ import { FRONT, PAINTED } from './fronts.js';
 import { Walls, Pieces, Lists, MOVE, seenFrom } from './walls.js';
 import { sees, both } from './sight.js';
 import { PLACES } from '/shared/places.js';
-import { PHOTO, inLight, MATTE, GRAIN, LIT, FURNITURE, contactShadow, photoMaterial, photosLoaded, showNextPhoto, loadPhoto } from './materials.js';
+import { PHOTO, inLight, MATTE, GRAIN, LIT, FURNITURE, chalk, contactShadow, photoMaterial, photosLoaded, showNextPhoto, loadPhoto } from './materials.js';
 import { VERT, FRAG, SKY_VERT, SKY_FRAG, grainTexture } from './surface.js';
 import { ProbeField, SHINE_TILE } from './probes.js';
 import { SunMap } from './sun.js';
@@ -800,6 +800,7 @@ export class WorldRenderer {
         pictureSentOnce(map);
         m = new THREE.MeshBasicMaterial({ map, color: new THREE.Color(1.5, 1.5, 1.6) });
       } else if (name === 'contact') m = contactShadow();
+      else if (name === 'chalk') m = chalk(Math.min(8, this.maxAniso));
       else if (name === 'cafe') {
         const tex = new THREE.CanvasTexture(cafeSheet());
         tex.colorSpace = THREE.SRGBColorSpace;

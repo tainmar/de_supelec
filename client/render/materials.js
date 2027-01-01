@@ -129,6 +129,27 @@ export function contactShadow() {
   return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c.canvas), transparent: true, depthWrite: false });
 }
 
+// Chalk on a lawn: it multiplies the light that the grass sends back, so a tree throws its shadow on both. The picture, black
+// where there is none, is 18 units wide for a line of 7, and blurs into the grass from afar: no line is thinner than a pixel.
+export function chalk(anisotropy = 8) {
+  const W = 64, H = 512, canvas = Object.assign(document.createElement('canvas'), { width: W, height: H }), c = canvas.getContext('2d'), image = c.createImageData(W, H);
+  const wave = (y, ...parts) => parts.reduce((sum, [turns, at, high]) => sum + Math.sin((y / H * turns + at) * Math.PI * 2) * high, 0); // whole turns: it repeats
+  let seed = 7;
+  const r = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (let y = 0; y < H; y++) {
+    const middle = W / 2 + wave(y, [1, 0.1, 1.2], [3, 0.4, 0.8]), half = 12.5 + wave(y, [2, 0.3, 1.2], [7, 0.7, 0.8]), worn = 0.62 + wave(y, [1, 0.6, 0.14], [3, 0.15, 0.13], [5, 0.8, 0.1]);
+    for (let x = 0; x < W; x++) {
+      const edge = Math.min(1, Math.max(0, (half - Math.abs(x + 0.5 - middle)) / 3 + 0.5)), blade = r(), v = 255 * edge * Math.min(1, Math.max(0, worn + (blade - 0.5) * 0.9));
+      image.data.set([v, v, v, 255], (y * W + x) * 4);
+    }
+  }
+  c.putImageData(image, 0, 0);
+  const map = new THREE.CanvasTexture(canvas);
+  map.wrapT = THREE.RepeatWrapping;
+  map.anisotropy = anisotropy;
+  return new THREE.MeshBasicMaterial({ map, color: new THREE.Color(2.5, 2, 6.5), transparent: true, depthWrite: false, toneMapped: false, blending: THREE.CustomBlending, blendSrc: THREE.DstColorFactor, blendDst: THREE.OneFactor });
+}
+
 // What the objects use beside its plain colours.
 const cloth = (tint) => ({ id: 'weave', size: 26, tint, normal: 1, wear: 0.12, f0: 0.03 });
 export const FURNITURE = {

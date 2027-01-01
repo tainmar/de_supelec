@@ -8,7 +8,7 @@ import { OrbitControls } from '/vendor/jsm/controls/OrbitControls.js';
 import { RoomEnvironment } from '/vendor/jsm/environments/RoomEnvironment.js';
 import { FAMILIES, CATALOG, drawObject } from './objects/index.js';
 import { PALETTE } from './render/details.js';
-import { FURNITURE, contactShadow, photoMaterial, showNextPhoto } from './render/materials.js';
+import { FURNITURE, chalk, contactShadow, photoMaterial, showNextPhoto } from './render/materials.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('view');
@@ -42,6 +42,7 @@ function material(name) {
   else if (name === 'screen') m = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.55, 0.75, 1.1) });
   else if (name === 'pcScreen') { const map = new THREE.CanvasTexture(pcScreen()); map.colorSpace = THREE.SRGBColorSpace; m = new THREE.MeshBasicMaterial({ map }); }
   else if (name === 'contact') m = contactShadow();
+  else if (name === 'chalk') m = chalk();
   else if (name === 'cafe') {
     const map = new THREE.CanvasTexture(cafeSheet());
     map.colorSpace = THREE.SRGBColorSpace;

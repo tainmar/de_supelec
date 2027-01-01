@@ -107,7 +107,7 @@ export default {
   ],
   "matches": {
     "ecole": { "shows": [-2600, null], "sites": [["A", 167, 2166], ["B", -1603, -1557]] },
-    "residences": { "shows": [null, -2600], "sites": [["A", -9288, -1190], ["B", -5420, -830]] }
+    "residences": { "shows": [-10400, -2600], "sites": [["A", -9288, -1190], ["B", -5420, -830]] }
   },
   "quiet": ["Terrain de sport", "Terrain de rugby"],
   "shut": ["La poly", "La coopé", "Toilettes", "Le stu", "La radio"],

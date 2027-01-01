@@ -53,3 +53,10 @@ test('halls A, B and C: with the windows whole, nobody gets in but by the door',
   assert.ok(inside(walk).length > 500, `${inside(walk).length} places inside`);
   assert.deepEqual(inside(reachable(shut, 32)).slice(0, 5), []);
 });
+
+test('the plan of the match only names places that one sees there: the rugby pitch is on the campus alone', async () => {
+  const { placeOf } = await import('../shared/maps.js'), { PLACES } = await import('../shared/places.js');
+  const [from, to] = placeOf('residences').matches.residences.shows, named = PLACES.filter(([, , , x1]) => x1 >= from && x1 < to).map(([name]) => name);
+  assert.ok(!named.includes('Terrain de rugby'));
+  for (const name of ['Résidence A', 'Résidence B', 'Résidence C', 'Résidence I', 'Court de tennis']) assert.ok(named.includes(name), name);
+});

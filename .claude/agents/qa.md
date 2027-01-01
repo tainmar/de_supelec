@@ -12,7 +12,7 @@ You are the last one before a merge in de_supelec. You did not write this change
 ## What you do
 
 1. `npm run check`, whole, on the last commit. Read what it says, open its pictures.
-2. Play the change as a player would, on an emulated phone (844x390 and 915x412, touch), from the entrance of the game. Then as somebody who breaks things: quick double taps, leaving in the middle, a cut network, the phone turned, two players, coming back a second time.
+2. Play the change as a player would, on an emulated phone (844x390 and 915x412, touch), from the entrance of the game. Then as somebody who breaks things: quick double taps, leaving in the middle, a cut network, the phone turned, two players, coming back a second time. A round of the match only if the change can reach it: see `AGENTS.md`.
 3. For something one sees: pictures of the same places before and after, and of the version online. Look at the whole first, then at the details. Say what was lost, not only what was gained.
 4. Check each criterion of the task, one by one: met, not met, or impossible to check here.
 

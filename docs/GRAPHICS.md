@@ -10,7 +10,7 @@ In order of effect:
 
 1. **Light computed ahead.** Blender follows real rays on exactly what the browser draws, late on a fine afternoon. Soft shadows in the corners, sun through the panes, red ground that colours the canopy above it. The forecourt and the south hall have one sample every 4 inches, the rest 16. That is too coarse for leaves: under the open sky, the shadows come from a depth picture taken once from the sun (`client/render/sun.js`).
 2. **Light in the air.** The same computation gives the light in the rooms and outdoors, every 48 inches, and the side it comes from. Furniture, doors and people take it: someone under the canopy is dark on the side of the building and lit by the ground.
-3. **Edges.** Copings, sills, window frames set back in the wall, skirting, cornices, casings, nosings on the steps, kerbs, round posts. Real buildings have no bare corner. They are found by rule in the compiled map, in two versions: from close by, and from afar in a few flat faces.
+3. **Edges.** Copings, sills, window frames set back in the wall, skirting, cornices, casings, nosings on the steps, kerbs, round posts. Real buildings have no bare corner. They are found by rule in the compiled map, in two versions: from close by, and from afar in a few flat faces. The windows of the rooms one goes into have two faces: their own from indoors, and from outdoors the dark band of the front, which is only drawn for whoever is before it.
 4. **Materials from photo scans**, at the right scale: cracked red concrete, precast concrete streaked by the rain, veined stone in long strips, painted plaster, mineral tiles.
 5. **Reflections.** Smooth floors and panes reflect their room, from 152 small panoramas kept in one picture. There are fewer of them than rooms: they are taken where people walk, whatever the size of the room. Metal reflects how bright the room is and little of its colour, or steel would turn red.
 6. **A low sun, and an eye that adapts**: the camera opens in the hall and closes outside.
@@ -26,7 +26,7 @@ And what pays for it:
 | --- | --- | --- |
 | For each campus, which places have the finest light, and where the light in the air is known | `client/render/area.js` | |
 | The scene as the browser draws it, for Blender | `tools/scene/export.mjs`, `scene.py` | |
-| Light on the walls and in the air | `tools/scene/bake.mjs`, `bake.py`, `finish.py`, `joins.mjs` → `client/assets/light/` | `npm run light` |
+| Light on the walls and in the air | `tools/scene/bake.mjs`, `bake.py`, `finish.py`, `joins.mjs`, `cover.mjs` → `client/assets/light/` | `npm run light` |
 | Panoramas for the reflections, and where they are taken | `tools/scene/shines.mjs`, `probes.mjs` → `client/assets/light/shine.webp`, `client/render/fine-print.js` | `npm run light`; alone, and after `tools/map/paths.mjs`: `node tools/scene/probes.mjs` |
 | Which wall lies where in the picture | `client/render/fine-layout.js` | |
 | Drawing with it | `client/render/fine.js`, `surface.js`, `probes.js`, `evening.js` | |
@@ -50,6 +50,8 @@ And what pays for it:
 They work on Gif. For Rennes, say so before them: `MAP=rennes npm run light`, `MAP=rennes npm run sight`. Their results are in `client/assets/light/rennes/` and `client/assets/sight-rennes.bin.gz`, and a phone only fetches those of the campus it is on. A trim or a material that both have is to be computed again for both.
 
 `npm run light` needs [Blender](https://www.blender.org) 5 (`BLENDER=/path/to/blender` if it is not in the PATH). With a good graphics card it takes about ten minutes for Gif; without one, even a trial (`SAMPLES=64`) takes more than ten on 30 cores. If yours has none, leave it out and say in the pull request that the light is to be computed again: someone who has a card will do it.
+
+Compile the map without `--fast` before: Blender finds the faces that see the sky from the light of `npm run map`, and a light computed on a fast map is refused by the next one.
 
 Nothing breaks until then, but it shows. When walls have moved, the tests fail, and the game draws the campus like a match (`npm run light`) or draws what is hidden too, which is slow on phones (`npm run sight`). When only furniture or lamps have changed, nothing tells: its old shadow stays on the floor.
 

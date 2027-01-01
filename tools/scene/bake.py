@@ -139,6 +139,6 @@ for x, y, w, h, e, _ in plan['faces']:
     guide[y - e:y + h + e, x - e:x + w + e] = luck.random(3)
 for a in (lamps, rest):
     a[:H] = denoise(a[:H], guide)
-np.savez(os.path.join(folder, 'baked.npz'), lamps=lamps, sunny=sunny, rest=rest, open=open_[H:, :, 0], lit=lit)
+np.savez(os.path.join(folder, 'baked.npz'), lamps=lamps, sunny=sunny, rest=rest, open=open_[H:, :, 0])
 
 finish.finish(folder)

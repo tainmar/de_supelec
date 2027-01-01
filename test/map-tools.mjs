@@ -97,3 +97,22 @@ export function assertNoHole({ map, world }, walk, rays = 60000, towards = null)
   }
   assert.deepEqual(holes.slice(0, 20), [], `${holes.length} rays see through`);
 }
+
+// The corners beside the lecture theatres by the south entrance: lawn up to the wall, and nothing over it but the sky.
+export function assertBareCorners({ map, world }) {
+  const lawns = Array.from({ length: map.models[0].numfaces }, (_, i) => map.models[0].firstface + i).filter((f) => map.textures[map.faceInts[f * FACE_INTS + 2]].name === 'grass').map((f) => { const n = [...map.faceFloats.subarray(f * FACE_FLOATS, f * FACE_FLOATS + 3)], v = map.faceInts[f * FACE_INTS] * 3; return { n, out: n[0] * map.verts[v] + n[1] * map.verts[v + 1] + n[2] * map.verts[v + 2] }; });
+  const line = (x0, x1, y0, y1) => { const n = Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 40); return Array.from({ length: n + 1 }, (_, i) => [x0 + (x1 - x0) * i / n, y0 + (y1 - y0) * i / n]); };
+  for (const [name, points, wall] of [
+    ['south of the Mesny theatre', [...line(-1840, -1117, -1823, -1823), ...line(-1117, -1117, -1840, -2100)], [[-1856, -2110, 190], [-1095, -1801, 460]]],
+    ['north of the Mesny theatre', [...line(-1840, -1540, -1038, -1038), ...line(-1541, -1541, -1020, -820)], [[-1856, -1060, 190], [-1496, -820, 460]]],
+    ['south of the Boucherot theatre', [...line(1215, 1960, -1823, -1823), ...line(1215, 1215, -1840, -2100)], [[1193, -2110, 190], [1991, -1801, 460]]],
+  ]) {
+    const eyes = points.map(([x, y]) => {
+      const down = world.playerTrace([x, y, 340], [x, y, 0], 0), feet = down.endpos[2] - 36, up = world.sets[0].trace([x, y, feet + 1], [x, y, 3000], null);
+      assert.ok(!down.startsolid && lawns.some((n) => [[x, y], [x + 15.9, y], [x - 15.9, y], [x, y + 15.9], [x, y - 15.9]].some(([a, b]) => Math.abs(n.out - n.n[0] * a - n.n[1] * b - n.n[2] * feet) < 1)), `${name}, at ${Math.round(x)} ${Math.round(y)} one stands at ${Math.round(feet)}, not on the lawn`);
+      assert.ok(up.fraction === 1 || up.endpos[2] > 1100, `${name}, at ${Math.round(x)} ${Math.round(y)} there is a roof at ${Math.round(up.endpos[2])}`);
+      return down.endpos;
+    });
+    assertNoHole({ map, world }, eyes, 3000, wall);
+  }
+}

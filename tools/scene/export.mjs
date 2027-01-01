@@ -27,6 +27,7 @@ await phone.settle();
 const list = await phone.page.evaluate(([x0, y0, x1, y1]) => {
   const w = window.__S.worldRenderer, out = [], textures = new Map(), chunks = window.__chunks = [];
   w.showAll();
+  for (const { mesh, near } of w.shown) if (near) mesh.geometry.setDrawRange(...near); // whole, not as it is drawn for whoever is far from it
   if (w.mirror) w.mirror.visible = false;
   const texture = (t) => { if (!t?.image?.width) return null; if (!textures.has(t)) textures.set(t, textures.size); return textures.get(t); };
   const put = (a) => { chunks.push(new Uint8Array(a.buffer, a.byteOffset, a.byteLength)); return a.length; };

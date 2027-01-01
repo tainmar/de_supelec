@@ -12,16 +12,17 @@ export function joins({ faces, WIDTH, height }, pixels, corners, clear) {
   list.forEach(({ x, y, w, h }, i) => { for (let j = y; j < y + h; j++) owner.fill(i, j * WIDTH + x, j * WIDTH + x + w); });
   const lit = new Uint8Array(WIDTH * height);
   for (const p of pixels) if (p < lit.length) lit[p] = 1;
-  const same = (p, q) => owner[q] === owner[p] && lit[q], edge = [], cells = new Map();
+  const same = (p, q) => owner[q] === owner[p] && lit[q], last = (p) => !(same(p, p - 1) && same(p, p + 1) && same(p, p - WIDTH) && same(p, p + WIDTH)), edge = [], cells = new Map();
+  const near = (p) => { for (let j = -2; j <= 2; j++) for (let i = -2; i <= 2; i++) { const q = p + j * WIDTH + i; if (owner[q] === owner[p] && lit[q] && last(q)) return true; } return false; }; // those of one face go over the edge of the other
   const at = new Float32Array(pixels.length * 3), look = new Float32Array(pixels.length * 3), key = (x, y, z) => ((x + 2048) * 4096 + y + 2048) * 256 + z + 64;
   for (let i = 0; i < pixels.length; i++) {
     const p = pixels[i];
-    if (p >= lit.length || same(p, p - 1) && same(p, p + 1) && same(p, p - WIDTH) && same(p, p + WIDTH)) continue;
+    if (p >= lit.length || !near(p)) continue;
     const c = i * 12, e = [0, 1, 2].map((a) => corners[c + 3 + a] - corners[c + a]), f = [0, 1, 2].map((a) => corners[c + 9 + a] - corners[c + a]);
     const n = [e[1] * f[2] - e[2] * f[1], e[2] * f[0] - e[0] * f[2], e[0] * f[1] - e[1] * f[0]], l = Math.hypot(...n);
     if (!l) continue;
     for (let a = 0; a < 3; a++) { at[i * 3 + a] = (corners[c + a] + corners[c + 3 + a] + corners[c + 6 + a] + corners[c + 9 + a]) / 4; look[i * 3 + a] = n[a] / l; }
-    edge.push(i);
+    if (last(p)) edge.push(i);
     const k = key(...[0, 1, 2].map((a) => Math.floor(at[i * 3 + a] / SIDE)));
     if (cells.has(k)) cells.get(k).push(i); else cells.set(k, [i]);
   }
@@ -35,7 +36,7 @@ export function joins({ faces, WIDTH, height }, pixels, corners, clear) {
       const d = [at[q] - at[o], at[q + 1] - at[o + 1], at[q + 2] - at[o + 2]], far = Math.hypot(...d);
       if (far < least && Math.abs(d[0] * look[o] + d[1] * look[o + 1] + d[2] * look[o + 2]) < 0.3) { best = j; least = far; }
     }
-    if (best < 0 || least > (luxel(i) + luxel(best)) * 0.8) continue;
+    if (best < 0 || least > Math.max((luxel(i) + luxel(best)) * 0.8, 2)) continue; // at the very edge, they are tiny
     const off = (k) => [0, 1, 2].map((a) => at[k * 3 + a] + look[k * 3 + a]);
     if (clear(off(i), off(best))) out.push(pixels[i], pixels[best]);
   }

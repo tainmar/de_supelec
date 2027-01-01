@@ -253,7 +253,7 @@ function campusAction(st) {
   if (!S.mini) guide.brought = null;
   if (guide.arrived && S.mini) return 'game';
   if (answers.on) return null; // one answers first, unless one went to one of those
-  S.person = people.nearest(origin, S.yaw, serverNow());
+  S.person = people.nearest(origin, S.yaw, serverNow(), { only: guide.sentTo }); // a word with nobody else while they are sent to somebody
   if (guide.brought && guide.brought === S.person) S.person = null; // they came to play: that one has nothing to add
   S.mate = playerAhead(origin, S.person);
   if (S.mate !== null) return 'write';
@@ -264,7 +264,7 @@ function campusAction(st) {
   if (S.gate) return 'gate'; // the back turned to it, somebody to talk to comes first
   const there = amphiAction(S.world, st);
   // between two rows one looks at the board, and whoever sits there is at one's side
-  if (there === 'exam' && (S.person = people.nearest(origin, S.yaw, serverNow(), true))) return 'talk';
+  if (there === 'exam' && (S.person = people.nearest(origin, S.yaw, serverNow(), { beside: true }))) return 'talk';
   return there;
 }
 function writeTo(mate) {

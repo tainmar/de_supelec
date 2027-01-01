@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { passed, whileMoving } from '../tools/check/progress.mjs';
 import { listening } from './server.mjs';
@@ -9,6 +10,13 @@ test('only the Node summary gives the number of successes', () => {
   assert.equal(passed('ok 1 - a slow match can pass 90 seconds\n# pass 214\r\n# fail 0'), 214);
   assert.equal(passed('✔ a slow match can pass 90 seconds\nℹ pass 214\nℹ fail 0'), 214);
   assert.throws(() => passed('✔ a slow match can pass 90 seconds'), /Missing pass count/);
+});
+
+// The second one would replace the first without a word, and a whole scenario would no longer be played: it happened to the first minute.
+test('no two scenarios have the same name', () => {
+  const names = [...readFileSync(new URL('../tools/check/scenarios.mjs', import.meta.url), 'utf8').matchAll(/^ {2}async '?([\w-]+)'?\(/gm)].map(([, name]) => name);
+  assert.ok(names.length > 40, `${names.length} scenarios found`);
+  assert.deepEqual(names.filter((name, i) => names.indexOf(name) < i), []);
 });
 
 // The clock that watches the game is independent of the ticks inside the page.

@@ -237,7 +237,7 @@ function updateCamera(now, alpha, dt) {
     }
     if (S.team !== SPEC && S.connected && S.game && S.game.ph === 'warmup' && !S.alive && S.everSpawned) spectText = 'Réapparition…';
   }
-  hud.spectate(spectText);
+  hud.spectate(S.stroll ? null : spectText); // on the campus, whoever has not arrived yet is not watching a match
   const vfov = verticalFov(fovH);
   if (Math.abs(camera.fov - vfov) > 0.01) { camera.fov = vfov; camera.updateProjectionMatrix(); }
   // Leave the rear of the scope in frame on 4:3 and 16:10 displays.

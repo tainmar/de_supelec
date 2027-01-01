@@ -381,8 +381,11 @@ export const SCENARIOS = {
 
   // The first minute: in, up the steps, through the hall, a word with somebody, the menus.
   async arrival(phone, { shot }) {
+    // all that is written at the bottom of the picture, where a match tells those who watch what they can do
+    await phone.page.evaluate(() => { const line = document.getElementById('spectate'); window.__told = [line.textContent]; new MutationObserver(() => window.__told.push(line.textContent)).observe(line, { childList: true, characterData: true, subtree: true }); });
     await phone.enter('Camille');
     await phone.settle();
+    assert.deepEqual((await phone.page.evaluate(() => window.__told)).filter(Boolean), [], 'a sentence of the match');
     await phone.frames(1, 16, { drawn: true });
     await shot('arrival');
     await phone.walk([[49, -2300], [49, -1640], [130, -1492], [130, -1420]]);
@@ -1696,7 +1699,7 @@ export const SCENARIOS = {
 
   // The photos of the surfaces come last. Until then the campus already has its colours, its sky and its sun: the ground was grey,
   // and in the shade, for the first seconds of every visit.
-  async arrival(phone, { shot, note }) {
+  async 'first-picture'(phone, { shot, note }) {
     const held = [];
     let open = false;
     await phone.context.route(/\/assets\/(tex|env)\/|campus-worker\.js/, async (route) => { if (!open) await new Promise((come) => held.push(come)); await route.continue().catch(() => {}); });

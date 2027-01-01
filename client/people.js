@@ -216,12 +216,12 @@ export class PeopleView {
   // Who has this number, once there is something to draw them with.
   known(id) { const p = this.all.get(id); return p && (p.body || personReady(p.model, true)) ? p : null; }
 
-  // Whom a player at origin, looking towards yaw, would speak to. beside: even somebody who sits at their side.
-  nearest(origin, yaw, time, beside = false) {
+  // Whom a player at origin, looking towards yaw, would speak to. beside: even somebody who sits at their side. only: nobody but the one of this number.
+  nearest(origin, yaw, time, { beside = false, only = null } = {}) {
     let best = null, least = Infinity;
     const x = Math.cos(yaw * DEG), y = Math.sin(yaw * DEG);
     for (const p of this.all.values()) {
-      if (!p.pos || !p.body || ACTS[p.act] === 'run' || Math.abs(p.pos[2] + 36 - origin[2]) > 60) continue;
+      if (!p.pos || !p.body || (only !== null && p.id !== only) || ACTS[p.act] === 'run' || Math.abs(p.pos[2] + 36 - origin[2]) > 60) continue;
       const dx = p.pos[0] - origin[0], dy = p.pos[1] - origin[1], d = Math.hypot(dx, dy);
       const ahead = (x * dx + y * dy) / (d || 1);
       if (d >= TALK_REACH || (ahead < (beside && ACTS[p.act] === 'sit' ? -0.35 : 0.35) && d > 45)) continue;

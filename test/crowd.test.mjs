@@ -174,11 +174,20 @@ test('while the campus is coming, the network only brings the bodies of the near
 });
 
 test('between two rows, one looks at the board and can still speak to whoever sits at one’s side', () => {
-  const near = (act, [x, y], beside) => { const v = view([[x, y]], new Room(9, 9), true, act); for (let i = 0; i < 20; i++) v.picture(); return v.view.nearest([0, 0, 36], 0, 0, beside)?.id ?? null; };
+  const near = (act, [x, y], beside) => { const v = view([[x, y]], new Room(9, 9), true, act); for (let i = 0; i < 20; i++) v.picture(); return v.view.nearest([0, 0, 36], 0, 0, { beside })?.id ?? null; };
   assert.equal(near('sit', [5, 70], true), 0);
   assert.equal(near('sit', [5, 70], false), null, 'elsewhere one faces them');
   assert.equal(near('idle', [5, 70], true), null, 'nor somebody who passes');
   assert.equal(near('sit', [-70, 20], true), null, 'nor somebody behind');
+});
+
+test('whoever is sent to somebody is offered a word with nobody else', () => {
+  const v = view([[50, 0], [85, 0]], new Room(9, 9), true, 'idle');
+  for (let i = 0; i < 20; i++) v.picture();
+  const near = (only) => v.view.nearest([0, 0, 36], 0, 0, { only })?.id ?? null;
+  assert.equal(near(null), 0, 'the closest one');
+  assert.equal(near(1), 1, 'that one, behind somebody who passes');
+  assert.equal(near(7), null, 'still far: nobody');
 });
 
 test('one speaks over a counter, never through a wall', () => {

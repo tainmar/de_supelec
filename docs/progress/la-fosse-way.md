@@ -5,7 +5,7 @@ priority: P3
 domain: bugs
 gpu: no
 assignee: none
-files: shared/places.js, crates/sim/src/campus.rs, client/plan.js, test/plan.test.mjs, test/campus.test.mjs
+files: places/gif/place.js, client/plan.js, test/plan.test.mjs, test/campus.test.mjs
 ---
 
 ## What the player will see

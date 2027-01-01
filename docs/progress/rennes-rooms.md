@@ -5,7 +5,7 @@ priority: P3
 domain: gameplay
 gpu: no
 assignee: none
-files: maps/src/rennes.map, maps/rennes.dsm, maps/rennes.light, shared/places.js
+files: maps/src/rennes.map, maps/rennes.dsm, maps/rennes.light, places/rennes/place.js
 after: rennes-campus
 ---
 

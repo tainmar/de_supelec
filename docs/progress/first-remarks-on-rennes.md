@@ -1,10 +1,11 @@
 ---
 title: The hoops of Rennes at their height, a plain wall under the stairs of the basement, and bars in all the windows of the lecture theatres
-status: in-progress
+status: done
 priority: P1
 domain: graphics
 gpu: yes
 assignee: JustinPar
+merged: 2027-01-01 11:36
 files: maps/src/rennes.map, maps/src/cafeteria.map, maps/*.dsm, client/assets/light/rennes/, client/render/textures.js, client/render/marks.js, maps/textures.json, client/render/trim.js, test/rennes.test.mjs, test/trim.test.mjs
 ---
 
@@ -30,3 +31,7 @@ The bars of the windows are found by rule (`client/render/trim.js`): where the f
 ![The Mesny lecture theatre from the south, before and after](img/mesny-windows.webp)
 
 ![The two hoops of Rennes, from close and from the middle of the gym](img/hoops-of-rennes.webp)
+
+## Proof
+
+An independent QA looked at both campuses: the hoops and the plain wall (4, 5 and 5 out of 5), then the bars, once those of the last window were there. 421 tests of the browser side. The tests of the hoops and of the bars failed with the map and the rule of before.

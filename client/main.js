@@ -47,7 +47,7 @@ import { usePacked } from './render/packed.js';
 import { showcaseAt, asked as fineAsked } from './render/area.js';
 import { askFor, drawOnce } from './render/memory.js';
 import { limitDrawing } from './render/textures.js';
-import { Quality, Resolution, Sharpness, arrivingElsewhere } from './quality.js';
+import { Quality, Resolution, Sharpness, cutArrivals } from './quality.js';
 import { ContactPass } from './render/post.js';
 import { AirPass } from './render/air.js';
 import { Games, asked } from './games/index.js';
@@ -102,7 +102,7 @@ try { store = localStorage; } catch { /* storage unavailable */ }
 let visit = null;
 try { visit = sessionStorage; } catch { /* storage unavailable */ }
 const version = new Version(visit); // of the server this page came from
-const quality = new Quality({ store, phone: HANDHELD, memory: navigator.deviceMemory, before: qualityBefore, elsewhere: await arrivingElsewhere(), locks: navigator.locks, asked: params.get('bench') === 'details' ? HANDHELD ? 'medium' : 'high' : params.get('bench') });
+const quality = new Quality({ store, phone: HANDHELD, memory: navigator.deviceMemory, before: qualityBefore, cut: await cutArrivals(store), locks: navigator.locks, asked: params.get('bench') === 'details' ? HANDHELD ? 'medium' : 'high' : params.get('bench') });
 // The textures are drawn once, at the level chosen when the first map loads.
 const drawAtLevel = () => { quality.start = quality.level; showcaseAt(quality.level); limitTextureSize(quality.photo); limitDrawing(quality.finest); };
 drawAtLevel();
@@ -596,6 +596,7 @@ async function connect(mode, button = $(mode + 'Btn'), at = undefined) {
   function over(ended) {
     const wasConnected = S.connected, { stroll, code: lost } = S;
     S.connected = false;
+    quality.leave(); // put out of the campus, or refused: it no longer arrives
     showCut();
     lobbyBusy(false);
     if (wasConnected) {

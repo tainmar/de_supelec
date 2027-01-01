@@ -5,7 +5,7 @@ priority: P3
 domain: graphics
 gpu: no
 assignee: tainmar
-files: client/render/looks.js, tools/characters/regions.mjs, client/assets/models/players/regions.webp, client/render/materials.js
+files: client/render/looks.js, client/render/evening.js, client/render/players.js, test/looks.test.mjs
 ---
 
 ## What the player will see
@@ -23,31 +23,20 @@ No colour that looks like a stain, and the ground of the forecourt in its own co
 
 ## Where it stands
 
-Found by the QA of `people-looks`.
+Everything is in `client/render/looks.js` and in the shader of `otherColours` (`client/render/evening.js`); the sheet `regions.webp` is not touched.
 
-Its second review adds:
+- **Denim**: `etudiant2` wears the denim jacket, and chooses among blues, greys and black.
+- **Hair**: the browns have less red in them. Under the evening sun, the old ones turned burgundy on curls and ginger on straight hair.
+- **Parts that the sheet does not say well** are written in `PLACES`, as rectangles of the picture: the boots of `eleve16`, `eleve17` and `eleve19` keep their own colour, and the ribbon at the waist of `eleve15`, the only one that stayed purple, follows her top.
+- **White under a dark garment** (T-shirt, blouse, lining of a hood) stays white: it took the tint of the jacket.
+- **The cooks** are three today, with one body: one as in the picture, one with a blue hat and brown hair, one with a green hat.
+- **The forecourt** had been repaired meanwhile by `grey-ground-first`: every photo starts with its average colour (`MEANS` in `packed-list.js`), and the scenario `arrival` watches over it.
 
-- 24 people placed by hand in the corridor of the clubs make 302,000 triangles, over the limit of 300,000. Seven people together is the most that was seen there: to be looked at before the campus gets more people.
-- At 3 Mbit/s or less, a crowd already in sight on arrival comes as copies of one body in other colours, until one looks away. Take the stand-ins among several bodies.
-- The campus has five teachers, and there are ten bodies for them: five are never seen.
-- From the 25th person in sight on, the lightest body is used at any distance, and its eyes are hollow from eight metres.
-- When `moves.glb` or `gestures.glb` fails to load once, nobody appears: it is not asked for again.
-- Indoors, bodies are too bright until the file of the light is there.
-- In the lecture theatres « Passer un examen » takes the place of « Parler » beside somebody seated: one can hardly speak to them.
-- On a very slow network (1.6 Mbit/s) the first body comes 29 s after the start (31 December 2026, one run; 37 s on `dev` before `campus-routines`).
-- Four of the twelve regulars have a passer-by with the same body and the same top: Dan l'éclair and passer-by 13 are within ten metres of each other for a minute or two on most days, in the Hall bleu. « Yo ! La laine » and passer-by 45 meet one day in two.
-- « Réponds-lui » can answer a passer-by who is nearer than the guide.
-- Clothes: the very light jeans of `prof1` are a little flat, white parts inside a coloured garment take its tint, the pale lining of the orange hoodie turns orange.
-- On the way out of the Ferrié theatre, two walkers can stay merged for some seconds.
+The rest of the list that stood here is in `people-last-details`.
 
-The QA of `friends-walk-together` adds:
+![Six bodies in the clothes of the picture and in six outfits: before on the left, after on the right](img/people-leftovers.webp)
 
-- People turn sharply 222 times a day, against 199 before that task. That they walked through somebody who stands still is `people-go-round`.
+## Proof
 
-The QA of `talk-choices` and of `first-minute-crowd` adds:
-
-- The second line of a student goes to whoever speaks to them next, within ten seconds.
-- « Parler » pressed too early, just after another button, is refused on purpose, but nothing says so.
-- Whoever goes elsewhere once the door is open is still told to run for a while.
-- Two students in sight can have the same name.
-- At 568x320, two subjects of the exam are under the bar.
+- `test/looks.test.mjs`: the hues that denim and hair refuse, the rectangles inside the picture, the three cooks all different.
+- The 32 bodies were drawn in six outfits each, before and after, from the front or from behind, and the three cooks were looked at in the game.

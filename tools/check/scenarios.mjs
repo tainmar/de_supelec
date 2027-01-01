@@ -1462,6 +1462,11 @@ export const SCENARIOS = {
     await phone.page.evaluate(() => window.__S.link.end(4001));
     await phone.until(() => !document.getElementById('lobby').classList.contains('hidden'));
     assert.equal(await mark(), null);
+    // Refused by the server, as by a game that fills up or ends while its map loads: the same
+    await phone.page.route('**/room?code=*', (r) => r.fulfill({ json: { map: 'campus' } }));
+    await phone.page.evaluate(() => { document.getElementById('codeInput').value = 'NOPE'; document.getElementById('joinBtn').click(); });
+    await phone.until(() => /introuvable/.test(document.getElementById('lobbyMsg').textContent), { seconds: 60 });
+    assert.equal(await mark(), null);
   },
 
   // A phone that cannot keep up draws a smaller picture and stretches it. It is less sharp, and nothing else: the dark corners

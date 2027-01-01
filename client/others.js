@@ -93,7 +93,7 @@ export function updateSelf(o, dt) {
   const to = faceTo?.pos && speed < 20 && performance.now() < faceTo.until ? Math.atan2(faceTo.pos[1] - o[1], faceTo.pos[0] - o[0]) / DEG : null;
   S.face = turnBody(S.face, st.velocity, speed, dt, to);
   S.self.root.visible = !S.firstPerson && chase.far > 24;
-  const feet = stepped(S.self, S.world, [o[0], o[1], o[2] - (st.usehull === 1 ? 18 : 36)], st.onground !== -1, dt);
+  const feet = stepped(S.self, S.world, [o[0], o[1], o[2] - (st.usehull === 1 ? 18 : 36)], st.onground !== -1, dt, true);
   q2t(feet, S.self.root.position);
   if (S.self.root.visible) layShadow(S.self.shade, S.world, feet);
   S.self.root.rotation.y = (S.face - 90) * DEG;

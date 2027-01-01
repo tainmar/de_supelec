@@ -26,19 +26,25 @@ const PATIENT = 8, EXPECTED = 20;
 const ARRIVAL = 20;
 
 // The server keeps a body above all that its box touches: on a staircase, a step or two higher than what is under its middle, and the
-// feet were in the air. How much lower to draw it, which follows the steps without a jerk. was: at the last picture, none at the first
-export function footing(was, ground, [x, y, z], dt) {
+// feet were in the air. How much lower to draw it, which follows the steps without a jerk. was: at the last picture, none at the first.
+// pace: how fast it follows
+export function footing(was, ground, [x, y, z], dt, pace = 12) {
   const floor = ground(x, y, z + 6, z - 30);
-  return floor === null ? was ?? 0 : was === undefined ? floor - z : was + (floor - z - was) * (1 - Math.exp(-dt * 12));
+  return floor === null ? was ?? 0 : was === undefined ? floor - z : was + (floor - z - was) * (1 - Math.exp(-dt * pace));
 }
 
 // The same for a visitor, whom the keys move: their box goes up and down by whole steps, where that of the people slides along a line.
 // The feet follow the ground instead, fast enough not to be left behind in a sprint; in the air, the box. body: keeps how much
-// lower than the box they are
-export function stepped(body, world, [x, y, z], onGround, dt) {
+// lower than the box they are. view: z is already that of the camera, which glides over the steps: one's own body goes with it, and
+// only comes down to the steps little by little. Step by step, it would hop in the middle of the picture
+const SUNK = 11; // at most, up the stairs in a sprint, where the camera is late
+export function stepped(body, world, [x, y, z], onGround, dt, view = false) {
   const late = Math.exp(-dt * 30), was = body.feet ?? z;
   if (!onGround) body.drop = (body.drop ?? 0) * late;
-  else {
+  else if (view) {
+    const ground = groundOf(world), floor = ground(x, y, z + 20, z - 30) ?? -Infinity;
+    body.drop = Math.max(footing(body.drop, ground, [x, y, z], dt, 8), floor - SUNK - z);
+  } else {
     const floor = groundOf(world)(x, y, z + 6, z - 30) ?? z + (body.drop ?? 0);
     body.drop = Math.min(Math.max(floor + (was - floor) * late, z - 30), z + 6) - z;
   }

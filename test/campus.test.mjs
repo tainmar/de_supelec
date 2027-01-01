@@ -102,7 +102,7 @@ function flight(way, speed, unarmed, each) {
     cam.tick(s.origin[2] - z, ground && s.onground !== -1);
     seen.drop = Math.max(seen.drop, z - s.origin[2]);
     seen.view = Math.max(seen.view, Math.abs(s.origin[2] + cam.offset - eye));
-    each?.(s);
+    each?.(s, cam.offset);
   }
   return { ...seen, feet: s.origin[2] };
 }
@@ -140,6 +140,26 @@ test('the body of a visitor has its feet on the step under them, not on the high
     assert.ok(Math.max(...off) < 12 && share < (speed === BTN.SPRINT ? 0.25 : 0.03), `${what}: up to ${Math.max(...off).toFixed(1)} from the step, more than 8 for ${(share * 100).toFixed()} % of the way`);
     const jerk = Math.hypot(...moves.slice(1).map((m, i) => m - moves[i])) / Math.sqrt(moves.length);
     assert.ok(jerk < 1.8, `${what}: the body goes up and down by jerks, ${jerk.toFixed(2)}`);
+  }
+});
+
+test('one\'s own body glides over the stairs with the camera, and its feet are not far from the steps', async () => {
+  registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) });
+  globalThis.Path2D ??= class {};
+  const { stepped } = await import('../client/people.js'), { world } = campus;
+  for (const [name, down] of Object.entries(FLIGHTS)) for (const way of [down, down.toReversed()]) for (const [speed, still, above] of [[BTN.WALK, 1.5, 0.03], [0, 1.8, 0.06], [BTN.SPRINT, 3.5, 0.25]]) {
+    const body = {}, off = [];
+    let last = null, hop = 0; // the largest move of the body in the picture, in a tick
+    flight(way, speed, true, ({ origin: [x, y, z], onground }, offset) => {
+      const view = z - 36 + offset, [, , feet] = stepped(body, world, [x, y, view], onground !== -1, 1 / 64, true), under = world.traceLine([x + 0.03, y + 0.03, z - 24], [x + 0.03, y + 0.03, z - 76]);
+      if (last !== null) hop = Math.max(hop, Math.abs(feet - view - last));
+      last = feet - view;
+      if (!under.startsolid && under.fraction < 1) off.push(feet - under.endpos[2]);
+    });
+    const what = `${name}, ${way === down ? 'down' : 'up'}, buttons ${speed}`, share = off.filter((v) => v > 8).length / off.length;
+    assert.ok(off.length > 40, what);
+    assert.ok(hop < still, `${what}: the body hops by ${hop.toFixed(1)} in the picture`);
+    assert.ok(share < above && Math.min(...off) > -12, `${what}: more than 8 above the step for ${(share * 100).toFixed()} % of the way, and ${Math.min(...off).toFixed(1)} into it`);
   }
 });
 

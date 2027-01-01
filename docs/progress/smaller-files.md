@@ -26,7 +26,7 @@ The same campus, sooner: about 0.8 MB less out of 11, and no picture loses anyth
 - The files are compressed when the server is built, not when it runs: `server --compress` writes them in `bin/small/`, each under the fingerprint of what it holds, so a version can never be given for another. 298 files, 18.4 MB instead of 21.6 in gzip; 17 s the first time, half a second when nothing changed.
 - The server reads them when it starts. A file that has none goes out in gzip, as before: `cargo run` needs nothing more.
 - The check prepares them too, and measures what a phone really downloads. Its limit goes from 10.8 to 10.5 MB.
-- One more library in the server, agreed by Justin on 31 December 2026: `brotli` (BSD and MIT).
+- One more library in the server, agreed by a collaborator on 31 December 2026: `brotli` (BSD and MIT).
 - The number of files does not change: up to 224 on some days for a limit of 220. That is `crowd-weight`.
 
 ## Proof

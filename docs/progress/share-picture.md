@@ -13,7 +13,7 @@ files: client/index.html, client/assets/share.jpg, client/assets/icon-180.png, c
 
 Somebody sends the link of the game in a message: the north entrance of Supélec shows, with a title and a sentence. It was a crosshair. The icon on the screen of a phone is the entrance too.
 
-Asked for by Justin (31 December 2026).
+Asked for by a collaborator (31 December 2026).
 
 ## Done when
 

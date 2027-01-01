@@ -11,7 +11,7 @@ files: client/style.css, client/touch.js, client/radar.js, client/people.js, cli
 
 ## What the player will see
 
-One walks forward for as long as one likes without opening the map. Asked by Justin on 31 December 2026: one nearly always goes forward, the stick climbs with the thumb until it is over the map, and the next touch opens it.
+One walks forward for as long as one likes without opening the map. Asked by a collaborator on 31 December 2026: one nearly always goes forward, the stick climbs with the thumb until it is over the map, and the next touch opens it.
 
 ## Done when
 

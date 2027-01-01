@@ -13,7 +13,7 @@ files: client/style.css, tools/check/scenarios.mjs
 
 On the home page, « Maison de famille, domaine, école, village : on les reconstruit, et tu y invites les tiens. » on phones and small computers too. It was hidden on every screen less than 800 points high, so on nearly all of them.
 
-Asked by Justin (31 December 2026), who looked for it on the site.
+Asked by a collaborator (31 December 2026), who looked for it on the site.
 
 ## Done when
 

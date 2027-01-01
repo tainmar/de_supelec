@@ -9,7 +9,7 @@ merged: 2027-01-01 16:46
 files: places/metz/, maps/src/metz.map, maps/metz.dsm, maps/metz.light, test/metz.test.mjs, client/objects/, client/render/gate.js
 ---
 
-Asked by Justin on 1 January 2027: the campus of Metz, made like that of Rennes, with a gate before the south entrance of Gif. A first version goes online early so that former students can walk around in it and say what is wrong.
+Asked by a collaborator on 1 January 2027: the campus of Metz, made like that of Rennes, with a gate before the south entrance of Gif. A first version goes online early so that former students can walk around in it and say what is wrong.
 
 ## What the player will see
 

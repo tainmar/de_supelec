@@ -22,4 +22,4 @@ Goals that are celebrated, slowed down and shown again, a camera that stays on t
 
 ## Where it stands
 
-Not started. After `new-version`, which changes the gym. Justin, a collaborator, on 2026-12-30: « en foot les graphismes sont vraiment pas beau ». The floor, its lines, the strips, the shadows and the paper thrown at a goal came with `football-graphics`. The gestures have their own task, `football-gestures`, which changes `client/football/stage.js` too: do it first.
+Not started. After `new-version`, which changes the gym. A collaborator, on 2026-12-30: « en foot les graphismes sont vraiment pas beau ». The floor, its lines, the strips, the shadows and the paper thrown at a goal came with `football-graphics`. The gestures have their own task, `football-gestures`, which changes `client/football/stage.js` too: do it first.

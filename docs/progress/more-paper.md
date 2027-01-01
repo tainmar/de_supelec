@@ -1,10 +1,11 @@
 ---
 title: The lamps, the leaves and the shadows on the ground are never empty either
-status: ready
+status: done
 priority: P3
 domain: bugs
 gpu: no
-assignee: none
+assignee: JustinPar
+merged: 2027-01-01 23:04
 files: client/render/lamps.js, client/render/trees.js, client/render/materials.js, client/render/world.js, client/render/cafeteria.js, client/render/marks.js, client/render/players.js, client/render/pizza.js, client/render/effects.js, client/football/kit.js, client/objects/accessories.js, tools/check/inject.js
 ---
 

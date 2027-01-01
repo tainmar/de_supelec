@@ -8,7 +8,7 @@ assignee: Robirobz
 files: client/football/stage.js, crates/football/src/play.rs, crates/football/src/tests.rs, client/football/match.wasm, tools/check/scenarios.mjs
 ---
 
-Asked by Justin, a collaborator, on 2026-12-30, after playing: « Le goal bug dès qu'il fait un arrêt. Quand les joueurs font un tacle ils ne sont plus visibles près du sol. » Robin's agent has it.
+Asked by a collaborator, on 2026-12-30, after playing: « Le goal bug dès qu'il fait un arrêt. Quand les joueurs font un tacle ils ne sont plus visibles près du sol. » Robin's agent has it.
 
 ## What the player will see
 

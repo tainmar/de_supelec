@@ -9,7 +9,7 @@ assignee: JustinPar
 files: maps/, client/objects/lab.js, client/objects/index.js, client/objects/colors.js, client/objects/shape.js, client/render/materials.js, client/render/textures.js, client/render/trim.js, client/render/trees.js, client/render/lamps.js, tools/map/sight.mjs, tools/check/explore.mjs, crates/server/src/guide.rs, crates/server/src/ways.rs, client/assets/light/, client/assets/sight.bin.gz, shared/maps.js, shared/places.js, crates/sim/src/campus.rs, client/plan.js, client/radar.js, tools/map/settle.mjs, tools/map/paths.mjs, crates/server/src/people.rs, tools/check/known.json
 ---
 
-Asked by Justin, a former student, who remembers it: room B1-57 on the plans, a large hall for the practical work in power electronics, that everybody called « la fosse ». He gave two photos, which are not in the repository, and approved the layout on 2026-12-30.
+Asked by a former student, who remembers it: room B1-57 on the plans, a large hall for the practical work in power electronics, that everybody called « la fosse ». He gave two photos, which are not in the repository, and approved the layout on 2026-12-30.
 
 **The goal it serves:** a campus true to the real school, with places one remembers.
 

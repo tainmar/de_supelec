@@ -33,3 +33,4 @@ Found by the QA of `reflections-pushed-out` on the north front, then on 1 Januar
 
 - `npm run check -- --only scenarios:panes` paints all the panoramas white and looks at seven panes of three fronts: none changes. Before, the first one went from (67, 52, 39) to (125, 110, 98).
 - Left wing of the north front, medium quality: 138 on average, 136 before.
+- `npm run check -- --gpu`: 67 steps, all well. At most 313 draws, 250.9 MB of pictures, 52 programs: a phone draws nothing more.

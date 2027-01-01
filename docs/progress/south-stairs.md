@@ -1,10 +1,11 @@
 ---
 title: Twelve steps in front of the south doors, and the red path in a slope
-status: ready
+status: done
 priority: P2
 domain: gameplay
 gpu: yes
-assignee: none
+assignee: JustinPar
+merged: 2027-01-01 23:04
 files: maps/src/sud.map, maps/src/nord.map, client/people.js, client/render/evening.js, client/render/world.js, maps/campus.dsm, maps/campus.light, maps/campus.paths.json, crates/server/data/characters.json, crates/server/src/day.rs, crates/server/src/guide.rs, crates/server/src/ways.rs, test/campus.test.mjs, test/shade.test.mjs, test/people.test.mjs, test/memory.test.mjs, test/trim.test.mjs
 ---
 
@@ -42,3 +43,11 @@ Asked by a former student, who found far too many steps. The plan (`docs/plans/b
 Not known: the exact number of steps. The plan does not draw them one by one.
 
 ![On arrival; from the foot of the slope; from the doors; from above](img/south-stairs.webp)
+
+## Proof
+
+- `npm run check -- --gpu` on the last map: 65 steps of 66. The last one, `who-won`, depended on how fast the network comes back after a cut: repaired here, it passes each time.
+- At most, in the played scenarios: 294 draws, 277,000 triangles, 251 MB of pictures, 114 MB of geometry, 52 programs, 10.3 MB to download.
+- 280 tests in Rust, 481 in JavaScript, among them the feet on each way over stairs.
+- Third look of the QA: approved. The dark pocket is gone on both sides in low and medium quality; 16 walks along the kerbs and the hedges without getting stuck. Left: seen from close, a straight crease in the lawn at the outer corner of the left hedge.
+- Not checked: a real phone.

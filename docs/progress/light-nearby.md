@@ -21,4 +21,4 @@ Nothing. New rooms arrive sooner: the light of the whole campus takes the RTX 40
 
 ## Where it stands
 
-Asked by Justin on 31 December 2026, while the light of « la poly » was being computed. The whole light is in one picture where the faces are laid side by side: with a new building, all of them move.
+Asked by a collaborator on 31 December 2026, while the light of « la poly » was being computed. The whole light is in one picture where the faces are laid side by side: with a new building, all of them move.

@@ -21,5 +21,5 @@ Under the small plan, the name of the corridor and the stairs that lead from the
 
 Split from `place-names` on 31 December 2026, with its last criterion. Two things block it:
 
-- **The name.** The plan only says wing B (`B1-…`, `B2-…`), and a letter reads badly beside « Aile est » (the QA of `place-names`). Asked to Justin in #138: what did people call it?
+- **The name.** The plan only says wing B (`B1-…`, `B2-…`), and a letter reads badly beside « Aile est » (the QA of `place-names`). Asked to a collaborator in #138: what did people call it?
 - **The large plan.** `areaOf()` in `client/plan.js` frames the school on every place that begins west of `WING` (3000). A place for this corridor reaches 3800: the frame grows east and the school gets smaller. Named « Aile B », after the plan, from 1619 to 3800, four tests of `test/plan.test.mjs` failed (« the north to the right, over half of the panel », among them). Cut in two at 3000, they still failed. Counting a place that *reaches* east of `WING` as the end of a wing made three others fail, which hold that La fosse is the only one. Somebody who owns the plan has to say which way to go.

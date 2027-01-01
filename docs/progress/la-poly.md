@@ -9,7 +9,7 @@ merged: 2026-12-31 09:10
 files: maps/, client/objects/poly.js, client/objects/index.js, client/objects/colors.js, client/render/world.js, client/render/walls.js, client/render/occlusion.js, client/render/interior.js, client/render/materials.js, client/render/textures.js, client/render/trim.js, client/render/details.js, client/render/props.js, client/radar.js, shared/maps.js, shared/places.js, crates/sim/src/campus.rs, shared/doors.js, crates/sim/src/doors.rs, tools/map/compile.mjs, tools/map/light.mjs, tools/map/paths.mjs, tools/map/settle.mjs, tools/map/sight.mjs, client/assets/light/, client/assets/sight.bin.gz, test/props.test.mjs
 ---
 
-Asked by Justin, a former student, who drew it from memory, corrected the plans three times and approved the fourth version. He gave photos of the time, which are not in the repository. The building already stood on the map as a closed white box, between the school and the halls of residence A and B.
+Asked by a former student, who drew it from memory, corrected the plans three times and approved the fourth version. He gave photos of the time, which are not in the repository. The building already stood on the map as a closed white box, between the school and the halls of residence A and B.
 
 **The goal it serves:** a campus true to the real school, with places one remembers and where people meet.
 
@@ -26,7 +26,7 @@ The white box opens. Under its overhanging corner, glass doors lead to an entran
 - In a match it is the closed box it was: those maps do not change by a byte.
 - The light of the campus is computed again, and no other place changes.
 - The budgets of a phone hold.
-- Justin recognises it.
+- A collaborator recognises it.
 
 ## Where it stands
 
@@ -34,7 +34,7 @@ Built: the volumes, the materials, the furniture, the names shown on arrival. Th
 
 The light is computed, with the reflections of the new rooms: eight more panoramas, 152 in all. The bright lines in the corners are gone.
 
-Justin walked through it on his phone on 31 December 2026 and liked it. He saw two faults, both repaired: the portholes slid from one leaf to the next, and lit exit signs hung over every shut door of the campus, 101 of them, and over none that opens. There are three now, where one really gets out: the two entrances of the school and the outer door of the coopé. A test goes under each and finds the open air.
+A collaborator walked through it on his phone on 31 December 2026 and liked it. He saw two faults, both repaired: the portholes slid from one leaf to the next, and lit exit signs hung over every shut door of the campus, 101 of them, and over none that opens. There are three now, where one really gets out: the two entrances of the school and the outer door of the coopé. A test goes under each and finds the open air.
 
 The ways of the people had been drawn again everywhere: 210 of the 703 that were there had moved a little, for nothing. In the north stairs the guide of the newcomers then turned short on the landing, and whoever followed straight towards them stayed behind the railing, 7 times out of 9. `tools/map/paths.mjs` now keeps a way that still holds: 43 changed, all of them past the poly, and the newcomer gets to the pitch 8 times out of 8.
 
@@ -45,7 +45,7 @@ The QA refused it once, on 31 December 2026, for two things, both repaired:
 
 What is left for later is in `poly-leftovers`.
 
-**Not certain, and kept as they are** until other former students have walked through it (Justin, 31 December 2026):
+**Not certain, and kept as they are** until other former students have walked through it (a collaborator, 31 December 2026):
 
 - A. The low seats around low tables, in the coopé.
 - B. The double door to the outside, in its left wall.

@@ -44,6 +44,7 @@ Then `npm test`, and restart the server. After a change of zones, `npm run map` 
 | `places` | `[name, x0, y0, x1, y1, lowest feet, highest feet]`. Shown under the small plan, and where the people go |
 | `outlines` | `[name, corners]`, for the places whose walls do not follow the axes |
 | `matches` | for each map without `stroll`. `shows`: the plan names the places that end between these two `x`. `sites`: the letter of each bomb site, and where |
+| `quiet` | the places where the people of the campus are never sent |
 | `shut` | the places that are closed in every match: the plan does not name them |
 | `area` | what is computed ahead for the picture, and how closely |
 

@@ -56,6 +56,7 @@ fn kind(extension: &str) -> &'static str {
         "glb" => "model/gltf-binary",
         "wasm" => "application/wasm",
         "wav" => "audio/wav",
+        "mp3" => "audio/mpeg",
         _ => "application/octet-stream",
     }
 }

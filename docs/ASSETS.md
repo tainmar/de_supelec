@@ -15,6 +15,7 @@ Whatever is served or stored here has an origin and a licence that lets us give 
 | Crouching, jumping and dying, in `moves.glb` | Quaternius, « Animated Base Character », [poly.pizza](https://poly.pizza/m/cwYvO5UauX) | CC-BY 3.0, Quaternius |
 | `client/assets/models/guns/*.glb` | [Quaternius](https://quaternius.com), via poly.pizza | CC0 |
 | `client/assets/sfx/*.wav` | [OpenGameArt](https://opengameart.org): bart, SpringySpringo, zer0_sol, BMacZero, qubodup, TinyWorlds, remaxim. `steps.wav` holds six footsteps, one every 15,600 samples: one file to ask for instead of six | CC0 |
+| `client/assets/sfx/band/*.mp3`, the brass band of the « Trophée Ricard » | « [240525_154001_FR_Brass_band_in_public_garden](https://freesound.org/s/738124/) » by Kevin Luce (kevp888): the Fanfare de Nanterre plays « Bella ciao », a traditional tune. Cut, each beat stretched to fall on a gulp, by `tools/sound/band.mjs` | CC-BY 4.0, Kevin Luce |
 | `docs/plans/` | [CentraleSupelec/maps](https://github.com/CentraleSupelec/maps) | MIT, `docs/plans/LICENSE.md` |
 | `vendor/` | [three.js](https://threejs.org) 0.170, by `tools/vendor-three.mjs` | MIT, `vendor/LICENSE-three` |
 

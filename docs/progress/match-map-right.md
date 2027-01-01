@@ -1,11 +1,12 @@
 ---
 title: On a phone, the map is away from the thumb in a match too
-status: ready
+status: done
 priority: P1
 domain: interface
 gpu: no
-assignee: none
+assignee: JustinPar
 files: client/style.css, client/hud.js, client/controls.js, client/radar.js, tools/check/scenarios.mjs, test/plan.test.mjs, README.md
+merged: 2027-01-01 21:59
 ---
 
 ## What the player will see
@@ -31,3 +32,9 @@ Asked by a collaborator, after [`map-away-from-thumb`](map-away-from-thumb.md), 
 - When the phone is turned, the bubbles leave free the new place of the map at once (`corner` in `client/radar.js`). They kept the old one for up to a second, and one of them went under the map: the scenario `screens` missed it by luck, and found it 40 frames later.
 
 ![Before; after](img/match-map-right.webp)
+
+## Proof
+
+- Online at both addresses since the evening of 1 January 2027, and three campuses load there without an error.
+- `npm run check`: the scenarios `thumb`, `screens` and `match` pass, `screens` 40 frames later too, where it failed before. The 478 tests in JavaScript pass.
+- Not checked: a real phone.

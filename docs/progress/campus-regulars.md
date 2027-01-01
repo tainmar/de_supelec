@@ -1,11 +1,12 @@
 ---
 title: People of the campus that a visitor of any year recognises
-status: check-utilisateur
+status: done
 priority: P2
 domain: story
 gpu: no
 assignee: JustinPar
 files: crates/server/data/characters.json, crates/server/data/lines.json, crates/server/src/day.rs, crates/server/tests/campus.rs, crates/server/tests/day.rs, test/labels.test.mjs, test/poly.test.mjs, maps/campus.paths.json
+merged: 2027-01-01 21:59
 ---
 
 ## What the player will see
@@ -22,7 +23,7 @@ Nobody on the campus tells the jokes of one group of friends any more. The peopl
 
 ## Where it stands
 
-**Waits for a collaborator to read**, before anything is online: the four exchanges of the barmaid and the new lines of the knight (both in the game on this branch), and what is proposed and not in the game (replacement lines for the BDE and the corridor of the clubs, a scene of three at the bar, fifteen lines full of jargon rewritten).
+**Online since 1 January 2027. A collaborator still has to read**, and it can be corrected afterwards: the four exchanges of the barmaid and the new lines of the knight (both in the game), and what is proposed and not in the game (replacement lines for the BDE and the corridor of the clubs, a scene of three at the bar, fifteen lines full of jargon rewritten).
 
 Decided by a collaborator on 1 January 2027:
 
@@ -54,3 +55,9 @@ What was done before that:
 - **Second review of the QA** (1 January 2027), refused for two faults, both repaired: the knight was seen from the customers' side, because the picture is taken from behind the visitor (the test now looks from there), and the button « Parler » named him through the outside wall. Nobody is spoken to through a wall any more, on any campus (`hears` in `client/people.js`); over a counter, one still is. « Celle qui court » stood in the stream of those who leave the school: she has moved.
 - **Left as it is**: `partner` and `pairs` in `crates/server/src/people.rs`, unused, which the scene of three at the bar could use; the gown and the bouquet in `client/objects/accessories.js`, which nobody wears.
 - **Seen in a browser**, at 844x390: the seven new ones and the knight at their place, and the first answer of each, whole on the screen. Not checked: a real phone, and the sound.
+
+## Proof
+
+- Online at both addresses: the seven new regulars and the knight are there, the four who left are not.
+- The third review of the QA approved it, after the two refusals told above.
+- On `main`, with what was merged beside it: 478 tests in JavaScript, and the tests in Rust of the CI.

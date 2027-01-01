@@ -1,5 +1,5 @@
 // The clock of the server as this page sees it. States say its tick, and arrive more or less late: the least late of the last
-// ones tells the time, and the clock slides towards it instead of jumping, or the circle would.
+// ones tells the time, and the clock slides towards it instead of jumping, or the track would.
 const KEPT = 24;      // states: a little over two seconds
 const FAR = 15;       // ticks: further away than that, something stopped, here or there
 const SURE = 5;       // states in a row that say so before the clock goes back: one alone was only held up on its way

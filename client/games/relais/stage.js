@@ -233,17 +233,10 @@ export class Stage {
     b.pose(dt, act);
   }
 
-  // Where the circle closes, in the space of the scene: by the mouth of whoever drinks, where their glass is on the beat.
-  target(out) {
-    const seat = this.rules.drinkers[Math.min(this.lines?.[this.side].team.glass ?? 0, 5)], b = this.seats[this.side * 3 + seat];
-    if (!b) return null;
-    return this.root.localToWorld(out.set(SEATS[seat], b.headHigh + 1.2, -STAND + 6));
-  }
-
   perfect() { this.jolt = 1; }
 
   // Over the shoulders of the other team, from the side, so that whoever drinks and their glasses show between two backs. It goes
-  // along with the glass: the circle always closes at the same place of the screen.
+  // along with the glass: whoever drinks is always at the same place of the screen.
   look(camera, dt) {
     const wide = camera.aspect > 1, seat = this.rules.drinkers[Math.min(this.lines?.[this.side].team.glass ?? 0, 5)], calm = this.over ? 1 : 0;
     const want = { x: SEATS[seat], calm }, e = this.eye ??= { ...want }, k = 1 - Math.exp(-dt * (calm ? 1.6 : 4));

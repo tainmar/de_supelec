@@ -92,7 +92,8 @@ The server decides the result; the page shows it and, if the game needs it, play
 | `race.js`, `rules.js`, `clock.js` | the connection, the tap judged at once and corrected by the server, the ticks of the server without a jolt. Nothing of the page in them: `test/relais.test.mjs` plays them against the real server |
 | `lesson.js` | the same race without a server, slower: twelve seconds, once |
 | `stage.js`, `people.js` | the camera, the glasses, and the gestures, computed from the ticks and not played from a file: they are exact on the beat |
-| `screen.js`, `style.css`, `sounds.js` | the circle, the words and the panel; the claps, scheduled ahead on `game.audio.ctx` and never when a message arrives |
+| `spectators.js`, `crowd.js` | who watches, each with a place, a number and manners of their own, and the body they are given: no face twice while another is left. While one plays, `clears` says that the inhabitants of the campus rest |
+| `screen.js`, `style.css`, `sounds.js` | the track of what is owed (`ahead` of `rules.js` says it before it is due), the words and the panel; the claps, scheduled ahead on `game.audio.ctx` and never when a message arrives |
 
 A rematch is one message on the same connection: no `end`, no `init`. The level of the computers goes in the hello and in the rematch. The bodies are those the campus has loaded (`client/render/players.js`), so a game waits for them behind its own veil before it says hello to the server.
 

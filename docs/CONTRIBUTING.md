@@ -32,11 +32,11 @@ Then tell your agent, for example:
 
 or, to choose yourself:
 
-> Take the task docs/progress/place-names.md and follow docs/LOOP.md.
+> Take the task docs/progress/north-thujas.md and follow docs/LOOP.md.
 
 Remove "one cycle" and it goes on until you stop it.
 
-Good first tasks: `place-names`, `large-plan`, `slow-phone`.
+`node tools/progress.mjs` lists what is free, under « To take ». A task of priority `P3` with `gpu: no` is a good first one.
 
 ## What to know
 

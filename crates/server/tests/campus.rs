@@ -644,7 +644,7 @@ fn each_regular_has_one_place_a_role_and_their_own_conversations() {
     let (a, ear) = join(&mut r, "Alice");
     let roster = r.campus.as_ref().unwrap().people.roster();
     let cast = roster.as_array().unwrap().iter().filter(|row| row[3].is_string()).collect::<Vec<_>>();
-    assert_eq!(cast.len(), 8);
+    assert_eq!(cast.len(), 15);
     let names = cast.iter().map(|row| row[2].as_str().unwrap()).collect::<HashSet<_>>();
     assert_eq!(names.len(), cast.len());
     assert_eq!(names, LINES.characters.keys().map(String::as_str).collect());
@@ -657,12 +657,13 @@ fn each_regular_has_one_place_a_role_and_their_own_conversations() {
                 assert_eq!(row[5], "knight");
             }
             "Gui père de l’eau" => assert_eq!(row[4], "keys"),
+            "Celui de la dernière" => assert_eq!(row[4], "pint"),
             _ => {}
         }
         let id = row[0].as_u64().unwrap() as usize;
         let p = &people(&mut r)[id - 1];
         let (x, y, z) = (p.x, p.y, p.z);
-        if matches!(name, "Gui père de l’eau" | "John se l’est collé") {
+        if matches!(name, "Gui père de l’eau" | "Le pote d’une autre école") {
             assert!((-5600.0..-4800.0).contains(&x) && (2400.0..2650.0).contains(&y), "{name} outside the poly");
         } else {
             assert_eq!(sim::campus::place_at(x, y, z), Some(PATHS.places[p.place].name.as_str()), "{name}");
@@ -683,15 +684,50 @@ fn each_regular_has_one_place_a_role_and_their_own_conversations() {
     }
 }
 
+/// Who serves is behind the counter and looks at the customers; one speaks to them across it, from the floor where customers stand.
 #[test]
-fn the_champion_by_the_poly_stands_on_his_own_and_speaks_when_asked() {
+fn one_orders_across_the_counter_from_those_who_serve() {
+    let mut r = room("campus");
+    let (a, ear) = join(&mut r, "Alice");
+    for (name, customer) in [("La barmaid", [-5758.0, 3152.0]), ("La dame de la cafèt’", [92.0, -518.0])] {
+        let i = find(&mut r, |p| p.name == name);
+        let p = &people(&mut r)[i];
+        let (x, y, z, yaw) = (p.x, p.y, p.z, p.yaw);
+        let [cx, cy] = customer;
+        let floor = r.world.player_trace([cx, cy, z + 40.0], [cx, cy, z + 30.0], 0, &[]);
+        assert!(!floor.startsolid && floor.fraction < 1.0, "{name}: a customer can stand there");
+        let across = r.world.player_trace([cx, cy, z + 37.0], [x, y, z + 37.0], 0, &[]);
+        assert!(across.fraction < 1.0, "{name}: the counter is between them");
+        assert!((f64::atan2(cy - y, cx - x) - yaw.to_radians()).cos() > 0.95, "{name} looks at the customers");
+        place(&mut r, a, cx, cy, z);
+        r.say(a, json!({ "t": "talk", "n": i + 1 }));
+        r.seconds(1.0);
+        let lines = spoken(&ear, i + 1);
+        assert_eq!(lines.len(), 1, "{name} is within reach");
+        assert_eq!(lines[0], LINES.characters[name][0][0]);
+    }
+    // the two at the bar of the coopé are on the side of the customers, and hear her
+    let barmaid = find(&mut r, |p| p.name == "La barmaid");
+    for name in ["Le rouleur", "Celui de la dernière"] {
+        let i = find(&mut r, |p| p.name == name);
+        let all = people(&mut r);
+        let (p, q) = (&all[i], &all[barmaid]);
+        assert!(p.y > q.y + 60.0 && (p.x - q.x).abs() < 100.0, "{name}");
+        let (from, to) = ([p.x, p.y, p.z + 37.0], [q.x, q.y, q.z + 37.0]);
+        assert!(r.world.player_trace(from, to, 0, &[]).fraction < 1.0, "{name}: the bar is between them");
+    }
+}
+
+#[test]
+fn the_knight_of_the_reserve_stands_on_his_own_and_speaks_when_asked() {
     let mut r = room("campus");
     let (a, ear) = join(&mut r, "Alice");
     assert!(LINES.pairs.is_empty(), "nobody has a partner any more");
     let john = find(&mut r, |p| p.name == "John se l’est collé");
     let p = &people(&mut r)[john];
     let (x, y, z, name) = (p.x, p.y, p.z, p.name);
-    place(&mut r, a, x + 50.0, y - 40.0, z);
+    assert_eq!(sim::campus::place_at(x, y, z), Some("La coopé"));
+    place(&mut r, a, x - 45.0, y + 4.0, z);
     r.seconds(20.0);
     assert!(spoken(&ear, john + 1).is_empty(), "he does not talk to himself");
     let p = &people(&mut r)[john];

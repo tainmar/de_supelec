@@ -425,10 +425,10 @@
       ["Votre camarade va mieux, je vois. Ce matin, il a signé à Boucherot et à Ferrié.", "À la même heure.", "J’aimerais beaucoup le rencontrer. N’importe lequel des deux."]
     ],
     "John se l’est collé": [
-      ["Tu peux m’appeler « champion de la Coopé ». J’ai gagné ça à la régulière.", "La Coopé, c’est l’asso qui sert les bières. Le champion, c’est celui qui a le plus commandé."],
-      ["Tu me tiens ma pinte de Kro, deux secondes ?", "J’ai promis au BDE que je leur montrerais comment on adoube un chevalier.", "À genoux, s’il te plaît. Et garde bien la pinte droite."],
-      ["Si tu vois mon binôme, tu lui dis que je suis de garde devant la forteresse.", "Oui, la poly. Et oui, je sais qu’on a TL demain.", "Vendredi après-midi, c’est loin."],
-      ["Un chevalier sans monture, ça fait piéton. J’ai demandé son vélo à mon binôme.", "Il me le prête vendredi, après le TL. À condition que j’y sois.", "C’est la première embuscade que je vois avec une sonnette."]
+      ["Chut. Je garde la réserve.", "Le BDE m’a dit « tu bouges pas d’ici ». C’était jeudi dernier.", "Un chevalier n’a qu’une parole. Et plus tellement de jambes."],
+      ["Tu me tiens ma pinte, deux secondes ?", "J’ai promis au BDE que je leur montrerais comment on adoube un chevalier.", "À genoux, s’il te plaît. Et garde bien la pinte droite."],
+      ["Au départ, c’était un cache-cache.", "Je me suis tellement bien caché que personne est venu me chercher.", "Ça fait trois soirées que je gagne."],
+      ["Si tu vois mon binôme, tu lui dis que je suis de garde dans la réserve.", "Oui, derrière le bar. Et oui, je sais qu’on a TL demain.", "Vendredi après-midi, c’est loin."]
     ],
     "Gui père de l’eau": [
       ["Vous êtes combien à venir installer la poly ?", "Quand tu m’as dit « toute la SONO », j’avais compris qu’il y aurait du monde.", "Ah, ils sont tous dehors à attendre que j’ouvre. J’y vais."],
@@ -459,6 +459,42 @@
       ["Votre binôme a bien reçu le corrigé de nikanal.", "La promo aussi. Vous avez fait « Répondre à tous ».", "Vous pourriez leur envoyer le sujet avec ? Ils sont déjà trois à me le demander."],
       ["Vous avez reçu deux fois le même mail du BDE ?", "Un exemplaire sur la liste de promo, un autre sur la liste de votre asso.", "Si vous voulez vous désinscrire du BDE, c’est le président qu’il faut aller voir."],
       ["Vous ne recevez plus rien ? C’est normal, votre boîte est pleine.", "Je vous l’ai pourtant écrit. Onze fois.", "C’est ce qui a fini de la remplir."]
+    ],
+    "Le rouleur": [
+      ["Attends, deux secondes, je colle.", "Voilà. Droite, serrée, régulière.", "C’est le seul TP où j’ai eu la moyenne."],
+      ["Celle-là, elle est pas pour moi. J’en roule pour tout le bar.", "Moi, j’ai arrêté en septembre.", "De fumer. Rouler, j’ai pas réussi."],
+      ["Tabac, feuilles, filtres, briquet. Chaque soir, il m’en manque un sur les quatre.", "Hier, c’était le tabac.", "J’ai roulé quand même. Par politesse."]
+    ],
+    "Celui de la dernière": [
+      ["C’est la dernière.", "Je le dis à chaque fois. Comme ça, au moins une fois dans la soirée, c’est vrai."],
+      ["Un verre d’eau entre chaque. C’est mon binôme qui m’a appris.", "Du coup, je passe mes soirées aux toilettes.", "Elles sont grandes. Je m’y suis fait des amis."],
+      ["À ce prix-là la pinte, je m’étais fait un budget pour l’année.", "Je l’ai dépassé en octobre.", "Depuis, je tiens le bar le jeudi. Ça coûte moins cher, et j’ai plus le temps de boire."]
+    ],
+    "La barmaid": [
+      ["Toi, je te connais pas encore.", "Dans une heure, je saurai ce que tu bois et avec qui t’es fâché."],
+      ["Ton compte est bien crédité ?", "Tout le monde me répond « normalement, oui ».", "Le mot important, c’est « normalement »."],
+      ["Un verre d’eau ? Enfin un client qui sait ce qu’il veut.", "C’est gratuit. Et c’est la seule boisson dont personne s’est jamais plaint."],
+      ["Il te reste quarante centimes sur ton compte.", "Ça fait un tiers de pinte. Je sers pas les tiers.", "Va créditer, je te garde ta place au bar."]
+    ],
+    "Le pote d’une autre école": [
+      ["Je suis pas d’ici. Mon pote m’a dit « c’est à côté de Paris ».", "J’ai pris un RER, un bus, et j’ai marché.", "À côté de quoi, exactement ?"],
+      ["Chez vous, tout a un nom. La poly, la coopé, le TL…", "J’ai arrêté de demander. Je dis « ah ouais, carrément ».", "Je crois que je me suis inscrit à un truc."],
+      ["Mon pote devait me retrouver ici à neuf heures. Il est onze heures.", "Je me suis fait quatre amis. Je connais pas leurs prénoms.", "Y en a un, tout le monde l’appelle « binôme »."]
+    ],
+    "La dame de la cafèt’": [
+      ["Un café ? T’as la tête de quelqu’un qui en veut deux.", "Le deuxième, je te le garde. Tu reviens à la pause, comme tous les jours."],
+      ["Ton copain, le grand, il me doit trente centimes depuis la rentrée.", "Je dis rien. J’attends la remise des diplômes.", "Devant ses parents."],
+      ["J’en ai vu passer, des promos.", "Vous dites toutes que c’était mieux l’année d’avant.", "L’année d’avant disait pareil."]
+    ],
+    "L’ancien": [
+      ["De mon temps, la coopé, c’était autre chose.", "C’était exactement pareil. Mais j’avais vingt ans."],
+      ["Je suis diplômé depuis trois ans. Je passais dans le coin.", "Gif, c’est sur la route de rien. Personne passe dans le coin.", "Bon. Je suis venu exprès."],
+      ["Tu veux un conseil pour la vie active ?", "Garde le numéro de celui qui prenait les cours.", "En réunion, c’est encore lui qui prend les notes."]
+    ],
+    "Celle qui court": [
+      ["Je cours tous les matins à sept heures. Au début, on était douze.", "Les onze autres me font coucou.", "De leur lit."],
+      ["Viens demain ! C’est tranquille, on discute en courant.", "Enfin, je discute.", "Les autres, en général, ils respirent."],
+      ["Le plus dur, c’est pas de courir. C’est de croiser ceux qui rentrent de soirée.", "Ils m’applaudissent.", "Je sais jamais si c’est gentil."]
     ]
   },
   "guide": {

@@ -214,3 +214,27 @@ test('the table of the « Trophée Ricard » is as solid as it looks: one walks 
   }
   assert.ok(Math.abs(stopped([x, y, z + 40], [x, y, z])[2] - 36 - floor - TABLE.high) < 1, 'and on top');
 });
+
+// The knight hides in the reserve behind the bar of the coopé, beside the racks and the crates: one finds him by going round the bar.
+test('the knight of the reserve is found by whoever goes behind the bar, and seen by nobody in front of it', async () => {
+  const fs = await import('node:fs'), { TALK_REACH } = await import('../shared/campus.js');
+  const cast = JSON.parse(fs.readFileSync(new URL('../crates/server/data/characters.json', import.meta.url)));
+  const [x, y, feet] = cast.find((c) => c.costume === 'knight').at, chest = [x, y, feet + 46];
+  assert.equal(placeAt(PLACES, x, y, feet), 'La coopé');
+  const stands = (px, py) => { const t = world.playerTrace([px, py, FLOOR + 60], [px, py, FLOOR - 40], 0); return !t.startsolid && t.fraction < 1 && Math.abs(t.endpos[2] - 36 - FLOOR) < 6; };
+  assert.ok(stands(x, y), 'on the floor, in no keg and no crate');
+  // round the west end of the bar, through the opening under the shelf of glasses, and back: the way is as wide as a visitor at least
+  const way = [[-5880, 3200], [-5910, 3050], [-5800, 3050], [-5800, 2990], [-5800, 2930], [-5745, 2920]].map(([px, py]) => [px, py, FLOOR + 37]);
+  near(stroll(campus, ...way), FLOOR);
+  near(stroll(campus, ...way.toReversed()), FLOOR);
+  const end = way.at(-1);
+  assert.ok(Math.hypot(end[0] - x, end[1] - y) < TALK_REACH && world.traceLine([end[0], end[1], FLOOR + 64], chest).fraction > 0.999, 'seen and within reach once inside');
+  // from where the customers stand in front of the bar, and from the door to the hall: no clear line to his chest, whatever their height
+  let floor = 0;
+  for (let px = -5900; px <= -5650; px += 12) for (let py = 3126; py <= 3400; py += 12) {
+    if (!stands(px, py)) continue;
+    floor++;
+    for (const eye of [FLOOR + 50, FLOOR + 64, FLOOR + 72]) assert.ok(world.traceLine([px, py, eye], chest).fraction < 0.999, `seen from ${px} ${py}`);
+  }
+  assert.ok(floor > 200, `${floor} places for a customer`);
+});

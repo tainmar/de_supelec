@@ -490,18 +490,19 @@ export const SCENARIOS = {
       await phone.settle();
     };
     const seen = async (name) => { const { black } = await phone.look(); assert.ok(black < 0.5, `${name}: ${black} is black`); await phone.frames(1, 0.001, { drawn: true }); await shot(name); };
-    const near = async (map) => { const [x, y] = await phone.at(), [gx, gy] = GATES[map].at; return Math.hypot(x - gx, y - gy); };
+    const gateOf = (map, to) => GATES[map].find((g) => g.to === to);
+    const near = async (map, to) => { const [x, y] = await phone.at(), [gx, gy] = gateOf(map, to).at; return Math.hypot(x - gx, y - gy); };
     await phone.enter();
-    const front = (map, far) => { const { at: [x, y, z], yaw } = GATES[map], a = yaw * Math.PI / 180; return [x + Math.cos(a) * far, y + Math.sin(a) * far, z]; };
-    await phone.stand(front('campus', 200), GATES.campus.yaw + 180);
+    const front = (map, to, far) => { const { at: [x, y, z], yaw } = gateOf(map, to), a = yaw * Math.PI / 180; return [x + Math.cos(a) * far, y + Math.sin(a) * far, z]; };
+    await phone.stand(front('campus', 'rennes', 200), gateOf('campus', 'rennes').yaw + 180);
     assert.ok(!await phone.visible('.t-action'), 'too far from the gate');
-    await phone.walk([front('campus', 50)]);
+    await phone.walk([front('campus', 'rennes', 50)]);
     assert.equal(await text(phone, '.t-action'), 'Partir au campus de Rennes');
     await seen('the gate of Gif');
     await phone.seconds(0.5); // one reads it: pressed any sooner, it was perhaps for « Parler »
     await phone.tap('.t-action');
     await arrive('rennes');
-    assert.ok(await near('rennes') < 200, 'one comes out of the gate');
+    assert.ok(await near('rennes', 'campus') < 200, 'one comes out of the gate');
     assert.match(phone.page.url(), /\/\?rennes$/, 'a reload would stay there');
     await seen('Rennes, on arrival');
     // the hall, the lecture theatre, the garden: nothing black, nothing missing, and within what a phone can draw
@@ -517,13 +518,13 @@ export const SCENARIOS = {
     note(`draws / triangles: ${most.join(', ')}`);
     assert.deepEqual(heavy, []);
     // a football match is played at Gif: whoever joins it from here goes there first (see joinNotice)
-    await phone.stand(front('rennes', 50), GATES.rennes.yaw + 180);
+    await phone.stand(front('rennes', 'campus', 50), gateOf('rennes', 'campus').yaw + 180);
     await phone.seconds(0.5); // one reads the button first: whoever passes by may have been under it a moment ago, see client/press.js
     assert.equal(await text(phone, '.t-action'), 'Rentrer au campus de Gif');
     await phone.seconds(0.5); // one reads the button first: a press of what has just appeared does nothing (see READ in press.js)
     await phone.tap('.t-action');
     await arrive('campus');
-    assert.ok(await near('campus') < 200);
+    assert.ok(await near('campus', 'rennes') < 200);
     const straight = await Phone.open(phone.context.browser(), phone.server, { query: 'rennes' });
     await straight.enter();
     assert.equal(await straight.page.evaluate(() => window.__S.mapId), 'rennes');

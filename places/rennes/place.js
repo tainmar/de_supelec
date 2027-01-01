@@ -15,6 +15,13 @@ export default {
       "zones": ["rennes"]
     }
   ],
+  "words": {
+    "sign": "RENNES",
+    "tag": "Le campus de Rennes, à Cesson-Sévigné, avec ceux qui y sont",
+    "enter": "Entrer sur le campus de Rennes",
+    "go": "Partir au campus de Rennes",
+    "welcome": ["Supélec, Rennes", "Le téléporteur ramène à Gif"]
+  },
   "gates": [
     { "on": "rennes", "to": "campus", "at": [-31160, -100, 181], "yaw": 135, "look": 0 }
   ],

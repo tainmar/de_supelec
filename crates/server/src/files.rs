@@ -60,9 +60,23 @@ fn kind(extension: &str) -> &'static str {
     }
 }
 
+/// The list of the places with the files it imports: a phone asks for one, however many there are.
+fn joined(path: &Path, index: &str) -> io::Result<String> {
+    let line = |line: &str| {
+        let import = line.strip_prefix("import ").and_then(|l| l.strip_suffix("';")?.split_once(" from './"));
+        let Some((name, file)) = import else { return Ok(format!("{line}\n")) };
+        let place = std::fs::read_to_string(path.with_file_name(file))?;
+        Ok(format!("const {name} = {}\n", place.trim().trim_start_matches("export default ")))
+    };
+    index.lines().map(line).collect()
+}
+
 fn read(path: &Path, modified: SystemTime, version: &str, small: &Path) -> io::Result<File> {
     let extension = path.extension().and_then(|e| e.to_str()).unwrap_or("");
     let mut raw = std::fs::read(path)?;
+    if path.ends_with("places/index.js") {
+        raw = joined(path, &String::from_utf8_lossy(&raw))?.into_bytes();
+    }
     if extension == "html" {
         // a browser that opens a tab again takes the page from its own cache: the page tells which one it is, see client/version.js
         raw = String::from_utf8_lossy(&raw).replacen("<html ", &format!("<html data-version=\"{version}\" "), 1).into_bytes();

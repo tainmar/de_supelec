@@ -2,7 +2,7 @@
 
 import * as THREE from '/vendor/three.module.js';
 import { parseMap } from '/shared/mapdata.js';
-import { MAPS, DEFAULT_MAP, amphiAction } from '/shared/places.js';
+import { MAPS, DEFAULT_MAP, WORDS, amphiAction } from '/shared/places.js';
 import { Cafeteria } from '/shared/cafeteria.js';
 import { Doors } from '/shared/doors.js';
 import { GATES, LOOKS, PC_REACH, PIZZA_REACH, TALK_REACH, atGate, facesGate, findPc, findPizza, isLook } from '/shared/campus.js';
@@ -249,7 +249,7 @@ const listsMenu = new ListsMenu({ onSound: (on) => audio.setVolume(on ? 0 : sett
 // stroll: on the open campus, unarmed and seen from behind. Otherwise in a game of Counter-Strike.
 
 const S = {
-  mapId: null, stroll: false, map: null, world: null, worldRenderer: null, mapReady: false,
+  mapId: null, gate: null, stroll: false, map: null, world: null, worldRenderer: null, mapReady: false,
   link: null, connected: false, myId: 0, seed: 0, code: '', name: '',
   team: SPEC, alive: false, everSpawned: false,
   pred: null, prevOrigin: null, prevViewOfs: 28, prevPunch: [0, 0, 0], corr: [0, 0, 0],
@@ -274,7 +274,7 @@ const bodyNormals = () => !HANDHELD && quality.level === 'high';
 const offline = (e) => { throw Object.assign(e, { offline: true }); };
 const reach = (url, how) => fetch(url, how).catch(offline);
 
-let gateModel = null; // of the map being drawn
+let gateModels = []; // of the map being drawn
 
 // Loads a map in place of the current one, unless it is already there. Tells its progress to show(text).
 async function loadMap(id, show) {
@@ -338,9 +338,9 @@ async function loadMap(id, show) {
   await wr.load((k) => show(`Textures… ${Math.round(k * 100)} %`), (group) => askFor(renderer, group, camera, composerTarget, scene));
   S.worldRenderer = worldRenderer = wr;
   scene.add(S.worldRenderer.group);
-  gateModel?.dispose();
-  gateModel = GATES[id] ? new GateModel(GATES[id]) : null;
-  if (gateModel) scene.add(gateModel.group);
+  for (const gate of gateModels) gate.dispose();
+  gateModels = (GATES[id] ?? []).map((gate) => new GateModel(gate));
+  for (const gate of gateModels) scene.add(gate.group);
   performance.mark('modèles');
   show('Lumières…');
   await askFor(renderer, scene, camera, composerTarget); // while the page waits, it still answers the server
@@ -540,27 +540,29 @@ function joinNotice() {
 onTap($('noticeJoin'), joinNotice);
 onTap($('noticeClose'), hideNotice);
 
-// Which campus one walks on, or goes back to. A reload stays there: the address says so (/?rennes).
-let campus = params.has('rennes') ? 'rennes' : 'campus';
-const homeAddress = () => (campus === 'campus' ? '/' : '/?' + campus);
+// Which place one walks in, or goes back to. A reload stays there: the address says so (/?rennes).
+const [HOME, ...ELSEWHERE] = Object.keys(WORDS);
+let campus = ELSEWHERE.find((id) => params.has(id)) ?? HOME;
+const homeAddress = () => (campus === HOME ? '/' : '/?' + campus);
 function chooseCampus(id) {
   campus = id;
-  $('lobbyTag').textContent = id === 'rennes' ? 'Le campus de Rennes, à Cesson-Sévigné, avec ceux qui y sont' : 'Le campus de Gif, en ligne, avec ceux qui y sont';
-  $('campusBtn').textContent = id === 'rennes' ? 'Entrer sur le campus de Rennes' : 'Entrer sur le campus';
-  $('toGif').classList.toggle('hidden', id === 'campus');
-  $('questPlace').classList.toggle('hidden', id === 'campus');
+  $('lobbyTag').textContent = WORDS[id].tag;
+  $('campusBtn').textContent = WORDS[id].enter;
+  $('toGif').classList.toggle('hidden', id === HOME);
+  $('questPlace').classList.toggle('hidden', id === HOME);
 }
 chooseCampus(campus);
 $('toGif').addEventListener('click', () => { chooseCampus('campus'); setAddress(homeAddress()); });
 
-// Through the gate, to the other campus.
-function travel() {
-  chooseCampus(GATES[S.mapId].to);
+// Through a gate, to another place: one comes out of the one that leads back.
+function travel(gate) {
+  const from = S.mapId;
+  chooseCampus(gate.to);
   unlockPointer();
   keys.clear();
   $('lobby').classList.add('travel');
   showScreen('lobby');
-  connect('campus', $('campusBtn'), 'gate').finally(() => $('lobby').classList.remove('travel'));
+  connect('campus', $('campusBtn'), 'gate:' + from).finally(() => $('lobby').classList.remove('travel'));
 }
 
 async function connect(mode, button = $(mode + 'Btn'), at = undefined) {
@@ -1312,8 +1314,8 @@ function campusAction(st) {
   S.person = null;
   if (!S.stroll) return null;
   const { origin } = st, { pc } = S;
-  const gate = GATES[S.mapId], through = atGate(gate, origin);
-  if (through && facesGate(gate, origin, S.yaw)) return 'gate';
+  S.gate = atGate(GATES[S.mapId], origin);
+  if (S.gate && facesGate(S.gate, origin, S.yaw)) return 'gate';
   if (pc && Math.hypot(pc.at[0] - origin[0], pc.at[1] - origin[1]) < PC_REACH && Math.abs(pc.at[2] - origin[2]) < 50
     && Math.cos((S.yaw - pc.yaw) * DEG) > 0.35) return 'pc';
   if (S.pizza && !mealOf(S.myId)) {
@@ -1332,7 +1334,7 @@ function campusAction(st) {
   if (S.mini) return 'game';
   S.watch = watchable([origin[0], origin[1], origin[2] + st.viewOfs], S.yaw, S.pitch);
   if (S.watch) return S.watch.lipdub ? 'lipdub' : 'lists';
-  if (through) return 'gate'; // the back turned to it, somebody to talk to comes first
+  if (S.gate) return 'gate'; // the back turned to it, somebody to talk to comes first
   const there = amphiAction(S.world, st);
   // between two rows one looks at the board, and whoever sits there is at one's side
   if (there === 'exam' && (S.person = people.nearest(origin, S.yaw, serverNow(), true))) return 'talk';
@@ -1345,9 +1347,8 @@ function writeTo(mate) {
 }
 function actionLabel(action) {
   if (action === 'talk') return (S.person.more > serverNow() ? 'Continuer · ' : 'Parler · ') + S.person.name;
-  return action === 'game' ? games.label(S.mini) : action === 'write' ? 'Écrire à ' + playerName(S.mate) : action === 'lists' ? listsLabel(S.watch.year) : action === 'gate' ? GATE_LABELS[GATES[S.mapId].to] : useLabels[action];
+  return action === 'game' ? games.label(S.mini) : action === 'write' ? 'Écrire à ' + playerName(S.mate) : action === 'lists' ? listsLabel(S.watch.year) : action === 'gate' ? WORDS[S.gate.to].go : useLabels[action];
 }
-const GATE_LABELS = { rennes: 'Partir au campus de Rennes', campus: 'Rentrer au campus de Gif' };
 function listsLabel(year) { return `Listes ${year} : ${listsOf(YEARS.find((y) => y.year === year)).map((id) => LISTS[id].name).join(' et ')}`; }
 
 // Does what the contextual button says when it is not the server's business. Returns whether it did.
@@ -1361,7 +1362,7 @@ function useCampus(action) {
     useLobby(); refreshRooms();
     audio.ui();
     deeds.did('pc');
-  } else if (action === 'gate') travel();
+  } else if (action === 'gate') travel(S.gate);
   else if (action === 'game') {
     audio.init();
     games.play(S.mini);
@@ -1652,7 +1653,7 @@ function onWelcome(m) {
   lockPointer();
   if (invited) { games.play(invited.name, invited.code); invited = null; return; }
   deeds.tell();
-  if (campus !== 'campus') { hud.center('Supélec, Rennes', 'Le téléporteur ramène à Gif', 5000); return; }
+  if (WORDS[campus].welcome) { hud.center(...WORDS[campus].welcome, 5000); return; }
   const met = isNewcomer(store, { name: savedName, progress: quests.progress, measuring: params.has('bench') });
   if (met) guide.start();
   hud.center('Supélec, Gif-sur-Yvette', met ? '' : S.touch ? 'Promène-toi, parle aux gens' : 'Promène-toi, parle aux gens (E)', met ? 3000 : 5000);
@@ -2789,7 +2790,7 @@ function frame(now) {
     updateBodies(dt);
     updateCorpses(dt);
     updateBomb(now);
-    gateModel?.update(dt);
+    for (const gate of gateModels) gate.update(dt);
     if (S.stroll && S.mapId === 'campus') games.update(dt);
     const filmed = games.taken && games.current.film ? games.current : null; // a game with a camera of its own
     if (filmed) {

@@ -29,7 +29,7 @@ test('each place has its part of space, and all that is its own lies in it', () 
   for (const { id, maps, space: [west, east], area } of SITE) {
     const walk = maps.filter((m) => m.stroll).map((m) => m.id);
     assert.equal(walk.length, 1, `${id}: one map to walk around in`);
-    const xs = [...placesOf(walk[0]).flatMap(([, x0, , x1]) => [x0, x1]), ...area.air[0].flatMap(([x0, x1]) => [x0, x1]), GATES[walk[0]]?.at[0] ?? west];
+    const xs = [...placesOf(walk[0]).flatMap(([, x0, , x1]) => [x0, x1]), ...area.air[0].flatMap(([x0, x1]) => [x0, x1]), ...(GATES[walk[0]] ?? []).map(({ at }) => at[0])];
     assert.ok(Math.min(...xs) >= west && Math.max(...xs) < east, id);
     for (const x of xs) assert.equal(areaAt(x), AREAS[walk[0]]);
   }

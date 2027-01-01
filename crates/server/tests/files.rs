@@ -55,6 +55,20 @@ async fn the_page_tells_the_version_it_came_with() {
     );
 }
 
+/// The list of the places holds all of them: one more place is not one more file for a phone to ask for.
+#[tokio::test]
+async fn the_places_come_as_one_file() {
+    let files = Arc::new(Files::new(Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")));
+    let list = files.clone().serve("/places/index.js", &Method::GET, &HeaderMap::new()).await;
+    let words = String::from_utf8(to_bytes(list.into_body(), 1 << 20).await.unwrap().to_vec()).unwrap();
+    assert!(!words.contains("import "), "{}", &words[..200]);
+    for place in sim::site::SITE.iter() {
+        let id = place["id"].as_str().unwrap();
+        assert!(words.contains(&format!("\nconst {id} = {{")) && words.contains(place["name"].as_str().unwrap()), "{id}");
+    }
+    assert!(words.trim_end().ends_with("];"));
+}
+
 /// `server --compress` runs when the server is built. Whoever reads brotli gets it, the others what they can read, and a file
 /// that has changed since never comes out as it was.
 #[tokio::test]

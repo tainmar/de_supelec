@@ -14,8 +14,12 @@ export const DEFAULT_MAP = Object.keys(MAPS)[0];
 export const placeOf = (map) => SITE.find((p) => p.maps.some(({ id }) => id === map)) ?? SITE[0];
 const walk = (place) => place.maps.find((m) => m.stroll).id;
 
-// The gates between the places, by the map where they stand.
-export const GATES = Object.fromEntries(SITE.flatMap(({ gates = [] }) => gates.map(({ on, ...gate }) => [on, gate])));
+// The gates between the places, by the map where they stand: a list for each.
+export const GATES = {};
+for (const { gates = [] } of SITE) for (const { on, ...gate } of gates) (GATES[on] ??= []).push(gate);
+
+// What the page says of each, by the map one walks around in: see « words » in places/README.md.
+export const WORDS = Object.fromEntries(SITE.map((p) => [walk(p), p.words]));
 
 // Those that have a name: shown under the small plan, and where the people go. [name, x0, y0, x1, y1, lowest and highest
 // feet]; the first that contains the player wins. Written in units of the map, or in those of a plan.

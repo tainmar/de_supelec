@@ -38,15 +38,16 @@ test('nobody falls out of Rennes, and nothing is open on the void', () => {
 });
 
 test('a gate leads to a campus that has one back', () => {
-  for (const [map, gate] of Object.entries(GATES)) {
+  for (const [map, gates] of Object.entries(GATES)) for (const gate of gates) {
     assert.ok(MAPS[map].stroll);
-    assert.equal(GATES[gate.to].to, map);
-    const [x, y, z] = gate.at;
-    assert.ok(atGate(gate, [x + 40, y, z + 36]));
-    assert.ok(!atGate(gate, [x + 120, y, z + 36]) && !atGate(gate, [x, y, z + 256]));
+    assert.equal(GATES[gate.to].filter(({ to }) => to === map).length, 1, `${gate.to}: one gate back to ${map}`);
+    const [x, y, z] = gate.at, a = gate.yaw * Math.PI / 180, before = (far) => [x + Math.cos(a) * far, y + Math.sin(a) * far, z + 36];
+    assert.equal(atGate(gates, before(40)), gate);
+    assert.ok(!atGate(gates, before(120)) && !atGate(gates, [x, y, z + 256]));
+    for (const other of gates) assert.ok(other === gate || Math.hypot(other.at[0] - x, other.at[1] - y) > 180, `${map}: two gates within reach at once`);
   }
-  const { at: [x, y, z] } = GATES.rennes, before = [x + 60, y, z];
-  assert.ok(facesGate(GATES.rennes, before, 180) && !facesGate(GATES.rennes, before, 0), 'the back turned to it, somebody else may be spoken to');
+  const [gate] = GATES.rennes, { at: [x, y, z] } = gate, before = [x + 60, y, z];
+  assert.ok(facesGate(gate, before, 180) && !facesGate(gate, before, 0), 'the back turned to it, somebody else may be spoken to');
   assert.ok(!atGate(undefined, [0, 0, 0]), 'no gate in a match');
 });
 

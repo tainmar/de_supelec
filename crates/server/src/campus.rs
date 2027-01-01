@@ -29,8 +29,8 @@ impl Campus {
 }
 
 impl Room {
-    /// at: "pc" to come back in front of the computer that runs Counter-Strike, "gate" to come out of the gate between the
-    /// campuses. look: the character they chose.
+    /// at: "pc" to come back in front of the computer that runs Counter-Strike, "gate:rennes" to come out of the gate that
+    /// leads to Rennes. look: the character they chose.
     pub fn add_visitor(&mut self, link: Box<dyn Link>, name: Option<&str>, at: Option<&str>, look: Option<&str>) -> Option<u32> {
         let id = self.add_player(link, name)?;
         let chosen = LOOKS.into_iter().find(|l| Some(*l) == look);
@@ -46,11 +46,16 @@ impl Room {
         let taken: Vec<_> = self.players.values().filter(|q| q.id != id && q.alive).map(|q| q.sim.origin).collect();
         let free = |to: &V3| taken.iter().all(|o| hypot(&[o[0] - to[0], o[1] - to[1]]) > 33.0);
         let pc = || self.campus.as_ref().and_then(|c| c.pc.as_ref()).map(|pc| (pc.stand, pc.yaw)).filter(|(to, _)| free(to));
-        let gate = || GATES.iter().find(|g| g.map == self.map_id).and_then(|g| Some((g.arrivals().find(free)?, g.look)));
+        // the first one for those who do not say where they come from
+        let gate = |from: &str| {
+            let here = || GATES.iter().filter(|g| g.map == self.map_id);
+            let gate = here().find(|g| g.to == from).or(here().next())?;
+            Some((gate.arrivals().find(free)?, gate.look))
+        };
         let asked = match at {
             Some("pc") => pc(),
-            Some("gate") => gate(),
-            _ => None,
+            Some(at) => at.strip_prefix("gate").and_then(|from| gate(from.trim_start_matches(':'))),
+            None => None,
         };
         let (origin, yaw) = asked.unwrap_or_else(|| self.find_spawn(T, &taken));
         let Some(p) = self.players.get_mut(&id) else { return };

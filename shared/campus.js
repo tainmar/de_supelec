@@ -34,7 +34,7 @@ export function findPc(entities) {
   return { at: [x, y, z + 40], stand: [x + out[0] * 62, y + out[1] * 62, z + 37], yaw: (yaw + 90) % 360 };
 }
 
-// The gates between the places: one before the entrance of each, in places/<place>/place.js. They are not in the maps: nothing
+// The gates between the places, before the entrance of each, in places/<place>/place.js. They are not in the maps: nothing
 // of a map, its light or what is seen from where is computed again when one moves.
 export { GATES } from './places.js';
 export const GATE_REACH = 90;
@@ -45,7 +45,8 @@ export function facesGate({ at: [x, y] }, origin, yaw) {
   return far < 25 || Math.cos(a) * dx + Math.sin(a) * dy > far * 0.5;
 }
 
-// Whether one stands close enough to a gate to go through, from either side. origin: the middle of the body.
-export function atGate(gate, [x, y, z]) {
-  return !!gate && Math.hypot(gate.at[0] - x, gate.at[1] - y) < GATE_REACH && Math.abs(gate.at[2] + 36 - z) < 50;
+// The gate one stands close enough to go through, from either side: the nearest of a list. origin: the middle of the body.
+export function atGate(gates, [x, y, z]) {
+  const far = (gate) => Math.hypot(gate.at[0] - x, gate.at[1] - y);
+  return gates?.filter((gate) => far(gate) < GATE_REACH && Math.abs(gate.at[2] + 36 - z) < 50).sort((a, b) => far(a) - far(b))[0];
 }

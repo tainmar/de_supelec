@@ -1,4 +1,4 @@
-//! The gates between the campuses of Gif and Rennes.
+//! The gates between the campuses.
 mod common;
 use common::{Drive, Ear, room, seeded_room};
 use serde_json::json;
@@ -40,7 +40,8 @@ fn a_whole_group_comes_out_of_a_gate_on_free_ground() {
         let mut r = room(gate.map);
         let mut stood: Vec<[f64; 3]> = vec![];
         for n in 0..9 {
-            let id = r.add_visitor(Box::new(Ear::default()), Some("Alice"), Some("gate"), None).unwrap();
+            let from = format!("gate:{}", gate.to);
+            let id = r.add_visitor(Box::new(Ear::default()), Some("Alice"), Some(&from), None).unwrap();
             let [x, y, z] = r.players[&id].sim.origin;
             assert!(hypot(&[x - gate.at[0], y - gate.at[1]]) < 200.0, "{}: visitor {n} at {x} {y}", gate.map);
             assert!(stood.iter().all(|o| hypot(&[o[0] - x, o[1] - y]) > 33.0), "{}: visitor {n} in another", gate.map);

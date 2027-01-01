@@ -34,7 +34,7 @@ export class Radar {
 
   setMap(map, sites, id) {
     this.map = map;
-    this.gate = GATES[id]?.at; // to the other campus
+    this.gates = (GATES[id] ?? []).map(({ at }) => at); // to the other places
     const { floors, matches, shut = [] } = placeOf(id), match = matches?.[id];
     this.low = floors.ground; this.high = floors.storey; // from one floor to the next
     // a match is played in a part of the place, and some doors are shut there
@@ -132,7 +132,7 @@ export class Radar {
       return [r + sx, r + sy];
     };
     for (const s of this.sites) this.letter(ctx, ...at(s.x, s.y, 11 * dot), s.name, dot);
-    if (this.gate && Math.hypot(this.gate[0] - me.x, this.gate[1] - me.y) * k < r - 9 * dot) this.ring(ctx, ...at(...this.gate, 0), dot);
+    for (const [x, y] of this.gates) if (Math.hypot(x - me.x, y - me.y) * k < r - 9 * dot) this.ring(ctx, ...at(x, y, 0), dot);
     if (bomb) this.bomb(ctx, ...at(bomb.x, bomb.y, 7 * dot), dot);
     for (const m of mates) this.arrow(ctx, ...at(m.x, m.y, 6 * dot), turn - m.yaw + Math.PI / 2, TEAM_COLOR[m.team], 5 * dot);
     this.arrow(ctx, r, r, 0, '#ffffff', 7 * dot);
@@ -196,7 +196,7 @@ export class Radar {
     const half = (text) => ctx.measureText(text).width / 2 + 3 * dot, north = [c.width - 15 * dot, 19 * dot], mine = v.at(me.x, me.y);
     const self = aim(mine, apart([north, mine], c.width, c.height, 15 * dot, 25 * dot)[1], c.width, c.height, 15 * dot);
     const taken = [[...north, 9 * dot, 17 * dot], [self.x, self.y, 12 * dot, 12 * dot], ...this.sites.map((s) => { const [x, y] = v.at(s.x, s.y); return [x, y - 16 * dot, 11 * dot, 11 * dot]; })];
-    if (this.gate) taken.push([...v.at(...this.gate), 7 * dot, 9 * dot]);
+    taken.push(...this.gates.map((gate) => [...v.at(...gate), 7 * dot, 9 * dot]));
     const { pins, names } = pinned((goals ? goals(me) : []).map((g) => { const [x, y] = v.at(g.x, g.y); return { text: g.text, x, y }; }), [north, [self.x, self.y]], c.width, c.height, dot, half, taken);
     taken.push(...pins.map((p) => [p.x, p.y, 9 * dot, 9 * dot]), ...names.map((n) => [n.x, n.y, n.half, 6.5 * dot]));
     ctx.lineWidth = 3 * dot; ctx.strokeStyle = 'rgba(0, 0, 0, 0.75)';
@@ -205,7 +205,7 @@ export class Radar {
       for (const n of list) { ctx.strokeText(n.text, n.x, n.y); ctx.fillText(n.text, n.x, n.y); }
     }
     for (const s of this.sites) { const [x, y] = v.at(s.x, s.y); this.letter(ctx, x, y - 16 * dot, s.name, dot * 1.2); }
-    if (this.gate) this.ring(ctx, ...v.at(...this.gate), dot * 1.2);
+    for (const gate of this.gates) this.ring(ctx, ...v.at(...gate), dot * 1.2);
     for (const p of pins) this.goal(ctx, p, dot);
     if (bomb) this.bomb(ctx, ...v.at(bomb.x, bomb.y), dot);
     for (const m of mates) this.arrow(ctx, ...v.at(m.x, m.y), v.angle(m.yaw), TEAM_COLOR[m.team], 7 * dot);
@@ -265,7 +265,7 @@ export class Radar {
     ctx.fillText(text, x, y + dot * 0.5);
   }
 
-  // The gate to the other campus.
+  // A gate to another place.
   ring(ctx, x, y, dot) {
     ctx.fillStyle = 'rgba(120, 200, 255, 0.55)'; ctx.strokeStyle = '#e8f6ff'; ctx.lineWidth = 1.5 * dot;
     ctx.beginPath(); ctx.ellipse(x, y, 5 * dot, 7 * dot, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();

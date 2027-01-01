@@ -30,7 +30,8 @@ Then `npm test`. After a change of zones, `npm run map` too. After a change of p
 | `floors` | height of the ground floor, and from one floor to the next |
 | `sets` | lists of zones that several maps share. Where a map names the set, all its zones come |
 | `maps` | in the order of the menu; the very first one is played when none is asked for. `id`; `name` and `about`, for the player; `file`, in `maps/`; `zones`, files of `maps/src/`: where two walls share a surface, the zone listed first draws it. `stroll`: open world without rounds, everyone walks around; one per place. `fine`: its light was computed by Blender, and what is seen from where is known (`npm run light`, `npm run sight`). `drop`: kinds of entities left out of some zones, and groups of walls left out of all |
-| `gates` | `on`: the map where it stands. `to`: the one it leads to. `at`: its foot. `yaw`: where its front looks. `look`: where one looks on coming out of it. One per map for now |
+| `gates` | `on`: the map where it stands. `to`: the one it leads to. `at`: its foot. `yaw`: where its front looks. `look`: where one looks on coming out of it. As many on a map as there are places to go to, 200 apart; each has one back. Coming back, one comes out of the one that leads where one was |
+| `words` | what the page says of it: `sign`, over the gates that lead there; `tag` and `enter`, the line and the button of the home page; `go`, the button before such a gate; `welcome`, two lines on arrival, for the places where nothing else greets |
 | `places` | `[name, x0, y0, x1, y1, lowest feet, highest feet]`. Shown under the small plan, and where the people go |
 | `outlines` | `[name, corners]`, for the places whose walls do not follow the axes |
 | `matches` | for each map without `stroll`. `shows`: the plan names the places that end between these two `x`. `sites`: the letter of each bomb site, and where |
@@ -63,7 +64,7 @@ And in `area`:
 | Its own furniture | `client/objects/` |
 | Quests, exams, student lists, where the mini-games are | `shared/quests.js`, `shared/lists.js`, `crates/server/data/exams.json`, `client/games/relais/index.js` |
 | Lecture theatres that hold exams, known by their names | `amphiAction` in `shared/places.js`, `in_amphi` in `crates/sim/src/campus.rs` |
-| The texts of the home page, and the address of each place | `client/main.js`, `client/index.html` |
+| The other texts of the home page | `client/main.js`, `client/index.html` |
 | The two halves of the large plan | `EDGE` and `WING` in `client/plan.js` |
 | Tools and checks | `tools/map/paths.mjs`, `tools/scene/`, `tools/check/`, `test/` |
 
@@ -71,4 +72,4 @@ And in `area`:
 
 Next steps, one pull request each: the day and the people as data, the looks, the furniture, the quests and the games, the tools and the checks; then an example place, and a command that makes an empty one.
 
-Two limits to know. Each place is one more file for a phone to download, and `tools/check/budgets.json` has no room left: a third one has to save a request somewhere. And the server only knows the named places of the first one (`PLACES` in `crates/sim/src/campus.rs`): nothing asked it for the others until now.
+One limit to know: the server only knows the named places of the first one (`PLACES` in `crates/sim/src/campus.rs`): nothing asked it for the others until now. The page gets all these files as one (`joined` in `crates/server/src/files.rs`), so one more place is not one more download.

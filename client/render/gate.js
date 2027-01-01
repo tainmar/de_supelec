@@ -1,10 +1,10 @@
 // The gate between two campuses: two posts, a sign that says where it leads, and a disc of light that turns.
 // Its materials are lit from within: it looks the same in the light of either campus.
 import * as THREE from '/vendor/three.module.js';
+import { WORDS } from '/shared/places.js';
 import { paper } from './memory.js';
 
 const WIDE = 92, HIGH = 128; // between the posts, and under the sign
-const NAMES = { campus: 'GIF', rennes: 'RENNES' };
 
 function sign(text) {
   const ctx = paper(512, 128);
@@ -47,7 +47,7 @@ export class GateModel {
       add(upright, post, side * (WIDE / 2 + 5), (HIGH + 34) / 2, 0);
       add(base, foot, side * (WIDE / 2 + 5), 2.5, 0);
     }
-    const dark = new THREE.MeshBasicMaterial({ color: 0x0c2143 }), front = new THREE.MeshBasicMaterial({ map: sign(NAMES[gate.to]) });
+    const dark = new THREE.MeshBasicMaterial({ color: 0x0c2143 }), front = new THREE.MeshBasicMaterial({ map: sign(WORDS[gate.to].sign) });
     add(new THREE.BoxGeometry(WIDE + 20, 29, 6), [dark, dark, dark, dark, front, front], 0, HIGH + 19, 0);
     const disc = add(new THREE.CircleGeometry(1, 40).scale(WIDE / 2, HIGH / 2, 1), new THREE.ShaderMaterial({ ...DISC, uniforms: { time: this.time }, transparent: true, depthWrite: false, side: THREE.DoubleSide }), 0, HIGH / 2 + 2, 0);
     disc.renderOrder = 2;

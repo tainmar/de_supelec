@@ -31,7 +31,7 @@ say({
     w.burst && [w.burst.cycle, w.burst.count, w.burst.gap, w.burst.dmg, w.burst.range, w.burst.spread], w.silencer && [w.silencer.dmg, w.silencer.range, w.silencer.time]].map((v) => v ?? null)),
   MAPS: Object.entries(MAPS).map(([id, m]) => [id, m.file, !!m.stroll]), DEFAULT_MAP,
   CAMPUS, LOOKS: LOOKS.map(([name]) => name), ACTS, PLACES: PLACES.map(([name, x0, y0, x1, y1, low = -1e9, high = 1e9]) => [name, x0, y0, x1, y1, low, high]),
-  OUTLINES: Object.entries(OUTLINES), GATES: Object.entries(GATES).map(([map, g]) => [map, g.to, ...g.at, g.yaw, g.look]),
+  OUTLINES: Object.entries(OUTLINES), GATES: Object.entries(GATES).flatMap(([map, gates]) => gates.map((g) => [map, g.to, ...g.at, g.yaw, g.look])),
 });
 
 // An event, reduced to what the server uses of it.

@@ -32,6 +32,12 @@ export default {
       "drop": { "zones": ["school"], "classes": ["func_bomb_target", "info_player_start", "info_player_deathmatch"], "groups": ["poly-fermee"] }
     }
   ],
+  "words": {
+    "sign": "GIF",
+    "tag": "Le campus de Gif, en ligne, avec ceux qui y sont",
+    "enter": "Entrer sur le campus",
+    "go": "Rentrer au campus de Gif"
+  },
   "gates": [
     { "on": "campus", "to": "rennes", "at": [415, -2165, 201], "yaw": 215, "look": 135 }
   ],

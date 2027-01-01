@@ -12,7 +12,7 @@ import { generateTexture, isTransparentName, isLightName, isSky, baseTextureName
 import { drawPizza } from './pizza-top.js';
 import { Trees } from './trees.js';
 import { bevels } from './bevel.js';
-import { addDetails, PALETTE, COLORS } from './details.js';
+import { addDetails, frameLeaves, PALETTE, COLORS } from './details.js';
 import { hangProps, propsSheet } from './props.js';
 import { hangLists, TAKEN } from './lists.js';
 import { lookOf, furnishJanet, growPlant } from './interior.js';
@@ -626,6 +626,7 @@ export class WorldRenderer {
       if (name !== 'planter') furnishJanet(name, fi, n, pts, { box, sheet, colors: COLORS });
       else if (n[2] > 0.9) growPlant(fi, pts, { sheet, colors: COLORS });
     }
+    if (!leaf && this.stroll) frameLeaves(this.world.brushEnts, ({ model }) => this.map.models[model].firstface, box, blocked);
     // flat pictures, on their own sheet; the exit signs are lit from within
     const flat = { sheet: [], lit: [] };
     const picture = (fi, c, w, h, axes, [u0, v0, u1, v1], glows) => {

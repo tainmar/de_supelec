@@ -41,7 +41,7 @@ export const PHOTO = {
   c3a2a_tnk1b: { id: 'plaster', size: 128, tint: [0.194, 0.22, 0.399], normal: 0.25 },
   generic015m: { id: 'Metal032', size: 64, tint: [0.8, 0.8, 0.8], normal: 1, metal: 0.9 },
   tnnl_flr1: { id: 'Concrete034', size: 128, tint: [1.23, 1.03, 0.684], normal: 1 }, // faceted block next to the stands
-  metal_bord01: { id: 'metal_plate', size: 60, tint: [0.85, 0.85, 0.85], normal: 1, metal: 0.8 },
+  metal_bord01: { id: 'plaster', size: 128, tint: [0.97, 0.93, 0.82], normal: 0.1, wear: 0.1 }, // the handrail of the gallery: painted like its bars
   core_urban_090: { id: 'woodPanel', size: 96, tint: [1, 1, 1], normal: 0.7, wear: 0.12 },
   c1a3_dr1: { id: 'corrugated_iron', size: 80, tint: [0.85, 0.87, 0.88], normal: 1 },
   c1a3_dr1a: { id: 'corrugated_iron', size: 80, tint: [0.85, 0.87, 0.88], normal: 1 },

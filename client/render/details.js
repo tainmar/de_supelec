@@ -111,3 +111,40 @@ export function addDetails(map, fi, box, disc, blocked, hinge = null) {
     box(fi, at((xa + xb) / 2, (ya + yb) / 2, 0), [(xb - xa) / 2, (yb - ya) / 2, 1.4], axes, CASING);
   }
 }
+
+// The glass doors that stand open in the corridors: a sheet of glass each in the map, often two side by side. They get a frame
+// of aluminium, and a bar to pull on each side one can reach.
+const LEAF = { thick: [4, 6], wide: [40, 56], tall: [98, 114] }, ALUMINIUM = PALETTE.findIndex((c) => c[3] === 'aluminium');
+export function glassLeaves(ents) {
+  const fits = (v, [least, most]) => v > least && v < most;
+  return ents.filter(({ mins, maxs, rendermode, visible, pivot }) => {
+    const [x, y, tall] = mins.map((v, c) => maxs[c] - v);
+    return visible && !pivot && rendermode === 2 && fits(Math.min(x, y), LEAF.thick) && fits(Math.max(x, y), LEAF.wide) && fits(tall, LEAF.tall);
+  });
+}
+// box and blocked: as for addDetails. face(leaf): the one whose light it takes.
+export function frameLeaves(ents, face, box, blocked) {
+  const OUT = 0.2, leaves = glassLeaves(ents).map((ent) => {
+    const { mins, maxs } = ent, thin = maxs[0] - mins[0] < maxs[1] - mins[1] ? 0 : 1, long = 1 - thin, mid = mins.map((v, c) => (v + maxs[c]) / 2), half = (maxs[thin] - mins[thin]) / 2, w = (maxs[long] - mins[long]) / 2;
+    const place = (along, off, z) => { const p = [0, 0, mins[2] + z]; p[thin] = mid[thin] + off; p[long] = mid[long] + along; return p; };
+    return { ent, thin, long, mid, half, w, h: (maxs[2] - mins[2]) / 2, place, ends: [place(-w, 0, 0), place(w, 0, 0)] };
+  });
+  // both sides of a passage hang from it by the ends that are nearest to each other: the two that are the nearest of one another
+  const gap = (a, b) => Math.hypot(b[0] - a[0], b[1] - a[1]), apart = (l, o) => Math.min(...l.ends.flatMap((a) => o.ends.map((b) => gap(a, b))));
+  for (const l of leaves) { l.others = leaves.filter((o) => gap(o.mid, l.mid) > 60); l.nearest = Math.min(...l.others.map((o) => apart(l, o))); }
+  for (const { ent, thin, long, mid, half, w, h, place, ends, others } of leaves) {
+    const facing = others.filter((o) => apart(o, { ends }) < o.nearest + 8), [low, high] = ends.map((a) => Math.min(...facing.flatMap((o) => o.ends.map((b) => gap(a, b)))));
+    const beside = (end) => [-1, 1].some((s) => blocked(place(end * (w + 0.1), s * (half + 4), 44), place(end * (w + 2), s * (half + 4), 44))); // the wall they open against
+    const opens = Math.abs(low - high) > 0.5 ? Math.sign(high - low) : beside(1) ? -1 : 1, fi = face(ent);
+    for (const s of [1, -1]) {
+      const n = thin ? [0, s, 0] : [s, 0, 0], across = [-n[1], n[0], 0], axes = [across, [0, 0, 1], n];
+      const bar = (a0, a1, z0, z1, d0, d1, color) => box(fi, [0, 1, 2].map((c) => (c === 2 ? ent.mins[2] + (z0 + z1) / 2 : mid[c] + across[c] * (a0 + a1) / 2 + n[c] * (d0 + d1) / 2)), [(a1 - a0) / 2, (z1 - z0) / 2, (d1 - d0) / 2], axes, color);
+      for (const [a0, a1, z0, z1] of [[-w, 4 - w, 0, 2 * h], [w - 4, w, 0, 2 * h], [4 - w, w - 4, 0, 9], [4 - w, w - 4, 2 * h - 4.5, 2 * h]]) bar(a0, a1, z0, z1, 0, half + OUT, ALUMINIUM);
+      const free = opens * across[long], a = free * (w - 2), edge = free * (w + 0.1);
+      bar(edge - 0.2, edge + 0.2, 1, 2 * h - 1, 0, half - 1.6, RUBBER); // the seal, along the edge that closes
+      if (blocked(place(0, s * (half + 0.1), 44), place(0, s * (half + 5), 44))) continue; // against the next one, or a wall
+      for (const z of [33, 53]) bar(a - 0.45, a + 0.45, z - 0.45, z + 0.45, half + OUT, half + 2.6, STEEL);
+      bar(a - 0.7, a + 0.7, 31, 55, half + 2.2, half + 3.4, STEEL);
+    }
+  }
+}

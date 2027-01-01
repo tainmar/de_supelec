@@ -54,7 +54,7 @@ import { Games, asked } from './games/index.js';
 import { ball } from './football/kit.js';
 import { Guide, isNewcomer } from './guide.js';
 import { Offer } from './press.js';
-import { Answers } from './answers.js';
+import { Answers, Deeds } from './answers.js';
 import { Version } from './version.js';
 import { Link } from './link.js';
 import { Back, setAddress } from './back.js';
@@ -1307,7 +1307,7 @@ function playerAhead(origin, person) {
 // On the campus: who or what is within reach. Returns 'pc', 'pizza', 'game' (the mini-game S.mini), 'write' (to the player S.mate), 'talk' (to S.person), 'exam', 'projection', 'lists' and 'lipdub' (S.watch), or null.
 function campusAction(st) {
   S.person = null;
-  if (!S.stroll || answers.on) return null; // one answers first
+  if (!S.stroll) return null;
   const { origin } = st, { pc } = S;
   const gate = GATES[S.mapId], through = atGate(gate, origin);
   if (through && facesGate(gate, origin, S.yaw)) return 'gate';
@@ -1320,6 +1320,7 @@ function campusAction(st) {
   S.mini = games.near(origin);
   if (!S.mini) guide.brought = null;
   if (guide.arrived && S.mini) return 'game';
+  if (answers.on) return null; // one answers first, unless one went to one of those
   S.person = people.nearest(origin, S.yaw, serverNow());
   if (guide.brought && guide.brought === S.person) S.person = null; // they came to play: that one has nothing to add
   S.mate = playerAhead(origin, S.person);
@@ -1352,7 +1353,7 @@ function useCampus(action) {
     showScreen('pcMenu');
     useLobby(); refreshRooms();
     audio.ui();
-    hasDone('pc');
+    deeds.did('pc');
   } else if (action === 'gate') travel();
   else if (action === 'game') {
     audio.init();
@@ -1641,7 +1642,7 @@ function onWelcome(m) {
   showScreen(null);
   lockPointer();
   if (invited) { games.play(invited.name, invited.code); invited = null; return; }
-  tellDeeds();
+  deeds.tell();
   if (campus !== 'campus') { hud.center('Supélec, Rennes', 'Le téléporteur ramène à Gif', 5000); return; }
   const met = isNewcomer(store, { name: savedName, progress: quests.progress, measuring: params.has('bench') });
   if (met) guide.start();
@@ -1870,7 +1871,8 @@ function handleEvent(ev, priv = false) {
       break;
     case 'ask': answers.ask(ev, ev.until - serverNow(), performance.now()); break;
     case 'say': people.say(ev.n, ev.s, ev.more, answers.says(ev.n, ev.s, performance.now())); break;
-    case 'told': deeds.delete(ev.d); break;
+    case 'letgo': answers.letGo(ev.n); break;
+    case 'told': deeds.spokenOf(ev.d); break;
     case 'pizza': S.meals.set(ev.p, performance.now()); break;
     case 'blind':
       if (S.alive) utility?.flash(ev);
@@ -1959,7 +1961,7 @@ function handleEvent(ev, priv = false) {
       break;
     }
     case 'round': break;
-    case 'quest': quests.achieved(ev.q); hasDone(ev.q); break;
+    case 'quest': quests.achieved(ev.q); deeds.did(ev.q); break;
     case 'guide': guide.stage(ev.s, ev.n); break;
     case 'way': guide.way(ev.p); break;
     case 'bomb': {
@@ -2656,10 +2658,7 @@ function updateHud(now, dt) {
   if (guide.on && S.stroll) guide.update(dt, S.alive && st && !anyMenuOpen() && !S.chatOpen ? { pos: st.origin, yaw: S.yaw, speed: Math.hypot(st.velocity[0], st.velocity[1]), action: availableAction(st), person: S.person } : null, camera);
 }
 
-// What one has achieved since the page was opened, for the students to speak of: each thing until one of them has.
-const deeds = new Set();
-function hasDone(id) { deeds.add(id); tellDeeds(); }
-function tellDeeds() { if (S.connected && S.stroll && deeds.size) S.link?.keep({ t: 'deeds', d: [...deeds] }); }
+const deeds = new Deeds((d) => { if (S.connected && S.stroll) S.link?.keep({ t: 'deeds', d }); });
 
 // The first minute of a newcomer, see guide.js.
 const guide = new Guide({ store, send: (m) => S.link?.keep(m), people, labels, keys: () => LAYOUTS[layout].move, touch: () => S.touch, scene, floor: (x, y, z) => S.world.traceLine([x, y, z + 20], [x, y, z - 20]).endpos[2] });
@@ -2690,7 +2689,7 @@ games = new Games({
     if (message) toast(message);
     if (S.connected) lockPointer();
   },
-  quest: (id) => { quests.achieved(id); hasDone(id); },
+  quest: (id) => { quests.achieved(id); deeds.did(id); },
   toast,
   invite: (url, text) => copyInvite(url, text),
   touched: reportInput,

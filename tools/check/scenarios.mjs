@@ -220,7 +220,7 @@ function shownAround(phone) {
 }
 
 // Another newcomer on the same campus, who goes where they are put and has a hand to open a door.
-async function bob(phone) {
+async function bob(phone, { newcomer = true } = {}) {
   const ws = new WebSocket(phone.server.url.replace('http', 'ws') + '/ws'), say = (m) => ws.send(JSON.stringify(m)), b = { stage: null, guide: null };
   let seq = 0, in_ = null;
   const there = new Promise((ok) => { in_ = ok; });
@@ -228,13 +228,14 @@ async function bob(phone) {
   ws.on('message', (d) => {
     if (String(d)[0] !== '{') return;
     const m = JSON.parse(d);
-    if (m.t === 'welcome') { say({ t: 'guide' }); in_(); }
+    if (m.t === 'welcome') { if (newcomer) say({ t: 'guide' }); in_(); }
     for (const e of m.pev ?? []) if (e.e === 'guide') { b.stage = e.s; b.guide = e.n ?? b.guide; }
   });
   await there;
   return Object.assign(b, {
     at: (to) => say({ t: 'test', to, brief: true }),
     answer: () => say({ t: 'talk', n: b.guide }),
+    talk: (n) => say({ t: 'talk', n }),
     use: (yaw) => say({ t: 'c', c: [[++seq, 0, yaw, 16, 0, 0], [++seq, 0, yaw, 0, 0, 0]] }),
     leave: () => ws.close(),
   });
@@ -751,7 +752,25 @@ export const SCENARIOS = {
     await phone.stand([from[0], from[1] + 400, from[2] - 36]);
     await phone.until(() => !document.querySelector('#answers').checkVisibility(), { seconds: 2 });
 
-    // the old computer: the next one they talk to has heard of it
+    // somebody else speaks to the same student: no answer is expected any more
+    const third = await question(), me = await phone.at(), b = await bob(phone, { newcomer: false });
+    try {
+      b.at([me[0], me[1] + 10, me[2] - 36]);
+      await phone.seconds(0.5);
+      assert.ok(await asked(), 'he has not said a word yet');
+      b.talk(third);
+      await phone.until(() => !document.querySelector('#answers').checkVisibility(), { seconds: 2 });
+    } finally { b.leave(); }
+
+    // the old computer within reach: one can sit down without answering first
+    await question();
+    await phone.page.evaluate(() => { const { __S: s } = window; s.far = s.pc; s.pc = { ...s.pc, at: [...s.pred.origin], yaw: s.yaw }; });
+    await phone.until(() => document.querySelector('.t-action').checkVisibility() && !document.querySelector('#answers').checkVisibility(), { seconds: 2 });
+    assert.match(await text(phone, '.t-action'), /^S’asseoir/);
+    await phone.page.evaluate(() => { const { __S: s } = window; s.pc = s.far; });
+    await phone.until(() => document.querySelector('#answers').checkVisibility(), { seconds: 2 });
+
+    // there: the next one they talk to has heard of it
     const pc = await phone.page.evaluate(() => window.__S.pc);
     await phone.stand([pc.stand[0], pc.stand[1], pc.stand[2] - 36], pc.yaw);
     await phone.until(() => document.querySelector('.t-action').checkVisibility(), { seconds: 4 });

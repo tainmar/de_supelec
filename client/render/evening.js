@@ -354,7 +354,7 @@ export function castShadow() {
 // beside their middle: walls and steps stand on whole numbers, and a trace along a face is inside it.
 const known = new Map();
 let of = null, since = 0;
-function groundOf(world) {
+export function groundOf(world) {
   const now = performance.now();
   if (of !== world || now - since > 15000) { known.clear(); of = world; since = now; } // a door has opened, meanwhile
   return (x, y, from, to) => {

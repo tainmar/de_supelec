@@ -13,5 +13,5 @@
   {"name": "Le pote d’une autre école", "role": "Venu voir un copain", "model": "eleve11", "at": [-5220, 2600, 62, 250]},
   {"name": "La dame de la cafèt’", "role": "Derrière le comptoir depuis toujours", "model": "cuisine", "place": "Cafétéria", "at": [88, -604, 237, 90]},
   {"name": "L’ancien", "role": "Diplômé, de passage", "model": "eleve10", "place": "La coopé", "at": [-5750, 3232, 64, 250]},
-  {"name": "Celle qui court", "role": "Sept heures, tous les matins", "model": "etudiante", "place": "Parvis", "at": [196, -2340, 70, 250]}
+  {"name": "Celle qui court", "role": "Sept heures, tous les matins", "model": "etudiante", "place": "Parvis", "at": [196, -2340, 101, 250]}
 ]

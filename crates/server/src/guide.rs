@@ -3,7 +3,7 @@
 //! page says so. The student is one of the people of the campus (people.rs) and goes back to their own life afterwards. What
 //! to press is shown by the browser (client/guide.js), told here of each stage.
 use crate::people::{LINES, PATHS, People, Point, SEEN, direction, route};
-use crate::ways::{ASIDE, beside_a_way, corners, nearest, round_to, straight, towards};
+use crate::ways::{ASIDE, at_once, beside_a_way, corners, nearest, round_to, straight, towards};
 use sim::collision::World;
 use sim::math::{V3, hypot};
 use sim::player::Body;
@@ -21,6 +21,7 @@ const NEAR: f64 = 92.0; // close enough to be answered: TALK_REACH in the browse
 const LET_GO: f64 = 900.0; // so far from the way that they went elsewhere
 const RAN_PAST: f64 = 2000.0; // the same, or from the guide, for somebody who has not answered yet
 const REACH: f64 = 60.0; // over a table or a railing, one is close enough
+const A_BEND: f64 = 20.0; // how much longer than straight ahead a way may be
 const SIDE_BY_SIDE: f64 = 130.0; // two doors of the same wall that lead to the same place
 const AT_THE_DOOR: f64 = 700.0; // whoever is that near may have opened it just now, or get there before it has shut
 const AHEAD: f64 = 25.0; // they stop that much before a corner hides them
@@ -254,12 +255,19 @@ impl People {
         let time = self.time;
         let Some(tour) = self.tours.get_mut(&player) else { return };
         let moved = hypot(&[o[0] - tour.sought[0], o[1] - tour.sought[1], o[2] - tour.sought[2]]) > 40.0;
-        if time - tour.looked < if moved { 300.0 } else { 1000.0 } || tour.found && !moved || self.looked == self.ticks {
+        let p = &self.all[i];
+        // the ways are for walls and stairs: as soon as nothing is in between, straight to them, without a bend at the end
+        let bends = p.length() - p.s > hypot(&[o[0] - p.x, o[1] - p.y]) + A_BEND;
+        if time - tour.looked < if moved { 300.0 } else { 1000.0 } || tour.found && !moved && !bends || self.looked == self.ticks {
             return;
         }
         self.looked = self.ticks;
         let mut back = self.all[i].back();
-        let way = towards(world, &back, o, REACH);
+        let way = if tour.found && !moved { at_once(world, &back[0], o, REACH) } else { towards(world, &back, o, REACH) };
+        if way.is_none() && tour.found && !moved {
+            tour.looked = time; // not yet: the same way, until the next look
+            return;
+        }
         (tour.sought, tour.looked, tour.found) = (o, time, way.is_some());
         if let Some(way) = way {
             back.reverse();

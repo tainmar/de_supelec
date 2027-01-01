@@ -142,6 +142,23 @@ test('a swing behind the player keeps the wall hiding a distant object only on a
   assert.ok(!item.hidden, 'the player moved a long way before looking back');
 });
 
+test('a door far away is drawn once nothing hides it, and then does not blink as one turns; a close one at once', async () => {
+  globalThis.Path2D ??= class {};
+  const { WorldRenderer } = await import('../client/render/world.js');
+  const door = (x) => ({ hinges: [{ visible: null, userData: {} }], test: { box: new THREE.Box3(new THREE.Vector3(x, 0, 0), new THREE.Vector3(x + 50, 100, 5)), hidden: false, out: false, valid: false, waiting: null } });
+  const near = door(500), far = door(4000), world = Object.assign(Object.create(WorldRenderer.prototype), { row: null, fine: {}, shown: [], details: [], walls: [], doors: [near, far] });
+  const drawn = (answer) => { for (const { test } of world.doors) Object.assign(test, answer); world.showSeen({ position: new THREE.Vector3() }); return world.doors.map(({ hinges: [h] }) => h.visible); };
+  assert.deepEqual(drawn({}), [true, false], 'nobody knows yet');
+  assert.deepEqual(drawn({ valid: true, waiting: [] }), [true, false], 'asked, not answered');
+  assert.deepEqual(drawn({ waiting: null }), [true, true]);
+  assert.deepEqual(drawn({ valid: false }), [true, true], 'one turns: as it was');
+  assert.deepEqual(drawn({ valid: true, hidden: true }), [false, false]);
+  assert.deepEqual(drawn({ valid: false, hidden: false }), [true, false], 'and there too');
+  assert.deepEqual(drawn({ valid: true, out: true }), [false, false]);
+  world.fine = { models: {} };
+  assert.deepEqual(drawn({ valid: false }), [true, true], 'in high quality, all of them');
+});
+
 test('what the furniture is painted with goes away with its map', async () => {
   globalThis.Path2D ??= class {};
   const { WorldRenderer } = await import('../client/render/world.js'), gone = [], nothing = { dispose() {} };

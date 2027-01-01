@@ -153,6 +153,11 @@ fn by_a_way(world: &World, from: &Point, to: &Point, reach: f64) -> Option<Vec<P
     None
 }
 
+/// The same, but straight ahead.
+pub fn at_once(world: &World, from: &Point, o: V3, reach: f64) -> Option<Vec<Point>> {
+    steps(world, from, &[o[0], o[1], o[2] - FEET, ASIDE], reach)
+}
+
 /// To somebody whose middle is at `o`, or as near as `reach`. back: from where one stands, the steps back to one of the ways.
 /// None when nobody gets there: behind a counter, between two rows of seats, on a roof.
 pub fn towards(world: &World, back: &[Point], o: V3, reach: f64) -> Option<Vec<Point>> {

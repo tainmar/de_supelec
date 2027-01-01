@@ -3,6 +3,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { registerHooks } from 'node:module';
 import { ACTS, LOOKS } from '../shared/campus.js';
 import { readClips } from '../tools/characters/fold.mjs';
 import { World } from '../shared/collision.js';
@@ -56,5 +57,34 @@ test('those who stop to talk leave the way to those who go elsewhere', () => {
       const many = Object.values(routes).filter((way) => aside(way, spot.at(-1)) < 24).length;
       assert.ok(many < places.length, `${name}: ${many} ways go through those who stand at ${spot.at(-1)}; see tools/map/paths.mjs`);
     }
+  }
+});
+
+// Up to 21 units in the air on the stairs of the south, where everybody arrives, and a step is 7 high.
+test('on every staircase, those who walk have their feet on the steps', async () => {
+  registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) });
+  globalThis.Path2D ??= class {};
+  const [{ footing }, { groundOf }] = [await import('../client/people.js'), await import('../client/render/evening.js')];
+  for (const map of ['campus', 'rennes']) {
+    const read = (file) => fs.readFileSync(new URL(`../maps/${map}.${file}`, import.meta.url)), world = new World(parseMap(read('dsm'))), ground = groundOf(world);
+    const legs = new Map(Object.values(JSON.parse(read('paths.json')).routes).flatMap((way) => way.slice(1).map((b, i) => [`${way[i]} ${b}`, [way[i], b]])));
+    let looked = 0;
+    const high = [];
+    for (const [a, b] of legs.values()) for (const [from, to] of [[a, b], [b, a]]) {
+      if (Math.abs(a[2] - b[2]) < 20) continue;
+      const l = Math.hypot(to[0] - from[0], to[1] - from[1]), dt = 1 / 30, n = Math.ceil(l / (64 * dt));
+      let drop;
+      for (let i = 0; i <= n; i++) {
+        const at = from.map((v, k) => v + (to[k] - v) * i / n);
+        drop = footing(drop, ground, at, dt);
+        const t = world.traceLine([at[0] + 0.03, at[1] + 0.03, at[2] + 12], [at[0] + 0.03, at[1] + 0.03, at[2] - 40]);
+        if (t.startsolid || t.fraction === 1) continue; // along the face of a wall or of a step
+        looked++;
+        if (Math.abs(at[2] + drop - t.endpos[2]) > 8) high.push([...at.map(Math.round), (at[2] + drop - t.endpos[2]).toFixed(1)]);
+      }
+    }
+    assert.ok(looked > 500, `${map}: ${looked}`);
+    // in Rennes, one way leaves three steps by their side; it was one point out of three everywhere
+    assert.ok(high.length <= looked * (map === 'rennes' ? 0.02 : 0), `${map}: ${high.length} of ${looked}, such as ${high.slice(0, 3).join(' / ')}`);
   }
 });

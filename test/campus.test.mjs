@@ -37,19 +37,19 @@ test('under the small plan, a place of the school under a roof is never « Exté
   assert.deepEqual(nameless, []);
   assert.deepEqual(outdoors, [], 'the lawn is not the floor under it');
   // the floor of the RU goes on under the school; the lawn along its west front stays outdoors
-  for (const [x, y, feet, name] of [[-662, 822, 17, 'Sous-sol'], [-512, 822, 17, 'Sous-sol'], [-1584, 1500, 60, undefined], [-150, -1820, 237, 'Entrée sud'], [200, -1820, 237, 'Entrée sud'], [24, -2060, 77, 'Parvis']]) {
+  for (const [x, y, feet, name] of [[-662, 822, 17, 'Sous-sol'], [-512, 822, 17, 'Sous-sol'], [-1584, 1500, 60, undefined], [-150, -1820, 237, 'Entrée sud'], [200, -1820, 237, 'Entrée sud'], [24, -2060, 145, 'Parvis'], [24, -2560, 70, 'Parvis']]) {
     assert.equal(placeAt(PLACES, x, y, feet), name, `${x} ${y} ${feet}`);
   }
 });
 
 test('from the hall, through the south door, to the halls of residence and back', () => {
-  const way = [[49, -1300, 274], [130, -1492, 274], [49, -1640, 274], [49, -1820, 274], [49, -2200, 110], [0, -3450, 108], [-1000, -3480, 108], [-2190, -3270, 100], [-2725, -2800, 98], [-3130, -2100, 98], [-3340, -1600, 120], [-3440, -1150, 160], [-3500, -980, 150], [-4000, -915, 110], [-4650, -900, 98], [-5450, -890, 98], [-6950, -880, 98], [-6950, -1510, 98], [-7400, -1510, 98], [-9000, -1510, 98]];
+  const way = [[49, -1300, 274], [130, -1492, 274], [49, -1640, 274], [49, -1820, 274], [49, -2200, 159], [0, -3450, 108], [-1000, -3480, 108], [-2190, -3270, 100], [-2725, -2800, 98], [-3130, -2100, 98], [-3340, -1600, 120], [-3440, -1150, 160], [-3500, -980, 150], [-4000, -915, 110], [-4650, -900, 98], [-5450, -890, 98], [-6950, -880, 98], [-6950, -1510, 98], [-7400, -1510, 98], [-9000, -1510, 98]];
   near(stroll(campus, ...way), 62);
   near(stroll(campus, ...way.toReversed()), 237);
   // the other arm, up to the hedge, and the short way to the running track
-  const east = [[49, -2200, 110], [300, -2900, 108], [1000, -3450, 108], [1950, -3200, 108], [2700, -2500, 180], [3200, -1900, 230], [3600, -1530, 272]];
+  const east = [[49, -2200, 159], [300, -2900, 108], [1000, -3450, 108], [1950, -3200, 108], [2700, -2500, 180], [3200, -1900, 230], [3600, -1530, 272]];
   near(stroll(campus, ...east), 235);
-  near(stroll(campus, ...east.toReversed()), 70);
+  near(stroll(campus, ...east.toReversed()), 124); // on the slope, under the steps
   near(stroll(campus, [-2725, -2800, 98], [-3000, -3050, 98], [-3200, -3100, 98]), 62);
 });
 
@@ -107,7 +107,7 @@ const FLIGHTS = {
   RU: [[610, -1130, 274], [610, -620, 54]],
   'north entrance': [[1181, 4620, 274], [1181, 4950, 218], [1181, 5300, 218], [1181, 5740, 162], [1181, 6220, 99]],
   'under the north forecourt': [[1181, 4100, 274], [1181, 4560, 98]],
-  'south entrance': [[49, -1810, 274], [49, -2200, 110]],
+  'south entrance': [[49, -1810, 274], [49, -2200, 159], [49, -2700, 107]],
   fosse: [[2193, 3580, 274], [2193, 3840, 160]],
 };
 

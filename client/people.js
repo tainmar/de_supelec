@@ -4,7 +4,7 @@
 import * as THREE from '/vendor/three.module.js';
 import { ACTS, TALK_REACH } from '/shared/campus.js';
 import { Person, peopleReady, personReady, dressed } from './render/players.js';
-import { layShadow, liftShadow } from './render/evening.js';
+import { groundOf, layShadow, liftShadow } from './render/evening.js';
 import { accessory, costume, costumeReady } from './objects/accessories.js';
 import { Tables, Sitter } from './seated.js';
 
@@ -17,12 +17,20 @@ const LIGHTER = { phone: [197, 394, 700], computer: [394, 788, 1968] };
 const WHOLE = [2, 10];
 const SPARE = 6;       // more than the room there is, for those already in sight when nearer ones arrive
 const SHADE = 420;     // units from the eye, 11 metres, within which a shadow follows the stairs and the slopes
+const TREAD = 900;     // the same, 23 metres, for the feet on the steps
 const BACK = 0.9;      // one takes the fuller body again a little nearer, not to go back and forth at the limit
 // Seconds during which somebody one should see is awaited in their own body, rather than seen in that of another. The second one is
 // for whoever comes to speak to the player.
 const PATIENT = 8, EXPECTED = 20;
 // Seconds after which an arrival is over, should something of the campus never come. It takes 1 to 6 on a good network.
 const ARRIVAL = 20;
+
+// The server keeps a body above all that its box touches: on a staircase, a step or two higher than what is under its middle, and the
+// feet were in the air. How much lower to draw it, which follows the steps without a jerk. was: at the last picture, none at the first
+export function footing(was, ground, [x, y, z], dt) {
+  const floor = ground(x, y, z + 6, z - 30);
+  return floor === null ? was ?? 0 : was === undefined ? floor - z : was + (floor - z - was) * (1 - Math.exp(-dt * 12));
+}
 
 // How many people are drawn: as many as the pictures leave time for. A phone starts from few, and they come one by one.
 export class Room {
@@ -249,7 +257,7 @@ export class PeopleView {
     this.frame++;
     this.behind = [];
     let built = false, drawn = 0, laid = 0;
-    const guest = this.all.get(this.expected), open = peopleReady();
+    const guest = this.all.get(this.expected), open = peopleReady(), floor = groundOf(world);
     if (guest && !guest.body) { personReady(guest.model, true); this.first.add(guest.model); } // the first one to ask for
     const worn = new Map(); // how many of those in sight have each body
     for (const p of near) if (p.shown && p.body) worn.set(p.body.wears, (worn.get(p.body.wears) ?? 0) + 1);
@@ -299,9 +307,12 @@ export class PeopleView {
       p.settled = (p.settled ?? 0) + ((sits ? 1 : 0) - (p.settled ?? 0)) * ease;
       p.body.settle(p.settled);
       const face = (p.yaw + p.turn) * DEG;
-      p.body.root.position.set(p.pos[0] + Math.cos(face) * p.slide, p.pos[2], -(p.pos[1] + Math.sin(face) * p.slide));
+      // a chair is no step
+      p.drop = p.d > TREAD || sits || ACTS[p.act] === 'sit' ? 0 : footing(p.drop, floor, p.pos, dt);
+      const feet = [p.pos[0], p.pos[1], p.pos[2] + p.drop];
+      p.body.root.position.set(feet[0] + Math.cos(face) * p.slide, feet[2], -(feet[1] + Math.sin(face) * p.slide));
       p.body.root.rotation.y = face - Math.PI / 2;
-      if (p.d > SHADE) liftShadow(p.body.shade); else if (laid < 2 && layShadow(p.body.shade, world, p.pos, 3)) laid++;
+      if (p.d > SHADE) liftShadow(p.body.shade); else if (laid < 2 && layShadow(p.body.shade, world, feet, 3)) laid++;
       if (sits) p.body.do(sits.pose(performance.now() / 1000, sitters, (name) => p.body.lasts(name)), 0, p.wasSitting ? 0.9 : 0.3);
       else p.body.do(ACTS[p.act], p.speed);
       p.wasSitting = !!sits;

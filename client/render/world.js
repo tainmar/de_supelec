@@ -160,6 +160,7 @@ function touchedBy(sight, pos) {
 const MIRROR = { x: -867, y: [[2340, 2539], [2603, 3001]], z: [34, 150], room: [-869, 2336, -630, 3005], door: [-690, -634], name: 'muscu', reach: 900 };
 
 const HANDLES = 1600; // from how far a phone does not draw the handles of doors any more
+const WAITS = 2400; // from how far a door that comes into view is only drawn once the card has said that no wall hides it: most are indoors
 
 // Procedural textures with painted windows: their dark parts reflect like glass.
 const VEIL = new Set(['lab_rail']); // railings with thin bars, that would break up from afar
@@ -1252,8 +1253,10 @@ export class WorldRenderer {
     }
     for (const { mesh, room } of this.walls) mesh.visible = !view || view.intersectsBox(room);
     if (!this.fine.models) for (const { mesh, test } of this.details) mesh.visible = !test.hidden;
-    for (const { hinges, test } of this.doors) {
-      const whole = !!this.fine.models, seen = whole || !(test.hidden || test.out), near = whole || test.box.distanceToPoint(camera.position) < HANDLES;
+    for (const door of this.doors) {
+      const { hinges, test } = door, whole = !!this.fine.models, away = test.box.distanceToPoint(camera.position), near = whole || away < HANDLES;
+      if (test.valid && !test.waiting) door.behind = test.hidden; // its last answer, until the next one
+      const seen = whole || !(test.out || (away > WAITS ? door.behind ?? true : test.hidden));
       for (const { userData: { handles } } of hinges) if (handles) handles.visible = near;
       for (const h of hinges) h.visible = seen;
     }

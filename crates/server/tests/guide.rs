@@ -436,6 +436,26 @@ fn nobody_sees_the_guide_appear() {
 }
 
 #[test]
+fn once_on_the_forecourt_the_guide_comes_straight_to_the_newcomer() {
+    for at in [[170.0, -3150.0], [100.0, -3150.0], [-110.0, -3150.0], [170.0, -2700.0]] {
+        let mut r = room("campus");
+        quiet(&mut r);
+        let (bob, _) = join(&mut r, "Bob");
+        r.put(bob, [100.0, -1500.0, 273.0]); // in the south hall: the guide comes from further
+        let (a, _) = newcomer(&mut r, "Alice");
+        r.put(a, [at[0], at[1], 109.0]);
+        while stage(&r, a) == Some(Stage::Come) {
+            let p = person(&r, a);
+            let (d, left) = (hypot(&[p.x - at[0], p.y - at[1]]), p.length() - p.s);
+            // from the foot of the steps, and after a second to look
+            assert!(p.y > -2350.0 || left < d + 30.0, "{left:.0} to go at {:.0} {:.0}, {d:.0} from {at:?}", p.x, p.y);
+            r.step();
+        }
+        assert_eq!(stage(&r, a), Some(Stage::Meet));
+    }
+}
+
+#[test]
 fn whoever_sprints_past_the_guide_may_still_come_back_to_them() {
     let mut r = room("campus");
     quiet(&mut r);

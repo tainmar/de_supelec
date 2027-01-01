@@ -184,6 +184,17 @@ test('the drawn windows are cut out of the fronts, and nothing else', () => {
   assert.deepEqual(heights(wall(190, 235)), [[190, 235]]);
 });
 
+// A hedge that climbs along a wall cut it at an angle from one end to the other, and the map has windows only where a wall is whole.
+test('the hedges of the south doors take no window from the lecture theatres beyond their own ends', () => {
+  const covers = (list, a, z) => { const [lo, hi] = [0, 2].map((c) => list.map(([, p]) => p[c])).map((v) => [Math.min(...v), Math.max(...v)]).reduce(([x0, x1], [z0, z1]) => [[x0, z0], [x1, z1]]); return a > lo[0] && a < hi[0] && z > lo[1] && z < hi[1]; };
+  const front = [...faces].filter(([, f]) => f.name === 'facade' && f.n[1] < -0.99 && Math.abs(f.lo[1] + 2118) < 1);
+  for (const [from, to] of [[-690, -360], [460, 790]]) for (let x = from; x <= to; x += 10) {
+    const bare = front.some(([fi]) => left.get(fi)?.some(({ polygons }) => polygons.some((list) => covers(list, x, 110))));
+    assert.ok(front.some(([, f]) => x > f.lo[0] && x < f.hi[0] && 110 > f.lo[2] && 110 < f.hi[2]), `no front at ${x}`);
+    assert.ok(!bare, `bare concrete at ${x}, where there is a window`);
+  }
+});
+
 test('blinds are pulled down as far from afar as from close by', () => {
   const [close, afar] = [false, true].map((far) => {
     let area = 0;

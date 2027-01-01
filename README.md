@@ -117,7 +117,7 @@ The match game is not in the menu: it is on the old computer in the BDE (student
 | E | hold to defuse, or tap while facing the cafeteria side door or a coffee machine to use it. On the campus walk, also opens and shuts the doors of the school |
 | 1-5, wheel, Q/A | switch weapon, previous weapon |
 | B / M / Tab | buy / team / scores |
-| N | large plan: you, the quests left and the whole school, or in a match your teammates and the sites (the small one, top left, is always there) |
+| N | large plan: you, the quests left and the whole school, or in a match your teammates and the sites (the small one is always there, top left, or top right on a phone) |
 | Enter or Y / U | chat with everyone / with your team |
 | J | join the game that was just announced (press twice to leave a match for it) |
 | Arrow keys | aim with the keyboard (useful if the mouse cannot be captured) |

@@ -154,7 +154,7 @@ html.touch #cut { top: calc(var(--Tp) + 48px); }
 /* a menu leaves it some room above */
 html:has(.screen:not(.hidden)) #cut { top: calc(env(safe-area-inset-top, 0px) + 5px); padding: 2px 12px; }
 html:has(#cut:not(.hidden), #questDone:not(.hidden)) .screen { padding-top: calc(env(safe-area-inset-top, 0px) + 36px); }
-html:has(#cut:not(.hidden)) #gameNotice { top: 116px; }
+html:is(:not(.touch), .campus):has(#cut:not(.hidden)) #gameNotice { top: 116px; }
 html.touch:has(#cut:not(.hidden)) #chat.open #chatLog { margin-top: 42px; }
 html.campus.touch:has(#cut:not(.hidden)) #chat:not(.open) { top: calc(var(--Tp) + 84px); }
 html:has(#cut:not(.hidden)) #footHint { visibility: hidden; }
@@ -289,6 +289,7 @@ html.touch {
   --R: calc(env(safe-area-inset-right, 0px) + 12px);
   --B: calc(env(safe-area-inset-bottom, 0px) + 10px);
   --Tp: calc(env(safe-area-inset-top, 0px) + 8px);
+  --below: calc(var(--Tp) + 47px); /* the score, or « Reconnexion… » */
   overscroll-behavior: none;
   -webkit-text-size-adjust: 100%;
 }
@@ -301,6 +302,8 @@ html.touch.playing #touchZones, html.touch.playing #touchPad { display: block; }
 .tzone { position: absolute; top: 0; bottom: 0; touch-action: none; }
 .tzmove { left: 0; width: 42%; }
 .tzlook { right: 0; width: 58%; }
+
+html.touch:has(#cut:not(.hidden)) { --below: calc(var(--Tp) + 82px); }
 
 /* the stick rests in the corner and jumps under the thumb */
 #tStick {
@@ -357,27 +360,32 @@ html.touch:not(.alive) #touchPad .play { display: none; }
 @media (orientation: portrait) and (max-width: 640px) { html.touch.playing #rotate, html.touch.minigame #rotate { display: flex; } }
 
 /* HUD rearranged around the thumbs */
-html.touch #radar { left: var(--L); top: calc(var(--Tp) + 48px); width: 96px; }
-html.touch #radarMap { width: 96px; height: 96px; }
+html.touch #radar { left: auto; right: var(--R); top: var(--Tp); width: max-content; min-width: 96px; } /* never over the stick: one walks forward with a thumb that climbs */
+html.touch #radarMap { width: 96px; height: 96px; margin-left: auto; }
 html.touch #placeName { font-size: 10px; padding: 1px 6px; white-space: nowrap; }
-.t-map { position: absolute; left: var(--L); top: calc(var(--Tp) + 48px); width: 96px; height: 96px; border: 0; background: none; border-radius: 50%; pointer-events: auto; }
-html:has(#plan:not(.hidden)) .t-map { left: 50%; top: 50%; transform: translate(-50%, -50%); width: 88vw; height: 78vh; border-radius: 0; } /* the fingers on the large plan, up to its corners: a tap closes it */
+.t-map { position: absolute; right: var(--R); top: var(--Tp); width: 96px; height: 96px; border: 0; background: none; border-radius: 50%; pointer-events: auto; }
+html:has(#plan:not(.hidden)) .t-map { left: 50%; right: auto; top: 50%; transform: translate(-50%, -50%); width: 88vw; height: 78vh; border-radius: 0; } /* the fingers on the large plan, up to its corners: a tap closes it */
 /* the fingers are on the plan: nothing to press lies on it, but what one may need in the middle of a match */
 html:has(#plan:not(.hidden)) :is(#tStick, .t-jump, .t-duck), html.campus:has(#plan:not(.hidden)) #touchPad :is(.play, .t-action) { visibility: hidden; }
-html.touch #roomBadge { left: calc(var(--L) + 106px); top: calc(var(--Tp) + 48px); font-size: 11px; }
-html.touch #netinfo { left: calc(var(--L) + 106px); top: calc(var(--Tp) + 63px); }
-html.touch #moneyBox { left: calc(var(--L) + 106px); top: calc(var(--Tp) + 78px); bottom: auto; display: flex; gap: 8px; align-items: baseline; }
+html.touch #roomBadge { left: var(--L); top: calc(var(--Tp) + 48px); font-size: 11px; }
+html.touch #netinfo { left: var(--L); top: calc(var(--Tp) + 63px); }
+html.touch #moneyBox { left: var(--L); top: calc(var(--Tp) + 78px); bottom: auto; display: flex; gap: 8px; align-items: baseline; }
 html.touch #money { font-size: 17px; }
-html.touch #chat { left: calc(var(--L) + 106px); top: calc(var(--Tp) + 106px); bottom: auto; width: min(300px, 36vw); font-size: 12px; }
+html.touch #chat { left: var(--L); top: calc(var(--below) + 75px); bottom: auto; width: min(300px, 36vw); font-size: 12px; }
 html.touch #chat.open { top: var(--Tp); left: 50%; transform: translateX(-50%); width: min(520px, 80vw); display: flex; flex-direction: column-reverse; }
 html.touch #chatInput { background: var(--bg); font-size: 16px; } /* smaller, and an iPhone zooms on it */
 html.touch .chatline:nth-last-child(n+5) { display: none; }
+html.touch:not(.campus) #chat:not(.open) #chatLog { max-height: calc(100vh - var(--below) - 75px - var(--B) - 132px); } /* above the stick: hud.js leaves out the oldest */
+#chat:not(.open) .chatline.over { display: none; }
 html.touch #topbar { top: var(--Tp); gap: 10px; padding: 2px 12px; }
 html.touch #topbar .team { font-size: 18px; min-width: 40px; }
 html.touch #topbar .mid { min-width: 70px; }
 html.touch #timer { font-size: 19px; line-height: 1.2; }
-html.touch #killfeed { top: var(--Tp); right: var(--R); }
-html.touch .kf { font-size: 12px; padding: 2px 8px; }
+/* the deaths beside the map, below the score: the last three, or two above what is said in the middle */
+html.touch #killfeed { top: var(--below); right: calc(var(--R) + 106px); max-width: calc(100vw - var(--L) - var(--R) - 206px); gap: 3px; text-align: right; }
+html.touch .kf:nth-child(n+4), html.touch:has(#centerWrap.show, #gameNotice:not(.hidden)) .kf:nth-child(n+3) { display: none; }
+@media (max-width: 640px) { html.touch:has(#centerWrap.show, #gameNotice:not(.hidden)) .kf:nth-child(n+2) { display: none; } } /* a long name takes two lines */
+html.touch .kf { font-size: 12px; line-height: 16px; padding: 1px 8px; }
 html.touch #slots { /* centred between the stick and the reload button, leaving room for the drop button */
   left: calc(var(--L) + 138px); right: calc(var(--R) + var(--s) * 4.05 + 42px); bottom: var(--B); flex-direction: row; justify-content: center; gap: 4px;
 }
@@ -396,6 +404,9 @@ html.touch .badge { font-size: 11px; padding: 0 5px; }
 html.touch #weaponName { display: none; }
 html.touch #clip { font-size: 22px; }
 html.touch #reserve { font-size: 14px; }
+/* below the score and two deaths; an invitation stops before the map */
+html.touch:not(.campus) #centerWrap { top: max(24%, calc(var(--below) + 43px)); }
+html.touch:not(.campus) #gameNotice { top: calc(var(--below) + 43px); max-width: min(560px, calc(100vw - 2 * var(--R) - 212px)); padding: 5px 4px 5px 10px; font-size: 12px; line-height: 1.25; }
 html.touch #center { font-size: 22px; }
 html.touch #subcenter { font-size: 13px; }
 html.touch #progress { top: 37%; width: min(240px, 40vw); font-size: 13px; }
@@ -467,9 +478,6 @@ html.campus .cs-only, html.campus #topbar, html.campus #vitals, html.campus #mon
 html.campus:not(.eyes) #crosshair, html.campus .t-fire, html.campus .t-alt, html.campus .t-reload, html.campus .t-drop, html.campus .t-auto, html.campus .t-buy { display: none !important; }
 html.campus #netinfo { top: 242px; }
 /* the map on the other side: one nearly always walks forward, and the stick climbs with the thumb to where it was */
-html.campus.touch #radar { left: auto; right: var(--R); top: var(--Tp); width: max-content; min-width: 96px; }
-html.campus.touch #radarMap { margin-left: auto; }
-html.campus.touch .t-map { left: auto; right: var(--R); top: var(--Tp); }
 @media (orientation: landscape) { /* between the buttons and the map, above what the others say */
   html.touch.campus #gameNotice { max-width: min(560px, max(100vw - 240px, 260px)); }
   html.touch.campus:not(:has(#chat.open)) #gameNotice { left: calc(var(--L) + 202px); right: calc(var(--R) + 106px); top: var(--Tp); transform: none; width: fit-content; margin: 0 auto; }

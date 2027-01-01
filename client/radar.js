@@ -22,12 +22,13 @@ export class Radar {
   }
 
   // Where the small one is on the screen, with the name of the place: the bubbles leave it free. Measured again every
-  // second: a match, a finger after the mouse or a phone turned over move it, and nothing says so.
+  // second: a match or a finger after the mouse move it, and nothing says so. At once when the screen is another one: a phone
+  // is turned, and a bubble went under the map until the next second.
   get corner() {
-    const now = performance.now();
-    if (!this.measured?.width || now - this.since > 1000) { // no width: a mini-game hid it
+    const now = performance.now(), screen = `${innerWidth} ${innerHeight}`;
+    if (!this.measured?.width || this.screen !== screen || now - this.since > 1000) { // no width: a mini-game hid it
       this.measured = this.label.parentElement.getBoundingClientRect();
-      this.since = now;
+      this.since = now; this.screen = screen;
     }
     return this.measured;
   }

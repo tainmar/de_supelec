@@ -14,7 +14,7 @@ import { Answers } from './answers.js';
 import {
   $, CT, DEG, HANDHELD, params, playerName, playerTeam, renderTime, S, saveSettings, serverNow, settings, SPEC, T,
 } from './state.js';
-import { audio, people, radar, renderer, utility, zoomFov } from './stage.js';
+import { audio, hud, people, radar, renderer, utility, zoomFov } from './stage.js';
 import { cycleSpectate, interpolatedBodies, mealOf } from './others.js';
 import {
   anyMenuOpen, buy, closeMenus, closeRanks, deeds, drawingLost, guide, joinNotice, layout, LAYOUTS, listsMenu,
@@ -442,6 +442,7 @@ export function closeChat(sendIt) {
   inp.blur();
   $('chatLine').classList.add('hidden');
   $('chat').classList.remove('open');
+  hud.fitChat();
   S.chatOpen = false;
   if (!anyMenuOpen()) lockPointer();
 }

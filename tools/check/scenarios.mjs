@@ -1144,7 +1144,7 @@ export const SCENARIOS = {
       await phone.up(1); await phone.frames(2);
       return Math.hypot(now[0] - at[0], now[1] - at[1]);
     };
-    // from the corner of the stick up to the row of buttons, twenty times, then all over what the map covers in a match
+    // from the corner of the stick up to the row of buttons, twenty times, then all over where the map was
     const landings = (left) => [...Array.from({ length: 20 }, (_, i) => [left + 82, 312 - i * 12.5]), ...[24, 60, 96].flatMap((x) => [70, 100, 140].map((y) => [left + x - 12, y]))];
     const climbs = async (where, back) => {
       const bad = [];
@@ -1181,7 +1181,7 @@ export const SCENARIOS = {
     const after = await state();
     assert.ok(!await open() && Math.abs(after.yaw - before.yaw) > 2, `the view turns from ${before.yaw} to ${after.yaw}`);
 
-    // in a match the map stays on the left: the thumb walks from there too
+    // the same in a match
     await phone.page.goto(`${phone.server.url}/?debug=1&cs`);
     await phone.until(() => !document.getElementById('createBtn').disabled);
     await phone.page.check('#privateInput');
@@ -1192,6 +1192,65 @@ export const SCENARIOS = {
     await phone.seconds(8); // nobody moves before the round starts
     const spawn = await state();
     await climbs('in a match', () => phone.stand(spawn.at, spawn.yaw));
+    // the map is away from the stick, and the deaths, written beside it, hide nothing and are not hidden, whatever the names
+    await phone.page.evaluate(() => {
+      for (const [by, whom] of [['Alice', 'Bob'], ['Un pseudo de vingt c', 'Un autre aussi long.'], ['Camille', 'Maximilien']]) {
+        const row = document.createElement('div'); row.className = 'kf';
+        row.innerHTML = `<span class="t1">${by}</span><em> Desert Eagle ✦ </em><span class="t2">${whom}</span>`;
+        document.getElementById('killfeed').append(row);
+      }
+    });
+    const mess = [];
+    for (const [width, height] of [...SIZES, [568, 320]]) {
+      if (width < height) continue; // the phone asks to be turned
+      await phone.page.setViewportSize({ width, height });
+      await phone.frames(3);
+      const left = await phone.page.evaluate(() => document.getElementById('radar').getBoundingClientRect().left);
+      if (left < width / 2) mess.push(`the map is over the stick at ${width}x${height}`);
+      for (const [over, ...under] of [['radar', '.kf', '#touchPad .tb', '#topbar', '#moneyBox', '#roomBadge', '#netinfo', '#chatLog .chatline'], ['topbar', '.kf'], ['killfeed', '#touchPad .tb', '#moneyBox', '#roomBadge', '#netinfo']]) {
+        const covered = await hiddenBy(phone, over, ...under);
+        if (covered.length) mess.push(`#${over} is over ${covered.join(', ')}`);
+      }
+      await phone.frames(1, 16, { drawn: true }); await shot(`match ${width}x${height}`, phone);
+    }
+    // with what is said in the middle, an invitation, and the network cut; and once somebody has written four long messages
+    const show = (id, on) => phone.page.evaluate(([id, on]) => { const e = document.getElementById(id); if (id === 'centerWrap') e.classList.toggle('show', on); else e.classList.toggle('hidden', !on); }, [id, on]);
+    await phone.page.evaluate(() => {
+      document.getElementById('center').textContent = 'Les Anti-Terroristes gagnent !';
+      document.getElementById('noticeName').textContent = 'Un pseudo de vingt c'; document.getElementById('noticeWhat').textContent = 'lance un match de foot dans le Cratère : viens, il reste des places'; document.getElementById('noticeJoin').textContent = 'Rejoindre';
+    });
+    for (const [width, height] of [[568, 320], [667, 375], [844, 390]]) {
+      await phone.page.setViewportSize({ width, height });
+      for (let i = 0; i < 4; i++) {
+        await phone.tap('.t-chat');
+        await phone.page.fill('#chatInput', 'Je suis devant la cafétéria avec la bombe, venez vite avant la fin de la manche les amis !');
+        await phone.page.press('#chatInput', 'Enter');
+        await phone.seconds(0.7); await phone.frames(3);
+      }
+      // a message that is too long alone, on the smallest phone, still shows
+      for (const [over, which] of [['vitals', ''], ['tStick', width < 600 ? ':not(:last-child)' : '']]) for (const e of await hiddenBy(phone, over, '#chatLog', '#chatLog .chatline' + which)) if (!/^chatLog/.test(e)) mess.push(`#${over} is under ${e}`);
+      for (const cut of [false, true]) {
+        await show('cut', cut);
+        for (const id of ['centerWrap', 'gameNotice']) {
+          await show(id, true); await phone.frames(2);
+          const banner = id === 'centerWrap' ? 'center' : id;
+          for (const e of await hiddenBy(phone, banner, '.kf', '#topbar', ...(id === 'gameNotice' ? ['#radar', '#touchPad .tb'] : []), ...(cut ? ['#cut'] : []))) mess.push(`#${banner} is over ${e}${cut ? ', in a cut' : ''}`);
+          if (cut) for (const e of await hiddenByCut(phone, '.kf')) mess.push(`#cut is over ${e}`);
+          await phone.frames(1, 16, { drawn: true }); await shot(`match, ${banner}${cut ? ', cut' : ''} ${width}x${height}`, phone);
+          await show(id, false);
+        }
+      }
+      await show('cut', false);
+    }
+    // the phone turned, or a bar of the browser that comes: they are fitted again, as soon as the page is told of it
+    await phone.page.setViewportSize({ width: 667, height: 320 });
+    const under = async () => (await Promise.all(['vitals', 'tStick'].map((over) => hiddenBy(phone, over, '#chatLog', '#chatLog .chatline:not(:last-child)')))).flat().filter((e) => !/^chatLog/.test(e));
+    for (let i = 0; i < 40 && (await under()).length; i++) await sleep(50);
+    mess.push(...(await under()).map((e) => `once turned, ${e} is over the health or the stick`));
+    assert.deepEqual(mess, []);
+    await phone.page.setViewportSize({ width: phone.width, height: phone.height });
+    await phone.page.evaluate(() => { document.getElementById('killfeed').replaceChildren(); });
+    await phone.frames(3);
     await phone.tap('.t-map');
     assert.ok(await open(), 'and a tap opens the plan');
   },
@@ -2695,14 +2754,14 @@ export const SCENARIOS = {
     }
     await phone.page.evaluate(() => { document.getElementById('gameNotice').classList.add('hidden'); });
     await phone.page.setViewportSize({ width: phone.width, height: phone.height });
-    // a match puts the map on the other side, without a resize nor another place: the bubbles know it within a second
-    for (const campus of [false, true]) {
-      await phone.page.evaluate((campus) => document.documentElement.classList.toggle('campus', campus), campus);
+    // on a laptop, a mouse after a finger puts the map on the other side, without a resize nor another place: the bubbles know it within a second
+    for (const touch of [false, true]) {
+      await phone.page.evaluate((touch) => document.documentElement.classList.toggle('touch', touch), touch);
       await phone.seconds(1.3); await sleep(1100); await phone.frames(2);
-      await phone.page.evaluate((x) => { const { people, camera } = window.__S; people.labels.set('test', 'speech', 'Élève', 'On se retrouve devant la cafeteria à midi ?', (v) => v.set(x, 0.6, 0.98).unproject(camera).sub(camera.position).setLength(200).add(camera.position)); }, campus ? 0.8 : -0.8);
+      await phone.page.evaluate((x) => { const { people, camera } = window.__S; people.labels.set('test', 'speech', 'Élève', 'On se retrouve devant la cafeteria à midi ?', (v) => v.set(x, 0.6, 0.98).unproject(camera).sub(camera.position).setLength(200).add(camera.position)); }, touch ? 0.8 : -0.8);
       await phone.frames(3);
       const covered = await hiddenBy(phone, 'radar', '.label.speech');
-      if (covered.length) bad.push(`the map, ${campus ? 'back on the right' : 'on the left'}, hides ${covered.join(', ')}`);
+      if (covered.length) bad.push(`the map, ${touch ? 'back on the right' : 'on the left'}, hides ${covered.join(', ')}`);
     }
     await phone.page.evaluate(() => { window.__S.people.labels.remove('test'); });
     await phone.page.setViewportSize({ width: phone.width, height: phone.height });

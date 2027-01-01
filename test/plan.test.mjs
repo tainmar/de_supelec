@@ -2,9 +2,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { registerHooks } from 'node:module';
 import { PlanView, apart, areaOf, atHome, choices, namesOf, pinned, placeNames } from '../client/plan.js';
 import { PLACES, RENNES, placeAt } from '../shared/places.js';
 import { QUESTS, cleanProgress, goalsLeft } from '../shared/quests.js';
+
+registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) }); // the addresses of the page
+const { Radar } = await import('../client/radar.js');
 
 const WIDE = [743 * 2, 304 * 2], TALL = [343 * 2, 658 * 2]; // the panel of a phone, lying and standing, in pixels
 const centre = (name) => { const [, x0, y0, x1, y1] = PLACES.find((p) => p[0] === name); return { x: (x0 + x1) / 2, y: (y0 + y1) / 2 }; };
@@ -201,4 +205,17 @@ test('at Rennes every room has its name on the plan, from the gate and from the 
       assert.deepEqual(new Set(written), new Set(here.map((p) => p[0])), `at ${feet} in ${w}x${h}`);
     }
   }
+});
+
+test('once the phone is turned, the bubbles leave free the place where the small map is now', () => {
+  let box = { left: 400, width: 100 };
+  const radar = new Radar(null, { parentElement: { getBoundingClientRect: () => box } }, null, 4);
+  Object.assign(globalThis, { innerWidth: 568, innerHeight: 320 });
+  try {
+    assert.equal(radar.corner.left, 400);
+    box = { left: 740, width: 100 };
+    assert.equal(radar.corner.left, 400, 'measured once a second while the screen stays the same');
+    globalThis.innerWidth = 932;
+    assert.equal(radar.corner.left, 740);
+  } finally { delete globalThis.innerWidth; delete globalThis.innerHeight; }
 });

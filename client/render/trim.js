@@ -474,7 +474,7 @@ export function trims(map) {
     for (let i = 0, j; i + 1 < list.length; i = j) {
       for (j = i + 1; j + 1 < list.length && list[j + 1].fi === list[i].fi && list.slice(i + 1, j + 1).every((q) => between(list[i], q, list[j + 1]));) j++;
       const [p, q] = [list[i], list[j]], [x, y, z] = spot((p.t + q.t) / 2, 2), lawn = ground.over(x, y, z, 60, z - 60, z + 3);
-      if (lawn?.name !== from || !Number.isFinite(p.foot + q.foot)) continue;
+      if (lawn?.name !== from || !(Math.min(p.foot, q.foot) > -12)) continue; // further down, it is not the lawn beside the slab
       if (!into.has(lawn.fi)) into.set(lawn.fi, []);
       const [s, e] = [p.t ? p.t : -2 / long, q.t === 1 ? 1 + 2 / long : q.t]; // round the corner, to meet the grass of the next edge
       into.get(lawn.fi).push(...[[e, 2, q.foot], [q.t, 0, q.up], [p.t, 0, p.up], [s, 2, p.foot]].map(([t, d, up]) => { const c = spot(t, d); return [c[0], c[1], c[2] + up]; }));

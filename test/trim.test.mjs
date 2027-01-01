@@ -246,3 +246,10 @@ test('a court painted on the green of the courts has no side: the green climbs t
   assert.ok(courts.length && long > 5000, `${Math.round(long)}`);
   for (const [, l] of green) for (let i = 0; i < l.length; i += 4) assert.ok(Math.abs(l[i + 1][2] - l[i][2]) < 1, 'a slope, not a step');
 });
+
+test('the grass that climbs to a slab is a low bank, not a wall, on every campus', () => {
+  for (const [id, grass] of [['campus', banks], ['rennes', trims(openMap('rennes').map).banks]]) {
+    assert.ok(grass.size > 50, id);
+    for (const l of grass.values()) for (let i = 0; i < l.length; i += 4) for (const [low, high] of [[l[i], l[i + 1]], [l[i + 3], l[i + 2]]]) assert.ok(Math.abs(high[2] - low[2]) < 13, `${id}: ${low.map(Math.round)} rises by ${Math.round(high[2] - low[2])}`);
+  }
+});

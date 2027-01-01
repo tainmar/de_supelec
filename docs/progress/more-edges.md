@@ -30,8 +30,11 @@ Ten outdoor views, medium quality, before and after, same camera (`img/more-edge
 - **Sand and courts**: the lawn climbs to the sand (`-4060 -3920`), the green to the basket and tennis courts, which stood 0.6 over it.
 - **Slits**: where two slabs at one height leave 6 units or less of lawn between them, one goes on to the other: `-5439 762`, `-2603 5465`, and a hair at `-7420 -2810`.
 - **Triangles**: fewer in each of the ten views, the worst from 164 159 to 163 717, same draws. The thin strip of earth along a raised path is now made of pieces of 24 units instead of 13.
+- **Rennes**, same code: the grass climbs to its roads and car parks too, where the black line was thicker. It has up to 1 100 triangles more per view there, its heaviest measured view going from 188 504 to 188 722.
 - Found on the way: a dead leaf fallen on the next slab was placed at the height of the first one.
-- Tests: three in `test/trim.test.mjs` (the grass all around the sand and the roads too, the two slits, the green of the courts).
+- Tests: four in `test/trim.test.mjs` (the grass all around the sand and the roads too, the two slits, the green of the courts, no bank higher than 13 on either campus).
+
+Judged by `qa`: approved, 4 for graphics, fluidity and stability; its remarks on two hidden banks as high as a wall at Rennes are repaired.
 
 Not checked: a real phone.
 

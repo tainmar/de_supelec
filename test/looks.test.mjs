@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { registerHooks } from 'node:module';
 
 registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) });
-const { outfit, build, softness, PLACES, COOK } = await import('../client/render/looks.js');
+const { outfit, build, softness, PLACES, COOK, placed, another } = await import('../client/render/looks.js');
 
 const DIR = new URL('../client/assets/models/players/', import.meta.url), has = (f) => fs.existsSync(new URL(f, DIR));
 const { columns, rows, people } = JSON.parse(fs.readFileSync(new URL('regions.json', DIR)));
@@ -102,6 +102,24 @@ test('the parts of a picture that the sheet does not say well are parts of a pic
     assert.ok(has(name + '.webp') && places.length <= 4, name);
     for (const { at: [x0, y0, x1, y1], is } of places) assert.ok(x0 >= 0 && y0 >= 0 && x0 < x1 && y0 < y1 && x1 <= 1 && y1 <= 1 && is.length === 3, `${name}: ${[x0, y0, x1, y1]}`);
   }
+});
+
+test('boots and shoes are not dyed with the trousers, a ribbon and the bottom of a cardigan follow the top', () => {
+  const nothing = { eleve16: [[0.1, 0.95], [0.57, 0.95], [0.33, 0.04], [0.33, 0.78]], eleve17: [[0.1, 0.95], [0.55, 0.95], [0.15, 0.12], [0.52, 0.12]], eleve19: [[0.12, 0.93], [0.55, 0.93]], prof9: [[0.14, 0.08], [0.52, 0.08]] };
+  const top = { eleve15: [[0.38, 0.9], [0.27, 0.87], [0.22, 0.22], [0.45, 0.22], [0.22, 0.7]], prof9: [[0.33, 0.1], [0.28, 0.72], [0.42, 0.72]] };
+  for (const [name, points] of Object.entries(nothing)) for (const [u, v] of points) assert.deepEqual(placed(name, u, v), [0, 0, 0], `${name} at ${u} ${v}`);
+  for (const [name, points] of Object.entries(top)) for (const [u, v] of points) assert.deepEqual(placed(name, u, v), [1, 0, 0], `${name} at ${u} ${v}`);
+  // and the trousers keep what the sheet says
+  for (const name of ['eleve15', 'eleve16', 'eleve17', 'prof9']) for (const u of [0.1, 0.56]) assert.equal(placed(name, u, 0.75), null, `${name}: trousers`);
+});
+
+test('a white T-shirt under a dark jacket stays white, the shine of leather and a white shirt do not', () => {
+  assert.ok(another(0.7, people.etudiant2[1]) > 0.95, 'a T-shirt under denim');
+  assert.ok(another(0.6, people.prof5[1]) > 0.95, 'a blouse under a cardigan');
+  assert.ok(another(3 * 0.033, people.eleve16[1]) < 0.05, 'leather that shines');
+  for (const name of ['eleve8', 'prof8', 'eleve5']) assert.equal(another(1, people[name][1]), 0, `${name}: the garment itself is light`);
+  const shader = fs.readFileSync(new URL('../client/render/evening.js', import.meta.url), 'utf8');
+  assert.match(shader, /where\.x \*= 1\.0 - smoothstep\(\$\{PALE\.times[^]*?smoothstep\(\$\{PALE\.light/, 'the picture is drawn with the same numbers');
 });
 
 test('no two of the three cooks are twins', () => {

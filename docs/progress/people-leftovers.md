@@ -27,7 +27,7 @@ Everything is in `client/render/looks.js` and in the shader of `otherColours` (`
 
 - **Denim**: `etudiant2` wears the denim jacket, and chooses among blues, greys and black.
 - **Hair**: the browns have less red in them. Under the evening sun, the old ones turned burgundy on curls and ginger on straight hair.
-- **Parts that the sheet does not say well** are written in `PLACES`, as rectangles of the picture: the boots of `eleve16`, `eleve17` and `eleve19` keep their own colour, and the ribbon at the waist of `eleve15`, the only one that stayed purple, follows her top.
+- **Parts that the sheet does not say well** are written in `PLACES`, as rectangles of the picture: the boots of `eleve16`, `eleve17`, `eleve19` and `prof9` and the black shirt of `eleve16` keep their own colour, the bottom of the cardigan of `prof9` is no longer that of her trousers, and the ribbon at the waist of `eleve15`, the only one that stayed purple, follows her top.
 - **White under a dark garment** (T-shirt, blouse, lining of a hood) stays white: it took the tint of the jacket.
 - **The cooks** are three today, with one body: one as in the picture, one with a blue hat and brown hair, one with a green hat.
 - **The forecourt** had been repaired meanwhile by `grey-ground-first`: every photo starts with its average colour (`MEANS` in `packed-list.js`), and the scenario `arrival` watches over it.
@@ -38,5 +38,6 @@ The rest of the list that stood here is in `people-last-details`.
 
 ## Proof
 
-- `test/looks.test.mjs`: the hues that denim and hair refuse, the rectangles inside the picture, the three cooks all different.
+- `test/looks.test.mjs`: the hues that denim and hair refuse, what is worn at each place that was wrong (boots, shirt, ribbon, cardigan), white that stays white and leather that does not, the three cooks all different.
 - The 32 bodies were drawn in six outfits each, before and after, from the front or from behind, and the three cooks were looked at in the game.
+- The first review of the QA, on `dd11a81`, found the pictures good (graphics 4, no cost in draws or triangles) and refused for want of tests on the boots, the ribbon and the white; they are there now, and the cardigan and the shirt it pointed at are repaired too.

@@ -389,12 +389,8 @@ pub static RENNES: LazyLock<Town> = LazyLock::new(|| Town {
     taste: taste_rennes,
     student: &LINES.rennes.student,
     chatter: &LINES.rennes.chatter,
-<<<<<<< HEAD
     hours: Some(&RENNES_HOURS),
-=======
-    hours: None,
     curious: false,
->>>>>>> e4eb0e7 (Students ask questions, and know what one has done)
     years: &["Élève", "Élève", "Élève", "Doctorant"],
     characters: &[],
     seated: &[],

@@ -5,7 +5,7 @@ priority: P3
 domain: graphics
 gpu: yes
 assignee: JustinPar
-merged: 2027-01-01 17:40
+merged: 2027-01-01 17:35
 files: maps/src/residence-1.map, maps/campus.*, maps/residences.*, client/render/materials.js, client/assets/light/
 ---
 

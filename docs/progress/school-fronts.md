@@ -5,7 +5,7 @@ priority: P1
 domain: graphics
 gpu: no
 assignee: JustinPar
-merged: 2027-01-01 17:40
+merged: 2027-01-01 17:35
 files: client/render/trim.js, client/render/world.js, client/render/walls.js, client/render/interior.js, client/render/evening.js, maps/src/amphis.map, maps/src/ailes-ouest.map, maps/src/facades.map
 ---
 

@@ -5,7 +5,7 @@ priority: P2
 domain: graphics
 gpu: yes
 assignee: JustinPar
-merged: 2027-01-01 17:40
+merged: 2027-01-01 17:35
 files: tools/scene/, test/cover.test.mjs, test/walls.test.mjs, tools/check/scenarios.mjs, client/assets/light/, client/render/fine-print.js, maps/src/gymnase.map, maps/campus.*
 ---
 

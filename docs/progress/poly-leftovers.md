@@ -5,7 +5,7 @@ priority: P3
 domain: graphics
 gpu: yes
 assignee: JustinPar
-merged: 2027-01-01 17:40
+merged: 2027-01-01 17:35
 files: maps/src/poly.map, maps/campus.*, client/assets/light/, shared/doors.js, crates/sim/src/doors.rs, test/poly.test.mjs, crates/sim/tests/
 ---
 

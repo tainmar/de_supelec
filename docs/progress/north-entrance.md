@@ -5,7 +5,7 @@ priority: P1
 domain: gameplay
 gpu: yes
 assignee: JustinPar
-merged: 2027-01-01 17:40
+merged: 2027-01-01 17:35
 files: maps/src/nord.map, maps/src/entree-nord.map, maps/src/exterieur.map, places/gif/place.js, client/render/trees.js, maps/campus.dsm, maps/campus.paths.json, client/assets/light/, client/assets/sight.bin.gz, test/campus.test.mjs
 ---
 

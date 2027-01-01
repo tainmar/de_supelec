@@ -5,7 +5,7 @@ priority: P3
 domain: graphics
 gpu: yes
 assignee: JustinPar
-merged: 2027-01-01 17:40
+merged: 2027-01-01 17:35
 files: tools/scene/, client/assets/light/, maps/src/hall-bleu.map, maps/campus.*
 ---
 

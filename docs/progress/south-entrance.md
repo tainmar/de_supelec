@@ -5,7 +5,7 @@ priority: P1
 domain: gameplay
 gpu: yes
 assignee: JustinPar
-merged: 2027-01-01 17:40
+merged: 2027-01-01 17:35
 files: maps/src/sud.map, maps/src/exterieur.map, maps/src/facades.map, maps/src/sport.map, places/gif/place.js
 ---
 

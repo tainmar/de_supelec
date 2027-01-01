@@ -43,3 +43,8 @@ Costumes that hold together when one stands in front of them, and names that are
 | A passer-by on the same walk, without a costume | 13 to 14 ms | 25 to 62 ms, the first one to be built |
 
 `test/costumes.test.mjs` counts the triangles of sleeves left under each costume, at each level of detail: none, and it failed before.
+
+`npm run check`: 57 steps of 59. The two others do not come from here, and pass since:
+
+- `gates` failed on `dev` too, two times out of three: the robot pressed « Rentrer au campus de Gif » at once, before the 350 ms after which `client/press.js` believes that the button was read. It reads it first now, and passes five times out of five.
+- `furniture` saw 2.30 % of the cafeteria change, then 0.55 and 0.49 %: bodies that were still on their way, see [furniture-measure](furniture-measure.md).

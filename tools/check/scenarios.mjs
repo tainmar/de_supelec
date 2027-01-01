@@ -518,6 +518,7 @@ export const SCENARIOS = {
     assert.deepEqual(heavy, []);
     // a football match is played at Gif: whoever joins it from here goes there first (see joinNotice)
     await phone.stand(front('rennes', 50), GATES.rennes.yaw + 180);
+    await phone.seconds(0.5); // one reads the button first: whoever passes by may have been under it a moment ago, see client/press.js
     assert.equal(await text(phone, '.t-action'), 'Rentrer au campus de Gif');
     await phone.seconds(0.5); // one reads the button first: a press of what has just appeared does nothing (see READ in press.js)
     await phone.tap('.t-action');

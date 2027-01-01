@@ -256,7 +256,7 @@ export function trims(map) {
     const lines = glazed.map((g) => ({ ...g, style: STYLES[g.w.name], glass: true })), strips = new Map(), planes = new Map();
     const planeOf = (w) => [...w.n, w.out].map((v) => Math.round(v * 4)).join();
     for (const w of walls) if (w.name === 'facade') { const key = planeOf(w); if (!planes.has(key)) planes.set(key, []); planes.get(key).push(w); }
-    for (const w of walls) if (w.name === 'c1a4_silo2b') planes.get(planeOf(w))?.push(w); // bare concrete goes on with the front at the sides of the terraces
+    for (const w of walls) if (w.name === 'c1a4_silo2b' || w.name === 'fifties_wall03') planes.get(planeOf(w))?.push(w); // under the canopies, a front goes on in bare or painted concrete
     const { high } = PAINTED.facade, frames = new Spread(floors.filter((f) => f.name === 'black'));
     for (const plane of planes.values()) for (const under of plane) for (const over of plane) {
       const z0 = under.hi[2], z1 = over.lo[2], end = Math.min(under.a1, over.a1);
@@ -268,6 +268,8 @@ export function trims(map) {
         const a1 = Math.min(pier.a0, end), from = a0;
         a0 = Math.max(a0, pier.a1);
         if (a1 - from <= 40) continue;
+        // in another wall than a front, only beside a pier that is one: the others are between two rooms
+        if (under.name !== 'facade' && !piers.some((p) => p.name === 'facade' && (close(p.a1, from, 1) || close(p.a0, a1, 1)))) continue;
         // the map has already put a frame in some of them
         if ([6, 10, 14, 18, 22, 26, 30].some((d) => frames.over(...pointOn(under, (from + a1) / 2, 0, -d).slice(0, 2), z0 + 2, 6))) continue;
         const count = Math.max(1, Math.round((a1 - from) / PAINTED.facade.wide));

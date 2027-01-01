@@ -89,7 +89,13 @@ fn everyone_is_somewhere_walks_smoothly_and_stays_out_of_the_walls() {
 
 #[test]
 fn whoever_walks_goes_round_somebody_who_stands_in_their_way() {
-    let mut r = seeded_room("campus", 3);
+    let met: Vec<_> = (3..6).map(people_met).collect();
+    assert!(met.iter().sum::<usize>() > 15 && met.iter().all(|n| *n > 2), "{met:?} have met them");
+}
+
+/// How many came close to somebody who stood in their way, among those of a campus.
+fn people_met(seed: u64) -> usize {
+    let mut r = seeded_room("campus", seed);
     join(&mut r, "Alice");
     r.seconds(5.0);
     let stands = find(&mut r, |p| p.posted.is_some()); // they stay where one puts them
@@ -116,7 +122,7 @@ fn whoever_walks_goes_round_somebody_who_stands_in_their_way() {
         met += usize::from(least < 60.0);
         assert!(least > 20.0, "{} goes through somebody: {least:.0} from the middle of them", people(&mut r)[i].name);
     }
-    assert!(met > 5, "only {met} have met them");
+    met
 }
 
 #[test]

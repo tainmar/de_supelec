@@ -651,8 +651,8 @@ export const SCENARIOS = {
       const [mine, his] = await phone.page.evaluate((id) => { const { guide, people } = window.__S; return [guide.who, id].map((n) => people.all.get(n).pos); }, b.guide), apart = Math.hypot(mine[0] - his[0], mine[1] - his[1]);
       assert.ok(apart > 32, `the two guides are ${apart.toFixed(1)} apart`);
       await phone.frames(1, 16, { drawn: true }); await shot('two newcomers');
-      await reach(await door());
-      await phone.seconds(0.6);
+      await reach(await door()); // and Bob is quicker: the label shows for a quarter of a second or so
+      await phone.frames(6);
       const at = await phone.at(), label = () => text(phone, '.t-action').catch(() => '');
       await beside(at, 8, 24); // between them and the door
       await phone.frames(8);
@@ -661,12 +661,18 @@ export const SCENARIOS = {
       for (let i = 0; await label() === 'Ouvrir la porte'; i++) { assert.ok(i < 60, 'Bob does not open the door'); await phone.frames(1); }
       const seen = [], writing = () => phone.visible('#chatInput');
       for (let t = 0; t < 1; t += 0.15) { // wherever the thumb lands in that second
-        const before = await label();
+        const before = await phone.visible('.t-action') && await label(); // hidden, it keeps its last words
         if (before && await phone.page.evaluate(() => !window.__S.offer.pressed(performance.now()))) { await phone.tap('.t-action'); seen.push(before); assert.ok(!await writing(), `the chat opens under « ${before} »`); }
         await phone.frames(2);
       }
       assert.ok(seen.length, 'the button never changed under the thumb');
       await phone.until(() => window.__S.guide.lesson?.stage === 'run', { seconds: 4 });
+      // « Passer », the other thumb on the stick: a phone makes no click then
+      await shown('courir');
+      await phone.stick(0, 1); await phone.frames(4);
+      await phone.tap('#guideSkip');
+      await phone.stick();
+      assert.equal(await stage(), 'over');
       note(`guides ${Math.round(apart)} apart, pressed on ${[...new Set(seen)].map((w) => `« ${w} »`).join(', ')}`);
     } finally { b.leave(); }
   },

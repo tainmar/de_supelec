@@ -89,8 +89,10 @@ export class Stage {
       this.seats[i] = this.stand(look, i + 11, own, [SEATS[i % 3], this.across(i) ? STAND : -STAND, this.across(i) ? 0 : Math.PI], i);
     }
     const ready = this.seats.every(Boolean);
-    if (ready && !made) this.crowd.gather(this.looks); // of bodies that are there already, one per picture
-    return ready;
+    // those who watch: of bodies that are there already, one per picture. The picture waits for them, but not for the bodies
+    // that the network still owes: those walk in later.
+    if (ready && !made && !this.crowd.gather(this.looks)) this.crowd.open = true;
+    return ready && (this.crowd.open || late);
   }
 
   across(i) { return Math.floor(i / 3) !== this.side; }

@@ -3,7 +3,7 @@
 import * as THREE from '/vendor/three.module.js';
 import { hasBody, personReady } from '../../render/players.js';
 import { LOOKS } from '/shared/campus.js';
-import { LATE, SPECTATORS, hands, mood, shown, turnOf } from './spectators.js';
+import { LATE, SPECTATORS, hands, mood, onTheWay, shown, turnOf } from './spectators.js';
 import { Body, atMouth, clamp, smooth } from './people.js';
 import { GLASS } from './table.js';
 
@@ -21,9 +21,9 @@ export class Crowd {
   // root: the group of the stage; glasses: those of the table, whose spare ones are for who watches with a drink
   // low: low quality, with fewer of them and no body asked of the network; lesson: nobody walks in during it
   constructor(root, glasses, { low = false, lesson = false } = {}) {
-    Object.assign(this, { root, glasses, low, all: [], cups: 0 });
+    Object.assign(this, { root, glasses, low, all: [], cups: 0, open: false });
     this.specs = shown(low).filter((s) => !(lesson && s.role === 'late'));
-    this.left = [...this.specs].sort((a, b) => Number(b.low) - Number(a.low)); // the ones of low quality first: they make the picture
+    this.left = [...this.specs].sort((a, b) => Number(b.low) - Number(a.low) || Number(!!a.way) - Number(!!b.way)); // those of low quality first: they make the picture; then those who could not walk in
     this.phone = new THREE.Mesh(new THREE.BoxGeometry(2.7, 5.2, 0.4).translate(PALM.x - 1.1, PALM.y + 0.3, PALM.z), new THREE.MeshBasicMaterial({ color: '#15171a' }));
     this.phone.visible = false;
     root.add(this.phone);
@@ -31,15 +31,18 @@ export class Crowd {
 
   get full() { return !this.left.length; }
 
-  // Makes one more of them, of a body that is there already. worn: the looks of the six who drink.
-  // In medium quality the student bodies that miss are asked for, one after the other and without hurry: the race does not wait.
+  // Makes one more of them, of a body that is there already. worn: the looks of the six who drink. False when nobody
+  // more can be made for now. As long as some are missing, the bodies of students that are not there are asked for, one after
+  // the other and without hurry: the race does not wait, and who comes once it has begun (open) walks in.
   gather(worn) {
     const spec = this.left[0];
-    if (!spec) return;
+    if (!spec) return false;
     const all = [...worn, ...this.all.map((s) => s.body.look)], times = (l) => all.filter((w) => w === l).length;
     const there = STUDENTS.filter(hasBody).sort((a, b) => times(a) - times(b));
-    if (!this.low) { const missing = STUDENTS.find((l) => !hasBody(l)); if (missing) personReady(missing, true, false); }
-    if (!there.length || times(there[0]) >= ALIKE || !personReady(there[0], false, true)) return;
+    const missing = STUDENTS.find((l) => !hasBody(l));
+    if (missing) personReady(missing, true, false);
+    if (!there.length || times(there[0]) >= ALIKE) return false;
+    if (!personReady(there[0], false, true)) return true; // their clothes are on their way to the graphics card
     this.left.shift();
     const body = new Body(there[0], spec.id, false), n = this.all.length, cup = /glass|bar/.test(spec.role) ? this.glasses.spare(this.cups++) : null;
     body.root.position.set(spec.at[0], 0, spec.at[1]);
@@ -47,7 +50,9 @@ export class Crowd {
     body.place = n;
     body.detail(Math.hypot(spec.at[0], spec.at[1] + 30) < 95 ? 1 : 2); // the head whole for those one sees from close by
     this.root.add(body.root);
-    this.all.push({ spec, body, cup });
+    body.root.visible = false; // until the first picture has placed them
+    this.all.push({ spec, body, cup, late: !!spec.way && (this.open || spec.role === 'late'), set: null, yaw: null });
+    return true;
   }
 
   // One picture. lines: of both teams as the stage keeps them, ours first; seats: the bodies of who drinks, ours first;
@@ -70,7 +75,12 @@ export class Crowd {
     const act = { clip: 'idle', at: t * 0.16 + b.place * 1.7, nod: (0.03 + 0.08 * m.heat) * Math.max(0, 1 - Math.abs(p) * 5), style: { wide: spec.clap[0] * (0.75 + 0.45 * m.heat), high: spec.clap[1] } };
 
     // on their way in: nothing else yet
-    if (spec.role === 'late' && this.walk(one, act, tick - first[spec.side], dt)) return;
+    if (one.late) {
+      one.set ??= spec.role === 'late' ? first[spec.side] + LATE.leaves : tick + 8 * b.place % 40;
+      if (this.walk(one, act, tick - one.set, dt)) return;
+      one.late = false;
+    }
+    b.root.visible = true;
 
     // whom they look at: who drinks for their team, each turning their head in their own time when the glass changes hands
     let target = seats[spec.side * 3 + drinkers[Math.min(done.length, last)]]?.root.position ?? v0.set(0, 0, 0);
@@ -104,16 +114,17 @@ export class Crowd {
     b.pose(dt, act);
   }
 
-  // Comes through the door and joins their friends. True while they walk.
+  // Comes through the door and joins their friends. True while they walk. since: ticks since they set off
   walk(one, act, since, dt) {
-    const { spec, body: b } = one, [x0, z0] = LATE.from, [x1, z1] = spec.at, far = Math.hypot(x1 - x0, z1 - z0), gone = (since - LATE.leaves) * LATE.speed;
-    b.root.visible = gone > 0;
-    if (gone >= far + 18) return false;
-    const k = clamp(gone / far), slow = smooth((far - gone) / 26); // the last steps are shorter
-    b.root.position.set(mix(x0, x1, k), 0, mix(z0, z1, k));
-    b.root.rotation.y = turned(mix(Math.atan2(x0 - x1, z0 - z1), turnOf(spec), smooth((gone - far + 14) / 30)));
-    if (gone < far) Object.assign(act, { clip: 'walk', speed: 58 * (0.45 + 0.55 * slow), look: 0, nod: 0 });
-    b.pose(dt, act);
+    const { spec, body: b, cup } = one, now = onTheWay(spec, since * LATE.speed);
+    b.root.visible = since > 0;
+    if (cup) cup.shown = false; // their glass is only drawn once they stand still
+    if (!now) { b.root.position.set(spec.at[0], 0, spec.at[1]); b.root.rotation.y = turnOf(spec); return false; }
+    const slow = smooth(now.left / 26), want = now.left < 14 ? turnOf(spec) : now.turn; // the last steps are shorter, and turn to the table
+    one.yaw = one.yaw === null ? want : one.yaw + turned(want - one.yaw) * (1 - Math.exp(-dt * 7));
+    b.root.position.set(now.at[0], 0, now.at[1]);
+    b.root.rotation.y = one.yaw;
+    b.pose(dt, { ...act, clip: 'walk', speed: 58 * (0.45 + 0.55 * slow), look: 0, nod: 0 });
     return true;
   }
 

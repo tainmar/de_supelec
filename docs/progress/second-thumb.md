@@ -5,7 +5,7 @@ priority: P2
 domain: bugs
 gpu: no
 assignee: JustinPar
-merged: 2027-01-01 04:10
+merged: 2027-01-01 04:00
 files: client/touch.js, client/guide.js, client/main.js, client/style.css, tools/check/scenarios.mjs
 ---
 
@@ -34,5 +34,5 @@ A phone makes no click as long as another finger is down. Found with « Passer �
 ## Proof
 
 - `invitation` (two fingers), `twice` and `exam` in `npm run check`: each of them failed before its change.
-- The whole check with the graphics card, with `talk-choices` on top: 61 steps of 61.
+- The whole check with the graphics card, with `talk-choices` on top: 61 steps of 61 before the list of exams changed, then 59. The two others, `invitation` and `questions`, looked before the page had had the time to answer; they wait for it now, and passed five times in a row.
 - The QA pressed « Rejoindre » with the stick held, slid off it, and tapped twice in the same place 0.06 to 0.5 s apart on the exam and on the old computer: nothing opened that was not meant. It asked for the subjects that one could not see.

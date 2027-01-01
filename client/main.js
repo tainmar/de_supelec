@@ -53,6 +53,7 @@ import { AirPass } from './render/air.js';
 import { Games, asked } from './games/index.js';
 import { ball } from './football/kit.js';
 import { Guide, isNewcomer } from './guide.js';
+import { Offer } from './press.js';
 import { Version } from './version.js';
 import { Link } from './link.js';
 import { Back, setAddress } from './back.js';
@@ -1103,7 +1104,12 @@ document.addEventListener('keydown', (e) => {
   if (e.repeat) return;
   if (e.code === LAYOUTS[layout].team && !S.stroll) { openTeamMenu(); return; }
   switch (e.code) {
-    case 'KeyE': if (useCampus()) e.preventDefault(); else useTap = true; break; // or the chat would start with an E
+    case 'KeyE': {
+      const action = meant();
+      if (useCampus(action)) e.preventDefault(); // or the chat would start with an E
+      else if (action || !offer.kind) useTap = true;
+      break;
+    }
     case 'KeyV': if (S.stroll) { S.firstPerson = !S.firstPerson; document.documentElement.classList.toggle('eyes', S.firstPerson); } break;
     case 'Digit1': S.slotReq = 1; break;
     case 'Digit2': S.slotReq = 2; break;
@@ -1143,7 +1149,10 @@ const touch = new TouchControls({
   },
   onPress(name) {
     switch (name) {
-      case 'action': if (S.pred && availableAction(S.pred) !== 'write' && !useCampus() && useLabels[availableAction(S.pred)]) useTap = true; break;
+      case 'action':
+        pressed = { action: meant(), mate: S.mate };
+        if (pressed.action !== 'write' && !useCampus(pressed.action) && useLabels[pressed.action]) useTap = true;
+        break;
       case 'menu': pauseGame(); break;
       case 'quests': openQuests(); break;
       case 'buy': openBuyMenu(); break;
@@ -1159,12 +1168,20 @@ const touch = new TouchControls({
   onRelease(name, ms) {
     if (name === 'score' && ms > 350) $('scoreboard').classList.add('hidden');
     if (name === 'chat') openChat(false); // on release: iOS refuses to open its keyboard before that
-    if (name === 'action' && S.pred && availableAction(S.pred) === 'write') writeToMate();
+    if (name === 'action' && pressed?.action === 'write' && ms < Infinity) writeTo(pressed.mate);
   },
   onTap() { if (!S.alive) cycleSpectate(1); },
   watching: () => !S.alive && !!S.spectateId,
 });
 const autoFire = new AutoFire();
+const offer = new Offer(); // what the button of the moment says on the campus
+let pressed = null; // { action, mate }: what the thumb that is on it came for
+
+// What a press of that button means now, or null.
+function meant() {
+  if (!S.pred || anyMenuOpen()) return null;
+  return S.stroll ? offer.pressed(performance.now()) : availableAction(S.pred);
+}
 
 function turnView(dyaw, dpitch) {
   S.yaw = (((S.yaw + dyaw) % 360) + 360) % 360;
@@ -1290,8 +1307,10 @@ function campusAction(st) {
     if (d < PIZZA_REACH && Math.abs(dz) < 50 && Math.cos(S.yaw * DEG) * dx + Math.sin(S.yaw * DEG) * dy > d * 0.5) return 'pizza';
   }
   S.mini = games.near(origin);
-  if (guide.arrived && S.mini) return 'game'; // they came to play: the one who brought them has nothing to add
+  if (!S.mini) guide.brought = null;
+  if (guide.arrived && S.mini) return 'game';
   S.person = people.nearest(origin, S.yaw, serverNow());
+  if (guide.brought && guide.brought === S.person) S.person = null; // they came to play: that one has nothing to add
   S.mate = playerAhead(origin, S.person);
   if (S.mate !== null) return 'write';
   if (S.person) return 'talk';
@@ -1300,8 +1319,9 @@ function campusAction(st) {
   if (S.watch) return S.watch.lipdub ? 'lipdub' : 'lists';
   return through ? 'gate' : amphiAction(S.world, st); // the back turned to it, somebody to talk to comes first
 }
-function writeToMate() {
-  S.faceTo = { pos: S.bodies.get(S.mate).pos, until: performance.now() + 1500 };
+function writeTo(mate) {
+  const to = S.bodies.get(mate);
+  if (to) S.faceTo = { pos: to.pos, until: performance.now() + 1500 };
   openChat(false);
 }
 function actionLabel(action) {
@@ -1312,8 +1332,7 @@ const GATE_LABELS = { rennes: 'Partir au campus de Rennes', campus: 'Rentrer au 
 function listsLabel(year) { return `Listes ${year} : ${listsOf(YEARS.find((y) => y.year === year)).map((id) => LISTS[id].name).join(' et ')}`; }
 
 // Does what the contextual button says when it is not the server's business. Returns whether it did.
-function useCampus() {
-  const st = S.pred, action = st && !anyMenuOpen() && availableAction(st);
+function useCampus(action) {
   if (action === 'pc') {
     unlockPointer();
     keys.clear();
@@ -1345,7 +1364,7 @@ function useCampus() {
     showScreen('listsMenu');
     if (action === 'lipdub') listsMenu.showLipdub(); else listsMenu.showYears(S.watch.year);
     audio.ui();
-  } else if (action === 'write') writeToMate();
+  } else if (action === 'write') writeTo(S.mate);
   else if (action === 'pizza') sendSurely({ t: 'pizza' });
   else if (action === 'talk') {
     sendSurely({ t: 'talk', n: S.person.id });
@@ -2614,6 +2633,7 @@ function updateHud(now, dt) {
   }
   if (aim) hud.aimName(playerName(aim) + (awayNote(aim) && ' (absent)'), playerTeam(aim), playerTeam(aim) === S.team);
   else hud.useHint(!S.touch && S.alive && st && inGame() && actionLabel(availableAction(st)));
+  offer.is(S.stroll && S.alive && st ? availableAction(st) : null, performance.now());
   if (S.touch) updateTouchHud();
   if (guide.on && S.stroll) guide.update(dt, S.alive && st && !anyMenuOpen() && !S.chatOpen ? { pos: st.origin, yaw: S.yaw, speed: Math.hypot(st.velocity[0], st.velocity[1]), action: availableAction(st), person: S.person } : null, camera);
 }
@@ -2790,5 +2810,5 @@ function frame(now) {
 requestAnimationFrame(frame);
 
 // Debug hook for testing (state is client-side only; the server stays authoritative).
-if (params.get('debug') === '1') window.__S = Object.assign(S, { leaveOut, people, guide, quests, games, effects, renderer, composer, camera, setCameraFrom, settings, quality, sharpness });
+if (params.get('debug') === '1') window.__S = Object.assign(S, { leaveOut, people, guide, offer, quests, games, effects, renderer, composer, camera, setCameraFrom, settings, quality, sharpness });
 if (window.__S) Object.defineProperty(window.__S, 'foot', { get: () => games.get('football') }); // what the checks look at

@@ -22,11 +22,11 @@ test('the first minute is for those who have never been here, and came for no ot
 });
 
 // Plays the same thing for a while, ten pictures a second. at: moves from the picture before, turn: degrees per second.
-function live(lesson, seconds, { speed = 0, turn = 0, away = 200, waits = false, line = false, action = null } = {}) {
+function live(lesson, seconds, { speed = 0, turn = 0, away = 200, waits = false, line = false, beyond = false, action = null } = {}) {
   const me = lesson.me ??= { pos: [0, 0, 0], yaw: 0 }, seen = [];
   for (let t = 0; t < seconds; t += 0.1) {
     me.pos[0] += speed * 0.1; me.yaw = (me.yaw + turn * 0.1 + 360) % 360;
-    const g = lesson.step(0.1, { ...me, speed, away, waits, line, action });
+    const g = lesson.step(0.1, { ...me, speed, away, waits, line, beyond, action });
     if (seen.at(-1) !== g) seen.push(g);
   }
   return seen;
@@ -97,6 +97,18 @@ test('the door, the race and the pitch: what the button of the moment does decid
   l.stage = 'there';
   assert.equal(live(l, 3).at(-1), 'pitch');
   assert.equal(live(l, 1, { action: 'game' }).at(-1), 'play');
+});
+
+test('a door that shut between the two: one opens it, whatever else there was to say', () => {
+  const l = new Lesson(), shut = { away: 500, beyond: true, action: 'open' };
+  l.stage = 'run';
+  assert.equal(live(l, 2).at(-1), 'run');
+  assert.deepEqual(live(l, 1, shut), [null, 'open'], 'and not to run against it');
+  assert.deepEqual(live(l, 1, { away: 500 }).at(-1), 'run', 'nobody is congratulated for that');
+  assert.equal(live(l, 1, { ...shut, line: true }).at(-1), 'open', 'the light on the floor goes through it');
+  assert.equal(live(l, 1, { ...shut, line: true, beyond: false }).at(-1), 'line', 'another door, beside them');
+  l.stage = 'lead';
+  assert.equal(live(l, 2, shut).at(-1), 'open');
 });
 
 test('coming back elsewhere, or north again, is neither a walk nor a look around', () => {

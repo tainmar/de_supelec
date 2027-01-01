@@ -1312,10 +1312,9 @@ export const SCENARIOS = {
     for (const name of names) {
       // somebody writes while the game is coming: it puts the line away, or the hidden field would take the keys of the game
       await phone.frames(2);
-      await phone.page.evaluate((name) => { window.__S.games.play(name); }, name);
       await phone.page.keyboard.press('KeyY');
-      await phone.page.evaluate(() => { document.getElementById('chatInput').value = 'À demain'; });
       assert.ok(await phone.visible('#chatLine'), 'the line of the chat');
+      await phone.page.evaluate((name) => { document.getElementById('chatInput').value = 'À demain'; window.__S.games.play(name); }, name);
       await phone.until((name) => { const { games } = window.__S; return games.current === games.get(name) && games.current.score(); }, { seconds: 30, arg: name });
       assert.deepEqual(await phone.page.evaluate(() => [window.__S.chatOpen, document.getElementById('chatLine').classList.contains('hidden'), document.activeElement.id, document.getElementById('chatInput').value]), [false, true, '', 'À demain'], `the chat under ${name}`);
       await phone.page.evaluate(() => { document.getElementById('chatInput').value = ''; window.__S.games.leave(); });

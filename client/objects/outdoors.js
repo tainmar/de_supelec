@@ -74,18 +74,16 @@ function smallGoal(m) {
   m.use(STEEL); for (const x of [-118, 118]) m.tube([[x, 1, 79], [x, 34, 0]], 0.9, 6);
 }
 
-// A line of chalk on the grass, along x. look: its length, and 'dashed'. The mower and the boots have worn it: its edges waver and
-// the grass comes through here and there.
-const CHALK = 1.1; // over the lawn, for the two not to flicker from afar
+// A line of chalk on the grass, along x. look: its length, and 'dashed'. How worn it is comes from its picture: see chalk in
+// ../render/materials.js, which lies on the grass as a veil and fades from afar instead of flickering.
+const VEIL = { wide: 18, long: 144, over: 1.1 }; // what the picture covers, and its height over the lawn
 function pitchLine(m, r, look) {
-  const [size, how] = look.split(' '), long = Number(size), step = how ? 79 : 60, n = Math.round(long / step);
-  m.use(WHITE);
-  let from = 3 + r() * 0.8;
+  const [size, how] = look.split(' '), long = Number(size), n = how ? Math.round(long / 79) : 1, full = how ? 0.5 : 1, slip = r();
+  m.use('chalk');
   for (let i = 0; i < n; i++) {
-    const to = 3 + r() * 0.8, x0 = (i / n - 0.5) * long, x1 = ((i + (how ? 0.5 : r() < 0.16 ? 0.86 : 1)) / n - 0.5) * long;
-    const [a, b, c, d] = [[x0, -from], [x1, -to], [x1, to], [x0, from]].map(([x, y]) => m.vertex([x, y, CHALK], [0, 0, 1]));
+    const from = (i / n - 0.5) * long, to = from + (long / n) * full, y = VEIL.wide / 2;
+    const [a, b, c, d] = [[from, -y, 0], [to, -y, 0], [to, y, 1], [from, y, 1]].map(([x, y, u]) => m.vertex([x, y, VEIL.over], [0, 0, 1], [u, x / VEIL.long + slip]));
     m.b.idx.push(a, b, c, a, c, d);
-    from = to;
   }
 }
 

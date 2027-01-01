@@ -778,12 +778,6 @@ G.blankBoard = (ctx, w, h, seed) => {
   frame(ctx, w, h, Math.max(2, h * 0.03), '#bdb9ae');
 };
 
-G.signClub = (ctx, w, h) => {
-  signBase(ctx, w, h, '#3d6b35', '#e8e2c8');
-  text(ctx, 'CLUB', w * 0.5, h * 0.32, h * 0.22, '#f3ecd0');
-  text(ctx, 'NAIN', w * 0.5, h * 0.66, h * 0.3, '#f3ecd0');
-};
-
 G.signScore = (ctx, w, h) => {
   signBase(ctx, w, h, '#111', '#555');
   text(ctx, 'HOME', w * 0.27, h * 0.22, h * 0.12, '#bbb', { weight: '700' });
@@ -1275,7 +1269,6 @@ const MAP = {
   teamenjoy: (c, w, h, s) => G.corkBoard(c, w, h, s),
   bearingpoint: (c, w, h, s) => G.blankBoard(c, w, h, s),
   ...Object.fromEntries(['enjoy', 'enjoyblak', 'enjoymirror', 'enjoyblakmirror'].map((n) => [n, (c, w, h, s) => G.plaster(c, w, h, s, hex('#e6e0d2'))])),
-  clubnain: (c, w, h) => G.signClub(c, w, h),
   score: (c, w, h) => G.signScore(c, w, h),
   horloge: (c, w, h) => G.signClock(c, w, h),
   pano: (c, w, h) => G.signPano(c, w, h),

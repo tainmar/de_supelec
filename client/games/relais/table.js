@@ -12,6 +12,32 @@ export const TABLE = { long: 104, deep: 36, high: 29.4 };
 export const SEATS = [-29, 0, 29];     // where the three of a team stand along the table, from the first to drink to the last
 export const STAND = 26;               // and how far from its middle
 export const GLASS = { high: 5.4, wide: 1.7, narrow: 1.35, thick: 0.45 }; // a large one: it must be seen on a phone
+// What a glass holds lies level whatever the glass does. side, up: the vertical as the glass sees it, across and along it. What is
+// under the height `to` of that vertical, slice by slice.
+const SLICES = 14, { high: H, wide: R1, narrow: R0, thick: FOOT } = GLASS, wall = (y) => R0 + (R1 - R0) * (y / H);
+function under(side, up, to) {
+  let sum = 0;
+  for (let i = 0; i < SLICES; i++) {
+    const y = FOOT + (H - FOOT) * (i + 0.5) / SLICES, r = wall(y) - 0.06, d = side < 1e-4 ? (up * y < to ? r : -r) : (to - up * y) / side;
+    sum += d <= -r ? 0 : d >= r ? Math.PI * r * r : r * r * (Math.PI - Math.acos(d / r)) + d * Math.sqrt(r * r - d * d);
+  }
+  return sum;
+}
+const ALL = under(0, 1, H * 0.86); // served
+// How high the surface is along the vertical, with that share of a full glass in it.
+function surface(side, up, left) {
+  let low = -R1 * side + Math.min(0, up * H) - 0.1, top = R1 * side + Math.max(0, up * H) + 0.1;
+  for (let i = 0; i < 16; i++) { const c = (low + top) / 2; if (under(side, up, c) < left * ALL) low = c; else top = c; }
+  return (low + top) / 2;
+}
+// How far a glass is tilted (rad) for what is left in it to come to its edge, and no further.
+const TILTS = Array.from({ length: 33 }, (_, i) => {
+  let low = 0, top = 1.75;
+  for (let n = 0; n < 14; n++) { const a = (low + top) / 2; if (under(Math.sin(a), Math.cos(a), Math.cos(a) * H - Math.sin(a) * R1) > i / 32 * ALL) low = a; else top = a; }
+  return low;
+});
+export function tiltFor(left) { const k = Math.min(31.999, Math.max(0, left * 32)), i = Math.floor(k); return TILTS[i] + (TILTS[i + 1] - TILTS[i]) * (k - i); }
+
 const SIDES = 16, COUNT = 12, SPARE = 4; // spare glasses: in the hands of those who watch with a drink
 
 // The two glasses of each, in front of them: to the right (their right hand), towards the table. Full, then once empty.
@@ -150,7 +176,7 @@ export class Glasses {
       const from = g * ring * 2;
       for (let k = 0; k < SIDES; k++) {
         const n = (k + 1) % SIDES;
-        index.push(from + k, from + n, from + ring + n, from + k, from + ring + n, from + ring + k, from + ring + k, from + ring + n, from + 2 * ring - 1);
+        index.push(from + k, from + n, from + ring + n, from + k, from + ring + n, from + ring + k, from + ring + k, from + ring + n, from + 2 * ring - 1, from + n, from + k, from + ring - 1);
       }
       for (let k = 0; k < ring * 2; k++) color.push(...(k < ring ? a : b).toArray());
     }
@@ -194,23 +220,37 @@ export class Glasses {
   spare(n) { return this.all[COUNT + n] ?? null; }
 
   draw() {
-    const { position: P, normal: N } = this.drink.geometry.attributes, ring = SIDES + 1, { high, thick, wide, narrow } = GLASS, room = high * 0.86 - thick;
+    const { position: P, normal: N } = this.drink.geometry.attributes, ring = SIDES + 1;
     this.all.forEach((g, i) => {
       this.cups.setMatrixAt(i, m4.compose(g.at, g.turn, g.shown ? white1 : none));
       up.set(0, 1, 0).applyQuaternion(q.copy(g.turn).invert()); // the vertical, as the glass sees it
-      const from = i * ring * 2, level = thick + room * g.left, steep = Math.max(up.y, 0.2), dry = g.left < 0.01 || !g.shown;
+      const from = i * ring * 2, dry = g.left < 0.01 || !g.shown, side = Math.hypot(up.x, up.z), gx = side > 1e-4 ? up.x / side : 0, gz = side > 1e-4 ? up.z / side : 0;
+      const to = dry ? 0 : surface(side, up.y, g.left), middle = [0, 0, 0, 0, 0, 0];
       const put = (n, x, y, z, nx, ny, nz) => {
         v.set(x, y, z).applyQuaternion(g.turn).add(g.at); P.setXYZ(n, v.x, v.y, v.z);
         v.set(nx, ny, nz).applyQuaternion(g.turn); N.setXYZ(n, v.x, v.y, v.z);
       };
       for (let k = 0; k < SIDES; k++) {
-        const a = (k / SIDES) * 2 * Math.PI, sx = Math.sin(a), sz = Math.cos(a), low = dry ? 0 : narrow - 0.12;
-        const y = dry ? thick : Math.min(high - 0.1, Math.max(thick, level - (sx * up.x + sz * up.z) * wide / steep)), r = dry ? 0 : low + (wide - narrow) * (y / high);
-        put(from + k, sx * low, thick * 0.9, sz * low, sx, 0, sz);
-        put(from + ring + k, sx * r, y, sz * r, up.x, up.y, up.z);
+        const a = (k / SIDES) * 2 * Math.PI, sx = Math.sin(a), sz = Math.cos(a), r0 = R0 - 0.1;
+        let x = sx * r0, z = sz * r0, tx = x, ty = FOOT, tz = z;
+        const above = x * up.x + z * up.z + FOOT * up.y - to; // how far the foot of this side is out of it
+        if (dry) x = z = tx = tz = 0;
+        else if (above > 0 && side > 1e-4) { // dry on this side: the surface ends on the bottom, straight across it
+          x -= gx * above / side; z -= gz * above / side;
+          const far = Math.max(1, Math.hypot(x, z) / r0);
+          tx = x /= far; tz = z /= far;
+        } else {
+          const across = sx * up.x + sz * up.z;
+          ty = Math.min(H - 0.06, Math.max(FOOT, (to - across * r0) / Math.max(0.02, up.y + across * (R1 - R0) / H)));
+          if (up.y + across * (R1 - R0) / H <= 0.02) ty = H - 0.06; // upside down: wet up to the edge
+          tx = sx * (wall(ty) - 0.1); tz = sz * (wall(ty) - 0.1);
+        }
+        put(from + k, x, FOOT, z, sx, 0, sz);
+        put(from + ring + k, tx, ty, tz, up.x, up.y, up.z);
+        [x, FOOT, z, tx, ty, tz].forEach((c, n) => { middle[n] += c / SIDES; });
       }
-      put(from + ring - 1, 0, thick, 0, 0, -1, 0);
-      put(from + 2 * ring - 1, 0, dry ? thick : level, 0, up.x, up.y, up.z);
+      put(from + ring - 1, middle[0], middle[1], middle[2], 0, -1, 0);
+      put(from + 2 * ring - 1, middle[3], middle[4], middle[5], up.x, up.y, up.z);
     });
     this.stain();
     P.needsUpdate = N.needsUpdate = this.cups.instanceMatrix.needsUpdate = true;

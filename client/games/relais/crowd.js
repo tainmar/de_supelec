@@ -156,9 +156,9 @@ export class Crowd {
     cup.left = 0.62 - 0.1 * Math.min(4, Math.floor((t + spec.id * 37) / every));
     act.reach = 1;
     act.back = 0.16 * sip;
-    act.glass = ({ mouth, top }) => {
-      const o = { at: new THREE.Vector3(7.5, mouth.y - 15.5, -9.5), turn: new THREE.Quaternion() };
-      if (sip > 0.001) { const lips = atMouth(mouth, 0.85, { at: v0, turn: q0 }); o.at.lerp(lips.at, sip); o.turn.slerp(lips.turn, sip); }
+    act.glass = (head) => {
+      const { mouth, top } = head, o = { at: new THREE.Vector3(7.5, mouth.y - 15.5, -9.5), turn: new THREE.Quaternion() };
+      if (sip > 0.001) { const lips = atMouth(head, 0.85, { at: v0, turn: q0 }); o.at.lerp(lips.at, sip); o.turn.slerp(lips.turn, sip); }
       if (up > 0.001) { o.at.lerp(v0.set(11, top.y + 3, -5), up * (1 - sip)); }
       b.root.updateMatrix();
       cup.at.copy(o.at).applyMatrix4(b.root.matrix);

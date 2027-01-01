@@ -3,15 +3,20 @@
 import * as THREE from '/vendor/three.module.js';
 import { Person } from '../../render/players.js';
 import { GLASS } from './table.js';
+import { faceOf } from './face.js';
+import { holdOf } from './hold.js';
 
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
 const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), still = new THREE.Quaternion();
-const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3();
+const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
 
 // How a hand is held: where the fingers and the thumb point, and where the elbow goes.
 const vec = (...a) => new THREE.Vector3(...a);
-const GRIP = { fingers: vec(-0.42, -0.05, -1), thumb: vec(-0.25, 1, 0.1), elbow: vec() };                      // around a glass, in the space of the glass
-const ELBOW = [vec(1, -0.8, 0.45), vec(0.75, -1, -0.35), vec(1, -0.15, 0.1)];                                    // below the chest, at the mouth, over the head
+// Around a glass, in its space: the palm comes from the front right, as far round as AROUND (rad), at that height, the thumb up.
+const AROUND = 0.75, HOLD = GLASS.high * 0.4, THICK = 0.9;                                                      // THICK: from the bones of a hand to its skin, about: hold.js measures it
+const OUT = vec(Math.cos(AROUND), 0, -Math.sin(AROUND)), GRIP = { fingers: vec(-Math.sin(AROUND), 0, -Math.cos(AROUND)), thumb: vec(0, 1, 0), elbow: vec() };
+// Where a wrist is at ease: the forearm comes a little from the back of the hand, and from below.
+const EASE = { back: 0.3, below: 0.55, heavy: 3 }; // heavy: how much lower than that the elbow hangs, in units
 const CLAP = {
   R: { fingers: vec(-0.12, 0.75, -0.7), thumb: vec(-0.2, 0.5, 0.8), elbow: vec(0.8, -1, 0.1) },
   L: { fingers: vec(0.12, 0.6, -0.8), thumb: vec(0.2, 0.6, 0.7), elbow: vec(-0.8, -1, 0.1) },
@@ -31,7 +36,9 @@ export class Body extends Person {
     if (own) this.inner.scale.setScalar(1 / 2.54); else super.colour();
     this.ease = { reach: 0, clap: 0, lean: 0, table: 0, up: 0, wipe: 0, droop: 0, yaw: 0, hop: 0 }; // from one pose to the next, never at once
     this.carry(new THREE.Group()); // measures the bones; what the right hand holds
-    this.head = { mouth: new THREE.Vector3(), top: new THREE.Vector3() };
+    this.face = faceOf(this); // and where the lips are
+    this.head = { mouth: new THREE.Vector3(), top: new THREE.Vector3(), turn: new THREE.Quaternion() };
+    this.held = holdOf(this, GLASS, GRIP, PALM, OUT); // and how the right hand closes on a glass
     this.headHigh = this.placeOf(this.bones.Head, v0).y; // standing straight; `tall` is a share, of Person
     const arms = ['L', 'R'].flatMap((s) => [`${s}_UpperArm`, `${s}_Forearm`, `${s}_Hand`]);
     this.kept = ['Spine1', 'Spine2', 'Neck', 'Head', ...arms].map((n) => [this.bones[n], this.bones[n].quaternion.clone()]);
@@ -49,13 +56,29 @@ export class Body extends Person {
     this.setTurn(bone, q0.setFromAxisAngle(axis, angle).multiply(this.turnOf(bone, q1)).clone());
   }
 
-  // Takes an arm from the clip to a place, w of the way. How far the fingers are closed: shut.
+  // Takes an arm from the clip to a place, w of the way. shut: how far the fingers are closed, or how each of their bones turns.
   arm(s, w, how, point, turn, shut) {
-    for (const [bone, closed, open] of this.rest[s].fingers) bone.quaternion.copy(open).slerp(closed, 0.22 + (shut - 0.22) * w);
+    for (const [bone, closed, open] of this.rest[s].fingers) {
+      if (shut.get?.(bone)) bone.quaternion.copy(open).slerp(closed, 0.22).slerp(shut.get(bone), w);
+      else bone.quaternion.copy(open).slerp(closed, 0.22 + ((shut.get ? 0.5 : shut) - 0.22) * w);
+    }
     if (w < 0.001) return;
     const arm = this.rest[s], bones = [arm.upper, arm.fore, arm.hand].map((n) => this.bones[n]), was = bones.map((b) => b.quaternion.clone());
-    this.hand(s, how, point, turn);
+    this.palm(s, how, point, turn);
     bones.forEach((b, i) => { q2.copy(b.quaternion); b.quaternion.copy(was[i]).slerp(q2, w); });
+  }
+
+  // The palm exactly there. Somebody broad or tall has arms whose length changes with where they point: the first try misses by
+  // up to an inch, and the second one corrects it.
+  palm(s, how, point, turn) {
+    const hand = this.bones[this.rest[s].hand], { position } = this.gun, was = position.clone();
+    const wrist = point.clone().applyQuaternion(turn).add(was).addScaledVector(v3.copy(how.fingers).normalize().applyQuaternion(turn), -WRIST);
+    for (let n = 0; n < 3; n++) {
+      this.hand(s, how, point, turn);
+      if (v3.copy(wrist).sub(this.placeOf(hand, v4)).lengthSq() < 0.001) break;
+      position.add(v3);
+    }
+    position.copy(was);
   }
 
   // What they do, for one picture. All shares go from 0 to 1.
@@ -82,7 +105,8 @@ export class Body extends Person {
 
     // where the mouth and the top of the head are now
     const head = this.placeOf(this.bones.Head, v0), way = this.turnOf(this.bones.Head, q1).multiply(q2.copy(this.rest.Head).invert());
-    this.head.mouth.copy(MOUTH).applyQuaternion(way).add(head);
+    this.head.turn.copy(way);
+    this.head.mouth.copy(this.face.lips).applyQuaternion(way).add(head);
     this.head.top.copy(TOP).applyQuaternion(way).add(head);
 
     const placed = typeof glass === 'function' ? glass(this.head) : glass, hold = this.gun.position;
@@ -90,13 +114,19 @@ export class Body extends Person {
       hold.set(0, 0, 0);
       this.arm('R', e.wipe, WIPE, v1.copy(this.head.mouth).add(v2.set(6 - 5.5 * (wipe ?? 1), -0.2, -2.1)), still, 0.45);
     } else if (placed && e.reach > 0.001) {
-      const up = clamp((placed.at.y - 38) / 12), over = clamp((placed.at.y - this.head.mouth.y - 3) / 6); // how high the glass is
-      GRIP.elbow.lerpVectors(ELBOW[0], ELBOW[1], up).lerp(ELBOW[2], over);
       hold.copy(placed.at);
-      this.arm('R', e.reach, GRIP, v1.copy(PALM), placed.turn, 0.62);
+      this.grasp(e.reach, placed);
     } else this.clapping('R', clap);
     if (e.table > 0.02) { hold.set(0, 0, 0); this.arm('L', e.table, FLAT, rest ? v1.copy(rest) : v1.set(-8.5, 30.4, -10), still, 0.12); } else this.clapping('L', clap);
     this.gun.position.set(0, 0, 0);
+  }
+
+  // The right hand around a glass. The elbow goes where the wrist is at ease, as far as the arm lets it.
+  grasp(w, { at, turn }) {
+    const { upper, l2 } = this.rest.R, wrist = v0.copy(this.held.palm).addScaledVector(GRIP.fingers, -WRIST).applyQuaternion(turn).add(at);
+    const fore = v1.copy(GRIP.fingers).addScaledVector(OUT, -EASE.back).addScaledVector(Y, EASE.below).normalize().applyQuaternion(turn);
+    GRIP.elbow.copy(wrist).addScaledVector(fore, -l2).sub(this.placeOf(this.bones[upper], v2)).y -= EASE.heavy;
+    this.arm('R', w, GRIP, v1.copy(this.held.palm), turn, this.held.bones);
   }
 
   clapping(s, apart) {
@@ -117,12 +147,15 @@ export class Body extends Person {
   }
 }
 
-const MOUTH = vec(0, 2.3, -4.2), TOP = vec(0, 7.2, -0.6); // from the bone of the head, at rest
-const PALM = vec(GLASS.narrow + 0.75, GLASS.high * 0.46, 0.35); // from the foot of the glass
+const TOP = vec(0, 7.2, -0.6); // from the bone of the head, at rest
+const WRIST = 3.1;           // from the wrist to the palm (players.js)
+const PALM = vec(0, HOLD, 0).addScaledVector(OUT, GLASS.narrow + THICK).addScaledVector(GRIP.fingers, 0.3); // from the foot of the glass
+export const RIM = vec(0, GLASS.high - 0.12, GLASS.wide - 0.05); // what the lips hold
 
-// Where a glass is when one drinks: the edge at the mouth, tilted by that much (rad).
-export function atMouth(mouth, tilt, out) {
-  out.turn.setFromAxisAngle(X, tilt);
-  out.at.copy(mouth).sub(v2.set(0, GLASS.high - 0.35, GLASS.wide * 0.7).applyQuaternion(out.turn));
+// Where a glass is when one drinks: its rim between the lips, turned like the head, tilted by that much (rad).
+export function atMouth({ mouth, turn }, tilt, out) {
+  const ahead = v2.set(0, 0, -1).applyQuaternion(turn);
+  out.turn.setFromAxisAngle(Y, Math.atan2(-ahead.x, -ahead.z)).multiply(q2.setFromAxisAngle(X, tilt));
+  out.at.copy(mouth).sub(v2.copy(RIM).applyQuaternion(out.turn));
   return out;
 }

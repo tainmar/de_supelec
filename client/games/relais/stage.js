@@ -5,8 +5,8 @@ import { personReady } from '../../render/players.js';
 import { quality } from '../../state.js';
 import { nightfall } from '../../render/evening.js';
 import { CHOKED, held } from './rules.js';
-import { EMPTY, FULL, GLASS, SEATS, STAND, spot } from './table.js';
-import { Body, atMouth, clamp, smooth } from './people.js';
+import { EMPTY, FULL, GLASS, SEATS, STAND, spot, tiltFor } from './table.js';
+import { Body, RIM, atMouth, clamp, smooth } from './people.js';
 import { Crowd } from './crowd.js';
 
 const SIP = 5, SLAM = 12;                 // ticks: how long the glass stays tilted for the last sip, and until it hits the table
@@ -19,6 +19,8 @@ const PATIENCE = 9000;                    // ms for a body to come; then another
 const VIEW = [{ from: [-38, 104, 112], to: [4, 47, -14], across: 172, all: 184 }, { from: [-34, 112, 108], to: [0, 50, -14], across: 72, all: 100 }];
 const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), q0 = new THREE.Quaternion();
 const mix = (a, b, k) => a + (b - a) * k;
+const DRAINED = 1.72;                     // rad: how far the glass is tilted for the last drop
+const thrown = (tilt) => 0.62 * Math.max(0, tilt - 0.62); // the head goes back with the glass: past that, the glass would be in the nose
 
 // What happened to each glass of one team, kept from the news of the race: when it was taken, when it was finished.
 class Line {
@@ -180,7 +182,7 @@ export class Stage {
       const put = { at: table, turn: new THREE.Quaternion() };
       world(put);
       const since = tick - g.from, sip = g.sips.at(-1), k = sip ? tick - sip.tick : Infinity, level = line.level(i, tick);
-      const pouring = Math.atan2(GLASS.high * (1 - 0.86 * level), GLASS.wide * 1.1), gulp = smooth(k / 4) * (sip?.over ? 1 : 1 - smooth((k - 13) / 11)); // a long gulp does not stop
+      const pouring = tiltFor(level), gulp = smooth(k / 4) * (sip?.over ? 1 : 1 - smooth((k - 13) / 11)); // a long gulp does not stop
       const done = g.to === null ? -1 : tick - g.to;
       if (done < 0 && since < 0) { // the hand is on it: ready
         act.lean = 0.27; act.table = 1; act.look = open + (act.look - open) * 0.8;
@@ -193,21 +195,24 @@ export class Stage {
         const lift = clamp(i === team.glass ? team.beat - this.rules.windows[2] - g.from : LIFT, 4, LIFT), up = smooth(since / lift); // at the lips for the first gulp, even an early one
         g.lift = lift;
         act.lean = 0.27 * (1 - up);
-        act.back = up * (0.06 + 0.12 * (1 - level) + gulp * 0.1);
+        const tilt = mix(Math.max(0.2, pouring - 0.14), pouring + 0.04, gulp);
+        act.back = up * thrown(tilt);
+        act.look = open * (1 - 0.65 * up); // a glass is drunk straight ahead
         act.quick = 14;
-        act.glass = ({ mouth }) => {
-          const o = atMouth(mouth, mix(pouring * 0.8, pouring + 0.14, gulp), { at: new THREE.Vector3(), turn: new THREE.Quaternion() });
+        act.glass = (head) => {
+          const o = atMouth(head, tilt, { at: new THREE.Vector3(), turn: new THREE.Quaternion() });
           o.at.lerpVectors(put.at, o.at, up); o.at.y += 2.5 * up * (1 - up);
           o.turn.slerp(put.turn, 1 - up);
           return o;
         };
       } else {
-        const drained = 1.75, down = i === last ? smooth((done - SIP) / 17) : clamp((done - SIP) / (SLAM - SIP)) ** 1.7;
-        act.back = 0.42 * (1 - down) * smooth(done / 3) + (i === last ? 0.04 : 0);
+        const drained = mix(tiltFor(0) + 0.04, DRAINED, smooth(done / 3)), down = i === last ? smooth((done - SIP) / 17) : clamp((done - SIP) / (SLAM - SIP)) ** 1.7;
+        act.back = thrown(drained) * (1 - down) + (i === last ? 0.04 * down : 0);
+        act.look = open * (0.35 + 0.65 * down);
         act.lean = i === last ? 0 : 0.3 * down;
         act.quick = 24;
-        act.glass = ({ mouth, top }) => {
-          const o = atMouth(mouth, drained, { at: new THREE.Vector3(), turn: new THREE.Quaternion() });
+        act.glass = (head) => {
+          const { top } = head, o = atMouth(head, drained, { at: new THREE.Vector3(), turn: new THREE.Quaternion() });
           if (i === last) { // the empty glass ends on their head
             o.at.lerpVectors(o.at, v1.copy(top).setY(top.y + GLASS.high - 0.5), down);
             o.at.z -= 3 * Math.sin(down * Math.PI);
@@ -224,7 +229,7 @@ export class Stage {
         if (home && o !== put) { o.at.lerp(put.at, home); o.turn.slerp(put.turn, home); }
         if (o !== put) { // where the glass really is, in the space of the table
           // for who checks the gesture: how far the rim is from the lips between the first gulp and the slam, and how many times the glass goes up and down
-          if (g.to === null && !home && sip && tick >= Math.max(g.sips.find((n) => n.tick > -Infinity)?.tick, g.from + g.lift)) g.apart = Math.max(g.apart, v2.set(0, GLASS.high - 0.35, GLASS.wide * 0.7).applyQuaternion(o.turn).add(o.at).distanceTo(head.mouth));
+          if (g.to === null && !home && sip && tick >= Math.max(g.sips.find((n) => n.tick > -Infinity)?.tick, g.from + g.lift)) g.apart = Math.max(g.apart, v2.copy(RIM).applyQuaternion(o.turn).add(o.at).distanceTo(head.mouth));
           const y = o.at.y, m = g.moved ??= { low: y, high: y, way: 0 };
           if (m.way <= 0 && y > m.low + TRAVEL) { m.way = 1; m.high = y; g.lifts++; } else if (m.way >= 0 && y < m.high - TRAVEL) { if (m.way) g.drops++; m.way = -1; m.low = y; }
           if (m.way > 0) m.high = Math.max(m.high, y); else m.low = Math.min(m.low, y);

@@ -1521,9 +1521,9 @@ export const SCENARIOS = {
       if (way === 'hold') await new Promise((come) => held.push(come));
       await (way === 'cut' ? route.abort() : route.continue()).catch(() => {});
     });
-    const again = async () => {
+    const again = async (address = phone.page.url()) => {
       held.length = 0;
-      await phone.page.reload({ waitUntil: 'commit' });
+      await phone.page.goto(address, { waitUntil: 'commit' });
       await phone.page.waitForSelector('#campusBtn');
       await phone.until(() => !!document.getElementById('campusBtn').onclick, { seconds: 10 });
       for (let t = 0; t < 500 && !held.length; t++) await sleep(10);
@@ -1549,10 +1549,30 @@ export const SCENARIOS = {
     await shot('cut');
     assert.equal(await phone.page.textContent('#campusBtn'), 'Entrer sur le campus');
     way = 'come';
+    await phone.context.setOffline(true); // still in the tunnel: the page stays, and says so
+    await phone.page.tap('#campusBtn');
+    await phone.until(() => /Toujours/.test(document.getElementById('lobbyMsg').textContent), { seconds: 10 });
+    await phone.context.setOffline(false);
     await Promise.all([phone.page.waitForEvent('load'), phone.page.tap('#campusBtn')]);
     await phone.until(() => document.getElementById('looks').children.length > 1, { seconds: 30 }); // the game is there
     assert.equal(await phone.page.inputValue('#nameInput'), 'Tenace');
-    phone.problems = phone.problems.filter((p) => !/ERR_FAILED/.test(p)); // the file that was cut
+    // invited to a match: a tap that came first does not lead to the campus
+    way = 'hold';
+    await again(`${phone.server.url}/?debug=1&r=ABCDE`);
+    await phone.page.tap('#campusBtn');
+    way = 'come';
+    held[0]();
+    await phone.until(() => !!window.__S, { seconds: 60 });
+    await phone.seconds(1);
+    await shot('invited');
+    assert.deepEqual(await phone.page.evaluate(() => [document.getElementById('codeInput').value, !document.getElementById('pcMenu').classList.contains('hidden'), document.getElementById('joinBtn').disabled, window.__S.connected]), ['ABCDE', true, false, false]);
+    phone.problems = phone.problems.filter((p) => !/ERR_FAILED|ERR_INTERNET_DISCONNECTED/.test(p)); // the file that was cut, the tunnel
+    // a browser that cannot draw: the button does not promise for ever
+    await phone.page.addInitScript(() => { HTMLCanvasElement.prototype.getContext = () => null; });
+    await phone.page.goto(`${phone.server.url}/?debug=1`, { waitUntil: 'commit' });
+    await phone.until(() => /démarrer/.test(document.getElementById('lobbyMsg')?.textContent), { seconds: 60 });
+    assert.equal(await phone.page.textContent('#campusBtn'), 'Entrer sur le campus');
+    phone.problems = phone.problems.filter((p) => !/WebGL/.test(p));
   },
 
   // White is white, whatever the light that the floor sends up: the ceiling of the cafeteria was khaki. Low quality has its own.

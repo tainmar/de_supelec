@@ -1,4 +1,4 @@
-// Who is around the table: the six who drink, and those who clap for them. The legs play a clip of the campus, the rest is
+// Who is around the table: the six who drink, and those who watch them (crowd.js). The legs play a clip of the campus, the rest is
 // posed here, exact on the beat. The space of a body: origin at the feet, facing -z, y up, its right hand towards +x.
 import * as THREE from '/vendor/three.module.js';
 import { Person } from '../../render/players.js';
@@ -63,11 +63,14 @@ export class Body extends Person {
   //   reach: the right hand is on the glass; glass: { at, turn } in the space of the body, or a function that places it once the head is
   //   back: the head thrown back (rad); lean: over the table (rad); nod: of the head, on the beat (rad)
   //   table: the left hand is on it; up: arms in the air; wipe: the mouth, from 0 to 1 along it; droop: beaten
-  pose(dt, { clip = 'idle', clap = null, look = 0, reach = 0, glass = null, back = 0, lean = 0, nod = 0, table = 0, up = 0, wipe = null, droop = 0, hop = 0, at = 0, quick = 9 }) {
+  //   speed: of the clip, for who walks; style: { wide, high } of their claps; only: the one arm that goes up, 'L' or 'R';
+  //   rest: where the left hand lies when it is not on the table of the race; high: how much higher the arms go up
+  pose(dt, { clip = 'idle', clap = null, look = 0, reach = 0, glass = null, back = 0, lean = 0, nod = 0, table = 0, up = 0, wipe = null, droop = 0, hop = 0, at = 0, quick = 9, speed = 0, style = null, only = null, rest = null, high = 0 }) {
     const e = this.ease, to = (k, want, speed) => (e[k] += (want - e[k]) * (1 - Math.exp(-dt * speed)));
     to('reach', reach, 16); to('clap', clap === null ? 0 : 1, 7); to('lean', lean, quick); to('table', table, 7); to('up', up, 9); to('wipe', wipe === null ? 0 : 1, 12);
     to('droop', droop, 4); to('yaw', look, 6); to('hop', hop, 8);
-    this.do(clip, 0);
+    Object.assign(this, { style, only, high, wave: at });
+    this.do(clip, speed);
     for (const [bone, was] of this.kept) bone.quaternion.copy(was); // the clip only writes what it changes
     this.mixer.update(dt);
     for (const [bone, was] of this.kept) was.copy(bone.quaternion);
@@ -92,16 +95,17 @@ export class Body extends Person {
       hold.copy(placed.at);
       this.arm('R', e.reach, GRIP, v1.copy(PALM), placed.turn, 0.62);
     } else this.clapping('R', clap);
-    if (e.table > 0.02) { hold.set(0, 0, 0); this.arm('L', e.table, FLAT, v1.set(-8.5, 30.4, -10), still, 0.12); } else this.clapping('L', clap);
+    if (e.table > 0.02) { hold.set(0, 0, 0); this.arm('L', e.table, FLAT, rest ? v1.copy(rest) : v1.set(-8.5, 30.4, -10), still, 0.12); } else this.clapping('L', clap);
     this.gun.position.set(0, 0, 0);
   }
 
   clapping(s, apart) {
     const e = this.ease, side = s === 'R' ? 1 : -1, hold = this.gun.position.set(0, 0, 0);
     const chest = this.placeOf(this.bones.Spine2, v0);
-    if (e.up > 0.02 && e.up > e.clap) { this.arm(s, e.up, HIGH[s], v1.set(side * 11, chest.y + 24 + 1.5 * Math.sin(performance.now() / 90 + side), chest.z - 3), still, 0.12); return hold; }
-    const open = apart ?? 0.6;
-    this.arm(s, e.clap, CLAP[s], v1.set(side * (0.55 + 5.6 * open) - 0.8, chest.y + 1.5 - 1.2 * open, chest.z - 10.5 + 0.8 * open), still, 0.1);
+    const { style, only } = this;
+    if (e.up > 0.02 && (e.up > e.clap || only) && (!only || only === s)) { this.arm(s, e.up, HIGH[s], v1.set(side * 11, chest.y + 24 + this.high + 1.5 * Math.sin(this.wave * 1.15 + side), chest.z - 3), still, only ? 0.8 : 0.12); return hold; }
+    const open = (apart ?? 0.6) * (style?.wide ?? 1);
+    this.arm(s, e.clap, CLAP[s], v1.set(side * (0.55 + 5.6 * open) - 0.8, chest.y + 1.5 + (style?.high ?? 0) - 1.2 * open, chest.z - 10.5 + 0.8 * open), still, 0.1);
     return hold;
   }
 

@@ -1,20 +1,20 @@
 // The race as one sees it: who holds which glass at every tick, the people around the table, and the camera. Everything is a
 // function of the tick of the server, so that a gulp and a clap fall on the beat and not a picture later.
 import * as THREE from '/vendor/three.module.js';
-import { hasBody, personReady } from '../../render/players.js';
-import { LOOKS } from '/shared/campus.js';
+import { personReady } from '../../render/players.js';
+import { quality } from '../../state.js';
 import { CHOKED } from './rules.js';
 import { EMPTY, FULL, GLASS, SEATS, STAND, spot } from './table.js';
 import { Body, atMouth, clamp, smooth } from './people.js';
+import { Crowd } from './crowd.js';
 
 const SIP = 5, SLAM = 12;                 // ticks: how long the glass stays tilted for the last sip, and until it hits the table
 const LIFT = 22;                          // then the next one is up
 const AGAIN = 7;                          // for the hand of whoever drinks two in a row to go from one to the other
 const PATIENCE = 9000;                    // ms for a body to come; then another one stands in for it
 const LOW = new THREE.Vector3(1.6, -9.5, -6), LOW_TILT = 0.12; // where the glass is between two sips, from the mouth
-const CROWD = [[-73, -57, 0.5], [-45, -50, 0.18], [-14, -53, 0.05], [15, -51, -0.05], [44, -53, -0.18], [73, -56, -0.5], [-68, -8, 1.25], [70, -6, -1.25]]; // x, z, turned by
 // Lying and upright: where the camera is and looks from the place of who drinks, how much it shows across there, and at the end
-const VIEW = [{ from: [-40, 112, 106], to: [6, 52, -14], across: 158, all: 170 }, { from: [-34, 112, 108], to: [0, 50, -14], across: 72, all: 100 }];
+const VIEW = [{ from: [-38, 104, 112], to: [4, 47, -14], across: 172, all: 184 }, { from: [-34, 112, 108], to: [0, 50, -14], across: 72, all: 100 }];
 const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), q0 = new THREE.Quaternion();
 const mix = (a, b, k) => a + (b - a) * k;
 
@@ -64,11 +64,13 @@ class Line {
 export class Stage {
   // table: the one that is always there, whose glasses move here. side: the team that faces the camera
   constructor(scene, table, rules, side, phone) {
-    Object.assign(this, { table, rules, side, phone, lines: null, seats: Array(6).fill(null), looks: [], crowd: [], from: performance.now(), shakes: [0, 0], jolt: 0, eye: null, over: null, laugh: 0 });
+    Object.assign(this, { table, rules, side, phone, lines: null, seats: Array(6).fill(null), looks: [], from: performance.now(), shakes: [0, 0], jolt: 0, eye: null, over: null, laugh: 0 });
     this.root = new THREE.Group();
     this.root.position.copy(table.root.position); this.root.quaternion.copy(table.root.quaternion);
     this.root.updateMatrixWorld(true);
     scene.add(this.root);
+    // those who watch; fewer in low quality, and nobody walks in during the lesson
+    this.crowd = new Crowd(this.root, table.glasses, { low: quality?.level === 'low', lesson: rules.drinkers.length < 6 });
   }
 
   // looks: what each of the six places wears; owned: the places whose clothes are those of somebody
@@ -87,11 +89,7 @@ export class Stage {
       this.seats[i] = this.stand(look, i + 11, own, [SEATS[i % 3], this.across(i) ? STAND : -STAND, this.across(i) ? 0 : Math.PI], i);
     }
     const ready = this.seats.every(Boolean);
-    if (ready && !made && this.crowd.length < CROWD.length) { // of bodies that are there already: nothing more to download for them.
-      const n = this.crowd.length, [x, z, turn] = CROWD[n], worn = [...this.looks, ...this.crowd.map((b) => b.look)], times = (l) => worn.filter((w) => w === l).length;
-      const there = LOOKS.map(([l]) => l).filter((l) => hasBody(l) && !/^prof/.test(l)).sort((a, b) => times(a) - times(b)); // the least seen first, and nobody three times: rather a smaller crowd until others come
-      if (there.length && times(there[0]) < 2) this.crowd.push(this.stand(there[0], 40 + n * 7, false, [x, z, Math.PI + turn], n));
-    }
+    if (ready && !made) this.crowd.gather(this.looks); // of bodies that are there already, one per picture
     return ready;
   }
 
@@ -106,7 +104,12 @@ export class Stage {
   }
 
   // A new race: everybody full glasses again.
-  start(teams) { this.lines = teams.map((t) => new Line(this.rules, t)); this.over = null; this.landed = [0, 1].map((s) => this.lines[s].team.glass); }
+  start(teams) {
+    this.lines = teams.map((t) => new Line(this.rules, t));
+    this.over = null;
+    this.landed = [0, 1].map((s) => this.lines[s].team.glass);
+    this.first = teams.map((t) => (t.glass === 0 && !t.told ? t.beat : -Infinity)); // the first beat, for who has seen it from the start
+  }
   end(won, tick) { this.over = { won, tick }; }
 
   // One picture, at this tick. land(side, kept): a glass has just hit the table, handed over on the beat or not.
@@ -134,8 +137,9 @@ export class Stage {
       this.shakes[side] *= Math.exp(-dt * 7);
       for (let seat = 0; seat < 3; seat++) { const b = this.seats[side * 3 + seat]; if (b) this.play(b, line, seat, at, tick, dt); }
     });
-    const line = this.lines[this.side];
-    for (const b of this.crowd) this.cheer(b, line, tick, dt);
+    const { side } = this, ours = (all, n = 1) => [...all.slice(side * n, side * n + n), ...all.slice((1 - side) * n, (1 - side) * n + n)];
+    const over = this.over && { tick: this.over.tick, won: this.over.won === null ? null : this.over.won === side ? 0 : 1 };
+    this.crowd.draw(ours(this.lines), ours(this.seats, 3), drinkers, tick, dt, over, ours(this.first));
     glasses.draw();
   }
 
@@ -227,19 +231,6 @@ export class Stage {
     b.pose(dt, act);
   }
 
-  cheer(b, line, tick, dt) {
-    const over = this.over && tick > this.over.tick, won = over && this.over.won !== 1 - this.side, { team } = line;
-    const lost = line.glasses.find((g) => g.kept === false && tick - g.to > 8 && tick - g.to < 95), kept = line.glasses.find((g) => g.kept && tick - g.to < 40);
-    const at = this.seats[this.side * 3 + this.rules.drinkers[Math.min(team.glass, 5)]]?.root.position ?? v0.set(0, 0, 0), d = v1.copy(at).sub(b.root.position);
-    const face = Math.atan2(-d.x, -d.z) - b.root.rotation.y, look = Math.atan2(Math.sin(face), Math.cos(face));
-    const act = { look: clamp(look, -1, 1), at: tick * 0.17 + b.place * 1.7, nod: 0.07 * Math.max(0, 1 - Math.abs(line.swing(tick)) * 5) };
-    if (over && !won) act.droop = b.place % 2 ? 0.7 : 0.35;
-    else if (lost && b.place % 3) act.clip = 'laugh';
-    else if (won || kept) { act.hop = 1; if (b.place % 2) act.up = 1; else act.clap = clapping(line, tick); }
-    else act.clap = clapping(line, tick);
-    b.pose(dt, act);
-  }
-
   // Where the circle closes, in the space of the scene: by the mouth of whoever drinks, where their glass is on the beat.
   target(out) {
     const seat = this.rules.drinkers[Math.min(this.lines?.[this.side].team.glass ?? 0, 5)], b = this.seats[this.side * 3 + seat];
@@ -267,14 +258,13 @@ export class Stage {
     camera.updateMatrixWorld();
   }
 
-  // Our people whole, the others with fewer triangles.
-  spare() {
-    this.seats.forEach((b, i) => b?.detail(this.across(i) ? 2 : 1));
-    for (const b of this.crowd) b.detail(2);
-  }
+  // The six who drink are whole, hands and faces: while one plays there is little else to draw. Those who watch choose for
+  // themselves (crowd.js).
+  spare() { for (const b of this.seats) b?.detail(0); }
 
   dispose() {
-    for (const b of [...this.seats, ...this.crowd]) b?.dispose();
+    for (const b of this.seats) b?.dispose();
+    this.crowd.dispose();
     this.root.removeFromParent();
   }
 }

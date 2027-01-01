@@ -1,4 +1,5 @@
-// The table of the « Trophée Ricard » and its twelve glasses, there even when nobody plays. All drawn in code.
+// The table of the « Trophée Ricard » and its twelve glasses, there even when nobody plays, with what was left on it. All drawn
+// in code.
 // Around the table: x along it, y up, z across it. Our team stands behind it (z < 0) and looks at the camera, the other one
 // faces it with its back to the camera. Units are inches.
 import * as THREE from '/vendor/three.module.js';
@@ -11,7 +12,7 @@ export const TABLE = { long: 104, deep: 36, high: 29.4 };
 export const SEATS = [-29, 0, 29];     // where the three of a team stand along the table, from the first to drink to the last
 export const STAND = 26;               // and how far from its middle
 export const GLASS = { high: 5.4, wide: 1.7, narrow: 1.35, thick: 0.45 }; // a large one: it must be seen on a phone
-const SIDES = 12, COUNT = 12;
+const SIDES = 16, COUNT = 12, SPARE = 4; // spare glasses: in the hands of those who watch with a drink
 
 // The two glasses of each, in front of them: to the right (their right hand), towards the table. Full, then once empty.
 export const FULL = [[5.5, -13.5], [-0.5, -13.5]], EMPTY = [[10.5, -17.5], [4.5, -18]];
@@ -45,6 +46,15 @@ function paper() {
     c.fillStyle = 'rgba(120,110,90,.1)'; c.fillRect(0, top * 0.48, w, 3);
     for (let i = 0; i < 9; i++) { c.strokeStyle = `rgba(178,150,70,${0.12 + r() * 0.2})`; c.lineWidth = 1.5 + r() * 2; c.beginPath(); c.arc(r() * w, (0.2 + 0.6 * r()) * top, 13 + r() * 3, r() * 6, r() * 6 + 4 + r() * 2); c.stroke(); }
     for (let i = 0; i < 4; i++) { c.fillStyle = `rgba(205,180,90,${0.1 + r() * 0.12})`; c.beginPath(); c.ellipse(r() * w, (0.15 + 0.7 * r()) * top, 10 + r() * 24, 7 + r() * 12, r() * 3, 0, 7); c.fill(); }
+    // the lamp above: the middle is the brightest, and the paper yellows a little towards the ends
+    const lit = c.createRadialGradient(w / 2, top / 2, 40, w / 2, top / 2, w * 0.56);
+    lit.addColorStop(0, 'rgba(255,252,240,.5)'); lit.addColorStop(0.55, 'rgba(255,252,240,0)'); lit.addColorStop(1, 'rgba(96,80,52,.2)');
+    c.fillStyle = lit; c.fillRect(0, 0, w, top);
+    // the score of the races before, in marker pen, and the tape that holds the paper at its corners
+    c.save(); c.translate(w * 0.045, top * 0.62); c.rotate(-0.06); c.strokeStyle = '#20443a'; c.lineWidth = 3; c.lineCap = 'round';
+    for (const [x, n] of [[0, 5], [46, 3]]) for (let i = 0; i < n; i++) { c.beginPath(); if (i === 4) { c.moveTo(x - 3, 24 + r() * 3); c.lineTo(x + 30, 4); } else { c.moveTo(x + i * 7 + r() * 2, 2 + r() * 3); c.lineTo(x + i * 7 + r() * 2, 26 + r() * 3); } c.stroke(); }
+    c.restore();
+    for (const [x, y, a] of [[0.012, 0.03, 0.7], [0.988, 0.04, -0.8], [0.01, 0.93, -0.75], [0.99, 0.95, 0.72]]) { c.save(); c.translate(x * w, y * top); c.rotate(a); c.fillStyle = 'rgba(196,170,110,.72)'; c.fillRect(-24, -8, 48, 16); c.restore(); }
     c.fillStyle = 'rgba(90,80,60,.14)'; c.fillRect(0, top, w, 5); // where it bends over the edge
     c.save();
     c.translate(w / 2, top + (h - top) * 0.6); c.rotate(-0.008);
@@ -69,10 +79,24 @@ function furniture() {
     for (let i = 0; i < at.count; i++) at.setY(i, at.getY(i) * edge);
     parts.push(painted(s < 0 ? side.rotateY(Math.PI) : side, '#ffffff', null));
   }
-  return mergeGeometries(parts.map((g) => (g.index ? g.toNonIndexed() : g)));
+  // what was left at the ends, out of reach of the glasses: a pile of clean cups, the cloth of the bar, the marker pen
+  const top = high + 0.1;
+  const plastic = (i) => new THREE.CylinderGeometry(1.75 + 0.02 * i, 1.32, 4.6, 10, 1, true);
+  const inside = (geo) => { // the same seen from within, with its bottom
+    const g = geo.toNonIndexed(), { position: at, normal } = g.attributes;
+    for (let i = 0; i < at.count; i += 3) for (const a of [at, normal]) { const [x, y, z] = [a.getX(i + 1), a.getY(i + 1), a.getZ(i + 1)]; a.setXYZ(i + 1, a.getX(i + 2), a.getY(i + 2), a.getZ(i + 2)); a.setXYZ(i + 2, x, y, z); }
+    for (let i = 0; i < normal.count; i++) normal.setXYZ(i, -normal.getX(i), -normal.getY(i), -normal.getZ(i));
+    return mergeGeometries([g, new THREE.CircleGeometry(1.32, 10).rotateX(-Math.PI / 2).translate(0, -2.2, 0).toNonIndexed()]);
+  };
+  for (let i = 0; i < 5; i++) parts.push(painted(plastic(i).translate(46.2, top + 2.3 + i * 0.62, -3.4), i % 2 ? '#f1efe8' : '#fbfaf6'));
+  parts.push(painted(inside(plastic(4)).translate(46.2, top + 2.3 + 4 * 0.62, -3.4), '#dedbd1'));
+  for (const [g, c] of [[plastic(0), '#f4f2ec'], [inside(plastic(0)), '#dedbd1']]) parts.push(painted(g.rotateZ(1.52).rotateY(0.5).translate(44.5, top + 1.5, 4.8), c)); // one that fell over
+  parts.push(painted(new THREE.BoxGeometry(8.4, 0.5, 5.6).rotateY(0.31).translate(-45.6, top + 0.25, 2.6), '#c9d3d6'), painted(new THREE.BoxGeometry(8.5, 0.52, 1.1).rotateY(0.31).translate(-45.6, top + 0.26, 2.6), '#9c3b35'));
+  parts.push(painted(new THREE.CylinderGeometry(0.36, 0.36, 5.2, 6).rotateZ(Math.PI / 2).rotateY(-0.5).translate(-44.2, top + 0.36, -5.8), '#20443a'));
+  return mergeGeometries(parts.map((g) => { const flat = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(flat.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) flat.deleteAttribute(k); return flat; }));
 }
 
-// Clear glass is seen by its rim, its foot and two streaks of light.
+// Clear glass is seen by its rim, its thick foot and the streaks of light on its side.
 function cup() {
   const { high, wide, narrow, thick } = GLASS, pos = [], color = [];
   const at = (k, r, y) => { const a = (k / SIDES) * 2 * Math.PI; return [Math.sin(a) * r, y, Math.cos(a) * r]; };
@@ -81,11 +105,14 @@ function cup() {
     pos.push(...p, ...q1, ...r, ...p, ...r, ...s);
     for (const l of [light[0], light[0], light[1], light[0], light[1], light[1]]) color.push(1, 1, 1, l);
   };
+  const STREAKS = [0.1, 0.16, 0.52, 0.3, 0.12, 0.09, 0.09, 0.1, 0.12, 0.2, 0.34, 0.14, 0.09, 0.08, 0.08, 0.09]; // a window on one side, a lamp on the other
   for (let k = 0; k < SIDES; k++) {
-    const streak = k % 6 === 1 ? 0.5 : k % 6 === 2 ? 0.26 : 0.13;
-    quad(k, [narrow, 0], [narrow + 0.04, thick], [0.62, 0.3]);
-    quad(k, [narrow + 0.04, thick], [wide, high - 0.22], [streak, streak]);
-    quad(k, [wide, high - 0.22], [wide + 0.04, high], [0.85, 0.95]);
+    const streak = STREAKS[k % STREAKS.length], mid = narrow + (wide - narrow) * 0.55;
+    quad(k, [narrow, 0], [narrow + 0.04, thick], [0.7, 0.38]);
+    quad(k, [narrow + 0.04, thick], [mid, high * 0.55], [streak * 0.8, streak]);
+    quad(k, [mid, high * 0.55], [wide, high - 0.22], [streak, streak * 1.15]);
+    quad(k, [wide, high - 0.22], [wide + 0.05, high], [0.85, 0.98]);
+    quad(k, [0, thick * 0.5], [narrow, thick * 0.5], [0.34, 0.2]); // the foot, seen from above
   }
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
@@ -93,16 +120,33 @@ function cup() {
   return geo;
 }
 
-// Twelve glasses: `all[i]` says where each one is, how it is tilted and what is left in it. The first six are ours.
+// What the glasses leave on the paper, in one picture: the soft shadow under each, the wet ring where a full one stood, the
+// drops around one that was slammed. Three squares side by side.
+const DROPS = 4, MARKS = COUNT * (2 + DROPS);
+function stains() {
+  return canvas(192, 64, (c) => {
+    const shade = c.createRadialGradient(32, 32, 4, 32, 32, 30);
+    shade.addColorStop(0, 'rgba(40,32,20,.5)'); shade.addColorStop(0.5, 'rgba(40,32,20,.26)'); shade.addColorStop(1, 'rgba(40,32,20,0)');
+    c.fillStyle = shade; c.fillRect(0, 0, 64, 64);
+    c.strokeStyle = 'rgba(150,128,70,.34)'; c.lineWidth = 5; c.beginPath(); c.arc(96, 32, 21, 0, 7); c.stroke();
+    c.strokeStyle = 'rgba(120,100,50,.3)'; c.lineWidth = 1.5; c.beginPath(); c.arc(96, 32, 23.5, 0.4, 5.2); c.stroke();
+    c.fillStyle = 'rgba(176,150,78,.4)';
+    for (const [x, y, r] of [[160, 32, 12], [146, 20, 4], [174, 44, 5], [171, 18, 3]]) { c.beginPath(); c.ellipse(x, y, r, r * 0.8, 0.5, 0, 7); c.fill(); }
+  });
+}
+
+// Twelve glasses on the table, and a few spare ones: `all[i]` says where each one is, how it is tilted and what is left in it.
+// The first six are ours.
 export class Glasses {
   constructor() {
-    this.all = Array.from({ length: COUNT }, () => ({ at: new THREE.Vector3(), turn: new THREE.Quaternion(), left: 1 }));
-    this.cups = new THREE.InstancedMesh(cup(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false }), COUNT);
+    const count = COUNT + SPARE;
+    this.all = Array.from({ length: count }, (_, i) => ({ at: new THREE.Vector3(), turn: new THREE.Quaternion(), left: 1, shown: i < COUNT }));
+    this.cups = new THREE.InstancedMesh(cup(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false }), count);
     this.cups.frustumCulled = false;
     this.cups.renderOrder = 3;
     // what is in them: a ring at the bottom, another one at the surface, which stays level whatever the glass does
-    const ring = SIDES + 1, geo = new THREE.BufferGeometry(), index = [], color = [], a = new THREE.Color('#e9d27c'), b = new THREE.Color('#f6ecc0');
-    for (let g = 0; g < COUNT; g++) {
+    const ring = SIDES + 1, geo = new THREE.BufferGeometry(), index = [], color = [], a = new THREE.Color('#e3c96c'), b = new THREE.Color('#f7eec6');
+    for (let g = 0; g < count; g++) {
       const from = g * ring * 2;
       for (let k = 0; k < SIDES; k++) {
         const n = (k + 1) % SIDES;
@@ -111,46 +155,91 @@ export class Glasses {
       for (let k = 0; k < ring * 2; k++) color.push(...(k < ring ? a : b).toArray());
     }
     geo.setIndex(index);
-    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(COUNT * ring * 6), 3).setUsage(THREE.DynamicDrawUsage));
-    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(COUNT * ring * 6), 3).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * ring * 6), 3).setUsage(THREE.DynamicDrawUsage));
+    geo.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(count * ring * 6), 3).setUsage(THREE.DynamicDrawUsage));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(color, 3));
     this.drink = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 }));
     this.drink.frustumCulled = false;
+    // the marks on the paper: squares laid flat, moved at each picture
+    const flat = new THREE.BufferGeometry(), uv = new Float32Array(MARKS * 8), corners = [];
+    for (let m = 0; m < MARKS; m++) {
+      const kind = m < COUNT ? 0 : m < COUNT * 2 ? 1 : 2, u = kind / 3;
+      uv.set([u, 0, u + 1 / 3, 0, u + 1 / 3, 1, u, 1], m * 8);
+      corners.push(m * 4, m * 4 + 2, m * 4 + 1, m * 4, m * 4 + 3, m * 4 + 2);
+    }
+    flat.setIndex(corners);
+    flat.setAttribute('position', new THREE.BufferAttribute(new Float32Array(MARKS * 12), 3).setUsage(THREE.DynamicDrawUsage));
+    flat.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    this.picture = stains();
+    this.marks = new THREE.Mesh(flat, new THREE.MeshBasicMaterial({ map: this.picture, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }));
+    this.marks.frustumCulled = false;
+    this.marks.renderOrder = 2;
+    this.homes = Array.from({ length: COUNT }, () => [new THREE.Vector3(), new THREE.Vector3()]); // where each stands full, then empty
     this.root = new THREE.Group();
-    this.root.add(this.drink, this.cups);
+    this.root.add(this.marks, this.drink, this.cups);
     dressBody(this.drink);
   }
 
   // All of them full, in front of whom they wait for. drinkers: who drinks each glass, as the server says it.
   lay(drinkers = [0, 1, 2, 2, 1, 0]) {
-    this.all.forEach((g, i) => { g.at.copy(spot(i, FULL, drinkers)); g.turn.identity(); g.left = 1; });
+    this.all.forEach((g, i) => {
+      if (i >= COUNT) { g.shown = false; return; }
+      g.at.copy(spot(i, FULL, drinkers, this.homes[i][0])); g.turn.identity(); g.left = 1;
+      spot(i, EMPTY, drinkers, this.homes[i][1]);
+    });
     this.draw();
   }
+
+  // One of the spare glasses, for somebody who watches: theirs to place at each picture. Null when there is none left.
+  spare(n) { return this.all[COUNT + n] ?? null; }
 
   draw() {
     const { position: P, normal: N } = this.drink.geometry.attributes, ring = SIDES + 1, { high, thick, wide, narrow } = GLASS, room = high * 0.86 - thick;
     this.all.forEach((g, i) => {
-      this.cups.setMatrixAt(i, m4.compose(g.at, g.turn, white1));
+      this.cups.setMatrixAt(i, m4.compose(g.at, g.turn, g.shown ? white1 : none));
       up.set(0, 1, 0).applyQuaternion(q.copy(g.turn).invert()); // the vertical, as the glass sees it
-      const from = i * ring * 2, level = thick + room * g.left, steep = Math.max(up.y, 0.2);
+      const from = i * ring * 2, level = thick + room * g.left, steep = Math.max(up.y, 0.2), dry = g.left < 0.01 || !g.shown;
       const put = (n, x, y, z, nx, ny, nz) => {
         v.set(x, y, z).applyQuaternion(g.turn).add(g.at); P.setXYZ(n, v.x, v.y, v.z);
         v.set(nx, ny, nz).applyQuaternion(g.turn); N.setXYZ(n, v.x, v.y, v.z);
       };
       for (let k = 0; k < SIDES; k++) {
-        const a = (k / SIDES) * 2 * Math.PI, sx = Math.sin(a), sz = Math.cos(a), low = narrow - 0.12;
-        const y = g.left < 0.01 ? thick : Math.min(high - 0.1, Math.max(thick, level - (sx * up.x + sz * up.z) * wide / steep)), r = low + (wide - narrow) * (y / high);
+        const a = (k / SIDES) * 2 * Math.PI, sx = Math.sin(a), sz = Math.cos(a), low = dry ? 0 : narrow - 0.12;
+        const y = dry ? thick : Math.min(high - 0.1, Math.max(thick, level - (sx * up.x + sz * up.z) * wide / steep)), r = dry ? 0 : low + (wide - narrow) * (y / high);
         put(from + k, sx * low, thick * 0.9, sz * low, sx, 0, sz);
         put(from + ring + k, sx * r, y, sz * r, up.x, up.y, up.z);
       }
       put(from + ring - 1, 0, thick, 0, 0, -1, 0);
-      put(from + 2 * ring - 1, 0, g.left < 0.01 ? thick : level, 0, up.x, up.y, up.z);
+      put(from + 2 * ring - 1, 0, dry ? thick : level, 0, up.x, up.y, up.z);
     });
+    this.stain();
     P.needsUpdate = N.needsUpdate = this.cups.instanceMatrix.needsUpdate = true;
   }
 
-  dispose() { for (const m of [this.cups, this.drink]) { m.geometry.dispose(); m.material.dispose(); } this.cups.dispose(); }
+  // The shadow follows the glass and fades as it leaves the table; the ring shows once the full glass is gone; the drops are
+  // around an empty one that is back on the table.
+  stain() {
+    const P = this.marks.geometry.attributes.position, y = TABLE.high + 0.12;
+    const square = (m, x, z, half, turn = 0) => {
+      const c = Math.cos(turn) * half, s = Math.sin(turn) * half;
+      P.setXYZ(m * 4, x - c + s, y, z + s + c); P.setXYZ(m * 4 + 1, x + c + s, y, z - s + c); P.setXYZ(m * 4 + 2, x + c - s, y, z - s - c); P.setXYZ(m * 4 + 3, x - c - s, y, z + s - c);
+    };
+    for (let i = 0; i < COUNT; i++) {
+      const g = this.all[i], [full, empty] = this.homes[i], lifted = g.at.y - TABLE.high - 0.1, away = Math.hypot(g.at.x - full.x, g.at.z - full.z) + Math.max(0, lifted);
+      const back = g.left < 0.01 && Math.hypot(g.at.x - empty.x, g.at.z - empty.z) + Math.max(0, lifted) < 0.8;
+      square(i, g.at.x + 0.5, g.at.z + 0.35, 3.3 * Math.max(0, 1 - lifted / 7));
+      square(COUNT + i, full.x, full.z, away > 1.2 ? 2.25 : 0, i * 1.9);
+      for (let d = 0; d < DROPS; d++) {
+        const a = i * 2.4 + d * 1.9, far = 3.1 + ((i * 7 + d * 5) % 4) * 0.55;
+        square(COUNT * 2 + i * DROPS + d, empty.x + Math.cos(a) * far, empty.z + Math.sin(a) * far, back ? 0.9 + ((i + d) % 3) * 0.25 : 0, a);
+      }
+    }
+    P.needsUpdate = true;
+  }
+
+  dispose() { for (const m of [this.cups, this.drink, this.marks]) { m.geometry.dispose(); m.material.dispose(); } this.picture.dispose(); this.cups.dispose(); }
 }
+const none = new THREE.Vector3(0, 0, 0);
 const white1 = new THREE.Vector3(1, 1, 1);
 
 // Where a glass is on the table: i from 0 to 5 for our team, from 6 to 11 for the other one. where: FULL or EMPTY.

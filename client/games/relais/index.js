@@ -91,8 +91,9 @@ export default class Relais {
   get eye() { return this.table.root.localToWorld(this.table.root.position.clone().set(0, 55, 0)); }
 
   hides(room, id) { return this.visit?.hides(room, id) ?? false; }
-  // The inhabitants leave room for the people around the table and for the camera.
-  clears(at) { const [x, y] = besideTable(at); return this.playing && Math.abs(x) < 105 && y > -85 && y < 125; }
+  // While one plays, the inhabitants of the campus rest: the room belongs to those who watch the race (crowd.js), and a
+  // phone has nobody else to move nor to look for behind the walls.
+  clears() { return this.playing; }
 
   dispose() {
     this.stop();

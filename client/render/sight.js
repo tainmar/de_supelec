@@ -1,22 +1,22 @@
-// What can be seen of the campus from where the player is, computed ahead by tools/map/sight.mjs: rooms behind a wall are
+// What can be seen of a campus from where the player is, computed ahead by tools/map/sight.mjs: rooms behind a wall are
 // not drawn at all. Space is cut in boxes; for each one where eyes can be, a list of bits says which others are seen.
 // Map units.
 import { FACE_INTS } from '/shared/mapdata.js';
+import { areaOf } from './area.js';
 
-const SIZE = [256, 256, 110], FLOOR = 10; // two boxes per storey, the lower one from just under the floor
 const LAYERS = 7; // the last one has no top
 
 // Where they are, and the number of each one that holds a piece of wall or floor: -1 in the others, which are not looked at.
 export function boxesOf(map) {
-  const { faceInts: I, verts, textures, models } = map, { firstface, numfaces } = models[0], faces = [], low = [Infinity, Infinity, Infinity], high = low.map((v) => -v);
+  const { faceInts: I, verts, textures, models } = map, { firstface, numfaces } = models[0], { size, floor } = areaOf(map).sight, faces = [], low = [Infinity, Infinity, Infinity], high = low.map((v) => -v);
   for (let f = firstface * FACE_INTS; f < (firstface + numfaces) * FACE_INTS; f += FACE_INTS) {
     if (textures[I[f + 2]].name === 'sky') continue;
     const lo = [Infinity, Infinity, Infinity], hi = lo.map((v) => -v);
     for (let v = I[f] * 3; v < (I[f] + I[f + 1]) * 3; v++) { const k = v % 3; low[k] = Math.min(low[k], lo[k] = Math.min(lo[k], verts[v])); high[k] = Math.max(high[k], hi[k] = Math.max(hi[k], verts[v])); }
     faces.push([lo, hi]);
   }
-  const from = [Math.floor(low[0] / SIZE[0]) * SIZE[0] - SIZE[0], Math.floor(low[1] / SIZE[1]) * SIZE[1] - SIZE[1], FLOOR - SIZE[2]], n = [0, 1].map((k) => Math.ceil((high[k] - from[k]) / SIZE[k]) + 1).concat(LAYERS);
-  const boxes = { from, size: SIZE, n, number: new Int32Array(n[0] * n[1] * n[2]).fill(-1), count: 0 };
+  const from = [Math.floor(low[0] / size[0]) * size[0] - size[0], Math.floor(low[1] / size[1]) * size[1] - size[1], floor - size[2]], n = [0, 1].map((k) => Math.ceil((high[k] - from[k]) / size[k]) + 1).concat(LAYERS);
+  const boxes = { from, size, n, number: new Int32Array(n[0] * n[1] * n[2]).fill(-1), count: 0 };
   for (const [lo, hi] of faces) for (const k of touched(boxes, lo, hi)) boxes.number[k] = 0;
   boxes.number.forEach((v, k) => { if (!v) boxes.number[k] = boxes.count++; });
   return boxes;
@@ -36,11 +36,13 @@ export function sightPrint(map) {
   return h >>> 0;
 }
 
+export const sightFile = (id) => (id === 'campus' ? 'sight.bin.gz' : `sight-${id}.bin.gz`); // in client/assets
+
 export class Sight {
-  // null: none, or one computed for other walls; everything is then drawn. map: a promise of the map
-  static async load(map) {
+  // null: none, or one computed for other walls; everything is then drawn. map: a promise of the map; id: its name in shared/maps.js
+  static async load(map, id) {
     try {
-      const file = fetch('/client/assets/sight.bin.gz').then((r) => { if (!r.ok) throw new Error(`${r.status} sight.bin.gz`); return r.arrayBuffer(); });
+      const name = sightFile(id), file = fetch(`/client/assets/${name}`).then((r) => { if (!r.ok) throw new Error(`${r.status} ${name}`); return r.arrayBuffer(); });
       file.catch(() => {});
       const known = await map, data = await file;
       if (new Uint32Array(data, 8, 1)[0] !== sightPrint(known)) throw new Error('the walls have moved since what is seen was computed: npm run sight');

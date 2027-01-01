@@ -24,7 +24,7 @@ And what pays for it:
 
 | What | Where | To compute again |
 | --- | --- | --- |
-| Which places have the finest light | `client/render/area.js` | |
+| For each campus, which places have the finest light, and where the light in the air is known | `client/render/area.js` | |
 | The scene as the browser draws it, for Blender | `tools/scene/export.mjs`, `scene.py` | |
 | Light on the walls and in the air | `tools/scene/bake.mjs`, `bake.py`, `finish.py`, `joins.mjs` → `client/assets/light/` | `npm run light` |
 | Panoramas for the reflections, and where they are taken | `tools/scene/shines.mjs`, `probes.mjs` → `client/assets/light/shine.webp`, `client/render/fine-print.js` | `npm run light`; alone, and after `tools/map/paths.mjs`: `node tools/scene/probes.mjs` |
@@ -46,7 +46,9 @@ And what pays for it:
 | Furniture | `node tools/map/compile.mjs --light=kept`, a few seconds, then `npm run light` |
 | A photo of `client/assets/tex/`, or clothes | `npm run pictures` |
 
-`npm run light` needs [Blender](https://www.blender.org) 5 (`BLENDER=/path/to/blender` if it is not in the PATH). With a good graphics card it takes about ten minutes; without one, even a trial (`SAMPLES=64`) takes more than ten on 30 cores. If yours has none, leave it out and say in the pull request that the light is to be computed again: someone who has a card will do it.
+They work on Gif. For Rennes, say so before them: `MAP=rennes npm run light`, `MAP=rennes npm run sight`. Their results are in `client/assets/light/rennes/` and `client/assets/sight-rennes.bin.gz`, and a phone only fetches those of the campus it is on. A trim or a material that both have is to be computed again for both.
+
+`npm run light` needs [Blender](https://www.blender.org) 5 (`BLENDER=/path/to/blender` if it is not in the PATH). With a good graphics card it takes about ten minutes for Gif; without one, even a trial (`SAMPLES=64`) takes more than ten on 30 cores. If yours has none, leave it out and say in the pull request that the light is to be computed again: someone who has a card will do it.
 
 Nothing breaks until then, but it shows. When walls have moved, the tests fail, and the game draws the campus like a match (`npm run light`) or draws what is hidden too, which is slow on phones (`npm run sight`). When only furniture or lamps have changed, nothing tells: its old shadow stays on the floor.
 

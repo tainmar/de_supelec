@@ -238,7 +238,7 @@ The map is ours: its sources are in `maps/src/`, one `.map` file per zone (Valve
 | École (school) | `de_supelec.dsm` | The inside of the school, south and north doors shut. Match |
 | Résidences (halls of residence) | `residences.dsm` | Residence I, residences A, B and C (one door each, on the side of the wood), the wood between them and the sports grounds. Match |
 | Campus entier (whole campus) | `campus.dsm`, `campus.light` | Everything, both doors open. The one you arrive on. Its light is by Blender (see below); the one compiled here is apart, and only used when that is out of date |
-| Campus de Rennes | `rennes.dsm`, `rennes.light` | The campus of Rennes, reached by the gate before the south entrance of Gif, or by `/?rennes`. About forty people live there. Its light is the one compiled here |
+| Campus de Rennes | `rennes.dsm`, `rennes.light` | The campus of Rennes, reached by the gate before the south entrance of Gif, or by `/?rennes`. About forty people live there. Its light is made like that of the whole campus |
 
 To add a zone, add a file and list it in `shared/maps.js`. Where two brushes share a surface, the zone listed first draws it: `salles` (student clubs, offices, rooms east of the gym) comes first, to lay its floors over the old ones.
 
@@ -246,7 +246,7 @@ To add a zone, add a file and list it in `shared/maps.js`. Where two brushes sha
 npm run map                          # recompiles the four maps, lighting included
 node tools/map/compile.mjs ecole     # a single map; --fast: without indirect lighting
 node tools/map/paths.mjs             # the ways of the students and teachers, after compiling campus; those that still hold stay as they are; with `rennes`, those of Rennes
-npm run sight                        # what can be seen from where on the campus, so that phones draw nothing else
+npm run sight                        # what can be seen from where on the campus, so that phones draw nothing else; `MAP=rennes npm run sight` for Rennes
 ```
 
 The lighting uses every core and takes nearly all the time: on 4 cores, the school alone took 2 minutes even with `--fast`.
@@ -263,7 +263,7 @@ The lighting uses every core and takes nearly all the time: on 4 cores, the scho
 - The mirror of the weight room (`muscu-td.map`) is a drawn texture in the map. `render/world.js` lays a real reflection over it, smaller on a phone, at the coordinates of `MIRROR`: move both together. It only draws what is in its room, and in line with its open door.
 - `test/map.test.mjs`, `campus.test.mjs`, `residences.test.mjs` and `rennes.test.mjs` check that the compiled maps are up to date, have no holes and can be walked through.
 
-The light of the campus walk is computed by Blender: run `npm run light` after a change to the campus or to the trims. [docs/GRAPHICS.md](docs/GRAPHICS.md) says how the campus is drawn, and what to compute again after which change.
+The light of the campus walk is computed by Blender: run `npm run light` after a change to the campus or to the trims, `MAP=rennes npm run light` for Rennes. [docs/GRAPHICS.md](docs/GRAPHICS.md) says how the campus is drawn, and what to compute again after which change.
 
 ## Objects
 

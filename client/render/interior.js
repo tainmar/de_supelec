@@ -2,7 +2,7 @@
 // Janet lecture theatre. The map uses the same texture names everywhere: what a face looks like there depends on where
 // it is. Positions are in game units.
 
-import { LIGHT, inShowcase } from './area.js';
+import { inSchool, inShowcase } from './area.js';
 import { boardLook } from './boards.js';
 
 const HALL = [[-1489, -1375, 1590, -245], [-127, -1768, 225, -1368]]; // cafeteria side, south entrance
@@ -50,7 +50,7 @@ export function lookOf(name, lo, hi, n, fine = false, outdoors = false) {
 // them; inside the school, the pale stone of the floors and the painted walls, the same everywhere: the eye goes from one room
 // to the next.
 function fineLook(name, lo, hi, n, x, y, outdoors) {
-  const hall = inHall(lo, hi), school = x > LIGHT.school;
+  const hall = inHall(lo, hi), school = inSchool(x);
   if (school && name === 'tnnl_crt1b' && n[2] > 0.9) return { look: 'hall_floor', ...(inCorridor(lo, hi) ? { turned: true } : { flat: true }) };
   if (school && PAINT.has(name) && !inSports(lo, hi, n)) return { look: 'hall_wall' };
   if (hall && name === 'core_urban_027' && Math.abs(lo[2] - CEILING_Z) < 2 && !within(STAND, x, y)) return { look: 'hall_tiles', flat: true };

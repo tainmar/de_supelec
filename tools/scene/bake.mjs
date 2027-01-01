@@ -1,6 +1,6 @@
 // The light of the campus, computed by Blender (Cycles) on what the browser draws:
-//   npm run light, for this and what the floors reflect (probes.mjs)
-//   node tools/scene/bake.mjs [folder to keep the scene in]   → client/assets/light/, client/render/fine-print.js
+//   npm run light, for this and what the floors reflect (probes.mjs). MAP=rennes npm run light: the campus of Rennes
+//   node tools/scene/bake.mjs [folder to keep the scene in]   → client/assets/light/ (rennes/ in it), client/render/fine-print.js
 // BLENDER: where it is, if it is not in the PATH. SAMPLES: rays per sample of light, 2048 by default.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -17,12 +17,12 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '.
 registerHooks({ resolve: (name, context, next) => next(name.startsWith('/shared/') ? new URL(`../..${name}`, import.meta.url).href : name, context) });
 const { parseMap, FACE_INTS, FACE_FLOATS } = await import('../../shared/mapdata.js');
 const { World } = await import('../../shared/collision.js');
-const { fineLayout, finePoints, WIDTH } = await import('../../client/render/fine-layout.js');
+const { fineLayout, finePoints, WIDTH } = await import('../../client/render/fine-layout.js'), { areaOf } = await import('../../client/render/area.js'), { MAPS } = await import('../../shared/maps.js');
 globalThis.Path2D ??= class {}; // textures.js draws with it, in a browser
 const { trims } = await import('../../client/render/trim.js');
 
-const map = parseMap(fs.readFileSync(path.join(ROOT, 'maps/campus.dsm'))), { faceInts: I, faceFloats: F, verts } = map;
-const { faces, height, print } = fineLayout(map), points = finePoints(), [nx, ny, nz] = points.map((a) => a.length);
+const id = process.env.MAP ?? 'campus', map = parseMap(fs.readFileSync(path.join(ROOT, `maps/${MAPS[id].file}.dsm`))), { faceInts: I, faceFloats: F, verts } = map;
+const { faces, height, print } = fineLayout(map), points = finePoints(areaOf(map)), [nx, ny, nz] = points.map((a) => a.length);
 
 // Tells whether something of trim.js covers a point of a wall that looks towards n.
 function covered() {
@@ -112,12 +112,12 @@ if (!isMainThread) {
   const parts = await Promise.all(Array.from({ length: of }, (_, share) => new Promise((ok, ko) => { const w = new Worker(new URL(import.meta.url), { workerData: { share, of } }); w.once('message', ok); w.once('error', ko); })));
   for (const name of ['pixels', 'corners', 'open']) { const file = fs.openSync(path.join(folder, `${name}.bin`), 'w'); for (const p of parts) fs.writeSync(file, Buffer.from(p[name].buffer)); fs.closeSync(file); }
   writeJoins(folder, { faces, height, WIDTH }, new World(map).sets[0]);
-  const { sun, sunlight } = JSON.parse(fs.readFileSync(path.join(folder, 'scene.json'))), out = path.join(ROOT, 'client/assets/light'); // the sun: axes of three.js
+  const { sun, sunlight } = JSON.parse(fs.readFileSync(path.join(folder, 'scene.json'))), out = path.join(ROOT, 'client/assets/light', id === 'campus' ? '' : id); // the sun: axes of three.js
   fs.mkdirSync(out, { recursive: true });
   const facing = [...faces.keys()].map((fi) => { const n = F.subarray(fi * FACE_FLOATS, fi * FACE_FLOATS + 3); return (n[0] * sun[0] - n[1] * sun[2] + n[2] * sun[1]) * Math.max(...sunlight); });
   fs.writeFileSync(path.join(folder, 'plan.json'), JSON.stringify({ width: WIDTH, height, rows, points: [nx, ny, nz], faces: [...faces.values()].map(({ x, y, w, h, e, sharp }) => [x, y, w, h, e, sharp ? 1 : 0]), facing, outdoor: [...faces.values()].map(({ outdoor }) => (outdoor ? 1 : 0)), samples: Number(process.env.SAMPLES ?? 2048), out }));
   console.log(`${faces.size} faces, ${parts.reduce((t, p) => t + p.pixels.length, 0)} samples of light, picture of ${WIDTH} x ${height}`);
   await alone(() => execFileSync(process.env.BLENDER ?? 'blender', ['-b', '--factory-startup', '--python-exit-code', '1', '-P', path.join(HERE, 'bake.py'), '--', HERE, folder], { stdio: 'inherit' }));
-  writePrint({ print });
+  await writePrint(id, { print });
   process.exit(0);
 }

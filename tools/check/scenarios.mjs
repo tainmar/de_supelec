@@ -1311,6 +1311,7 @@ export const SCENARIOS = {
         }
         await phone.page.setViewportSize({ width: phone.width, height: phone.height }); await phone.frames(1, 0.001);
       }
+      if (!now.lesson && now.glass === 1 && !now.way) assert.ok(await phone.page.evaluate(() => window.__S.games.get('relais').visit.sounds.band?.playing.length > 0), 'the band plays during the race');
       if (!now.lesson && now.way && now.glass === 1) { most = await phone.hide(); for (const [k, v] of Object.entries(most)) tell(k, v); } // everybody is there
       assert.deepEqual(await phone.page.evaluate(trackOff), []);
       // nobody has to guess what a glass ends with: the slam has been on the track, with what it asks, for a beat and a half at least

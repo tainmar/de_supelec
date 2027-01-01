@@ -19,8 +19,8 @@ A collaborator asked, after playing: « c'est pas ouf », one does not understan
 - **« Glotte bloquée ! »** From élan ×5 a full glass is one single bar of nine beats: the whole glass in one gulp. Said in one line the first time it happens.
 - **Faster.** A sip every 46 ticks at first, every 26 at élan ×6 (1.3 to 2.3 taps a second); three beats of count, one beat between two glasses.
 - **The glass stays at the lips**, from the first gulp to the slam: lifted once, tipped a little more at each gulp, down once.
-- **Filmed from the end of the table**: both teams face to face and turned towards the camera, the table and its glasses between them. The glasses of both teams are counted in the bottom left corner, where no face comes.
-- **No click beats time.** The throats, the glasses and the room are heard; a recording of a brass band is to follow the beat (`Sounds.next` says when the next one is due, and the tempo).
+- **Filmed from the end of the table**: both teams face to face and turned towards the camera, the table and its glasses between them. When both teams are at their last glass, a cut to the two who drink it, face to face at that end of the table, and back for the end. The glasses of both teams are counted in the bottom left corner, where no face comes.
+- **A real brass band instead of a click.** A recording plays at the pace of the team, each beat on a gulp (`band.js`; `Sounds.next` says when the next one is due, and the tempo); the throats and the glasses are heard over it. Won, it ends on its last bars and people clapping; lost, it runs out of breath.
 - **The lesson**, twelve seconds: « Tape quand une gorgée arrive dans le rond », with a finger that does it; « La barre : appuie, garde le doigt, lâche quand le bout est dans le rond »; then the neighbour drinks, faster.
 - **A room of people.** Thirteen watch (eight in low quality) in small groups, each their own way; the ten students are all there before a face comes twice, and twins never stand side by side.
 
@@ -38,7 +38,7 @@ A collaborator asked, after playing: « c'est pas ouf », one does not understan
 
 1 January 2027, second round: the new gesture, the faster pace, the glass at the lips and the camera from the end of the table are written and played by the scenarios; not merged.
 
-**Still to do.** The duel (screen split in two) for the last glass of a close race; the pressure (the other team felt, the élan lost that hurts, the last glass as the peak); the numbers of a good player and of a beginner at each level; the evening light in low quality, the glasses and their liquid; the recording that replaces the click.
+**Still to do.** The pressure (the other team felt, the élan lost that hurts, the last glass as the peak); the numbers of a good player and of a beginner at each level; the evening light in low quality, the glasses and their liquid.
 
 **Rules and numbers that changed.** Paces 46, 42, 38, 34, 30, 26 ticks (70 to 40 before); windows of 3, 6 and 9 ticks (3, 6, 12): the perfect one is as wide as it was, the outer ones never touch at the fastest pace; the end of a glass is a finger kept down one beat and let go within 8 ticks of the beat; from élan ×5 a full glass is one gulp of 9 beats; count of 3 beats, 1 beat between glasses (2 before). A perfect race takes 40 s.
 

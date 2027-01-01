@@ -1,9 +1,12 @@
-// What one hears around the table: throats, glasses and the room, made here from noise. No music and nothing that beats time:
-// a recording will, and `next` tells it when.
+// What one hears around the table: throats, glasses and the room, made here from noise, and a real brass band (band.js) that
+// plays at the pace of the team. Nothing else beats time.
+import { Band } from './band.js';
+
+const LOUD = 0.8; // the band, under the gulps and the glasses
 const LOST = 0.05; // seconds
 
 export class Sounds {
-  constructor(audio, at) { Object.assign(this, { audio, at, beat: null, apart: -Infinity }); }
+  constructor(audio, at) { Object.assign(this, { audio, at, beat: null, band: null, apart: -Infinity }); }
 
   get on() { return this.audio.ready(); }
   noise(dest, how) { this.audio.noiseBurst(dest, { type: 'bandpass', ...how }); }
@@ -28,7 +31,19 @@ export class Sounds {
     return this.beat = { at: ctx.currentTime + (due - tick) / rate - late, every: every / rate, pace: every };
   }
 
-  hush() { this.beat = null; }
+  // The band plays along: at every picture, with what `next` says; null is silence. It comes once there is a sound card, and
+  // its pieces one after the other while one plays. Without them, one plays in silence.
+  play(beat) {
+    if (!this.band && this.on) {
+      this.band = new Band(this.audio.ctx, this.audio.out(null, LOUD));
+      this.band.load().catch((e) => console.warn('the band did not come:', e.message));
+    }
+    this.band?.follow(beat);
+  }
+
+  // Another race, or none: the band stops, ready to start again.
+  hush() { this.beat = null; this.band?.again(); }
+  close() { this.band?.close(); this.band = null; }
 
   // verdict: how good the sip was, 0 the best; loud: 1 for our team, less for the other one
   gulp(verdict, loud = 1) {
@@ -62,10 +77,8 @@ export class Sounds {
 
   end(won) {
     if (!this.on) return;
-    const d = this.audio.out(this.at, 0.9);
-    this.noise(d, { dur: 2.6, attack: 0.1, freq: 900, freqEnd: 600, gain: won ? 0.95 : 0.4 });
-    if (!won) return;
-    this.noise(d, { dur: 1.7, attack: 0.1, freq: 1700, freqEnd: 1100, q: 1.2, gain: 0.45 });
+    this.band?.finish(won); // its last bars and the people who clap, or it runs out of breath
+    if (!won) this.noise(this.audio.out(this.at, 0.9), { dur: 2.6, attack: 0.1, freq: 900, freqEnd: 600, gain: 0.4 });
   }
 
   pour() {

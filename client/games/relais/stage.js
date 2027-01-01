@@ -252,8 +252,12 @@ export class Stage {
   // Over the shoulders of the other team, from the side, so that whoever drinks and their glasses show between two backs. It goes
   // along with the glass: whoever drinks is always at the same place of the screen.
   look(camera, dt) {
-    const framing = FRAMINGS[window.__relaisView ?? PICKED];
+    // from the end of the table; and when both teams are at their last glass, a cut to the two who drink it, face to face
+    const last = this.rules.drinkers.length - 1, duel = last === 5 && !this.over && !!this.lines?.every((line) => line.team.glass === last);
+    const asked = window.__relaisView ?? PICKED, framing = FRAMINGS[asked ?? (duel ? 3 : 1)];
+    this.duel = !asked && duel;
     if (framing) return this.frame(camera, dt, framing);
+    nightfall();
     const wide = camera.aspect > 1, seat = this.rules.drinkers[Math.min(this.lines?.[this.side].team.glass ?? 0, 5)], calm = this.over ? 1 : 0;
     const want = { x: SEATS[seat], calm }, e = this.eye ??= { ...want }, k = 1 - Math.exp(-dt * (calm ? 1.6 : 4));
     e.x += (want.x * (1 - calm) - e.x) * k; e.calm += (calm - e.calm) * k;
@@ -269,29 +273,22 @@ export class Stage {
     camera.updateMatrixWorld();
   }
 
-  // Another way to film it, to choose from (FRAMINGS below). Whoever would stand between the camera and who drinks is left
-  // out of the picture, their glass with them.
+  // at(x): where the camera is and what it looks at, for somebody who drinks at x along the table.
   frame(camera, dt, f) {
-    const { drinkers } = this.rules, seatOf = (side) => SEATS[drinkers[Math.min(this.lines?.[side].team.glass ?? 0, drinkers.length - 1)]];
-    const e = this.eye ??= { x: seatOf(this.side), calm: 0 }, k = 1 - Math.exp(-dt * 4);
-    e.x += (seatOf(this.side) - e.x) * k;
-    const x = f.theirs ? seatOf(1 - this.side) : e.x, [from, to] = f.at(x);
+    const { drinkers } = this.rules, seat = SEATS[drinkers[Math.min(this.lines?.[this.side].team.glass ?? 0, drinkers.length - 1)]];
+    const e = this.eye ??= { x: seat, calm: 0 }, k = 1 - Math.exp(-dt * 4);
+    e.x += (seat - e.x) * k;
+    this.jolt *= Math.exp(-dt * 8);
+    const [from, to] = f.at(e.x);
     camera.position.copy(this.root.localToWorld(v0.set(...from)));
     camera.up.set(0, 1, 0);
     camera.lookAt(this.root.localToWorld(v1.set(...to)));
+    camera.rotateZ(Math.sin(performance.now() / 24) * 0.006 * this.jolt);
     const far = Math.hypot(from[0] - to[0], from[1] - to[1], from[2] - to[2]);
-    camera.fov = 2 * Math.atan(f.across / 2 / far / camera.aspect) * 180 / Math.PI;
+    camera.fov = 2 * Math.atan(f.across / 2 / far / camera.aspect) * 180 / Math.PI * (1 - 0.02 * this.jolt);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    nightfall(far + (f.near ?? 30), far + (f.dark ?? 190), 1);
-    const gone = (side) => f.without === (side === this.side ? 'ours' : 'theirs');
-    this.seats.forEach((b, i) => { if (b) b.root.visible = !gone(Math.floor(i / 3)); });
-    for (const one of this.crowd.all) if (gone(one.spec.side ? 1 - this.side : this.side)) { one.body.root.visible = false; if (one.cup) one.cup.shown = false; }
-    if (f.without) {
-      const { glasses } = this.table, first = f.without === 'ours' ? 0 : 6;
-      for (let i = first; i < first + 6; i++) if (glasses.all[i].at.y > 31) glasses.all[i].at.y = -500;
-      glasses.draw();
-    }
+    nightfall(far + f.near, far + f.dark, 1);
   }
 
   // The six who drink are whole, hands and faces: while one plays there is little else to draw. Those who watch choose for
@@ -312,17 +309,13 @@ function clapping(line, tick) {
   return smooth(k) * (p < 0 ? 1 : 0.62);
 }
 
-// Framings to choose from, by `?view=` or window.__relaisView. at(x): where the camera is and what it looks at, around the table,
-// for somebody who drinks at x along it; across: how much it shows there; without: the team it leaves out; theirs: it follows
-// the drinker of the other team; near, dark: from how far behind them the room gets dark, and is darkest.
-const PICKED = new URLSearchParams(globalThis.location?.search ?? '').get('view') ?? 1;
+// How the race is filmed. at(x): where the camera is and what it looks at, around the table, for somebody who drinks at x along
+// it; across: how much it shows there; near, dark: from how far behind them the room gets dark, and is darkest. `?view=` or
+// window.__relaisView holds one of them (0: as it was filmed at first, over the shoulders of the other team).
+const PICKED = new URLSearchParams(globalThis.location?.search ?? '').get('view');
 const FRAMINGS = {
   // from the end of the table: both teams, the table and its glasses between them
   1: { at: (x) => [[-122 + x * 0.12, 100, 8], [x * 0.3 - 6, 56, -2]], across: 130, near: 130, dark: 320 },
-  // from the place of the other team: ours facing us, whoever drinks in the middle; 4 is the same of theirs, for the inset
-  2: { at: (x) => [[x * 0.85 + 24, 70, 56], [x + 2, 55, -24]], across: 96, without: 'theirs' },
-  4: { at: (x) => [[x * 0.85 - 24, 70, -56], [x - 2, 55, 24]], across: 96, without: 'ours', theirs: true },
-  // a duel: the face of our drinker, and 5 that of theirs; each is the middle half of its picture
-  3: { at: (x) => [[x + 26, 63, 22], [x + 1, 59, -25]], across: 64, without: 'theirs', near: 24, dark: 150 },
-  5: { at: (x) => [[x - 26, 63, -22], [x - 1, 59, 25]], across: 64, without: 'ours', theirs: true, near: 24, dark: 150 },
+  // the duel: the last two who drink stand at that end, face to face; one sees nothing else
+  3: { at: () => [[-112, 68, 0], [-24, 54, 0]], across: 88, near: 90, dark: 260 },
 };

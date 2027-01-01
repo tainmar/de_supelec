@@ -15,6 +15,7 @@ const WAIT = 12000;      // ms at most for one's own body to come
 const FACES = 6, MORE = 5000; // so many different people around the table, and ms at most to wait for them once one is there oneself
 const SHOWN = [1200, 2400]; // ms from the end of a race to its panel: lost, and won, for one to see the glass on the head
 const LEARNT = 'relais.learnt', LEVEL = 'relais.level', WON = 'relais.won', BLOCKED = 'relais.glotte';
+const START = 46; // ticks between two beats of the band during the lesson: the pace a race starts at
 const KEYS = ['Space', 'ArrowDown']; // the screen says the first
 const saved = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const save = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private browsing */ } };
@@ -245,8 +246,9 @@ export class Play {
     stage.draw(teams, tick, dt, (s, kept) => { this.sounds.slam(s === side ? 1 : 0.35); if (s === side && kept !== null) this.sounds.relay(kept); });
     const team = teams[side], over = race.state.over, begin = this.begin(rules);
     this.drank ||= !over && race.myTurn && tick > team.beat;
-    if (!over && !isDone(rules, team)) this.sounds.next({ beat: team.beat, every: rules.paces[team.pace], tick, now, rate: rules.rate }); else this.sounds.hush();
-    if (this.ending && !stage.over) { stage.end(this.ending.m.won, tick); this.sounds.hush(); this.sounds.end(this.ending.m.won === side); }
+    // the band follows the gulps until the race ends; in the lesson, slower than any race, it plays at the pace of a start
+    if (!over && !this.ending) this.sounds.play(this.sounds.next(race.lesson ? { beat: 0, every: START, tick, now, rate: rules.rate } : { beat: team.beat, every: rules.paces[team.pace], tick, now, rate: rules.rate }));
+    if (this.ending && !stage.over) { stage.end(this.ending.m.won, tick); this.sounds.end(this.ending.m.won === side); }
     if (this.ending && now > this.ending.at && !this.ending.shown) { const idle = this.drank && !this.offs.length; this.ending.shown = true; screen.finish(this.ending.m, side, rules, this.alone, this.level, this.first, advice(rules, this.offs, !idle ? '' : `${this.game.phone ? 'Touche l’écran' : 'Appuie sur espace'} quand une gorgée arrive dans le rond.`, this.misses, !this.game.phone), idle); if (this.first) { save(WON, '1'); this.first = false; } }
     if (this.wish && this.ending?.shown) screen.wished(`${this.wish.name} veut sa revanche : départ dans ${Math.max(0, Math.ceil((this.wish.until - now) / 1000))} s`);
     this.words(race, team, tick, begin);
@@ -307,7 +309,7 @@ export class Play {
     this.tell();
     this.in = false;
     this.race?.close();
-    this.sounds.hush();
+    this.sounds.close();
     this.stage?.dispose();
     this.screen.dispose();
     window.removeEventListener('pagehide', this.tells);

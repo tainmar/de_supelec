@@ -34,6 +34,17 @@ test('what comes next: by priority, then the kind of cycle that is due', () => {
   assert.equal(next([...tasks, check, ...after]).ask, true);
 });
 
+test('a task that an open pull request names is taken, before its file says so', () => {
+  const mine = ['after-a-cut', 'phone-quests', 'south-sign', 'far-sign', 'paths', 'free'].map((name) => ({ name, status: 'ready', priority: 'P2', domain: 'bugs', gpu: 'no', assignee: 'none' }));
+  const pull = (number, title, branch, body = '') => ({ number, title, branch, body });
+  const { free, wait } = next(mine, false, [
+    pull(188, 'after-a-cut', 'claude/project-thread-n5e9sn'), pull(111, 'Quests', 'phone-quests'), pull(137, 'south-sign: the letters', 'x'),
+    pull(140, 'The way', 'y', 'Takes `docs/progress/paths.md`.'), pull(141, 'not-far-sign', 'so-far-sign-2', 'Nothing of far-sign, which is free'),
+  ]);
+  assert.deepEqual(free.map((t) => t.name).sort(), ['far-sign', 'free']);
+  assert.deepEqual([...wait].map(([t, why]) => [t.name, why]), [['after-a-cut', ['taken by pull request 188']], ['phone-quests', ['taken by pull request 111']], ['south-sign', ['taken by pull request 137']], ['paths', ['taken by pull request 140']]]);
+});
+
 test('what has to wait is not offered: a task before it, or the same files as one in progress', () => {
   const task = (name, fields) => ({ name, status: 'ready', priority: 'P2', domain: 'bugs', gpu: 'no', assignee: 'none', files: `client/${name}.js`, ...fields });
   const tasks = [

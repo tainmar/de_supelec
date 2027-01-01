@@ -40,4 +40,4 @@ The rest of the list that stood here is in `people-last-details`.
 
 - `test/looks.test.mjs`: the hues that denim and hair refuse, what is worn at each place that was wrong (boots, shirt, ribbon, cardigan), white that stays white and leather that does not, the three cooks all different.
 - The 32 bodies were drawn in six outfits each, before and after, from the front or from behind, and the three cooks were looked at in the game.
-- The first review of the QA, on `dd11a81`, found the pictures good (graphics 4, no cost in draws or triangles) and refused for want of tests on the boots, the ribbon and the white; they are there now, and the cardigan and the shirt it pointed at are repaired too.
+- The first review of the QA, on `dd11a81`, found the pictures good (graphics 4, no cost in draws or triangles) and refused for want of tests on the boots, the ribbon and the white; they are there now, and the cardigan and the shirt it pointed at are repaired too. Second review, on `fc5d3e1`: approved, each repair undone makes a test fail.

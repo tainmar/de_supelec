@@ -873,13 +873,12 @@ fn six_guides_who_wait_at_the_same_door_stand_beside_one_another() {
     );
     println!("{inside} times inside one another on the way");
     r.steps(64);
-    for i in 0..6 {
-        let [x, y, z] = feet(&r, ids[i]);
+    for (i, id) in ids.iter().enumerate() {
+        let [x, y, z] = feet(&r, *id);
         assert_eq!(r.world.point_contents([x, y, z + 40.0]), air, "in a wall at {x} {y}");
-        for j in 0..i {
-            let [p, q, _] = feet(&r, ids[j]);
+        for (j, other) in ids[..i].iter().enumerate() {
+            let [p, q, _] = feet(&r, *other);
             let apart = hypot(&[p - x, q - y]);
-            println!("{i} {j}: {apart:.0}");
             assert!(apart > 36.0, "{i} and {j}: {apart}");
         }
     }

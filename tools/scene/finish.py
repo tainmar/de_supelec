@@ -8,6 +8,7 @@ LEAST = np.array([0.071, 0.068, 0.063], np.float32)  # or rooms without a lamp a
 WOOD, UNDER = ((-7900, -5600), (-750, 650), (-100, 40)), np.array([0.21, 0.22, 0.12], np.float32)  # where the trees are so close that hardly any light arrives, and the least of it on the ground there
 SHADE = np.array([0.15, 0.155, 0.095], np.float32)  # the same for the ground outdoors, under a tree or behind a building
 REAL, FADE = 0.7, 6  # see join: from which difference on it is a real one (0.7: twice as bright), and over how many samples it goes away
+ROUNDS = 3  # of join: where a face two units wide lies between two others, each round takes half of the step that is left
 STEEP = 1.5  # of the light in the air, how much brighter one side can be than the average
 
 
@@ -155,7 +156,8 @@ def finish(folder):
     bare.reshape(-1)[around.pixels] = around.open
     tints(around, came[:H])
     spread(plan, lit, came[:H])
-    join(plan, folder, came[:H])
+    for _ in range(ROUNDS):
+        join(plan, folder, came[:H])
     light = np.hypot(came, least(around, len(came), W))
     walls, share = light[:H].copy(), np.zeros((H, W), np.float32)
     for (x, y, w, h, _, sharp), full, sky in zip(plan['faces'], plan['facing'], plan['outdoor']):

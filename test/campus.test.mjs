@@ -140,4 +140,7 @@ test('no hole outdoors: whatever a player looks at is drawn', () => {
   const walk = reachable(campus, 48);
   assert.ok(walk.some(([x, y]) => x < -11000 && y > 4000), 'the far corner can be reached');
   assertNoHole(campus, walk);
+  // over the Janet theatre, the wall of the north front goes down to the roof: a strip was missing, over its second door
+  const park = walk.filter(([x, y]) => x > -1900 && x < 1900 && y > 4300 && y < 7000);
+  assertNoHole(campus, park, 60000, [[-941, 3985, 370], [-831, 3992, 394]]);
 });

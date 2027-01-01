@@ -30,7 +30,7 @@ export const PHOTO = {
   murvert: { id: 'olivePanel', size: 96, tint: [1, 1, 1], normal: 1, wear: 0.1, gloss: 1.1, ...PLINTH },
   tnnl_crt1b: { id: 'stoneFloor', size: 190, tint: [1, 1, 1], lit: { tint: [0.9, 0.89, 0.87] }, normal: 0.35, wear: 0.1, gloss: 1.17, f0: 0.1 },
   c1a1_flr2c: { id: 'stoneFloor', size: 190, tint: [1, 1, 1], normal: 0.35, wear: 0.1, gloss: 1.17, f0: 0.1 },
-  ikgrndte: { id: 'Tiles043', size: 128, tint: [0.9, 0.62, 0.45], normal: 1 },
+  ikgrndte: { id: 'Tiles043', size: 128, tint: [0.9, 0.62, 0.45], normal: 1, lit: { gloss: 0.6 } }, // its polish goes by patches: where a window is reflected, they looked like stains
   core_urban_027: { id: 'slatCeiling', size: 80, tint: [1, 1, 1], normal: 0.8, wear: 0.08 },
   tk_fabricblu: { id: 'darkFloor', size: 192, tint: [1, 1, 1], normal: 0.4, wear: 0.2, f0: 0.07, lit: { gloss: 0.65, f0: 0.05 } },
   cstrike_fj2dock: { id: 'WoodFloor051', size: 85, tint: [0.9, 0.85, 0.8], normal: 1 },

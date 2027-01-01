@@ -10,6 +10,7 @@ import { registerHooks } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { alone } from '../check/heavy.mjs';
+import { cover, ofScene, ofTrims } from './cover.mjs';
 import { writeJoins } from './joins.mjs';
 import { writePrint } from './print.mjs';
 
@@ -24,33 +25,13 @@ const { trims } = await import('../../client/render/trim.js');
 const id = process.env.MAP ?? 'campus', map = parseMap(fs.readFileSync(path.join(ROOT, `maps/${MAPS[id].file}.dsm`))), { faceInts: I, faceFloats: F, verts } = map;
 const { faces, height, print } = fineLayout(map), points = finePoints(areaOf(map)), [nx, ny, nz] = points.map((a) => a.length);
 
-// Tells whether something of trim.js covers a point of a wall that looks towards n.
-function covered() {
-  const SIDE = 16, OUT = 4, cubes = new Map(), key = (x, y, z) => ((Math.floor(x / SIDE) + 4096) * 8192 + Math.floor(y / SIDE) + 4096) * 512 + Math.floor(z / SIDE) + 64;
-  for (const { pos, idx, afar } of trims(map).squares) for (let i = afar; i < idx.length; i += 3) {
-    const t = [0, 1, 2].map((k) => pos.subarray(idx[i + k] * 3, idx[i + k] * 3 + 3)), [lo, hi] = [Math.min, Math.max].map((most) => [0, 1, 2].map((c) => most(t[0][c], t[1][c], t[2][c])));
-    for (let x = Math.floor(lo[0] / SIDE) * SIDE; x <= hi[0]; x += SIDE) for (let y = Math.floor(lo[1] / SIDE) * SIDE; y <= hi[1]; y += SIDE) for (let z = Math.floor(lo[2] / SIDE) * SIDE; z <= hi[2]; z += SIDE) {
-      const k = key(x, y, z);
-      if (cubes.has(k)) cubes.get(k).push(t); else cubes.set(k, [t]);
-    }
-  }
-  const less = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
-  const before = (p, n, [a, b, c]) => { // the triangle is ahead of p, by less than OUT
-    const e = less(b, a), f = less(c, a), h = cross(n, f), det = dot(e, h);
-    if (Math.abs(det) < 1e-6) return false;
-    const s = less(p, a), u = dot(s, h) / det, q = cross(s, e), v = dot(n, q) / det, d = dot(f, q) / det;
-    return u >= 0 && v >= 0 && u + v <= 1 && d > 0.1 && d < OUT;
-  };
-  return (p, n) => [...new Set([0, OUT].map((d) => key(p[0] + n[0] * d, p[1] + n[1] * d, p[2] + n[2] * d)))].some((k) => cubes.get(k)?.some((t) => before(p, n, t)));
-}
-
 // Every sample of light is a tiny square, that Blender lights as if it were white: four corners (axes of the map), in the
 // order that makes it look away from the wall. What is buried in another wall has none, or a smaller one. So has what is
-// under a trim: it is in the dark, which would show around the trim. It takes after the rest of its face (finish.py).
+// under a trim, a poster or a cupboard: see cover.mjs. It takes after the rest of its face (finish.py).
 // open: for each one of the walls and floors, 1 if there is only the sky above.
 const PARTS = Array.from({ length: 16 }, (_, i) => [i % 4, i >> 2]);
 function squares(share, of) {
-  const whole = new World(map), world = whole.sets[0], pixels = [], corners = [], open = [], under = covered();
+  const whole = new World(map), world = whole.sets[0], pixels = [], corners = [], open = [], under = cover([...ofTrims(trims(map)), ...ofScene(workerData.folder)]);
   const buried = (p) => world.trace(p, [p[0], p[1], p[2] + 0.01], null).startsolid;
   const add = (pixel, square) => { pixels.push(pixel); for (const p of square) corners.push(p[0], p[1], p[2]); };
   for (const { fi, x, y, w, h, k } of [...faces.values()].filter((_, i) => i % of === share)) {
@@ -109,7 +90,7 @@ if (!isMainThread) {
   const folder = process.argv[2] ?? fs.mkdtempSync(path.join(os.tmpdir(), 'scene-'));
   execFileSync(process.execPath, [path.join(HERE, 'export.mjs'), folder], { stdio: 'inherit' });
   const of = Math.max(1, Math.min(16, os.availableParallelism() - 2)), rows = height + Math.ceil((nx * ny * nz * 6) / WIDTH);
-  const parts = await Promise.all(Array.from({ length: of }, (_, share) => new Promise((ok, ko) => { const w = new Worker(new URL(import.meta.url), { workerData: { share, of } }); w.once('message', ok); w.once('error', ko); })));
+  const parts = await Promise.all(Array.from({ length: of }, (_, share) => new Promise((ok, ko) => { const w = new Worker(new URL(import.meta.url), { workerData: { share, of, folder } }); w.once('message', ok); w.once('error', ko); })));
   for (const name of ['pixels', 'corners', 'open']) { const file = fs.openSync(path.join(folder, `${name}.bin`), 'w'); for (const p of parts) fs.writeSync(file, Buffer.from(p[name].buffer)); fs.closeSync(file); }
   writeJoins(folder, { faces, height, WIDTH }, new World(map).sets[0]);
   const { sun, sunlight } = JSON.parse(fs.readFileSync(path.join(folder, 'scene.json'))), out = path.join(ROOT, 'client/assets/light', id === 'campus' ? '' : id); // the sun: axes of three.js

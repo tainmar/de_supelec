@@ -777,6 +777,14 @@ export const SCENARIOS = {
     assert.equal(await text(phone, '.t-action'), 'Passer un examen');
     await phone.seconds(0.5); // one reads it
     await phone.tap('.t-action');
+    // nothing says that the list goes on: every subject is there at once, above the way out
+    for (const [width, height] of [[667, 375], [phone.width, phone.height]]) {
+      await phone.page.setViewportSize({ width, height });
+      await sleep(300); await phone.frames(4);
+      await shot('subjects at ' + width);
+      const under = await phone.page.evaluate(() => { const bar = document.getElementById('examButtons').getBoundingClientRect().top; return [...document.querySelectorAll('.subjects button')].filter((b) => b.getBoundingClientRect().bottom > bar || b.scrollWidth > b.clientWidth).map((b) => b.firstChild.textContent); });
+      assert.deepEqual(under, [], `under the way out at ${width}x${height}`);
+    }
     await phone.page.locator('#examBody button').first().tap();
     await phone.frames(10);
     await shot('exam');

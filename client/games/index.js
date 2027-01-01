@@ -5,6 +5,7 @@
 export const GAMES = {
   football: () => import('../football/index.js'),
   relais: () => import('./relais/index.js'),
+  tennis: () => import('./tennis/index.js'),
 };
 
 const OLD = { foot: 'football' }; // /?foot and /?foot=CODE, sent to friends before /?game=

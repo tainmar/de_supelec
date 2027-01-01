@@ -1,0 +1,66 @@
+/* The game of serves. Everything is in .tennis, which covers the picture and takes every touch. */
+.tennis { position: fixed; inset: 0; z-index: 5; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; overflow: hidden;
+  --top: max(12px, env(safe-area-inset-top)); --left: max(14px, env(safe-area-inset-left)); --right: max(14px, env(safe-area-inset-right)); --bottom: max(20px, env(safe-area-inset-bottom)); }
+.tennis.keys.mine { cursor: crosshair; }
+.tennis > * { position: absolute; }
+.tennis > :not(button, .end, .effects) { pointer-events: none; }
+
+.tennis .menu { top: var(--top); left: var(--left); width: 44px; height: 44px; padding: 0; border-radius: 50%; background: rgba(13, 15, 18, .62); font-size: 13px; }
+.tennis .board { top: var(--top); left: calc(var(--left) + 54px); height: 44px; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 0 14px; border-radius: 10px; background: rgba(13, 15, 18, .62); }
+.tennis .board b { font-size: 17px; white-space: nowrap; }
+.tennis .dots { display: flex; gap: 5px; }
+.tennis .dots i { width: 11px; height: 11px; box-sizing: border-box; border-radius: 50%; border: 1.5px solid rgba(255, 255, 255, .4); }
+.tennis .dots i.now { border-color: #fff; box-shadow: 0 0 0 2px rgba(255, 255, 255, .3); }
+.tennis .dots i.second { border-color: #ff8d7e; }
+.tennis .dots i.ace { background: var(--accent); border-color: var(--accent); }
+.tennis .dots i.touched { background: #fff; border-color: #fff; }
+.tennis .dots i.back, .tennis .dots i.double { background: #a83a30; border-color: #a83a30; }
+
+.tennis .radar { top: var(--top); right: var(--right); min-width: 118px; padding: 7px 14px 8px; border-radius: 10px; background: rgba(13, 15, 18, .72); text-align: right; opacity: 0; transition: opacity .2s; }
+.tennis .radar.on { opacity: 1; }
+.tennis .radar b { display: block; font-size: 24px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.tennis .radar span { font-size: 13px; color: #c9ccd1; }
+
+.tennis .word { left: 0; right: 0; top: 57%; text-align: center; opacity: 0; transition: opacity .2s; text-shadow: 0 2px 10px rgba(0, 0, 0, .8), 0 0 3px rgba(0, 0, 0, .8); }
+.tennis .word.on { opacity: 1; animation: tennis-word .28s cubic-bezier(.2, 1.6, .4, 1); }
+.tennis .word b { display: block; font-size: 34px; line-height: 1.1; font-weight: 900; }
+.tennis .word span { font-size: 16px; font-weight: 600; }
+.tennis .word.ace b { font-size: 58px; color: var(--accent); }
+.tennis .word.bad b { color: #ff8d7e; }
+.tennis.close .word { top: auto; bottom: 9%; }
+@keyframes tennis-word { from { transform: scale(.6); } }
+
+.tennis .effects { left: var(--left); bottom: var(--bottom); display: flex; gap: 8px; }
+.tennis .pick { position: relative; width: 68px; height: 62px; padding: 6px 0 0; border-radius: 12px; background: rgba(13, 15, 18, .62); font-size: 13px; font-weight: 600; }
+.tennis .pick i { display: block; width: 26px; height: 26px; margin: 0 auto 2px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f3ff9a, #cfe62a 60%, #97a816); position: relative; }
+.tennis .pick i::after { content: ""; position: absolute; inset: 0; background: center / 18px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231b1f08' stroke-width='3.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 12h17M14 6l6 6-6 6'/%3E%3C/svg%3E"); }
+.tennis .pick i.slice::after { transform: rotate(-150deg) ; }
+.tennis .pick i.kick::after { transform: rotate(-55deg); }
+.tennis .pick.chosen { background: rgba(240, 185, 58, .92); border-color: var(--accent); color: #1b1404; }
+.tennis .pick kbd { position: absolute; top: 4px; right: 7px; font: 700 11px system-ui, sans-serif; opacity: .7; }
+
+.tennis .serve { right: calc(var(--right) + 8px); bottom: var(--bottom); width: 104px; height: 104px; padding: 0; border-radius: 50%; background: rgba(240, 185, 58, .92); border: 0; color: #1b1404; font-weight: 900; font-size: 18px; letter-spacing: .5px; }
+.tennis .serve.down { background: #ffdc84; transform: scale(.94); }
+.tennis .gauge { right: calc(var(--right) + 130px); bottom: var(--bottom); width: 26px; height: min(216px, 52vh); border-radius: 13px; background: rgba(13, 15, 18, .72); box-shadow: 0 0 0 2px rgba(255, 255, 255, .5); overflow: hidden; }
+.tennis .gauge i { position: absolute; left: 0; right: 0; }
+.tennis .zone { background: #3fc45a; z-index: 1; opacity: .75; }
+.tennis .level { bottom: 0; background: #fff; border-top: 3px solid #fff; }
+.tennis .level.good { background: #b8ffc4; }
+.tennis .level.late { background: #ff6d5a; }
+.tennis .serve, .tennis .gauge, .tennis .effects, .tennis .hint { opacity: 0; visibility: hidden; transition: opacity .15s; }
+.tennis.mine .serve, .tennis.mine .gauge, .tennis.mine .effects, .tennis.mine .hint { opacity: 1; visibility: visible; }
+.tennis.tossed .effects { opacity: .35; }
+.tennis .hint { left: 50%; bottom: calc(var(--bottom) + 74px); transform: translateX(-50%); padding: 7px 15px; border-radius: 18px; background: rgba(13, 15, 18, .68); color: var(--text); font-size: 15px; font-weight: 600; white-space: nowrap; }
+.tennis .hint:empty { display: none; }
+.tennis.intro .board, .tennis.intro .radar { visibility: hidden; }
+
+.tennis .end { left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(400px, calc(100% - 48px)); box-sizing: border-box; padding: 18px 22px; border-radius: 14px; background: rgba(13, 15, 18, .9); border: 1px solid var(--line); text-align: center; z-index: 3; }
+.tennis .end h2 { margin: 0 0 8px; font-size: 21px; line-height: 1.25; text-wrap: balance; }
+.tennis .end p { margin: 0 0 6px; font-size: 14px; text-wrap: balance; }
+.tennis .end .record { color: var(--accent); }
+.tennis .end .record:empty { display: none; }
+.tennis .both { display: flex; gap: 10px; margin-top: 14px; }
+.tennis .both button { flex: 1; min-height: 48px; font-size: 16px; }
+
+.tennis .veil { inset: 0; display: grid; place-items: center; background: #0d0f12; font-size: 18px; font-weight: 700; opacity: 0; transition: opacity .3s; }
+.tennis .veil.on { opacity: 1; transition: none; }

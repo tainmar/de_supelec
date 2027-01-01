@@ -23,7 +23,6 @@ import { OutputPass } from '/vendor/jsm/postprocessing/OutputPass.js';
 import { WorldRenderer, q2t } from './render/world.js';
 import { Radar } from './radar.js';
 import { StepSmoother, LandingDip, spreadPixels } from './feel.js';
-import { addRim, setRimView } from './render/rim.js';
 import { armBodies, loadPlayers, playersReady, visitorReady, hasBody, dressed, footShadow, CharacterModel } from './render/players.js';
 import { holdOn } from './render/marks.js';
 import { beyond, openTo, throughPane } from './render/fragile.js';
@@ -1023,6 +1022,7 @@ document.addEventListener('pointerlockchange', () => {
     S.playingFree = false;
     S.lockPending = false; // or the next Escape would not open the pause menu
     clearTimeout(S.lockTimer);
+    if (games.taken) unlockPointer(); // asked for before a mini-game came by the address, granted after
   } else if (!S.lockPending && !S.touch) {
     pauseGame();
   }
@@ -2298,7 +2298,7 @@ function updateBodies(dt) {
   const rt = renderTime();
   const interp = interpolatedBodies(rt);
   const seen = new Set(), ready = (team, wears) => (S.stroll ? visitorReady(wears) : playersReady(team));
-  setRimView(S.team);
+  arms?.setRimView(S.team);
   for (const [id, st] of interp) {
     if (id === S.myId && S.alive) continue;
     const k = S.killed.get(id);
@@ -2316,7 +2316,7 @@ function updateBodies(dt) {
       if (b) scene.remove(b.model.root);
       b = { model: soldier ? new CharacterModel(team, id, r?.look) : new arms.PlayerModel(team), soldier, team, stepDist: 0, lastPos: null };
       scene.add(b.model.root);
-      if (S.stroll) b.model.root.add(b.model.shade = footShadow()); else if (soldier) addRim(b.model.root, team);
+      if (S.stroll) b.model.root.add(b.model.shade = footShadow()); else if (soldier) arms.addRim(b.model.root, team);
       b.face = st.yaw;
       S.bodies.set(id, b);
     }

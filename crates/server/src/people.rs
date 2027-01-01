@@ -338,14 +338,15 @@ pub fn route(a: usize, b: usize) -> Vec<Point> {
     PATHS.route(a, b)
 }
 
+/// With more people than first names, some are heard twice, and a test says so.
 fn students(years: &[&str]) -> Vec<(&'static str, String)> {
-    let (mut her, mut his) = (HER.split(' '), HIS.split(' '));
-    (0..)
-        .map_while(|k| {
+    let (mut her, mut his) = (HER.split(' ').cycle(), HIS.split(' ').cycle());
+    (0..ALL)
+        .map(|k| {
             let (model, year) = (STUDENTS[k % STUDENTS.len()], years[k % years.len()]);
             let woman = WOMEN.contains(&model);
-            let name = if woman { her.next() } else { his.next() }?;
-            Some((model, format!("{name}, {year}{}", if woman && year == DOCTOR { "e" } else { "" })))
+            let name = if woman { her.next() } else { his.next() }.expect("first names");
+            (model, format!("{name}, {year}{}", if woman && year == DOCTOR { "e" } else { "" }))
         })
         .collect()
 }

@@ -1,11 +1,12 @@
 ---
 title: A strip of wall that is not drawn behind the edge of the roof of Janet
-status: in-progress
+status: done
 priority: P3
 domain: graphics
 gpu: yes
 assignee: JustinPar
-files: maps/src/, maps/campus.dsm, client/assets/light/, client/assets/sight.bin.gz, test/campus.test.mjs
+merged: 2027-01-01 17:40
+files: maps/src/janet.map, maps/campus.*, client/assets/light/, client/assets/sight.bin.gz, test/campus.test.mjs
 ---
 
 ## What the player will see
@@ -21,7 +22,11 @@ Nothing any more: today, from far away and aslant, one sees through a strip of w
 ## Where it stands
 
 - The strip over the second door of Janet was there, from x = -941 to -831 and z = 369 to 395, with the texture that is not drawn (`NULL`). It has that of the wall around it.
-- The points further down in the same front were a slit of three units, and of eight under that door: z = 205 to 213. Two thin blocks close it.
+- The points further down in the same front were a slit of three units, and of eight under that door: z = 205 to 213, from x = -1480 to -941. Three thin blocks close it.
 - `test/campus.test.mjs`, « no hole outdoors », sends 60,000 rays to each of the two from the car park. It failed before each repair.
 
-Left: the light and what is seen from where are computed again with the two entrances, in the same pull request.
+## Proof
+
+- « No hole outdoors », in `test/campus.test.mjs`, sends 60,000 rays to each of the two from the car park. It failed with the map of before.
+- Map, ways, what is seen from where and light computed again with the two entrances: see `computed-light-stains.md`.
+- Reviewed twice by the QA agent, by touch at 844x390 and 915x412. Refused first, for sky at both ends of the main road and bare glass on two walls in low quality; approved once both were repaired. Every walk, both gates and a cut of the network held, about 330 tries to get stuck failed, and low quality matches medium on the fronts.

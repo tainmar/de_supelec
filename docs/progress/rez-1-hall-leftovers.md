@@ -1,11 +1,12 @@
 ---
 title: Small faults of the hall of residence I
-status: in-progress
+status: done
 priority: P3
 domain: graphics
 gpu: yes
 assignee: JustinPar
-files: maps/src/residence-1.map, maps/campus.*, maps/residences.*
+merged: 2027-01-01 17:40
+files: maps/src/residence-1.map, maps/campus.*, maps/residences.*, client/render/materials.js, client/assets/light/
 ---
 
 ## What the player will see
@@ -25,4 +26,12 @@ The light of `campus` and `residences`, computed again: better done together wit
 
 ## Where it stands
 
-Found by the QA of `rez-1-hall` on 31 December 2026. Pictures are easy to take again from the places above.
+- **Lamps:** the whole row moved 15 units west, back under its gallery.
+- **Windows of the first floor:** glass, like those of the ground floor. They show the sky and the garden, and let some sun in.
+- **Whitish stain:** neither the light nor the wear, but the shine of the floor, that reflected by patches. It is duller now.
+- **Seam along x = -9672:** gone, see the third cause in `computed-light-stains.md`.
+
+## Proof
+
+- Pictures from the four places, before and after: see `computed-light-stains.md`.
+- Reviewed twice by the QA agent, by touch at 844x390 and 915x412. Refused first, for sky at both ends of the main road and bare glass on two walls in low quality; approved once both were repaired. Every walk, both gates and a cut of the network held, about 330 tries to get stuck failed, and low quality matches medium on the fronts.

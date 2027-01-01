@@ -1705,7 +1705,8 @@ export const SCENARIOS = {
       await phone.enter('Camille');
       await phone.ask({ to: [-768, -1568, 266] });
       await phone.page.evaluate(() => { window.__S.yaw = 270; });
-      await sleep(500);
+      const offered = () => phone.until(() => { const b = document.querySelector('.t-action'); return b.checkVisibility() && b.textContent === 'Passer un examen'; }, { seconds: 20 });
+      await offered();
       await phone.tap('.t-action');
       await sit(0);
       await backAgain(phone, network);
@@ -1720,6 +1721,7 @@ export const SCENARIOS = {
       await backAgain(phone, network);
       await phone.until(() => Object.keys(JSON.parse(localStorage.getItem('desupelec.quests')).exams).length === 2, { seconds: 5 });
       // the same subject again within the minute: its own grade, and not that of the paper before
+      await offered();
       await phone.tap('.t-action');
       await phone.page.evaluate(() => { const { onGrade } = window.__S.quests; window.__grades = []; window.__S.quests.onGrade = function (m) { window.__grades.push([m.n, this.sheet?.number]); return onGrade.call(this, m); }; });
       await sit(1);

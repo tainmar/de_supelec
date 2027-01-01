@@ -1,4 +1,4 @@
-// The mini-games of the campus, and the only place that knows them all. main.js, lobby.js, controls.js and network.js speak to this file, each game lives in
+// The mini-games of the campus, and the only place that knows them all. The rest of the page speaks to this file, each game lives in
 // its own folder and speaks to the `game` it is given. README.md, beside this file, says what each may expect.
 
 // One line per game, in alphabetical order. Football was there before this folder, and stays where it is.

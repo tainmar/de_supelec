@@ -65,7 +65,7 @@ And in `area`:
 | Its own furniture | `client/objects/` |
 | Quests, exams, student lists, where the mini-games are | `shared/quests.js`, `shared/lists.js`, `crates/server/data/exams.json`, `client/games/relais/index.js` |
 | Lecture theatres that hold exams, known by their names | `amphiAction` in `shared/places.js`, `in_amphi` in `crates/sim/src/campus.rs` |
-| The other texts of the home page | `client/main.js`, `client/index.html` |
+| The other texts of the home page | `client/lobby.js`, `client/index.html` |
 | The two halves of the large plan | `EDGE` and `WING` in `client/plan.js` |
 | Tools and checks | `tools/map/paths.mjs`, `tools/scene/`, `tools/check/`, `test/` |
 

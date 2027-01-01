@@ -1,4 +1,4 @@
-// de_supelec client: lobby, networking, client-side prediction, interpolation, rendering.
+// de_supelec client: the start, the loading of a map, the camera, what is written on the screen, the loop.
 
 import * as THREE from '/vendor/three.module.js';
 import { parseMap } from '/shared/mapdata.js';

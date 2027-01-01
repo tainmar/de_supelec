@@ -1,12 +1,14 @@
 //! The gates between the campuses of Gif and Rennes.
 mod common;
-use common::{Drive, Ear, room};
+use common::{Drive, Ear, room, seeded_room};
 use serde_json::json;
 use server::hub::{Hub, Seat};
 use server::people::{Job, LINES, RENNES};
 use server::results::Diary;
+use server::room::Room;
 use sim::campus::{GATES, PLACES};
 use sim::math::hypot;
+use std::collections::HashMap;
 use std::path::Path;
 
 fn enter(hub: &Hub, map: Option<&str>) -> Seat {
@@ -58,41 +60,80 @@ fn a_whole_group_comes_out_of_a_gate_on_free_ground() {
 }
 
 /// A whole day, seen by somebody who stands at the gate.
-#[test]
-fn rennes_has_its_people_who_keep_to_its_hours_and_say_nothing_of_gif() {
-    let mut r = room("rennes");
+// A whole day beside the students of a campus, one of whom is spoken to every five seconds: what was heard, and when.
+fn a_day(map: &str, seed: u64, mut each_second: impl FnMut(usize, &Room)) -> Vec<(usize, String)> {
+    let mut r = seeded_room(map, seed);
     let ear = Ear::default();
-    let id = r.add_visitor(Box::new(ear.clone()), Some("Alice"), Some("gate"), None).unwrap();
-    let town = &*RENNES;
-    let air = r.world.point_contents(r.players[&id].sim.origin);
-    let (mut walked, mut class, mut inside) = (0, 0, 0);
+    let id = r.add_visitor(Box::new(ear.clone()), Some("Alice"), (map == "rennes").then_some("gate"), None).unwrap();
+    let mut heard = vec![];
     for s in 0..1350 {
         r.steps(64);
+        each_second(s, &r);
+        heard.extend(ear.events("ev", "say").iter().map(|e| (s, e["s"].as_str().unwrap().to_owned())));
+        ear.forget();
+        let all = &r.campus.as_ref().unwrap().people.all;
+        let who = all
+            .iter()
+            .find(|p| p.job == Job::Student && !p.walking() && s % 5 == 0 && s / 5 % 9 == p.id % 9)
+            .map(|p| (p.id, p.x, p.y, p.z));
+        if let Some((n, x, y, z)) = who {
+            r.put(id, [x + 30.0, y, z + 36.0]);
+            r.talk(id, n as i32);
+        }
+    }
+    heard
+}
+
+// The shortest time between twice the same line, and that line.
+fn soonest_again(heard: &[(usize, String)]) -> (usize, &str) {
+    let again = |i: usize| heard[..i].iter().rev().find(|h| h.1 == heard[i].1).map(|h| (heard[i].0 - h.0, heard[i].1.as_str()));
+    (0..heard.len()).filter_map(again).min().unwrap_or((usize::MAX, ""))
+}
+
+// Days on which whoever is late, or two students with nothing new to say, used to repeat what another had just said.
+#[test]
+fn no_line_is_said_again_within_twenty_seconds_on_either_campus() {
+    for (map, seed) in [("campus", 20), ("campus", 22), ("rennes", 2), ("rennes", 62), ("rennes", 138)] {
+        let heard = a_day(map, seed, |_, _| {});
+        let (after, line) = soonest_again(&heard);
+        assert!(heard.len() > 20 && after >= 20, "{map}, seed {seed}: again after {after} s: {line}");
+    }
+}
+
+#[test]
+fn rennes_has_its_people_who_keep_to_its_hours_and_say_nothing_of_gif() {
+    let town = &*RENNES;
+    let (mut walked, mut class, mut inside) = (0, 0, 0);
+    // for how long each has stood in the doorway beside classroom 221, and the longest of all
+    let (mut there, mut longest, mut air) = (HashMap::new(), 0, None);
+    let heard = a_day("rennes", 1, |s, r| {
+        let air = *air.get_or_insert_with(|| r.world.point_contents(r.players.values().next().unwrap().sim.origin));
         let all = &r.campus.as_ref().unwrap().people.all;
         assert!(all.len() >= 12);
         walked += all.iter().filter(|p| p.walking()).count();
         for p in all.iter().filter(|p| !p.sits()) {
             assert!(p.x < -20000.0 && p.z > -20.0, "{s}: {} at {} {} {}", p.name, p.x, p.y, p.z);
             inside += usize::from(r.world.point_contents([p.x, p.y, p.z + 36.0]) != air);
+            let stands = !p.walking() && p.z > 150.0 && hypot(&[p.x + 28917.0, p.y + 434.0]) < 45.0;
+            let seconds = there.entry(p.id).or_insert(0);
+            *seconds = if stands { *seconds + 1 } else { 0 };
+            longest = longest.max(*seconds);
         }
         let seated = |name: &str| all.iter().filter(|p| p.sits() && town.paths.places[p.place].name == name).count();
         class = class.max(seated("Amphi"));
         assert_eq!(seated("Jardin") + seated("Parvis"), 0, "{s}: there is no seat there");
-        // somebody to talk to, one after the other
-        let who = all.iter().find(|p| p.job == Job::Student && !p.walking() && s % 40 == p.id % 40).map(|p| (p.id, p.x, p.y, p.z));
-        if let Some((n, x, y, z)) = who {
-            r.put(id, [x + 30.0, y, z + 36.0]);
-            r.talk(id, n as i32);
-        }
-    }
+    });
+    assert!(longest < 15, "somebody stood in the doorway beside 221 for {longest} s");
     assert!(walked > 1350, "{walked}");
     assert!(class >= 6, "{class} seated in the lecture theatre");
     assert!(inside == 0, "{inside} times in a wall");
-    let said: Vec<String> = ear.events("ev", "say").iter().map(|e| e["s"].as_str().unwrap().to_owned()).collect();
-    assert!(said.len() > 3, "{said:?}");
+    assert!(heard.len() > 20, "{heard:?}");
     let l = &*LINES;
-    let own = [&l.rennes.student, &l.rennes.chatter, &l.teacher];
-    for line in &said {
+    let hours: Vec<_> = l.hours.values().flatten().cloned().collect();
+    assert!(l.rennes.student.len() >= 11 && l.rennes.chatter.len() >= 5);
+    assert!(heard.iter().any(|(_, line)| hours.iter().any(|s| s.contains(line))), "nothing about the hour: {heard:?}");
+    let own = [&l.rennes.student, &l.rennes.chatter, &l.teacher, &hours];
+    for (_, line) in &heard {
         let known = own.iter().any(|stories| stories.iter().flatten().any(|s| s == line))
             || [&l.bump, &l.flee, &l.late, &l.again].iter().any(|s| s.contains(line));
         assert!(known, "{line}");

@@ -5,7 +5,7 @@ priority: P3
 domain: graphics
 gpu: no
 assignee: tainmar
-files: client/people.js, client/objects/accessories.js, client/render/players.js, crates/server/src/people.rs
+files: test/costumes.test.mjs, test/labels.test.mjs, client/people.js, client/objects/accessories.js, client/render/players.js, crates/server/src/people.rs
 ---
 
 ## What the player will see
@@ -22,6 +22,24 @@ Costumes that hold together when one stands in front of them, and names that are
 
 ## Where it stands
 
-Found by the QA of the twelve characters, which approved them. The three near the poly add 24 draws and up to 45,000 triangles: 259 draws and 242,000 triangles at worst from there, within the limits. `Labels.update` keeps bubbles in the picture before it stacks them, not after. With the processor four times slower, the longest picture was 117 ms when the pair came into sight, 67 ms without costumes.
+- **Clothes under the costumes.** `tailor` in `client/objects/accessories.js` keeps of the body only what shows: the head, the hands, and for John the jeans. The hands of Corail were told by their distance from the body, which kept the end of her sleeves; they are told by their place in the picture of the clothes now. John kept his whole T-shirt under his armour.
+- **The hair of John.** `Person.attach` gave the pieces the width of the body, not its height: on somebody shorter than the others, the hair stood above the head. Both follow now, and John has short curls that go down to the forehead, the ears and the nape.
+- **From afar**, beyond 10 metres on a phone and 20 on a computer, each piece has a second shape with fewer sides.
+- **Coming into sight.** `costumeReady` cuts one piece at each picture while the body is awaited, instead of all in the one where the pair appears.
+- **The names.** Since `campus-dialogues`, a bubble goes to the nearest place that nothing takes, always inside the picture: the fault was gone. `test/labels.test.mjs` keeps it so.
+- The twelve stand where they stood. The comment in `people.rs` that said that none is on a way is gone; three of them are less than 15 units from the line of one, and people go round them.
 
-Two of the twelve stand on a way of the passers-by, three or four units beside its line: the comment in `people.rs` says that none does.
+## Proof
+
+![John and Corail, before above and after below](img/costumes.webp)
+
+| | before | after |
+|---|---|---|
+| Triangles of the costume of John, near | 12,468 | 9,756 |
+| of Corail, near | 11,688 | 7,800 |
+| of John, from afar | 12,468 | 2,072 |
+| of Corail, from afar | 11,688 | 1,666 |
+| Dressing Corail, then John, processor four times slower | 106 to 110 ms, 76 to 94 | 17 to 22 ms, 23 to 35 |
+| A passer-by on the same walk, without a costume | 13 to 14 ms | 25 to 62 ms, the first one to be built |
+
+`test/costumes.test.mjs` counts the triangles of sleeves left under each costume, at each level of detail: none, and it failed before.

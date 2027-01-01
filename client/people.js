@@ -5,7 +5,7 @@ import * as THREE from '/vendor/three.module.js';
 import { ACTS, TALK_REACH } from '/shared/campus.js';
 import { Person, peopleReady, personReady, dressed } from './render/players.js';
 import { layShadow, liftShadow } from './render/evening.js';
-import { accessory, costume } from './objects/accessories.js';
+import { accessory, costume, costumeReady } from './objects/accessories.js';
 import { Tables, Sitter } from './seated.js';
 
 const LATE = 160;      // ms behind the players: two positions are needed to move between them
@@ -260,7 +260,7 @@ export class PeopleView {
       // asks for their body and their clothes before they come into view. There is no hurry for those the phone cannot draw yet
       const soon = inView && drawn < this.room.now;
       if (open && (soon || behind)) p.waited = (p.waited ?? 0) + dt;
-      const ready = p.ready = p.body || (p.seen || behind) && personReady(p.model, !(p.waited >= (p === guest ? EXPECTED : PATIENT)), soon || behind, p.id);
+      const ready = p.ready = p.body || (p.seen || behind) && personReady(p.model, !(p.waited >= (p === guest ? EXPECTED : PATIENT)), soon || behind, p.id) && (!p.costume || costumeReady(p.costume));
       if (p.body?.standIn) personReady(p.model, false, soon);
       if (!inView && !behind) {
         this.hide(p);

@@ -29,6 +29,6 @@ Serves: a campus that a former student recognises.
 
 - The lawn stopped 50 m from the building. The hedge of the west, its sky and its line of trees are 900 units (23 m) further west, from x = -12200 to -13100. The match in the halls of residence has its own hedge, at -10340, and does not change.
 - Eleven trees that stood on the pitch moved, most to its south and east, where the photos have trees.
-- Posts, goals and lines are objects (`rugbyPosts`, `smallGoal`, `pitchLine`). Nobody is sent there by the timetable of the campus: as « Terrain de sport », the place is left out of `tools/map/paths.mjs`.
+- Posts, goals and lines are objects (`rugbyPosts`, `smallGoal`, `pitchLine`). Nobody is sent there by the timetable of the campus: the place is in `quiet`, in `places/gif/place.js`, with « Terrain de sport ».
 
 **Left**: `npm run light`, on a computer with a graphics card. Until then the walls are not those of the light by Blender, `test/light.test.mjs` fails, and the campus is drawn like a match: not to be merged before.

@@ -8,7 +8,7 @@
 // To run again when walls, doors or furniture move: test/people.test.mjs tells when the paths no longer fit the map.
 import fs from 'node:fs';
 import { parseMap } from '../../shared/mapdata.js';
-import { MAPS } from '../../shared/maps.js';
+import { MAPS, placeOf } from '../../shared/maps.js';
 import { World } from '../../shared/collision.js';
 import { OUTLINES, placeAt, placeOf, placesOf } from '../../shared/places.js';
 import { mulberry32 as rng } from '../../shared/sim.js';
@@ -16,7 +16,7 @@ import { G, walkable } from './walkable.mjs';
 
 const FEET = 36, gif = process.argv[2] !== 'rennes', id = gif ? 'campus' : 'rennes', PLACED = placesOf(id);
 // Nobody goes there: passages rather than places, or locked away from the people.
-const SKIP = new Set(!gif ? ['Couloir', 'Sous le hall', 'Hall du gymnase', 'Parking'] : ['Escalier du RU', 'Sous-sol', 'Aile est', 'Aile ouest', 'Bureaux', 'Salles est', 'Terrain de sport', 'Terrain de rugby']);
+const SKIP = new Set((!gif ? ['Couloir', 'Sous le hall', 'Hall du gymnase', 'Parking'] : ['Escalier du RU', 'Sous-sol', 'Aile est', 'Aile ouest', 'Bureaux', 'Salles est']).concat(placeOf(id).quiet ?? []));
 const MAX_SPOTS = 7;
 
 const map = parseMap(fs.readFileSync(new URL(`../../maps/${MAPS[id].file}.dsm`, import.meta.url)));

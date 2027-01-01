@@ -1,10 +1,10 @@
 ---
 title: Back from a cut, the end of the match and the last words
-status: ready
+status: in-progress
 priority: P3
 domain: bugs
 gpu: no
-assignee: none
+assignee: tainmar
 files: crates/server/src/room.rs, client/link.js, client/main.js, tools/check/scenarios.mjs
 ---
 

@@ -2835,7 +2835,9 @@ function frame(now) {
   bench?.worked(performance.now() - began);
 }
 requestAnimationFrame(frame);
-if ('asked' in $('campusBtn').dataset) $('campusBtn').click(); // before this file had come: early.js
+// The game is there. Who tapped before (early.js) enters, unless the page opened on the old computer: an invitation to a match, or ?cs.
+$('campusBtn').dataset.there = '';
+if ('asked' in $('campusBtn').dataset && !$('lobby').classList.contains('hidden')) $('campusBtn').click();
 
 // Debug hook for testing (state is client-side only; the server stays authoritative).
 if (params.get('debug') === '1') window.__S = Object.assign(S, { leaveOut, people, guide, offer, answers, quests, games, effects, renderer, composer, camera, setCameraFrom, settings, quality, sharpness });

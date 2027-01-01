@@ -10,7 +10,7 @@ const FEET: f64 = 36.0; // under the middle of a body
 const STRIDE: f64 = 16.0;
 const STEP: f64 = 18.0; // as high as one goes up without a jump
 const FAR: f64 = 900.0; // from a way: nobody goes there
-const TRIES: usize = 24;
+const TRIES: usize = 14; // where there is a way, it is among the first ones, but for two places in 7,600; and where there is none, it takes 4 ms to know
 
 fn middle(q: &Point) -> V3 {
     [q[0], q[1], q[2] + FEET]

@@ -434,6 +434,10 @@ pub struct Person {
     pub guide: bool,
     /// has a football under the arm, as long as somebody sees them
     pub ball: bool,
+    /// a guide walks a little aside of the others: to the right, or to the left when negative
+    pub beside: f64,
+    /// how far along their way they may reach for a door: the one behind is for somebody else to open
+    pub hands_off: f64,
     pub place: usize,
     spot: usize,
     seat: usize,
@@ -484,8 +488,10 @@ impl Person {
     // Which side of the way they keep, when it has that much room.
     fn aside(&self, free: f64) -> f64 {
         let room = free * 0.7 - 4.0;
+        if self.guide {
+            return self.beside.clamp(-room.max(0.0), room.max(0.0));
+        }
         let side = match self.along {
-            _ if self.guide => 0.0,
             Some(Along { side, rank: 1, .. }) => (side.min(room - ABREAST).max(0.0) + ABREAST).min(room),
             Some(Along { side, .. }) => side.min(room - ABREAST),
             None if self.leads => self.side.min(room - ABREAST),
@@ -541,20 +547,20 @@ impl Person {
         OnWay { x: mix(0), y: mix(1), z: mix(2), free: mix(3), dx: (b[0] - a[0]) / l, dy: (b[1] - a[1]) / l }
     }
 
-    // Moves towards where the way says one should be: on its right side, and out of the way of a player. In the middle for a
-    // guide, who hurries through narrow places.
+    // Moves towards where the way says one should be: on its right side, and out of the way of a player. Near the middle
+    // for a guide, who hurries through narrow places.
     pub fn follow(&mut self, share: f64) {
         let OnWay { x, y, free, .. } = self.on(self.s);
         let soon = self.on(self.s + 40.0).free;
         let side = self.aside(free.min(soon)); // before a door, back in the middle
         // they cut the corners, all the more as they are far from the middle
-        let (from, to) = (self.on(self.s - side - 12.0), self.on(self.s + side + 12.0));
+        let (from, to) = (self.on(self.s - side.abs() - 12.0), self.on(self.s + side.abs() + 12.0));
         let (dx, dy) = (to.x - from.x, to.y - from.y);
         let l = hypot(&[dx, dy]);
         let (dx, dy) = if l > 1.0 { (dx / l, dy / l) } else { (to.dx, to.dy) };
         // the side they keep and the step aside, together, stay within the way
         let (ox, oy) = (dy * side + self.push[0], self.push[1] - dx * side);
-        let within = ((free - 2.0).max(side) / hypot(&[ox, oy]).max(1.0)).min(1.0);
+        let within = ((free - 2.0).max(side.abs()) / hypot(&[ox, oy]).max(1.0)).min(1.0);
         let (wx, wy) = (x + ox * within, y + oy * within);
         let (ax, ay) = ((wx - self.x) * share, (wy - self.y) * share);
         // no faster aside than a step, except when put there
@@ -662,7 +668,7 @@ impl Walker for Person {
         self.pace_now()
     }
     fn ahead(&mut self, distance: f64) -> [f64; 2] {
-        let p = self.on(self.s + distance);
+        let p = self.on((self.s + distance).min(self.hands_off.max(self.s)));
         [p.x, p.y]
     }
 }
@@ -701,7 +707,9 @@ pub struct People {
     /// for their words and their gestures: with other lines, everybody still goes to the same places
     chance: Random,
     pub time: f64,
-    ticks: u64,
+    pub(crate) ticks: u64,
+    /// at which of them a guide last looked for a way: one at a time
+    pub(crate) looked: u64,
     pub hour: Hour,
     pub hour_ends: f64,
     /// those in the queue, the first one at the cash desk
@@ -741,6 +749,7 @@ impl People {
             random,
             time: 0.0,
             ticks: 0,
+            looked: 0,
             hour: hour(0.0).0,
             hour_ends: hour(0.0).1,
             queue: vec![],
@@ -862,6 +871,8 @@ impl People {
             until: 0.0,
             guide: false,
             ball: false,
+            beside: 0.0,
+            hands_off: f64::INFINITY,
             place,
             spot: 0,
             seat: 0,

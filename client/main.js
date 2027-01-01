@@ -681,7 +681,7 @@ const account = new Account({
   onDone: (done) => quests.merge(done),
 });
 
-$('campusBtn').onclick = $('nameInput').onkeydown = null; // those of index.html
+$('campusBtn').onclick = $('nameInput').onkeydown = null; // those of early.js
 $('campusBtn').addEventListener('click', () => connect('campus', $('campusBtn'), arriveAt));
 $('pcClose').addEventListener('click', () => { if (S.connected) closeMenus(); else backToCampus(); });
 $('createBtn').addEventListener('click', () => connect('create'));
@@ -2835,7 +2835,7 @@ function frame(now) {
   bench?.worked(performance.now() - began);
 }
 requestAnimationFrame(frame);
-if ('asked' in $('campusBtn').dataset) $('campusBtn').click(); // before this file had come, see index.html
+if ('asked' in $('campusBtn').dataset) $('campusBtn').click(); // before this file had come: early.js
 
 // Debug hook for testing (state is client-side only; the server stays authoritative).
 if (params.get('debug') === '1') window.__S = Object.assign(S, { leaveOut, people, guide, offer, answers, quests, games, effects, renderer, composer, camera, setCameraFrom, settings, quality, sharpness });

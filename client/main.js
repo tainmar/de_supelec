@@ -281,7 +281,7 @@ async function loadMap(id, show) {
   S.mapReady = false;
   let known;
   const map = new Promise((r) => { known = r; }), { stroll } = MAPS[id]; // what goes with it comes at the same time
-  const light = MAPS[id].fine && fineAsked ? FineLight.load(map) : null, sight = MAPS[id].fine ? Sight.load(map) : null;
+  const light = MAPS[id].fine && fineAsked ? FineLight.load(map, id) : null, sight = MAPS[id].fine ? Sight.load(map, id) : null;
   const res = await reach(`/maps/${MAPS[id].file}.dsm`);
   if (!res.ok) throw new Error('HTTP ' + res.status);
   const total = Number(res.headers.get('content-length')) || 0;

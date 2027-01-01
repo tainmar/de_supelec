@@ -22,11 +22,11 @@ test('only the four exam rooms offer the exam action, even though Janet has a ro
 });
 
 test('under the small plan, a place of the school under a roof is never « Extérieur »', async () => {
-  const { LIGHT } = await import('../client/render/area.js');
+  const { inSchool } = await import('../client/render/area.js');
   const nameless = [], outdoors = [];
   let covered = 0;
   for (const [x, y, z] of reachable(campus, 48)) {
-    if (x < LIGHT.school) continue; // the halls of residence and the poly are not the school
+    if (!inSchool(x)) continue; // the halls of residence and the poly are not the school
     if (x > 1619 && x < 3800 && y > 3400 && y < 3990) continue; // the way to La fosse: see docs/progress/la-fosse-way.md
     const up = campus.world.traceLine([x, y, z + 40], [x, y, z + 1200]);
     if (up.fraction >= 1 || up.sky) { if (placeAt(PLACES, x, y, z - 36) === 'Sous-sol') outdoors.push([x, y, z - 36].map(Math.round).join(' ')); continue; }

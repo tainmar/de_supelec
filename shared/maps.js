@@ -15,6 +15,6 @@ export const MAPS = {
     zones: [...SCHOOL, 'fosse', 'exterieur', 'porte-ouverte', 'portes', 'residence-1', 'residence-2', 'sport', 'poly', 'balade'],
     drop: { zones: SCHOOL, classes: ['func_bomb_target', 'info_player_start', 'info_player_deathmatch'], groups: ['poly-fermee'] },
   },
-  rennes: { name: 'Campus de Rennes (balade)', about: 'Le campus de Supélec à Cesson-Sévigné', file: 'rennes', stroll: true, zones: ['rennes'] },
+  rennes: { name: 'Campus de Rennes (balade)', about: 'Le campus de Supélec à Cesson-Sévigné', file: 'rennes', stroll: true, fine: true, zones: ['rennes'] },
 };
 export const DEFAULT_MAP = 'ecole';

@@ -1,4 +1,4 @@
-// Where the panoramas for the reflections are taken on the campus: there is room for fewer of them than there are rooms.
+// Where the panoramas for the reflections are taken on a campus: there is room for fewer of them than there are rooms.
 // Those one walks through come first, whatever their size: a large room added at one end takes nothing from a corridor at
 // the other. Used by probes.mjs, which writes the choice down for the page.
 import { MAX_PROBES, ProbeField, free, isOpen, roomOf } from '../../client/render/probes.js';
@@ -9,7 +9,8 @@ const STEP = 64;
 const OUTDOORS = 16; // they see far, and need few
 // Always taken. Stairs have no floor large enough to be found, and people do walk there: the two from the south entrance to the
 // lower floor, those of the lab, the landing of the north stairs, and under them.
-const STAIRS = [[624, -928, 206], [-528, -928, 206], [2216, 3848, 189], [36, 3261, 78], [20, 3264, 250]];
+const STAIRS = { campus: [[624, -928, 206], [-528, -928, 206], [2216, 3848, 189], [36, 3261, 78], [20, 3264, 250]] };
+const MOST = { campus: MAX_PROBES, rennes: 92 }; // with more in so small a place, each cell of the grid (probes.js) would leave out some that count
 
 // Every place one walks through, once however many ways go there, at the height of the eyes.
 export function walked({ places, routes }) {
@@ -33,8 +34,9 @@ export function shows(solid, room, p) {
   return near > 0 && free(solid, room.at, p) ? near : 0;
 }
 
-export function choose(map, solid, ways) {
-  const spots = ProbeField.spots(map, solid), out = ProbeField.spread(solid, spots, true, 1, OUTDOORS, []), stairs = ProbeField.at(STAIRS.flat(), solid);
+// id: name of the map.
+export function choose(map, solid, ways, id) {
+  const spots = ProbeField.spots(map, solid), out = ProbeField.spread(solid, spots, true, 1, OUTDOORS, []), stairs = ProbeField.at((STAIRS[id] ?? []).flat(), solid);
   const rooms = spots.filter((s) => !isOpen(s.height)).map((s) => ({ ...roomOf(solid, s.at, s.height), area: s.area }));
   // not the way to each chair: a lecture theatre would take the panorama of a corridor
   const points = walked({ ...ways, places: ways.places.map(({ spots }) => ({ spots })) }).map((at) => ({ at, count: 1, shown: 0 }));
@@ -44,7 +46,7 @@ export function choose(map, solid, ways) {
     for (const p of points) p.shown = Math.max(p.shown, shows(solid, room, p.at));
     out.push(room);
   }
-  while (out.length < MAX_PROBES) {
+  while (out.length < MOST[id]) {
     let best = null, most = 0;
     for (const o of of) {
       const gain = o.sees.reduce((sum, [p, k]) => sum + p.count * Math.max(0, k - p.shown), 0);

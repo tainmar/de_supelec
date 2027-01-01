@@ -13,7 +13,7 @@ export const PAINTED = {
 };
 const LEAST = 16.5, LOW = 14; // narrower, it is the edge of an opening; lower, what is left of a window behind a roof
 const ROUND = 12, RADIUS = 2.5; // the least width of a wall whose edges are rounded, and how much
-export const FRONT = new Set([...Object.keys(PAINTED), 'rez_white', 'acrotere']); // walls that are outdoors, or nearly all
+export const FRONT = new Set([...Object.keys(PAINTED), 'rez_white', 'acrotere', 'ren_white']); // walls that are outdoors, or nearly all
 
 const along = (w, p) => w.along[0] * p[0] + w.along[1] * p[1];
 export const pointOn = (w, a, z, out = 0) => [w.along[0] * a + w.n[0] * (w.out + out), w.along[1] * a + w.n[1] * (w.out + out), z];

@@ -23,7 +23,7 @@ export class Crowd {
   constructor(root, glasses, { low = false, lesson = false } = {}) {
     Object.assign(this, { root, glasses, low, all: [], cups: 0, open: false });
     this.specs = shown(low).filter((s) => !(lesson && s.role === 'late'));
-    this.left = [...this.specs].sort((a, b) => Number(b.low) - Number(a.low) || Number(!!a.way) - Number(!!b.way)); // those of low quality first: they make the picture; then those who could not walk in
+    this.left = [...this.specs].sort((a, b) => a.side - b.side || Number(b.low) - Number(a.low) || Number(!!a.way) - Number(!!b.way)); // ours first, whose faces one sees; of them those of low quality, who make the picture; then those who could not walk in
     this.phone = new THREE.Mesh(new THREE.BoxGeometry(2.7, 5.2, 0.4).translate(PALM.x - 1.1, PALM.y + 0.3, PALM.z), new THREE.MeshBasicMaterial({ color: '#15171a' }));
     this.phone.visible = false;
     root.add(this.phone);
@@ -31,20 +31,25 @@ export class Crowd {
 
   get full() { return !this.left.length; }
 
-  // Makes one more of them, of a body that is there already. worn: the looks of the six who drink. False when nobody
-  // more can be made for now. As long as some are missing, the bodies of students that are not there are asked for, one after
-  // the other and without hurry: the race does not wait, and who comes once it has begun (open) walks in.
-  gather(worn) {
+  // Makes one more of them, of a body that is there already. drinkers: the six at the table, each { look, at: [x, z], back:
+  // their back is to the camera }. False when nobody more can be made for now. Nobody has the face of another as long as there
+  // is a face left: the bodies of students that are not there are asked for, without hurry, and whoever waits for one walks in
+  // once the race has begun (open). After that a face comes twice at most, as far as can be from the one who has it already,
+  // and first that of somebody seen from behind.
+  gather(drinkers) {
     const spec = this.left[0];
     if (!spec) return false;
-    const all = [...worn, ...this.all.map((s) => s.body.look)], times = (l) => all.filter((w) => w === l).length;
-    const there = STUDENTS.filter(hasBody).sort((a, b) => times(a) - times(b));
-    const missing = STUDENTS.find((l) => !hasBody(l));
-    if (missing) personReady(missing, true, false);
-    if (!there.length || times(there[0]) >= ALIKE) return false;
-    if (!personReady(there[0], false, true)) return true; // their clothes are on their way to the graphics card
+    const all = [...drinkers, ...this.all.map((s) => ({ look: s.body.look, at: s.spec.at, back: false }))], twins = (l) => all.filter((w) => w.look === l);
+    const there = STUDENTS.filter(hasBody), fresh = there.filter((l) => !twins(l).length), missing = STUDENTS.find((l) => !hasBody(l));
+    if (missing && !this.low) personReady(missing, true, false);
+    if (!fresh.length && missing && !this.low) return false;
+    const apart = (l) => Math.min(...twins(l).map((w) => Math.hypot(w.at[0] - spec.at[0], w.at[1] - spec.at[1]) + (w.back ? 200 : 0)));
+    const twice = there.filter((l) => twins(l).length < ALIKE).sort((a, b) => apart(b) - apart(a));
+    const look = fresh.length ? fresh[spec.id % fresh.length] : twice[0];
+    if (!look) return false;
+    if (!personReady(look, false, true)) return true; // their clothes are on their way to the graphics card
     this.left.shift();
-    const body = new Body(there[0], spec.id, false), n = this.all.length, cup = /glass|bar/.test(spec.role) ? this.glasses.spare(this.cups++) : null;
+    const body = new Body(look, spec.id, false), n = this.all.length, cup = /glass|bar/.test(spec.role) ? this.glasses.spare(this.cups++) : null;
     body.root.position.set(spec.at[0], 0, spec.at[1]);
     body.root.rotation.y = turnOf(spec);
     body.place = n;

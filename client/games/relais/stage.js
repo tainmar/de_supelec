@@ -91,7 +91,7 @@ export class Stage {
     const ready = this.seats.every(Boolean);
     // those who watch: of bodies that are there already, one per picture. The picture waits for them, but not for the bodies
     // that the network still owes: those walk in later.
-    if (ready && !made && !this.crowd.gather(this.looks)) this.crowd.open = true;
+    if (ready && !made && !this.crowd.gather(this.looks.map((look, i) => ({ look, at: [SEATS[i % 3], this.across(i) ? STAND : -STAND], back: this.across(i) })))) this.crowd.open = true;
     return ready && (this.crowd.open || late);
   }
 

@@ -2,9 +2,14 @@
 // as the picture is concerned (race.js), but on numbers of its own: slower, wider, and nobody is against us.
 import { beatOf, isDone, isLast, tap } from './rules.js';
 
-const RULES = { rate: 60, paces: [64, 50], windows: [5, 10, 16], sips: [10, 10, 10, 6], glass: 40, drinkers: [0, 1], ways: [1, 1], countIn: 2, gap: 2 };
+const RULES = { rate: 60, paces: [64, 50], windows: [5, 10, 16], sips: [10, 10, 10, 6], glass: 40, drinkers: [0, 1], countIn: 2, gap: 2 };
 const LONGEST = 11.5 * RULES.rate, NOT_YET = 1e6; // ticks
-const TEXTS = ['Tape quand le cercle se ferme.', 'Dernière gorgée : glisse. Ton verre claque, ton voisin démarre.', 'En rythme, ça accélère. Raté, on repart de zéro.'];
+// What to do now, with a finger and with a keyboard; then what it brought.
+export const TEXTS = [
+  ['Tape quand une gorgée arrive dans le rond.', 'Appuie sur espace quand une gorgée arrive dans le rond.'],
+  ['Verre fini : glisse le doigt vers le bas pour le claquer.', 'Verre fini : flèche du bas pour le claquer.'],
+  ['Le verre claque, le voisin démarre. En rythme : l’élan monte, on boit plus vite.'],
+];
 
 export class Lesson {
   constructor(on) {
@@ -15,7 +20,8 @@ export class Lesson {
 
   get mine() { return this.teams[0]; }
   get myTurn() { return this.mine.glass === 0; }
-  get text() { return TEXTS[this.mine.glass ? 2 : isLast(RULES, this.mine) ? 1 : 0]; }
+  // Which of the three things it is teaching.
+  get teaches() { return this.mine.glass ? 2 : isLast(RULES, this.mine) ? 1 : 0; }
   tick(now) { return (now - this.from) / 1000 * RULES.rate; }
 
   tap(at, way) {
@@ -49,6 +55,5 @@ export class Lesson {
     return tick > LONGEST;
   }
 
-  toBeat() { return null; }
   close() {}
 }

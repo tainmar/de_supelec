@@ -31,7 +31,7 @@ export const SPECTATORS = [
   // those of the other team, at the end of the table and behind their last drinker
   { role: 'clap', at: [83, 5], faces: [26, 22], side: 1, id: 148, lag: 2, from: 0.18, wild: 0.7, keen: 1.1, clap: [1.1, 0.5, 1], cheer: 'arms', clip: 'idle', low: true, way: [[70, 150]] },
   { role: 'glass', at: [102, 33], faces: [30, 24], side: 1, id: 71, lag: 7, from: 0.5, wild: 0.85, keen: 0.9, clap: [0.75, 2, 2], cheer: 'glass', clip: 'idle', low: false, way: [[64, 150]] },
-  { role: 'clap', at: [67, 51], faces: [22, 20], side: 1, id: 209, lag: -2, from: 0.28, wild: 0.78, keen: 1, clap: [0.95, 4.2, 2], cheer: 'hop', clip: 'idle', low: false, way: [[26, 150]] },
+  { role: 'clap', at: [67, 51], faces: [22, 20], side: 1, id: 209, lag: -2, from: 0.28, wild: 0.78, keen: 1, clap: [0.95, 4.2, 2], cheer: 'hop', clip: 'wait', low: false, way: [[26, 150]] },
 ];
 
 // The one who comes late sets off that many ticks after the first beat of the race; the others who walk in do when their body

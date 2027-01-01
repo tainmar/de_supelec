@@ -4,7 +4,7 @@ use super::*;
 fn drink(team: &mut Team, off: i32, swipes: bool) -> u32 {
     let mut beat = team.beat;
     while team.done.is_none() {
-        let tap = if team.is_last() && swipes { Tap::Pass(WAYS[team.glass]) } else { Tap::Sip };
+        let tap = if team.is_last() && swipes { Tap::Slam } else { Tap::Sip };
         let glass = team.glass;
         team.tap(beat.saturating_add_signed(off), tap).expect("a tap on a beat counts");
         beat = if team.glass == glass { beat + PACES[team.pace] } else { team.beat };
@@ -66,9 +66,8 @@ fn a_beat_let_go_costs_a_beat_and_a_tap_that_arrives_late_still_counts_for_its_o
 #[test]
 fn a_handover_on_the_beat_makes_them_faster_and_anything_else_starts_from_nothing() {
     for (tap, off, kept) in [
-        (Tap::Pass(Way::Right), 6, true),
-        (Tap::Pass(Way::Right), 7, false),
-        (Tap::Pass(Way::Left), 0, false),
+        (Tap::Slam, 6, true),
+        (Tap::Slam, 7, false),
         (Tap::Sip, 0, false),
     ] {
         let mut team = Team { left: 10, pace: 2, ..Team::new(0) };
@@ -85,7 +84,7 @@ fn hammering_the_screen_is_the_worst_way_to_play() {
     let mut masher = Team::new(0);
     let mut tick = masher.beat - 30;
     while masher.done.is_none() && tick < 3 * LONGEST {
-        masher.tap(tick, Tap::Pass(WAYS[masher.glass]));
+        masher.tap(tick, Tap::Slam);
         tick += 7;
     }
     assert!(masher.done.is_none_or(|t| t > LONGEST), "{:?}", masher.done);
@@ -130,11 +129,11 @@ fn the_first_with_six_empty_glasses_wins_even_when_their_last_tap_arrives_second
         *team = Team { glass: 5, left: 10, beat: 600, ..Team::new(0) };
     }
     race.tick = 603;
-    race.teams[1].tap(603, Tap::Pass(Way::Up));
+    race.teams[1].tap(603, Tap::Slam);
     race.step([None, None]);
     assert_eq!(race.end, None);
     race.tick = 615;
-    race.teams[0].tap(601, Tap::Pass(Way::Up)); // it took a while to come
+    race.teams[0].tap(601, Tap::Slam); // it took a while to come
     race.step([None, None]);
     assert_eq!(race.end, Some(Some(0)));
 }

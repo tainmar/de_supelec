@@ -1,6 +1,6 @@
 //! The « Trophée Ricard » over WebSocket: the race of crates/relay in the rooms of crates/play-server. What travels besides what
 //! that crate says:
-//!   to the server    binary taps [number u32, tick u32 it was meant for, u8: 0 a sip, 1 to 4 a swipe right, down, left, up],
+//!   to the server    binary taps [number u32, tick u32 it was meant for, u8: 0 a sip, 1 a swipe: the glass slammed on the table],,
 //!                    and { t: "again", level } once a race is over
 //!   to the browser   the table as `write` below, after each tap and ten times a second; the numbers of the rules with the
 //!                    names, so that the page judges a tap at once without a copy of them; and once a race is over,
@@ -8,7 +8,7 @@
 
 use play_server::{Game, Guest, Outcome, Rooms, Word};
 use relay::{
-    ASLEEP, COUNT_IN, DRINKERS, GAP, GLASS, GLASSES, LONGEST, PACES, RATE, Race, SIPS, SPREAD, Tap, Verdict, WAYS, WINDOWS, Way,
+    ASLEEP, COUNT_IN, DRINKERS, GAP, GLASS, GLASSES, LONGEST, PACES, RATE, Race, SIPS, SPREAD, Tap, Verdict, WINDOWS,
 };
 use serde_json::{Value, json};
 use std::time::Duration;
@@ -214,10 +214,7 @@ impl Game for Table {
         let (number, claimed) = (u32::from_le_bytes([a, b, c, d]), u32::from_le_bytes([e, f, g, h]));
         let tap = match kind {
             0 => Tap::Sip,
-            1 => Tap::Pass(Way::Right),
-            2 => Tap::Pass(Way::Down),
-            3 => Tap::Pass(Way::Left),
-            4 => Tap::Pass(Way::Up),
+            1 => Tap::Slam,
             _ => return,
         };
         let Some(p) = self.people[slot].as_mut().filter(|p| number > p.used) else { return };
@@ -317,7 +314,7 @@ impl Game for Table {
             "looks": self.looks, "waits": waits, "level": self.level,
             "rules": {
                 "rate": RATE, "paces": PACES, "windows": WINDOWS, "sips": SIPS, "glass": GLASS, "drinkers": DRINKERS,
-                "ways": WAYS.map(|w| w as u8 + 1), "countIn": COUNT_IN, "gap": GAP, "longest": LONGEST,
+                "countIn": COUNT_IN, "gap": GAP, "longest": LONGEST,
             },
         })
     }

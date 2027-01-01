@@ -1,6 +1,7 @@
 //! The « Trophée Ricard »: two teams of three, two glasses each, one after the other. J1 drinks one, J2 one, J3 both of theirs,
-//! J2 their second, J1 their second. One tap on the beat is a sip; the last sip of a glass is a swipe to the neighbour, and a
-//! handover on the beat makes the team faster. The first team with six empty glasses wins.
+//! J2 their second, J1 their second. One tap on the beat is a sip; the last sip of a glass is a swipe, which slams it on the
+//! table: that is what lets the neighbour start, and on the beat it makes the whole team faster. The first team with six
+//! empty glasses wins.
 //!
 //! No clock here: everything is in ticks, 60 a second, and a tap says the tick it was meant for. A beat nobody taps on changes
 //! nothing, so a tap that arrives late is judged as if it had come in time.
@@ -18,8 +19,6 @@ pub const GLASS: u8 = 60;
 pub const GLASSES: usize = 6;
 /// Who drinks each glass: seats of a team, from the first to the last.
 pub const DRINKERS: [usize; GLASSES] = [0, 1, 2, 2, 1, 0];
-/// Which way each glass is passed on.
-pub const WAYS: [Way; GLASSES] = [Way::Right, Way::Right, Way::Down, Way::Left, Way::Left, Way::Up];
 /// Beats before the first sip, and from a handover to the next first sip.
 pub const COUNT_IN: u32 = 4;
 pub const GAP: u32 = 2;
@@ -31,20 +30,11 @@ pub const SPREAD: [f64; 3] = [6.6, 3.6, 2.28];
 /// And when they only stand in for people who are all asleep: trying, even badly, is worth more.
 pub const ASLEEP: f64 = 30.0;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[repr(u8)]
-pub enum Way {
-    Right,
-    Down,
-    Left,
-    Up,
-}
-
-/// What a hand does: a plain sip, or a swipe.
+/// What a hand does: a plain sip, or a swipe that slams the glass on the table. The same gesture for every glass.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Tap {
     Sip,
-    Pass(Way),
+    Slam,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -128,7 +118,7 @@ impl Team {
         self.perfect += u16::from(verdict == Verdict::Perfect);
         let mut passed = None;
         if self.is_last() {
-            let kept = tap == Tap::Pass(WAYS[self.glass]) && verdict <= Verdict::Good;
+            let kept = tap == Tap::Slam && verdict <= Verdict::Good;
             passed = Some(kept);
             self.kept += u8::from(kept);
             self.pace = if kept { (self.pace + 1).min(PACES.len() - 1) } else { 0 };
@@ -151,7 +141,7 @@ impl Team {
     }
 }
 
-/// A computer at the table: one tap per beat, always the right way.
+/// A computer at the table: one tap per beat, and it always slams its glass.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 struct Robot {
     /// The beat it has a tap for, and when it comes.
@@ -222,7 +212,7 @@ impl Race {
             && b == beat
             && self.tick >= at
         {
-            let tap = if team.is_last() { Tap::Pass(WAYS[team.glass]) } else { Tap::Sip };
+            let tap = if team.is_last() { Tap::Slam } else { Tap::Sip };
             self.teams[t].tap(self.tick, tap);
         }
     }

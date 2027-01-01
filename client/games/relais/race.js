@@ -2,7 +2,7 @@
 // state from the server is taken as it is, with the taps it had not seen yet played again on top.
 import { Link } from '../../link.js';
 import { Clock } from './clock.js';
-import { beatOf, isDone, read, tap } from './rules.js';
+import { isDone, read, tap } from './rules.js';
 
 const same = (a, b) => a?.tick === b?.tick && a?.verdict === b?.verdict && a?.passed === b?.passed;
 
@@ -67,14 +67,6 @@ export class Race {
     this.guessed = true;
     this.on.told(this.side, after.told, before);
     return after.told;
-  }
-
-  // Ticks from the beat to that moment, for whoever draws the circle: negative before it. Null before the first one.
-  toBeat(side, tick) {
-    const team = this.teams[side];
-    if (isDone(this.rules, team)) return null;
-    const beat = beatOf(this.rules, team, Math.round(tick));
-    return beat === null ? tick - team.beat : tick - beat;
   }
 
   again(level) { this.link.send({ t: 'again', level }); }

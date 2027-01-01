@@ -38,7 +38,7 @@ impl Room {
                     && tick >= off
                     && team.beat_of(tick - off) == Some(tick - off)
                 {
-                    let kind = if team.is_last() { WAYS[team.glass] as u8 + 1 } else { 0 };
+                    let kind = u8::from(team.is_last());
                     self.tap(slot, tick, kind, Some(20));
                 }
             }

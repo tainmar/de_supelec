@@ -4,30 +4,29 @@ import { dressed, hasBody, peopleReady, visitorReady } from '../../render/player
 import { LOOKS } from '/shared/campus.js';
 import { CLOSE_IDLE } from '/shared/constants.js';
 import { Race } from './race.js';
-import { Lesson } from './lesson.js';
+import { Lesson, TEXTS } from './lesson.js';
 import { Stage } from './stage.js';
-import { LEVELS, Screen, advice, wordFor } from './screen.js';
+import { LEVELS, Screen, advice, handover } from './screen.js';
 import { Sounds } from './sounds.js';
 import { PLACE } from './index.js';
-import { CHOKED, GOOD, PERFECT, beatOf, isDone, isLast, swipe } from './rules.js';
+import { CHOKED, PERFECT, beatOf, isDone, isLast, missed, swipe } from './rules.js';
 
-const SWIPE = 180;       // ms left to a finger to become a swipe, on the last sip
+const SWIPE = 180;       // ms left to a finger to become a swipe, on the tap that slams the glass
 const WAIT = 12000;      // ms at most for one's own body to come
 const FACES = 6, MORE = 5000; // so many different people around the table, and ms at most to wait for them once one is there oneself
 const SHOWN = [1200, 2400]; // ms from the end of a race to its panel: lost, and won, for one to see the glass on the head
 const LEARNT = 'relais.learnt', LEVEL = 'relais.level', WON = 'relais.won';
-const KEYS = { ArrowRight: 1, ArrowDown: 2, ArrowLeft: 3, ArrowUp: 4 };
+const SLAMS = ['ArrowDown', 'ArrowRight', 'ArrowLeft', 'ArrowUp']; // the screen says the first; any of them is meant as one
 const saved = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const save = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private browsing */ } };
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const REFUSED = { notfound: 'Ce relais est terminé.', roomfull: 'Il n’y a plus de place à cette table.', full: 'Toutes les tables sont prises.', nametaken: 'Ce pseudo est réservé : change-le ou connecte-toi à l’accueil.' };
 const STUDENTS = LOOKS.map(([l]) => l).filter((l) => !/^prof/.test(l));
-const spot = new THREE.Vector3();
 
 export class Play {
   // on: { enter(), out(message) }: the player is in, and out by the doing of the game
   constructor(game, table, code, on) {
-    Object.assign(this, { game, table, code, on, race: null, stage: null, humans: [], waits: [], finger: null, ending: null, wish: null, offs: [], level: Math.min(LEVELS.length - 1, Number(saved(LEVEL)) || 0), closed: false, in: false, tick: 0, tapping: false });
+    Object.assign(this, { game, table, code, on, race: null, stage: null, humans: [], waits: [], finger: null, ending: null, wish: null, offs: [], misses: [], level: Math.min(LEVELS.length - 1, Number(saved(LEVEL)) || 0), closed: false, in: false, tick: 0, tapping: false });
     this.sounds = new Sounds(game.audio, [PLACE.at[0], PLACE.at[1], PLACE.at[2] + 50]);
     this.screen = new Screen(game.root, {
       leave: () => on.out(),
@@ -65,7 +64,7 @@ export class Play {
   learn(hello) {
     this.race = new Lesson({
       told: (...a) => this.told(...a),
-      missed: () => { this.sounds.slam(0.6); this.screen.say('Encore !', '', 1300, 'missed'); },
+      missed: () => { this.sounds.slam(0.6); this.screen.shake = 1; this.screen.say('Encore !', this.game.phone ? 'Glisse le doigt sur le carré' : 'Flèche du bas sur le carré', 1500, 'missed'); },
     });
     this.hello = hello;
     this.seats([hello.look], [0]);
@@ -88,7 +87,7 @@ export class Play {
     this.race = new Race({ t: 'play', ...hello, code: this.code || undefined, level: this.level }, {
       text: (m) => this.hear(m),
       told: (...a) => this.told(...a),
-      changed: (told) => { if (told?.passed === false) this.told(this.race.side, told, null); },
+      changed: (told) => { if (told?.passed === false) this.told(this.race.side, told, null); }, // the server has the last word
       start: () => this.start(),
       lost: () => { this.finger = null; this.game.lost(); },
       close: (code) => { if (!this.closed) this.on.out(code === CLOSE_IDLE ? 'Sorti du relais : plus personne au verre.' : 'Connexion au relais perdue.'); },
@@ -146,7 +145,7 @@ export class Play {
     const { race } = this;
     this.ending = race.state.over ? this.ending : null;
     this.finger = null;
-    this.offs = [];
+    this.offs = []; this.misses = [];
     this.drank = false; // whether it has been their turn
     this.stage.start(race.teams);
     this.screen.start();
@@ -160,14 +159,13 @@ export class Play {
     const { race, screen, sounds, stage } = this, mine = side === race.side, now = performance.now();
     if (told.verdict === CHOKED) { if (mine) sounds.cough(); } else sounds.gulp(told.verdict, mine ? 1 : 0.3);
     if (!mine) return;
-    if (before) screen.verdict(told.verdict, wordFor(race.rules, before, told), now);
+    if (before) screen.verdict(race.rules, before, told, now);
     if (this.tapping && told.verdict !== CHOKED) this.offs.push(told.tick - (beatOf(race.rules, before, told.tick) ?? told.tick));
     if (told.verdict === PERFECT) stage?.perfect();
-    if (told.passed === null || !before) return;
-    const team = race.teams[side];
-    if (isDone(race.rules, team)) screen.say('Cul sec !', '', 1100, 'kept');
-    else if (told.passed) screen.say(`Relais ! ×${team.pace + 1}`, '', 900, 'kept');
-    else screen.say('Relais raté', told.verdict <= GOOD ? 'Il fallait suivre la flèche' : 'On repart doucement', 1000, 'missed');
+    if (told.passed === null || race.lesson) return;
+    if (told.passed === false) this.misses.push(before ? missed(race.rules, before, told) : 'late');
+    const [title, sub, kind] = handover(race.rules, before, race.teams[side], !this.game.phone);
+    screen.say(title, sub, told.passed ? 1100 : 1700, kind);
   }
 
   // ---- the hands
@@ -181,7 +179,7 @@ export class Play {
     box.addEventListener('pointermove', (e) => {
       const f = this.finger;
       if (f?.id !== e.pointerId) return;
-      const way = swipe(e.clientX - f.x, e.clientY - f.y, f.wanted);
+      const way = swipe(e.clientX - f.x, e.clientY - f.y);
       if (way) this.up(way);
     });
     for (const type of ['pointerup', 'pointercancel']) box.addEventListener(type, (e) => { if (this.finger?.id === e.pointerId) this.up(0); });
@@ -190,7 +188,7 @@ export class Play {
     box.addEventListener('contextmenu', (e) => e.preventDefault());
     this.key = (e) => {
       if (!this.in || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
-      const way = KEYS[e.code], on = e.target.closest?.('button');
+      const way = SLAMS.includes(e.code) ? 1 : 0, on = e.target.closest?.('button');
       if (e.code === 'Escape') this.on.out();
       else if (e.code === 'Enter' && !on && !this.screen.again.classList.contains('hidden')) this.again();
       else if (e.code === 'Space' && !on) this.sip(when(e), 0);
@@ -203,11 +201,11 @@ export class Play {
     document.addEventListener('keydown', this.key, true);
   }
 
-  // On the last sip one waits to know whether the finger goes somewhere; the time is that of the touch.
+  // On the tap that ends a glass one waits to know whether the finger goes somewhere; the time is that of the touch.
   down(at, id, x, y) {
     const { race } = this;
     if (this.finger) this.up(0);
-    if (race?.ready && race.myTurn && isLast(race.rules, race.mine) && race.tick(performance.now()) > race.mine.beat - race.rules.paces[race.mine.pace] / 2) this.finger = { at, id, x, y, wanted: race.rules.ways[race.mine.glass] };
+    if (race?.ready && race.myTurn && isLast(race.rules, race.mine) && race.tick(performance.now()) > race.mine.beat - race.rules.paces[race.mine.pace] / 2) this.finger = { at, id, x, y };
     else this.sip(at, 0);
     this.game.touched(performance.now());
   }
@@ -246,17 +244,18 @@ export class Play {
     this.drank ||= !over && race.myTurn && tick > team.beat;
     if (!over) this.sounds.follow({ beat: team.beat, every: rules.paces[team.pace], tick, now, rate: rules.rate, from: race.state.start, start: begin, until: isDone(rules, team) ? tick : Infinity });
     if (this.ending && !stage.over) { stage.end(this.ending.m.won, tick); this.sounds.hush(); this.sounds.end(this.ending.m.won === side); }
-    if (this.ending && now > this.ending.at && !this.ending.shown) { const idle = this.drank && !this.offs.length; this.ending.shown = true; screen.finish(this.ending.m, side, rules, this.alone, this.level, this.first, advice(rules, this.offs, !idle ? '' : `${this.game.phone ? 'Touche l’écran' : 'Appuie sur espace'} quand le cercle se ferme.`), idle); if (this.first) { save(WON, '1'); this.first = false; } }
+    if (this.ending && now > this.ending.at && !this.ending.shown) { const idle = this.drank && !this.offs.length; this.ending.shown = true; screen.finish(this.ending.m, side, rules, this.alone, this.level, this.first, advice(rules, this.offs, !idle ? '' : `${this.game.phone ? 'Touche l’écran' : 'Appuie sur espace'} quand une gorgée arrive dans le rond.`, this.misses, !this.game.phone), idle); if (this.first) { save(WON, '1'); this.first = false; } }
     if (this.wish && this.ending?.shown) screen.wished(`${this.wish.name} veut sa revanche : départ dans ${Math.max(0, Math.ceil((this.wish.until - now) / 1000))} s`);
     this.words(race, team, tick, begin);
     screen.score(rules, [team, teams[1 - side]], !race.lesson);
+    screen.track(rules, team, tick, now, dt, { turn: race.myTurn, tag: (glass) => this.whose(glass), over: over || screen.veil.classList.contains('on') || (!race.lesson && this.waiting), show: !!race.lesson });
   }
 
   begin(rules) { return this.race.state.start + rules.countIn * rules.paces[0]; }
 
   words(race, team, tick, begin) {
     const { screen } = this, { rules } = race, mates = race.lesson ? 1 : this.team(race.side).length, done = isDone(rules, team), over = race.state.over;
-    screen.teach(race.lesson ? race.text : null);
+    screen.teach(race.lesson ? TEXTS[race.teaches].at(this.game.phone ? 0 : -1) : null);
     if (!race.lesson && !over && this.greeted !== race.state.start && !screen.veil.classList.contains('on')) {
       this.greeted = race.state.start;
       if (this.waiting) screen.say('La course est lancée', 'Tu bois à la prochaine', 2500);
@@ -266,8 +265,15 @@ export class Play {
     const text = mates < 2 || over || done || this.waiting ? '' : race.myTurn ? 'À toi !' : `${who?.name ?? 'L’ordinateur'} boit${after ? ', prépare-toi' : ''}`;
     if (screen.turn.textContent !== text) screen.turn.textContent = text;
     screen.turn.classList.toggle('me', !race.lesson && race.myTurn);
-    screen.hint.classList.toggle('used', team.glass > 1 || over);
-    screen.hint.classList.toggle('hidden', over || (!race.lesson && this.waiting));
+    screen.hint.classList.toggle('hidden', this.game.phone || !!race.lesson || team.glass > 1 || over || this.waiting);
+  }
+
+  // Whose a glass of our team is, in a word for the track: alone one drinks them all, and counts them.
+  whose(glass) {
+    const { race } = this, slot = race.lesson ? null : this.holder(glass);
+    if (race.lesson) return 'LE VOISIN';
+    if (this.team(race.side).length < 2) return `VERRE ${glass + 1}`;
+    return slot === race.slot ? 'À TOI' : (this.humans.find((h) => h.slot === slot)?.name ?? '').toUpperCase();
   }
 
   // Who drinks a glass of our team, as the server deals them (Table::holder in crates/relay-server).
@@ -277,11 +283,9 @@ export class Play {
   }
 
   film(camera, dt) {
-    const { race, stage, screen } = this;
+    const { race, stage } = this;
     if (!stage || !race?.ready) return;
     stage.look(camera, dt);
-    const at = race.state.over ? null : stage.target(spot)?.project(camera), { teams, rules, side } = race;
-    screen.circle(rules, teams[side], at && { x: (at.x + 1) / 2 * innerWidth, y: (1 - at.y) / 2 * innerHeight }, this.tick, performance.now(), dt, race.myTurn);
   }
 
   score() {

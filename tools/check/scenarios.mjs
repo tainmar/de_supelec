@@ -110,28 +110,35 @@ async function heavyViews(phone, tell) {
   return seen;
 }
 
-// The « Trophée Ricard », as whoever drinks sees it: how many ticks until the circle closes, and what the glass asks. Null while
-// it opens, or when a neighbour drinks.
+// The « Trophée Ricard », as whoever drinks sees it: how many ticks until a sip is due in the ring, whether that one slams the glass
+// (`way`), and the slam as the track shows it now, if it does. Null while it opens, or when a neighbour drinks.
 const glass = () => {
   const { visit: v } = window.__S.games.get('relais'), r = v?.race;
   if (!r?.ready || !v.stage?.seats.every(Boolean) || v.screen.veil.classList.contains('on')) return null;
   if (r.state.over) return { over: true };
-  const { mine, rules } = r, every = rules.paces[mine.pace], since = (r.lesson ? v.tick : r.tick(performance.now())) - mine.beat;
-  return r.myTurn ? { left: since < 0 ? -since : (every - since % every) % every, late: since < 0 ? Infinity : since % every, glass: mine.glass, way: mine.left <= rules.sips[0] ? rules.ways[mine.glass] : 0, lesson: !!r.lesson } : null;
+  const { mine, rules } = r, every = rules.paces[mine.pace], tick = r.lesson ? v.tick : r.tick(performance.now()), since = tick - mine.beat;
+  const slam = v.screen.shown?.find((n) => n.slam && n.label) ?? null;
+  return r.myTurn ? { left: since < 0 ? -since : (every - since % every) % every, late: since < 0 ? Infinity : since % every, glass: mine.glass, way: mine.left <= rules.sips[0] ? 1 : 0, lesson: !!r.lesson, tick, every, slam } : null;
 };
-// What is wrong with the place of the circle: it is whole on the screen even when it is wide, and closes at the mouth of whoever drinks.
-const ringOff = () => {
-  const { visit: v } = window.__S.games.get('relais'), box = v.screen.ring.getBoundingClientRect(), x = box.x + box.width / 2, y = box.y + box.height / 2, R = v.screen.radius, out = [];
-  const { race: { side, rules, mine }, stage } = v, b = stage.seats[side * 3 + rules.drinkers[Math.min(mine.glass, rules.drinkers.length - 1)]];
-  const m = b.root.localToWorld(b.head.mouth.clone()).project(v.game.camera), far = Math.hypot((m.x + 1) / 2 * innerWidth - x, (1 - m.y) / 2 * innerHeight - y);
-  const where = `at ${Math.round(x)},${Math.round(y)} of ${innerWidth}x${innerHeight}, ${Math.round(R)} wide`;
-  if (!v.screen.ring.checkVisibility() || !(Math.min(x, innerWidth - x, y, innerHeight - y) > 2 * R)) out.push(`the circle is cut, ${where}`);
-  if (!(far < R)) out.push(`the circle is ${Math.round(far)} points from the mouth, ${where}`);
+// What is wrong with the track: it is whole on the screen, between the thumbs, clear of everything else that is written there,
+// and what is owed next is on it.
+const trackOff = () => {
+  const { screen, race: { mine, rules } } = window.__S.games.get('relais').visit, r = screen.lane.getBoundingClientRect(), out = [], where = `${Math.round(r.left)},${Math.round(r.top)} to ${Math.round(r.right)},${Math.round(r.bottom)} of ${innerWidth}x${innerHeight}`;
+  if (!screen.lane.checkVisibility() || r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight) out.push(`the track is cut: ${where}`);
+  if (innerWidth > innerHeight && Math.min(r.left, innerWidth - r.right) < 80) out.push(`the track is under a thumb: ${where}`);
+  for (const other of ['.board', '.leave', '.lesson', '.turn', '.hint']) {
+    const e = screen.box.querySelector(other), q = e.getBoundingClientRect();
+    if (e.checkVisibility() && q.width && Math.min(r.right, q.right) > Math.max(r.left, q.left) && Math.min(r.bottom, q.bottom) > Math.max(r.top, q.top)) out.push(`the track is under ${other}: ${where}`);
+  }
+  const owed = screen.shown.filter((n) => n.x > 0 && n.x < r.width);
+  if (!owed.length) out.push('nothing of what is owed is on the track');
+  const ends = mine.glass === rules.drinkers.length - 1 && mine.left <= rules.sips[0]; // the last slam: nothing comes after it
+  if (owed.length && !ends && !owed.some((n) => n.x > 60)) out.push('only what is due now is on the track: nothing is seen coming');
   return out;
 };
-const WAYS = [[0, 0], [60, 0], [0, 60], [-60, 0], [0, -60]]; // no swipe, right, down, left, up
+const WAYS = [[0, 0], [0, 60]]; // no swipe, and a swipe: down, as the track shows it
 async function sip(phone, way = 0) {
-  const x = phone.width * 0.7, y = phone.height * 0.6;
+  const x = phone.width * 0.85, y = phone.height * 0.6; // where a thumb is
   await phone.down(3, x, y);
   if (way) await phone.move(3, x + WAYS[way][0], y + WAYS[way][1]);
   await phone.up(3);
@@ -1257,31 +1264,35 @@ export const SCENARIOS = {
   },
 
   // The « Trophée Ricard »: from the table of the coopé, the lesson, then a whole race against the first-year students, each
-  // sip a touch when the circle closes; another race; and back to the campus.
+  // sip a touch when it is in the ring, each glass slammed by a swipe; another race; and back to the campus.
   async relais(phone, { shot, note, tell }) {
     await phone.enter('Soif'); await phone.settle();
     await phone.stand([-5842, 3360, 64], 270, 5);
     await phone.until(() => window.__S.mini === 'relais', { seconds: 5 });
     assert.equal(await text(phone, '.t-action'), 'Faire un relais');
     await phone.tap('.t-action');
-    const step = 1000 / 60, seen = { lesson: 0, race: 0, glasses: new Set() };
+    const step = 1000 / 60, seen = { lesson: 0, race: 0, glasses: new Set() }, coming = new Map(); // since when the slam of each glass is on the track
     let last = null, most = null;
     for (let i = 0; i < 900; i++) {
       const now = await phone.page.evaluate(glass);
       if (now?.over) break;
       if (!now) { await phone.frames(2, step); continue; }
-      if (now.lesson && !seen.lesson) { await phone.frames(1, 0.001, { drawn: true }); await shot('lesson'); assert.equal(await text(phone, '.relais .lesson p'), 'Tape quand le cercle se ferme.'); }
+      if (now.lesson && !seen.lesson) { await phone.frames(1, 0.001, { drawn: true }); await shot('lesson'); assert.equal(await text(phone, '.relais .lesson p'), 'Tape quand une gorgée arrive dans le rond.'); }
+      const key = `${now.lesson}${now.glass}`;
+      if (now.slam && !coming.has(key)) coming.set(key, now.tick);
       if (now.left > 1 && now.late > 1) { await phone.frames(Math.max(1, Math.floor(now.left)), step); continue; }
       if (!now.lesson && now.way && now.glass === 0) { await phone.frames(1, 0.001, { drawn: true }); await shot('last sip'); assert.deepEqual(await misplaced(phone, '.relais'), []); }
       if (!now.lesson && now.way && now.glass === 2) {
-        for (const [width, height] of SIZES.filter(([w, h]) => w > h)) {
+        for (const [width, height] of [[568, 320], [915, 412], ...SIZES]) {
           await phone.page.setViewportSize({ width, height }); await phone.frames(1, 0.001);
-          assert.deepEqual(await phone.page.evaluate(ringOff), [], `at ${width}x${height}`);
+          assert.deepEqual(await phone.page.evaluate(trackOff), [], `at ${width}x${height}`);
         }
         await phone.page.setViewportSize({ width: phone.width, height: phone.height }); await phone.frames(1, 0.001);
       }
       if (!now.lesson && now.way && now.glass === 1) { most = await phone.hide(); for (const [k, v] of Object.entries(most)) tell(k, v); } // everybody is there
-      assert.deepEqual(await phone.page.evaluate(ringOff), []);
+      assert.deepEqual(await phone.page.evaluate(trackOff), []);
+      // nobody has to guess what a glass ends with: the slam has been on the track, with what it asks, for a beat and a half at least
+      if (now.way) assert.ok(now.tick - coming.get(key) >= Math.max(80, 1.5 * now.every), `the slam of glass ${now.glass} was only seen coming for ${Math.round(now.tick - (coming.get(key) ?? now.tick))} ticks`);
       await sip(phone, now.way);
       seen[now.lesson ? 'lesson' : 'race']++;
       if (!now.lesson) seen.glasses.add(now.glass);
@@ -1314,7 +1325,7 @@ export const SCENARIOS = {
     assert.ok(!await phone.visible('.relais .end'));
     // the second race without a touch: the computer drinks for whoever sleeps, slowly, and the end says what to do
     await phone.until(() => window.__S.games.get('relais').visit.ending?.shown, { seconds: 180 });
-    assert.deepEqual([await text(phone, '.relais .end small'), await text(phone, '.relais .end p:nth-of-type(3)')], ['Touche l’écran quand le cercle se ferme.', 'L’ordinateur a bu à ta place.']);
+    assert.deepEqual([await text(phone, '.relais .end small'), await text(phone, '.relais .end p:nth-of-type(3)')], ['Touche l’écran quand une gorgée arrive dans le rond.', 'L’ordinateur a bu à ta place.']);
     await phone.tap('.relais .leave');
     await phone.frames(20);
     assert.ok(!await phone.page.evaluate(() => window.__S.games.busy || document.documentElement.classList.contains('minigame') || document.querySelector('.relais') || location.search));
@@ -1380,7 +1391,7 @@ export const SCENARIOS = {
       const one = (b) => [b.root.position.x, b.root.position.z].map((v) => +v.toFixed(1));
       return {
         inhabitants: { bodies: all.filter((p) => p.body).length, shown: all.filter((p) => p.shown).length },
-        seats: stage.seats.map(one),
+        seats: stage.seats.map(one), looks: stage.seats.map((b) => b.look),
         crowd: (stage.crowd?.all ?? []).map((c) => ({ role: c.spec.role, side: c.spec.side, look: c.body.look, at: one(c.body), tall: +c.body.headHigh.toFixed(2), turn: +c.body.root.rotation.y.toFixed(2),
           walks: !!c.late, up: c.does?.up > 0 || c.does?.hop > 0, down: c.does?.droop > 0.1 || c.does?.clip === 'laugh', claps: c.does?.clap != null, heat: c.mood?.heat ?? 0, cup: !!c.cup?.shown })),
         phone: !!stage.crowd?.phone?.visible,
@@ -1401,6 +1412,8 @@ export const SCENARIOS = {
       }
       await sip(phone, spoilt ? 0 : now.way);
       await phone.frames(3, step);
+      if (last && now.glass === 1) assert.deepEqual([await text(phone, '.relais .word b'), await text(phone, '.relais .word span'), await text(phone, '.relais .mine .pace')], ['Relais !', 'Élan ×3 : ça accélère', 'Élan ×3'], 'a handover on the beat says what it brings');
+      if (spoilt) assert.deepEqual([await text(phone, '.relais .word b'), await text(phone, '.relais .word span'), await text(phone, '.relais .mine .pace')], ['Relais raté', 'Glisse le doigt pour claquer le verre · élan perdu', 'Élan ×1'], 'a spoilt handover says why, and what it costs');
       if (last && !spoilt && now.glass === 1) { await phone.frames(22, step); kept = await room(); await phone.frames(1, 0.001, { drawn: true }); await shot('kept'); }
       if (spoilt) { await phone.frames(30, step); missed = await room(); await phone.frames(1, 0.001, { drawn: true }); await shot('missed'); }
     }
@@ -1413,7 +1426,15 @@ export const SCENARIOS = {
     assert.ok(at.phone, 'the one who films holds a phone');
     assert.ok(crowd.filter((c) => c.cup).length >= 2, 'some watch with a glass in the hand');
     for (const what of ['tall', 'turn']) assert.equal(new Set(crowd.map((c) => c[what])).size, crowd.length, `two of them have the same ${what}: ${crowd.map((c) => c[what])}`);
-    for (const look of new Set(crowd.map((c) => c.look))) assert.ok(crowd.filter((c) => c.look === look).length <= 2, `${look} watches more than twice`);
+    // no face twice as long as there is another one: the ten students are all there, then nobody three times, and two who have
+    // the same face are not side by side
+    const faces = [...crowd.map((c) => ({ look: c.look, at: c.at })), ...at.looks.map((look, i) => ({ look, at: at.seats[i] }))], all = new Set(faces.map((f) => f.look));
+    assert.equal(all.size, 10, `only ${[...all]} around the table`);
+    for (const look of all) {
+      const twins = faces.filter((f) => f.look === look);
+      assert.ok(twins.length <= 2, `${look} is there ${twins.length} times`);
+      if (twins[1]) assert.ok(Math.hypot(twins[0].at[0] - twins[1].at[0], twins[0].at[1] - twins[1].at[1]) >= 70, `${look} stands twice in the same corner, at ${twins[0].at} and ${twins[1].at}`);
+    }
     assert.ok(crowd.some((c) => c.side === 1) && ours(at).length > crowd.length / 2, 'each team has its own');
     // nobody in the table, in a drinker or in each other
     const bodies = [...crowd.map((c) => c.at), ...at.seats];

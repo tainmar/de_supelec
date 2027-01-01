@@ -56,7 +56,7 @@ import { Guide, isNewcomer } from './guide.js';
 import { Offer } from './press.js';
 import { Answers, Deeds } from './answers.js';
 import { Version } from './version.js';
-import { Link } from './link.js';
+import { Link, newsOf } from './link.js';
 import { Back, setAddress } from './back.js';
 import { develop, cornersOff, dress, openEye, layShadow } from './render/evening.js';
 import { FineLight } from './render/fine.js';
@@ -1627,6 +1627,7 @@ function onWelcome(m) {
   S.myId = m.id;
   S.seed = m.seed;
   S.said = m.c;
+  S.tick = m.tk;
   S.code = m.code;
   S.name = m.name;
   S.stroll = !!m.stroll;
@@ -1724,8 +1725,10 @@ function onSnapshot(m) {
   if (m.ws) applyWorldState(m.ws);
   S.lastSnapTm = m.tm;
   // private events first: 'spawn' resets prediction before the new authoritative state is applied. With them, on a slow
-  // network, what happened to everybody in the snapshots that were skipped
-  if (m.pev) for (const ev of m.pev) handleEvent(ev, true);
+  // network, what happened to everybody in the snapshots that were skipped. After a cut some are told again, with their tick
+  const news = newsOf(m, S.tick), won = news.find(({ ev, late }) => ev.k === 'matchwin' && late > 1000);
+  for (const { ev, late } of news) if (ev !== won?.ev) handleEvent(ev, true, late);
+  S.tick = m.tk;
   if (m.me && S.alive) reconcile(m.me, m.ack);
   else S.pending = S.pending.filter((c) => c.seq > m.ack);
 
@@ -1733,6 +1736,7 @@ function onSnapshot(m) {
   for (const ev of m.ev) handleEvent(ev);
   if (before?.be !== m.g.be) newRound();
   if (before?.ph !== m.g.ph) onPhase(before?.ph, m.g.ph);
+  if (won) wonMeanwhile(won.ev, m);
 
   if (S.buyOpen) {
     const key = S.team + ':' + S.priv.mn + ':' + S.priv.ar;
@@ -1866,17 +1870,26 @@ function sayAloud(id, name, text) {
   if (id !== S.myId || text) labels.set('j' + id, text ? 'speech' : 'name', name, text || awayNote(id), above, text ? performance.now() + 4000 + text.length * 60 : Infinity);
 }
 
-function handleEvent(ev, priv = false) {
+const winners = (team) => team === T ? 'Les Terroristes' : 'Les Anti-Terroristes';
+// The match ended while the network was away. In the chat too: the next round may already be calling.
+function wonMeanwhile({ w }, { g, tm }) {
+  const title = `${winners(w)} ont remporté le match !`, left = Math.ceil((g.pe - tm) / 1000);
+  hud.center(title, g.ph === 'matchover' ? `Nouvelle partie dans ${left} seconde${left > 1 ? 's' : ''}` : 'La partie suivante a commencé', 6000, w === T ? 't1' : 't2');
+  hud.chat('', 0, title, { system: true });
+}
+
+// late: how long ago it happened, in milliseconds
+function handleEvent(ev, priv = false, late = 0) {
   switch (ev.e) {
     case 'idle':
       S.idleWarned = true;
       hud.center(S.stroll ? 'Tu es toujours là ?' : 'Vous êtes toujours là ?', `${S.touch ? 'Touche' + (S.stroll ? '' : 'z') + ' l’écran' : 'Bouge' + (S.stroll ? '' : 'z') + ' la souris'} pour rester : sortie dans ${ev.s} s`, 10500);
       break;
-    case 'ask': answers.ask(ev, ev.until - serverNow(), performance.now()); break;
+    case 'ask': if (ev.until > serverNow()) answers.ask(ev, ev.until - serverNow(), performance.now()); break;
     case 'say': people.say(ev.n, ev.s, ev.more, answers.says(ev.n, ev.s, performance.now())); break;
     case 'letgo': answers.letGo(ev.n); break;
     case 'told': deeds.spokenOf(ev.d); break;
-    case 'pizza': S.meals.set(ev.p, performance.now()); break;
+    case 'pizza': S.meals.set(ev.p, performance.now() - late); break;
     case 'blind':
       if (S.alive) utility?.flash(ev);
       break;
@@ -1955,7 +1968,7 @@ function handleEvent(ev, priv = false) {
         if (S.team === T || S.team === CT) audio.radio(ev.w === S.team ? 'win' : 'lose');
         else audio.radio('win');
       } else if (ev.k === 'matchwin') {
-        hud.center(ev.w === T ? 'Les Terroristes remportent le match !' : 'Les Anti-Terroristes remportent le match !', 'Nouvelle partie dans 10 secondes', 9000, ev.w === T ? 't1' : 't2');
+        hud.center(winners(ev.w) + ' remportent le match !', 'Nouvelle partie dans 10 secondes', 9000, ev.w === T ? 't1' : 't2');
       } else if (MSG[ev.k]) {
         const [a, b] = MSG[ev.k]();
         hud.center(a, b, 3000);

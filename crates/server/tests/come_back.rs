@@ -13,7 +13,7 @@ fn key(ear: &Ear) -> String {
 }
 fn come_back(room: &mut Room, key: &str) -> Option<(u32, Ear)> {
     let ear = Ear::default();
-    Some((room.come_back(key, &mut Some(Box::new(ear.clone())))?, ear))
+    Some((room.come_back(key, &Value::Null, &mut Some(Box::new(ear.clone())))?, ear))
 }
 fn welcomed(room: &mut Room, name: &str) -> (u32, Ear, String) {
     let (id, ear) = join(room, name);
@@ -230,6 +230,108 @@ fn whoever_comes_back_learns_what_was_said_meanwhile() {
     assert_eq!(words(&ear), ["rush", "hello"]);
     let numbers: Vec<_> = ear.of_type("chat").iter().map(|e| (e["c"].clone(), e["old"].clone())).collect();
     assert_eq!(numbers, [(json!(2), json!(1)), (json!(4), json!(1))], "so that the page does not show them twice");
+}
+
+#[test]
+fn the_secrets_of_a_team_stay_with_those_who_were_in_it() {
+    let mut room = room("ecole");
+    let (alice, _ear, key) = welcomed(&mut room, "Alice");
+    let ((bob, _), (chloe, _)) = (join(&mut room, "Bob"), join(&mut room, "Chloé"));
+    for (id, team) in [(alice, "T"), (bob, "T"), (chloe, "CT")] {
+        room.set_team(id, Some(team));
+    }
+    let to_team = |m: &str| json!({ "t": "chat", "m": m, "team": 1 });
+    room.say(chloe, to_team("before she joined"));
+    room.set_team(alice, Some("CT"));
+    room.say(bob, to_team("after she left"));
+    room.part(alice, 0, false, None);
+    room.say(chloe, to_team("since"));
+    room.say(bob, json!({ "t": "chat", "m": "to all" }));
+    assert_eq!(words(&come_back(&mut room, &key).unwrap().1), ["since", "to all"]);
+
+    // they chose the other side during the cut: the server hears of it once they are back
+    for (wish, heard) in [
+        (json!({ "team": "T", "k": 1 }), vec!["to all"]),
+        (json!({ "team": null, "k": 1 }), vec!["to all"]),
+        (json!({ "team": "CT", "k": 1 }), vec!["since", "to all"]),
+        (json!({ "team": "T", "k": 0 }), vec!["since", "to all"]), // an old choice, heard before the one of now
+    ] {
+        let ear = Ear::default();
+        room.come_back(&key, &wish, &mut Some(Box::new(ear.clone()))).unwrap();
+        assert_eq!(words(&ear), heard, "{wish}");
+    }
+}
+
+#[test]
+fn what_one_wrote_is_said_even_if_one_leaves() {
+    let mut room = room("campus");
+    let (alice, _) = join(&mut room, "Alice");
+    let (_, bob) = join(&mut room, "Bob");
+    for k in 1..=8 {
+        room.say(alice, json!({ "t": "chat", "m": k.to_string() }));
+    }
+    room.part(alice, 0, true, None);
+    assert_eq!(words(&bob).len(), 5);
+    room.seconds(1.1);
+    assert_eq!(words(&bob).len(), 6, "still one a second");
+    room.seconds(5.0);
+    assert_eq!(words(&bob), ["1", "2", "3", "4", "5", "6", "7", "8"]);
+    assert!(bob.of_type("chat").iter().all(|w| w["n"] == "Alice" && w["id"] == alice));
+}
+
+#[test]
+fn whoever_comes_back_in_time_learns_who_won() {
+    for (away, told) in [(3.0, 1), (30.0, 1), (58.0, 1)] {
+        let mut room = room("ecole");
+        let ((alice, _a, one), (bob, _b, two)) = (welcomed(&mut room, "Alice"), welcomed(&mut room, "Bob"));
+        room.set_team(alice, Some("T"));
+        room.set_team(bob, Some("CT"));
+        room.seconds(20.0);
+        room.score[T] = rules::WIN_ROUNDS - 1;
+        room.part(alice, 0, false, None);
+        room.part(bob, 0, false, None);
+        room.seconds(1.0);
+        room.end_round(T, "elim");
+        let at = room.tick + 1;
+        room.seconds(away);
+        for key in [&one, &two] {
+            let (_, ear) = come_back(&mut room, key).unwrap();
+            room.seconds(0.1);
+            let won: Vec<_> = ear.events("pev", "msg").into_iter().filter(|e| e["k"] == "matchwin").collect();
+            assert_eq!(won.len(), told, "{away} s");
+            assert!(won[0]["w"] == T && won[0]["at"].as_u64().unwrap().abs_diff(at) < 4, "{won:?}");
+            assert!(ear.of_type("s").iter().skip(1).all(|s| s["pev"].is_null()), "once");
+        }
+    }
+}
+
+#[test]
+fn what_was_on_its_way_when_the_connection_broke_is_told_again() {
+    let mut room = room("ecole");
+    let (alice, ear, key) = welcomed(&mut room, "Alice");
+    let (_, bob) = join(&mut room, "Bob");
+    room.p(alice).tell(json!({ "e": "quest", "q": "cs" }));
+    room.p(alice).tell(json!({ "e": "hurt", "d": 5 }));
+    room.tell_all(json!({ "e": "kill", "k": 0, "v": alice }));
+    room.steps(4);
+    // the server has sent them; nothing says that they have arrived
+    let sent = ear.of_type("s").into_iter().find(|s| s["pev"].is_array()).unwrap();
+    for _ in 0..2 {
+        room.part(alice, 0, false, None);
+        room.seconds(2.0);
+        let (_, ear) = come_back(&mut room, &key).unwrap();
+        room.steps(4);
+        for (what, count) in [("quest", 1), ("kill", 1), ("hurt", 0)] {
+            let again = ear.events("pev", what);
+            assert_eq!(again.len(), count, "{what}");
+            assert!(again.iter().all(|e| e["at"] == sent["tk"]), "the page knows by it those that it has had");
+        }
+    }
+    assert!(bob.events("pev", "kill").is_empty(), "nothing is told twice to who was there");
+    room.seconds(rules::COME_BACK);
+    let (_, ear) = come_back(&mut room, &key).unwrap();
+    room.steps(4);
+    assert!(ear.events("pev", "quest").is_empty(), "old news");
 }
 
 #[test]

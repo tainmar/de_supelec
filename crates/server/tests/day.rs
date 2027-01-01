@@ -12,7 +12,8 @@ const SOUTH: [&str; 2] = ["Parvis", "Entrée sud"];
 
 /// One day of a campus, watched once a second by somebody who has just arrived and does not move.
 struct Day {
-    /// second by second: the hour, how long it still lasts (ms), and how many have arrived in each place
+    /// second by second: the hour, how long it still lasts (ms), and how many have arrived in each place, without the regulars who
+    /// stand there all day
     places: Vec<(Hour, f64, HashMap<&'static str, usize>)>,
     /// how many can be seen from where one arrives
     south: Vec<usize>,
@@ -119,7 +120,7 @@ fn live(seed: u64) -> Day {
             }
         }
         let mut places = HashMap::new();
-        for p in now.all.iter().filter(|p| !p.walking()) {
+        for p in now.all.iter().filter(|p| !p.walking() && p.posted.is_none()) {
             *places.entry(PATHS.places[p.place].name.as_str()).or_default() += 1;
         }
         day.places.push((now.hour, now.hour_ends - now.time, places));

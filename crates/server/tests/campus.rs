@@ -652,7 +652,7 @@ fn each_regular_has_one_place_a_role_and_their_own_conversations() {
         let name = row[2].as_str().unwrap();
         assert!(!row[3].as_str().unwrap().is_empty());
         match name {
-            "John se l’est collé" => {
+            "John" => {
                 assert_eq!(row[4], "pint");
                 assert_eq!(row[5], "knight");
             }
@@ -723,7 +723,7 @@ fn the_knight_of_the_reserve_stands_on_his_own_and_speaks_when_asked() {
     let mut r = room("campus");
     let (a, ear) = join(&mut r, "Alice");
     assert!(LINES.pairs.is_empty(), "nobody has a partner any more");
-    let john = find(&mut r, |p| p.name == "John se l’est collé");
+    let john = find(&mut r, |p| p.name == "John");
     let p = &people(&mut r)[john];
     let (x, y, z, name) = (p.x, p.y, p.z, p.name);
     assert_eq!(sim::campus::place_at(x, y, z), Some("La coopé"));

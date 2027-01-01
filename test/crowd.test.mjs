@@ -180,3 +180,16 @@ test('between two rows, one looks at the board and can still speak to whoever si
   assert.equal(near('idle', [5, 70], true), null, 'nor somebody who passes');
   assert.equal(near('sit', [-70, 20], true), null, 'nor somebody behind');
 });
+
+test('one speaks over a counter, never through a wall', () => {
+  const near = (high) => {
+    const v = view([[70, 0]], new Room(9, 9), true, 'idle');
+    for (let i = 0; i < 20; i++) v.picture();
+    // something that high, half-way
+    v.view.world = { traceLine: (a, b) => ({ fraction: a[2] + (b[2] - a[2]) / 2 < high ? 0.5 : 1 }) };
+    return v.view.nearest([0, 0, 36], 0, 0)?.id ?? null;
+  };
+  assert.equal(near(0), 0);
+  assert.equal(near(44), 0, 'a counter');
+  assert.equal(near(120), null, 'a wall');
+});

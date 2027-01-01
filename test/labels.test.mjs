@@ -122,7 +122,7 @@ test('a close speaker and one at the edge keep their names and roles in the pict
   const camera = new PerspectiveCamera(60, 2, 1, 9000);
   camera.updateMatrixWorld();
   labels.set('a', 'speech', 'Gui père de l’eau', 'Vous êtes combien ?', (v) => v.set(0, 20, -23), 5000, 'Gérant de la salle polyvalente');
-  labels.set('b', 'speech', 'John se l’est collé', 'À genoux, s’il te plaît.', (v) => v.set(105, 0, -100), 5000, 'Chevalier de la réserve');
+  labels.set('b', 'speech', 'John', 'À genoux, s’il te plaît.', (v) => v.set(105, 0, -100), 5000, 'Chevalier de la réserve');
   labels.update(camera, 0);
   for (const l of labels.all.values()) {
     assert.ok(l.on && l.y >= l.h * l.k);

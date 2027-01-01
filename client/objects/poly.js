@@ -482,7 +482,7 @@ export default {
   coopebar: { name: 'Bar de la coopé', on: 'floor', looks: [''], draw: coopebar },
   glassshelf: { name: 'Étagères à verres', on: 'hung', looks: [''], draw: glassshelf },
   keg: { name: 'Fût', on: 'floor', looks: ['', 'branche', 'deux', 'couche'], draw: keg },
-  bottlecrate: { name: 'Casiers de bouteilles', on: 'floor', looks: ['3 leadRed', '4 leadYellow', '2 machineGreen', '1 leadRed'], draw: bottlecrate },
+  bottlecrate: { name: 'Casiers de bouteilles', on: 'floor', looks: ['3 leadRed', '4 leadYellow', '2 machineGreen', '1 leadRed', '7 leadRed', '7 leadYellow'], draw: bottlecrate },
   lowseat: { name: 'Banquette basse', on: 'wall', looks: ['86', '108', '72'], draw: lowseat },
   lowtable: { name: 'Table basse de la coopé', on: 'floor', looks: [''], draw: lowtable },
   flyers: { name: 'Affichettes', on: 'hung', looks: ['60x44', '90x40', '40x60'], draw: flyers },

@@ -1,7 +1,7 @@
 [
   {"name": "Hergé le Vil", "role": "Directeur de la résidence", "model": "cesal", "place": "CESAL", "at": [1520, 2912, 237, 149]},
   {"name": "Steph et Anne font du ski", "role": "Directeur des études", "model": "prof2", "place": "Grand hall", "at": [976, 1332, 237, 284]},
-  {"name": "John se l’est collé", "role": "Chevalier de la réserve", "model": "etudiant1", "item": "pint", "costume": "knight", "place": "La coopé", "at": [-5700, 2916, 64, 150]},
+  {"name": "John", "role": "Chevalier de la réserve", "model": "etudiant1", "item": "pint", "costume": "knight", "place": "La coopé", "at": [-5700, 2949, 64, 215]},
   {"name": "Gui père de l’eau", "role": "Gérant de la salle polyvalente", "model": "prof4", "item": "keys", "at": [-5380, 2584, 62, 302]},
   {"name": "Fred et Rick, boules en gel", "role": "Professeur d’informatique", "model": "prof1", "place": "Salles de TD", "at": [-1124, 2468, 16, 317]},
   {"name": "Yo ! La laine bourrée d’ail", "role": "Professeure et cheffe du département informatique", "model": "prof3", "place": "Bibliothèque", "at": [-802, 2090, 238, 140]},
@@ -9,9 +9,9 @@
   {"name": "Dan l’éclair", "role": "Responsable de la messagerie", "model": "prof1", "place": "Hall bleu", "at": [-1230, 838, 237, 345]},
   {"name": "Le rouleur", "role": "Roule pour tout le bar", "model": "eleve3", "place": "La coopé", "at": [-5720, 3158, 64, 250]},
   {"name": "Celui de la dernière", "role": "Prend toujours la dernière", "model": "etudiant2", "item": "pint", "place": "La coopé", "at": [-5852, 3138, 64, 290]},
-  {"name": "La barmaid", "role": "Au bar ce soir", "model": "eleve6", "place": "La coopé", "at": [-5775, 3066, 64, 90]},
+  {"name": "La barmaid", "role": "Tient le bar", "model": "eleve6", "place": "La coopé", "at": [-5775, 3066, 64, 90]},
   {"name": "Le pote d’une autre école", "role": "Venu voir un copain", "model": "eleve11", "at": [-5220, 2600, 62, 250]},
   {"name": "La dame de la cafèt’", "role": "Derrière le comptoir depuis toujours", "model": "cuisine", "place": "Cafétéria", "at": [88, -604, 237, 90]},
   {"name": "L’ancien", "role": "Diplômé, de passage", "model": "eleve10", "place": "La coopé", "at": [-5750, 3232, 64, 250]},
-  {"name": "Celle qui court", "role": "Sept heures, tous les matins", "model": "etudiante", "place": "Parvis", "at": [-130, -2250, 70, 285]}
+  {"name": "Celle qui court", "role": "Sept heures, tous les matins", "model": "etudiante", "place": "Parvis", "at": [196, -2340, 70, 250]}
 ]

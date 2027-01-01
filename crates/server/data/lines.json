@@ -424,11 +424,11 @@
       ["Votre camarade est malade ? Souhaitez-lui un bon rétablissement de ma part.", "Et remerciez-le d’avoir pris la peine de venir signer ce matin.", "Deux fois."],
       ["Votre camarade va mieux, je vois. Ce matin, il a signé à Boucherot et à Ferrié.", "À la même heure.", "J’aimerais beaucoup le rencontrer. N’importe lequel des deux."]
     ],
-    "John se l’est collé": [
+    "John": [
       ["Chut. Je garde la réserve.", "Le BDE m’a dit « tu bouges pas d’ici ». C’était jeudi dernier.", "Un chevalier n’a qu’une parole. Et plus tellement de jambes."],
       ["Tu me tiens ma pinte, deux secondes ?", "J’ai promis au BDE que je leur montrerais comment on adoube un chevalier.", "À genoux, s’il te plaît. Et garde bien la pinte droite."],
       ["Au départ, c’était un cache-cache.", "Je me suis tellement bien caché que personne est venu me chercher.", "Ça fait trois soirées que je gagne."],
-      ["Si tu vois mon binôme, tu lui dis que je suis de garde dans la réserve.", "Oui, derrière le bar. Et oui, je sais qu’on a TL demain.", "Vendredi après-midi, c’est loin."]
+      ["Si tu vois mon binôme, tu lui dis que je suis de garde dans la réserve.", "Oui, derrière le bar. Et oui, je sais qu’on a TP demain.", "Vendredi après-midi, c’est loin."]
     ],
     "Gui père de l’eau": [
       ["Vous êtes combien à venir installer la poly ?", "Quand tu m’as dit « toute la SONO », j’avais compris qu’il y aurait du monde.", "Ah, ils sont tous dehors à attendre que j’ouvre. J’y vais."],

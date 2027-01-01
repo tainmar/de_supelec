@@ -132,6 +132,13 @@ export class Labels {
   }
 }
 
+// Whether nothing but a counter or a table stands between a player, whose middle is at origin, and somebody of the campus: one does
+// not speak through a wall. p: { pos, act }
+export function hears(world, [x, y, z], { pos: [px, py, pz], act }) {
+  const d = Math.hypot(px - x, py - y) || 1, high = ACTS[act] === 'sit' ? [46, 34] : [64, 46];
+  return high.some((h) => [0, 10, -10].some((s) => world.traceLine([x, y, z + 28], [px - (s * (py - y)) / d, py + (s * (px - x)) / d, pz + h]).fraction > 0.99));
+}
+
 // Clothes come from a number (render/looks.js). The regulars keep those they were first seen in, however many passers-by are
 // counted before them.
 const REGULARS = 47;
@@ -212,7 +219,7 @@ export class PeopleView {
       if (d >= TALK_REACH || (ahead < (beside && ACTS[p.act] === 'sit' ? -0.35 : 0.35) && d > 45)) continue;
       // Favour a speaker we're facing over someone brushing past us in a group, and who came for us over somebody else's guide.
       const score = d + (1 - ahead) * 60 - (ahead <= 0.8 ? 0 : p.id === this.expected ? 60 : p.more > time ? 35 : 0);
-      if (score < least) { least = score; best = p; }
+      if (score < least && (!this.world || hears(this.world, origin, p))) { least = score; best = p; }
     }
     return best;
   }
@@ -220,6 +227,7 @@ export class PeopleView {
   // time: of the server, as the players are drawn. mirror: the WorldRenderer, when its mirror is on show.
   // me: where the player is; the camera is a few steps behind them
   update(time, dt, camera, world, mirror, me) {
+    this.world = world;
     const t = time - LATE, eye = [camera.position.x, -camera.position.z, camera.position.y];
     this.frustum.setFromProjectionMatrix(this.m.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
     const near = [], cut = t - this.latest > 250; // without news of anybody, nobody walks on the spot

@@ -1019,16 +1019,18 @@ impl People {
             p.name == RESTAURANT && waiting()
                 || !open.any(|k| (0..p.room(k)).any(|seat| is_clear(&taken, p.slot(k, seat), p.is_seat(k))))
         };
+        // the regulars are there whatever the hour: a place is not livelier for it
+        let there = |place: &dyn Fn(usize) -> bool| self.all.iter().filter(|p| p.posted.is_none() && place(p.place)).count();
         if job == Job::Student {
             let south = |i: usize| town.arrival.contains(&town.paths.places[i].name.as_str());
-            let there = self.all.iter().filter(|p| !p.seated && south(p.place)).count();
+            let here = self.all.iter().filter(|p| !p.seated && p.posted.is_none() && south(p.place)).count();
             let open: Vec<usize> = (0..town.paths.places.len()).filter(|i| south(*i) && !full(*i)).collect();
-            if there < town.at_the_arrival && !open.is_empty() {
+            if here < town.at_the_arrival && !open.is_empty() {
                 return *self.pick(&open);
             }
             let lab = town.paths.places.iter().position(|p| p.name == LAB).filter(|i| !full(*i));
-            let there = self.all.iter().filter(|p| lab == Some(p.place)).count();
-            if let Some(lab) = lab.filter(|_| there < IN_THE_LAB && matches!(self.hour, Hour::Break | Hour::Class(_))) {
+            let busy = there(&|i| lab == Some(i)) >= IN_THE_LAB;
+            if let Some(lab) = lab.filter(|_| !busy && matches!(self.hour, Hour::Break | Hour::Class(_))) {
                 return lab;
             }
         }
@@ -1036,14 +1038,13 @@ impl People {
         {
             let party = |i: usize| PARTY.contains(&town.paths.places[i].name.as_str());
             let open: Vec<usize> = (0..town.paths.places.len()).filter(|i| party(*i) && !full(*i)).collect();
-            if self.all.iter().filter(|p| party(p.place)).count() < AT_THE_PARTY && !open.is_empty() {
+            if there(&party) < AT_THE_PARTY && !open.is_empty() {
                 return *self.pick(&open);
             }
             let home = |i: usize| HOMES.contains(&town.paths.places[i].name.as_str());
             let open: Vec<usize> = (0..town.paths.places.len()).filter(|i| home(*i) && !full(*i)).collect();
-            let there = self.all.iter().filter(|p| home(p.place)).count();
             let late = self.hour == Hour::Evening || self.hour_ends - self.time < OFF_EARLY;
-            if late && there < AT_HOME && !open.is_empty() {
+            if late && there(&home) < AT_HOME && !open.is_empty() {
                 return *self.pick(&open);
             }
         }
@@ -1180,7 +1181,7 @@ impl People {
             LAB if matches!(self.hour, Hour::Class(_)) => (&[LAB][..], LAST_IN_THE_LAB),
             _ => return false,
         };
-        self.all.iter().filter(|p| !p.walking() && !p.seated && places.contains(&name(p))).count() <= least
+        self.all.iter().filter(|p| !p.walking() && !p.seated && p.posted.is_none() && places.contains(&name(p))).count() <= least
     }
 
     // Whether somebody they stand with is about to arrive. In the evening one goes home without waiting.

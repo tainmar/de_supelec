@@ -7,10 +7,12 @@ import { registerHooks } from 'node:module';
 import { openMap, stroll, near, assertNoHole } from './map-tools.mjs';
 import { PLACES, placeAt } from '../shared/places.js';
 import { QUESTS } from '../shared/quests.js';
+import { ACTS } from '../shared/campus.js';
 import { Doors } from '../shared/doors.js';
 
+globalThis.Path2D ??= class {};
 registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) }); // the addresses of the page
-const { Radar } = await import('../client/radar.js'), { PLACE } = await import('../client/games/relais/index.js'), { TABLE } = await import('../client/games/relais/table.js');
+const { Radar } = await import('../client/radar.js'), { PLACE } = await import('../client/games/relais/index.js'), { TABLE } = await import('../client/games/relais/table.js'), { ChaseCamera } = await import('../client/chase.js');
 
 const campus = openMap('campus'), { world } = campus;
 const X = -5432, Y = 3450, FLOOR = 64, UP = 200; // the middle of the building, and its two floors
@@ -230,14 +232,45 @@ test('the knight of the reserve is found by whoever goes behind the bar, and see
   near(stroll(campus, ...way.toReversed()), FLOOR);
   const end = way.at(-1);
   assert.ok(Math.hypot(end[0] - x, end[1] - y) < TALK_REACH && world.traceLine([end[0], end[1], FLOOR + 64], chest).fraction > 0.999, 'seen and within reach once inside');
-  // from where the customers stand in front of the bar, and from the door to the hall: no clear line to his chest, whatever their height
+  // The picture of whoever stands in front of the bar or comes in by the door is taken from behind them, which sees round corners
+  // that they do not. Nothing of him is in it, whichever way they look: the two high piles of crates hide what the wall does not.
+  // They are furniture, which no line of sight of the map stops at.
+  const piles = campus.map.entities.filter((e) => e.kind === 'bottlecrate' && /^7 /.test(e.look)).map((e) => e.origin.split(' ').map(Number));
+  assert.equal(piles.length, 2);
+  const [low, high] = [[-6, -8, 0], [6, 8, 11.4 * 6 + 11]].map((by, k) => by.map((v, i) => Math[k ? 'max' : 'min'](...piles.map((o) => o[i] + v))));
+  const clear = (from, to) => {
+    let enter = 0, leave = 1;
+    for (let i = 0; i < 3; i++) { const t = [low[i], high[i]].map((v) => (v - from[i]) / (to[i] - from[i])).sort((m, n) => m - n); enter = Math.max(enter, t[0]); leave = Math.min(leave, t[1]); }
+    return enter > leave && world.traceLine(from, to).fraction > 0.999;
+  };
   let floor = 0;
-  for (let px = -5900; px <= -5650; px += 12) for (let py = 3126; py <= 3400; py += 12) {
+  for (let px = -5940; px <= -5650; px += 15) for (let py = 3110; py <= 3400; py += 15) {
     if (!stands(px, py)) continue;
     floor++;
-    for (const eye of [FLOOR + 50, FLOOR + 64, FLOOR + 72]) assert.ok(world.traceLine([px, py, eye], chest).fraction < 0.999, `seen from ${px} ${py}`);
+    for (let yaw = 0; yaw < 360; yaw += 15) {
+      const eye = new ChaseCamera().place(world, [px, py, FLOOR + 64], 0, yaw, 1 / 60), dx = x - eye[0], dy = y - eye[1], d = Math.hypot(dx, dy);
+      if (Math.cos(Math.atan2(dy, dx) - yaw * Math.PI / 180) < 0.6) continue; // out of the picture
+      for (const h of [12, 46, 70]) for (const side of [-15, 0, 15]) assert.ok(!clear(eye, [x - (side * dy) / d, y + (side * dx) / d, feet + h]), `seen from ${px} ${py}, looking to ${yaw}`);
+    }
   }
-  assert.ok(floor > 200, `${floor} places for a customer`);
+  assert.ok(floor > 150, `${floor} places for a customer`);
+});
+
+test('the regulars are spoken to from around them, over the bar too, and not from the other side of a wall', async () => {
+  const { hears } = await import('../client/people.js'), cast = JSON.parse(fs.readFileSync(new URL('../crates/server/data/characters.json', import.meta.url)));
+  const idle = { act: ACTS.indexOf('idle') }, origin = (px, py, feet) => world.playerTrace([px, py, feet + 50], [px, py, feet - 20], 0);
+  for (const { name, at: [x, y, z, yaw] } of cast) {
+    let heard = 0;
+    for (const far of [45, 60, 75, 90]) for (let turn = 0; turn < 360; turn += 20) {
+      const a = (yaw + turn) * Math.PI / 180, t = origin(x + Math.cos(a) * far, y + Math.sin(a) * far, z);
+      if (!t.startsolid && Math.abs(t.endpos[2] - 36 - z) < 12 && hears(world, t.endpos, { ...idle, pos: [x, y, z] })) heard++;
+    }
+    assert.ok(heard >= 8, `${name} is heard from ${heard} places`);
+  }
+  const knight = { ...idle, pos: cast.find((c) => c.costume === 'knight').at };
+  let outside = 0;
+  for (let px = -5860; px <= -5600; px += 10) for (const py of [2790, 2810, 2830]) { const t = origin(px, py, 62); if (!t.startsolid) { outside++; assert.ok(!hears(world, t.endpos, knight), `through the wall from ${px} ${py}`); } }
+  assert.ok(outside > 20);
 });
 
 test('no door swings through somebody who always stands at the same place', () => {

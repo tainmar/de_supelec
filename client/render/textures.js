@@ -1070,6 +1070,14 @@ G.schoolName = (ctx, w, h, seed, ground = '#e9e5da') => {
   text(ctx, 'SUPÉLEC', w / 2, h * 0.54, h * 0.72, '#660a1e', { weight: '700', font: 'Arial, Helvetica, sans-serif' });
 };
 
+// The name of the school at the entrance of a site, pale letters on a brown band.
+G.entranceName = (ctx, w, h, seed) => {
+  noiseFill(ctx, w, h, hex('#4b3932'), 0.08, seed, 6, 3);
+  ctx.letterSpacing = `${w * 0.0042}px`; // what does not know it writes them closer
+  text(ctx, 'ECOLE SUPERIEURE D’ELECTRICITE', w / 2, h * 0.54, h * 0.62, '#e4dfd4', { weight: '500', font: 'Arial, Helvetica, sans-serif' });
+  ctx.letterSpacing = '0px';
+};
+
 // « La poly », the party hall: beige and pinkish tiles, one row in four paler, with the marks of many evenings.
 G.partyTiles = (ctx, w, h, seed) => {
   const r = rng(seed), n = 6, s = w / n, joint = Math.max(1, w / 220);
@@ -1310,6 +1318,7 @@ const MAP = {
   vitres_nord: (c, w, h, s) => G.northWindows(c, w, h, s),
   acrotere: (c, w, h, s) => G.stainedTop(c, w, h, s),
   sign_supelec: (c, w, h, s) => G.schoolName(c, w, h, s),
+  sign_entrance: (c, w, h, s) => G.entranceName(c, w, h, s),
   sign_south: (c, w, h, s) => G.schoolName(c, w, h, s, '#c2bfb6'), // on the concrete of the showcase
   site_a: (c, w, h, s) => G.siteLetter(c, w, h, s, 'A'),
   site_b: (c, w, h, s) => G.siteLetter(c, w, h, s, 'B'),

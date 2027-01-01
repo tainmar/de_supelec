@@ -22,3 +22,10 @@ At the end of the avenue of Rennes, where the campus stopped at a wall of trees,
 ## Where it stands
 
 Taken out of `rennes-true-to-photos`, which waits for the inside of the lecture theatre and of the library. Here there is a source: [a photo of the entrance](https://commons.wikimedia.org/wiki/File:Supelec_a_cesson_sevigne_-_panoramio.jpg), put online in 2012. It is not in the repository. The lanes and the outline of the gatehouse are on OpenStreetMap.
+
+- **On the photo, and here:** the white boarded wall on its island with the brown band, no entry on the left and keep right on the right, the low wall, its hedge and the open brown gate on the left, the gatehouse with its flat white roof on the right, the round lamps, the willow, the tower behind.
+- **Guesses:** what the photo does not show. The back of the gatehouse is a plain wall, the street is a piece of asphalt between two woods, and the loop of the entrance is joined to the road of the site, where the map of the cadastre stops short. Sizes are judged by eye. One cannot go into the gatehouse.
+- **The light of Blender was not computed again**, and did not have to be: everything new is a `func_wall` (docs/GRAPHICS.md). Four faces of the old road, which hesitated between lit by the sky and not, had turned over; `holdLight` in `tools/map/compile.mjs` keeps them, and a test holds it.
+- The place has no name of its own (« Extérieur »): with one, the plan had to reach so far that three classrooms lost theirs.
+
+![From the street, and from the lane inside](img/rennes-entrance.webp)

@@ -32,6 +32,7 @@ const misplaced = (phone, root) => phone.page.evaluate((root) => {
 const RENNES_VIEWS = [
   ['Rennes, the car park', [-33000, 800, 201], -25], ['Rennes, under the roof of the forecourt', [-31120, 200, 186], 10], ['Rennes, the car park behind the pillars', [-30850, 100, 184], 187], ['Rennes, the hall', [-30640, 600, 187], 0],
   ['Rennes, the lecture theatre', [-29320, 600, 187], 0], ['Rennes, the garden', [-29800, -800, 21], 60], ['Rennes, the cafeteria', [-29440, -1200, 187], -40], ['Rennes, the gym', [-31360, -1760, 18], -35],
+  ['Rennes, the entrance of the site from the street', [-24740, -6460, 18], 127],
 ];
 
 // The same at Metz; the heaviest is seen from the road.

@@ -87,6 +87,7 @@
   "mirror": {"size": [200, 116]},
   "muscu_mat": {"size": [64, 64], "reflect": [0.08, 0.08, 0.09]},
   "janet_seat": {"size": [48, 48]},
+  "sign_entrance": {"size": [512, 32], "reflect": [0.1, 0.08, 0.06]},
   "sign_bib": {"size": [384, 72]},
   "sign_janet": {"size": [384, 72]},
   "sign_mesny": {"size": [384, 72]},

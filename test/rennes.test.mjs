@@ -37,6 +37,15 @@ test('nobody falls out of Rennes, and nothing is open on the void', () => {
   assertNoHole(rennes, walk);
 });
 
+test('one leaves the site of Rennes and comes back on either side of the white wall, and not past the woods', () => {
+  // the middle of each lane at the height of the wall, and the street before it, in metres on the plan
+  for (const [what, x, y] of [['the exit', 112.2, -108], ['the way in', 124.6, -99.8], ['the street', 129, -119.7]]) {
+    const [u, v] = [x * 40 - 30000, y * 40 - 1600];
+    assert.ok(walk.some(([p, q]) => Math.hypot(p - u, q - v) < 36), what);
+  }
+  assert.ok(walk.every(([x, y]) => x > -35600 && x < -24140 && y > -6580 && y < 5200));
+});
+
 test('a gate leads to a campus that has one back', () => {
   for (const [map, gates] of Object.entries(GATES)) for (const gate of gates) {
     assert.ok(MAPS[map].stroll);

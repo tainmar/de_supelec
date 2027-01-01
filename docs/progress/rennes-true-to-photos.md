@@ -16,7 +16,7 @@ A former student of Rennes who walks in recognises the lecture theatre, the libr
 ## Done when
 
 - a former student, or a photo of the time, says what the lecture theatre and the library looked like around 2010
-- the lecture theatre, the library and the entrance of the site follow it; what nobody can tell stays as it is
+- the lecture theatre and the library follow it (the entrance of the site does: `rennes-entrance`); what nobody can tell stays as it is
 - no photo goes into the repository: they are not free, and some show people
 - `test/rennes.test.mjs` and the bots pass
 
@@ -36,7 +36,7 @@ Blocked on the period: almost every photo found is recent. Compared on 2027-01-0
 | Library | dark floor, green pillars, purple and green armchairs (recent) | pale parquet, tables and chairs of a classroom, a board with a lesson |
 | Tables of the garden | blue, orange and yellow (recent) | red, yellow and blue |
 
-**Missing:** the entrance of the site on a photo put online in 2012: a white wall with « ECOLE SUPERIEURE D'ELECTRICITE » in brown letters, a gatehouse, round white lamps on posts.
+The entrance of the site, with its white wall, its gatehouse and its round lamps, is done: see `rennes-entrance`.
 
 **Nothing found** for the cafeteria, the restaurant, the hall, the room of the students. A film of students of 2014 shows a lecture theatre with a large green board and a brown dais, and a gym with a green floor edged with red; nothing in it says that they are those of Rennes.
 

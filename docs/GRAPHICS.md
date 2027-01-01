@@ -53,6 +53,8 @@ They work on Gif. For Rennes, say so before them: `MAP=rennes npm run light`, `M
 
 Compile the map without `--fast` before: Blender finds the faces that see the sky from the light of `npm run map`, and a light computed on a fast map is refused by the next one.
 
+Something new outdoors can wait for no card: as a `func_wall`, after the others in the file, it leaves the faces of the world as they were, so the light computed for them still holds. Then `npm run map`, `npm run sight` and `node tools/map/paths.mjs` are enough. The entrance of Rennes was added so. What it gets is the light of the map, its shade falls by the sun, and the ground around is not darkened by it until the next `npm run light`.
+
 Nothing breaks until then, but it shows. When walls have moved, the tests fail, and the game draws the campus like a match (`npm run light`) or draws what is hidden too, which is slow on phones (`npm run sight`). When only furniture or lamps have changed, nothing tells: its old shadow stays on the floor.
 
 ## Limits

@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { packMap } from '../shared/mapdata.js';
-import { build, keepLight } from '../tools/map/compile.mjs';
+import { build, faceLight, holdLight, keepLight } from '../tools/map/compile.mjs';
 import { explore, staysAt } from '../tools/check/explore.mjs';
 
 const textures = JSON.parse(fs.readFileSync(new URL('../maps/textures.json', import.meta.url), 'utf8')), PAINT = Object.keys(textures)[0];
@@ -78,4 +78,14 @@ test('an invisible wall leaves the light of a map as it was, and nothing else do
   keepLight(same, was);
   assert.equal(same.lighting, was.lighting);
   for (const other of [drawn(FLAT, table, box([300, 300, 0], [340, 340, 90])), drawn(FLAT, invisible(table)), drawn(FLAT, box([110, 100, 0], [210, 200, 40]))]) assert.throws(() => keepLight(other, was), /light has to be computed again/);
+});
+
+test('a face that hesitates between sky and lamp keeps the light it had, one that really changed does not', () => {
+  const paint = (map, blue) => { for (let k = 0; k < map.lighting.length; k += 3) map.lighting.set([100, 100, blue], k); map.faceLight = faceLight(map); return map; };
+  const was = paint(drawn(FLAT), 106), near = paint(drawn(FLAT), 107), far = paint(drawn(FLAT), 120);
+  assert.notDeepEqual(near.faceLight, was.faceLight);
+  assert.ok(holdLight(near, was) > 0);
+  assert.deepEqual([faceLight(near), near.lighting], [was.faceLight, was.lighting]);
+  assert.equal(holdLight(far, was), 0);
+  assert.ok(far.lighting.includes(120));
 });

@@ -98,6 +98,22 @@ export function faceLight({ faceInts: I, lighting }) {
   });
 }
 
+// A face of the world that hesitates between lit by the sky and not, and has hardly changed, keeps the light it had: the
+// light computed by npm run light is arranged on that answer (fine-layout.js), and a tree far away would turn it over.
+export function holdLight(map, was, lighting = was.lighting) {
+  const [now, before] = [faceLight(map), was.faceLight], N = FACE_INTS, { firstface, numfaces } = map.models[0], points = (m, f) => m.verts.subarray(m.faceInts[f * N] * 3, (m.faceInts[f * N] + m.faceInts[f * N + 1]) * 3).join();
+  const warmth = (I, light, f) => { const [from, w, h] = I.subarray(f * N + 3, f * N + 6); let red = 0, blue = 0; for (let k = from; k < from + w * h * 3; k += 3) { red += light[k]; blue += light[k + 2]; } return blue / red; };
+  let held = 0;
+  for (let f = firstface; f < Math.min(firstface + numfaces, before.length); f++) {
+    if (now[f] === before[f] || points(map, f) !== points(was, f)) continue;
+    const [from, w, h] = map.faceInts.subarray(f * N + 3, f * N + 6), [old, ow, oh] = was.faceInts.subarray(f * N + 3, f * N + 6);
+    if (from < 0 || old < 0 || w !== ow || h !== oh || !(Math.abs(warmth(map.faceInts, map.lighting, f) - warmth(was.faceInts, lighting, f)) < 0.015)) continue;
+    map.lighting.set(lighting.subarray(old, old + w * h * 3), from);
+    held++;
+  }
+  return held;
+}
+
 // The zones of one map, or all of them, in the order of shared/maps.js: where two brushes share a surface, the first draws it.
 export function readSources(id = null, dir = path.join(ROOT, 'maps', 'src')) {
   const files = id ? MAPS[id].zones.map((z) => `${z}.map`) : fs.readdirSync(dir).filter((f) => f.endsWith('.map')).sort();
@@ -114,7 +130,10 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     console.log(`${id} : ${map.brushes.length / BRUSH_INTS} brosses, ${map.faceInts.length / FACE_INTS} faces, ${map.lighting.length / 3} luxels (${s()})`);
     const file = path.join(ROOT, 'maps', def.file);
     if (process.argv.includes('--light=kept')) keepLight(map, parseMap(fs.readFileSync(`${file}.dsm`)), def.stroll && fs.readFileSync(`${file}.light`));
-    else await bake(map, textures, process.argv.includes('--fast') ? { bounces: 0 } : {});
+    else {
+      await bake(map, textures, process.argv.includes('--fast') ? { bounces: 0 } : {});
+      if (fs.existsSync(`${file}.dsm`)) console.log(`${holdLight(map, parseMap(fs.readFileSync(`${file}.dsm`)), def.stroll ? fs.readFileSync(`${file}.light`) : undefined)} faces keep the light they had`);
+    }
     const { entities, textures: tex, models, ...arrays } = map;
     arrays.faceLight = faceLight(map);
     if (def.stroll) { fs.writeFileSync(`${file}.light`, map.lighting); delete arrays.lighting; }

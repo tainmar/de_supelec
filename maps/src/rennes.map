@@ -30916,14 +30916,14 @@
 // entity 709
 {
 "classname" "env_prop"
-"origin" "-31478 -2048 17"
+"origin" "-31478 -2048 137"
 "kind" "hoop"
 "angles" "0 90 0"
 }
 // entity 710
 {
 "classname" "env_prop"
-"origin" "-29902 -2048 17"
+"origin" "-29902 -2048 137"
 "kind" "hoop"
 "angles" "0 270 0"
 }

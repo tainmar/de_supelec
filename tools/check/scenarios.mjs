@@ -1437,7 +1437,7 @@ export const SCENARIOS = {
       await phone.tap('.t-menu');
     }
     // Closed while it loads: a mark is left, which a page that ends well takes away. The next visit is a light one, and says so
-    const mark = () => phone.page.evaluate(() => localStorage.getItem('desupelec.arriving'));
+    const mark = () => phone.page.evaluate(() => Object.keys(localStorage).find((key) => key.startsWith('desupelec.arriving')) ?? null);
     const again = async () => { await phone.page.goto(`${phone.server.url}/?debug=1`); await phone.until(() => !document.getElementById('campusBtn').disabled); };
     await again();
     await phone.tap('#campusBtn');
@@ -1457,6 +1457,11 @@ export const SCENARIOS = {
     assert.match(await text(phone, '#lobby .qualityInput option'), /basse/);
     await arrive();
     assert.equal((await drawn()).level, 'low');
+    // Put out of the campus for doing nothing: a phone that closes the page in the entrance screen does not stop an arrival
+    assert.ok(await mark());
+    await phone.page.evaluate(() => window.__S.link.end(4001));
+    await phone.until(() => !document.getElementById('lobby').classList.contains('hidden'));
+    assert.equal(await mark(), null);
   },
 
   // A phone that cannot keep up draws a smaller picture and stretches it. It is less sharp, and nothing else: the dark corners

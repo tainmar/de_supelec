@@ -2,14 +2,15 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
-import { Quality, Resolution, Sharpness, PARTS, arrivingElsewhere } from '../client/quality.js';
+import { Quality, Resolution, Sharpness, PARTS, cutArrivals } from '../client/quality.js';
 
 registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) });
 const THREE = await import('../vendor/three.module.js');
 const { OutputPass } = await import('../vendor/jsm/postprocessing/OutputPass.js');
 const { develop } = await import('../client/render/evening.js');
 
-const storage = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), m }; };
+const wait = (ms) => new Promise((done) => { setTimeout(done, ms); });
+const storage = (m = new Map()) => ({ getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k), key: (i) => [...m.keys()][i] ?? null, get length() { return m.size; }, m });
 
 test('by itself: high on a computer, medium on a phone, low when the browser says it has little memory', () => {
   assert.equal(new Quality({ store: storage() }).level, 'high');
@@ -49,10 +50,11 @@ test('a visit that goes well, that one leaves, or that is out of sight leaves no
 });
 
 // The locks of a browser, held by its windows: close(window) gives back those of one, as when its page is gone.
-function browser() {
-  const store = storage(), held = [];
-  const locks = (w) => ({ query: async () => ({ held: held.map(({ name }) => ({ name })) }), request: async (name, work) => { const one = { name, w }; held.push(one); await work(); held.splice(held.indexOf(one), 1); } });
-  const open = async (w) => new Quality({ store, phone: true, locks: locks(w), elsewhere: await arrivingElsewhere(locks(w)) });
+// answers: milliseconds before it says which are held.
+function browser({ answers = 0, store = storage() } = {}) {
+  const held = [];
+  const locks = (w) => ({ query: async () => { await wait(answers); return { held: held.map(({ name }) => ({ name })) }; }, request: async (name, work) => { const one = { name, w }; held.push(one); await work(); held.splice(held.indexOf(one), 1); } });
+  const open = async (w, own = store) => new Quality({ store: own, phone: true, locks: locks(w), cut: await cutArrivals(own, locks(w)) });
   return { open, close: (w) => { for (const one of held.filter((h) => h.w === w)) held.splice(held.indexOf(one), 1); } };
 }
 
@@ -82,11 +84,61 @@ test('a crash is still noticed, by the same window or by another one, whatever t
 });
 
 test('where the browser has no locks, or never answers, a mark means a crash as before', async () => {
-  assert.deepEqual(await arrivingElsewhere(undefined), []);
-  assert.deepEqual(await arrivingElsewhere({ query: () => new Promise(() => {}) }), []);
-  const store = storage();
-  new Quality({ store, phone: true }).arrive();
-  assert.ok(new Quality({ store, phone: true, elsewhere: [] }).ended);
+  for (const locks of [undefined, { query: () => new Promise(() => {}) }, { query: () => Promise.reject(new Error('refused')) }]) {
+    const store = storage();
+    assert.deepEqual(await cutArrivals(store, locks), [], 'no mark, nothing to ask');
+    new Quality({ store, phone: true }).arrive();
+    const cut = await cutArrivals(store, locks);
+    assert.equal(cut.length, 1);
+    assert.ok(new Quality({ store, phone: true, cut }).ended);
+  }
+  assert.ok(new Quality({ store: storage(new Map([['desupelec.arriving', 'k3x9']])), phone: true }).ended, 'the mark of a visit from before: one for all the windows');
+});
+
+test('a browser too busy to answer at once is waited for, when there is a mark to judge', async () => {
+  const { open, close } = browser({ answers: 1200 }), first = await open(1);
+  first.arrive();
+  const second = await open(2);
+  assert.ok(!second.ended, 'the first window still arrives');
+  close(1);
+  assert.ok((await open(2)).ended, 'and it is told once its page is gone');
+});
+
+test('a window that starts to arrive while another one asks is not a crash either', async () => {
+  const shared = storage(), { open } = browser({ store: shared }), first = await open(1);
+  first.arrive();
+  const second = open(2), third = new Quality({ store: shared, phone: true });
+  await null;
+  first.leave(); third.arrive();
+  assert.ok(!(await second).ended);
+});
+
+test('two windows side by side, that are hidden or come back at the same instant, leave no mark behind', async () => {
+  // each has its own copy of the storage, and hears a moment later of what the other one wrote: whichever writes last wins
+  for (let run = 0; run < 81; run++) {
+    const common = new Map(), { open } = browser({ store: storage(common) }), copies = [new Map(), new Map()], ways = [1, 3, 9, 27].map((n) => Math.floor(run / n) % 3);
+    const windows = [await open(1, storage(copies[0])), await open(2, storage(copies[1]))];
+    const step = (who, act) => { // these windows, in the order in which what they write is heard of
+      const before = new Map(common);
+      for (const w of who) { copies[w].clear(); for (const [k, v] of before) copies[w].set(k, v); act(windows[w]); }
+      for (const m of who.map((w) => copies[w])) for (const k of new Set([...before.keys(), ...m.keys()])) if (m.get(k) !== before.get(k)) { if (m.has(k)) common.set(k, m.get(k)); else common.delete(k); }
+    };
+    const both = (way, act) => { if (way === 2) { step([0], act); step([1], act); } else step(way ? [1, 0] : [0, 1], act); }; // one after the other, or together
+    both(ways[0], (q) => q.arrive());
+    both(ways[1], (q) => q.show(false));
+    assert.ok(![...common.keys()].some((key) => key.startsWith('desupelec.arriving')), `hidden, run ${run}: ${[...common].join()}`);
+    both(ways[2], (q) => q.show(true));
+    for (let i = 0; i < 25; i++) both(ways[3], (q) => q.second());
+    assert.ok(!(await open(3)).ended, `run ${run}: ${[...common].join()}`);
+  }
+});
+
+test('once the graphics card was taken back, nothing the page does before it loads again takes the mark away', () => {
+  const store = storage(), now = 1e12, q = new Quality({ store, phone: true, now });
+  q.arrive();
+  q.failed(now);
+  q.leave(); // the connection ends first
+  assert.ok(new Quality({ store, phone: true, now }).ended);
 });
 
 test('a graphics card taken back from a page on show, on a phone, counts as a visit closed', () => {

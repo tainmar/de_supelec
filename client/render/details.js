@@ -140,8 +140,7 @@ export function frameLeaves(ents, face, box, blocked) {
       const n = thin ? [0, s, 0] : [s, 0, 0], across = [-n[1], n[0], 0], axes = [across, [0, 0, 1], n];
       const bar = (a0, a1, z0, z1, d0, d1, color) => box(fi, [0, 1, 2].map((c) => (c === 2 ? ent.mins[2] + (z0 + z1) / 2 : mid[c] + across[c] * (a0 + a1) / 2 + n[c] * (d0 + d1) / 2)), [(a1 - a0) / 2, (z1 - z0) / 2, (d1 - d0) / 2], axes, color);
       for (const [a0, a1, z0, z1] of [[-w, 4 - w, 0, 2 * h], [w - 4, w, 0, 2 * h], [4 - w, w - 4, 0, 9], [4 - w, w - 4, 2 * h - 4.5, 2 * h]]) bar(a0, a1, z0, z1, 0, half + OUT, ALUMINIUM);
-      const free = opens * across[long], a = free * (w - 2), edge = free * (w + 0.1);
-      bar(edge - 0.2, edge + 0.2, 1, 2 * h - 1, 0, half - 1.6, RUBBER); // the seal, along the edge that closes
+      const free = opens * across[long], a = free * (w - 2);
       if (blocked(place(0, s * (half + 0.1), 44), place(0, s * (half + 5), 44))) continue; // against the next one, or a wall
       for (const z of [33, 53]) bar(a - 0.45, a + 0.45, z - 0.45, z + 0.45, half + OUT, half + 2.6, STEEL);
       bar(a - 0.7, a + 0.7, 31, 55, half + 2.2, half + 3.4, STEEL);

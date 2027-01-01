@@ -10,7 +10,7 @@ files: client/render/details.js, client/render/world.js, client/render/materials
 
 ## What the player will see
 
-The glass doors that stand open in the corridors look like doors: a frame of aluminium, a bar to pull, a dark seal along the edge. They were bare sheets of glass, like ghosts against the wall. And the handrail of the gallery of the gym is painted like its bars, no longer black and scratched.
+The glass doors that stand open in the corridors look like doors: a frame of aluminium and a bar to pull. They were bare sheets of glass, like ghosts against the wall. And the handrail of the gallery of the gym is painted like its bars, no longer black and scratched.
 
 ## Done when
 

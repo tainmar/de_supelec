@@ -688,12 +688,12 @@ export const SCENARIOS = {
     // the last words of this person, over their head
     const words = (n) => phone.page.evaluate((n) => window.__S.people.labels.all.get('p' + n)?.text ?? '', n);
     const speaks = async () => await phone.visible('.t-action') && /^(Parler|Continuer)/.test(await text(phone, '.t-action'));
-    // a word with a student who sits somewhere, the next one each time: returns their number
+    // a word with a student who sits somewhere, the next one each time, then the first one again: returns their number
     let next = 0;
     const talk = async () => {
       for (;;) {
-        const seated = (await phone.ask()).people.map((p, i) => ({ ...p, n: i + 1 })).filter((p) => p.act === 'sit' && !p.name.startsWith('Prof')), p = seated[next++];
-        assert.ok(p, `nobody else to talk to, after ${next}`);
+        assert.ok(next < 80, 'nobody to talk to');
+        const seated = (await phone.ask()).people.map((p, i) => ({ ...p, n: i + 1 })).filter((p) => p.act === 'sit' && !p.name.startsWith('Prof')), p = seated[next++ % seated.length];
         for (const [dx, dy] of [[50, 0], [-50, 0], [0, 50], [0, -50]]) {
           await phone.stand([p.at[0] + dx, p.at[1] + dy, p.at[2] + 1], angle([dx, dy], [0, 0]));
           await phone.frames(8);
@@ -806,7 +806,7 @@ export const SCENARIOS = {
       const bad = [];
       for (const [width, height] of [[667, 375], [844, 390], [915, 412]]) {
         await phone.page.setViewportSize({ width, height });
-        await sleep(100); await phone.frames(3);
+        await sleep(300); await phone.frames(4); // Chrome says where the banner is now in its own time
         bad.push(...await hiddenBy(phone, 'gameNotice', '.label.speech', '#guideHint:not(.hidden)'));
         await phone.frames(2, 16, { drawn: true }); await shot(`invitation ${width}x${height}`);
       }

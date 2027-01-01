@@ -28,6 +28,14 @@ test('every compressed picture was made from the .webp next to it', () => {
   for (const name of names()) assert.deepEqual(list[name], { ...origin(name), to: hash(fs.readFileSync(`${ASSETS}${name}.ktx2`)) }, `${name} has changed: run npm run pictures`);
 });
 
+test('the colour shown until a photo has come is the average of that photo', async () => {
+  const { MEANS } = await import('../client/render/packed-list.js'), { means } = await import('../tools/textures/means.mjs'), now = means();
+  assert.deepEqual(Object.keys(MEANS), Object.keys(now), 'run node tools/textures/means.mjs');
+  for (const id of Object.keys(now)) assert.deepEqual(MEANS[id], now[id], `${id} has changed: run node tools/textures/means.mjs`);
+  const { PHOTO, GRAIN, FURNITURE } = await import('../client/render/materials.js');
+  for (const { id, soil } of Object.values({ ...PHOTO, ...GRAIN, ...FURNITURE })) for (const one of [id, soil]) assert.ok(!one || MEANS[one], `${one} has no colour before it has come`);
+});
+
 test('the page finds all their sizes, down to one pixel', () => {
   for (const name of names()) {
     const { width, height, mipmaps, format } = unpack(read(name));

@@ -32,6 +32,6 @@ How the next ones go:
 - A piece imports `state.js` and `stage.js`, never `main.js`. What `main.js` changes and a piece reads goes in `S`.
 - No `await` outside a function in a piece: an old iPhone lets the files that import it start too early. That is why `main.js` calls `chooseQuality()`.
 - Each file is one more to download, and the budget is at its limit: 206. The six footsteps are now one file, which pays for three pieces and leaves two. Before the sixth piece, find others to join.
-- Left, with their lines today: lobby (330), screens (230), input (200), touch (400), network (280), events (270), prediction (90), camera and display (200). The campus of Metz (pull request 207) changes the lobby and the touch input: after it.
+- Left, with their lines today: lobby (330), screens (230), input (200), touch (400), network (280), events (270), prediction (90), camera and display (200).
 
 Nothing that one sees has changed. The bodies, the code of each function and their order are the same.

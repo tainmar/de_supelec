@@ -210,8 +210,8 @@ export class PeopleView {
       const dx = p.pos[0] - origin[0], dy = p.pos[1] - origin[1], d = Math.hypot(dx, dy);
       const ahead = (x * dx + y * dy) / (d || 1);
       if (d >= TALK_REACH || (ahead < 0.35 && d > 45)) continue;
-      // Favour a speaker we're facing over someone brushing past us in a group.
-      const score = d + (1 - ahead) * 60 - (p.more > time && ahead > 0.8 ? 35 : 0);
+      // Favour a speaker we're facing over someone brushing past us in a group, and who came for us over somebody else's guide.
+      const score = d + (1 - ahead) * 60 - (ahead <= 0.8 ? 0 : p.id === this.expected ? 60 : p.more > time ? 35 : 0);
       if (score < least) { least = score; best = p; }
     }
     return best;

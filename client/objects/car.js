@@ -79,8 +79,8 @@ export const CARS = {
   'golf sapin': { model: 'golf', paint: 'sapin', plate: 4, novice: [13.2, 4.6, 0.3], other: { door: ['bordeaux', -1] }, bare: [3], dents: [[1, -30, 24, 10, 1.7]], sticker: true, arches: [[1, 1, 0.4, 0.95]] },
   'golf blanche': { model: 'golf', paint: 'blanc', plate: 5, novice: [13, 3.4, -0.12], bare: [0, 1, 2, 3], dents: [[1, 2, 22, 12, 1.8]], tape: [-1, 66], rust: [[-1, 12, 9.6, 18.2, 2.1]], arches: [[1, 1, 0.3, 0.97], [-1, 1, 0.4, 0.97], [-1, 0, 0.05, 0.6]] },
   '206 grise': { model: '206', paint: 'gris', plate: 6, novice: [12.6, 4.6, 0.1], other: { wing: ['noir', -1] }, bare: [2], dents: [[1, -30, 25, 11, 1.7]], arches: [[1, 1, 0.6, 0.95]] },
-  '206 recife': { model: '206', paint: 'recife', plate: 7, novice: 'pane', bare: [1], dents: [[-1, 4, 22, 12, 1.7]], tape: [1, 66], sticker: true },
-  '206 bordeaux': { model: '206', paint: 'bordeaux', plate: 8, novice: [12.4, 4, -0.25], other: { hatch: 'gris' }, bare: [0, 3], dents: [[1, 8, 24, 10, 1.6]] },
+  '206 recife': { model: '206', paint: 'recife', plate: 7, novice: [13.4, 4.8, 0.18], bare: [1], dents: [[-1, 4, 22, 12, 1.7]], tape: [1, 66], sticker: true },
+  '206 bordeaux': { model: '206', paint: 'bordeaux', plate: 8, novice: [13.6, 4, -0.25], other: { hatch: 'gris' }, bare: [0, 3], dents: [[1, 8, 24, 10, 1.6]] },
   'super5 beige': { model: 'super5', paint: 'beige', plate: 9, novice: [13.4, 4.6, 0.2], bare: [0, 1], dents: [[1, -8, 22, 10, 1.7]], rust: [[-1, 0, 9.4, 19.5, 2.2]], sticker: true, arches: [[1, 1, 0.25, 0.97], [-1, 1, 0.4, 0.97], [1, 0, 0.05, 0.6]] },
   'super5 turquoise': { model: 'super5', paint: 'turquoise', plate: 10, other: { door: ['blanc', 1] }, bare: [3], dents: [[-1, -26, 24, 9, 1.6]], arches: [[-1, 1, 0.35, 0.97], [1, 0, 0.05, 0.5]] },
 };
@@ -214,7 +214,7 @@ function car(m, r, look) {
     const roof = coons(brow, aft, top, rail);
     skin.grid(roof, () => [life.paint, topUV, 'paint']);
     // the strips that hide how the roof is joined to the sides
-    if (!afar) skin.grid(roof.slice(plain ? 0 : 1).map((row) => [0.45, 0.75].map((k) => { const p = mix(row[nEnd - 1], row[nEnd], k); return [p[0], p[1], p[2] + 0.4]; })), () => ['black', () => [0.5, 0.5], 'strip' + s]);
+    if (!afar) skin.grid(roof.slice(plain ? 0 : 1).map((row) => [0.3, 0.8].map((k) => { const p = mix(row[nEnd - 1], row[nEnd], k); return [p[0], p[1], p[2] + 0.4]; })), () => ['black', () => [0.5, 0.5], 'strip' + s]);
     screen[s] = (u, v) => { const a = Math.min(nEnd - 1, Math.floor(u * nEnd)), b = Math.min(n - 1, Math.floor(v * n)); return mix(mix(glassRows[b][a], glassRows[b][a + 1], u * nEnd - a), mix(glassRows[b + 1][a], glassRows[b + 1][a + 1], u * nEnd - a), v * n - b); };
 
     // What lies on a surface, a hair above it: f(u, v) gives its points.
@@ -244,6 +244,7 @@ function car(m, r, look) {
     S.doors.forEach((x, i) => { const low = Math.max(foot(x) + 0.4, i === 2 ? foot(x) : 9.6); joint((t, d) => flankAt(x + d - (i === 0 ? 1.2 * (1 - t) : 0), low + (belt(x) - low) * t), plain ? 3 : 7); });
     joint((t, d) => flankAt(S.doors[0] + (S.doors.at(-1) + (S.doors.length > 2 ? 10 : 0) - S.doors[0]) * t, 9.6 + d), plain ? 3 : 8);
     if (!afar) joint((t, d) => endAt(-1)(wide(xr) * t, (bumper[2] || 21) + 1.6 + d), 5);
+    if (!afar && !bumper[2]) joint((t, d) => flankAt(xr + (S.wheels[1] - arch - xr) * t, 22.6 + d), 3); // painted like the body, the bumper of the 206 goes round to the wheel
     if (s < 0 && !afar) { // the flap of the tank
       const [x, z] = S.flap, q = 3.3;
       for (const e of [-1, 1]) { joint((t, d) => flankAt(x + e * q + d, z + (q - 0.9) * (2 * t - 1)), 2, 0.24); joint((t, d) => flankAt(x + (q - 0.9) * (2 * t - 1), z + e * q + d), 2, 0.24); for (const f of [-1, 1]) joint((t, d) => flankAt(x + e * (q - 0.9 * t + d), z + f * (q - 0.9 * (1 - t) + d)), 1, 0.2); }

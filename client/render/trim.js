@@ -35,6 +35,7 @@ const FLOORS = new Set(['lab_floor', 'tnnl_crt1b', 'tk_fabricblu', 'bib_wood', '
 // kitchens and the lecture theatre have floors of their own.
 const PLASTER = new Set(['fifties_wall03', 'generic99', 'murblanc', 'lab1_skr3', 'c3a2a_tnk1b', 'bib_yellow', 'logo', 'logoblak', 'ren_wall']), PANELS = new Set(['murrouge', 'murorange', 'murvert', 'bib_panel']);
 const WALKED = new Set(['tnnl_crt1b', 'tk_fabricblu', 'ikgrndte', 'ren_floor', 'ren_carpet', 'ren_lino']), STEPS = new Set(['kerb', 'ren_step']);
+const SPORTS = new Set(['track_red', 'court_green', 'court_tennis', 'court_basket']); // whose slabs stand in a lawn
 const close = (a, b, d = 0.3) => Math.abs(a - b) < d;
 
 // The faces of the map: walls, floors, ceilings. a0, a1: ends of a wall along the way it runs; out: where its plane is.
@@ -129,14 +130,15 @@ const bar = (h) => BAR[h] ??= section([[-DEEP, 0], [0.7, 0, 0.7], [0.7, h, 0.7],
 
 const [CLOSE, ALWAYS, AFAR] = [0, 1, 2]; // when a face is drawn
 
-// What the map lacks: { squares, left, outside }. A square is { inside, pos, nrm, color: row of PALETTE, face: the one it holds to, for each
+// What the map lacks: { squares, left, outside, banks }. A square is { inside, pos, nrm, color: row of PALETTE, face: the one it holds to, for each
 // corner, and idx, whose first `afar` numbers are for afar, the last `close` for close by, and those between for both }.
 // left: number of a face -> what is drawn of it, { edge: see fronts.js, polygons }. outside: numbers of the faces of the fronts
-// that are outdoors: they use the same textures as some rooms.
+// that are outdoors: they use the same textures as some rooms. banks: number of a face of lawn -> the corners, four by four, of the
+// grass that climbs from it to the edge of a slab. It is drawn with the lawn itself, whose photo and light it has.
 export function trims(map) {
   const { walls, floors, ceilings } = readFaces(map), ground = new Spread(floors), above = new Spread(ceilings), byFace = new Map(walls.map((w) => [w.fi, w]));
   const { list: glazed, left } = fronts(walls.filter((w) => FRONT.has(w.name)), (x, y, z) => !!above.over(x, y, z, 0.6));
-  const near = (f) => inShowcase(f.lo, f.hi), squares = new Map();
+  const near = (f) => inShowcase(f.lo, f.hi), squares = new Map(), banks = new Map();
   // Whether what a face looks at is outdoors.
   const outdoors = ({ lo, hi, n }) => {
     const [x, y, z] = [0, 1, 2].map((c) => (lo[c] + hi[c]) / 2 + n[c] * 8), floor = ground.over(x, y, z, 0, -Infinity, z)?.name;
@@ -245,7 +247,7 @@ export function trims(map) {
     idx.set(afar.done()); idx.set(both.done(), afar.length); idx.set(close.done(), afar.length + both.length);
     squares.set(key, { inside, idx, afar: afar.length, close: close.length, ...Object.fromEntries(Object.entries(lists).map(([name, list]) => [name, list.done()])) });
   }
-  return { outside, squares: [...squares.values()], left: new Map([...left].map(([fi, pieces]) => [fi, pieces.map((p) => ({ edge: p.edge, polygons: shapes(byFace.get(fi), p) }))])) };
+  return { outside, banks, squares: [...squares.values()], left: new Map([...left].map(([fi, pieces]) => [fi, pieces.map((p) => ({ edge: p.edge, polygons: shapes(byFace.get(fi), p) }))])) };
 
   // ---- the fronts
 
@@ -394,14 +396,16 @@ export function trims(map) {
 
   // Along the lawns, earth and grass that have crept over the concrete, and weeds where nobody walks.
   function lawns() {
-    const lawn = (f) => f.name === 'grass', paved = new Spread(floors.filter((f) => !lawn(f))), edges = floors.filter((f) => f.name === 'red_concrete').flatMap(({ fi, pts }) => pts.flatMap((p, k) => {
+    const lawn = (f) => f.name === 'grass', paved = new Spread(floors.filter((f) => !lawn(f))), edgesOf = (slab, least) => floors.filter(slab).flatMap(({ fi, pts }) => pts.flatMap((p, k) => {
       const q = pts[(k + 1) % pts.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]);
-      if (l < 8) return [];
+      if (l < least) return [];
       const n = [(q[1] - p[1]) / l, (p[0] - q[0]) / l, 0], along = [-n[1], n[0], 0], w = { fi, n, along, out: dot(p, n), a0: dot(p, along), a1: dot(q, along) }, z = (p[2] + q[2]) / 2;
       const slope = (v) => { const t = (dot(v, along) - w.a0) / l; return [v[0], v[1], p[2] + (q[2] - p[2]) * t]; };
       return touching(w, z, ground, 2, 3 + Math.abs(q[2] - p[2]) / 2, (f, x, y) => lawn(f) && ground.over(x + n[0] * 14, y + n[1] * 14, z, 60)?.name === 'grass' && !paved.over(x, y, slope([x, y, 0])[2], 8)).map((e) => ({ ...e, a: slope(e.a), b: slope(e.b) }));
     }));
+    const edges = edgesOf((f) => f.name === 'red_concrete', 8);
     for (const e of edges) creep(e);
+    for (const e of edgesOf((f) => SPORTS.has(f.name), 1)) bank(e);
 
     // weeds: thick along the kerbs and the walls, where the mower does not go
     const fronts = outer.filter((w) => w.name === 'facade').flatMap((w) => touching(w, w.lo[2], ground, 2, 1, lawn));
@@ -416,6 +420,7 @@ export function trims(map) {
   // a path higher than the grass, it would stand over it like a brown wall.
   function creep({ fi, n, a, b }) {
     const long = Math.hypot(b[0] - a[0], b[1] - a[1]), steps = Math.max(1, Math.round(long / 13)), spot = (t, d, up) => [a[0] + (b[0] - a[0]) * t + n[0] * d, a[1] + (b[1] - a[1]) * t + n[1] * d, a[2] + (b[2] - a[2]) * t + up];
+    const low = []; // the part that is higher than its lawn, up to where we are
     let wide = 3, drift = 0;
     // as high over the lawn, however low it is, as it would be over a lawn level with the concrete, and never higher than that
     const lawn = (t, d) => { const [x, y, z] = spot(t, d, 0), f = ground.over(x, y, z, 60, z - 60, z + 3); return f ? heightOn(f, x, y) - z : -99; };
@@ -433,14 +438,30 @@ export function trims(map) {
       else {
         // a lawn lower than the concrete: the earth stops at its edge, and grass goes down to the lawn. In earth it would be a
         // brown ribbon that follows a ruler; without it, the side of the slab is a black line wherever it is in the shade
-        const edge = (h, w) => Math.max(0.06, 0.06 + (h - 0.06) * w / (w + 4)), down = [n[0] * 0.3, n[1] * 0.3, 1], [ls, lt] = [lawn(s, 2) + 0.1, lawn(t, 2) + 0.1];
+        const edge = (h, w) => Math.max(0.06, 0.06 + (h - 0.06) * w / (w + 4));
         quad(fi, [spot(t, 0, edge(ht, wide)), spot(t, -wide, 0.06), spot(s, -was, 0.06), spot(s, 0, edge(hs, was))], [[0, 0, 1], inner, inner, [0, 0, 1]]);
-        if (Math.min(ls, lt) > -60) {
-          use('turf');
-          quad(fi, [spot(t, 2, lt), spot(t, 0, edge(ht, wide)), spot(s, 0, edge(hs, was)), spot(s, 2, ls)], [down, [0, 0, 1], [0, 0, 1], down]);
-          use('soil');
-        }
+        if (!low.length) low.push([s, edge(hs, was)]);
+        low.push([t, edge(ht, wide)]);
+        if (i < steps - 1) continue;
       }
+      bank({ n, a, b }, low.splice(0));
+    }
+  }
+  // Grass from the lawn up to the edge of a slab, whose side would be a black line wherever it is in the shade. tops: where along
+  // the edge, from 0 to 1, and how high over it. In as few faces as the slope of the lawn allows.
+  function bank({ n, a, b }, tops = null) {
+    const long = Math.hypot(b[0] - a[0], b[1] - a[1]), steps = Math.max(1, Math.round(long / 13)), spot = (t, d) => [0, 1, 2].map((c) => a[c] + (b[c] - a[c]) * t + n[c] * d);
+    tops ??= Array.from({ length: steps + 1 }, (_, i) => [i / steps, 0.06]);
+    const foot = (t) => { const [x, y, z] = spot(Math.min(0.999, Math.max(0.001, t)), 2), f = ground.over(x, y, z, 60, z - 60, z + 3); return f ? { fi: f.fi, foot: heightOn(f, x, y) - z + 0.1 } : { foot: NaN }; };
+    const list = tops.map(([t, up]) => ({ t, up, ...foot(t) })); // fi: the face of lawn, which has its own piece of the light
+    const between = (p, q, r) => ['up', 'foot'].every((k) => Math.abs(p[k] + (r[k] - p[k]) * (q.t - p.t) / (r.t - p.t) - q[k]) < 0.05);
+    for (let i = 0, j; i + 1 < list.length; i = j) {
+      for (j = i + 1; j + 1 < list.length && list[j + 1].fi === list[i].fi && list.slice(i + 1, j + 1).every((q) => between(list[i], q, list[j + 1]));) j++;
+      const [p, q] = [list[i], list[j]], [x, y, z] = spot((p.t + q.t) / 2, 2), lawn = ground.over(x, y, z, 60, z - 60, z + 3);
+      if (lawn?.name !== 'grass' || !Number.isFinite(p.foot + q.foot)) continue;
+      if (!banks.has(lawn.fi)) banks.set(lawn.fi, []);
+      const [s, e] = [p.t ? p.t : -2 / long, q.t === 1 ? 1 + 2 / long : q.t]; // round the corner, to meet the grass of the next edge
+      banks.get(lawn.fi).push(...[[e, 2, q.foot], [q.t, 0, q.up], [p.t, 0, p.up], [s, 2, p.foot]].map(([t, d, up]) => { const c = spot(t, d); return [c[0], c[1], c[2] + up]; }));
     }
   }
   // Dead leaves that the wind left on the concrete, more of them by its edge.

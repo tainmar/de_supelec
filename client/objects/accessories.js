@@ -87,12 +87,13 @@ const bead = (w, h, d, round = 10) => new THREE.SphereGeometry(1, sides(round, 5
 const cord = (points, width, long = points.length * 2) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), sides(long, Math.min(long, 4)), width, sides(5, 3));
 const bronze = 0xbe894b, pine = 0x185439, enamel = 0x2d7647, teal = 0x009d9b, ivory = 0xfff8eb;
 
+// The collars close around the neck, whose skin goes no further down: one would see through the body.
 // The breastplate, its raised trim, leather straps and two sliding shoulder plates.
 function armour(add) {
   add(cloth([[34, 8.3, 6.9], [37, 8, 6.8], [45, 7.4, 6.2], [51, 8.6, 6.7], [55, 8.5, 6], [58, 6.4, 4.8], [59, 3.8, 3.9]]), enamel);
   add(cloth([[36, 8.25, 6.98], [39, 8.1, 6.9]]), 0x512d1c);
   add(new THREE.BoxGeometry(3, 1.8, 0.6).translate(0, 37.5, -6.97), bronze);
-  add(cloth([[57, 8.1, 5.7], [59.3, 5, 4.1], [60, 3.7, 3.6]]), pine);
+  add(cloth([[57, 8.1, 5.7], [59.3, 5, 4.1], [60, 3.7, 3.6], [61.3, 2.9, 2.8], [61.4, 0.8, 0.8]]), pine);
   add(cloth([[59, 5.3, 4.3], [59.4, 5.05, 4.16]]), bronze);
   for (const s of [-1, 1]) {
     const profile = [[53.5, 4.35, 4.8], [56, 4.2, 4.7], [58.8, 2.8, 3.4], [59.7, 0.1, 0.1]];
@@ -117,7 +118,7 @@ function skirt(add) {
 }
 
 function bodice(add) {
-  add(cloth([[38, 7.2, 6.4, 1], [45, 6.6, 5.9, 0.8], [50, 7.15, 6, 0.95], [53, 7.4, 5.7, 1.4], [56, 5.1, 4.1, 1.7], [57.3, 3, 3, 2]]), teal);
+  add(cloth([[38, 7.2, 6.4, 1], [45, 6.6, 5.9, 0.8], [50, 7.15, 6, 0.95], [53, 7.4, 5.7, 1.4], [56, 5.1, 4.1, 1.7], [57.3, 3, 3, 2], [57.6, 0.8, 0.8, 2]]), teal);
   add(cloth([[39, 8.15, 7.14, 1], [40.3, 7.93, 7, 1], [42.6, 7.28, 6.45, 1]]), 0x036868);
   for (const s of [-1, 1]) {
     add(cord([[0, 40, -6.2], [s * 4.4, 41.8, -4.6], [s * 7.65, 42, 1]], 0.14), silver);
@@ -130,10 +131,10 @@ function bodice(add) {
 function crop(add) {
   const hair = [0x4c3128, 0x3e2a24, 0x56372b], count = sides(190, 64), size = sides(0.92, 1.45);
   for (let i = 0; i < count; i++) {
-    const up = 1 - (2 * i + 1) / count, a = i * 2.39996, flat = Math.sqrt(1 - up * up);
+    const stray = Math.sin(i * 12.9898) * 43758.5453 % 1, up = Math.min(1, 1 - (2 * i + 1) / count + stray * 0.07), a = i * 2.39996 + stray * 0.3, flat = Math.sqrt(1 - up * up);
     const x = Math.sin(a) * flat, z = Math.cos(a) * flat; // z: 1 at the nape, -1 at the forehead
     if (up < (z < -0.45 ? 0.44 : z < 0.2 ? -0.06 : -0.72)) continue;
-    const s = size * (0.9 + 0.2 * Math.sin(i * 5.3) ** 2);
+    const s = size * (0.94 + 0.2 * stray);
     add(bead(s, s * 0.84, s, 7).rotateY(a).translate(x * 3.36, 67.1 + up * 3.65, -1.1 + z * 3.72), hair[i % 3]);
   }
 }
@@ -191,7 +192,7 @@ const under = new WeakMap();
 // In the picture of the clothes, the head is in the top right corner. Positions are in centimetres.
 const SHOWS = {
   // without the ponytail. The skin of the hands is at the top left and beside the head, apart from the sleeves of the hoodie
-  gown: (y, z, u, v) => (u >= 2 / 3 && v < 0.5 && z > -14) || (v < 0.27 && (u < 0.2 || u > 0.48)) || y < 10,
+  gown: (y, z, u, v) => (u >= 2 / 3 && v < 0.5 && z > -14 && y > 143) || (v < 0.27 && (u < 0.2 || u > 0.48)) || y < 10,
   knight: (y, z, u, v, bone) => (u >= 2 / 3 && v < 0.5) || /Hand|Finger/.test(bone) || y < 90, // the jeans
 };
 function shown({ position, uv, skinIndex, skinWeight }, bones, name) {

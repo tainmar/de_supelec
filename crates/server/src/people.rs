@@ -269,6 +269,8 @@ const NOTICE: f64 = 260.0;
 const LATELY: f64 = 15.0 * 60_000.0;
 /// Of a list that was all heard lately, the last ones are not said again.
 const NOT_AGAIN: usize = 5;
+/// Two students who have nothing else to tell each other than what was heard so shortly ago keep quiet, and so does whoever is late.
+const JUST_HEARD: f64 = 3.0 * 60_000.0;
 /// A player who comes back to somebody after that long is told that they remember them.
 const BACK: f64 = 45_000.0;
 /// Two people who were interrupted go on once left alone, or that long after the answer. After a while they forget what it was about.
@@ -372,12 +374,18 @@ pub static GIF: LazyLock<Town> = LazyLock::new(|| Town::new(&PATHS));
 static RENNES_PATHS: LazyLock<Paths> =
     LazyLock::new(|| serde_json::from_str(include_str!("../../../maps/rennes.paths.json")).expect("maps/rennes.paths.json"));
 
+/// What is said of the moment holds for both campuses, but for the queue of the RU.
+static RENNES_HOURS: LazyLock<HashMap<String, Vec<Vec<String>>>> = LazyLock::new(|| {
+    let elsewhere = |s: &&Vec<String>| !s.iter().any(|line| line.contains("RU"));
+    LINES.hours.iter().map(|(hour, all)| (hour.clone(), all.iter().filter(elsewhere).cloned().collect())).collect()
+});
+
 /// Nothing they say is about a place of Gif, and nothing about Rennes is made up. No restaurant where one queues yet.
 pub static RENNES: LazyLock<Town> = LazyLock::new(|| Town {
     taste: taste_rennes,
     student: &LINES.rennes.student,
     chatter: &LINES.rennes.chatter,
-    hours: None,
+    hours: Some(&RENNES_HOURS),
     years: &["Élève", "Élève", "Élève", "Doctorant"],
     characters: &[],
     seated: &[],
@@ -1444,7 +1452,8 @@ impl People {
         let limit = self.queue_up(i);
         if self.all[i].hurry && self.time - self.all[i].spoke > 15000.0 {
             let p = &self.all[i];
-            if players.iter().any(|q| (q.z - p.z).abs() < 70.0 && hypot(&[q.x - p.x, q.y - p.y]) < 170.0) {
+            let close = players.iter().any(|q| (q.z - p.z).abs() < 70.0 && hypot(&[q.x - p.x, q.y - p.y]) < 170.0);
+            if close && LINES.late.iter().any(|l| !self.just_heard(l)) {
                 self.speak(i, &LINES.late);
             }
         }
@@ -1652,6 +1661,9 @@ impl People {
                 (other, new.filter(|_| (self.chance)() < 0.7).map_or(self.town.chatter, Vec::as_slice))
             };
             let Some(j) = other.filter(|&j| available(j) && quiet(&self.all, &self.chats, [i, j])) else { continue };
+            if partner.is_none() && stories.iter().all(|s| self.just_heard(&s[0])) {
+                continue;
+            }
             let rest = self.story(stories);
             self.chats.push(Chat { pair: [i, j], rest, due: time });
         }
@@ -1721,6 +1733,10 @@ impl People {
 
     fn story(&self, stories: &'static [Vec<String>]) -> &'static [String] {
         &stories[self.fresh(stories.iter().map(|s| &s[0]))]
+    }
+
+    fn just_heard(&self, line: &str) -> bool {
+        self.told.get(line).is_some_and(|t| self.time - t < JUST_HEARD)
     }
 
     fn lately(&self, line: &str) -> bool {

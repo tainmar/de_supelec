@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { PlanView, apart, areaOf, atHome, choices, namesOf, pinned, placeNames } from '../client/plan.js';
-import { PLACES, placeAt } from '../shared/places.js';
+import { PLACES, RENNES, placeAt } from '../shared/places.js';
 import { QUESTS, cleanProgress, goalsLeft } from '../shared/quests.js';
 
 const WIDE = [743 * 2, 304 * 2], TALL = [343 * 2, 658 * 2]; // the panel of a phone, lying and standing, in pixels
@@ -187,5 +187,16 @@ test('a quest that is out of the plan points towards its place, and each has its
     view.zoom = 1 + (i % 11) / 2; view.dx = Math.sin(i) * 3; view.dy = Math.cos(i * 1.7) * 3;
     view.frame(areaOf(PLACES, me), w, h);
     all(goals.map((g) => [g.text, ...view.at(g.x, g.y)]));
+  }
+});
+
+test('at Rennes every room has its name on the plan, from the gate and from the storey below', () => {
+  for (const { feet, ...me } of [{ x: -31160, y: -100, feet: 181 }, { x: -29500, y: -1500, feet: 17 }]) {
+    const here = RENNES.filter(([, , , , , lo = -1e9, hi = 1e9]) => feet >= lo && feet < hi), all = namesOf(here, (places, x, y) => placeAt(places, x, y, feet));
+    for (const [w, h] of [WIDE, TALL]) {
+      const view = new PlanView().frame(areaOf(RENNES, me), w, h), dot = 2;
+      const written = placeNames(choices(view, all, (text) => (text.length * 6.2 * dot) / 2 + 3 * dot, 13 * dot), w, h, 13 * dot).map((n) => n.text);
+      assert.deepEqual(new Set(written), new Set(here.map((p) => p[0])), `at ${feet} in ${w}x${h}`);
+    }
   }
 });

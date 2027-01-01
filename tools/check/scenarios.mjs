@@ -1481,6 +1481,27 @@ export const SCENARIOS = {
     }
   },
 
+  // White is white, whatever the light that the floor sends up: the ceiling of the cafeteria was khaki.
+  async white(phone, { shot, note }) {
+    await phone.enter();
+    await phone.settle();
+    await phone.stand([780, -420, 237], 195, -50); // looking up
+    await phone.hide();
+    await phone.page.evaluate(() => {
+      const { __S: { renderer }, __check: check } = window, gl = renderer.getContext();
+      check.seen = () => { // the middle of the picture
+        const { drawingBufferWidth: w, drawingBufferHeight: h } = gl, [a, b] = [w >> 2, h >> 2], px = new Uint8Array(4 * a * b);
+        gl.readPixels((w - a) >> 1, (h - b) >> 1, a, b, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        check.mean = [0, 1, 2].map((k) => { let sum = 0; for (let i = k; i < px.length; i += 4) sum += px[i]; return sum / (a * b); });
+      };
+    });
+    await phone.frames(2, 0.01, { drawn: true });
+    const [r, g, b] = await phone.page.evaluate(() => { window.__check.seen = null; return window.__check.mean; }), found = `the ceiling of the cafeteria: ${[r, g, b].map(Math.round)}`;
+    note(found);
+    await shot('ceiling');
+    assert.ok(r > 130 && r - b < 36, found);
+  },
+
   // The mirror of the weight room shows the room, whoever stands in it, and leaves the room as it was.
   async mirror(phone, { shot }) {
     await phone.enter();

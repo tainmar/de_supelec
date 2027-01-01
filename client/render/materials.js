@@ -107,7 +107,7 @@ Object.assign(PHOTO, {
   infill: { id: 'paint', size: 90, tint: [0.045, 0.053, 0.072], normal: 0.6, wear: 0.2, gloss: 1.4 },
   hall_floor: { id: 'stonestrips', size: 190, tint: [1.12, 1.31, 1.56], normal: 0.8, wear: 0.1, gloss: 1.05, f0: 0.09 },
   hall_wall: { id: 'emulsion', size: 110, tint: [1, 1.02, 1.12], normal: 1, wear: 0.1, gloss: 0.5 },
-  hall_tiles: { id: 'minerals', size: 144, tint: [1, 1, 1], normal: 0.9, wear: 0.06 },
+  hall_tiles: { id: 'minerals', size: 144, tint: [1, 1, 1], normal: 0.9, wear: 0.06, lit: { tint: [1.9, 2.3, 3.1] } }, // white: the floor sends up little light, and a warm one
 });
 const FULL = new Set(['redconcrete', 'precast', 'stonestrips']); // drawn at their own size on phones too
 

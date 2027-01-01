@@ -24,11 +24,12 @@ Read by the QA of `pictures-on-paper` on 31 December 2026, never seen in the gam
 
 - All of them are on `paper` now, with the pizza that one holds, the glass of beer, the names of the football shirts and the flash of a shot.
 - The check complained about a canvas emptied once sent, and about nothing else. It now complains about any canvas that is sent without being on `paper`: thirty of them in two scenarios before, none now.
-- Not changed: the smoke of a grenade (`client/render/utility.js`), which belongs to the weapons. And the small plan and the list of the mini-games, which are drawn on the page itself and not sent to the card.
+- Not changed: the smoke of a grenade (`client/render/utility.js`). Nothing prevents it from being on `paper`, but it is never drawn today: a bug of the grenades, #233, which takes care of both. And the small plan and the list of the mini-games, which are drawn on the page itself and not sent to the card.
 
 ## Proof
 
 - With 21.6 GB of the 24 of the graphics card taken by something else, nine steps of `npm run check -- --gpu` (the views, `relais`, `match`, `football`, `surprise`, `objects`, `mirror`, `stairs`, `screens`): no empty picture, no canvas that is not on `paper`, twice.
 - The arrival on a processor made four times slower, twice each by turns: 26.26 s, 26.15 before. Something else used the processor meanwhile: only the comparison counts.
 - The eleven views against `main`: only the people who walk have moved.
+- The QA (1 January 2027) read the textures back from the card, before and after, in low and medium quality: same sizes and settings, and only the smoothed edges differ. 36 close views cannot be told apart. An ordinary canvas put back in `lamps.js` makes the check fail. The first marks of bullets take half the time they took.
 - `rounds`, `relais` and `football` pass with the graphics card, and the tests in JavaScript.

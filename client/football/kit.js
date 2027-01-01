@@ -32,7 +32,7 @@ const numbers = () => (digits ??= canvas(640, 128, (c) => {
 }));
 
 // Adds to what a material does, light of the evening included, without another copy of it. key: one for each different code.
-function paint(mesh, key, uniforms, vertex, fragment) {
+export function paint(mesh, key, uniforms, vertex, fragment) {
   const worn = mesh.material, m = worn.clone();
   m.onBeforeCompile = (s) => {
     worn.onBeforeCompile(s);
@@ -46,7 +46,7 @@ function paint(mesh, key, uniforms, vertex, fragment) {
 
 // The place of the skin in the picture of a body: the back of its hand.
 const bare = new WeakMap();
-function skinOf({ attributes: { position: p, uv } }) {
+export function skinOf({ attributes: { position: p, uv } }) {
   if (bare.has(uv)) return bare.get(uv);
   const found = new THREE.Vector2();
   let best = Infinity;

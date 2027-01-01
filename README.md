@@ -88,6 +88,18 @@ A white ring shows who would get the pass, and a yellow one in the goal where th
 
 Someone who touches nothing for 10 seconds is played by the computer until they come back, and leaves the match after 5 minutes.
 
+### Serves on the tennis court
+
+Walk onto the tennis court and press **E** (**Défier la star du tennis**), or open `/?game=tennis`. Ten points, two balls for each, against the star of the campus, a left-hander in cut trousers who gets nearly everything back. One plays alone; only one's best number of aces is kept, in the browser (`client/games/tennis/`).
+
+| | Phone | Keyboard and mouse |
+|---|---|---|
+| Effect: **À plat** is fast and needs a long ball, **Slicé** leaves to the left, **Lifté** is safe and jumps to the right | the three buttons | 1, 2, 3 |
+| Gauge: hold, and let go in the green. Too early is slow, too late goes long | **SERVIR** | space, or the left button |
+| Direction, while the gauge goes up, never before. Over the line is a fault | slide the same finger, or another | the mouse, or the arrows |
+
+The star goes towards the side where one always serves, and one can see it: that is when to serve on the other.
+
 ### Trophée Ricard
 
 A relay from the evenings of the students, for adults: two teams of three face each other over a table, two full glasses in front of each. The first drinks a glass, the second one, the third both of theirs, then the second and the first their other one. Nobody lifts their glass before the one of their neighbour has hit the table. The first team that has finished wins. The table is in the coopé, the bar of the poly: stand in front of it and press **E** (**Faire un relais**), or open `/?game=relais`.

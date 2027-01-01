@@ -1,10 +1,11 @@
 ---
 title: Back from a cut, the end of the match and the last words
-status: in-progress
+status: done
 priority: P3
 domain: bugs
 gpu: no
 assignee: tainmar
+merged: 2027-01-01 08:58
 files: crates/server/src/room.rs, client/link.js, client/main.js, tools/check/scenarios.mjs
 ---
 
@@ -35,8 +36,11 @@ Found by the second QA of `reconnection-leftovers`; none of it prevented from pl
 
 ## Proof
 
-- `crates/server/tests/come_back.rs` (six more tests), `flood.rs` on a real socket, `test/link.test.mjs` and `test/pictures.test.mjs`.
+- `crates/server/tests/come_back.rs` (seven more tests), `flood.rs` on a real socket, `test/link.test.mjs` and `test/pictures.test.mjs`.
 - The scenario `who-won` plays two whole matches on an emulated phone, cut before the last round: [back before the next match, and after it began](img/who-won.webp). With the code of before, it waits in vain.
 - The QA refused it once: the tick of an event took the place of where a grenade goes off, for a browser on a slow network, and a team chosen while the page was already calling came too late to keep the secrets of the other. Both repaired, each with a test that failed.
+- `npm run check`: 63 steps, all well, budgets included. After it, one line of the server changed, which leaves out the death of somebody who is up again: its test, all those of the server and the scenarios `who-won`, `dropped`, `rounds` and `reconnection` were played again, not the rest.
+
+Left, found by the QA: the thirty last words are first come, first served, so somebody who floods and leaves may silence another who leaves just after. « Mission accomplie » covers the line of the chat for a moment; the title above stays in sight.
 
 Not checked: a real phone.

@@ -227,10 +227,10 @@ const WOMEN: [&str; 10] =
 /// First names usual among those born around 1990, nobody’s in particular: enough for no two students of a campus to share one.
 const HER: &str = "Camille Julie Marion Pauline Claire Mathilde Laura Chloé Sarah Lucie Émilie Manon Élodie Charlotte Anaïs \
     Caroline Margaux Céline Alice Aurélie Justine Hélène Sophie Juliette Morgane Audrey Amandine Clémence Laure \
-    Mélanie Léa Fanny Solène Marine Agathe Noémie Coralie Estelle Lise Inès Delphine Perrine Adèle Flore Capucine \
+    Mélanie Léa Fanny Solène Marine Agathe Noémie Virginie Estelle Lise Inès Delphine Perrine Adèle Flore Capucine \
     Ophélie";
 const HIS: &str = "Thomas Nicolas Julien Alexandre Maxime Antoine Pierre Guillaume Clément Romain Kévin Quentin Florian Benjamin \
-    Vincent Hugo Paul Simon Adrien Mathieu Jérémy Arnaud Baptiste Rémi Damien Sylvain Valentin Alexis Loïc Bastien \
+    Vincent Hugo Paul Simon Adrien Gaël Jérémy Arnaud Baptiste Rémi Damien Sylvain Valentin Alexis Loïc Bastien \
     Fabien Xavier Étienne Cédric Victor Grégoire Olivier Aurélien Samuel Yann François Charles Gautier Arthur \
     Mehdi Karim Yassine Tristan Corentin Erwan Matthias Raphaël Denis Sébastien";
 const YEARS: [&str; 6] = ["1A", "2A", "3A", "1A", "2A", DOCTOR];

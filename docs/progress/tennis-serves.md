@@ -1,11 +1,12 @@
 ---
 title: Serves on the tennis court, against the star of the campus
-status: in-progress
+status: done
 priority: P2
 domain: gameplay
 gpu: no
 assignee: Straussette
-files: client/games/tennis/, client/games/index.js, client/render/weapons.js
+files: client/games/tennis/, client/games/index.js, client/others.js, client/render/weapons.js, places/gif/place.js
+merged: 2027-01-02 10:00
 ---
 
 Asked by Straussette on 31 December 2026: a small game on the tennis court, serves only and not a whole game of tennis, with an effect, a gauge and a direction, and in front somebody in cut trousers, as on the clay of 2005, who gets many balls back.
@@ -61,4 +62,5 @@ It was merged into `dev` (#159) after the last delivery of that branch, so it ne
 - After the change of « Lifté » and of the look of the star: the code and the scenarios `tennis`, `serves` and `games` again; 68 draws and 117,841 triangles.
 - On 1 January 2027, with `dev` merged and the new head: `npm run check`, whole, 65 steps of 66, one file too many on arrival (207 for 206). The rim of the players, which only a match has, now comes with the weapons; views, budgets, `days`, `when-needed`, `match`, `watching`, `rounds` and `tennis` again: all well, 206 files, 189,738 triangles where one serves.
 - Then the whole check on 304bc05: 66 steps of 66, 127,656 triangles where one serves.
+- For `main`, on 6eaa5dc: `npm run check`, whole, 67 steps of 67; 69 draws and 134,467 triangles where one serves. The QA played it by touch and by mouse, saw the rim on both screens of a match into its second round, and approved it: 4 on the six grades. Known and small: with the network cut, « Reconnexion… » covers the star for a moment, though the game needs no server; passers-by walk along the edge of the court.
 - Not checked: a real phone, the sound, the feel of the gauge under a thumb.

@@ -72,6 +72,7 @@ export default class Football {
     this.opening = true;
     const { turn } = this;
     try {
+      if (!here) this.game.toast('Le match arrive…');
       await fetched();
       if (turn !== this.turn) return;
       this.setUp();

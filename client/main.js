@@ -347,11 +347,11 @@ async function loadMap(id, show) {
   performance.mark('matières');
   drawOnce(renderer, scene, camera, composerTarget, wr.occlusion.group); // a test from there would hide the furniture of the first pictures
   performance.mark('premier dessin');
+  if (armed && !weaponsReady) show('Préparation des armes…');
   if (armed) await arm();
   if (armed && !weaponsReady) {
     // Upload the first-person meshes and compile the HDR shaders before
     // joining a round. A tiny viewport keeps the warm-up cheap on dense screens.
-    show('Préparation des armes…');
     await new Promise(resolve => requestAnimationFrame(resolve));
     const preview = new THREE.WebGLRenderTarget(32, 32, { type: THREE.HalfFloatType });
     renderer.setRenderTarget(preview);

@@ -1149,7 +1149,7 @@ export const SCENARIOS = {
     await phone.stand([36, 1500, 18], 90);
     await phone.unhurried(1);
     assert.ok(!await goals(), 'cut off on the way');
-    await phone.page.evaluate(() => { window.__S.foot.play(); });
+    assert.match(await phone.page.evaluate(() => { window.__S.foot.play(); return document.getElementById('toast').textContent; }), /^Le match arrive/, 'a word at once, however slow the network');
     await phone.until(() => /fermé pour le moment/.test(document.getElementById('toast').textContent) && !window.__S.foot.opening, { seconds: 20 });
     await phone.page.unroute(files);
     phone.problems.splice(0, Infinity, ...phone.problems.filter((p) => !/ERR_FAILED|dynamically imported module/.test(p)));

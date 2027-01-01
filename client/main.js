@@ -33,7 +33,7 @@ import { ChaseCamera, DeathCamera } from './chase.js';
 import { Labels, PeopleView, Room } from './people.js';
 import { SliceInView, meal } from './render/pizza.js';
 import { Hud, renderPresent, renderScoreboard, renderBuyMenu, BUY_LIST, WEAPON_LABEL } from './hud.js';
-import { TouchControls, noDefault } from './touch.js';
+import { TouchControls, noDefault, onTap } from './touch.js';
 import { Account } from './account.js';
 import { Quests } from './quests.js';
 import { goalsLeft } from '/shared/quests.js';
@@ -537,8 +537,8 @@ function joinNotice() {
   showScreen('pcMenu'); // shows the loading, or why one cannot enter
   connect('join');
 }
-$('noticeJoin').addEventListener('click', joinNotice);
-$('noticeClose').addEventListener('click', hideNotice);
+onTap($('noticeJoin'), joinNotice);
+onTap($('noticeClose'), hideNotice);
 
 // Which campus one walks on, or goes back to. A reload stays there: the address says so (/?rennes).
 let campus = params.has('rennes') ? 'rennes' : 'campus';

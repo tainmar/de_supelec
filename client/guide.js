@@ -2,6 +2,7 @@
 // a way to be left alone. The walk itself belongs to the server (crates/server/src/guide.rs), which tells each stage.
 // Nothing here is a page to read: one gesture at a time, when it is of use, gone as soon as it is made.
 import * as THREE from '/vendor/three.module.js';
+import { onTap } from './touch.js';
 
 const KEY = 'desupelec.guide';
 const FAR = 380;       // from the guide: the newcomer has stopped following
@@ -106,7 +107,7 @@ export class Guide {
     this.el = { hint: $('guideHint'), text: $('guideText'), skip: $('guideSkip'), thumb: $('guideThumb'), mark: $('guideMark') };
     const button = document.querySelector('#touchPad [data-t="action"]');
     if (button) new ResizeObserver(() => this.el.hint.style.setProperty('--action', `${button.offsetWidth}px`)).observe(button); // the line stays beside it
-    for (const end of ['pointerup', 'click']) this.el.skip.addEventListener(end, () => this.skip()); // phones make no click while the other thumb holds the stick
+    onTap(this.el.skip, () => this.skip());
     document.addEventListener('keydown', (e) => { if (e.code === 'KeyX' && this.on && !this.away && !e.repeat && !e.target.closest?.('input')) this.skip(); });
   }
 
@@ -137,7 +138,6 @@ export class Guide {
   never() { try { this.store?.setItem(KEY, OVER); } catch { /* storage unavailable */ } } // comes back
 
   skip() {
-    if (!this.on) return;
     this.send({ t: 'guide', no: true });
     this.end();
   }

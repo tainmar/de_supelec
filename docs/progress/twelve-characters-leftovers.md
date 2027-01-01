@@ -44,7 +44,7 @@ Costumes that hold together when one stands in front of them, and names that are
 
 `test/costumes.test.mjs` counts the triangles of sleeves left under each costume, at each level of detail: none. It also checks that the collar closes above the lowest skin of the neck.
 
-The `qa` agent refused it once: from behind, one saw through John between his neck and his collar.
+The `qa` agent refused it once, as one saw through John from behind between his neck and his collar, then approved it: fun, legibility, graphics, fluidity and stability 4. Not checked: a real phone.
 
 `npm run check`: 57 steps of 59. The two others do not come from here, and pass since:
 

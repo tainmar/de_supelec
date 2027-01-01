@@ -28,7 +28,7 @@ files: client/people.js, crates/server/src/people.rs
 
 | Field | Values |
 |---|---|
-| `status` | `ready`: anybody may take it. `in-progress`: somebody has it, a pull request says who. `blocked`: the file says by what. `check-utilisateur`: waits for the answer of a person. `done`: merged into `dev` |
+| `status` | `ready`: anybody may take it. `in-progress`: somebody has it, a pull request says who. `blocked`: the file says by what. `check-utilisateur`: waits for the answer of a person. `done`: merged into `main`, so online |
 | `priority` | `P1`: spoils the game today. `P2`: makes it clearly better. `P3`: when there is time |
 | `domain` | `gameplay`, `story`, `graphics`, `interface`, `performance`, `bugs`, `harness` |
 | `gpu` | `yes`: needs a powerful graphics card. `P1` when a friend waits for it. The file then says which asset is expected, its dimensions, its budget and its place, and what stands in for it meanwhile |
@@ -44,7 +44,7 @@ Required sections: **What the player will see** (for a repair or a tool: what ge
 ## Rules
 
 - Only a collaborator, or their agent, sets a task to `ready`.
-- One task, one branch, one pull request to `dev`. Too large for that: split it into several files first.
+- One task, one branch, one pull request to `main`. Too large for that: split it into several files first.
 - Small pictures only, in WebP and under 300 KB, in `docs/progress/img/`. The repository is public: no real person, no path or address of somebody's computer, no secret.
 - A security flaw is not a task here: tell the person you work for, in private.
 - Files stay when they are `done`: they say what was tried. The tasks whose text is in French wait for the answer of somebody who reads French.

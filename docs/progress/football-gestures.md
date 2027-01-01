@@ -16,7 +16,7 @@ A goalkeeper who dives, lands with the ball, gets up and throws it. A slide wher
 
 ## Done when
 
-- **Both faults are reproduced first**, on what is online and on `dev`, and the task says how. A repair of something one has not seen is a guess.
+- **Both faults are reproduced first**, on what is online, and the task says how. A repair of something one has not seen is a guess.
 - After a save, the dive goes to its end with the ball in the hands, then the goalkeeper gets up. No frame where the body or the ball jumps: a test in `crates/football` plays a save and measures it.
 - During a slide, a fall and a dive, the whole body stays in the picture: no foot, leg or hip under the floor, and none that hangs in the air. A scenario of `npm run check` puts each gesture in front of the camera and fails if a body goes below the floor.
 - A dive has arms that go to the ball, not a stiff cross. A slide rests on a hip and a hand, one leg in front. A fall ends on the ground, not on the tips of the feet and the hands.

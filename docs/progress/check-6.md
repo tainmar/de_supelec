@@ -11,7 +11,7 @@ asked: 2027-01-01 07:35
 
 ## What the player will see
 
-À essayer sur la version qui suivra la prochaine mise en ligne de `dev` (commit `d8631bf` du 1er janvier ou plus récent). Ce bilan porte sur ce que `dev` a reçu depuis le cinquième point : `talk-choices`, `second-thumb`, `cafeteria-ceiling`, `games-leftovers`, `checks-without-card`, `twelve-characters-leftovers`.
+À essayer sur la version mise en ligne le 1er janvier (commit `d8631bf` du 1er janvier ou plus récent). Ce bilan porte sur ce que le jeu a reçu depuis le cinquième point : `talk-choices`, `second-thumb`, `cafeteria-ceiling`, `games-leftovers`, `checks-without-card`, `twelve-characters-leftovers`.
 
 | Essai | Avant | Après |
 |---|---|---|

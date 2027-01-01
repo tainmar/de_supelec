@@ -11,7 +11,7 @@ asked: 2026-12-31 14:58
 
 ## What the player will see
 
-À essayer sur la version en ligne, puis sur celle qui suivra la prochaine mise en ligne de `dev` (commit `7f345f9` du 31 décembre ou plus récent). Ce bilan porte sur `place-names` (#138), `check-on-a-mac` (#133), et sur ce qui est déjà en ligne depuis le deuxième point : la poly, le plan qui ne gêne plus le pouce qui marche, la part de pizza, les gens assis chacun à leur façon.
+À essayer sur la version en ligne, puis sur celle mise en ligne le 1er janvier (commit `7f345f9` du 31 décembre ou plus récent). Ce bilan porte sur `place-names` (#138), `check-on-a-mac` (#133), et sur ce qui est déjà en ligne depuis le deuxième point : la poly, le plan qui ne gêne plus le pouce qui marche, la part de pizza, les gens assis chacun à leur façon.
 
 | Essai | Avant | Après |
 |---|---|---|

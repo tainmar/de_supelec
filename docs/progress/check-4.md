@@ -11,7 +11,7 @@ asked: 2026-12-31 22:40
 
 ## What the player will see
 
-À essayer sur la version qui suivra la prochaine mise en ligne de `dev` (commit `40d6667` du 31 décembre ou plus récent). Ce bilan porte sur `rennes-campus` (#147), et sur ce que `dev` a reçu depuis le troisième point : `far-furniture`, `library-views`, `stairs-down`, `rows-less-straight`, `guide-shows-the-way`, `smaller-files`.
+À essayer sur la version mise en ligne le 1er janvier (commit `40d6667` du 31 décembre ou plus récent). Ce bilan porte sur `rennes-campus` (#147), et sur ce que le jeu a reçu depuis le troisième point : `far-furniture`, `library-views`, `stairs-down`, `rows-less-straight`, `guide-shows-the-way`, `smaller-files`.
 
 | Essai | Avant | Après |
 |---|---|---|

@@ -50,7 +50,7 @@ npm run playtest   # two browsers play a round; add -- --gpu on a machine with a
 - **Edit sources, not results.** Maps are compiled from `maps/src/` with `npm run map`, then `node tools/map/paths.mjs` and `npm run sight` if the campus changed. Objects are drawn in code in `client/objects/`.
 - **Use free assets** (CC0, CC-BY, MIT) and credit them in the README. The weapon models are the exception: they belong to Valve, do not add others.
 - **A bug fixed in `shared/` or `crates/` gets a test** that failed before. Never skip or loosen one.
-- **Work goes to `dev`, by a small pull request.** Only the person in charge brings `dev` to `main`. `docs/LOOP.md` says how to take a task and `docs/progress/` holds them.
+- **There is one branch, `main`, and it is the website.** Work goes straight to it, by a small pull request. Do not make a `dev` again, nor any other branch where work waits. `docs/LOOP.md` says how to take a task and `docs/progress/` holds them.
 - **Merging to `main` deploys the website** and ends the games in progress. It waits for matches to end, for an hour at most, but not for people walking on the campus: look at `/health` first. Documentation and tests alone do not deploy.
 
 ## Play it before you say it works

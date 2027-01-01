@@ -13,7 +13,6 @@ For the friends of the project. No powerful graphics card is needed: a task that
 
 ```bash
 gh repo clone tainmar/de_supelec && cd de_supelec
-git switch dev
 npm install
 npx playwright-core install chromium   # the browser of the checks
 npm run check                          # the first time, compiling takes a few minutes
@@ -24,7 +23,7 @@ Everything must be green before you change anything. If not, open `target/check/
 ## Each time
 
 ```bash
-git switch dev && git pull && claude
+git switch main && git pull && claude
 ```
 
 Then tell your agent, for example:
@@ -41,7 +40,7 @@ Good first tasks: `place-names`, `large-plan`, `slow-phone`.
 
 ## What to know
 
-- **Pull requests go to `dev`**, never to `main`, which is the website.
+- **Pull requests go to `main`**, the only branch, which is the website: what is merged is online a few minutes later. Railway makes a version to try, with its own address, for each pull request that is ready for review.
 - The draft pull request is how an agent says "I have this one". Look at the open ones before you begin.
 - The checks draw with the processor, slowly but the same way everywhere. How fluid the game is there proves nothing: open `/?bench=medium` on your phone.
 - On a Mac, the played scenarios use its graphics chip, because its processor draws them too slowly for those played in real time. The eleven views are still drawn by the processor. A Mac without Metal, such as a virtual machine: `npm run check -- --cpu`.

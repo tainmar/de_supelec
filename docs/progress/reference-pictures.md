@@ -16,7 +16,7 @@ Fewer visual accidents online: a wall that turns black shows in the pull request
 
 ## Done when
 
-- The CI draws the ten views without a graphics card, compares them with those of `dev` drawn on the same machine, with a tolerance, and attaches the pictures to its report.
+- The CI draws the ten views without a graphics card, compares them with those of `main` drawn on the same machine, with a tolerance, and attaches the pictures to its report.
 - It takes under 10 minutes, on machines hosted by GitHub, without any secret, and with the rights to read only.
 - Changing a reference is a decision one sees in the pull request.
 

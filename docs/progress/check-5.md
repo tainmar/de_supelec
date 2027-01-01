@@ -11,7 +11,7 @@ asked: 2027-01-01 03:56
 
 ## What the player will see
 
-À essayer sur la version qui suivra la prochaine mise en ligne de `dev` (commit `579764f` du 1er janvier ou plus récent). Ce bilan porte sur ce que `dev` a reçu depuis le quatrième point : `relay-mini-game`, `friends-walk-together`, `student-cars`, `earth-shoulder`, `lighter-arrival`, `rennes-light`, `first-minute-crowd`, `rennes-details`.
+À essayer sur la version mise en ligne le 1er janvier (commit `579764f` du 1er janvier ou plus récent). Ce bilan porte sur ce que le jeu a reçu depuis le quatrième point : `relay-mini-game`, `friends-walk-together`, `student-cars`, `earth-shoulder`, `lighter-arrival`, `rennes-light`, `first-minute-crowd`, `rennes-details`.
 
 | Essai | Avant | Après |
 |---|---|---|

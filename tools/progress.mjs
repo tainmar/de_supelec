@@ -46,11 +46,11 @@ export function clash(a, b) {
   return list(a.files).some((f) => list(b.files).some((g) => f === g || (f.endsWith('/') && g.startsWith(f)) || (g.endsWith('/') && f.startsWith(g))));
 }
 
-// The open pull requests to dev, [{ number, title, branch, body }]: a task that one of them names is taken, and its file only says so
+// The open pull requests to main, [{ number, title, branch, body }]: a task that one of them names is taken, and its file only says so
 // once it is merged. The repository is public, no account is needed. null: GitHub did not answer.
 export async function openPulls() {
   try {
-    const r = await fetch('https://api.github.com/repos/tainmar/de_supelec/pulls?state=open&base=dev&per_page=100', { signal: AbortSignal.timeout(8000) });
+    const r = await fetch('https://api.github.com/repos/tainmar/de_supelec/pulls?state=open&base=main&per_page=100', { signal: AbortSignal.timeout(8000) });
     return r.ok ? (await r.json()).map(({ number, title, head, body }) => ({ number, title, branch: head.ref, body: body ?? '' })) : null;
   } catch { return null; }
 }

@@ -326,6 +326,9 @@ function traffic(x, y, z) {
   }
   return { near: Math.min(near, ASIDE), many: through.size };
 }
+// Not against those who always stand at the same place either.
+const ALWAYS_THERE = gif ? JSON.parse(fs.readFileSync(new URL('../../crates/server/data/characters.json', import.meta.url))).map(({ at }) => at) : [];
+const besideOne = (x, y, z) => ALWAYS_THERE.some((c) => Math.hypot(c[0] - x, c[1] - y) < 60 && Math.abs(c[2] - z) < 40);
 // Whoever arrives has to see somebody: where one arrives (`town.arrival` in people.rs), a group stays in sight, further if need be.
 const ARRIVAL = ['Parvis', 'Entrée sud'];
 const arrivals = [...world.spawns[1], ...world.spawns[2]].map((e) => [...e.origin.slice(0, 2), e.origin[2] + 28]);
@@ -343,7 +346,7 @@ for (const p of ok) {
     for (const n of p.inside) {
       if (Math.hypot(X[n] - x, Y[n] - y) > within || Math.abs(Z[n] - FEET - z) > 20 || space[n] < 1 || !Number.isFinite(w.cost[n])) continue;
       const score = traffic(X[n], Y[n], Z[n] - FEET).near - Math.hypot(X[n] - x, Y[n] - y) * 0.05;
-      if (score > most && !all.some((o, k) => k !== i && Math.hypot(o.at(-1)[0] - X[n], o.at(-1)[1] - Y[n]) < 90) && !byDoorway([X[n], Y[n], Z[n]]) && from.every((a) => inSight(a, [X[n], Y[n], Z[n] - FEET]))) { most = score; best = n; }
+      if (score > most && !all.some((o, k) => k !== i && Math.hypot(o.at(-1)[0] - X[n], o.at(-1)[1] - Y[n]) < 90) && !besideOne(X[n], Y[n], Z[n] - FEET) && !byDoorway([X[n], Y[n], Z[n]]) && from.every((a) => inSight(a, [X[n], Y[n], Z[n] - FEET]))) { most = score; best = n; }
     }
     if (best !== null) all[i] = line(w.back, best);
     const { near } = best === null ? now : traffic(X[best], Y[best], Z[best] - FEET), stays = near > 24 || left < 4;

@@ -109,7 +109,9 @@ fn live(seed: u64) -> Day {
         // those who stand, the regulars too. One who arrives may pass by somebody: only those who stay there count
         let standing: Vec<&Person> = now.all.iter().filter(|p| !p.walking() && !p.sits()).collect();
         for (k, p) in standing.iter().enumerate() {
-            if let Some(q) = standing[..k].iter().find(|q| apart(p, q) < 16.0)
+            // the regulars are not turned towards whoever stops there
+            let room = |q: &Person| if p.posted.is_some() || q.posted.is_some() { 30.0 } else { 16.0 };
+            if let Some(q) = standing[..k].iter().find(|q| apart(p, q) < room(q))
                 && close.insert((p.id, q.id), s).is_some_and(|before| before + 1 == s)
             {
                 let [here, there] = [p, q].map(|p| &PATHS.places[p.place].name);

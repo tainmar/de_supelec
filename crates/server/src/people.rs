@@ -853,13 +853,12 @@ impl People {
                 (p.x, p.y, p.z, p.yaw) = (o[0], o[1], o[2], (yaw + 360.0) % 360.0);
             }
         }
-        // Reserve the manager’s place before anybody chooses a destination.
+        // Nobody stops against those who always stand at the same place: theirs is reserved before anybody chooses a destination.
         let manager = |c: &&Character| c.place.as_deref() == Some(OFFICE);
         if let Some(c) = town.characters.iter().find(manager) {
-            let i = this.post(c, Job::Manager);
-            let p = &this.all[i];
-            this.reserved.push([p.x, p.y, p.z, 44.0]);
+            this.post(c, Job::Manager);
         }
+        this.reserved.extend(town.characters.iter().map(|Character { at: [x, y, z, _], .. }| [*x, *y, *z, 44.0]));
         for i in this.all.len()..town.all {
             let job = if i >= town.all - town.cooks {
                 Job::Cook
@@ -882,7 +881,7 @@ impl People {
                 p.follow(1.0);
             }
         }
-        // The others stand off the paths. Adding one leaves the walkers and guides unchanged.
+        // The others stand off the paths. Adding one changes nothing for the walkers and guides, but for those who stop there.
         for c in town.characters.iter().filter(|c| !manager(c)) {
             this.post(c, Job::Regular);
         }

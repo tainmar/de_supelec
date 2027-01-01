@@ -703,6 +703,17 @@ export const SCENARIOS = {
         await phone.frames(2, 16, { drawn: true }); await shot(`invitation ${width}x${height}`);
       }
       assert.deepEqual(bad, [], 'behind the invitation');
+      // one goes on walking, and sends it away with the other thumb
+      await phone.page.setViewportSize({ width: phone.width, height: phone.height });
+      await sleep(100); await phone.frames(3);
+      assert.ok(await phone.visible('#gameNotice'));
+      await phone.stick(0, 1); await phone.frames(4);
+      const [x, y] = await phone.middle('#noticeClose');
+      await phone.down(9, x, y); await phone.move(9, x, y + 90); await phone.up(9); await phone.frames(2);
+      assert.ok(await phone.visible('#gameNotice'), 'the finger slid off the cross');
+      await phone.tap('#noticeClose');
+      assert.ok(!await phone.visible('#gameNotice'), 'the cross does nothing while one walks');
+      await phone.stick();
     } finally { other.close(); }
   },
 

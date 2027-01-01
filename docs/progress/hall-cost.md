@@ -1,6 +1,6 @@
 ---
 title: The main hall is the last place where an iPhone cannot keep up
-status: in-progress
+status: check-utilisateur
 priority: P1
 domain: performance
 gpu: no
@@ -40,3 +40,5 @@ The gain on a whole picture is modest: drawn by the processor, 10 % less time at
 **Still to be known.** The iPhone has to measure it: until then this task is not done. In another measure of the same day, the slow passages were at 18, 21 and 33 seconds: a phone that gets hot is slower everywhere. `/?bench=details` now begins and ends in the main hall, which tells one from the other.
 
 **Measured on 31 December 2026**, same phone, `dev` with the crowd and « la fosse »: 56.0 images a second on average and 35 for the slowest 1 %, a sharpness of 77 % on average and 60 % at the lowest. From 21 s to the end of the walk the picture stays at 60 to 72 % of its size, at 17 ms: smooth, but blurred. The criterion on the sharpness is not met, and it is no longer the hall alone.
+
+**What it waits for.** All of the above is in `dev`, and online. The next measure on a phone says whether this is over, or which place to work on: `/?bench=medium`, asked in [check-5](check-5.md). Meanwhile nobody works on these files, and the tasks that need them can be taken.

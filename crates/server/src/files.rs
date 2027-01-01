@@ -78,7 +78,7 @@ fn read(path: &Path, modified: SystemTime, version: &str, small: &Path) -> io::R
         raw = joined(path, &String::from_utf8_lossy(&raw))?.into_bytes();
     }
     if extension == "html" {
-        // a browser that opens a tab again takes the page from its own cache: the page tells which one it is, see client/version.js
+        // a browser that opens a tab again takes the page from its own cache: the page tells which one it is, see client/page.js
         raw = String::from_utf8_lossy(&raw).replacen("<html ", &format!("<html data-version=\"{version}\" "), 1).into_bytes();
     }
     let mut gzip = None;

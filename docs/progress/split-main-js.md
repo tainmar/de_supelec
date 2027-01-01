@@ -21,18 +21,20 @@ Nothing. Friends and their agents stop getting in each other's way: 2,500 lines 
 
 ## Where it stands
 
-`main.js` had 2,862 lines. **First piece** (January 2027): 2,400 left.
+`main.js` had 2,862 lines and has 521: the start, the loading of a map, the camera, what is written on the screen and the loop. Two pieces, in January 2027:
 
-- `client/state.js`: `S` and the settings, which every piece reads. `S.look` (the character one has chosen) and `S.games` were variables of `main.js`.
-- `client/stage.js`: the renderer, the scene, the cameras, the passes, and what sounds.
+- `client/state.js`: `S` and the settings, which every piece reads.
+- `client/stage.js`: the renderer, the scene, the cameras, the passes, what sounds, the panels drawn over the picture.
 - `client/others.js`: the other players, the corpses, the bomb, and one's own body.
+- `client/lobby.js`: the lobby, going in and out, the menus and the settings.
+- `client/controls.js`: the keyboard, the mouse, the fingers, the button of the moment, the chat.
+- `client/network.js`: the messages of the server, the events, the prediction.
 
-How the next ones go:
+What to keep in mind there:
 
-- A piece imports `state.js` and `stage.js`, never `main.js`. What `main.js` changes and a piece reads goes in `S`.
+- Nothing imports `main.js`. What several pieces change goes in `S`, or in an object one of them exports (`held`).
+- `lobby.js`, `controls.js` and `network.js` call one another. None may use the other two while it loads: what it does at once is in `startLobby()`, `startControls()` and `startNetwork()`, which `main.js` calls in that order.
 - No `await` outside a function in a piece: an old iPhone lets the files that import it start too early. That is why `main.js` calls `chooseQuality()`.
-- Each file is one more to download, and the budget is at its limit: 206. The six footsteps are now one file, which pays for three pieces and leaves two. Before the sixth piece, find others to join.
-- The last three call one another (a menu frees the pointer, the network opens a menu), so they go in one pull request: `client/lobby.js` (lobby and screens), `client/controls.js` (input, touch and chat), `client/network.js` (messages, events and prediction). The map, the camera and the loop stay in `main.js`.
-- Left, with their lines today: lobby (330), screens (230), input (200), touch (400), network (280), events (270), prediction (90), camera and display (200).
+- Each file is one more to download. The six footsteps are now one file, and `back.js` and `version.js` are `page.js`: as many requests as before the split.
 
-Nothing that one sees has changed. The bodies, the code of each function and their order are the same.
+The chat is with the controls and the visitors were already in `people.js`: a file each would have cost two more requests for a hundred lines.

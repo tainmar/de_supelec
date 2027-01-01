@@ -4,7 +4,7 @@
 import * as THREE from '/vendor/three.module.js';
 import { PITCH, toMap } from './floor.js';
 import { floodlight } from '../render/evening.js';
-import { setAddress } from '../back.js';
+import { setAddress } from '../page.js';
 import { CLOSE_IDLE } from '/shared/constants.js';
 
 const $ = (id) => document.getElementById(id);

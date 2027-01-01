@@ -51,6 +51,7 @@ export async function chooseQuality() {
 
 // ------------------------------------------------------------------ state
 // stroll: on the open campus, unarmed and seen from behind. Otherwise in a game of Counter-Strike.
+// slice: the pizza in one's hand. invited: { name, code }, the mini-game that an invitation leads to.
 
 export const S = {
   mapId: null, gate: null, stroll: false, map: null, world: null, worldRenderer: null, mapReady: false,
@@ -67,7 +68,7 @@ export const S = {
   bombMesh: null, lastBeep: 0, stepDist: 0, lastTickRealtime: 0,
   lastPhase: null, rtt: 0, lastPingSent: 0, buyOpen: false, teamOpen: false, chatOpen: false, chatTeam: false,
   freeCam: null, frameTime: 0, fps: 0, playingFree: false, lockPending: false, lockWanted: false, lockTimer: 0,
-  self: null, face: 0, firstPerson: false, rush: 0, person: null, mate: null, pc: null, look: null, touch: false, glass: null, lookDrag: 1, action: null, wakeLock: null,
+  slice: null, invited: null, self: null, face: 0, firstPerson: false, rush: 0, person: null, mate: null, pc: null, look: null, touch: false, glass: null, lookDrag: 1, action: null, wakeLock: null,
 };
 
 // The clock of the server, and the moment the others are drawn at.

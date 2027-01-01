@@ -1,7 +1,7 @@
-// A page left open during a deployment, client/version.js.
+// A page left open during a deployment, client/page.js.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { Version } from '../client/version.js';
+import { Version } from '../client/page.js';
 
 const drawer = () => { const kept = new Map(); return { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) }; };
 

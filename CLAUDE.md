@@ -40,7 +40,7 @@ To play one thing at once: `/?cs` the match, `/?foot` football, `/?game=<name>` 
 
 - `crates/server`: the server decides everything. `crates/sim`: the rules, twin of `shared/`. `crates/football`: the only football, compiled for the browser too.
 - `shared/`: rules and data used by the browser, the tools and the tests.
-- `client/main.js`: the loop. `client/render/`: what is drawn. `client/objects/`: furniture, modelled in code. `client/games/`: the mini-games, one folder each and one line in its list; its `README.md` says what a game must do. `client/football/` is the first of them.
+- `client/main.js`: the loop. `client/lobby.js`, `controls.js`, `network.js`: the menus, the hands, the server. `client/state.js`: what they share. `client/render/`: what is drawn. `client/objects/`: furniture, modelled in code. `client/games/`: the mini-games, one folder each and one line in its list; its `README.md` says what a game must do. `client/football/` is the first of them.
 - `maps/src/` is compiled into `maps/*.dsm`. `tools/`: map, light, pictures, checks. No build step for the page.
 
 ## Conventions

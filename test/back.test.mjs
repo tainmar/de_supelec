@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { Back } from '../client/back.js';
+import { Back } from '../client/page.js';
 
 // The history of a tab, as a browser keeps it: the page before the game, then its own steps.
 class Tab extends EventTarget {

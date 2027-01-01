@@ -11,6 +11,11 @@ import { Effects } from './render/effects.js';
 import { Audio } from './audio.js';
 import { ChaseCamera, DeathCamera } from './chase.js';
 import { Labels, PeopleView, Room } from './people.js';
+import { Hud } from './hud.js';
+import { Radar } from './radar.js';
+import { limitTextureSize } from './render/materials.js';
+import { showcaseAt } from './render/area.js';
+import { limitDrawing } from './render/textures.js';
 import { usePacked } from './render/packed.js';
 import { Resolution, Sharpness } from './quality.js';
 import { ContactPass } from './render/post.js';
@@ -152,3 +157,12 @@ export const effects = new Effects(scene);
 export const labels = new Labels($('labels'));
 export const people = new PeopleView(scene, labels, { room: HANDHELD ? new Room(9, 24) : new Room(24, 30), far: 2600, phone: HANDHELD, ball: () => ball(1) });
 export const chase = new ChaseCamera(), fallen = new DeathCamera();
+
+// The textures are drawn once, at the level chosen when the first map loads.
+export const drawAtLevel = () => { quality.start = quality.level; showcaseAt(quality.level); limitTextureSize(quality.photo); limitDrawing(quality.finest); };
+export const hud = new Hud();
+
+export const bodyNormals = () => !HANDHELD && quality.level === 'high';
+
+export const radar = new Radar($('radarMap'), $('placeName'), $('plan'), HANDHELD ? 12 : 8);
+radar.touch(document.querySelector('.t-map'));

@@ -8,7 +8,7 @@ import { addRim, setRimView } from './render/rim.js';
 import { playersReady, visitorReady, dressed, footShadow, CharacterModel } from './render/players.js';
 import { meal } from './render/pizza.js';
 import { layShadow } from './render/evening.js';
-import { DEG, S, T, playerName, playerTeam, renderTime, serverNow } from './state.js';
+import { DEG, S, SPEC, T, playerName, playerTeam, renderTime, serverNow } from './state.js';
 import { arms, audio, camera, chase, labels, people, scene, viewCamera, viewModel } from './stage.js';
 
 export function interpolatedBodies(rt) {
@@ -288,4 +288,20 @@ export function updateBomb(now) {
     }
     if (led) led.visible = t - S.lastBeep < 0.08;
   } else if (led) led.visible = false;
+}
+
+// Whom one may follow: one's own team while somebody in it is alive.
+export function toWatch() {
+  return [...S.roster.values()].filter((p) => p.alive && p.id !== S.myId && (S.team === SPEC || p.team === S.team || !teamHasAlive(S.team))).map((p) => p.id).sort((a, b) => a - b);
+}
+export function cycleSpectate(dir) {
+  const ids = toWatch();
+  if (!ids.length) { S.spectateId = 0; return; }
+  const i = ids.indexOf(S.spectateId);
+  S.spectateId = ids[(i + dir + ids.length) % ids.length];
+}
+
+function teamHasAlive(team) {
+  for (const p of S.roster.values()) if (p.team === team && p.alive && p.id !== S.myId) return true;
+  return false;
 }

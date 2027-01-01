@@ -1,10 +1,10 @@
 ---
 title: People, what is left of the small details
-status: ready
+status: in-progress
 priority: P3
 domain: graphics
 gpu: no
-assignee: none
+assignee: tainmar
 files: client/people.js, client/render/players.js, client/render/looks.js, crates/server/src/people.rs
 after: people-leftovers
 ---

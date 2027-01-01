@@ -518,6 +518,7 @@ export const SCENARIOS = {
     // a football match is played at Gif: whoever joins it from here goes there first (see joinNotice)
     await phone.stand(front('rennes', 50), GATES.rennes.yaw + 180);
     assert.equal(await text(phone, '.t-action'), 'Rentrer au campus de Gif');
+    await phone.seconds(0.5); // one reads the button first: a press of what has just appeared does nothing (see READ in press.js)
     await phone.tap('.t-action');
     await arrive('campus');
     assert.ok(await near('campus') < 200);

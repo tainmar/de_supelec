@@ -735,7 +735,14 @@ const back = new Back(() => {
 });
 
 const MENUS = ['lobby', 'pcMenu', 'teamMenu', 'buyMenu', 'pauseMenu', 'questMenu', 'ranksMenu', 'examMenu', 'projectionMenu', 'listsMenu'];
+// A second tap in the same place as the one that opened them would begin a match, or an exam, that nobody has read the name of.
+const TWICE = 600, SAME = 40; // ms, px
+let opened = null; // { at, x, y }: when a menu came up, and where the last finger was
+const finger = { x: 0, y: 0 };
+document.addEventListener('pointerdown', (e) => { finger.x = e.clientX; finger.y = e.clientY; }, { capture: true, passive: true });
+for (const id of ['pcMenu', 'examMenu']) $(id).addEventListener('click', (e) => { if (opened && performance.now() - opened.at < TWICE && Math.hypot(e.clientX - opened.x, e.clientY - opened.y) < SAME) e.stopPropagation(); }, true);
 function showScreen(name) {
+  if (name && $(name).classList.contains('hidden')) opened = { at: performance.now(), ...finger };
   if (name === 'lobby' || name === 'pcMenu') $(name).querySelector('.nameSlot').append($('nameBox')); // the same field on both
   if (name !== 'listsMenu') listsMenu.closed();
   for (const id of MENUS) $(id).classList.toggle('hidden', id !== name);

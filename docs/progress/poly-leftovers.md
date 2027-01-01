@@ -1,10 +1,10 @@
 ---
 title: Small faults of the poly
-status: ready
+status: in-progress
 priority: P3
 domain: graphics
 gpu: yes
-assignee: none
+assignee: JustinPar
 files: maps/src/poly.map, maps/campus.dsm, client/assets/light/, client/doors.js, shared/doors.js, crates/sim/src/doors.rs, test/poly.test.mjs
 ---
 

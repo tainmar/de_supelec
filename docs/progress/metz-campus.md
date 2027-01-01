@@ -5,7 +5,7 @@ priority: P1
 domain: gameplay
 gpu: no
 assignee: JustinPar
-merged: 2027-01-01 16:56
+merged: 2027-01-01 16:46
 files: places/metz/, maps/src/metz.map, maps/metz.dsm, maps/metz.light, test/metz.test.mjs, client/objects/, client/render/gate.js
 ---
 

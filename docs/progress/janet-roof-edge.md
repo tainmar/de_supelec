@@ -1,10 +1,10 @@
 ---
 title: A strip of wall that is not drawn behind the edge of the roof of Janet
-status: ready
+status: in-progress
 priority: P3
 domain: graphics
 gpu: yes
-assignee: none
+assignee: JustinPar
 files: maps/src/, maps/campus.dsm, client/assets/light/, client/assets/sight.bin.gz, test/campus.test.mjs
 ---
 
@@ -20,6 +20,8 @@ Nothing any more: today, from far away and aslant, one sees through a strip of w
 
 ## Where it stands
 
-Older than « La fosse », and seen while testing its front: one ray out of 60,000, from (864, 5088) to (-860, 3988, 395), past the end of the parapet.
+- The strip over the second door of Janet was there, from x = -941 to -831 and z = 369 to 395, with the texture that is not drawn (`NULL`). It has that of the wall around it.
+- The points further down in the same front were a slit of three units, and of eight under that door: z = 205 to 213. Two thin blocks close it.
+- `test/campus.test.mjs`, « no hole outdoors », sends 60,000 rays to each of the two from the car park. It failed before each repair.
 
-The QA of the lab sent 3 million rays over the campus: seven holes in all, twelve before the lab. The others are points in the same front, around x = -1280, -1200 and -760, y = 4000, z = 210.
+Left: the light and what is seen from where are computed again with the two entrances, in the same pull request.

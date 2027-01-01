@@ -196,8 +196,11 @@ fn students_take_turns_in_earshot_and_stop_when_addressed() {
     r.seconds(2.0);
     assert!(spoken(&ear, id).is_empty());
     place(&mut r, a, x, y + 60.0, z);
-    r.seconds(1.0);
+    // within a second, unless others are talking already: the table waits for its turn
+    let waited = (0..60).position(|_| (r.seconds(1.0), !spoken(&ear, id).is_empty()).1).expect("those who sit there talk");
     let first = &spoken(&ear, id)[0];
+    let heard = ear.events("ev", "say").into_iter().next().unwrap();
+    assert!(waited == 0 || heard["n"] != id, "nobody else talked, and it took {waited} s");
     let chat = LINES.chatter.iter().chain(&LINES.between["Cafétéria"]).find(|lines| &lines[0] == first).unwrap();
     r.seconds(5.0);
     let other = ear.events("ev", "say").into_iter().find(|e| e["s"] == chat[1]).unwrap();

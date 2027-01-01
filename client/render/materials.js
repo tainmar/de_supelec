@@ -155,6 +155,7 @@ Object.assign(PHOTO, {
   ren_lino: { id: 'darkFloor', size: 192, tint: [0.95, 1, 1.08], normal: 0.4, wear: 0.2, f0: 0.07, lit: { tint: [1.4, 1.48, 1.58], gloss: 0.65, f0: 0.05 } }, // of the classrooms
   ren_step: { id: 'Concrete034', size: 110, tint: [0.98, 0.97, 0.9], normal: 1, wear: 0.2 },
   ren_brown: { id: 'paint', size: 90, tint: [0.115, 0.085, 0.07], normal: 0.5, wear: 0.06, gloss: 1.2 },
+  ren_gate: { id: 'paint', size: 90, tint: [0.04, 0.026, 0.02], normal: 0.5, wear: 0.06, gloss: 1.2 }, // the same brown in full sun, as on the photo of the entrance
 });
 
 // The campus by the lake.

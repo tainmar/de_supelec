@@ -177,6 +177,7 @@
   "ren_white": {"size": [144, 64], "luxel": 32, "reflect": [0.76, 0.76, 0.74]},
   "ren_glass": {"size": [72, 64], "luxel": 32, "reflect": [0.06, 0.06, 0.07]},
   "ren_brown": {"size": [64, 64], "luxel": 32, "reflect": [0.08, 0.06, 0.05]},
+  "ren_gate": {"size": [64, 64], "luxel": 32, "reflect": [0.04, 0.03, 0.02]},
   "ren_tile": {"size": [64, 128], "luxel": 32, "reflect": [0.75, 0.76, 0.78]},
   "ren_soffit": {"size": [64, 64], "luxel": 32, "reflect": [0.22, 0.18, 0.15]},
   "ren_pave": {"size": [160, 160], "luxel": 48, "reflect": [0.5, 0.48, 0.43]},

@@ -16,16 +16,22 @@ function globeLamp(m) {
 
 // Round sign on a white post. Its front is towards -y.
 function roadSign(m, r, look) {
-  m.use(WHITE); m.tube([[0, 0.9, 0], [0, 0.9, 62]], 1.2, 8);
-  const disc = (q, y0, y1) => m.turn([0, y0, 50], [[0, 0], [q, 0], [q, y1 - y0], [0, y1 - y0]], 28, 1);
-  m.use(STEEL); disc(12.5, -0.5, 0);
-  m.use(WHITE); disc(12.5, -0.8, -0.5);
-  m.use(look === 'noEntry' ? RED : C.labBlue); disc(11.8, -1, -0.8);
+  m.use(WHITE); m.tube([[0, 0.9, 0], [0, 0.9, 58]], 1.2, 8);
+  m.use(STEEL); m.turn([0, -1.6, 50], [[12.5, 0], [12.5, 1.6], [0, 1.6]], 48, 1);
+  // flat, seen from the front only: corners [x, z] around the middle, counterclockwise. Far enough from one another not to flicker from the street
+  const plate = (y, corners) => {
+    const first = m.b.pos.length / 3;
+    for (const [x, z] of corners) m.vertex([x, y, 50 + z], [0, -1, 0], [x, z]);
+    for (let i = 1; i + 1 < corners.length; i++) m.b.idx.push(first, first + i, first + i + 1);
+  };
+  const round = (radius, k) => [Math.cos(k * Math.PI / 16) * radius, Math.sin(k * Math.PI / 16) * radius];
+  m.use(WHITE); for (let k = 0; k < 32; k++) plate(-1.7, [round(11.7, k), round(12.5, k), round(12.5, k + 1), round(11.7, k + 1)]);
+  m.use(look === 'noEntry' ? RED : C.labBlue); plate(-1.7, Array.from({ length: 32 }, (_, k) => round(11.7, k)));
   m.use(WHITE);
-  if (look === 'noEntry') { m.block([-8.5, -1.3, 47.9], [8.5, -1, 52.1], 0); return; }
-  const h = Math.SQRT1_2, turned = { bend: ([x, y, z]) => [(x - z + 50) * h, y, 50 + (x + z - 50) * h].map((v, k) => (k === 2 ? 100 - v : v)) }; // down and to the right
-  m.block([-8, -1.3, 48.7], [7.6, -1, 51.3], 0, turned);
-  for (const s of [-1, 1]) m.block([4.9, -1.3, Math.min(50, 50 + s * 6.4)], [7.6, -1, Math.max(50, 50 + s * 6.4)], 0, { bend: ([x, y, z]) => turned.bend([x - Math.abs(z - 50) * 0.9, y, z]) });
+  if (look === 'noEntry') { plate(-3, [[-8.5, -2.1], [8.5, -2.1], [8.5, 2.1], [-8.5, 2.1]]); return; }
+  const h = Math.SQRT1_2, turned = (corners) => corners.map(([x, z]) => [(x + z) * h, (z - x) * h]); // an arrow to the right, then down by an eighth of a turn
+  plate(-3, turned([[-8.5, -1.5], [2.5, -1.5], [2.5, 1.5], [-8.5, 1.5]]));
+  plate(-3, turned([[2, -6], [8.8, 0], [2, 6]]));
 }
 
 function flagpole(m) {

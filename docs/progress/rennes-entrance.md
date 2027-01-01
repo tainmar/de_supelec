@@ -27,5 +27,6 @@ Taken out of `rennes-true-to-photos`, which waits for the inside of the lecture 
 - **Guesses:** what the photo does not show. The back of the gatehouse is a plain wall, the street is a piece of asphalt between two woods, and the loop of the entrance is joined to the road of the site, where the map of the cadastre stops short. Sizes are judged by eye. One cannot go into the gatehouse.
 - **The light of Blender was not computed again**, and did not have to be: everything new is a `func_wall` (docs/GRAPHICS.md). Four faces of the old road, which hesitated between lit by the sky and not, had turned over; `holdLight` in `tools/map/compile.mjs` keeps them, and a test holds it.
 - The place has no name of its own (« Extérieur »): with one, the plan had to reach so far that three classrooms lost theirs.
+- The asphalt of the loop is laid a second time over the old one: the light computed for the old one still had the shade of the trees that stood there, and a line crossed both lanes.
 
 ![From the street, and from the lane inside](img/rennes-entrance.webp)

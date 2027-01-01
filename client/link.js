@@ -14,7 +14,7 @@ const GIVE_UP = 90000;                  // ms: the server keeps a place 60 s fro
 
 // What happened to this player, in a snapshot. After a cut the server tells again what it cannot know to have arrived, with its tick:
 // the page leaves out what it had in the snapshots up to tick. late: how long ago it was, in milliseconds.
-export const newsOf = ({ pev = [], tk }, tick) => pev.filter((ev) => !(ev.at <= tick)).map((ev) => ({ ev, late: ev.at === undefined ? 0 : (tk - ev.at) * TICK_MS }));
+export const newsOf = ({ pev = [], tk }, tick) => pev.filter((ev) => !(ev.tk <= tick)).map((ev) => ({ ev, late: ev.tk === undefined ? 0 : (tk - ev.tk) * TICK_MS }));
 
 export class Link {
   // hello: the first message, which says where to go. on: { message(m, or an ArrayBuffer), lost(whether), over(code, gone) }.
@@ -27,7 +27,7 @@ export class Link {
     this.timer = setInterval(() => this.look(), LOOK);
     this.hurry = () => { this.due = 0; this.look(); };
     globalThis.addEventListener?.('online', this.hurry);
-    this.dial(hello);
+    this.dial(() => hello);
   }
 
   send(m) {
@@ -75,7 +75,7 @@ export class Link {
     const ws = this.next = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}${this.path}`);
     this.dialled = performance.now();
     ws.binaryType = 'arraybuffer';
-    ws.onopen = () => ws.send(JSON.stringify(hello));
+    ws.onopen = () => ws.send(JSON.stringify(hello())); // as things are then, not as they were when it was dialled
     ws.onmessage = ({ data }) => this.hear(ws, data);
     ws.onclose = ({ code }) => this.closed(ws, code);
   }
@@ -142,8 +142,10 @@ export class Link {
       this.again();
     }
     if (!this.over && this.lost && !this.next && now >= this.due && (!this.ws || silence > RENEW)) {
-      const team = this.kept.find((k) => k.m.t === 'team')?.m; // what the team one leaves said meanwhile is not for us any more
-      this.dial({ t: 'back', code: this.code, key: this.key, ...(team && { team }) });
+      this.dial(() => {
+        const team = this.kept.find((k) => k.m.t === 'team')?.m; // what the team one leaves said meanwhile is not for us any more
+        return { t: 'back', code: this.code, key: this.key, ...(team && { team }) };
+      });
     }
   }
 }

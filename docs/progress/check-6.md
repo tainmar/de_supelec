@@ -6,7 +6,7 @@ domain: gameplay
 gpu: no
 assignee: tainmar
 files: docs/progress/check-6.md
-asked: 2027-01-01 08:45
+asked: 2027-01-01 07:35
 ---
 
 ## What the player will see
@@ -19,7 +19,7 @@ asked: 2027-01-01 08:45
 | « Rejoindre » pendant que l'autre pouce tient le stick | il fallait s'arrêter | le bouton répond |
 | Le plafond de la cafétéria | [kaki](img/cafeteria-ceiling.webp) | [blanc](img/cafeteria-ceiling.webp) |
 | John et Corail, de près et de loin | [les manches et la chemise traversent le costume](img/costumes.webp) | [ils tiennent](img/costumes.webp), et pèsent cinq à sept fois moins de loin |
-| Une invitation à une partie finie | rien | une phrase qui dit pourquoi |
+| Une invitation à un mini-jeu qui ne peut pas s'ouvrir | rien | « Impossible de jouer pour le moment. » |
 
 ## Done when
 

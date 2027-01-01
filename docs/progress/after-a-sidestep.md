@@ -1,10 +1,10 @@
 ---
 title: Nothing is missing for a moment when one steps aside
-status: ready
+status: in-progress
 priority: P3
 domain: graphics
 gpu: no
-assignee: none
+assignee: JustinPar
 files: client/render/occlusion.js, test/memory.test.mjs
 ---
 

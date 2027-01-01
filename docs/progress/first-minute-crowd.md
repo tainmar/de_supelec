@@ -5,7 +5,7 @@ priority: P2
 domain: gameplay
 gpu: no
 assignee: JustinPar
-files: crates/server/src/guide.rs, crates/server/src/ways.rs, client/main.js, client/guide.js
+files: crates/server/src/guide.rs, crates/server/src/ways.rs, client/main.js, client/guide.js, client/press.js, tools/check/scenarios.mjs
 ---
 
 ## What the player will see
@@ -25,3 +25,8 @@ When several people arrive together, each guide has their own place, and the but
 ## Where it stands
 
 Found by the QA of `first-minute`, which none of this prevents from being played to the end.
+
+- `client/press.js`: a press that comes less than 350 ms after the label has changed does nothing when it would open the chat, shut a door or open a screen. A door, a word to somebody and a coffee are granted at once: whoever runs to a door presses before they have read.
+- Each guide has a rank, hence a side of the way and a place in front of a door. They reach for a door at the last moment, and do not push the one that another newcomer is about to open.
+- One way is looked for at a time, by turns, and it costs three times less: the nearest place of each way is found with squares only.
+- Left: when six come out at the same instant, two who share a side walk through one another for a moment.

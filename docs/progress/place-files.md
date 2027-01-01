@@ -1,10 +1,11 @@
 ---
 title: Each place in one file, read by the page and by the server
-status: in-progress
+status: done
 priority: P2
 domain: harness
 gpu: no
 assignee: JustinPar
+merged: 2027-01-01 13:32
 files: places/, shared/places.js, shared/maps.js, shared/campus.js, shared/mapdata.js, client/render/area.js, client/radar.js, crates/sim/, crates/server/src/files.rs, test/places.test.mjs, test/reuse.test.mjs, test/reuse.json
 ---
 
@@ -41,4 +42,6 @@ Measured against `dev` at e2be556f.
 - **Same download.** To walk on the campus: 201 requests before and after, 10,562,246 bytes before, 10,562,091 after.
 - **Same pictures.** Eleven views: ten unchanged, `cafeteria` 0.95 %, where two pictures of `dev` already differ by 0.75 %: the people walk.
 - **Played** with the keyboard: home, Gif, the gate, Rennes, its large plan, the gate, Gif. The played scenarios `gates`, `deployment`, `match`, `surprise` and `screens` pass.
-- **The counter**: 819 names and coordinates in 46 files before, 406 in 42 files now.
+- **The counter**: 819 names and coordinates in 46 files before, 406 in 42 files after. It says 398 since it leaves out comments at the end of a line, round numbers, and ordinary words (« Parking ») that are not between quotes.
+- **An independent QA** found no difference for a player: both campuses, the gate, the plans, 21 named spots and two matches at the size of a phone, 46 strange messages to both servers, and the same name at 33,810 points on the edges of the zones. It asked for clearer messages when a place file has a mistake, and for fewer false alarms of the counter: both done.
+- Not checked: an old iPhone (the files use nothing new), and a deployment while somebody plays.

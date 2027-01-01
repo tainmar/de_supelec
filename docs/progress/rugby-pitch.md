@@ -31,4 +31,10 @@ Serves: a campus that a former student recognises.
 - Eleven trees that stood on the pitch moved, most to its south and east, where the photos have trees.
 - Posts, goals and lines are objects (`rugbyPosts`, `smallGoal`, `pitchLine`). Nobody is sent there by the timetable of the campus: the place is in `quiet`, in `places/gif/place.js`, with « Terrain de sport ».
 
-**Left**: `npm run light`, on a computer with a graphics card. Until then the walls are not those of the light by Blender, `test/light.test.mjs` fails, and the campus is drawn like a match: not to be merged before.
+**The light** is computed by Blender on `rugby-light`, with the [evergreens of the long forecourt](north-thujas.md) and what hung beside its wall, which change the same map:
+
+- In the poly, the foam of the radio covered the frame of the door, and two groups of flyers hung in front of their wall, one of them in the air.
+- In the Mesny lecture theatre, an orange panel was missing beside the door.
+- At Metz, a board went past the end of its wall, and an extinguisher hung over a window.
+- `test/props.test.mjs` now looks for a wall behind every board, flyer, foam and extinguisher of Gif and Metz. Rennes: see [`boards-on-walls`](boards-on-walls.md).
+- The kitchen of the restaurant reflects itself, and no longer the room beside it (`reflections` in `places/gif/place.js`).

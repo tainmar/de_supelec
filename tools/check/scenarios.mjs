@@ -1383,7 +1383,7 @@ export const SCENARIOS = {
         seats: stage.seats.map(one),
         crowd: (stage.crowd?.all ?? []).map((c) => ({ role: c.spec.role, side: c.spec.side, look: c.body.look, at: one(c.body), tall: +c.body.headHigh.toFixed(2), turn: +c.body.root.rotation.y.toFixed(2),
           walks: !!c.late, up: c.does?.up > 0 || c.does?.hop > 0, down: c.does?.droop > 0.1 || c.does?.clip === 'laugh', claps: c.does?.clap != null, heat: c.mood?.heat ?? 0, cup: !!c.cup?.shown })),
-        phone: !!stage.crowd?.phone.visible,
+        phone: !!stage.crowd?.phone?.visible,
       };
     });
     let at = null, kept = null, missed = null;

@@ -206,6 +206,11 @@ fn leaves(world: &mut World, doors: &mut Doors, l: &Value, place: &str) {
     };
     let server: Vec<_> = doors.all.iter().flat_map(|d| d.leaves.iter().map(leaf)).collect();
     check(&format!("{place}, doors {}", l["doors"]), &l["leaves"], &json!(server));
+    for look in l["looks"].as_array().unwrap() {
+        let n = |i: usize| look[i].as_f64().unwrap();
+        let facing = doors.facing(world, [n(0), n(1), n(2)], n(3), n(4)).map(|i| &doors.all[i].name);
+        check(&format!("{place}, {look}, doors {}", l["doors"]), &look[5], &json!(facing));
+    }
 }
 
 #[test]

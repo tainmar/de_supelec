@@ -105,7 +105,11 @@ for (const id of Object.keys(MAPS)) {
   for (let i = 0; i < 300 && doors.all.size; i++) {
     const state = Object.fromEntries([...doors.all.keys()].filter(() => rnd() < 0.6).map((n) => [n, { open: rnd() < 0.5, at: int(600) }]));
     doors.state = state; doors.move(600);
-    say({ map: id, doors: state, now: 600, leaves: [...doors.all.values()].flatMap((d) => d.leaves.map((l) => [l.index, l.angle, +l.moving, ...l.mins, ...l.maxs])) });
+    const looks = [...doors.all.values()].map((d) => { // somebody by each door, who looks at it or beside it
+      const o = [rnd(d.min[0] - 90, d.max[0] + 90), rnd(d.min[1] - 90, d.max[1] + 90), d.min[2] + 37], view = { pitch: rnd(-20, 40), yaw: Math.atan2((d.min[1] + d.max[1]) / 2 - o[1], (d.min[0] + d.max[0]) / 2 - o[0]) * 180 / Math.PI + rnd(-60, 60) };
+      return [o[0], o[1], o[2] + 28, view.pitch, view.yaw, doors.facing({ origin: o, viewOfs: 28 }, view)?.name ?? null];
+    });
+    say({ map: id, doors: state, now: 600, looks, leaves: [...doors.all.values()].flatMap((d) => d.leaves.map((l) => [l.index, l.angle, +l.moving, ...l.mins, ...l.maxs])) });
   }
 }
 process.stdout.write(out);

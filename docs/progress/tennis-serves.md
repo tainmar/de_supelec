@@ -1,12 +1,11 @@
 ---
 title: Serves on the tennis court, against the star of the campus
-status: done
+status: in-progress
 priority: P2
 domain: gameplay
 gpu: no
 assignee: Straussette
 files: client/games/tennis/, client/games/index.js, client/render/weapons.js
-merged: 2027-01-01 12:48
 ---
 
 Asked by Straussette on 31 December 2026: a small game on the tennis court, serves only and not a whole game of tennis, with an effect, a gauge and a direction, and in front somebody in cut trousers, as on the clay of 2005, who gets many balls back.
@@ -52,6 +51,8 @@ The third QA (on 5732ec2): 4 everywhere but 3 for fluidity. The head was made wi
 Its second look (on f621e7f): approved, 4 everywhere. Then repaired: the buttons of the pause did nothing while the other thumb was still on SERVIR. Known and small: the nape of the star over the shirt when they bow, seen from behind; the hand that goes to the far ear stops at the cheek.
 
 Straussette saw the new head and its trial page, and asked for the merge on 1 January 2027.
+
+It was merged into `dev` (#159) after the last delivery of that branch, so it never reached the website. Brought to `main` on top of the split of `client/main.js`: the rim of the players, which comes with the weapons, is now asked for by `client/others.js`.
 
 ## Proof
 

@@ -1,10 +1,11 @@
 ---
 title: Two windows, the last cases of a false crash
-status: in-progress
+status: done
 priority: P3
 domain: bugs
 gpu: no
 assignee: JustinPar
+merged: 2027-01-01 13:08
 files: client/quality.js, client/main.js, test/quality.test.mjs, tools/check/scenarios.mjs
 ---
 
@@ -35,9 +36,10 @@ Known and left: for the few minutes after a deployment, a window of the version 
 
 An independent QA closed and killed real pages of Chromium, with up to twelve players on sockets:
 
-- Killed while it arrives: told, in low quality, at Gif and at Rennes, 8 times out of 8 when it loads again at once.
-- Two windows hidden and back together: no false word, 25 times out of 25. Closed or loaded again by hand: nothing said.
-- It refused the first version: a game that fills up while its map loads left the mark. Repaired, and the scenario `quality` has a refusal of the server now: it fails without the line and passes with it.
-- `test/quality.test.mjs`: 25 tests.
+- **Killed while it arrives:** told, in low quality. At Gif 8 times out of 8 when it loads again at once; at Rennes the one time it was tried.
+- **Two windows hidden and back together:** no mark while they are hidden, both marks once they are back, 25 times out of 25. A third window opened at the end said nothing. Closed or loaded again by hand: nothing said.
+- **Second window opened by a busy first one**, each browser on two cores with five endless loops: nothing wrong in 9 openings out of 9. The code before was wrong at its first opening.
+- **Refused by the server:** QA refused the first version, where a game that fills up while its map loads left the mark. Repaired: a full room, and a reserved name (that answer was simulated), leave none; somebody refused who then enters and is killed is told.
+- The scenario `quality` has such a refusal now: its author saw it fail without the repair and pass with it. `test/quality.test.mjs`: 25 tests.
 
-Not proven: the second window opened by a very busy first one. The false word came at the second opening with the code before, and never with this one, but the script stopped before counting them.
+Not checked: a real phone, and a name really reserved by an account.

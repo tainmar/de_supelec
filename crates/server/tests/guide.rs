@@ -821,6 +821,142 @@ fn only_the_one_who_opened_the_door_is_thanked() {
     assert!(thanked(words(&ear_a, a)) && !thanked(words(&ear_b, b)));
 }
 
+/// As `quiet`, with somebody for each of several newcomers.
+fn quiet_but(r: &mut Room, n: usize) {
+    let people = &mut r.campus.as_mut().unwrap().people.all;
+    let free: Vec<usize> = (0..people.len()).filter(|i| people[*i].is_free()).take(n).collect();
+    assert_eq!(free.len(), n);
+    for (_, p) in people.iter_mut().enumerate().filter(|(i, _)| !free.contains(i)) {
+        (p.seated, p.z) = (true, -5000.0);
+    }
+}
+fn feet(r: &Room, id: u32) -> [f64; 3] {
+    let p = person(r, id);
+    [p.x, p.y, p.z]
+}
+
+#[test]
+fn six_guides_who_wait_at_the_same_door_stand_beside_one_another() {
+    let mut r = room("campus");
+    quiet_but(&mut r, 6);
+    let air = r.world.point_contents([30.0, -2150.0, 280.0]);
+    let ids: Vec<u32> = ["Alice", "Bob", "Chloé", "David", "Emma", "Farid"].iter().map(|name| newcomer(&mut r, name).0).collect();
+    let mut inside = 0; // one another
+    for _ in 0..64 * 60 {
+        for id in &ids {
+            match stage(&r, *id) {
+                Some(Stage::Meet) => {
+                    let n = person(&r, *id).id;
+                    r.say(*id, json!({ "t": "talk", "n": n }));
+                }
+                Some(Stage::Lead) => {
+                    let [x, y, z] = feet(&r, *id);
+                    r.put(*id, [x, y, z + 36.0]);
+                }
+                _ => {}
+            }
+        }
+        r.step();
+        let at: Vec<_> = ids.iter().map(|id| feet(&r, *id)).collect();
+        inside += (0..6)
+            .flat_map(|i| (0..i).map(move |j| (i, j)))
+            .filter(|(i, j)| hypot(&[at[*i][0] - at[*j][0], at[*i][1] - at[*j][1]]) < 12.0)
+            .count();
+        if ids.iter().all(|id| stage(&r, *id) == Some(Stage::Door)) {
+            break;
+        }
+    }
+    assert!(
+        ids.iter().all(|id| stage(&r, *id) == Some(Stage::Door)),
+        "{:?}",
+        ids.iter().map(|id| stage(&r, *id)).collect::<Vec<_>>()
+    );
+    println!("{inside} times inside one another on the way");
+    r.steps(64);
+    for i in 0..6 {
+        let [x, y, z] = feet(&r, ids[i]);
+        assert_eq!(r.world.point_contents([x, y, z + 40.0]), air, "in a wall at {x} {y}");
+        for j in 0..i {
+            let [p, q, _] = feet(&r, ids[j]);
+            let apart = hypot(&[p - x, q - y]);
+            println!("{i} {j}: {apart:.0}");
+            assert!(apart > 36.0, "{i} and {j}: {apart}");
+        }
+    }
+}
+
+#[test]
+fn a_guide_who_runs_beside_a_newcomer_does_not_open_the_door_for_them() {
+    let mut r = room("campus");
+    quiet(&mut r);
+    let (a, ear) = newcomer(&mut r, "Alice");
+    follow(&mut r, a, Stage::Lead, true);
+    while stage(&r, a) == Some(Stage::Lead) {
+        let [x, y, z] = feet(&r, a);
+        r.put(a, [x, y, z + 36.0]);
+        r.p(a).sim.velocity = [0.0, SPRINT, 0.0];
+        r.step();
+    }
+    r.steps(64);
+    assert_eq!(stage(&r, a), Some(Stage::Door));
+    assert!(!r.doors.all[door(&r, "aile_est_1").0].is_open());
+    r.steps(9);
+    assert_eq!(stages(&ear), ["come", "meet", "lead", "door"]);
+}
+
+#[test]
+fn whoever_is_tired_of_waiting_does_not_open_the_door_in_front_of_another_newcomer() {
+    let mut r = room("campus");
+    quiet_but(&mut r, 2);
+    let (a, _) = newcomer(&mut r, "Alice");
+    let (b, _) = newcomer(&mut r, "Bob");
+    follow(&mut r, a, Stage::Lead, true);
+    follow(&mut r, b, Stage::Lead, true);
+    let [x, y] = door(&r, "aile_est_1").1;
+    while hypot(&[person(&r, b).x - x, person(&r, b).y - y]) > 600.0 {
+        [a, b].iter().for_each(|id| follow_a_little(&mut r, *id));
+    }
+    follow(&mut r, a, Stage::Door, true);
+    r.seconds(8.0);
+    while stage(&r, b) != Some(Stage::Door) {
+        follow_a_little(&mut r, b);
+        assert_eq!(stage(&r, a), Some(Stage::Door));
+    }
+    let i = door(&r, "aile_est_1").0;
+    r.seconds(9.0);
+    assert_eq!((stage(&r, a), stage(&r, b)), (Some(Stage::Door), Some(Stage::Door)), "Bob has just come");
+    assert!(!r.doors.all[i].is_open());
+    r.seconds(6.0);
+    assert!(r.doors.all[i].is_open(), "one of them pushes it in the end");
+}
+
+#[test]
+fn a_single_way_is_looked_for_at_a_time_however_many_newcomers_move() {
+    let mut r = room("campus");
+    quiet_but(&mut r, 6);
+    let ids: Vec<u32> = ["Alice", "Bob", "Chloé", "David", "Emma", "Farid"].iter().map(|name| newcomer(&mut r, name).0).collect();
+    let start: Vec<_> = ids.iter().map(|id| r.players[id].sim.origin).collect();
+    let (mut looks, mut slowest) = (vec![vec![]; 6], 0.0f64);
+    for s in 0..64 * 20 {
+        for (k, id) in ids.iter().enumerate() {
+            let a = f64::from(s) / 40.0 + k as f64;
+            r.put(*id, [start[k][0] + 150.0 * a.cos(), start[k][1] + 150.0 * a.sin(), start[k][2]]);
+        }
+        let from = std::time::Instant::now();
+        r.step();
+        slowest = slowest.max(from.elapsed().as_secs_f64() * 1000.0);
+        let tours = &r.campus.as_ref().unwrap().people.tours;
+        let now: Vec<usize> = (0..6).filter(|k| tours[&ids[*k]].looked == r.campus.as_ref().unwrap().people.time).collect();
+        assert!(now.len() < 2, "{now:?} at the same time");
+        now.iter().for_each(|k| looks[*k].push(r.time));
+    }
+    println!("slowest tick {slowest:.1} ms, {:?} ways", looks.iter().map(Vec::len).collect::<Vec<_>>());
+    for (k, looks) in looks.iter().enumerate() {
+        let longest = looks.windows(2).map(|w| w[1] - w[0]).fold(0.0, f64::max);
+        assert!(looks.len() > 4 && longest < 2500.0, "newcomer {k}: {} ways, {longest} ms without one", looks.len());
+    }
+}
+
 #[test]
 fn what_a_guide_says_fits_in_a_bubble_and_fits_everybody() {
     let g = &LINES.guide;

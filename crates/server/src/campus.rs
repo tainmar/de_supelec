@@ -81,7 +81,11 @@ impl Room {
         let world = &self.world;
         campus.people.part_from_gone(world, |id| self.players.get(&id).is_some_and(|p| p.alive));
         let visitors: Vec<_> = players.iter().map(|(o, _)| *o).collect();
-        for id in campus.people.tours.keys().copied().collect::<Vec<_>>() {
+        // each in turn is the first: a single one looks for a way at a time
+        let mut led: Vec<_> = campus.people.tours.keys().copied().collect();
+        let first = (self.tick / 4) as usize % led.len().max(1);
+        led.rotate_left(first);
+        for id in led {
             let Some(p) = self.players.get_mut(&id) else { continue };
             let doors = &self.doors.all;
             if let Some(stage) = campus.people.lead(id, p.sim.origin, p.sim.velocity, world, |d| doors[d].is_open()) {

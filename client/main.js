@@ -395,7 +395,7 @@ aboutMap();
 const urlCode = (params.get('r') || location.hash.replace('#', '') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8);
 let savedName = '';
 try { savedName = localStorage.getItem('desupelec.name') || ''; } catch { /* ignore */ }
-$('nameInput').value = savedName || 'Joueur' + Math.floor(100 + Math.random() * 900);
+$('nameInput').value ||= savedName || 'Joueur' + Math.floor(100 + Math.random() * 900); // or what was typed before this file came
 
 // Whom one is on the campus: kept from one visit to the next, and through the games of Counter-Strike.
 let look = null, lookChosen = false, arriveAt; // arriveAt: where the campus button leads, see connect
@@ -681,6 +681,7 @@ const account = new Account({
   onDone: (done) => quests.merge(done),
 });
 
+$('campusBtn').onclick = $('nameInput').onkeydown = null; // those of index.html
 $('campusBtn').addEventListener('click', () => connect('campus', $('campusBtn'), arriveAt));
 $('pcClose').addEventListener('click', () => { if (S.connected) closeMenus(); else backToCampus(); });
 $('createBtn').addEventListener('click', () => connect('create'));
@@ -2834,6 +2835,7 @@ function frame(now) {
   bench?.worked(performance.now() - began);
 }
 requestAnimationFrame(frame);
+if ('asked' in $('campusBtn').dataset) $('campusBtn').click(); // before this file had come, see index.html
 
 // Debug hook for testing (state is client-side only; the server stays authoritative).
 if (params.get('debug') === '1') window.__S = Object.assign(S, { leaveOut, people, guide, offer, answers, quests, games, effects, renderer, composer, camera, setCameraFrom, settings, quality, sharpness });

@@ -1,10 +1,11 @@
 ---
 title: Smooth reflections on the cars
-status: in-progress
+status: done
 priority: P3
 domain: graphics
 gpu: no
 assignee: tainmar
+merged: 2027-01-01 22:56
 files: client/objects/car.js, client/render/probes.js, test/objects.test.mjs
 ---
 
@@ -28,3 +29,11 @@ Seen by the QA of the new version: the paint was then smooth enough to show the 
 - What stays: in a side window seen at a sharp angle, the line of the horizon is hard, one pixel of the screen at a time. It is no pixel of the panorama.
 
 ![Two windscreens, before and after](img/car-reflections.webp)
+
+## Proof
+
+- `npm run check`: 65 steps, all well, no budget moved. Same draws and triangles, view by view, as the version online.
+- The `qa` agent accepted (graphics 4) after looking at 12 cars at Gif, Rennes and Metz, and saw the new test fail with the old value.
+- What it costs, in its words: the small clouds are almost gone from the side windows, and a few windscreens turn milky. Not above 0.21.
+- The light was not computed again: the roughness of a pane does not enter it in any way one could see. That is a guess, not a measure.
+- Not checked: a real phone, and how the reflections move while walking.

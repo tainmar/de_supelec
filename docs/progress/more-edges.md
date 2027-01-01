@@ -1,10 +1,11 @@
 ---
 title: The last dark lines beside the lawns, and two slits in a path
-status: in-progress
+status: done
 priority: P3
 domain: graphics
 gpu: no
 assignee: tainmar
+merged: 2027-01-01 15:45
 files: client/render/trim.js, maps/src/, test/trim.test.mjs
 after: slab-outline
 ---

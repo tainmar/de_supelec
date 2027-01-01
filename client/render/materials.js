@@ -164,7 +164,7 @@ Object.assign(PHOTO, {
   lino_brown: { id: 'darkFloor', size: 192, tint: [0.72, 0.43, 0.29], normal: 0.4, wear: 0.15, gloss: 1.2, f0: 0.1 },
   stone_beige: { id: 'darkFloor', size: 128, tint: [3.5, 2.75, 2.05], normal: 0.35, wear: 0.15, gloss: 1.2, f0: 0.1 }, // polished slabs
   panel_tan: { id: 'paint', size: 90, tint: [0.66, 0.46, 0.27], normal: 0.4, wear: 0.06 },
-  brick_dark: { id: 'paint', size: 90, tint: [0.33, 0.1, 0.065], normal: 0.5, wear: 0.05 },
+  brick_dark: { id: 'paint', size: 90, tint: [0.27, 0.075, 0.05], normal: 0.5, wear: 0.05 },
   paint_blue: { id: 'paint', size: 90, tint: [0.045, 0.1, 0.36], normal: 0.5, wear: 0.06 },
 });
 

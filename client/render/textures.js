@@ -1181,6 +1181,11 @@ const LAKESIDE = {
     c.fillStyle = 'rgba(58,38,18,0.55)'; for (let j = 0; j < 12; j++) for (let i = 0; i < 20; i++) c.fillRect(w * (0.1 + i * 0.042), h * (0.72 + j * 0.02), Math.max(1, w / 130), Math.max(1, w / 130));
     c.fillStyle = 'rgba(70,44,22,0.7)'; c.fillRect(0, h * 0.68, w, Math.max(1, h / 150));
   },
+  // a plain flush door, painted, with its lock plate and handle
+  door_red(c, w, h, s) {
+    noiseFill(c, w, h, hex('#64211d'), 0.08, s, 6, 3); frame(c, w, h, Math.max(1, w * 0.02), 'rgba(0,0,0,0.45)');
+    c.fillStyle = '#b9b7ae'; c.fillRect(w * 0.86, h * 0.47, w * 0.06, h * 0.09); c.fillRect(w * 0.74, h * 0.495, w * 0.16, Math.max(1, h * 0.012)); c.fillRect(w * 0.06, h * 0.93, w * 0.88, h * 0.05);
+  },
   hedge_red: (c, w, h, s) => G.leaves(c, w, h, s, hex('#7a3038')),
   lake(c, w, h, s) { noiseFill(c, w, h, hex('#4c6470'), 0.2, s, 9, 5, hex('#6d8894')); },
   gravel_washed(c, w, h, s) { noiseFill(c, w, h, hex('#a59d8f'), 0.3, s, 34, 3, hex('#c0b7a5')); c.fillStyle = 'rgba(225,222,212,0.85)'; const e = Math.max(1, w / 60); c.fillRect(0, 0, w, e); c.fillRect(0, 0, e, h); },

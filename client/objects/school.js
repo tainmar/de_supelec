@@ -34,7 +34,7 @@ function theatreSeat(m, color, more) {
   m.use(color);
   m.block([-9.6, -8, 14.6], [9.6, 7.4, 17.8], 1.2, { fine: 1 });
   // its back is round at the top. s: from one side (-1) to the other (1); v: from the bottom to the top
-  const wide = (v) => 9.9 * Math.sqrt(1 - Math.max(0, (v - 0.55) / 0.45) ** 2.6 * 0.8), on = (y, s, v) => lean(0)([s * wide(v), y + Math.cos((s * Math.PI) / 2) * 0.9, 17 + v * 20]);
+  const wide = (v) => 9.9 * Math.sqrt(1 - Math.max(0, (v - 0.55) / 0.45) ** 2.6 * 0.45), on = (y, s, v) => lean(0)([s * wide(v), y + Math.cos((s * Math.PI) / 2) * 0.9, 17 + v * 20]);
   m.sheet((u, v) => on(6, u * 2 - 1, v), 4, 6);
   m.use(C.black); m.sheet((u, v) => on(8, 1 - u * 2, v), 4, 6);
   m.sheet((u, k) => on(6 + k * 2, u < 0.4 ? -1 : u > 0.6 ? 1 : (u - 0.5) * 10, u < 0.4 ? u / 0.4 : u > 0.6 ? (1 - u) / 0.4 : 1), 10, 1, { both: true });

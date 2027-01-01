@@ -8,6 +8,7 @@ registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.te
 globalThis.Path2D ??= class {}; // drawn textures are described with it
 const { hangProps } = await import('../client/render/props.js');
 const { grow, KINDS } = await import('../client/render/trees.js');
+const { CATALOG, furnish } = await import('../client/objects/index.js');
 
 test('posters, extinguishers and switches hang in rooms, not out in the open air', () => {
   const { map, world } = openMap('campus'), hung = [], put = (fi, at) => hung.push(at), free = (a, b) => world.traceLine(a, b).fraction === 1;
@@ -16,6 +17,28 @@ test('posters, extinguishers and switches hang in rooms, not out in the open air
   assert.ok(hung.length > 1000, `${hung.length}`);
   // the signs over the doors that lead out are not in a room
   assert.ok(outside.length < hung.length / 100, `${outside.length} of ${hung.length}, as at ${outside[0]?.map(Math.round)}`);
+});
+
+// At nine points of each of them, seen from the front, something solid behind. The balloons of the poly are tied to the railing by their strings.
+test('the boards, the flyers and the extinguishers hang on a wall, and never over a door or in the air', () => {
+  for (const id of ['campus', 'metz']) { // Rennes: see docs/progress/boards-on-walls.md
+    const { map, world } = openMap(id), bad = [];
+    let all = 0;
+    for (const e of map.entities) {
+      if (e.classname !== 'env_prop' || CATALOG[e.kind]?.on !== 'hung' || ['balloons', 'hoop'].includes(e.kind)) continue;
+      const [x, y] = e.origin.split(' ').map(Number), a = (Number(e.angles?.split(' ')[1] ?? 0) + 90) * Math.PI / 180, into = [Math.cos(a), Math.sin(a)], along = [into[1], -into[0]];
+      let [l, r, b, t] = [Infinity, -Infinity, Infinity, -Infinity];
+      for (const { pos } of [...furnish([e], () => [0, 0], false)].filter(Boolean)) for (let i = 0; i < pos.length; i += 3) {
+        const s = (pos[i] - x) * along[0] + (-pos[i + 2] - y) * along[1];
+        l = Math.min(l, s); r = Math.max(r, s); b = Math.min(b, pos[i + 1]); t = Math.max(t, pos[i + 1]);
+      }
+      const at = (s, h, d) => [x + along[0] * s + into[0] * d, y + along[1] * s + into[1] * d, h];
+      if ([l + 1, (l + r) / 2, r - 1].some((s) => [b + 1, (b + t) / 2, t - 1].some((h) => world.traceLine(at(s, h, -3), at(s, h, 6)).fraction === 1))) bad.push(`${e.kind} at ${e.origin}`);
+      all++;
+    }
+    assert.ok(all > 30, `${id}: ${all}`);
+    assert.deepEqual(bad, [], id);
+  }
 });
 
 test('an exit sign is lit only where one gets out, and the two entrances have theirs', () => {

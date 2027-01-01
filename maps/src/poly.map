@@ -6922,7 +6922,7 @@
 {
 "classname" "env_prop"
 "kind" "flyers"
-"origin" "-5121.75 3199.75 64"
+"origin" "-5104 3199 64"
 "angles" "0 225 0"
 "look" "90x40"
 "height" "46"
@@ -7430,7 +7430,7 @@
 {
 "classname" "env_prop"
 "kind" "foam"
-"origin" "-5592.5 3039.5 200"
+"origin" "-5576.5 3023.5 200"
 "angles" "0 315 0"
 "look" "4x3"
 "height" "36"
@@ -7997,7 +7997,7 @@
 {
 "classname" "env_prop"
 "kind" "flyers"
-"origin" "-4874.5 3192.5 64"
+"origin" "-4819.5 3247.5 64"
 "angles" "0 225 0"
 "look" "60x44"
 "height" "42"

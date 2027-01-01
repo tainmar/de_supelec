@@ -33807,7 +33807,7 @@
 // entity 484
 {
 "classname" "env_prop"
-"origin" "-65384 -370 185"
+"origin" "-65358 -370 185"
 "kind" "notices"
 "angles" "0 180 0"
 "look" "110x44 liege"
@@ -33832,7 +33832,7 @@
 // entity 487
 {
 "classname" "env_prop"
-"origin" "-64348 -184 185"
+"origin" "-64350 -466 185"
 "kind" "fireset"
 "angles" "0 270 0"
 "height" "40"

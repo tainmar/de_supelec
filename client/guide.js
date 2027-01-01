@@ -7,7 +7,7 @@ const KEY = 'desupelec.guide';
 const FAR = 380;       // from the guide: the newcomer has stopped following
 const CLOSE = 130;     // enough to turn around
 const WALKED = 70, TURNED = 45, RAN = 0.6; // what it takes to have understood: units, degrees, seconds
-const PATIENCE = { walk: 500, look: 900, talk: 250, join: 1500, follow: 1800, line: 300, door: 250, reach: 1200, run: 400, play: 200, pitch: 1500 }; // ms before a gesture is shown
+const PATIENCE = { walk: 500, look: 900, talk: 250, join: 1500, follow: 1800, line: 300, door: 250, open: 500, reach: 1200, run: 400, play: 200, pitch: 1500 }; // ms before a gesture is shown
 const PRAISE = 900;    // ms that a gesture stays once made
 const OVER = 'over';
 
@@ -23,8 +23,8 @@ export class Lesson {
   constructor() { Object.assign(this, { stage: 'come', made: new Set(), way: 0, turned: 0, ran: 0, last: null, wanted: null, since: 0, shown: null, praise: 0 }); }
 
   // pos, yaw, speed: of the newcomer. away: how far the guide is, null when nobody knows. waits: the guide stands still.
-  // line: the way to the guide shows on the floor. action: what the button of the moment does. Returns the gesture to show, or null; made(it) says whether it has just been made.
-  step(dt, { pos, yaw, speed, away = null, waits = false, line = false, action = null }) {
+  // line: the way to the guide shows on the floor. beyond: the guide, or that way, is in front of them. action: what the button of the moment does. Returns the gesture to show, or null; made(it) says whether it has just been made.
+  step(dt, { pos, yaw, speed, away = null, waits = false, line = false, beyond = false, action = null }) {
     const { last, made } = this;
     if (last) {
       const d = Math.hypot(pos[0] - last.pos[0], pos[1] - last.pos[1]);
@@ -43,16 +43,19 @@ export class Lesson {
       this.shown = null;
     }
     if (this.shown && this.isMade(this.shown, away)) { this.praise = PRAISE; return this.shown; }
-    const want = this.want(away, action, waits, line);
+    const want = this.want(away, action, waits, line, beyond);
     if (want !== this.wanted) { this.wanted = want; this.since = 0; }
     this.since += dt * 1000;
     this.shown = want && this.since >= PATIENCE[want] ? want : null;
     return this.shown;
   }
 
-  want(away, action, waits, line) {
+  want(away, action, waits, line, beyond) {
     const { stage, made } = this, first = ['walk', 'look'].find((g) => !made.has(g)) ?? null, lost = away !== null && (waits || away > FAR);
-    if (line && (stage === 'lead' || stage === 'run')) return 'line';
+    if (stage === 'lead' || stage === 'run') {
+      if (beyond && action === 'open') return 'open'; // it shut between the two
+      if (line) return 'line';
+    }
     switch (stage) {
       case 'come': return first;
       case 'meet': return away === null ? first : action === 'talk' ? 'talk' : first === 'look' && away !== null && away < CLOSE ? first : 'join'; // behind them?
@@ -68,7 +71,7 @@ export class Lesson {
     switch (gesture) {
       case 'talk': return this.stage !== 'meet' && this.stage !== 'come';
       case 'door': return this.stage === 'run';
-      case 'join': case 'follow': case 'line': return false; // they just go
+      case 'join': case 'follow': case 'line': case 'open': return false; // they just go
       default: return this.made.has(gesture);
     }
   }
@@ -83,18 +86,20 @@ export const WORDS = {
   follow: ['Suis le ballon', 'Suis le ballon'],
   line: ['Suis la lumière au sol', 'Suis la lumière au sol'],
   door: ['Ouvre-lui la porte', '[E] Ouvre-lui la porte'],
+  open: ['Ouvre la porte', '[E] Ouvre la porte'],
   reach: ['Passe devant, jusqu’à la porte', 'Passe devant, jusqu’à la porte'],
   run: ['Touche le coureur pour courir', '[Maj] pour courir'],
   pitch: ['Va sur le terrain', 'Va sur le terrain'],
   play: ['À toi de jouer', '[E] À toi de jouer'],
 };
-const RING = { talk: 'action', door: 'action', play: 'action', run: 'sprint' }; // the button that is meant
+const RING = { talk: 'action', door: 'action', open: 'action', play: 'action', run: 'sprint' }; // the button that is meant
 
 export class Guide {
   // send(message); people, labels: see people.js; keys(): the letters that move; touch(): with fingers?; floor(x, y, z):
   // the height of the ground near there
   constructor({ store, send, people, labels, keys, touch, scene, floor }) {
     Object.assign(this, { store, send, people, labels, keys, touch, scene, floor, trail: null, lesson: null, who: null, asked: false, v: new THREE.Vector3() });
+    this.brought = null; // who has taken them to the pitch, and walks away
     const $ = (id) => document.getElementById(id);
     this.el = { hint: $('guideHint'), text: $('guideText'), skip: $('guideSkip'), thumb: $('guideThumb'), mark: $('guideMark') };
     const button = document.querySelector('#touchPad [data-t="action"]');
@@ -119,9 +124,9 @@ export class Guide {
       this.never();
     }
     if (!this.lesson) return;
+    if (name === OVER) { this.end(); return; }
     this.lesson.stage = name;
     this.way([]); // told again if it still shows
-    if (name === OVER) this.end();
   }
 
   // The guide waits, out of sight: the way to them, from the newcomer, or nothing once they see each other.
@@ -135,6 +140,7 @@ export class Guide {
   }
 
   end() {
+    if (this.arrived) this.brought = this.people.all.get(this.who) ?? null;
     this.never();
     this.leave();
   }
@@ -158,7 +164,8 @@ export class Guide {
     const action = me.action === 'talk' && me.person !== p ? null : me.action;
     const feet = [me.pos[0], me.pos[1], me.pos[2] - 36], line = this.trail?.ahead(feet) ?? null;
     this.trail?.update(dt, feet);
-    const gesture = this.lesson.step(dt, { ...me, away, waits: !!at && p.speed < 12, line: !!line, action });
+    const to = line ?? at, turn = to ? Math.atan2(to[1] - me.pos[1], to[0] - me.pos[0]) * 180 / Math.PI - me.yaw : 180;
+    const gesture = this.lesson.step(dt, { ...me, away, waits: !!at && p.speed < 12, line: !!line, beyond: Math.cos(turn * Math.PI / 180) > 0.6, action });
     this.show(gesture, this.lesson.praise > 0);
     // while the way to them shows, the mark is over it: towards the guide, it would lead against the wall in between
     if (line) this.point([line[0], line[1], line[2] - 40], camera);

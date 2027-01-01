@@ -1,10 +1,10 @@
 ---
 title: Clothes and arrival, the last details
-status: ready
+status: in-progress
 priority: P3
 domain: graphics
 gpu: no
-assignee: none
+assignee: tainmar
 files: client/render/looks.js, tools/characters/regions.mjs, client/assets/models/players/regions.webp, client/render/materials.js
 ---
 

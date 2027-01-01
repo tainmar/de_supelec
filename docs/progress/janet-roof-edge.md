@@ -1,10 +1,10 @@
 ---
 title: A strip of wall that is not drawn behind the edge of the roof of Janet
-status: ready
+status: in-progress
 priority: P3
 domain: graphics
 gpu: yes
-assignee: none
+assignee: JustinPar
 files: maps/src/, maps/campus.dsm, client/assets/light/, client/assets/sight.bin.gz, test/campus.test.mjs
 ---
 

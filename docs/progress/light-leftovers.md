@@ -1,10 +1,10 @@
 ---
 title: Small faults of the light
-status: ready
+status: in-progress
 priority: P3
 domain: graphics
 gpu: yes
-assignee: none
+assignee: JustinPar
 files: tools/scene/, client/assets/light/, client/render/trim.js
 ---
 

@@ -1,10 +1,10 @@
 ---
 title: No soot on the pale walls, no burnt stairwell, no bright dots
-status: ready
+status: in-progress
 priority: P2
 domain: graphics
 gpu: yes
-assignee: none
+assignee: JustinPar
 files: tools/scene/, client/render/fine-layout.js, maps/campus.light
 ---
 

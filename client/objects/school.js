@@ -33,12 +33,12 @@ function theatreSeat(m, color, more) {
   const lean = (y) => ([x, q, z]) => [x, q + Math.max(0, z - 16) * 0.2 + y, z];
   m.use(color);
   m.block([-9.6, -8, 14.6], [9.6, 7.4, 17.8], 1.2, { fine: 1 });
-  // its back is round at the top. s: from one side (-1) to the other (1); v: from the bottom to the top
-  const wide = (v) => 9.9 * Math.sqrt(1 - Math.max(0, (v - 0.55) / 0.45) ** 2.6 * 0.45), on = (y, s, v) => lean(0)([s * wide(v), y + Math.cos((s * Math.PI) / 2) * 0.9, 17 + v * 20]);
+  // its back is round at the top, in cloth on both sides. s: from one side (-1) to the other (1); v: from the bottom to the top, closer where it turns
+  const wide = (v) => 9.9 * Math.sqrt(1 - Math.max(0, (v - 0.45) / 0.55) ** 2.4 * 0.75), on = (y, s, v, w = 1 - (1 - v) ** 2) => lean(0)([s * wide(w), y + Math.cos((s * Math.PI) / 2) * 0.9, 17 + w * 20]);
   m.sheet((u, v) => on(6, u * 2 - 1, v), 4, 6);
-  m.use(C.black); m.sheet((u, v) => on(8, 1 - u * 2, v), 4, 6);
+  m.sheet((u, v) => on(8, 1 - u * 2, v), 4, 6);
   m.sheet((u, k) => on(6 + k * 2, u < 0.4 ? -1 : u > 0.6 ? 1 : (u - 0.5) * 10, u < 0.4 ? u / 0.4 : u > 0.6 ? (1 - u) / 0.4 : 1), 10, 1, { both: true });
-  m.block([-1.6, 1, 0], [1.6, 8, 14.6], 0.3, { fine: 1 });
+  m.use(C.black); m.block([-1.6, 1, 0], [1.6, 8, 14.6], 0.3, { fine: 1 });
   m.block([10.1, -5, 23.6], [11.3, 9, 25], 0.3, { fine: 1 }); m.block([10.3, 5.4, 12], [11.1, 8.4, 23.6], 0.2, { fine: 1 });
   if (more) { m.use(WHITE); m.block([-8, -13, 25.2], [11.2, -2, 25.9], 0.2, { fine: 1 }); }
 }

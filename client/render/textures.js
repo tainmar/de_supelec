@@ -1188,7 +1188,7 @@ const LAKESIDE = {
   },
   hedge_red: (c, w, h, s) => G.leaves(c, w, h, s, hex('#7a3038')),
   lake(c, w, h, s) { noiseFill(c, w, h, hex('#4c6470'), 0.2, s, 9, 5, hex('#6d8894')); },
-  gravel_washed(c, w, h, s) { noiseFill(c, w, h, hex('#a59d8f'), 0.3, s, 34, 3, hex('#c0b7a5')); c.fillStyle = 'rgba(225,222,212,0.85)'; const e = Math.max(1, w / 60); c.fillRect(0, 0, w, e); c.fillRect(0, 0, e, h); },
+  gravel_washed(c, w, h, s) { noiseFill(c, w, h, hex('#857c70'), 0.3, s, 34, 3, hex('#a89e8e')); c.fillStyle = 'rgba(225,222,212,0.85)'; const e = Math.max(1, w / 60); c.fillRect(0, 0, w, e); c.fillRect(0, 0, e, h); },
 };
 
 const MAP = {

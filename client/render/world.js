@@ -811,7 +811,7 @@ export class WorldRenderer {
     this.details = this.sight ? [] : details.map((mesh) => ({ mesh, test: this.occlusion.add(mesh.geometry.boundingBox) }));
     if (this.trimmed) details.push(this.buildTrims());
     this.trims = null;
-    this.group.add(...details);
+    for (const mesh of details) this.group.add(mesh); // a map may have none
     send(this.renderer, details.map((mesh) => mesh.geometry));
     this.buildFurniture();
     const panes = new Map(); // on the campus nobody breaks them: those that look the same are drawn as one

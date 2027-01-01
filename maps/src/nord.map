@@ -5471,32 +5471,32 @@
 {
 "classname" "env_tree"
 "origin" "-1180 6030 86"
-"kind" "bush"
-"height" "70"
+"kind" "thuja"
+"height" "128"
 "angles" "0 179 0"
 }
 // entity 67
 {
 "classname" "env_tree"
 "origin" "-760 6010 86"
-"kind" "bush"
-"height" "70"
+"kind" "thuja"
+"height" "152"
 "angles" "0 201 0"
 }
 // entity 68
 {
 "classname" "env_tree"
 "origin" "-320 6040 86"
-"kind" "bush"
-"height" "70"
+"kind" "thuja"
+"height" "118"
 "angles" "0 278 0"
 }
 // entity 69
 {
 "classname" "env_tree"
 "origin" "140 6020 86"
-"kind" "bush"
-"height" "70"
+"kind" "thuja"
+"height" "141"
 "angles" "0 340 0"
 }
 // entity 70

@@ -18,6 +18,7 @@ export const KINDS = {
   pine: { variants: 1, limbs: 60, boughs: 5, sprays: 6, spray: 0.15, needles: 1 },
   willow: { variants: 1, limbs: 26, boughs: 6, sprays: 14, spray: 0.24, needles: 0 }, // its sprays hang
   bush: { variants: 2, limbs: 34, boughs: 7, sprays: 16, spray: 0.13, needles: 1 }, // clipped, thick from the foot up
+  thuja: { variants: 2, limbs: 72, boughs: 4, sprays: 10, spray: 0.18, needles: 1 }, // an egg, closed down to the ground
   poplar: { variants: 1, limbs: 34, boughs: 3, sprays: 9, spray: 0.3, needles: 0 },
 };
 
@@ -78,13 +79,19 @@ export function grow(kind, { limbs, boughs, sprays, spray, needles }, seed, thin
     for (const q of fold > 1 ? [0] : [0, 1, 3, 4]) { const b = base + q; leaf.idx.push(b, b + 1, b + row + 1, b, b + row + 1, b + row); }
   };
   const lean = V((r() - 0.5) * 0.03, 0, (r() - 0.5) * 0.03), trunk = (t) => V(lean.x * t * t * 2, t, lean.z * t * t * 2);
-  const round = kind === 'oak' || kind === 'bush', topOf = round ? 0.62 : 0.97, thick = 0.03;
+  const round = kind === 'oak' || kind === 'bush', topOf = kind === 'thuja' ? 0.5 : round ? 0.62 : 0.97, thick = kind === 'thuja' ? 0.014 : 0.03;
   tube([trunk(0), trunk(topOf * 0.35), trunk(topOf * 0.7), trunk(topOf)], thick, round ? 0.011 : 0.002, thin === SIMPLEST ? 4 : thin > 1 ? 7 : 12, 0.45);
   for (let i = 0; i < limbs; i++) {
     const turn = i * 2.39996 + r() * 0.5, f = (i + 0.5) / limbs;
     const from = V(), to = V(), c = Math.cos(turn), s = Math.sin(turn);
     let reach, len;
-    if (round) {
+    if (kind === 'thuja') { // the widest at a third of its height. One limb out of three stays inside, so that one does not see through
+      const less = thin > 1 ? 0.8 : 1; // its fewer fans are larger, and go further
+      const t = 0.03 + 0.97 * f, w = (t < 0.35 ? 0.75 + 0.25 * Math.sin((t / 0.35) * Math.PI / 2) : Math.cos(((t - 0.35) / 0.65) * Math.PI / 2)) * (i % 3 ? 0.76 + r() * 0.08 : 0.4) * less;
+      from.copy(trunk(t * 0.7));
+      to.set(c * w * R, t * (thin > 1 ? 0.76 : 0.84), s * w * R);
+      reach = R * 0.3;
+    } else if (round) {
       const y = 1 - 2 * f, w = Math.sqrt(1 - y * y), k = 0.6 + r() * 0.16;
       from.copy(trunk(0.27 + (y * 0.5 + 0.5) * 0.33));
       to.set(c * w * k * R, mid + y * k * half, s * w * k * R);
@@ -98,15 +105,16 @@ export function grow(kind, { limbs, boughs, sprays, spray, needles }, seed, thin
     }
     const bend = V().lerpVectors(from, to, 0.5);
     bend.y += round ? -0.02 + r() * 0.05 : 0.012;
-    tube([from, bend, to], round ? 0.0105 : 0.004, 0.0028, thin === SIMPLEST ? 3 : thin > 1 ? 4 : 6);
+    if (kind !== 'thuja') tube([from, bend, to], round ? 0.0105 : 0.004, 0.0028, thin === SIMPLEST ? 3 : thin > 1 ? 4 : 6);
     for (let b = 0; b < boughs; b++) {
       const y = 1 - 2 * ((b + 0.5) / boughs), w = Math.sqrt(1 - y * y), t = b * 2.39996 + r(), bough = V();
       if (kind === 'pine') bough.lerpVectors(from, to, (b + 1) / boughs).add(V(-s, 0, c).multiplyScalar((b % 2 ? 1 : -1) * reach * 0.35 * r()));
       else bough.set(Math.cos(t) * w * reach * 0.72, y * reach * 0.6, Math.sin(t) * w * reach * 0.72).add(to);
-      if (thin === 1) tube([bend.clone().lerp(to, 0.3 + r() * 0.7), bough], 0.0028, 0.0009, 4);
+      if (thin === 1 && kind !== 'thuja') tube([bend.clone().lerp(to, 0.3 + r() * 0.7), bough], 0.0028, 0.0009, 4);
       for (let q = 0; q < sprays; q++) {
         const yy = 1 - 2 * ((q + 0.5) / sprays), ww = Math.sqrt(1 - yy * yy), tt = q * 2.39996 + r() * 0.8, dir = V(Math.cos(tt) * ww, yy * 0.8, Math.sin(tt) * ww);
         if (kind === 'pine') dir.set(c * 0.9 + (r() - 0.5) * 1.5, -0.15 + (r() - 0.5) * 0.5, s * 0.9 + (r() - 0.5) * 1.5);
+        else if (kind === 'thuja') dir.set(c * 0.75 + (r() - 0.5) * 1.1, (0.75 + r() * 0.5) * Math.min(1, 0.4 + f * 4), s * 0.75 + (r() - 0.5) * 1.1); // its fans stand upright, but at the foot
         else if (kind === 'willow') dir.set(c * 0.3 + (r() - 0.5) * 0.7, -1.6 - r(), s * 0.3 + (r() - 0.5) * 0.7);
         dir.normalize();
         hang(V().copy(bough).addScaledVector(dir, reach * (kind === 'pine' ? 0.05 : 0.1 + r() * 0.2)), dir, bough);

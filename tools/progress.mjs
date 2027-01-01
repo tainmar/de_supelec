@@ -61,10 +61,12 @@ export function next(tasks, gpu = false, pulls = []) {
   const done = tasks.filter((t) => t.status === 'done').sort((a, b) => (a.merged < b.merged ? -1 : 1));
   const recent = done.slice(done.length - done.length % 3).map((t) => DOMAINS[t.domain]), due = KINDS.filter((k) => !recent.includes(k));
   const asked = tasks.filter((t) => CHECK.test(t.name)).map((t) => t.asked ?? '').sort().at(-1) ?? ''; // when the user was asked for the last time
-  const over = new Set(done.map((t) => t.name)), busy = tasks.filter((t) => t.status === 'in-progress');
+  const over = new Set(done.map((t) => t.name));
   const open = tasks.filter((t) => t.status === 'ready' && t.assignee === 'none' && (gpu || t.gpu === 'no'));
+  const taken = new Map(tasks.map((t) => [t, pulls.filter((p) => named(p, t.name)).map((p) => `taken by pull request ${p.number}`)]));
+  const busy = tasks.filter((t) => t.status === 'in-progress' || (t.status === 'ready' && taken.get(t).length));
   // why each one has to wait: somebody has it, a task before it, or one in progress on the same files
-  const wait = new Map(open.map((t) => [t, [...pulls.filter((p) => named(p, t.name)).map((p) => `taken by pull request ${p.number}`), ...list(t.after).filter((a) => !over.has(a)).map((a) => `after ${a}`), ...busy.filter((b) => !list(t.after).includes(b.name) && clash(t, b)).map((b) => `same files as ${b.name}`)]]).filter(([, why]) => why.length));
+  const wait = new Map(open.map((t) => [t, taken.get(t).length ? taken.get(t) : [...list(t.after).filter((a) => !over.has(a)).map((a) => `after ${a}`), ...busy.filter((b) => !list(t.after).includes(b.name) && clash(t, b)).map((b) => `same files as ${b.name}`)]]).filter(([, why]) => why.length));
   const free = open.filter((t) => !wait.has(t));
   const rank = (t) => [PRIORITIES.indexOf(t.priority), t.gpu === 'yes' ? 0 : 1, due.includes(DOMAINS[t.domain]) ? 0 : 1].join('');
   return {

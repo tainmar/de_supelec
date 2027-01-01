@@ -1,6 +1,6 @@
 # Mini-games
 
-A mini-game is something one plays on the campus for a few minutes: football in the Cratère and the « Trophée Ricard » today, darts and hide-and-seek next. Each is **a folder with one entry**, and `index.js` here is the only file that knows them all. `main.js` speaks to `index.js`, never to a game.
+A mini-game is something one plays on the campus for a few minutes: football in the Cratère, the « Trophée Ricard » and the serves of the tennis court today, darts and hide-and-seek next. Each is **a folder with one entry**, and `index.js` here is the only file that knows them all. `main.js` speaks to `index.js`, never to a game.
 
 ## Adding one
 
@@ -39,7 +39,7 @@ What the campus reads besides. Only `playing`, `opening` and `play` are needed t
 | `awaits` | what the lobby says to whoever came by an invitation: « le match de foot t’attend dans le Cratère » |
 | `cut` | true while the game has lost its server: the campus shows « Reconnexion… » |
 | `walks` | true for a game played while walking: the campus keeps its camera, its controls and its screen |
-| `film(camera, dt)`, `ear`, `eye` | a camera of its own: place it each frame. `ear` is where one listens from, `eye` what the eye gets used to; both default to the camera |
+| `film(camera, dt)`, `ear`, `eye` | a camera of its own: place it each frame. `ear` is where one listens from, `eye` what the eye gets used to and where one stands to know what the walls hide: a place where one could walk, or the whole campus is drawn. Both default to the camera |
 | `hides(room, id)` | bodies of the campus not to draw: their owner is in the game |
 | `clears(pos)` | places where the inhabitants must not stand meanwhile |
 
@@ -98,6 +98,8 @@ The server decides the result; the page shows it and, if the game needs it, play
 A rematch is one message on the same connection: no `end`, no `init`. The level of the computers goes in the hello and in the rematch. The bodies are those the campus has loaded (`client/render/players.js`), so a game waits for them behind its own veil before it says hello to the server.
 
 ## How the next ones plug in
+
+**The serves** (`tennis/`) are there: the model of a game one plays alone, without a server. `index.js` is all that is downloaded until one comes near the court: the campus counts its files (`tools/check/budgets.json`). `rules.js` is the whole game without a picture, played by its test; the star of the campus waits on the court even when nobody plays.
 
 **Darts** (`flechettes/`). The target is in `game.scene` from `init`; `near` is true in front of it. Alone, there is no server to wait for: `play()` calls `game.enter()` at once, and the server only keeps the result. `film` looks at the target, the thumb aims and swipes in `game.root`. Against somebody: the same room as the relay, a turn each.
 

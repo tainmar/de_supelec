@@ -4,7 +4,6 @@
 import * as THREE from '/vendor/three.module.js';
 import { WEAPON_IDS, EQUIPMENT_FLAGS, RULES } from '/shared/constants.js';
 import { q2t } from './render/world.js';
-import { addRim, setRimView } from './render/rim.js';
 import { playersReady, visitorReady, dressed, footShadow, CharacterModel } from './render/players.js';
 import { meal } from './render/pizza.js';
 import { layShadow } from './render/evening.js';
@@ -105,7 +104,7 @@ export function updateBodies(dt) {
   const rt = renderTime();
   const interp = interpolatedBodies(rt);
   const seen = new Set(), ready = (team, wears) => (S.stroll ? visitorReady(wears) : playersReady(team));
-  setRimView(S.team);
+  arms?.setRimView(S.team);
   for (const [id, st] of interp) {
     if (id === S.myId && S.alive) continue;
     const k = S.killed.get(id);
@@ -123,7 +122,7 @@ export function updateBodies(dt) {
       if (b) scene.remove(b.model.root);
       b = { model: soldier ? new CharacterModel(team, id, r?.look) : new arms.PlayerModel(team), soldier, team, stepDist: 0, lastPos: null };
       scene.add(b.model.root);
-      if (S.stroll) b.model.root.add(b.model.shade = footShadow()); else if (soldier) addRim(b.model.root, team);
+      if (S.stroll) b.model.root.add(b.model.shade = footShadow()); else if (soldier) arms.addRim(b.model.root, team);
       b.face = st.yaw;
       S.bodies.set(id, b);
     }

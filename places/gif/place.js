@@ -39,7 +39,8 @@ export default {
     "go": "Rentrer au campus de Gif"
   },
   "gates": [
-    { "on": "campus", "to": "rennes", "at": [415, -2165, 201], "yaw": 215, "look": 135 }
+    { "on": "campus", "to": "rennes", "at": [415, -2165, 201], "yaw": 215, "look": 135 },
+    { "on": "campus", "to": "metz", "at": [-317, -2165, 201], "yaw": 325, "look": 45 }
   ],
   "places": [
     ["Entrée nord", 616, 3990, 1746, 4460],

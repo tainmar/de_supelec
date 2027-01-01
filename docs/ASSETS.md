@@ -35,6 +35,7 @@ Whatever is served or stored here has an origin and a licence that lets us give 
 |---|---|
 | Map, furniture, signs, posters, drawn materials | `maps/src/`, `client/objects/`, `client/render/campus.js` and `textures.js`. The lipdub of 2010 and the clip « Computer Camp Love » were looked at, nothing was copied |
 | `maps/src/rennes.map` | the campus of Rennes: its walls after the plans of [CentraleSupelec/maps](https://github.com/CentraleSupelec/maps) (MIT), its roads, ways and trees after © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL). Photos and videos of the school were looked at, nothing was copied |
+| `maps/src/metz.map` | the campus of Metz: its walls after the plans of [CentraleSupelec/maps](https://github.com/CentraleSupelec/maps) (MIT), its roads, ways, trees and lake after © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) (ODbL), the heights of its ground after the RGE ALTI of the [IGN](https://geoservices.ign.fr/) (Licence Ouverte 2.0). Photos and videos of the school were looked at, nothing was copied |
 | `client/assets/light/`, `client/assets/sight*.bin.gz` | `npm run light`, `npm run sight` |
 | `client/football/match.wasm` | `npm run football`, from `crates/football/` |
 | Sounds that are not in `sfx/` | computed in `client/audio.js` |

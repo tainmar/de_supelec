@@ -18,7 +18,7 @@ The game's interface is in French; its labels are quoted below as they appear on
 
 Open [the website](https://supelec.procrastination.land), choose a nickname and one of the 15 characters, and enter. The others see you as that character, and you keep it when you come back from a match or on your next visit. In a match, the teams keep their own looks. Everyone arrives on the same campus, with no team and no weapon (a second campus opens when 24 players are on the first).
 
-Before the south entrance stands a gate to the campus of Rennes, on foot like here: press **E** (or the yellow button) in front of it, and again there to come back.
+Before the south entrance stands a gate to the campus of Rennes, on foot like here: press **E** (or the yellow button) in front of it, and again there to come back. Another one leads to the campus of Metz.
 
 Whoever has never been here is met by a student with a football, who shows them the way to the gym and, on the way, each gesture when it is of use (`client/guide.js`, `crates/server/src/guide.rs`). **Passer**, beside each gesture, or X ends it, and it never comes back. The invite link of a match goes straight to it: the student comes afterwards, on the first walk on the campus. The link of a football match leads to the court without the student.
 
@@ -243,6 +243,7 @@ The map is ours: its sources are in `maps/src/`, one `.map` file per zone (Valve
 | Résidences (halls of residence) | `residences.dsm` | Residence I, residences A, B and C (one door each, on the side of the wood), the wood between them and the sports grounds. Match |
 | Campus entier (whole campus) | `campus.dsm`, `campus.light` | Everything, both doors open. The one you arrive on. Its light is by Blender (see below); the one compiled here is apart, and only used when that is out of date |
 | Campus de Rennes | `rennes.dsm`, `rennes.light` | The campus of Rennes, reached by the gate before the south entrance of Gif, or by `/?rennes`. About forty people live there. Its light is made like that of the whole campus |
+| Campus de Metz | `metz.dsm`, `metz.light` | The campus of Metz, by the gate beside that one or by `/?metz`. Nobody lives there yet, and its light is that of `npm run map` |
 
 To add a zone, add a file and list it in `places/gif/place.js`. Where two brushes share a surface, the zone listed first draws it: `salles` (student clubs, offices, rooms east of the gym) comes first, to lay its floors over the old ones.
 
@@ -256,6 +257,7 @@ npm run sight                        # what can be seen from where on the campus
 The lighting uses every core and takes nearly all the time: on 4 cores, the school alone took 2 minutes even with `--fast`.
 
 - Rennes is to scale: 40 units to a metre, its floors at z = 17 and z = 185, `x = 40 X - 30000` and `y = 40 Y - 1600` for the metres X, Y of its plan. It lies far to the west of Gif in the same coordinates, so that what the page places at Gif by its coordinates never shows there. The gates between the two campuses are in `places/gif/place.js` and `places/rennes/place.js`, not in the maps: moving one computes nothing again.
+- Metz is to scale too, with the same two floors: `x = 40 X - 65000` and `y = 40 Y`. What is known and what is guessed there is in [places/metz/README.md](places/metz/README.md).
 - The plans of the real building are in [`docs/plans/`](docs/plans/README.md), with the position of each room in the game.
 - Units: 1 ≈ 1 inch. Floors at z = 17 and z = 237. A new texture is declared in `maps/textures.json` (size) and drawn in `client/render/materials.js` or `textures.js`.
 - A photo of `client/assets/tex/` or the clothes of a character (`client/assets/models/players/`) was changed: run `npm run pictures`, which makes the compressed copies that phones get (`.ktx2`, see `client/render/packed.js`). It needs `ktx`, of [KTX-Software](https://github.com/KhronosGroup/KTX-Software/releases) 4.4; the game and its server do not. A test says when it was forgotten.
@@ -265,7 +267,7 @@ The lighting uses every core and takes nearly all the time: on 4 cores, the scho
 - Trees: `env_tree` entities (`kind`: oak, pine or poplar; `height`), whose foliage is drawn by the client. Outdoor surfaces: `luxel` in `textures.json` spaces out the light samples.
 - Furniture, cars, belongings: `env_prop` entities, see below. Their collisions are `func_detail` blocks in `NULL` texture.
 - The mirror of the weight room (`muscu-td.map`) is a drawn texture in the map. `render/world.js` lays a real reflection over it, smaller on a phone, at the coordinates of `MIRROR`: move both together. It only draws what is in its room, and in line with its open door.
-- `test/map.test.mjs`, `campus.test.mjs`, `residences.test.mjs` and `rennes.test.mjs` check that the compiled maps are up to date, have no holes and can be walked through.
+- `test/map.test.mjs`, `campus.test.mjs`, `residences.test.mjs`, `rennes.test.mjs` and `metz.test.mjs` check that the compiled maps are up to date, have no holes and can be walked through.
 
 The light of the campus walk is computed by Blender: run `npm run light` after a change to the campus or to the trims, `MAP=rennes npm run light` for Rennes. [docs/GRAPHICS.md](docs/GRAPHICS.md) says how the campus is drawn, and what to compute again after which change.
 

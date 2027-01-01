@@ -11,7 +11,7 @@ import { EQUIPMENT_FLAGS as F, WEAPONS } from '/shared/constants.js';
 import { pictureSentOnce } from './memory.js';
 import { packed, fill, arrived, cutOrWrong } from './packed.js';
 import { evening, dressBody, castShadow, otherColours } from './evening.js';
-import { outfit, build } from './looks.js';
+import { outfit, build, PLACES, COOK } from './looks.js';
 import { maxSize } from './materials.js';
 import { unfold, unfoldClips } from './folded.js';
 import { Slice, biteOf, meal } from './pizza.js';
@@ -364,10 +364,10 @@ export class Person extends Bones {
 
   // Their own colours, on the clothes of the picture.
   colour() {
-    const { regions } = cast, known = regions?.people[this.wears];
+    const { regions } = cast, known = this.wears === COOK.name && regions ? [0, ...COOK.was] : regions?.people[this.wears];
     if (!known || !evening) return;
     const [at, ...was] = known, { columns, rows, sheet } = regions;
-    this.mesh.material = otherColours(this.mesh.material, { sheet, cell: [(at % columns) / columns, Math.floor(at / columns) / rows, 1 / columns, 1 / rows], was, now: outfit(this.id, this.wears, was, this.copy) });
+    this.mesh.material = otherColours(this.mesh.material, { sheet, cell: [(at % columns) / columns, Math.floor(at / columns) / rows, 1 / columns, 1 / rows], was, now: outfit(this.id, this.wears, was, this.copy), places: PLACES[this.wears] });
   }
 
   // 0: the whole body. 1: only the head is whole. 2 and 3: with fewer triangles.

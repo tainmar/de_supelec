@@ -141,22 +141,32 @@ function eveningBody(material) {
   worn.set(material, m);
   return m;
 }
+const PLACED = 4; // parts of a picture at most, see PLACES in looks.js
 // The same body in other colours. sheet: where its clothes and hair are, those of everybody side by side; cell: where theirs is
-// in it (from, size); was: how light each of the three is in the picture; now: their colours, null to leave one as it is.
-export function otherColours(material, { sheet, cell, was, now }) {
+// in it (from, size); was: how light each of the three is in the picture; now: their colours, null to leave one as it is;
+// places: what the sheet does not say well, see PLACES in looks.js.
+export function otherColours(material, { sheet, cell, was, now, places = [] }) {
+  if (places.length > PLACED) throw new Error(`more than ${PLACED} places`);
+  const place = (f) => ({ value: Array.from({ length: PLACED }, (_, i) => new THREE.Vector4(...(places[i] ? f(places[i]) : [9, 9, 9, 9]))) });
   const m = material.clone(), own = {
     sheet: { value: sheet }, cell: { value: new THREE.Vector4(...cell) }, was: { value: new THREE.Vector3(...was) },
     soft: { value: new THREE.Vector3(...now.map((c, k) => (c ? softness(was[k], c) : 1))) },
+    at: place((p) => p.at), isAt: place((p) => [...p.is, p.dark ? 1 : 0]),
     changed: { value: new THREE.Vector3(...now.map((c) => (c ? 1 : 0))) }, cloth: { value: now.map((c) => c ?? new THREE.Color()) },
   };
   m.onBeforeCompile = (shader) => {
     material.onBeforeCompile(shader);
     Object.assign(shader.uniforms, own);
-    shader.fragmentShader = 'uniform sampler2D sheet;\nuniform vec4 cell;\nuniform vec3 was, soft, changed;\nuniform vec3 cloth[3];\n' + shader.fragmentShader.replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
+    shader.fragmentShader = 'uniform sampler2D sheet;\nuniform vec4 cell;\nuniform vec3 was, soft, changed;\nuniform vec3 cloth[3];\nuniform vec4 at[' + PLACED + '], isAt[' + PLACED + '];\n' + shader.fragmentShader.replace('#include <map_fragment>', /* glsl */`#include <map_fragment>
       {
         // all or nothing, but for the edges: a tenth of a white shirt is a lot on a black one
-        vec3 where = clamp(texture2D(sheet, cell.xy + vMapUv * cell.zw).rgb * 1.5 - 0.25, 0.0, 1.0) * changed;
-        vec3 folds = pow((dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722)) + 0.006) / (was + 0.006), soft);
+        vec3 where = clamp(texture2D(sheet, cell.xy + vMapUv * cell.zw).rgb * 1.5 - 0.25, 0.0, 1.0);
+        float light = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+        for (int i = 0; i < ${PLACED}; i++) if (all(greaterThan(vMapUv, at[i].xy)) && all(lessThan(vMapUv, at[i].zw))) where = isAt[i].xyz * (isAt[i].w > 0.5 ? smoothstep(0.06, 0.02, light) : 1.0);
+        where *= changed;
+        // what is white under a dark garment is another one: a T-shirt, a blouse, a lining
+        where.x *= 1.0 - smoothstep(3.5, 5.5, light / (was.x + 0.006)) * smoothstep(0.12, 0.22, light);
+        vec3 folds = pow((light + 0.006) / (was + 0.006), soft);
         diffuseColor.rgb = min(mix(diffuseColor.rgb, cloth[0] * folds.x, where.x), 1.0);
         diffuseColor.rgb = min(mix(diffuseColor.rgb, cloth[1] * folds.y, where.y), 1.0);
         diffuseColor.rgb = min(mix(diffuseColor.rgb, cloth[2] * folds.z, where.z), 1.0);

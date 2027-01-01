@@ -26,4 +26,9 @@ Somebody asks a question, and one answers with one of two or three words under t
 
 ## Where it stands
 
-Written on top of `first-minute-crowd`. The lines of the people stay where they are: the questions have a file of their own.
+Written on top of `first-minute-crowd`. The lines of the people stay where they are: the questions have a file of their own, `crates/server/data/questions.json`, 13 questions and 92 lines.
+
+- A student asks about the place once in two conversations, about anything once in three. Never during the tour of a newcomer, never at Rennes: nothing about Rennes is made up.
+- One has 14 seconds. Whoever walks off is let go, whoever says nothing hears a word about it, and somebody else who speaks to that student takes their place.
+- On a phone the answers are where « Parler » was: they ignore the first 450 ms, so that a second tap on « Parler » chooses nothing.
+- The page tells what was achieved elsewhere (a match, a mini-game) when one comes back on the campus, until a student has spoken of it. It only earns a line: the server need not check it.

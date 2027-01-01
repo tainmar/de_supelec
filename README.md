@@ -27,6 +27,7 @@ Whoever has never been here is met by a student with a football, who shows them 
 | WASD / ZQSD, Space, Ctrl or C | move, jump, crouch |
 | Shift | sprint (on a phone: the runner button) |
 | E | talk to someone, write to the player in front of you, use a door, a machine or a computer, take a slice of pizza at the stand of the cafeteria |
+| 1 to 3 | answer a student who asks a question (on a phone: the answers are buttons) |
 | V | first person or third person |
 | O | the quests, **Missions** (on a phone: the flag button; also in the Escape menu) |
 | N / Tab / Enter or Y | large plan / who is there / say something: it shows in a bubble above your head |
@@ -34,6 +35,8 @@ Whoever has never been here is met by a student with a football, who shows them 
 When **Continuer** appears, press **E** again within 10 seconds for the rest of the story. Other visitors can hear and continue it too. Students also talk among themselves when someone is within earshot.
 
 The lines in `crates/server/data/lines.json` are fictional conversations inspired by memories of Gif in 2009–2010. Each array in `student`, `teacher`, `places` and `characters` follows one speaker, one press at a time. In `chatter`, and in `between` for one place, two students alternate automatically; one who interrupts them hears the rest on leaving. `hours` is what they tell at one hour of the day of the campus (`Hour` in `day.rs`), `again` how they greet somebody they have already spoken to. Keep each bubble under 110 characters.
+
+Some students ask a question instead, which one answers with one of two or three words: a tap on a phone, the keys 1 to 3 on a computer. They are in `crates/server/data/questions.json`: `at` are the places where it is asked (anywhere at Gif when there is none), `say` is the answer on the button (18 characters at most), `then` what they reply and `later` what they say when one comes back. `silence` is for whoever does not answer, and `deeds` what they say, once, of a match won, a quest finished or the old computer found.
 
 To add someone visitors can find again, put their alias, role, model and position `[x, y, floor, yaw]` in `crates/server/data/characters.json`. Include the name of the place where it has paths. Give the same alias an entry in `characters` in the lines file. For two people who talk when a visitor comes near, set `partner` on the first speaker and put the alternating lines under that speaker’s alias in `pairs`. Pressing **E** on either one starts their own conversation. Restart the server after editing either file.
 
@@ -215,7 +218,7 @@ For a local preview, omit `--public`, start the server and open [the AK-47 in fi
   - `football-server/`: the matches as such a game, 60 ticks/s, at `/foot`.
   - `relay/` holds the rules of the Trophée Ricard and `relay-server/` its tables, 60 ticks/s, at `/relais`. The page receives the numbers of the rules with the names of the players, and judges a tap at once with them (`client/games/relais/rules.js`); the state of the server then corrects it.
   - **A connection that breaks does not end the visit.** The welcome of the server brings a key that nobody else sees. When the network fails without a goodbye, the player keeps their place for a minute (`RULES.comeBack`): their body stays where it is, a computer plays football for them. `client/link.js` opens another connection, says `{ t: 'back', key }` and the same player goes on. It also does so when nothing has arrived for six seconds, and the screen says « Reconnexion… » after three. Closing the page or leaving through the menu is a goodbye: the place is free at once.
-  - `campus.rs` is the room of the walk: no team, no weapon, no damage. `people.rs` moves the students and teachers, `day.rs` says what the hour is (class, lunch, clubs, evening...) and where people like to be then, and `data/lines.json` holds what they say. They exist on the server only, so all players see the same ones. The manager of the halls of residence waits in the CESAL office. They follow ways computed in advance (`maps/campus.paths.json`), which costs the server almost nothing.
+  - `campus.rs` is the room of the walk: no team, no weapon, no damage. `people.rs` moves the students and teachers, `day.rs` says what the hour is (class, lunch, clubs, evening...) and where people like to be then, and `data/lines.json` holds what they say. `questions.rs` is what they ask, and what they know of each visitor. They exist on the server only, so all players see the same ones. The manager of the halls of residence waits in the CESAL office. They follow ways computed in advance (`maps/campus.paths.json`), which costs the server almost nothing.
 - `shared/`, in JavaScript, is used by the browser, the map tools and the tests:
   - `constants.js`: rules, weapons and prices; `maps.js`: the maps and their zones; `mapdata.js`: reads the compiled map.
   - `collision.js`: moves a player's box or a bullet through the map's convex brushes, objects, ladders, bomb sites.

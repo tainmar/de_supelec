@@ -57,7 +57,7 @@ export class SunMap {
     };
   }
 
-  // Once per map. group: what casts shadows; meshes marked noShadow (panes, sky) let the light through.
+  // When the map is there, and once more with its photos. group: what casts shadows; meshes marked noShadow (panes, sky) let the light through.
   render(renderer, group) {
     const plain = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2 });
     plain.colorWrite = false;

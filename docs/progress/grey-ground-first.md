@@ -33,3 +33,7 @@ From the first picture of the campus, the concrete is red, the lawn green and th
 **Measured.** The south entrance from the end of the red path, the photos held back, then all there. In the lower half of the picture, the colours of 16 parts changed by 14 to 137 (out of 441); they now change by 0 or 1. The scenario `arrival` keeps it under 12.
 
 **What it costs.** The shadows of the sun are drawn twice instead of once: 1319 draws and 2.3 million triangles, on the first picture, while the page is still loading.
+
+**QA**, on 916227a0, with a slow network (8 Mbit/s, 80 ms): accepted. Graphics 4, readability 4, smoothness 4, stability 4. No flash and no wrong colour in Gif, Rennes and football; once all is loaded, the picture is the same as before. From the tap to the first picture, 5.0 to 5.1 s before and after; with the processor slowed four times, the first drawing of the sun takes 55 ms and the second 37 ms. When the photo of the trees never comes, they stay absent and the sun shines all the same. One of its slowed runs had shown nothing after 30 s, and the next three arrived in 15.2 s: not explained, the computer was busy.
+
+Left as it is: when the trees at the far south edge come, their shadow comes with them, 2600 units from where one arrives.

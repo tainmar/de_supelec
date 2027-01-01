@@ -246,10 +246,10 @@ const SEATED: [([f64; 4], usize); 2] = [
 const ALL: usize = 112;
 const COOKS: usize = 3;
 /// Where one arrives on the campus: never empty, whatever the hour.
-const SOUTH: [&str; 2] = ["Parvis", "Entrée sud"];
-const IN_THE_SOUTH: usize = 18;
+const SOUTH: [&str; 1] = ["Parvis"];
+const IN_THE_SOUTH: usize = 15;
 /// The last ones there wait for others to arrive before they leave.
-const LAST_IN_THE_SOUTH: usize = 12;
+const LAST_IN_THE_SOUTH: usize = 10;
 /// Where the evening is spent, far from everything: the first to leave their clubs set off early, and stay.
 const PARTY: [&str; 2] = ["La coopé", "La poly"];
 /// And so many have gone home, before anybody goes elsewhere.
@@ -623,9 +623,9 @@ impl Person {
         let k = (most / hypot(&[ax, ay]).max(0.01)).min(1.0);
         self.x += ax * k;
         self.y += ay * k;
-        // it lags behind by that much, on the stairs as well
-        let late = self.speed.unwrap_or(0.0) * DT * (1.0 - share) / share;
-        self.z = self.on(self.s - late).z;
+        // the height of the way where they are: some paces behind, on the stairs as well, or ahead when they have just turned round
+        let behind = ((wx - self.x) * dx + (wy - self.y) * dy).clamp(-40.0, 40.0);
+        self.z = self.on(self.s - behind).z;
         self.yaw = direction(dy, dx);
     }
 }

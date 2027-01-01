@@ -89,7 +89,13 @@ fn everyone_is_somewhere_walks_smoothly_and_stays_out_of_the_walls() {
 
 #[test]
 fn whoever_walks_goes_round_somebody_who_stands_in_their_way() {
-    let mut r = seeded_room("campus", 3);
+    let met: Vec<_> = (3..6).map(people_met).collect();
+    assert!(met.iter().sum::<usize>() > 15 && met.iter().all(|n| *n > 2), "{met:?} have met them");
+}
+
+/// How many came close to somebody who stood in their way, among those of a campus.
+fn people_met(seed: u64) -> usize {
+    let mut r = seeded_room("campus", seed);
     join(&mut r, "Alice");
     r.seconds(5.0);
     let stands = find(&mut r, |p| p.posted.is_some()); // they stay where one puts them
@@ -116,7 +122,7 @@ fn whoever_walks_goes_round_somebody_who_stands_in_their_way() {
         met += usize::from(least < 60.0);
         assert!(least > 20.0, "{} goes through somebody: {least:.0} from the middle of them", people(&mut r)[i].name);
     }
-    assert!(met > 5, "only {met} have met them");
+    met
 }
 
 #[test]
@@ -455,7 +461,7 @@ fn run_into_somebody_they_protest_then_run_away() {
 fn they_open_the_doors_on_their_way_which_shut_again_a_door_opened_by_a_player_stays_open() {
     let mut r = room("campus");
     let (a, _) = join(&mut r, "Alice");
-    place(&mut r, a, 30.0, -2500.0, 201.0);
+    place(&mut r, a, 30.0, -2500.0, 70.0);
     let (mut opened, mut shut) = (0, 0);
     let mut was = vec![false; r.doors.all.len()];
     for i in 0..64 * 240 {
@@ -529,8 +535,8 @@ fn unarmed_no_weapon_no_shop_no_team_no_wound_walking_and_running() {
     r.say(a, json!({ "t": "team", "team": "CT" }));
     assert!(r.p(a).sim.slots[1].is_none() && r.p(a).sim.slots[2].is_none());
     assert_eq!(r.players[&a].team, r.players[&b].team);
-    place(&mut r, b, 30.0, -2500.0, 201.0);
-    place(&mut r, a, 30.0, -2460.0, 201.0);
+    place(&mut r, b, 30.0, -2500.0, 70.0);
+    place(&mut r, a, 30.0, -2460.0, 70.0);
     let go = |r: &mut Room, buttons: i32| {
         let y = r.p(a).sim.origin[1];
         for _ in 0..64 {
@@ -543,9 +549,9 @@ fn unarmed_no_weapon_no_shop_no_team_no_wound_walking_and_running() {
     go(&mut r, btn::ATTACK2);
     assert_eq!(r.p(b).health, 100);
     assert!(r.happened("snd").is_empty());
-    place(&mut r, b, 400.0, -2400.0, 201.0);
+    place(&mut r, b, 400.0, -2400.0, 70.0);
     let (walk, jog) = (go(&mut r, btn::FORWARD | btn::WALK), go(&mut r, btn::FORWARD));
-    place(&mut r, a, 30.0, -2300.0, 201.0);
+    place(&mut r, a, 30.0, -2300.0, 70.0);
     let sprint = go(&mut r, btn::FORWARD | btn::SPRINT);
     assert!(walk > 45.0 && walk < 90.0 && jog > 150.0 && jog < 200.0 && sprint > 290.0, "{walk}, {jog} and {sprint} in a second");
 }

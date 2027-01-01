@@ -25,7 +25,7 @@ const SIDE_BY_SIDE: f64 = 130.0; // two doors of the same wall that lead to the 
 const AT_THE_DOOR: f64 = 700.0; // whoever is that near may have opened it just now, or get there before it has shut
 const AHEAD: f64 = 25.0; // they stop that much before a corner hides them
 const PATIENCE: f64 = 2500.0; // ms, for somebody they are about to lose sight of
-const LOST: f64 = 3500.0; // ms out of sight, after which the way to them shows on the floor
+const LOST: f64 = 4500.0; // ms out of sight, after which the way to them shows on the floor: they first go on, for whoever had only stopped
 const STEPS_APART: f64 = 40.0;
 const MOST_STEPS: usize = 80;
 const BEFORE_DOOR: f64 = 118.0; // further than the people reach for a door
@@ -312,8 +312,11 @@ impl People {
         }
         let ahead = self.all[i].further(AHEAD);
         let (in_front, patience) = (self.in_front(player), self.patience(player));
+        let at_the_door = self.tours.get(&player)?.door.map(|(_, at)| at - PLACES[1][0] - self.all[i].s);
+        let room = at_the_door.map_or(f64::INFINITY, |d| self.all[i].room_at(d));
         let tour = self.tours.get_mut(&player)?;
-        let back = PLACES[tour.rank][0];
+        // before the door, or one behind the other where two do not fit side by side
+        let back = if room * 0.7 - 4.0 < PLACES[1][1] { tour.rank as f64 * ONE_BODY } else { PLACES[tour.rank][0] };
         let p = &self.all[i];
         let d = hypot(&[o[0] - p.x, o[1] - p.y]);
         let (mut want, mut next) = (0.0, stage);

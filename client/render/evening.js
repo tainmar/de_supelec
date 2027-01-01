@@ -4,7 +4,7 @@
 // The shaders (surface.js, trees.js, grass.js) take what is here with their define EVENING. No pass is added to draw it.
 import * as THREE from '/vendor/three.module.js';
 import { softness } from './looks.js';
-import { AIR_GLSL } from './fine.js';
+import { AIR_GLSL, airAlong } from './fine.js';
 
 export let evening = false;
 export function dress(fine) { // null: as the map has it
@@ -67,7 +67,7 @@ export const EVENING_ALBEDO = /* glsl */`
     float l = lum(albedo);
     float red = smoothstep(0.35, 0.6, (albedo.r - albedo.g) / max(albedo.r, 0.02));
     albedo = max(mix(vec3(l), albedo, 1.04), 0.0);
-    if (an.y > 0.9) albedo = mix(albedo, l * vec3(1.5, 0.84, 0.84), 0.7 * red); // the red concrete, that a golden sun would turn to blood or to orange
+    if (an.y > 0.9 && cork > -0.5) albedo = mix(albedo, l * vec3(1.5, 0.84, 0.84), 0.7 * red); // the red concrete, that a golden sun would turn to blood or to orange; not the seat of an orange chair, that it would turn pink
 #if !defined(SOIL) && !defined(PALETTE) && !defined(GLASS)
     if (an.y > 0.9 && cork > -0.5) albedo = mix(albedo, textureLod(map, uv, 9.0).rgb * tint, mix(0.45, 0.72, smoothstep(60.0, 700.0, dist)));
     if (cork > 0.5) {
@@ -95,7 +95,7 @@ export const EVENING_GLASS = /* glsl */`
 
 const none = new THREE.Data3DTexture(new Uint8Array(4), 1, 1, 1);
 none.needsUpdate = true;
-const AIR = { airMean: { value: none }, airSlope: { value: none } };
+const AIR = { airMean: { value: none }, airSlope: { value: none }, airAlong: { value: airAlong([[], [], []]) }, airSize: { value: new THREE.Vector3(1, 1, 1) } };
 const SUN = { ...AIR, sunMap: { value: null }, sunMatrix: { value: new THREE.Matrix4() }, sunOn: { value: 0 }, sunDir: { value: new THREE.Vector3(0, 1, 0) } };
 export function shareSun(uniforms, dir) { // the sun of the map on show, for those who walk on it
   for (const k of ['sunMap', 'sunMatrix']) SUN[k].value = uniforms[k].value;

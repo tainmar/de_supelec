@@ -1,4 +1,4 @@
-// Reflections: which panoramas each place of the campus uses.
+// Reflections: which panoramas each place of a campus uses.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,10 +8,11 @@ import { openMap } from './map-tools.mjs';
 registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL(`..${name}`, import.meta.url).href : name, context) });
 const { ProbeField, CELL, LEAST, REACH, MAX_PROBES, isOpen } = await import('../client/render/probes.js');
 const { SHINES } = await import('../client/render/fine-print.js'), { shows, walked } = await import('../tools/scene/shines.mjs');
-const { map, world } = openMap('campus'), solid = world.sets[0], ways = JSON.parse(fs.readFileSync(new URL('../maps/campus.paths.json', import.meta.url)));
+const open = (id) => { const { map, world } = openMap(id); return { map, solid: world.sets[0], ways: JSON.parse(fs.readFileSync(new URL(`../maps/${id}.paths.json`, import.meta.url))), shines: SHINES[id] ?? [] }; };
+const { solid, ways } = open('campus');
 
-test('reflections slide from one panorama to the next: a cell leaves out none that counts in it', () => {
-  const field = new ProbeField(map, solid, 96, SHINES);
+for (const id of ['campus', 'rennes']) test(`${id}: reflections slide from one panorama to the next: a cell leaves out none that counts in it`, () => {
+  const { map, solid, ways, shines } = open(id), field = new ProbeField(map, solid, 96, shines);
   while (!field.filling.next().done);
   const cells = field.grid.image.data, min = field.uniforms.gridMin.value, size = field.uniforms.gridSize.value;
   // how far a panorama is from a point, as in probeSpot
@@ -31,12 +32,12 @@ test('reflections slide from one panorama to the next: a cell leaves out none th
       if (left > worst) { worst = left; where = p.map(Math.round); }
     }
   });
-  assert.ok(count > 5000);
-  assert.ok(bad < count / 100, `${bad} places of ${count} miss more than a twentieth of their reflection; at ${where}, ${(worst * 100).toFixed(0)} %`);
+  assert.ok(count > { campus: 5000, rennes: 1000 }[id], `${count} places`);
+  assert.ok(bad < count * { campus: 0.01, rennes: 0.02 }[id], `${bad} places of ${count} miss more than a twentieth of their reflection; at ${where}, ${(worst * 100).toFixed(0)} %`);
 });
 
 test('the floors one walks on have their reflections, however large the rooms at the other end of the campus', () => {
-  const rooms = ProbeField.at(SHINES, solid);
+  const rooms = ProbeField.at(SHINES.campus, solid);
   assert.ok(rooms.length <= MAX_PROBES && rooms.every(({ at, hi }) => hi[2] - at[2] > 40), 'each is taken in a room');
   const inside = (at) => !isOpen(solid.trace(at, [at[0], at[1], at[2] + 4000], null).fraction * 4000), shown = (at) => Math.max(...rooms.map((room) => (room.open ? 0 : shows(solid, room, at))));
   // under the stairs of the gym: the lab had taken it
@@ -50,4 +51,12 @@ test('the floors one walks on have their reflections, however large the rooms at
   // everywhere in the school
   const school = walked(ways).filter((at) => at[0] > -2400 && inside(at)), dull = school.filter((at) => !shown(at));
   assert.ok(school.length > 1000 && dull.length < school.length * 0.01, `${dull.length} of ${school.length}, such as ${dull[0]?.map(Math.round)}`);
+});
+
+test('rennes: the floors one walks on indoors have their reflections', () => {
+  const { solid, ways, shines } = open('rennes'), rooms = ProbeField.at(shines, solid);
+  assert.ok(rooms.length > 60 && rooms.length <= MAX_PROBES && rooms.every(({ at, hi }) => hi[2] - at[2] > 40), 'each is taken in a room');
+  const inside = (at) => !isOpen(solid.trace(at, [at[0], at[1], at[2] + 4000], null).fraction * 4000), shown = (at) => Math.max(...rooms.map((room) => (room.open ? 0 : shows(solid, room, at))));
+  const all = walked(ways).filter(inside), dull = all.filter((at) => !shown(at));
+  assert.ok(all.length > 300 && dull.length < all.length * 0.02, `${dull.length} of ${all.length}, such as ${dull[0]?.map(Math.round)}`);
 });

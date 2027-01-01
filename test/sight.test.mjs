@@ -1,4 +1,4 @@
-// What can be seen from where on the campus is computed ahead for its map: client/render/sight.js.
+// What can be seen from where on each campus is computed ahead for its map: client/render/sight.js.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -8,63 +8,72 @@ import { registerHooks } from 'node:module';
 registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL(`..${name}`, import.meta.url).href : name, context) });
 const { parseMap, FACE_INTS } = await import('../shared/mapdata.js');
 const { World } = await import('../shared/collision.js');
-const { boxesOf, sightPrint, Sight, sees, both } = await import('../client/render/sight.js');
+const { boxesOf, sightPrint, sightFile, Sight, sees, both } = await import('../client/render/sight.js');
 const { Walls, Lists, MOVE } = await import('../client/render/walls.js');
 const { ChaseCamera } = await import('../client/chase.js');
 const THREE = await import('/vendor/three.module.js');
 
-const map = parseMap(fs.readFileSync(new URL('../maps/campus.dsm', import.meta.url)));
-const file = gunzipSync(fs.readFileSync(new URL('../client/assets/sight.bin.gz', import.meta.url)));
-const data = () => file.buffer.slice(file.byteOffset, file.byteOffset + file.length);
-const stale = 'the map of the campus has changed: npm run sight';
-const paths = JSON.parse(fs.readFileSync(new URL('../maps/campus.paths.json', import.meta.url)));
+const { MAPS } = await import('../shared/maps.js');
 
-test('what is seen from where was computed for the walls that the map has now', () => {
-  assert.equal(new Uint32Array(data(), 8, 1)[0], sightPrint(map), stale);
-});
+const open = (id) => {
+  const file = gunzipSync(fs.readFileSync(new URL(`../client/assets/${sightFile(id)}`, import.meta.url)));
+  return {
+    map: parseMap(fs.readFileSync(new URL(`../maps/${MAPS[id].file}.dsm`, import.meta.url))), data: () => file.buffer.slice(file.byteOffset, file.byteOffset + file.length),
+    paths: JSON.parse(fs.readFileSync(new URL(`../maps/${id}.paths.json`, import.meta.url))), stale: `the map has changed: ${id === 'campus' ? '' : `MAP=${id} `}npm run sight`,
+  };
+};
+const { map, data, paths } = open('campus');
 
-test('nothing in sight is left out, from anywhere people walk', () => {
-  const sight = new Sight(boxesOf(map), data()), solid = new World(map).sets[0];
-  const places = [...new Set(JSON.stringify(paths).match(/\[-?[\d.]+,-?[\d.]+,-?[\d.]+(?=,\d+\])/g))].map((p) => JSON.parse(`${p}]`)); // the feet
-  assert.ok(places.length > 500, 'places to look from');
-  let seed = 1, rays = 0, missed = 0;
-  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  for (const [x, y, z] of places) {
-    const eye = [x + 0.3, y + 0.3, z + 64], row = sight.from(...eye);
-    assert.ok(row, `nothing known of ${x}, ${y}, ${z}: ${stale}`);
-    for (let k = 0; k < 40; k++) {
-      const w = rnd() * 2 - 1, a = rnd() * 2 * Math.PI, r = Math.sqrt(1 - w * w), to = eye.map((v, i) => v + 9000 * [r * Math.cos(a), r * Math.sin(a), w][i]), t = solid.trace(eye, to, null);
-      if (t.fraction === 0 || t.fraction === 1) continue;
-      const hit = eye.map((v, i) => v + (to[i] - v) * t.fraction);
-      rays++;
-      if (!sees(row, sight.touched(hit, hit))) missed++;
+for (const id of Object.keys(MAPS).filter((id) => MAPS[id].fine)) {
+  const { map, data, paths, stale } = open(id);
+
+  test(`${id}: what is seen from where was computed for the walls that the map has now`, () => {
+    assert.equal(new Uint32Array(data(), 8, 1)[0], sightPrint(map), stale);
+  });
+
+  test(`${id}: nothing in sight is left out, from anywhere people walk`, () => {
+    const sight = new Sight(boxesOf(map), data()), solid = new World(map).sets[0];
+    const places = [...new Set(JSON.stringify(paths).match(/\[-?[\d.]+,-?[\d.]+,-?[\d.]+(?=,\d+\])/g))].map((p) => JSON.parse(`${p}]`)); // the feet
+    assert.ok(places.length > 500, 'places to look from');
+    let seed = 1, rays = 0, missed = 0;
+    const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    for (const [x, y, z] of places) {
+      const eye = [x + 0.3, y + 0.3, z + 64], row = sight.from(...eye);
+      assert.ok(row, `nothing known of ${x}, ${y}, ${z}: ${stale}`);
+      for (let k = 0; k < 40; k++) {
+        const w = rnd() * 2 - 1, a = rnd() * 2 * Math.PI, r = Math.sqrt(1 - w * w), to = eye.map((v, i) => v + 9000 * [r * Math.cos(a), r * Math.sin(a), w][i]), t = solid.trace(eye, to, null);
+        if (t.fraction === 0 || t.fraction === 1) continue;
+        const hit = eye.map((v, i) => v + (to[i] - v) * t.fraction);
+        rays++;
+        if (!sees(row, sight.touched(hit, hit))) missed++;
+      }
     }
-  }
-  assert.ok(rays > 10000);
-  assert.ok(missed / rays < 0.001, `${missed} of ${rays} walls are not drawn`);
-});
+    assert.ok(rays > 10000);
+    assert.ok(missed / rays < 0.001, `${missed} of ${rays} walls are not drawn`);
+  });
 
-test('nothing in sight is left out from the camera behind the player either, which goes where nobody stands', () => {
-  const sight = new Sight(boxesOf(map), data()), world = new World(map), solid = world.sets[0], chase = new ChaseCamera(), holes = [];
-  let seed = 3, views = 0;
-  const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
-  for (const [x, y, z] of Object.values(paths.routes).flat().filter((_, i) => i % 4 === 0)) for (let turn = 0; turn < 360; turn += 120) {
-    chase.reset();
-    const eye = chase.place(world, [x + 0.3, y + 0.3, z + 64], rnd() * 50 - 15, turn + rnd() * 120, 1), row = sight.from(...eye);
-    let rays = 0, missed = 0;
-    for (let k = 0; k < 40; k++) {
-      const w = rnd() * 2 - 1, a = rnd() * 2 * Math.PI, r = Math.sqrt(1 - w * w), to = eye.map((v, c) => v + 9000 * [r * Math.cos(a), r * Math.sin(a), w][c]), t = solid.trace(eye, to, null);
-      if (t.fraction === 0 || t.fraction === 1) continue;
-      const hit = eye.map((v, c) => v + (to[c] - v) * t.fraction);
-      rays++;
-      if (!sees(row, sight.touched(hit, hit))) missed++;
+  test(`${id}: nothing in sight is left out from the camera behind the player either, which goes where nobody stands`, () => {
+    const sight = new Sight(boxesOf(map), data()), world = new World(map), solid = world.sets[0], chase = new ChaseCamera(), holes = [];
+    let seed = 3, views = 0;
+    const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    for (const [x, y, z] of Object.values(paths.routes).flat().filter((_, i) => i % 4 === 0)) for (let turn = 0; turn < 360; turn += 120) {
+      chase.reset();
+      const eye = chase.place(world, [x + 0.3, y + 0.3, z + 64], rnd() * 50 - 15, turn + rnd() * 120, 1), row = sight.from(...eye);
+      let rays = 0, missed = 0;
+      for (let k = 0; k < 40; k++) {
+        const w = rnd() * 2 - 1, a = rnd() * 2 * Math.PI, r = Math.sqrt(1 - w * w), to = eye.map((v, c) => v + 9000 * [r * Math.cos(a), r * Math.sin(a), w][c]), t = solid.trace(eye, to, null);
+        if (t.fraction === 0 || t.fraction === 1) continue;
+        const hit = eye.map((v, c) => v + (to[c] - v) * t.fraction);
+        rays++;
+        if (!sees(row, sight.touched(hit, hit))) missed++;
+      }
+      views++;
+      if (missed > 1 && missed > rays * 0.05) holes.push(eye.map(Math.round).join(' '));
     }
-    views++;
-    if (missed > 1 && missed > rays * 0.05) holes.push(eye.map(Math.round).join(' '));
-  }
-  assert.ok(views > 5000);
-  assert.deepEqual(holes, [], 'cameras that see a hole');
-});
+    assert.ok(views > { campus: 5000, rennes: 1000 }[id], `${views} views`);
+    assert.deepEqual(holes, [], 'cameras that see a hole');
+  });
+}
 
 test('a room behind a wall is not drawn, and someone nowhere sees everything', () => {
   const sight = new Sight(boxesOf(map), data()), row = sight.from(0, -1500, 264), all = sight.boxes.count;

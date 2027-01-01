@@ -7,7 +7,7 @@ import { readFileSync } from 'node:fs';
 
 const root = pathToFileURL(new URL('..', import.meta.url).pathname);
 registerHooks({ resolve: (name, context, next) => next(name.startsWith('/shared/') ? new URL('.' + name, root + '/').href : name, context) });
-const { Answers } = await import('../client/answers.js');
+const { Answers, Deeds } = await import('../client/answers.js');
 
 class El {
   constructor() { this.kids = []; this.on = {}; this.hidden = true; this.classList = { toggle: (c, on) => { this.hidden = on; } }; }
@@ -72,6 +72,28 @@ test('the question stays over their head as long as one may answer; if they say 
   assert.ok(answers.on);
   assert.equal(answers.says(7, 'Bon. Je note « sans opinion ».', 3000), null);
   assert.ok(!answers.on);
+});
+
+test('when somebody else speaks to them, even to be asked the same thing, there is nothing left to press', () => {
+  const { el, sent, answers } = asked();
+  answers.letGo(8);
+  assert.ok(answers.on, 'that was about somebody else');
+  answers.letGo(7);
+  assert.equal(answers.says(7, ASK.s, 2000), null);
+  assert.ok(!answers.on && el.hidden && !answers.choose(0, 2000));
+  assert.deepEqual(sent, []);
+});
+
+test('what one has done is told until a student speaks of it, then never again', () => {
+  const sent = [], deeds = new Deeds((d) => sent.push(d));
+  deeds.tell();
+  deeds.did('pc');
+  deeds.did('foot');
+  deeds.spokenOf('pc');
+  deeds.tell(); // another visit to the campus
+  deeds.did('pc');
+  deeds.did('foot');
+  assert.deepEqual(sent, [['pc'], ['pc', 'foot'], ['foot'], ['foot']]);
 });
 
 test('every answer the server offers fits on a button of a narrow phone', () => {

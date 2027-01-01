@@ -721,6 +721,8 @@ pub struct People {
     pub met: BTreeMap<(u32, usize), Met>,
     /// what they all know of a player: see questions.rs
     pub visits: BTreeMap<u32, Visit>,
+    /// the players whose answer is no longer expected, and by whom: their page does not know yet
+    pub let_go: Vec<(u32, usize)>,
     /// how often they ask rather than tell: 1 in the game, and a test may have it always or never
     pub curiosity: f64,
     /// the newcomers being shown around, by the number of the player
@@ -768,6 +770,7 @@ impl People {
             told: HashMap::new(),
             met: BTreeMap::new(),
             visits: BTreeMap::new(),
+            let_go: vec![],
             curiosity: if town.curious { 1.0 } else { 0.0 },
             tours: BTreeMap::new(),
             kept: vec![],

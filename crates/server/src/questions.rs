@@ -31,6 +31,9 @@ pub struct Question {
     /// the places it is asked in; anywhere when there is none
     #[serde(default)]
     pub at: Vec<String>,
+    /// about lectures, exams and Thursday nights: a doctoral student would not ask it
+    #[serde(default)]
+    pub pupils: bool,
     pub ask: String,
     pub answers: Vec<Choice>,
 }
@@ -106,7 +109,8 @@ impl People {
     pub(crate) fn asks(&mut self, player: u32, i: usize, place: Option<&'static str>) -> bool {
         let asked = self.visits.get(&player).map(|v| &v.asked);
         let new = |k: &usize| asked.is_none_or(|a| !a.contains(k));
-        let all = || BOOK.questions.iter().enumerate();
+        let doctor = self.all[i].name == "Doctorant";
+        let all = || BOOK.questions.iter().enumerate().filter(|(_, q)| !(doctor && q.pupils));
         let here: Vec<_> =
             all().filter(|(k, q)| new(k) && place.is_some_and(|p| q.at.iter().any(|a| a == p))).map(|(k, _)| k).collect();
         let anywhere: Vec<_> = all().filter(|(k, q)| new(k) && q.at.is_empty()).map(|(k, _)| k).collect();
@@ -129,9 +133,10 @@ impl People {
     pub(crate) fn drop_questions(&mut self, player: u32, i: usize) {
         let mut left = vec![];
         for (id, visit) in &mut self.visits {
-            left.extend(visit.pending.take_if(|p| *id == player || p.person == i).map(|p| p.person));
+            left.extend(visit.pending.take_if(|p| *id == player || p.person == i).map(|p| (*id, p.person)));
         }
-        left.into_iter().filter(|j| *j != i).for_each(|j| self.wait_for(j, 0.0));
+        left.iter().filter(|(_, j)| *j != i).for_each(|(_, j)| self.wait_for(*j, 0.0));
+        self.let_go.extend(left);
     }
 
     /// The choice of a player, whose middle is at `o`, among those of the question that this person has just asked them.
@@ -160,6 +165,7 @@ impl People {
         }
         let i = p.person;
         visit.pending = None;
+        self.let_go.push((player, i));
         if !busy {
             self.wait_for(i, 0.0);
             if late {

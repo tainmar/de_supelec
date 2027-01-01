@@ -1369,6 +1369,70 @@ export const SCENARIOS = {
   // no timer that repeats and no connection is left behind, and of the meshes and pictures it drew, no more are still held
   // after twenty times than after ten: those it keeps for the next time, not one per game played. The campus itself
   // complains of a game that leaves something in the scene (client/games/index.js).
+  // The room of the « Trophée Ricard »: while one drinks, the campus rests and those who watch are people. Its rules and
+  // its screen are played in `relais`.
+  async room(phone, { shot, note, tell }) {
+    await phone.enter('Soif');
+    const step = 1000 / 60;
+    // who watches and who drinks, in the space of the table
+    const room = () => phone.page.evaluate(() => {
+      const S = window.__S, { stage, race } = S.games.get('relais').visit, all = [...S.people.all.values()];
+      const one = (b) => [b.root.position.x, b.root.position.z].map((v) => +v.toFixed(1));
+      return {
+        inhabitants: { bodies: all.filter((p) => p.body).length, shown: all.filter((p) => p.shown).length },
+        seats: stage.seats.map(one),
+        crowd: (stage.crowd?.all ?? []).map((c) => ({ role: c.spec.role, side: c.spec.side, look: c.body.look, at: one(c.body), tall: +c.body.headHigh.toFixed(2), turn: +c.body.root.rotation.y.toFixed(2),
+          walks: !!c.late, up: c.does?.up > 0 || c.does?.hop > 0, down: c.does?.droop > 0.1 || c.does?.clip === 'laugh', claps: c.does?.clap != null, heat: c.mood?.heat ?? 0, cup: !!c.cup?.shown })),
+        phone: !!stage.crowd?.phone.visible,
+      };
+    });
+    let at = null, kept = null, missed = null;
+    for (let i = 0; i < 2500; i++) {
+      const now = await phone.page.evaluate(glass);
+      if (now?.over) break;
+      if (!now) { await phone.frames(2, step); continue; }
+      if (now.left > 1 && now.late > 1) { await phone.frames(Math.max(1, Math.min(3, Math.floor(now.left))), step); continue; }
+      const last = !now.lesson && now.way, spoilt = last && now.glass === 2;
+      if (last && now.glass === 3 && !at) { // everybody has come in
+        at = await room();
+        const most = await phone.hide(); for (const [k, v] of Object.entries(most)) tell(k, v);
+        note(`the room of the relay: ${at.crowd.length} watch, ${most.draws} draw calls and ${most.triangles} triangles`);
+        await phone.frames(1, 0.001, { drawn: true }); await shot('room');
+      }
+      await sip(phone, spoilt ? 0 : now.way);
+      await phone.frames(3, step);
+      if (last && !spoilt && now.glass === 1) { await phone.frames(22, step); kept = await room(); await phone.frames(1, 0.001, { drawn: true }); await shot('kept'); }
+      if (spoilt) { await phone.frames(30, step); missed = await room(); await phone.frames(1, 0.001, { drawn: true }); await shot('missed'); }
+    }
+    assert.ok(at && kept && missed, 'the race was played to its fourth glass');
+    assert.deepEqual(at.inhabitants, { bodies: 0, shown: 0 }, 'nobody of the campus is drawn or kept in memory while one drinks');
+    const { crowd } = at, ours = (r) => r.crowd.filter((c) => c.side === 0), far = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1]);
+    assert.ok(crowd.length >= 8, `${crowd.length} watch the race`);
+    assert.ok(!crowd.some((c) => c.walks), 'by the fourth glass, everybody has found their place');
+    for (const role of ['bar', 'film', 'glass', 'late']) assert.ok(crowd.some((c) => c.role === role), `nobody is the one of « ${role} »`);
+    assert.ok(at.phone, 'the one who films holds a phone');
+    assert.ok(crowd.filter((c) => c.cup).length >= 2, 'some watch with a glass in the hand');
+    for (const what of ['tall', 'turn']) assert.equal(new Set(crowd.map((c) => c[what])).size, crowd.length, `two of them have the same ${what}: ${crowd.map((c) => c[what])}`);
+    for (const look of new Set(crowd.map((c) => c.look))) assert.ok(crowd.filter((c) => c.look === look).length <= 2, `${look} watches more than twice`);
+    assert.ok(crowd.some((c) => c.side === 1) && ours(at).length > crowd.length / 2, 'each team has its own');
+    // nobody in the table, in a drinker or in each other
+    const bodies = [...crowd.map((c) => c.at), ...at.seats];
+    for (const [i, a] of bodies.entries()) {
+      for (const b of bodies.slice(i + 1)) assert.ok(far(a, b) > 15, `two stand ${far(a, b).toFixed(0)} from each other, at ${a} and ${b}`);
+      if (i < crowd.length) assert.ok(Math.abs(a[0]) > 58 || Math.abs(a[1]) > 26, `somebody stands in the table, at ${a}`);
+    }
+    // the room follows the race: it lets go when a glass is handed over on the beat, and not when it is spoilt
+    assert.ok(ours(kept).filter((c) => c.up).length >= 2, 'a handover on the beat lifts nobody');
+    assert.ok(ours(missed).every((c) => !c.up) && ours(missed).filter((c) => c.down).length >= 2, 'a spoilt handover is cheered');
+    const heat = (r) => ours(r).reduce((sum, c) => sum + c.heat, 0) / ours(r).length;
+    assert.ok(heat(kept) > heat(missed) + 0.3, `the room is as loud for a spoilt handover (${heat(missed).toFixed(2)}) as for one on the beat (${heat(kept).toFixed(2)})`);
+    assert.ok(new Set(ours(kept).map((c) => `${c.claps}${c.up}${c.role}`)).size > 4, 'they all do the same thing');
+    await phone.page.evaluate(() => window.__S.games.leave());
+    await phone.settle(); await phone.frames(30, step);
+    const back = await phone.page.evaluate(() => { const S = window.__S; return { people: [...S.people.all.values()].filter((p) => p.body).length, stage: !!S.games.get('relais').visit?.stage }; });
+    assert.ok(back.people > 0, 'the people of the campus come back when one leaves the table');
+  },
+
   async games(phone, { note }) {
     // the address is /?game=football: an invitation
     await phone.until(() => /le match de foot t’attend/.test(document.getElementById('lobbyMsg').textContent), { seconds: 20 });
@@ -2822,4 +2886,4 @@ export const SCENARIOS = {
     assert.deepEqual(bad, []);
   },
 };
-export const OPTIONS = { mouse: { query: 'touch=0', touch: false, quality: 'low' }, football: { query: 'foot' }, upright: { query: 'foot' }, games: { query: 'game=football' }, match: { query: 'cs' }, bench: { query: 'bench', sharp: 2 }, quality: { quality: '', sharp: 3 }, objects: { touch: false }, newcomer: { newcomer: true }, company: { newcomer: true }, invitation: { newcomer: true } };
+export const OPTIONS = { mouse: { query: 'touch=0', touch: false, quality: 'low' }, football: { query: 'foot' }, upright: { query: 'foot' }, games: { query: 'game=football' }, room: { query: 'game=relais' }, match: { query: 'cs' }, bench: { query: 'bench', sharp: 2 }, quality: { quality: '', sharp: 3 }, objects: { touch: false }, newcomer: { newcomer: true }, company: { newcomer: true }, invitation: { newcomer: true } };

@@ -111,6 +111,7 @@ export class Crowd {
     if (spec.role === 'bar') { act.table = 1; act.rest = BAR; act.lean = -0.07; }
     if (spec.role === 'film') this.film(one, act);
     if (cup) this.drink(one, act, m, t);
+    Object.assign(one, { mood: m, does: act }); // for who checks the room
     b.pose(dt, act);
   }
 

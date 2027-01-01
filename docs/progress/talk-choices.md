@@ -1,10 +1,11 @@
 ---
 title: Choices in the bubbles, and people who know what one has done
-status: in-progress
+status: done
 priority: P2
 domain: story
 gpu: no
 assignee: JustinPar
+merged: 2027-01-01 04:45
 after: campus-dialogues
 files: crates/server/data/questions.json, crates/server/src/questions.rs, crates/server/src/people.rs, client/answers.js, client/people.js, client/main.js, client/quests.js
 ---
@@ -30,7 +31,14 @@ Written on top of `first-minute-crowd`. The lines of the people stay where they 
 
 - A student asks about the place once in two conversations, about anything once in three. Never during the tour of a newcomer, never at Rennes: nothing about Rennes is made up.
 - One has 14 seconds. Whoever walks off is let go, whoever says nothing hears a word about it, and somebody else who speaks to that student takes their place.
-- On a phone the answers are where « Parler » was: they ignore the first 450 ms, so that a second tap on « Parler » chooses nothing.
+- On a phone the answers are where « Parler » was: they ignore the first 450 ms each time they show, so that a second tap on « Parler » chooses nothing.
 - When somebody else speaks to the same student, the first one's answers go away: the server says so (`letgo`), since the next question may be the very same. The old computer, the pizza and the gate still come first: one can go to them without answering.
 - A doctoral student does not ask what a pupil would (`pupils` in the file).
 - The page tells what was achieved elsewhere (a match, a mini-game) when one comes back on the campus, until a student has spoken of it, then never again. It only earns a line: the server need not check it.
+
+## Proof
+
+- `crates/server/tests/questions.rs` (12 tests) and `test/answers.test.mjs` (8), and the scenario `questions` on an emulated phone: a question, its answers at four sizes of screen, one chosen with the stick held, one walked away from, one cut by somebody else, the old computer first, and a student who has heard of it.
+- The QA refused it once: with two visitors in front of the same student, the first one's buttons stayed and did nothing, 7 times out of 26. After the repair, 0 out of 26, and with two emulated phones each could answer.
+
+Not checked: a real iPhone, and the remarks on a football match, an exam or a Trophée Ricard really won.

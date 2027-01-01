@@ -2,7 +2,7 @@
 use crate::link::Link;
 use crate::people::{GIF, People, RENNES};
 use crate::room::Room;
-use serde_json::json;
+use serde_json::{Value, json};
 use sim::campus::{EAT_MS, GATES, LOOKS, PIZZA_REACH, Pc, find_pc, find_pizza};
 use sim::constants::T;
 use sim::maps::{CAMPUS, MAPS};
@@ -85,6 +85,9 @@ impl Room {
         let mut led: Vec<_> = campus.people.tours.keys().copied().collect();
         let first = (self.tick / 4) as usize % led.len().max(1);
         led.rotate_left(first);
+        for (id, p) in self.players.iter().filter(|(_, p)| p.alive) {
+            campus.people.give_up(*id, p.sim.origin);
+        }
         for id in led {
             let Some(p) = self.players.get_mut(&id) else { continue };
             let doors = &self.doors.all;
@@ -115,8 +118,35 @@ impl Room {
     pub fn talk(&mut self, id: u32, to: i32) {
         if let (Some(campus), Some(p)) = (&mut self.campus, self.players.get(&id)) {
             campus.people.met.retain(|(player, _), _| self.players.contains_key(player));
+            campus.people.visits.retain(|player, _| self.players.contains_key(player));
+            let before = campus.people.question_to(id).map(|q| q.until);
             campus.people.talk(id, to, p.sim.origin);
+            let asked = campus.people.question_to(id).filter(|q| Some(q.until) != before).map(|q| {
+                let answers: Vec<_> = q.question.answers.iter().map(|a| &a.say).collect();
+                json!({ "e": "ask", "n": q.person + 1, "s": q.question.ask, "a": answers, "until": num(q.until) })
+            });
+            if let (Some(asked), Some(p)) = (asked, self.players.get_mut(&id)) {
+                p.tell(asked); // the others only hear the question
+            }
             self.pass_on_words();
+        }
+    }
+
+    /// The answer of a player to what they have just been asked: which one of those they were given.
+    pub fn reply(&mut self, id: u32, to: &Value, choice: &Value) {
+        let number = |v: &Value| v.as_u64().and_then(|n| usize::try_from(n).ok());
+        let (Some(to), Some(choice)) = (number(to), number(choice)) else { return };
+        if let (Some(campus), Some(p)) = (&mut self.campus, self.players.get(&id)) {
+            campus.people.reply(id, to, choice, p.sim.origin);
+            self.pass_on_words();
+        }
+    }
+
+    /// What they say they have achieved since they came, in games that this room knows nothing of. It earns them a remark.
+    pub fn hear_of(&mut self, id: u32, deeds: &Value) {
+        let Some(campus) = self.campus.as_mut().filter(|_| self.players.contains_key(&id)) else { return };
+        for deed in deeds.as_array().into_iter().flatten().filter_map(Value::as_str).take(8) {
+            campus.people.heard_of(id, deed);
         }
     }
 

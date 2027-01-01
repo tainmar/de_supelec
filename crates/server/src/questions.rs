@@ -1,0 +1,165 @@
+//! What the students ask, and what they know of whoever they talk to: how they answered, and what they have just achieved.
+//! One answers with one of two or three words (client/answers.js). Everything is in data/questions.json: to add a question, a
+//! line there. What is known of a visitor is forgotten when they leave.
+use crate::people::People;
+use serde::Deserialize;
+use sim::campus::TALK_REACH;
+use sim::math::V3;
+use std::collections::{BTreeMap, BTreeSet};
+use std::sync::LazyLock;
+
+/// How long one has to answer, in ms.
+const PATIENCE: f64 = 14_000.0;
+/// How often a student asks rather than tells: about the place where they are, or about anything.
+const HERE: f64 = 0.5;
+const ANYWHERE: f64 = 0.3;
+/// Farther than that, one has walked away.
+const FAR: f64 = TALK_REACH + 60.0;
+
+#[derive(Deserialize)]
+pub struct Choice {
+    pub say: String,
+    /// what they reply, the first line at once
+    pub then: Vec<String>,
+    /// what they say when one comes back to them
+    #[serde(default)]
+    pub later: Option<String>,
+}
+
+#[derive(Deserialize)]
+pub struct Question {
+    /// the places it is asked in; anywhere when there is none
+    #[serde(default)]
+    pub at: Vec<String>,
+    pub ask: String,
+    pub answers: Vec<Choice>,
+}
+
+#[derive(Deserialize)]
+pub struct Book {
+    pub questions: Vec<Question>,
+    /// to whoever does not answer
+    pub silence: Vec<String>,
+    /// about what a player has just achieved: a quest (shared/quests.js), or the old computer found
+    pub deeds: BTreeMap<String, Vec<Vec<String>>>,
+}
+
+pub static BOOK: LazyLock<Book> =
+    LazyLock::new(|| serde_json::from_str(include_str!("../data/questions.json")).expect("data/questions.json"));
+
+pub struct Pending {
+    /// who waits for an answer
+    pub person: usize,
+    pub question: &'static Question,
+    pub until: f64,
+}
+
+/// What the people know of a player.
+#[derive(Default)]
+pub struct Visit {
+    pub pending: Option<Pending>,
+    /// the questions they were asked, by anybody
+    asked: BTreeSet<usize>,
+    /// what somebody has to say when they come back
+    later: BTreeMap<usize, &'static str>,
+    /// what they have achieved and nobody has talked to them about; then all they have achieved
+    news: Vec<&'static str>,
+    deeds: BTreeSet<&'static str>,
+}
+
+impl People {
+    /// What a player has to answer.
+    pub fn question_to(&self, player: u32) -> Option<&Pending> {
+        self.visits.get(&player)?.pending.as_ref()
+    }
+
+    /// They have just achieved that. It changes nothing but what one student says to them, once.
+    pub fn heard_of(&mut self, player: u32, deed: &str) {
+        let Some((deed, _)) = BOOK.deeds.get_key_value(deed) else { return };
+        let visit = self.visits.entry(player).or_default();
+        if visit.deeds.insert(deed) {
+            visit.news.push(deed);
+        }
+    }
+
+    /// What a student starts with because they know whom they talk to.
+    pub(crate) fn knows(&mut self, player: u32, i: usize, back: bool) -> Option<&'static [String]> {
+        let visit = self.visits.get_mut(&player).filter(|_| self.curiosity > 0.0)?;
+        if visit.news.is_empty() || visit.later.contains_key(&i) && back {
+            return None;
+        }
+        let deed = visit.news.remove(0);
+        Some(self.story(&BOOK.deeds[deed]))
+    }
+
+    /// The last word on what a player had answered them, when they come back.
+    pub(crate) fn recalls(&mut self, player: u32, i: usize) -> Option<&'static str> {
+        self.visits.get_mut(&player)?.later.remove(&i)
+    }
+
+    /// Whether this student asks them something, at that place.
+    pub(crate) fn asks(&mut self, player: u32, i: usize, place: Option<&'static str>) -> bool {
+        let asked = self.visits.get(&player).map(|v| &v.asked);
+        let new = |k: &usize| asked.is_none_or(|a| !a.contains(k));
+        let all = || BOOK.questions.iter().enumerate();
+        let here: Vec<_> =
+            all().filter(|(k, q)| new(k) && place.is_some_and(|p| q.at.iter().any(|a| a == p))).map(|(k, _)| k).collect();
+        let anywhere: Vec<_> = all().filter(|(k, q)| new(k) && q.at.is_empty()).map(|(k, _)| k).collect();
+        let janet = place == Some("Amphi Janet"); // where they talk of nothing but Janet
+        let k = [(here, HERE), (anywhere, if janet { 0.0 } else { ANYWHERE })].into_iter().find_map(|(some, luck)| {
+            let wants = !some.is_empty() && (self.chance)() < luck * self.curiosity;
+            wants.then(|| some[((self.chance)() * some.len() as f64) as usize % some.len()])
+        });
+        let Some(k) = k else { return false };
+        let (question, until) = (&BOOK.questions[k], self.time + PATIENCE);
+        let visit = self.visits.entry(player).or_default();
+        visit.asked.insert(k);
+        visit.pending = Some(Pending { person: i, question, until });
+        self.wait_for(i, until);
+        self.say(i, &question.ask);
+        true
+    }
+
+    /// This player speaks to this student: what either was waiting for is off. They would rather talk of something else.
+    pub(crate) fn drop_questions(&mut self, player: u32, i: usize) {
+        let mut left = vec![];
+        for (id, visit) in &mut self.visits {
+            left.extend(visit.pending.take_if(|p| *id == player || p.person == i).map(|p| p.person));
+        }
+        left.into_iter().filter(|j| *j != i).for_each(|j| self.wait_for(j, 0.0));
+    }
+
+    /// The choice of a player, whose middle is at `o`, among those of the question that this person has just asked them.
+    pub fn reply(&mut self, player: u32, id: usize, choice: usize, o: V3) {
+        let Some(visit) = self.visits.get_mut(&player) else { return };
+        let Some(p) = visit.pending.as_ref().filter(|p| p.person + 1 == id) else { return };
+        let (person, late) = (p.person, self.time >= p.until);
+        let Some(choice) = p.question.answers.get(choice).filter(|_| !late && self.all[person].within(o, FAR)) else { return };
+        visit.pending = None;
+        match &choice.later {
+            Some(line) => visit.later.insert(person, line),
+            None => visit.later.remove(&person),
+        };
+        self.interrupt(person);
+        self.tells(person, &choice.then);
+    }
+
+    /// Whoever walks away is let go. Whoever only stands there is told something, and that is all.
+    pub(crate) fn give_up(&mut self, player: u32, o: V3) {
+        let Some(visit) = self.visits.get_mut(&player) else { return };
+        let Some(p) = &visit.pending else { return };
+        let (person, late) = (&self.all[p.person], self.time >= p.until);
+        let busy = person.guide || person.afraid(self.time); // with a newcomer, or running away
+        if !late && !busy && person.within(o, FAR) {
+            return;
+        }
+        let i = p.person;
+        visit.pending = None;
+        if !busy {
+            self.wait_for(i, 0.0);
+            if late {
+                self.speak(i, &BOOK.silence);
+            }
+        }
+    }
+}

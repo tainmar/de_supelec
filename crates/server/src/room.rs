@@ -1733,6 +1733,8 @@ impl Room {
             "answers" => self.grade_exam(id, &msg["a"]),
             "guide" => self.guide(id, truthy(&msg["no"])),
             "talk" => self.talk(id, msg["n"].as_f64().map_or(0, int32)),
+            "reply" => self.reply(id, &msg["n"], &msg["a"]),
+            "deeds" => self.hear_of(id, &msg["d"]),
             "pizza" => self.take_slice(id),
             "ping" => {
                 if let Some(rtt) = msg["rtt"].as_f64() {

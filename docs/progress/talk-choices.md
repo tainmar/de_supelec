@@ -1,13 +1,15 @@
 ---
 title: Choices in the bubbles, and people who know what one has done
-status: ready
+status: in-progress
 priority: P2
 domain: story
 gpu: no
-assignee: none
+assignee: JustinPar
 after: campus-dialogues
-files: crates/server/data/lines.json, crates/server/src/people.rs, client/people.js, client/hud.js, client/touch.js
+files: crates/server/data/questions.json, crates/server/src/questions.rs, crates/server/src/people.rs, client/answers.js, client/people.js, client/main.js, client/quests.js
 ---
+
+**The goal it serves:** a campus that is pleasant, with people to meet and not only lines to read.
 
 ## What the player will see
 
@@ -24,4 +26,4 @@ Somebody asks a question, and one answers with one of two or three words under t
 
 ## Where it stands
 
-Not started. The lines, the conversations and the memory of the people are done in `campus-dialogues`; the quests of `phone-quests` can use the same bubbles.
+Written on top of `first-minute-crowd`. The lines of the people stay where they are: the questions have a file of their own.

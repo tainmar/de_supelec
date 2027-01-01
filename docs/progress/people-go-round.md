@@ -1,11 +1,12 @@
 ---
 title: Nobody walks through somebody else
-status: in-progress
+status: done
 priority: P3
 domain: gameplay
 gpu: no
+merged: 2027-01-01 08:22
 assignee: JustinPar
-files: crates/server/src/people.rs, crates/server/src/guide.rs, crates/server/tests/day.rs, crates/server/tests/campus.rs, tools/map/paths.mjs, maps/campus.paths.json, maps/rennes.paths.json, test/people.test.mjs
+files: crates/server/src/people.rs, crates/server/src/guide.rs, crates/server/tests/day.rs, crates/server/tests/campus.rs, tools/map/paths.mjs, maps/campus.paths.json, maps/rennes.paths.json, client/people.js, test/people.test.mjs, test/guide.test.mjs
 ---
 
 **The goal it serves:** a living campus: one that holds when one stops and watches.
@@ -46,4 +47,13 @@ Friends who walk together catch up with each other a little faster (1.8 times th
 
 Two tests judged a single day drawn at random, and could fail after any change of the ways: `friends_do_not_lose_each_other` looks at sixteen days, `friends_talk_while_they_walk` at eight, with the same limits.
 
+**Found by the whole check.** With other ways the draws of the campus change, and two newcomers arrived at its west side: the guide of the second stopped in front of the guide of the first, and « Parler » spoke to the wrong one, who had nothing to say. That could happen before as well. The button now prefers who came for this player, when they look that way (`nearest` in `client/people.js`).
+
 **Left.** A few more small zigzags than before (41 in ten days, 31 before), and friends who run a little more often to catch up. Fewer people go through the south door and the one of the stairs: it was not explained, and may come from the spots taken out.
+
+## Proof
+
+- New tests, each of which failed before what it goes with: `whoever_walks_goes_round_somebody_who_stands_in_their_way` in `crates/server/tests/campus.rs`; « those who stop to talk leave the way to those who go elsewhere » in `test/people.test.mjs`; nobody within 30 units of a character who always stands there, in `crates/server/tests/day.rs`; two newcomers with a guide each, in `test/guide.test.mjs`.
+- The QA refused it once and accepted it the second time: fun 4, readability 4, graphics 4, stability 4. It then saw people stand against a character, which is repaired since.
+- `npm run check -- --gpu --against origin/dev`: 63 of 64 steps, 301 draws, 285,000 triangles, 245.8 MB of textures, 10.2 MB to download. The one that failed is `company`, the two newcomers above: it passes since the repair, with `newcomer`, `questions` and `crowd`.
+- Not checked: a real phone.

@@ -2,6 +2,7 @@
 // is painted where it is before its bones bend it, in centimetres. All the bodies share the same skeleton and the same pose there:
 // arms half raised, knees at 50, hips at 90, shoulders at 143.
 import * as THREE from '/vendor/three.module.js';
+import { paper } from '../render/memory.js';
 import { dressBody } from '../render/evening.js';
 
 // shirt, its pattern, trims, shorts, socks, shoes
@@ -16,9 +17,9 @@ const KEEPERS = [
 const NUMBERS = [1, 10, 7, 9, 5]; // by place in the team, the goalkeeper first
 
 export function canvas(w, h, draw) {
-  const c = Object.assign(document.createElement('canvas'), { width: w, height: h });
-  draw(c.getContext('2d'), w, h);
-  const t = new THREE.CanvasTexture(c);
+  const c = paper(w, h);
+  draw(c, w, h);
+  const t = new THREE.CanvasTexture(c.canvas);
   t.colorSpace = THREE.SRGBColorSpace;
   t.anisotropy = 8;
   return t;

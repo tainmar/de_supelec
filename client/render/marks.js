@@ -2,6 +2,7 @@
 // earth. All the marks of a kind are drawn in one go. They lighten and darken the wall instead of painting over it, so that
 // they take its light: grey 0.5 changes nothing.
 import * as THREE from '/vendor/three.module.js';
+import { paper } from './memory.js';
 import { FACE_INTS, FACE_FLOATS } from '/shared/mapdata.js';
 import { baseTextureName } from './textures.js';
 import { PHOTO } from './materials.js';
@@ -122,10 +123,10 @@ function cracks(c, r, n, from, to, color, width) {
 }
 
 function picture(kind, seed) {
-  const cv = Object.assign(document.createElement('canvas'), { width: 128, height: 128 }), c = cv.getContext('2d');
+  const c = paper(128, 128);
   if (kind !== 'glass') { c.fillStyle = 'rgb(128,128,128)'; c.fillRect(0, 0, 128, 128); }
   PICTURES[kind](c, rng(seed * 977 + 5));
-  const t = new THREE.CanvasTexture(cv);
+  const t = new THREE.CanvasTexture(c.canvas);
   t.colorSpace = THREE.NoColorSpace;
   t.anisotropy = 4;
   return t;

@@ -3,6 +3,7 @@
 // larger sprays far away.
 import * as THREE from '/vendor/three.module.js';
 import { crown } from '/shared/mapdata.js';
+import { paper } from './memory.js';
 import { photoMaterial } from './materials.js';
 import { HAZE } from './surface.js';
 import { SUN_GLSL } from './sun.js';
@@ -122,9 +123,7 @@ export function grow(kind, { limbs, boughs, sprays, spray, needles }, seed, thin
 
 // Two sprays side by side, growing upwards: broad lobed leaves along a twig, and needles.
 function leafSheet() {
-  const S = 512, cv = document.createElement('canvas'), r = rng(31);
-  cv.width = S * 2; cv.height = S;
-  const c = cv.getContext('2d');
+  const S = 512, c = paper(S * 2, S), r = rng(31);
   c.lineCap = 'round';
   const leaf = (x, y, a, len) => {
     c.save(); c.translate(x, y); c.rotate(a);

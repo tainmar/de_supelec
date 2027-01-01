@@ -1,5 +1,6 @@
 // Small objects carried by people. In the space of the body, y up, -z forward.
 import * as THREE from '/vendor/three.module.js';
+import { paper } from '../render/memory.js';
 import { mergeGeometries } from '/vendor/jsm/utils/BufferGeometryUtils.js';
 
 // Seen from afar, the same shapes with fewer sides.
@@ -42,9 +43,7 @@ function keys(add) {
 }
 
 function pint() {
-  const canvas = document.createElement('canvas');
-  canvas.width = 256; canvas.height = 160;
-  const c = canvas.getContext('2d'), amber = c.createLinearGradient(0, 0, 0, 160);
+  const c = paper(256, 160), amber = c.createLinearGradient(0, 0, 0, 160);
   for (const [at, color] of [[0, '#fffefa'], [0.14, '#ffeec5'], [0.15, '#efa31c'], [0.63, '#b64906'], [0.91, '#ffb326'], [0.92, '#957651'], [1, '#e6f4f4']]) amber.addColorStop(at, color);
   c.fillStyle = amber; c.fillRect(0, 0, 256, 160);
   c.fillStyle = '#fff7';
@@ -55,7 +54,7 @@ function pint() {
   c.fillStyle = '#bb102b'; c.fillRect(-40, -15, 80, 30);
   c.fillStyle = '#fff'; c.font = 'bold 19px serif'; c.textAlign = 'center';
   c.fillText('Kronenbourg', 0, 6, 74);
-  const map = new THREE.CanvasTexture(canvas);
+  const map = new THREE.CanvasTexture(c.canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   const glass = new THREE.Mesh(new THREE.CylinderGeometry(1.94, 1.37, 7.3, 24, 1, true), new THREE.MeshStandardMaterial({ map, roughness: 0.21 }));
   const foam = new THREE.Mesh(new THREE.CylinderGeometry(1.86, 1.88, 0.26, 24), new THREE.MeshStandardMaterial({ color: '#fff7df' }));

@@ -7,7 +7,7 @@
 // vivid one that would dye a whole room: the eye gets used to it, a picture does not.
 
 import * as THREE from '/vendor/three.module.js';
-import { pictureSentOnce } from './memory.js';
+import { paper, pictureSentOnce } from './memory.js';
 import { packed, fill } from './packed.js';
 import { isCampus, drawCampus, N as DRAWN } from './campus.js';
 import { MEANS } from './packed-list.js';
@@ -121,14 +121,12 @@ Object.assign(PHOTO, {
 // A soft footprint on a horizontal surface. It goes underneath the glass
 // and is batched with the other contact shadows in this part of the map.
 export function contactShadow() {
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 64;
-  const c = canvas.getContext('2d'), g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
+  const c = paper(64, 64), g = c.createRadialGradient(32, 32, 0, 32, 32, 32);
   g.addColorStop(0, 'rgba(25, 12, 4, .94)');
   g.addColorStop(0.52, 'rgba(25, 12, 4, .65)');
   g.addColorStop(1, 'rgba(25, 12, 4, 0)');
   c.fillStyle = g; c.fillRect(0, 0, 64, 64);
-  return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(canvas), transparent: true, depthWrite: false });
+  return new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c.canvas), transparent: true, depthWrite: false });
 }
 
 // What the objects use beside its plain colours.

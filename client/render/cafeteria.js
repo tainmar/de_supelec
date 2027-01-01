@@ -1,6 +1,7 @@
 // Moving parts only. The timber door leaf is the actual func_door mesh.
 // The cups and machines are batched with the rest of the counter.
 import * as THREE from '/vendor/three.module.js';
+import { paper } from './memory.js';
 import { POUR_MS } from '/shared/cafeteria.js';
 
 function material(color) { return new THREE.MeshBasicMaterial({ color }); }
@@ -13,10 +14,9 @@ function mesh(parent, geometry, mat, x, y, z) {
 }
 
 function canvasMap(w, h, draw) {
-  const c = document.createElement('canvas');
-  c.width = w; c.height = h;
-  draw(c.getContext('2d'));
-  const texture = new THREE.CanvasTexture(c);
+  const c = paper(w, h);
+  draw(c);
+  const texture = new THREE.CanvasTexture(c.canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
 }

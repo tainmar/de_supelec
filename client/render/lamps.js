@@ -1,14 +1,14 @@
 // Light fittings. The map lights its rooms with bare point lights: hang on the ceiling above each of them what the real
 // school has there. Louvred trays in the rooms, glowing domes in the south hall, flush square panels in the corridors.
 import * as THREE from '/vendor/three.module.js';
+import { paper } from './memory.js';
 
 const TILE = 24; // ceiling tiles of the corridors: see tileCeiling in campus.js
 
 function canvasTexture(w, h, draw, aniso) {
-  const cv = document.createElement('canvas');
-  cv.width = w; cv.height = h;
-  draw(cv.getContext('2d'));
-  const map = new THREE.CanvasTexture(cv);
+  const c = paper(w, h);
+  draw(c);
+  const map = new THREE.CanvasTexture(c.canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.anisotropy = aniso;
   return map;

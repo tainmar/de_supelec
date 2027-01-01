@@ -1,5 +1,6 @@
 // A slice of pizza in somebody's hand, and how it goes down. See shared/campus.js for how long it takes.
 import * as THREE from '/vendor/three.module.js';
+import { paper } from './memory.js';
 import { EAT_MS } from '/shared/campus.js';
 import { drawPizza } from './pizza-top.js';
 
@@ -25,9 +26,9 @@ export const biteOf = (left) => ({ at: new THREE.Vector3(LIPS[0], LIPS[1], LIPS[
 
 let parts = null;
 function build() {
-  const canvas = Object.assign(document.createElement('canvas'), { width: 256, height: 256 });
-  drawPizza(canvas.getContext('2d'), 128, 128, 128, true);
-  const map = new THREE.CanvasTexture(canvas);
+  const c = paper(256, 256);
+  drawPizza(c, 128, 128, 128, true);
+  const map = new THREE.CanvasTexture(c.canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   map.repeat.set(1 / (2 * R), 1 / (2 * R)); // the texture coordinates are the positions
   map.offset.set(0.5, 0.5);

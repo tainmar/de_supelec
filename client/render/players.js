@@ -8,7 +8,7 @@ import { GLTFLoader } from '/vendor/jsm/loaders/GLTFLoader.js';
 import { RoundedBoxGeometry } from '/vendor/jsm/geometries/RoundedBoxGeometry.js';
 import * as SkeletonUtils from '/vendor/jsm/utils/SkeletonUtils.js';
 import { EQUIPMENT_FLAGS as F, WEAPONS } from '/shared/constants.js';
-import { pictureSentOnce } from './memory.js';
+import { paper, pictureSentOnce } from './memory.js';
 import { packed, fill, arrived, cutOrWrong } from './packed.js';
 import { evening, dressBody, castShadow, otherColours } from './evening.js';
 import { outfit, build, PLACES, COOK } from './looks.js';
@@ -246,11 +246,11 @@ let shadowMesh = null;
 export function footShadow() {
   if (evening) return castShadow();
   if (!shadowMesh) {
-    const c = Object.assign(document.createElement('canvas'), { width: 64, height: 64 }), x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 31);
+    const x = paper(64, 64), g = x.createRadialGradient(32, 32, 2, 32, 32, 31);
     g.addColorStop(0, 'rgba(0,0,0,.62)'); g.addColorStop(0.45, 'rgba(0,0,0,.34)'); g.addColorStop(1, 'rgba(0,0,0,0)');
     x.fillStyle = g; x.fillRect(0, 0, 64, 64);
     const geo = new THREE.PlaneGeometry(38, 38).rotateX(-Math.PI / 2).translate(0, 0.7, 0);
-    shadowMesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
+    shadowMesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(x.canvas), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
     shadowMesh.renderOrder = 1;
   }
   return shadowMesh.clone();

@@ -1088,10 +1088,9 @@ export class WorldRenderer {
   // The belt runs from left to right: pizzas go in frozen and come out cooked.
   addPizzaOven() {
     const canvas = (w, h, draw) => {
-      const cv = document.createElement('canvas');
-      cv.width = w; cv.height = h;
-      draw(cv.getContext('2d'));
-      const map = new THREE.CanvasTexture(cv);
+      const c = paper(w, h);
+      draw(c);
+      const map = new THREE.CanvasTexture(c.canvas);
       map.colorSpace = THREE.SRGBColorSpace;
       map.anisotropy = Math.min(8, this.maxAniso);
       return map;

@@ -1,20 +1,19 @@
 // Short-lived visual effects: tracers, bullet holes, sparks, blood, glass shards, explosions.
 
 import * as THREE from '/vendor/three.module.js';
+import { paper } from './memory.js';
 import { q2t } from './world.js';
 import { Marks, CHIPS, rng } from './marks.js';
 
 function dotTexture(inner, outer) {
-  const c = document.createElement('canvas');
-  c.width = c.height = 32;
-  const ctx = c.getContext('2d');
+  const ctx = paper(32, 32);
   const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 16);
   g.addColorStop(0, inner);
   g.addColorStop(0.55, inner);
   g.addColorStop(1, outer);
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 32, 32);
-  const t = new THREE.CanvasTexture(c);
+  const t = new THREE.CanvasTexture(ctx.canvas);
   t.colorSpace = THREE.NoColorSpace;
   return t;
 }
@@ -26,9 +25,7 @@ const Y_UP = new THREE.Vector3(0, 1, 0);
 let _flashTex = null;
 export function flashTexture() {
   if (_flashTex) return _flashTex;
-  const c = document.createElement('canvas');
-  c.width = c.height = 64;
-  const ctx = c.getContext('2d');
+  const ctx = paper(64, 64);
   const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
   g.addColorStop(0, 'rgba(255,255,230,1)');
   g.addColorStop(0.3, 'rgba(255,200,90,0.9)');
@@ -41,7 +38,7 @@ export function flashTexture() {
     ctx.lineTo(32 + Math.cos(a) * r, 32 + Math.sin(a) * r);
   }
   ctx.fill();
-  _flashTex = new THREE.CanvasTexture(c);
+  _flashTex = new THREE.CanvasTexture(ctx.canvas);
   _flashTex.colorSpace = THREE.NoColorSpace;
   return _flashTex;
 }

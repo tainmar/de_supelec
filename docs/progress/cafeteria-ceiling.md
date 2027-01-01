@@ -1,11 +1,11 @@
 ---
 title: A white ceiling in the cafeteria
-status: ready
+status: in-progress
 priority: P3
 domain: graphics
 gpu: no
-assignee: none
-files: client/render/materials.js, client/render/interior.js
+assignee: JustinPar
+files: client/render/materials.js, tools/check/scenarios.mjs
 ---
 
 ## What the player will see

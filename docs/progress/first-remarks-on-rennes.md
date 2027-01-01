@@ -10,7 +10,7 @@ files: maps/src/rennes.map, maps/src/cafeteria.map, maps/*.dsm, client/assets/li
 
 ## What the player will see
 
-In the gym of Rennes, the two hoops hang on the wall with their rim at 3.05 m. They were on the floor. Under the stairs of the basement at Gif, the sign of a club is gone: there is a plain wall. The large windows of the Mesny lecture theatre, and those at the sides of both terraces, have the same bars as those of Ferrié.
+In the gym of Rennes, the two hoops hang on the wall with their rim at 3.05 m. They were on the floor. Under the stairs of the basement at Gif, the sign of a club is gone: there is a plain wall. The large windows of the Mesny lecture theatre, and those under the canopies, have the same bars as those of Ferrié.
 
 ## Done when
 
@@ -25,7 +25,7 @@ Asked by a collaborator, who tried the version about to go online on a phone. Th
 
 The wall keeps the faces and the grid of light of the sign: `maps/campus.light` and the light by Blender are those of before. The light of Rennes is computed again, since the hoops cast a shadow.
 
-The bars of the windows are found by rule (`client/render/trim.js`): where the front stops under an opening and starts again over it. The rule gave up as soon as a pier stood between the two, and did not know the bare concrete at the sides of the terraces. Eight windows of sixteen had none. The version online has the same fault. The light by Blender was computed without these bars: they will cast their shadow when the light of Gif is next computed, for the north entrance.
+The bars of the windows are found by rule (`client/render/trim.js`): where the front stops under an opening and starts again over it. The rule gave up as soon as a pier stood between the two, and did not know the bare or painted concrete under the canopies. Nine windows of seventeen had none. The version online has the same fault. The light by Blender was computed without these bars: they will cast their shadow when the light of Gif is next computed, for the north entrance.
 
 ![The Mesny lecture theatre from the south, before and after](img/mesny-windows.webp)
 

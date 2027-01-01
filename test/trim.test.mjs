@@ -211,3 +211,21 @@ test('no trim stands in front of a sign, nor level with it', () => {
   }
   assert.deepEqual([...hidden], []);
 });
+
+test('every large window of the lecture theatres has its bars, also where a pier stands between two of them', () => {
+  const bars = [...corners()].filter(({ name }) => name === 'bronze').map(({ p }) => p);
+  let seen = 0;
+  for (const { classname, model } of map.entities) {
+    if (classname !== 'func_wall' || !model) continue;
+    const { firstbrush, numbrushes } = map.models[+model.slice(1)];
+    for (let i = firstbrush; i < firstbrush + numbrushes; i++) {
+      const box = [...map.brushBounds.subarray(i * 6, i * 6 + 6)], lo = box.slice(0, 3), hi = box.slice(3);
+      if (hi[2] - lo[2] !== 88 || hi[1] > -1085) continue; // north of there, the map has put some of the frames itself
+      const along = hi[0] - lo[0] > hi[1] - lo[1] ? 0 : 1, here = bars.filter((p) => p.every((v, c) => v > lo[c] - 25 && v < hi[c] + 25)).map((p) => p[along]).sort((a, b) => a - b);
+      const gaps = [lo[along], ...here, hi[along]].map((v, k, list) => (k ? v - list[k - 1] : 0));
+      assert.ok(Math.max(...gaps) < 75, `the pane at ${box} has ${Math.round(Math.max(...gaps))} without a bar`);
+      seen++;
+    }
+  }
+  assert.equal(seen, 16);
+});

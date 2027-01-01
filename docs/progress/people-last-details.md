@@ -1,12 +1,13 @@
 ---
 title: People, what is left of the small details
-status: in-progress
+status: done
 priority: P3
 domain: graphics
 gpu: no
 assignee: tainmar
 files: client/people.js, client/render/players.js, client/render/looks.js, crates/server/src/people.rs
 after: people-leftovers
+merged: 2027-01-01 14:20
 ---
 
 ## What the player will see
@@ -27,7 +28,7 @@ People who arrive, pass and answer without anything that looks wrong.
 
 Repaired:
 
-- **Copies of one body.** At 3 Mbit/s `dev` was already right: one person in the body of another, among fourteen. At 1.6 Mbit/s, seven to nine people were copies of the player, for more than thirty seconds. While their own body is on the way, no more than two people in sight now take the same one; the others come a little later.
+- **Copies of one body.** At 3 Mbit/s the game was already right: one person in the body of another, among fourteen. At 1.6 Mbit/s, seven to nine people were copies of the player, for more than thirty seconds. While their own body is on the way, no more than two people in sight now take the same one; the others come a little later.
 - **Files lost on the way.** `moves.glb`, `gestures.glb` and the places of the clothes are asked for again: after one second, two, four, then every fifteen.
 - **A body that does not come** is asked for again ten seconds later, and leaves its turn to the others. It was asked for again at once, and held them up.
 - **Names.** Each student has a first name and their year (« Julie, 2A »), and no two of a campus share one. They are first names usual at that age, nobody's in particular: to be changed in `HER` and `HIS` of `people.rs` if former students prefer others.

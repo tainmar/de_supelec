@@ -11,7 +11,7 @@ asked: 2027-01-01 12:00
 
 ## What the player will see
 
-À essayer sur la version qui suivra la prochaine mise en ligne de `dev` (commit `8dc7a5b` du 1er janvier ou plus récent). Ce bilan porte sur ce que `dev` a reçu depuis le sixième point : `first-tap-lost`, `grey-ground-first`, `people-go-round`, `after-a-cut`, `student-cars-finish`, `slab-outline`, `people-leftovers` et les barreaux des amphis.
+À essayer sur la version en ligne depuis le 1er janvier après-midi. Ce bilan porte sur ce qui est arrivé depuis le sixième point : `first-tap-lost`, `grey-ground-first`, `people-go-round`, `after-a-cut`, `student-cars-finish`, `slab-outline`, `people-leftovers`, `people-last-details` et les barreaux des amphis.
 
 | Essai | Avant | Après |
 |---|---|---|
@@ -21,6 +21,8 @@ asked: 2027-01-01 12:00
 | Une coupure de réseau à la fin d'un match | on ne savait pas qui avait gagné | [on l'apprend en revenant](img/who-won.webp) |
 | Le bord de la piste d'athlétisme | [un trait noir](img/slab-outline.webp) | [la pelouse monte jusqu'au bord](img/slab-outline.webp) |
 | Les vêtements des étudiants et des cantinières | [des vestes en jean roses, des bottes de la couleur du pantalon](img/people-leftovers.webp) | [chaque chose a sa couleur](img/people-leftovers.webp) |
+| Parler à un étudiant | « Élève de 1A », comme les autres | chacun a un prénom et son année |
+| Les voisins assis dans un amphi | « Passer un examen », même à côté de quelqu'un | [on leur parle](img/people-last-details-amphi.webp) |
 | Les voitures du parking | des formes plus simples, sans poignées ni essuie-glaces | [le A rouge, et trois modèles plus soignés](img/student-cars-finish.webp) |
 
 ## Done when

@@ -151,7 +151,7 @@ export function fixJunctions(faces) {
       for (let x = lo[0]; x <= hi[0]; x++) for (let y = lo[1]; y <= hi[1]; y++) for (let z = lo[2]; z <= hi[2]; z++) for (const p of grid.get(key(x, y, z)) || []) {
         const r = sub(p, a), t = dot(r, u);
         if (t < 0.05 || t > len - 0.05) continue;
-        if (Math.hypot(r[0] - u[0] * t, r[1] - u[1] * t, r[2] - u[2] * t) < 0.03) on.push([t, p]);
+        if (Math.hypot(r[0] - u[0] * t, r[1] - u[1] * t, r[2] - u[2] * t) < 0.05) on.push([t, p]);
       }
       w.push(a, ...on.sort((p, q) => p[0] - q[0]).map((x) => x[1]).filter((p, k, l) => !k || !near(p, l[k - 1])));
     }

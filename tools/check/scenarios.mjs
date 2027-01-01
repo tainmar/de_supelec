@@ -731,6 +731,7 @@ export const SCENARIOS = {
 
     await phone.stand([-768, -1568, 266], -90);
     assert.equal(await text(phone, '.t-action'), 'Passer un examen');
+    await phone.seconds(0.5); // one reads it
     await phone.tap('.t-action');
     await phone.page.locator('#examBody button').first().tap();
     await phone.frames(10);

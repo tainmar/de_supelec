@@ -36,6 +36,9 @@ export class Answers {
     return null;
   }
 
+  // Somebody else spoke to them, or they ran away: no answer is expected any more.
+  letGo(n) { if (this.asked?.n === n) this.close(); }
+
   // Each picture. me: where one is; them: where the one who asks is, if they are to be seen. busy: something else is on the screen
   update(now, me, them, busy) {
     if (!this.asked) return;
@@ -57,4 +60,13 @@ export class Answers {
   show(on) {
     if (on !== this.shown) this.el.classList.toggle('hidden', !(this.shown = on));
   }
+}
+
+// What one has achieved since the page was opened, for the students to speak of: each thing once, whatever one does again.
+export class Deeds {
+  // send(ids): tells the server all that nobody has spoken of yet
+  constructor(send) { Object.assign(this, { send, news: new Set(), told: new Set() }); }
+  did(id) { if (!this.told.has(id)) { this.news.add(id); this.tell(); } }
+  tell() { if (this.news.size) this.send([...this.news]); }
+  spokenOf(id) { this.news.delete(id); this.told.add(id); }
 }

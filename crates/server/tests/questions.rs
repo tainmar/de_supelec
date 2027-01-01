@@ -193,6 +193,27 @@ fn nobody_is_asked_the_same_thing_twice() {
 }
 
 #[test]
+fn a_doctoral_student_does_not_ask_what_a_pupil_would() {
+    let (mut asked, mut doctors) = (HashSet::new(), 0);
+    for _ in 0..12 {
+        let mut t = Table::new();
+        let all = &t.r.campus.as_ref().unwrap().people.all;
+        let some: Vec<usize> = all.iter().filter(|p| p.name == "Doctorant" && p.posted.is_none()).map(|p| p.id).collect();
+        for n in some {
+            t.n = n;
+            t.beside(t.alice, n, 40.0);
+            t.talk(t.alice);
+            doctors += 1;
+        }
+        asked.extend(t.asked().iter().map(|a| a["s"].as_str().unwrap().to_owned()));
+    }
+    assert!(doctors > 12 && !asked.is_empty());
+    let pupils: Vec<_> = BOOK.questions.iter().filter(|q| q.pupils).collect();
+    assert!(pupils.len() >= 4);
+    assert!(pupils.iter().all(|q| !asked.contains(&q.ask)), "{asked:?}");
+}
+
+#[test]
 fn they_remember_the_answer_when_one_comes_back() {
     let with = |later: bool| {
         // the question is drawn: until one has an answer of the kind wanted
@@ -229,6 +250,8 @@ fn a_question_is_dropped_when_somebody_else_speaks_to_them_or_one_to_somebody_el
     t.r.seconds(1.0);
     t.talk(bob);
     assert_eq!(t.said().len(), 2);
+    let let_go = |t: &Table| t.ear.events("pev", "letgo").iter().map(|e| e["n"].as_u64().unwrap()).collect::<Vec<_>>();
+    assert_eq!(let_go(&t), [t.n as u64], "her page takes the answers away: he may be asked the very same thing");
     t.answer(t.alice, &json!(t.n), &json!(0));
     assert_eq!(t.said().len(), 2, "they are answering him now");
 
@@ -245,6 +268,7 @@ fn a_question_is_dropped_when_somebody_else_speaks_to_them_or_one_to_somebody_el
     t.answer(t.alice, &json!(first), &json!(0));
     t.n = first;
     assert_eq!(t.said().len(), 1);
+    assert_eq!(let_go(&t), [first as u64]);
     t.r.seconds(20.0);
     assert!(!t.said().iter().any(|l| BOOK.silence.contains(l)));
 }

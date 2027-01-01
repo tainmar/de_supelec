@@ -1,7 +1,7 @@
 //! The open campus: everyone walks around unarmed, among its people. A room without teams, rounds, weapons or damage.
 use crate::link::Link;
 use crate::people::{GIF, People, RENNES};
-use crate::room::Room;
+use crate::room::{Player, Room};
 use serde_json::{Value, json};
 use sim::campus::{EAT_MS, GATES, LOOKS, PIZZA_REACH, Pc, find_pc, find_pizza};
 use sim::constants::T;
@@ -9,6 +9,7 @@ use sim::maps::{CAMPUS, MAPS};
 use sim::math::{V3, hypot};
 use sim::player::Body;
 use sim::sim::{Sim, num};
+use std::collections::BTreeMap;
 
 pub const PEOPLE_EVERY: u64 = 8; // ticks between two positions of the people: 8 times a second
 
@@ -88,6 +89,7 @@ impl Room {
         for (id, p) in self.players.iter().filter(|(_, p)| p.alive) {
             campus.people.give_up(*id, p.sim.origin);
         }
+        let_go(campus, &mut self.players);
         for id in led {
             let Some(p) = self.players.get_mut(&id) else { continue };
             let doors = &self.doors.all;
@@ -128,6 +130,7 @@ impl Room {
                 json!({ "e": "ask", "n": q.person + 1, "s": q.question.ask, "a": answers, "until": num(q.until) })
             });
             let told = told.map(|d| json!({ "e": "told", "d": d })); // the page will not say it again on their next visit
+            let_go(campus, &mut self.players);
             if let Some(p) = self.players.get_mut(&id) {
                 asked.into_iter().chain(told).for_each(|e| p.tell(e)); // the others only hear the words
             }
@@ -181,6 +184,15 @@ impl Room {
         let words = self.campus.as_mut().map(|c| std::mem::take(&mut c.people.words)).unwrap_or_default();
         for (who, text, more) in words {
             self.tell_all(json!({ "e": "say", "n": who, "s": text, "more": more }));
+        }
+    }
+}
+
+/// Tells those whose answer is no longer expected: nothing would come of it.
+fn let_go(campus: &mut Campus, players: &mut BTreeMap<u32, Player>) {
+    for (id, person) in campus.people.let_go.drain(..) {
+        if let Some(p) = players.get_mut(&id) {
+            p.tell(json!({ "e": "letgo", "n": person + 1 }));
         }
     }
 }

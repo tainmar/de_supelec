@@ -1,10 +1,10 @@
 ---
 title: The twelve characters, seen close up and from afar
-status: ready
+status: in-progress
 priority: P3
 domain: graphics
 gpu: no
-assignee: none
+assignee: tainmar
 files: client/people.js, client/objects/accessories.js, client/render/players.js, crates/server/src/people.rs
 ---
 

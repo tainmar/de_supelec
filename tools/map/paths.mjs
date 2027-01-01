@@ -3,7 +3,7 @@
 // Writes maps/campus.paths.json, or maps/rennes.paths.json: for each place, a few spots where one can stand, and the way from each spot to the
 // middle of the place and from there to the middle of every other place. Points are [x, y, floor, free space around].
 // Then the seats one can walk to, where the cooks stand, and the queue of the restaurant.
-// The ways that were there and still hold are kept as they were: a new building does not move the people at the other end of
+// The ways and the seats that were there and still hold are kept as they were: a new building does not move the people at the other end of
 // the campus. Delete the file first to draw them all again.
 // To run again when walls, doors or furniture move: test/people.test.mjs tells when the paths no longer fit the map.
 import fs from 'node:fs';
@@ -67,7 +67,7 @@ for (const place of PLACED) {
     if (!gif && byDoorway([X[n], Y[n], Z[n]])) continue;
     if (spots.every((m) => Math.hypot(X[n] - X[m], Y[n] - Y[m]) > 110)) spots.push(n);
   }
-  places.push({ name, hub, spots });
+  places.push({ name, hub, spots, inside: new Set(inside) });
 }
 
 // ---- ways: the shortest, a little longer to stay away from the walls
@@ -307,6 +307,51 @@ for (const p of places) {
   });
   ok.push(p);
 }
+// ---- those who stop to talk stand aside where more ways go through them than lead to the place itself, each with a body around them.
+// Where a passage has no side, nobody stops.
+const ASIDE = 56; // the radius of a group, a body, and the side that walkers keep
+const passing = Object.values(routes).flatMap((way) => way.slice(1).map((b, i) => {
+  const a = way[i], [x0, x1, y0, y1] = [0, 1].flatMap((k) => [Math.min(a[k], b[k]) - ASIDE, Math.max(a[k], b[k]) + ASIDE]);
+  return [a, b, way, x0, x1, y0, y1];
+}));
+// How far the nearest of them is, and how many come within a body.
+function traffic(x, y, z) {
+  let near = Infinity; const through = new Set();
+  for (const [a, b, way, x0, x1, y0, y1] of passing) {
+    if (x < x0 || x > x1 || y < y0 || y > y1) continue;
+    if (Math.min(a[2], b[2]) > z + 40 || Math.max(a[2], b[2]) < z - 40) continue;
+    const dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1))), d = Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y);
+    near = Math.min(near, d);
+    if (d < ASIDE) through.add(way);
+  }
+  return { near: Math.min(near, ASIDE), many: through.size };
+}
+// Whoever arrives has to see somebody: where one arrives (`town.arrival` in people.rs), a group stays in sight, further if need be.
+const ARRIVAL = ['Parvis', 'Entrée sud'];
+const arrivals = [...world.spawns[1], ...world.spawns[2]].map((e) => [...e.origin.slice(0, 2), e.origin[2] + 28]);
+const inSight = (a, [x, y, z]) => Math.hypot(a[0] - x, a[1] - y) < 1300
+  && [0, 120, 240].filter((turn) => world.traceLine(a, [x + Math.cos(turn * Math.PI / 180) * 19, y + Math.sin(turn * Math.PI / 180) * 19, z + 60]).fraction > 0.99).length > 1;
+for (const p of ok) {
+  let w = null, left = p.out.length;
+  const all = p.out.slice();
+  p.out = all.flatMap((way, i) => {
+    const [x, y, z] = way.at(-1), now = traffic(x, y, z);
+    if (now.many < ok.length) return [way];
+    w ??= ways(p.hub);
+    let best = null, most = now.near + 8;
+    const from = ARRIVAL.includes(p.name) ? arrivals.filter((a) => inSight(a, [x, y, z])) : [], within = from.length ? 240 : 80;
+    for (const n of p.inside) {
+      if (Math.hypot(X[n] - x, Y[n] - y) > within || Math.abs(Z[n] - FEET - z) > 20 || space[n] < 1 || !Number.isFinite(w.cost[n])) continue;
+      const score = traffic(X[n], Y[n], Z[n] - FEET).near - Math.hypot(X[n] - x, Y[n] - y) * 0.05;
+      if (score > most && !all.some((o, k) => k !== i && Math.hypot(o.at(-1)[0] - X[n], o.at(-1)[1] - Y[n]) < 90) && !byDoorway([X[n], Y[n], Z[n]]) && from.every((a) => inSight(a, [X[n], Y[n], Z[n] - FEET]))) { most = score; best = n; }
+    }
+    if (best !== null) all[i] = line(w.back, best);
+    const { near } = best === null ? now : traffic(X[best], Y[best], Z[best] - FEET), stays = near > 24 || left < 4;
+    if (!stays) left--;
+    if (best !== null || !stays) console.log(`  ${p.name}, spot ${i} at ${x} ${y}: ${now.many} ways at ${Math.round(now.near)}${best === null ? '' : `, now ${X[best]} ${Y[best]} at ${Math.round(near)}`}${stays ? '' : ', taken out'}`);
+    return stays ? [all[i]] : [];
+  });
+}
 // ---- seats: the way ends beside the chair, its last point is [x, y, floor, the direction one faces]
 const SEATS = !gif ? { 'Cafétéria': 14, 'Restaurant': 30, 'Bibliothèque': 14, 'Salle 218': 12, 'Salle 221': 12 } : { 'Restaurant U': 48, 'Bibliothèque': 14, 'Salles de TD': 18 }; // how many at most, 26 in a lecture theatre
 const spin = (e) => Number(String(e.angles ?? '0 0 0').split(' ')[1]) || 0, spot = (e) => String(e.origin).split(/[ ,]/).map(Number);
@@ -326,6 +371,9 @@ for (const p of ok) {
   // a chair may be close to somebody on the other side of a wall
   const behindWall = (n, [x, y, z]) => world.sets[0].trace([X[n], Y[n], Z[n] + 24], [x, y, z + FEET + 24], null).fraction < 1;
   const all = chairs.filter((c) => !taken.has(c) && c[0] > x0 && c[0] < x1 && c[1] > y0 && c[1] < y1 && Math.abs(c[2] - floor) < (amphi ? 130 : 20)), found = [];
+  // those of before, as long as the chair is there and one can walk to it
+  const own = (before.places[drawn(p.name)]?.seats ?? []).map((way) => [way, all.find((c) => round(c[0]) === way.at(-1)[0] && round(c[1]) === way.at(-1)[1] && c[2] === way.at(-1)[2])]);
+  for (const [way, c] of own) if (c && same(way[0], p.out[0][0]) && holds(way.slice(0, -1))) { taken.add(c); found.push(way); all.splice(all.indexOf(c), 1); }
   while (all.length && found.length < (SEATS[p.name] ?? (amphi ? 26 : 8))) {
     const [c] = all.splice(Math.floor(r() * all.length), 1), n = closest(w, c, 46);
     if (n < 0 || w.cost[n] > 160 + (Math.hypot(X[n] - X[p.hub], Y[n] - Y[p.hub]) / G) * 5 || behindWall(n, c)) continue;

@@ -41,3 +41,20 @@ test('whoever steps aside for a player finds the room that the ways promise', ()
   // the room is counted in steps of 16 units along the walls: a few corners remain. It was 6 % when only the ends of a leg told it
   assert.ok(walls.length < looked * 0.01, `${walls.length} of ${looked}, such as ${walls.slice(0, 3).join(' / ')}`);
 });
+
+// Passers-by went through the groups that stood right where everybody walks, as between the doors of the south entrance.
+test('those who stop to talk leave the way to those who go elsewhere', () => {
+  for (const map of ['campus', 'rennes']) {
+    const { places, routes } = JSON.parse(fs.readFileSync(new URL(`../maps/${map}.paths.json`, import.meta.url)));
+    // how far from there that way passes, on the same floor
+    const aside = (way, [x, y, z]) => Math.min(...way.slice(1).map((b, i) => {
+      const a = way[i], dx = b[0] - a[0], dy = b[1] - a[1], t = Math.max(0, Math.min(1, ((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy || 1)));
+      return Math.min(a[2], b[2]) > z + 40 || Math.max(a[2], b[2]) < z - 40 ? Infinity : Math.hypot(a[0] + dx * t - x, a[1] + dy * t - y);
+    }));
+    for (const { name, spots } of places) for (const spot of spots) {
+      if (name === 'Stand pizza') continue; // its only one: they wait for their pizza
+      const many = Object.values(routes).filter((way) => aside(way, spot.at(-1)) < 24).length;
+      assert.ok(many < places.length, `${name}: ${many} ways go through those who stand at ${spot.at(-1)}; see tools/map/paths.mjs`);
+    }
+  }
+});

@@ -5,7 +5,7 @@ priority: P2
 domain: bugs
 gpu: no
 assignee: JustinPar
-files: client/index.html, client/main.js, tools/check/scenarios.mjs
+files: client/early.js, client/index.html, client/main.js, tools/check/scenarios.mjs
 ---
 
 ## What the player will see
@@ -22,6 +22,6 @@ They open the link on the train, type their name, tap "Entrer sur le campus", an
 
 Found by the QA on 1 January 2027, with a slow network: the page shows its button before its script is ready. A tap at that moment did nothing for 40 s, and the name already typed was replaced.
 
-**What changes.** A few lines in the page itself (`client/index.html`) hear the button until the game has come: it says « Un instant, le campus arrive… », and `client/main.js` lets the player in as soon as it is there, under the name they typed. When the network goes before the game has come, the page says so and the button loads it again, with the name; it stayed silent for good.
+**What changes.** A small file of its own (`client/early.js`) hears the button until the game has come: it says « Un instant, le campus arrive… », and `client/main.js` lets the player in as soon as it is there, under the name they typed. When the network goes before the game has come, the page says so and the button loads it again, with the name; it stayed silent for good.
 
 The scenario `early` plays the three: the tap, the name, the network that goes.

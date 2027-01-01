@@ -1523,9 +1523,9 @@ export const SCENARIOS = {
     });
     const again = async () => {
       held.length = 0;
-      await phone.page.goto('about:blank');
-      await phone.page.goto(`${phone.server.url}/?debug=1`, { waitUntil: 'commit' });
+      await phone.page.reload({ waitUntil: 'commit' });
       await phone.page.waitForSelector('#campusBtn');
+      await phone.until(() => !!document.getElementById('campusBtn').onclick, { seconds: 10 });
       for (let t = 0; t < 500 && !held.length; t++) await sleep(10);
       assert.equal(held.length, 1, 'the game waits');
     };
@@ -1545,12 +1545,12 @@ export const SCENARIOS = {
     await phone.page.tap('#campusBtn');
     way = 'cut';
     held[0]();
-    await phone.page.waitForFunction(() => /réseau/.test(document.getElementById('lobbyMsg').textContent));
+    await phone.until(() => /réseau/.test(document.getElementById('lobbyMsg').textContent), { seconds: 10 });
     await shot('cut');
     assert.equal(await phone.page.textContent('#campusBtn'), 'Entrer sur le campus');
     way = 'come';
     await Promise.all([phone.page.waitForEvent('load'), phone.page.tap('#campusBtn')]);
-    await phone.until(() => !!window.__S);
+    await phone.until(() => document.getElementById('looks').children.length > 1, { seconds: 30 }); // the game is there
     assert.equal(await phone.page.inputValue('#nameInput'), 'Tenace');
     phone.problems = phone.problems.filter((p) => !/ERR_FAILED/.test(p)); // the file that was cut
   },

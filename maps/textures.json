@@ -47,7 +47,6 @@
   "pizzeria": {"size": [784, 102]},
   "pizza_menu": {"size": [512, 136]},
   "cafet": {"size": [784, 160]},
-  "clubnain": {"size": [288, 224]},
   "enjoy": {"size": [256, 192]},
   "enjoyblak": {"size": [256, 192]},
   "enjoyblakmirror": {"size": [256, 192]},

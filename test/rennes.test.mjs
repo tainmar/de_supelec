@@ -23,6 +23,15 @@ test('the furniture leaves room to walk in: from the door, one goes around each 
   }
 });
 
+test('the basketball hoops hang at 3.05 m, not on the floor', () => {
+  const hoops = rennes.map.entities.filter((e) => e.kind === 'hoop').map((e) => e.origin.split(' ').map(Number));
+  assert.equal(hoops.length, 2);
+  for (const [x, y, z] of hoops) {
+    const before = x - Math.sign(x + 30690) * 40, floor = rennes.world.traceLine([before, y, z + 4], [before, y, z - 400]).endpos[2]; // the gym is centred on -30690
+    assert.ok(Math.abs((z - floor) / 39.37 - 3.05) < 0.05, `the rim at ${x} ${y} is ${((z - floor) / 39.37).toFixed(2)} m above the floor`);
+  }
+});
+
 test('nobody falls out of Rennes, and nothing is open on the void', () => {
   assert.ok(walk.every(([, , z]) => z > -40), 'under the ground');
   assertNoHole(rennes, walk);

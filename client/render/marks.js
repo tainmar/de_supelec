@@ -11,7 +11,7 @@ const DRAWS = 3, MOST = 80; // pictures of each kind; marks of each picture: bey
 export const CHIPS = { plaster: '#b9b2a4', wood: '#8a6238', metal: '#8d9094', glass: '#cfe2ea', soft: '#5d4c38' };
 
 const WORDS = [ // for the textures without a photo
-  ['glass', /glass|vitre|mirror|clubnain/], ['soft', /grass|hedge|bark|^tree|sand|fabric|mat$|toss/],
+  ['glass', /glass|vitre|mirror/], ['soft', /grass|hedge|bark|^tree|sand|fabric|mat$|toss/],
   ['metal', /^inox|metal|vend_|fence|ladder|steel|score|horloge|sign_/], ['wood', /wood|door|_dr1|firedr|beam|stage|seat|bib_|board|tableau|table|darts/],
 ];
 const PHOTOS = [['metal', /metal|iron/i], ['wood', /wood|panel/i], ['soft', /grass|ground|bark|leather|fabric/i]];

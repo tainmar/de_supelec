@@ -35,7 +35,7 @@ export function joins({ faces, WIDTH, height }, pixels, corners, clear) {
       const d = [at[q] - at[o], at[q + 1] - at[o + 1], at[q + 2] - at[o + 2]], far = Math.hypot(...d);
       if (far < least && Math.abs(d[0] * look[o] + d[1] * look[o + 1] + d[2] * look[o + 2]) < 0.3) { best = j; least = far; }
     }
-    if (best < 0 || least > (luxel(i) + luxel(best)) * 0.8) continue;
+    if (best < 0 || least > Math.max((luxel(i) + luxel(best)) * 0.8, 2)) continue; // at the very edge, they are tiny
     const off = (k) => [0, 1, 2].map((a) => at[k * 3 + a] + look[k * 3 + a]);
     if (clear(off(i), off(best))) out.push(pixels[i], pixels[best]);
   }

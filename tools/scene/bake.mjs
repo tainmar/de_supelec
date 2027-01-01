@@ -1,6 +1,7 @@
 // The light of the campus, computed by Blender (Cycles) on what the browser draws:
 //   npm run light, for this and what the floors reflect (probes.mjs). MAP=rennes npm run light: the campus of Rennes
 //   node tools/scene/bake.mjs [folder to keep the scene in]   → client/assets/light/ (rennes/ in it), client/render/fine-print.js
+//   node tools/scene/bake.mjs <that folder> --finish: only what finish.py does, in a minute, from what Blender has already computed
 // BLENDER: where it is, if it is not in the PATH. SAMPLES: rays per sample of light, 2048 by default.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -28,10 +29,11 @@ const { faces, height, print } = fineLayout(map), points = finePoints(areaOf(map
 // Every sample of light is a tiny square, that Blender lights as if it were white: four corners (axes of the map), in the
 // order that makes it look away from the wall. What is buried in another wall has none, or a smaller one. So has what is
 // under a trim, a poster or a cupboard: see cover.mjs. It takes after the rest of its face (finish.py).
-// open: for each one of the walls and floors, 1 if there is only the sky above.
+// open: for each one of the walls and floors, 1 if there is only the sky above. off: how far the middle of each square is from
+// where its pixel is, in pixels: at the edge of a face, half of them would be out of it.
 const PARTS = Array.from({ length: 16 }, (_, i) => [i % 4, i >> 2]);
 function squares(share, of) {
-  const whole = new World(map), world = whole.sets[0], pixels = [], corners = [], open = [], under = cover([...ofTrims(trims(map)), ...ofScene(workerData.folder)]);
+  const whole = new World(map), world = whole.sets[0], pixels = [], corners = [], open = [], off = [], under = cover([...ofTrims(trims(map)), ...ofScene(workerData.folder)]);
   const buried = (p) => world.trace(p, [p[0], p[1], p[2] + 0.01], null).startsolid;
   const add = (pixel, square) => { pixels.push(pixel); for (const p of square) corners.push(p[0], p[1], p[2]); };
   for (const { fi, x, y, w, h, k } of [...faces.values()].filter((_, i) => i % of === share)) {
@@ -50,7 +52,9 @@ function squares(share, of) {
     const [e, f, g] = [[0, 0], [su, 0], [0, sv]].map((c) => at(c, 0)), s1 = f.map((c, a) => c - e[a]), s2 = g.map((c, a) => c - e[a]);
     const turn = (s1[1] * s2[2] - s1[2] * s2[1]) * n[0] + (s1[2] * s2[0] - s1[0] * s2[2]) * n[1] + (s1[0] * s2[1] - s1[1] * s2[0]) * n[2] > 0;
     const take = (shown) => { for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) {
-      const cu = u0 + i * su, cv = v0 + j * sv, free = [[-1, -1], [1, -1], [1, 1], [-1, 1]].filter(([a, b]) => !buried(at(inside(cu + a * su / 4, cv + b * sv / 4), 0.8)));
+      const cu = u0 + i * su, cv = v0 + j * sv;
+      if (sides.some(([a, b, c]) => a * cu + b * cv + c < -Math.abs(a * su) - Math.abs(b * sv))) continue; // further from a slanted edge than the next one: never shown
+      const free = [[-1, -1], [1, -1], [1, 1], [-1, 1]].filter(([a, b]) => !buried(at(inside(cu + a * su / 4, cv + b * sv / 4), 0.8)));
       if (!free.length) continue;
       const [a0, a1] = [Math.min(...free.map((c) => c[0])), Math.max(...free.map((c) => c[0]))], [b0, b1] = [Math.min(...free.map((c) => c[1])), Math.max(...free.map((c) => c[1]))];
       const edge = (c) => (c < 0 ? -0.45 : 0.45);
@@ -63,6 +67,7 @@ function squares(share, of) {
       // over the edge of the face it shrinks, but never to nothing: along the edge, its corners fall in line
       const size = Math.abs((four[2][0] - four[0][0]) * (four[3][1] - four[1][1]) - (four[2][1] - four[0][1]) * (four[3][0] - four[1][0]));
       if (size < 0.5) { const [u, v] = inside(cu + (l + r) / 2 * su, cv + (lo + hi) / 2 * sv), s = Math.sign(su) * 0.15, t = Math.sign(sv) * 0.15; four = [[u - s, v - t], [u + s, v - t], [u + s, v + t], [u - s, v + t]]; }
+      off.push(...[[0, cu, su], [1, cv, sv]].map(([k, c, s]) => (four.reduce((t, p) => t + p[k], 0) / 4 - c) / s));
       if (!turn) four.reverse();
       add((y + j) * WIDTH + x + i, four.map((p) => at(p, 0.3)));
       const eye = at(inside(cu + (l + r) / 2 * su, cv + (lo + hi) / 2 * sv), 4);
@@ -77,28 +82,29 @@ function squares(share, of) {
     const p = [points[0][i % nx], points[1][Math.floor(i / nx) % ny], points[2][Math.floor(i / nx / ny)]];
     if (buried(p)) continue;
     for (let s = 0; s < 6; s++) {
+      off.push(0, 0);
       const a = s >> 1, u = (a + 1) % 3, v = (a + 2) % 3, sign = s % 2 ? -1 : 1;
       add(height * WIDTH + i * 6 + s, [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) => { const q = [...p]; q[u] += i * 0.5; q[v] += j * 0.5 * sign; return q; }));
     }
   }
-  return { pixels: Uint32Array.from(pixels), corners: Float32Array.from(corners), open: Uint8Array.from(open) };
+  return { pixels: Uint32Array.from(pixels), corners: Float32Array.from(corners), open: Uint8Array.from(open), off: Float32Array.from(off) };
 }
 
 if (!isMainThread) {
   parentPort.postMessage(squares(workerData.share, workerData.of));
 } else {
-  const folder = process.argv[2] ?? fs.mkdtempSync(path.join(os.tmpdir(), 'scene-'));
-  execFileSync(process.execPath, [path.join(HERE, 'export.mjs'), folder], { stdio: 'inherit' });
+  const [kept] = process.argv.slice(2).filter((a) => a !== '--finish'), again = process.argv.includes('--finish'), folder = kept ?? fs.mkdtempSync(path.join(os.tmpdir(), 'scene-'));
+  if (!again) execFileSync(process.execPath, [path.join(HERE, 'export.mjs'), folder], { stdio: 'inherit' });
   const of = Math.max(1, Math.min(16, os.availableParallelism() - 2)), rows = height + Math.ceil((nx * ny * nz * 6) / WIDTH);
   const parts = await Promise.all(Array.from({ length: of }, (_, share) => new Promise((ok, ko) => { const w = new Worker(new URL(import.meta.url), { workerData: { share, of, folder } }); w.once('message', ok); w.once('error', ko); })));
-  for (const name of ['pixels', 'corners', 'open']) { const file = fs.openSync(path.join(folder, `${name}.bin`), 'w'); for (const p of parts) fs.writeSync(file, Buffer.from(p[name].buffer)); fs.closeSync(file); }
+  for (const name of ['pixels', 'corners', 'open', 'off']) { const file = fs.openSync(path.join(folder, `${name}.bin`), 'w'); for (const p of parts) fs.writeSync(file, Buffer.from(p[name].buffer)); fs.closeSync(file); }
   writeJoins(folder, { faces, height, WIDTH }, new World(map).sets[0]);
   const { sun, sunlight } = JSON.parse(fs.readFileSync(path.join(folder, 'scene.json'))), out = path.join(ROOT, 'client/assets/light', id === 'campus' ? '' : id); // the sun: axes of three.js
   fs.mkdirSync(out, { recursive: true });
   const facing = [...faces.keys()].map((fi) => { const n = F.subarray(fi * FACE_FLOATS, fi * FACE_FLOATS + 3); return (n[0] * sun[0] - n[1] * sun[2] + n[2] * sun[1]) * Math.max(...sunlight); });
   fs.writeFileSync(path.join(folder, 'plan.json'), JSON.stringify({ width: WIDTH, height, rows, points: [nx, ny, nz], faces: [...faces.values()].map(({ x, y, w, h, e, sharp }) => [x, y, w, h, e, sharp ? 1 : 0]), facing, outdoor: [...faces.values()].map(({ outdoor }) => (outdoor ? 1 : 0)), samples: Number(process.env.SAMPLES ?? 2048), out }));
   console.log(`${faces.size} faces, ${parts.reduce((t, p) => t + p.pixels.length, 0)} samples of light, picture of ${WIDTH} x ${height}`);
-  await alone(() => execFileSync(process.env.BLENDER ?? 'blender', ['-b', '--factory-startup', '--python-exit-code', '1', '-P', path.join(HERE, 'bake.py'), '--', HERE, folder], { stdio: 'inherit' }));
+  await alone(() => execFileSync(process.env.BLENDER ?? 'blender', ['-b', '--factory-startup', '--python-exit-code', '1', '-P', path.join(HERE, again ? 'finish.py' : 'bake.py'), '--', HERE, folder], { stdio: 'inherit' }));
   await writePrint(id, { print });
   process.exit(0);
 }

@@ -1,7 +1,7 @@
 // Written by npm run light, by campus. The faces for which its light was computed: see fine-layout.js.
 export const PRINTS = {
-  campus: 1097408517,
-  rennes: 2256884459,
+  campus: 2759524557,
+  rennes: 3471946416,
 };
 // Where the panoramas of its shine.webp were taken: x, y, z, x, y, z… See tools/scene/shines.mjs.
 export const SHINES = {

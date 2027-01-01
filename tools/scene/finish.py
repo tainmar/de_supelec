@@ -1,5 +1,5 @@
 # From what bake.py computed to the pictures the game loads. On its own, a few seconds: blender -b -P tools/scene/finish.py -- <folder>
-import json, os, sys
+import json, os, sys, warnings
 import numpy as np
 
 DIM, RANGE = 0.05, 4.0  # darkest and brightest light kept
@@ -8,6 +8,8 @@ LEAST = np.array([0.071, 0.068, 0.063], np.float32)  # or rooms without a lamp a
 WOOD, UNDER = ((-7900, -5600), (-750, 650), (-100, 40)), np.array([0.21, 0.22, 0.12], np.float32)  # where the trees are so close that hardly any light arrives, and the least of it on the ground there
 SHADE = np.array([0.15, 0.155, 0.095], np.float32)  # the same for the ground outdoors, under a tree or behind a building
 REAL, FADE = 0.7, 6  # see join: from which difference on it is a real one (0.7: twice as bright), and over how many samples it goes away
+ALONE = 0.5  # see specks: how far from all those around, the closest one included (0.5: 1.6 times brighter or darker)
+MOST = 1.0  # see straighten: three times brighter or darker, no more
 ROUNDS = 3  # of join: where a face two units wide lies between two others, each round takes half of the step that is left
 STEEP = 1.5  # of the light in the air, how much brighter one side can be than the average
 
@@ -134,6 +136,55 @@ def join(plan, folder, light):
     light *= np.exp(move)
 
 
+def rings(known, a):
+    """Of each sample, the eight around it: what is not known is not a number."""
+    a = np.where(known[..., None], a, np.nan)
+    return np.stack([np.roll(a, (i, j), (0, 1)) for i in (-1, 0, 1) for j in (-1, 0, 1) if i or j])
+
+
+def specks(plan, lit, light):
+    """A sample is one point of the floor: under the foot of a table, it is in the dark alone, and a stain shows beside it. One
+    that has nothing in common with those around gets what they have."""
+    face = np.zeros(lit.shape, np.float32)
+    for i, (x, y, w, h, _, _) in enumerate(plan['faces']):
+        face[y:y + h, x:x + w] = i + 1
+    a = np.log(np.maximum(light, 1e-4)).mean(2, keepdims=True)
+    around = np.where(rings(lit, face[..., None]) == face[..., None], rings(lit, a), np.nan)[..., 0]
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore')  # a sample with nothing known around
+        enough = np.isfinite(around).sum(0) >= 3
+        nearest = np.nanmin(np.abs(around - a[..., 0]), 0)
+        usual = np.nanmedian(around, 0)
+    alone = lit & enough & (nearest > ALONE) & (np.abs(usual - a[..., 0]) > ALONE)
+    light[alone] *= np.exp(usual - a[..., 0])[alone][:, None]
+    print(f'{alone.sum()} samples alone in the dark or in the light')
+
+
+def straighten(plan, folder, light):
+    """At the edge of a face, or beside what hides it, a sample is measured where the wall is seen, up to half a step from the
+    place of its pixel: shown there, the light would be late by as much, and two faces that agree along their cut would show it
+    wherever the light changes fast. Each such pixel gets what goes, in a straight line, through what was measured."""
+    H, W, _ = light.shape
+    pixels = np.fromfile(os.path.join(folder, 'pixels.bin'), np.uint32)
+    walls = pixels < W * H
+    off = np.zeros((H * W, 2), np.float32)
+    off[pixels[walls]] = np.clip(np.fromfile(os.path.join(folder, 'off.bin'), np.float32).reshape(-1, 2)[walls], -0.9, 0.9)
+    off, known = off.reshape(H, W, 2), np.zeros(H * W, bool)
+    known[pixels[walls]] = True
+    face = np.full((H, W), -1, np.int32)
+    for i, (x, y, w, h, _, _) in enumerate(plan['faces']):
+        face[y:y + h, x:x + w] = i
+    face[~known.reshape(H, W)] = -1
+    a, move = np.log(np.maximum(light, 1e-4)), np.zeros_like(light)
+    for axis, k in ((1, 0), (0, 1)):
+        for side in (-1, 1):  # towards the sample beside it, further inside
+            there = (off[..., k] * side > 0.05) & (np.roll(face, -side, axis) == face) & (face >= 0)
+            away = off[..., k] * side
+            step = (np.roll(a, -side, axis) - a) / np.maximum(1 + np.roll(off[..., k], -side, axis) * side - away, 0.4)[..., None]
+            move -= np.where(there[..., None], away[..., None] * step, 0)
+    light *= np.exp(np.clip(move, -MOST, MOST))
+
+
 def least(around, rows, W):
     """The least light, for each sample: more of it on the ground outdoors, and in the wood, less and less over 300 units around.
     Not in the air: the camera would open less, and the trunks be darker still."""
@@ -151,13 +202,16 @@ def finish(folder):
     plan = json.load(open(os.path.join(folder, 'plan.json')))
     W, H, out = plan['width'], plan['height'], plan['out']
     b = np.load(os.path.join(folder, 'baked.npz'))
-    came, sun, lit = b['lamps'] + b['rest'], b['sunny'][:H].max(2), b['lit'][:H]
-    around, bare = Around(folder, W, H), np.zeros((H, W), bool)
+    came, sun = b['lamps'] + b['rest'], b['sunny'][:H].max(2)
+    around, bare, lit = Around(folder, W, H), np.zeros((H, W), bool), np.zeros((H, W), bool)
+    lit.reshape(-1)[around.pixels] = True
+    specks(plan, lit, came[:H])
     bare.reshape(-1)[around.pixels] = around.open
     tints(around, came[:H])
     spread(plan, lit, came[:H])
     for _ in range(ROUNDS):
         join(plan, folder, came[:H])
+    straighten(plan, folder, came[:H])
     light = np.hypot(came, least(around, len(came), W))
     walls, share = light[:H].copy(), np.zeros((H, W), np.float32)
     for (x, y, w, h, _, sharp), full, sky in zip(plan['faces'], plan['facing'], plan['outdoor']):
@@ -167,7 +221,7 @@ def finish(folder):
             block = np.clip(sun[y:y + h, x:x + w] / full, 0, 1)
             share[y:y + h, x:x + w] = 0.55 + 0.45 * block if sharp else 0.45 * np.where(bare[y:y + h, x:x + w] | bool(sky), 1, block)
     spread(plan, lit, walls, share)
-    save(os.path.join(out, 'walls.webp'), packed(walls), 93)  # with less, compression gives each part of a wall its own light again
+    save(os.path.join(out, 'walls.webp'), packed(walls), 91)  # with much less, compression gives each part of a wall its own light again
     save(os.path.join(out, 'sun.webp'), np.repeat(share[:, :, None], 3, 2), 85)
 
     nx, ny, nz = plan['points']

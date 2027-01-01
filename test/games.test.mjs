@@ -12,7 +12,7 @@ function page() {
   const html = element(), root = element(), scene = { children: [] };
   globalThis.document = Object.assign(element(), { createElement: element, documentElement: html });
   const said = [];
-  const host = { root, said, stage: () => { const g = { children: [], removeFromParent() { scene.children.splice(scene.children.indexOf(g), 1); } }; scene.children.push(g); return g; }, enter: (g) => said.push(['enter', g]), left: (m) => said.push(['left', m]) };
+  const host = { root, said, stage: () => { const g = { children: [], removeFromParent() { scene.children.splice(scene.children.indexOf(g), 1); } }; scene.children.push(g); return g; }, enter: (g) => said.push(['enter', g]), left: (m) => said.push(['left', m]), toast: (m) => said.push(['toast', m]) };
   return { html, root, scene, host };
 }
 
@@ -101,6 +101,25 @@ test('a game that fails is put away, and the others go on', () => quiet(async ()
   games.dispose();
   games.update(0.016);
   assert.equal(games.get('broken').asked.filter((a) => a === 'init').length, 2, 'another chance at the next visit');
+}));
+
+test('whoever follows an invitation to a game that is not there is told so', () => quiet(async () => {
+  class Crooked extends Darts { init() { throw new Error('crooked'); } }
+  const { html, host } = page(), games = new Games(host, { ...list({ broken: Broken, crooked: Crooked, darts: Darts }), absent: async () => { throw new Error('no such file'); } });
+  const sorry = ['toast', 'Impossible de jouer pour le moment.'];
+  await games.play('absent', 'ABCDE');
+  assert.deepEqual(host.said, [sorry], 'its file could not be downloaded');
+  await games.play('crooked');
+  assert.deepEqual(host.said, [sorry, sorry], 'it could not be set up');
+  await games.play('broken');
+  games.update(0.016);
+  host.said.length = 0;
+  await games.play('broken');
+  assert.deepEqual(host.said, [sorry], 'it has just failed');
+  assert.ok(!games.playing && !html.classList.all.has('minigame'));
+  await games.play('darts');
+  await games.play('darts');
+  assert.deepEqual(host.said.slice(1).map(([what]) => what), ['enter'], 'nothing to say when it works');
 }));
 
 test('away from the campus, a game that is not set up is asked nothing', async () => {

@@ -44,7 +44,7 @@ Left as it is, and why:
 - The lightest body from the 25th person in sight on: a phone draws 24, and up to six more for a moment.
 - Bodies too bright indoors until the file of the light is there: some seconds, on arrival. Hiding people until then would be worse.
 - The first body about 8 s after the campus at 1.6 Mbit/s: that is the weight of one body and its clothes.
-- The other regular who looks like a passer-by: they have different colours since `people-leftovers`.
+- Four regulars have a passer-by with the same body and the same top: they are within ten metres of each other for a minute or two a day, and a name tells them apart.
 - The second line of a student goes to whoever speaks next: conversations are public, and a test says so.
 - « Parler » pressed too early is refused, so that two quick taps do not answer: on purpose.
 - Small seams and tints of `prof1`, `eleve5`, `prof8` and `eleve19`: in the pictures of the clothes, to be painted again with the tool that compresses them.

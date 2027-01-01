@@ -313,6 +313,20 @@ fn what_a_slow_browser_skipped_is_told_as_it_was() {
 }
 
 #[test]
+fn nobody_is_told_of_the_death_of_somebody_who_is_up_again() {
+    for up in [false, true] {
+        let mut room = room("ecole");
+        let ((_, _a, key), (bob, _)) = (welcomed(&mut room, "Alice"), join(&mut room, "Bob"));
+        room.tell_all(json!({ "e": "kill", "k": 0, "v": bob }));
+        room.steps(4);
+        room.p(bob).alive = up;
+        let (_, ear) = come_back(&mut room, &key).unwrap();
+        room.steps(4);
+        assert_eq!(ear.events("pev", "kill").len(), usize::from(!up));
+    }
+}
+
+#[test]
 fn whoever_comes_back_in_time_learns_who_won() {
     for (away, told) in [(3.0, 1), (30.0, 1), (58.0, 1)] {
         let mut room = room("ecole");

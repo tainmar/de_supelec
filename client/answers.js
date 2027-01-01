@@ -2,7 +2,7 @@
 // and listens (crates/server/src/questions.rs): here is only what shows, and when it goes away.
 import { TALK_REACH } from '/shared/campus.js';
 
-const READ = 450;              // ms: they appear where « Parler » was, and the thumb may still be on its way
+const READ = 450;              // ms: they appear, and come back, where the button of the moment was: the thumb may still be on its way
 const AWAY = TALK_REACH + 40;  // units: one has walked off. The server lets them go a little later
 
 export class Answers {
@@ -43,6 +43,7 @@ export class Answers {
   update(now, me, them, busy) {
     if (!this.asked) return;
     if (now > this.asked.until || !them || !me || Math.hypot(them[0] - me[0], them[1] - me[1]) > AWAY) { this.close(); return; }
+    if (!busy && !this.shown) this.asked.since = now;
     this.show(!busy);
   }
 

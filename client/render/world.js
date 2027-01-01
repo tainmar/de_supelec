@@ -496,13 +496,14 @@ export class WorldRenderer {
       // Photo materials tile by real-world size, so undo the mapper's per-face texture scale for them.
       const su = photo ? 1 / sl : 1, tu = photo ? 1 / tl : 1;
       // at: where the point is drawn, when an edge is rounded; p: where it falls on the texture and the lightmap
-      const add = (p, at = p, nm = n) => {
+      // within: the point may be a little out of its face, and takes the light of its edge
+      const add = (p, at = p, nm = n, within = (v) => v) => {
         batch.pos.push(at[0] + offset[0], at[2] + offset[2], -(at[1] + offset[1]));
         batch.uv.push((on(s, p) * su) / textures[batch.mi].width, (-on(t, p) * tu) / textures[batch.mi].height);
         batch.nrm.push(nm[0], nm[2], -nm[1]);
         batch.ts.push(s[0] / sl, s[2] / sl, -s[1] / sl);
         batch.tt.push(-t[0] / tl, -t[2] / tl, t[1] / tl);
-        if (lp) batch.lm.push((lp.x + on(lu, p) * lp.k + 0.5) / this.atlas.W, (lp.y + on(lv, p) * lp.k + 0.5) / this.atlas.H);
+        if (lp) batch.lm.push((lp.x + within(on(lu, p), I[io + 4]) * lp.k + 0.5) / this.atlas.W, (lp.y + within(on(lv, p), I[io + 5]) * lp.k + 0.5) / this.atlas.H);
         else batch.lm.push(2 / this.atlas.W, 2 / this.atlas.H);
       };
       const front = trimmed && this.trims.left.get(fi);
@@ -520,6 +521,8 @@ export class WorldRenderer {
       for (let k = 0; k < count; k++) add(r ? r.inner[k] : pts[k]);
       add(c);
       fan(batch.idx, base);
+      const bank = trimmed && this.trims.banks.get(fi); // the grass that climbs from this lawn to a slab: see trim.js
+      if (bank) for (let k = 0, b = batch.pos.length / 3; k < bank.length; k++) { add(bank[k], bank[k], n, (v, size) => THREE.MathUtils.clamp(v, 0, size - 1)); if (k % 4 === 3) batch.idx.push(b + k - 3, b + k - 2, b + k - 1, b + k - 3, b + k - 1, b + k); }
       if (r) for (let k = 0; k < count; k++) {
         const j = (k + 1) % count, b = batch.pos.length / 3, edge = r.normals[k] ?? n;
         add(pts[k], r.outer[k], edge); add(pts[j], r.outer[j], edge); add(r.inner[j]); add(r.inner[k]);

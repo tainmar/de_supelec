@@ -12,7 +12,7 @@ const { PALETTE } = await import('../client/render/details.js');
 const { fronts } = await import('../client/render/fronts.js');
 const { trims } = await import('../client/render/trim.js');
 
-const { map } = openMap('campus'), { squares, left } = trims(map);
+const { map } = openMap('campus'), { squares, left, banks } = trims(map);
 const WEEDS = new Set(['weed', 'weed2', 'straw']), names = PALETTE.map((p) => p[3]);
 
 const faces = new Map();
@@ -99,23 +99,45 @@ test('along a slab, earth neither goes down its side nor stands over a lawn well
   // the same campus with its lawns 1.5 lower: some of them are then more than 3 under the concrete
   const low = { ...map, verts: map.verts.slice() }, I = map.faceInts;
   for (const [fi, f] of faces) if (f.name === 'grass') for (let k = 0; k < f.pts.length; k++) low.verts[(I[fi * FACE_INTS] + k) * 3 + 2] -= 1.5;
-  for (const [list, sunk] of [[squares, 0], [trims(low).squares, 1.5]]) {
+  for (const [{ squares: list, banks: grass }, sunk] of [[{ squares, banks }, 0], [trims(low), 1.5]]) {
     let earth = 0, turf = 0;
-    for (const { pos, color, face } of list) for (let i = 0; i < face.length; i++) {
-      const name = names[color[i]];
-      if (name !== 'soil' && name !== 'turf') continue;
-      const p = [...pos.slice(i * 3, i * 3 + 3)], slab = faces.get(face[i]), over = height(slab, p[0], p[1]) - p[2];
-      if (name === 'soil') {
-        earth++;
-        assert.ok(beside(p).includes(slab), `the earth at ${p.map(Math.round)} is not beside its slab`);
-        assert.ok(over < 0.95, `the earth at ${p.map(Math.round)} goes ${over.toFixed(2)} down the side of the slab`);
-      } else turf++;
-      if (beside(p).some((f) => Math.abs(height(f, p[0], p[1]) - p[2]) < 3 && out(f, p) < 0.5)) continue; // on the concrete
+    const standsOn = (name, p) => {
+      if (beside(p).some((f) => Math.abs(height(f, p[0], p[1]) - p[2]) < 3 && out(f, p) < 0.5)) return; // on the concrete
       const floor = Math.max(-Infinity, ...floors(p).filter((f) => out(f, p) < 0.05).map((f) => height(f, p[0], p[1]) - (f.name === 'grass' ? sunk : 0)).filter((h) => h < p[2] + 1));
       if (floor > -Infinity) assert.ok(p[2] - floor < 1, `the ${name} at ${p.map(Math.round)} stands ${(p[2] - floor).toFixed(2)} over the floor`);
+    };
+    for (const [fi, corners] of grass) for (const p of corners) { turf++; assert.equal(faces.get(fi).name, 'grass'); standsOn('grass', p); }
+    for (const { pos, color, face } of list) for (let i = 0; i < face.length; i++) {
+      const name = names[color[i]];
+      if (name !== 'soil') continue;
+      const p = [...pos.slice(i * 3, i * 3 + 3)], slab = faces.get(face[i]), over = height(slab, p[0], p[1]) - p[2];
+      earth++;
+      assert.ok(beside(p).includes(slab), `the earth at ${p.map(Math.round)} is not beside its slab`);
+      assert.ok(over < 0.95, `the earth at ${p.map(Math.round)} goes ${over.toFixed(2)} down the side of the slab`);
+      standsOn(name, p);
     }
     assert.ok(earth > 1000 && turf > 1000, `${earth} of earth, ${turf} of turf`);
   }
+});
+
+// A slab stands two or three units over its lawn: its side, in the shade, was a black line drawn around the running track.
+test('the grass climbs to the edge of the sports grounds all around them', () => {
+  const SPORTS = new Set(['track_red', 'court_green', 'court_tennis', 'court_basket']), floors = [...faces.values()].filter((f) => f.n[2] > 0.9), near = around(floors, 4);
+  const inside = ({ pts }, x, y) => [1, -1].some((turn) => pts.every((p, k) => { const q = pts[(k + 1) % pts.length]; return turn * ((q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0])) >= -0.1; }));
+  const tops = [...banks.values()].flatMap((l) => Array.from({ length: l.length / 4 }, (_, i) => [l[i * 4 + 2], l[i * 4 + 1]]));
+  const held = (x, y) => tops.some(([a, b]) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = ((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / l; return t > -0.6 && t < l + 0.6 && Math.abs((x - a[0]) * (b[1] - a[1]) - (y - a[1]) * (b[0] - a[0])) / l < 0.6; });
+  let edge = 0, bare = 0;
+  for (const { pts } of floors.filter((f) => SPORTS.has(f.name))) pts.forEach((p, k) => {
+    const q = pts[(k + 1) % pts.length], l = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (l < 16) return; // the hole round the foot of a post: what is beside it is under the post
+    for (let s = 1; s < l; s += 8) {
+      const [x, y, z] = [0, 1, 2].map((c) => p[c] + (q[c] - p[c]) * s / l), [ox, oy] = [x + (q[1] - p[1]) / l * 2, y - (q[0] - p[0]) / l * 2], around = near([ox, oy, z]).filter((f) => Math.abs(f.pts[0][2] - z) < 40 && inside(f, ox, oy));
+      if (!around.length || around.some((f) => f.name !== 'grass')) continue;
+      edge++;
+      if (!held(x, y)) bare++;
+    }
+  });
+  assert.ok(edge > 3000 && bare < edge * 0.01, `${bare} bare places out of ${edge}`);
 });
 
 test('trims have sound corners', () => {

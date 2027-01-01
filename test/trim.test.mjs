@@ -12,7 +12,7 @@ const { PALETTE } = await import('../client/render/details.js');
 const { fronts } = await import('../client/render/fronts.js');
 const { trims } = await import('../client/render/trim.js');
 
-const { map } = openMap('campus'), { squares, left, banks } = trims(map);
+const { map } = openMap('campus'), { squares, left, banks, joins } = trims(map);
 const WEEDS = new Set(['weed', 'weed2', 'straw']), names = PALETTE.map((p) => p[3]);
 
 const faces = new Map();
@@ -121,8 +121,8 @@ test('along a slab, earth neither goes down its side nor stands over a lawn well
 });
 
 // A slab stands two or three units over its lawn: its side, in the shade, was a black line drawn around the running track.
-test('the grass climbs to the edge of the sports grounds all around them', () => {
-  const SPORTS = new Set(['track_red', 'court_green', 'court_tennis', 'court_basket']), floors = [...faces.values()].filter((f) => f.n[2] > 0.9), near = around(floors, 4);
+test('the grass climbs to the edge of the sports grounds, of the sand and of the roads all around them', () => {
+  const SPORTS = new Set(['track_red', 'court_green', 'court_tennis', 'court_basket', 'sand', 'asphalt']), floors = [...faces.values()].filter((f) => f.n[2] > 0.9), near = around(floors, 4);
   const inside = ({ pts }, x, y) => [1, -1].some((turn) => pts.every((p, k) => { const q = pts[(k + 1) % pts.length]; return turn * ((q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0])) >= -0.1; }));
   const tops = [...banks.values()].flatMap((l) => Array.from({ length: l.length / 4 }, (_, i) => [l[i * 4 + 2], l[i * 4 + 1]]));
   const held = (x, y) => tops.some(([a, b]) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, t = ((x - a[0]) * (b[0] - a[0]) + (y - a[1]) * (b[1] - a[1])) / l; return t > -0.6 && t < l + 0.6 && Math.abs((x - a[0]) * (b[1] - a[1]) - (y - a[1]) * (b[0] - a[0])) / l < 0.6; });
@@ -228,4 +228,21 @@ test('every large window of the lecture theatres has its bars, also where a pier
     }
   }
   assert.equal(seen, 17);
+});
+
+// Where two slabs of a path did not quite meet, one saw a strip of grass and the black side of the concrete.
+test('two slabs of a path that almost meet are joined, level with them', () => {
+  for (const [x, y, z, name] of [[-5420, 760, 61.4, 'the slit of four units'], [-2602, 5455, 62, 'the wedge'], [-2604, 5464, 62, 'the wide end of the wedge']]) {
+    const over = [...joins].filter(([fi, l]) => faces.get(fi).name === 'red_concrete' && Array.from({ length: l.length / 4 }, (_, i) => l.slice(i * 4, i * 4 + 4)).some((c) => c.every((p, k) => { const q = c[(k + 1) % 4]; return (q[0] - p[0]) * (y - p[1]) - (q[1] - p[1]) * (x - p[0]) >= -0.1; }) && c.every((p) => Math.abs(p[2] - z) < 0.1)));
+    assert.equal(over.length, 1, name);
+  }
+});
+
+test('a court painted on the green of the courts has no side: the green climbs to it', () => {
+  const green = [...joins].filter(([fi]) => faces.get(fi).name === 'court_green');
+  for (const [fi, l] of joins) assert.ok(['court_green', 'red_concrete'].includes(faces.get(fi).name));
+  const long = green.reduce((n, [, l]) => { for (let i = 0; i < l.length; i += 4) n += Math.hypot(l[i + 1][0] - l[i + 2][0], l[i + 1][1] - l[i + 2][1]); return n; }, 0);
+  const courts = [...faces.values()].filter((f) => f.n[2] > 0.9 && /^court_(tennis|basket)$/.test(f.name));
+  assert.ok(courts.length && long > 5000, `${Math.round(long)}`);
+  for (const [, l] of green) for (let i = 0; i < l.length; i += 4) assert.ok(Math.abs(l[i + 1][2] - l[i][2]) < 1, 'a slope, not a step');
 });

@@ -22,6 +22,19 @@ The asphalt road, the sand court and the basket court sit in their ground like t
 - No grass or dark side shows between two slabs of a path at `-5439 762` and `-2603 5465`.
 - No more triangles than today in the worst outdoor view.
 
+## Proof
+
+Ten outdoor views, medium quality, before and after, same camera (`img/more-edges.webp` shows the road, the slit and the wedge).
+
+- **Road**: the black line between the asphalt and the lawn in the shade is gone. Across the edge at `-5480 2300`, yaw 135, the darkest dip in brightness went from 33 to 42, with the lawn at 44 to 54 beside it.
+- **Sand and courts**: the lawn climbs to the sand (`-4060 -3920`), the green to the basket and tennis courts, which stood 0.6 over it.
+- **Slits**: where two slabs at one height leave 6 units or less of lawn between them, one goes on to the other: `-5439 762`, `-2603 5465`, and a hair at `-7420 -2810`.
+- **Triangles**: fewer in each of the ten views, the worst from 164 159 to 163 717, same draws. The thin strip of earth along a raised path is now made of pieces of 24 units instead of 13.
+- Found on the way: a dead leaf fallen on the next slab was placed at the height of the first one.
+- Tests: three in `test/trim.test.mjs` (the grass all around the sand and the roads too, the two slits, the green of the courts).
+
+Not checked: a real phone.
+
 ## Where it stands
 
-Found by the QA of `slab-outline` on 1 January 2027; all older than that task. `bank()` in `trim.js` makes the lawn climb to an edge: `SPORTS` lists the surfaces it follows. The slits are perhaps in the map itself. The strip of earth along some paths is still straight and even, at `-5480 2300` too.
+`SLABS` in `trim.js` lists the surfaces the lawn climbs to, `mend()` closes the slits; the map did not change. Some strips of earth along the paths are still straight: a wider one would stand over a low lawn like a brown wall.

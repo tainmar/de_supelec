@@ -521,8 +521,8 @@ export class WorldRenderer {
       for (let k = 0; k < count; k++) add(r ? r.inner[k] : pts[k]);
       add(c);
       fan(batch.idx, base);
-      const bank = trimmed && this.trims.banks.get(fi); // the grass that climbs from this lawn to a slab: see trim.js
-      if (bank) for (let k = 0, b = batch.pos.length / 3; k < bank.length; k++) { add(bank[k], bank[k], n, (v, size) => THREE.MathUtils.clamp(v, 0, size - 1)); if (k % 4 === 3) batch.idx.push(b + k - 3, b + k - 2, b + k - 1, b + k - 3, b + k - 1, b + k); }
+      // the grass that climbs from this lawn to a slab, the slab that goes on to the next one: see trim.js
+      for (const bank of trimmed ? [this.trims.banks.get(fi), this.trims.joins.get(fi)] : []) if (bank) for (let k = 0, b = batch.pos.length / 3; k < bank.length; k++) { add(bank[k], bank[k], n, (v, size) => THREE.MathUtils.clamp(v, 0, size - 1)); if (k % 4 === 3) batch.idx.push(b + k - 3, b + k - 2, b + k - 1, b + k - 3, b + k - 1, b + k); }
       if (r) for (let k = 0; k < count; k++) {
         const j = (k + 1) % count, b = batch.pos.length / 3, edge = r.normals[k] ?? n;
         add(pts[k], r.outer[k], edge); add(pts[j], r.outer[j], edge); add(r.inner[j]); add(r.inner[k]);

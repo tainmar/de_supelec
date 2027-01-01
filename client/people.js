@@ -201,15 +201,15 @@ export class PeopleView {
   // Who has this number, once there is something to draw them with.
   known(id) { const p = this.all.get(id); return p && (p.body || personReady(p.model, true)) ? p : null; }
 
-  // Whom a player at origin, looking towards yaw, would speak to.
-  nearest(origin, yaw, time) {
+  // Whom a player at origin, looking towards yaw, would speak to. beside: even somebody who sits at their side.
+  nearest(origin, yaw, time, beside = false) {
     let best = null, least = Infinity;
     const x = Math.cos(yaw * DEG), y = Math.sin(yaw * DEG);
     for (const p of this.all.values()) {
       if (!p.pos || !p.body || ACTS[p.act] === 'run' || Math.abs(p.pos[2] + 36 - origin[2]) > 60) continue;
       const dx = p.pos[0] - origin[0], dy = p.pos[1] - origin[1], d = Math.hypot(dx, dy);
       const ahead = (x * dx + y * dy) / (d || 1);
-      if (d >= TALK_REACH || (ahead < 0.35 && d > 45)) continue;
+      if (d >= TALK_REACH || (ahead < (beside && ACTS[p.act] === 'sit' ? -0.35 : 0.35) && d > 45)) continue;
       // Favour a speaker we're facing over someone brushing past us in a group, and who came for us over somebody else's guide.
       const score = d + (1 - ahead) * 60 - (ahead <= 0.8 ? 0 : p.id === this.expected ? 60 : p.more > time ? 35 : 0);
       if (score < least) { least = score; best = p; }
@@ -243,6 +243,8 @@ export class PeopleView {
     let built = false, drawn = 0, laid = 0;
     const guest = this.all.get(this.expected), open = peopleReady();
     if (guest && !guest.body) { personReady(guest.model, true); this.first.add(guest.model); } // the first one to ask for
+    const worn = new Map(); // how many of those in sight have each body
+    for (const p of near) if (p.shown && p.body) worn.set(p.body.wears, (worn.get(p.body.wears) ?? 0) + 1);
     for (const p of near) {
       this.sphere.center.set(p.pos[0], p.pos[2] + 36, -p.pos[1]);
       // behind a wall? looked at now and then
@@ -260,7 +262,9 @@ export class PeopleView {
       // asks for their body and their clothes before they come into view. There is no hurry for those the phone cannot draw yet
       const soon = inView && drawn < this.room.now;
       if (open && (soon || behind)) p.waited = (p.waited ?? 0) + dt;
-      const ready = p.ready = p.body || (p.seen || behind) && personReady(p.model, !(p.waited >= (p === guest ? EXPECTED : PATIENT)), soon || behind, p.id) && (!p.costume || costumeReady(p.costume));
+      const patient = !(p.waited >= (p === guest ? EXPECTED : PATIENT));
+      const body = !p.body && (p.seen || behind) && personReady(p.model, patient, soon || behind, p.number, p === guest ? null : worn);
+      p.ready = p.body ? p.body.wears : (!p.costume || costumeReady(p.costume)) && body;
       if (p.body?.standIn) personReady(p.model, false, soon);
       if (!inView && !behind) {
         this.hide(p);
@@ -272,7 +276,7 @@ export class PeopleView {
       const rank = drawn++;
       if (p.body?.standIn && !built && dressed(p.model) && (!p.shown || p.d > this.lighter.at(-1))) this.undress(p); // never under one's eyes
       if (!p.body) {
-        if (built || !ready) continue; // one at a time: a new body takes a few ms
+        if (built || !p.ready) continue; // one at a time: a new body takes a few ms
         built = true;
         this.embody(p);
       }
@@ -311,7 +315,7 @@ export class PeopleView {
   }
 
   embody(p) {
-    p.body = new Person(p.model, p.number, p.copy);
+    p.body = new Person(p.model, p.number, p.copy, p.ready);
     p.level = -1; // not chosen yet
     if (p.costume) costume(p.body, p.costume);
     if (p.ball) p.body.carry(this.ball());
@@ -329,5 +333,5 @@ export class PeopleView {
   }
 
   hide(p) { p.shown = false; if (p.body) p.body.root.visible = false; }
-  undress(p) { this.scene.remove(p.body.root); p.body = null; }
+  undress(p) { this.scene.remove(p.body.root); p.body = null; p.ready = p.model; }
 }

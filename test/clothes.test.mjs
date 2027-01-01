@@ -17,11 +17,12 @@ DefaultLoadingManager.setURLModifier((url) => 'http://game' + url);
 
 // A page that only counts: which files are decoded, at what height, how many at a time, and what reaches the graphics card.
 function page() {
-  const decoded = [], sent = [], held = [];
+  const decoded = [], sent = [], held = [], lost = new Set();
   let now = 0;
   globalThis.fetch = async (address) => {
     const file = new URL(address.url ?? address, 'http://game').pathname;
     await Promise.all(held.filter(([which]) => which.test(file)).map(([, come]) => come));
+    for (const name of lost) if (file.includes(name)) { lost.delete(name); throw new TypeError('Failed to fetch'); }
     const data = fs.readFileSync(new URL('..' + file, import.meta.url));
     return { ok: true, status: 200, blob: async () => file, json: async () => JSON.parse(data), arrayBuffer: async () => data.buffer.slice(data.byteOffset, data.byteOffset + data.length) };
   };
@@ -35,7 +36,8 @@ function page() {
   const megabytes = () => sent.reduce((sum, { width, height }) => sum + width * height * 4 * 4 / 3, 0) / 1e6;
   // files that do not come before one says so
   const hold = (which) => { let come; held.push([which, new Promise((r) => { come = r; })]); return () => come(); };
-  return { decoded, megabytes, hold, renderer: { initTexture: (t) => sent.push(t.image) } };
+  // lose: the next time each of these files is asked for, the network loses it
+  return { decoded, megabytes, hold, lose: (...names) => names.forEach((name) => lost.add(name)), renderer: { initTexture: (t) => sent.push(t.image) } };
 }
 
 const later = () => new Promise((r) => setTimeout(r, 30));
@@ -64,9 +66,9 @@ test('a phone gets the clothes of everybody before it sees them, scaled down', a
 });
 
 // People along a line, seen by the camera of a phone. picture(turned): with one's back to them
-async function street(people) {
+async function street(people, room = 9) {
   const THREE = await import('../vendor/three.module.js'), { PeopleView, Room } = await import('../client/people.js');
-  const view = new PeopleView(new THREE.Scene(), { set() {} }, { room: new Room(9, 9), far: 2600, phone: true }), camera = new THREE.PerspectiveCamera(60, 16 / 9, 1, 9000);
+  const view = new PeopleView(new THREE.Scene(), { set() {} }, { room: new Room(room, room), far: 2600, phone: true }), camera = new THREE.PerspectiveCamera(60, 16 / 9, 1, 9000);
   view.setRoster(people.map(([model], i) => [i, model, 'Élève']));
   let time = 0;
   const picture = (turned = false) => {
@@ -101,6 +103,29 @@ test('on a slow network, nobody is there before their clothes, nor becomes someb
   for (let i = 0; i < 60; i++) picture(true);
   for (let i = 0; i < 60; i++) picture();
   assert.deepEqual(who().map((p) => p.body.wears), ['eleve8', 'eleve9'], 'themselves once one has looked elsewhere');
+});
+
+test('while their own bodies are on the way, a crowd is not made of copies of one', async () => {
+  limitTextureSize(512);
+  const { renderer, hold } = page(), { loadPlayers, hasBody } = await import('../client/render/players.js');
+  await loadPlayers(renderer, { normals: false, teams: [1], looks: ['eleve3'], people: true });
+  const there = ['etudiant1', 'etudiant2', 'etudiante', ...Array.from({ length: 19 }, (_, i) => `eleve${i + 1}`)].filter(hasBody), most = 2 * there.length;
+  const come = hold(/eleve10\./), { picture, who } = await street(Array.from({ length: most + 3 }, (_, i) => ['eleve10', 300 + 20 * i]), most + 3);
+  const shown = () => who().filter((p) => p.shown).map((p) => p.body.wears);
+  await until(() => { for (let i = 0; i < 300; i++) picture(); return shown().length >= most; });
+  for (let i = 0; i < 1200; i++) picture();
+  assert.deepEqual(shown().sort(), [...there, ...there].sort(), 'two of each, and the others wait');
+  come();
+  await until(() => { picture(); return shown().length === most + 3; });
+  assert.equal(shown().filter((name) => name === 'eleve10').length, 3, 'then everybody is there');
+});
+
+test('what makes people move is asked for again when the network loses it', async () => {
+  limitTextureSize(512);
+  const { renderer, lose } = page(), { loadPlayers, peopleReady, visitorReady } = await import('../client/render/players.js?lost');
+  lose('moves.glb', 'gestures.glb', 'regions.json');
+  await loadPlayers(renderer, { normals: false, teams: [], looks: ['eleve3'], people: true });
+  assert.ok(peopleReady() && visitorReady('eleve3'));
 });
 
 test('on the campus, one’s own body comes first, and the others as one meets them', async () => {

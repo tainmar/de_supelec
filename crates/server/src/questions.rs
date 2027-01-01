@@ -1,7 +1,7 @@
 //! What the students ask, and what they know of whoever they talk to: how they answered, and what they have just achieved.
 //! One answers with one of two or three words (client/answers.js). Everything is in data/questions.json: to add a question, a
 //! line there. What is known of a visitor is forgotten when they leave.
-use crate::people::People;
+use crate::people::{DOCTOR, People};
 use serde::Deserialize;
 use sim::campus::TALK_REACH;
 use sim::math::V3;
@@ -109,7 +109,7 @@ impl People {
     pub(crate) fn asks(&mut self, player: u32, i: usize, place: Option<&'static str>) -> bool {
         let asked = self.visits.get(&player).map(|v| &v.asked);
         let new = |k: &usize| asked.is_none_or(|a| !a.contains(k));
-        let doctor = self.all[i].name == "Doctorant";
+        let doctor = self.all[i].name.contains(DOCTOR);
         let all = || BOOK.questions.iter().enumerate().filter(|(_, q)| !(doctor && q.pupils));
         let here: Vec<_> =
             all().filter(|(k, q)| new(k) && place.is_some_and(|p| q.at.iter().any(|a| a == p))).map(|(k, _)| k).collect();

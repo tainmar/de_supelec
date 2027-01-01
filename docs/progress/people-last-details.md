@@ -23,29 +23,37 @@ People who arrive, pass and answer without anything that looks wrong.
 
 ## Where it stands
 
-Found by the QA of `people-looks` and of the tasks after it:
+1 January 2027, on the list left by the QA of earlier tasks.
 
-- 24 people placed by hand in the corridor of the clubs make 302,000 triangles, over the limit of 300,000. Seven people together is the most that was seen there: to be looked at before the campus gets more people.
-- At 3 Mbit/s or less, a crowd already in sight on arrival comes as copies of one body in other colours, until one looks away. Take the stand-ins among several bodies.
-- The campus has five teachers, and there are ten bodies for them: five are never seen.
-- From the 25th person in sight on, the lightest body is used at any distance, and its eyes are hollow from eight metres.
-- When `moves.glb` or `gestures.glb` fails to load once, nobody appears: it is not asked for again.
-- Indoors, bodies are too bright until the file of the light is there.
-- In the lecture theatres « Passer un examen » takes the place of « Parler » beside somebody seated: one can hardly speak to them.
-- On a very slow network (1.6 Mbit/s) the first body comes 29 s after the start (31 December 2026, one run; 37 s on `dev` before `campus-routines`).
-- Four of the twelve regulars have a passer-by with the same body and the same top: Dan l'éclair and passer-by 13 are within ten metres of each other for a minute or two on most days, in the Hall bleu. « Yo ! La laine » and passer-by 45 meet one day in two.
-- « Réponds-lui » can answer a passer-by who is nearer than the guide.
-- Clothes: the very light jeans of `prof1` are a little flat; the blue blouse of `eleve5` takes the colour of her jacket; dark shirts of `prof8` have small white seams on the shoulders; the hair of `eleve19` is a little ginger from behind, with black lines.
-- On the way out of the Ferrié theatre, two walkers can stay merged for some seconds.
+Repaired:
 
-The QA of `friends-walk-together` adds:
+- **Copies of one body.** At 3 Mbit/s `dev` was already right: one person in the body of another, among fourteen. At 1.6 Mbit/s, seven to nine people were copies of the player, for more than thirty seconds. While their own body is on the way, no more than two people in sight now take the same one; the others come a little later.
+- **Files lost on the way.** `moves.glb`, `gestures.glb` and the places of the clothes are asked for again: after one second, two, four, then every fifteen.
+- **Names.** Each student has a first name and their year (« Julie, 2A »), and no two of a campus share one. They are first names usual at that age, nobody's in particular: to be changed in `HER` and `HIS` of `people.rs` if former students prefer others.
+- **The lecture theatres.** One looks at the board, so whoever sits beside is at one's side, where nobody was spoken to. Now they are, when the button would otherwise say « Passer un examen ».
+- **The exam at 568x320.** The eight subjects are above the way out.
 
-- People turn sharply 222 times a day, against 199 before that task. That they walked through somebody who stands still is `people-go-round`.
+Already right when looked at:
 
-The QA of `talk-choices` and of `first-minute-crowd` adds:
+- All ten bodies of teachers are seen: there are thirteen teachers.
+- « Réponds-lui » speaks to the guide, and nobody stays merged at the door of Ferrié: done in `people-go-round`.
 
-- The second line of a student goes to whoever speaks to them next, within ten seconds.
-- « Parler » pressed too early, just after another button, is refused on purpose, but nothing says so.
-- Whoever goes elsewhere once the door is open is still told to run for a while.
-- Two students in sight can have the same name.
-- At 568x320, two subjects of the exam are under the bar.
+Left as it is, and why:
+
+- 24 people placed by hand in the corridor of the clubs make 302,000 triangles. Seven is the most that goes there: to be measured again before the campus gets more people.
+- The lightest body from the 25th person in sight on: a phone draws 24, and up to six more for a moment.
+- Bodies too bright indoors until the file of the light is there: some seconds, on arrival. Hiding people until then would be worse.
+- The first body about 8 s after the campus at 1.6 Mbit/s: that is the weight of one body and its clothes.
+- The other regular who looks like a passer-by: they have different colours since `people-leftovers`.
+- The second line of a student goes to whoever speaks next: conversations are public, and a test says so.
+- « Parler » pressed too early is refused, so that two quick taps do not answer: on purpose.
+- Small seams and tints of `prof1`, `eleve5`, `prof8` and `eleve19`: in the pictures of the clothes, to be painted again with the tool that compresses them.
+- Sharp turns, and being told to run once the door is open: they belong to the walk and to the guide, not to the bodies.
+
+## Proof
+
+- ![At 1.6 Mbit/s, twenty seconds after the arrival: before, seven copies of the player; after, six bodies](img/people-last-details.webp)
+- ![Mélanie answers from her seat, while one looks at the board of Ferrié](img/people-last-details-amphi.webp)
+- `no_two_students_of_a_campus_have_the_same_name`, at Gif and at Rennes.
+- `test/clothes.test.mjs`: a crowd whose own bodies are on the way, and the three files lost once. `test/crowd.test.mjs`: the neighbour at one's side. They fail without the change.
+- The scenario `exam`: the neighbour, then the exam again, and the subjects at 568x320.

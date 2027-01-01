@@ -751,6 +751,17 @@ fn the_lists_of_2010_are_eight_votes_apart_whoever_tells_it() {
 }
 
 #[test]
+fn no_two_students_of_a_campus_have_the_same_name() {
+    for (map, least) in [("campus", 80), ("rennes", 30)] {
+        let mut r = room(map);
+        let students = people(&mut r).iter().filter(|p| p.job == Job::Student);
+        let names: Vec<_> = students.map(|p| p.name.split_once(", ").expect("a first name, then the year").0).collect();
+        assert!(names.len() >= least, "{map}: {}", names.len());
+        assert_eq!(names.iter().collect::<HashSet<_>>().len(), names.len(), "{map}: {names:?}");
+    }
+}
+
+#[test]
 fn each_body_of_the_cast_has_its_files() {
     let r = room("campus");
     for row in r.campus.as_ref().unwrap().people.roster().as_array().unwrap() {

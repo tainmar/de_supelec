@@ -6,7 +6,7 @@ import path from 'node:path';
 import { WebSocket } from 'ws';
 import { Phone, ROOT, sleep, startServer } from './browser.mjs';
 import { wire } from './wire.mjs';
-import { GATES } from '../../shared/campus.js';
+import { ACTS, GATES } from '../../shared/campus.js';
 
 const BUDGETS = JSON.parse(fs.readFileSync(new URL('./budgets.json', import.meta.url), 'utf8'));
 const PATHS = JSON.parse(fs.readFileSync(new URL('../../maps/campus.paths.json', import.meta.url), 'utf8'));
@@ -886,13 +886,26 @@ export const SCENARIOS = {
 
     await phone.stand([-768, -1568, 266], -90);
     assert.equal(await text(phone, '.t-action'), 'Passer un examen');
+    // somebody sits at one's side: they are spoken to without turning away from the board, and the exam is back once one has moved
+    await phone.page.evaluate((sit) => {
+      const { people } = window.__S, told = people.news, [id] = people.all.keys();
+      people.news = (time, list) => told.call(people, time, [...list.filter(([n]) => n !== id), [id, -768 + 70, -1568, 237, 270, sit, 0]]);
+      people.told = told;
+    }, ACTS.indexOf('sit'));
+    await phone.until(() => document.querySelector('.t-action').textContent.startsWith('Parler · '), { seconds: 20 });
+    await phone.stand([-868, -1568, 266], -90);
+    assert.equal(await text(phone, '.t-action'), 'Passer un examen');
+    await phone.page.evaluate(() => { const { people } = window.__S; people.news = people.told; });
+    await phone.stand([-768, -1568, 266], -90);
+    await phone.until(() => document.querySelector('.t-action').textContent === 'Passer un examen', { seconds: 10 });
     await phone.seconds(0.5); // one reads it
     await phone.tap('.t-action');
     // nothing says that the list goes on: every subject is there at once, above the way out
-    for (const [width, height] of [[667, 375], [phone.width, phone.height]]) {
+    for (const [width, height] of [[568, 320], [667, 375], [phone.width, phone.height]]) {
       await phone.page.setViewportSize({ width, height });
       await sleep(300); await phone.frames(4);
       await shot('subjects at ' + width);
+      assert.ok(await phone.visible('.subjects button'));
       const under = await phone.page.evaluate(() => { const bar = document.getElementById('examButtons').getBoundingClientRect().top; return [...document.querySelectorAll('.subjects button')].filter((b) => b.getBoundingClientRect().bottom > bar || b.scrollWidth > b.clientWidth).map((b) => b.firstChild.textContent); });
       assert.deepEqual(under, [], `under the way out at ${width}x${height}`);
     }

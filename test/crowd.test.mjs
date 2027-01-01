@@ -172,3 +172,11 @@ test('while the campus is coming, the network only brings the bodies of the near
   for (let i = 0; i < 21 * 60; i++) stuck.picture();
   assert.equal(stuck.view.arrival, 0, 'something never comes');
 });
+
+test('between two rows, one looks at the board and can still speak to whoever sits at one’s side', () => {
+  const near = (act, [x, y], beside) => { const v = view([[x, y]], new Room(9, 9), true, act); for (let i = 0; i < 20; i++) v.picture(); return v.view.nearest([0, 0, 36], 0, 0, beside)?.id ?? null; };
+  assert.equal(near('sit', [5, 70], true), 0);
+  assert.equal(near('sit', [5, 70], false), null, 'elsewhere one faces them');
+  assert.equal(near('idle', [5, 70], true), null, 'nor somebody who passes');
+  assert.equal(near('sit', [-70, 20], true), null, 'nor somebody behind');
+});

@@ -1333,7 +1333,11 @@ function campusAction(st) {
   if (S.mini) return 'game';
   S.watch = watchable([origin[0], origin[1], origin[2] + st.viewOfs], S.yaw, S.pitch);
   if (S.watch) return S.watch.lipdub ? 'lipdub' : 'lists';
-  return through ? 'gate' : amphiAction(S.world, st); // the back turned to it, somebody to talk to comes first
+  if (through) return 'gate'; // the back turned to it, somebody to talk to comes first
+  const there = amphiAction(S.world, st);
+  // between two rows one looks at the board, and whoever sits there is at one's side
+  if (there === 'exam' && (S.person = people.nearest(origin, S.yaw, serverNow(), true))) return 'talk';
+  return there;
 }
 function writeTo(mate) {
   const to = S.bodies.get(mate);

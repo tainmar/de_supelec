@@ -222,7 +222,19 @@ const STUDENTS: [&str; 22] = [
     "eleve19",
 ];
 const TEACHERS: [&str; 10] = ["prof1", "prof4", "prof5", "prof2", "prof3", "prof6", "prof9", "prof7", "prof10", "prof8"];
-const YEARS: [&str; 6] = ["Élève de 1A", "Élève de 2A", "Élève de 3A", "Élève de 1A", "Élève de 2A", "Doctorant"];
+const WOMEN: [&str; 10] =
+    ["eleve4", "eleve15", "eleve5", "etudiante", "eleve16", "eleve6", "eleve17", "eleve7", "eleve18", "eleve19"];
+/// First names usual among those born around 1990, nobody’s in particular: enough for no two students of a campus to share one.
+const HER: &str = "Camille Julie Marion Pauline Claire Mathilde Laura Chloé Sarah Lucie Émilie Manon Élodie Charlotte Anaïs \
+    Caroline Margaux Céline Alice Aurélie Justine Hélène Sophie Juliette Morgane Audrey Amandine Clémence Laure \
+    Mélanie Léa Fanny Solène Marine Agathe Noémie Coralie Estelle Lise Inès Delphine Perrine Adèle Flore Capucine \
+    Ophélie";
+const HIS: &str = "Thomas Nicolas Julien Alexandre Maxime Antoine Pierre Guillaume Clément Romain Kévin Quentin Florian Benjamin \
+    Vincent Hugo Paul Simon Adrien Mathieu Jérémy Arnaud Baptiste Rémi Damien Sylvain Valentin Alexis Loïc Bastien \
+    Fabien Xavier Étienne Cédric Victor Grégoire Olivier Aurélien Samuel Yann François Charles Gautier Arthur \
+    Mehdi Karim Yassine Tristan Corentin Erwan Matthias Raphaël Denis Sébastien";
+const YEARS: [&str; 6] = ["1A", "2A", "3A", "1A", "2A", DOCTOR];
+pub const DOCTOR: &str = "doctorant";
 const COURSES: [&str; 5] = ["Prof d’automatique", "Prof de signal", "Prof d’électronique", "Prof de physique", "Prof de maths"];
 
 /// Seats of the map taken by a student who never leaves: box, how many.
@@ -326,6 +338,18 @@ pub fn route(a: usize, b: usize) -> Vec<Point> {
     PATHS.route(a, b)
 }
 
+fn students(years: &[&str]) -> Vec<(&'static str, String)> {
+    let (mut her, mut his) = (HER.split(' '), HIS.split(' '));
+    (0..)
+        .map_while(|k| {
+            let (model, year) = (STUDENTS[k % STUDENTS.len()], years[k % years.len()]);
+            let woman = WOMEN.contains(&model);
+            let name = if woman { her.next() } else { his.next() }?;
+            Some((model, format!("{name}, {year}{}", if woman && year == DOCTOR { "e" } else { "" })))
+        })
+        .collect()
+}
+
 /// What the people of a campus have of their own.
 pub struct Town {
     pub paths: &'static Paths,
@@ -340,7 +364,8 @@ pub struct Town {
     hours: Option<&'static HashMap<String, Vec<Vec<String>>>>,
     /// whether they ask questions, and speak of what one has done: see questions.rs
     curious: bool,
-    years: &'static [&'static str],
+    /// of each student, one after the other: body, and name with their year
+    students: Vec<(&'static str, String)>,
     courses: &'static [&'static str],
     characters: &'static [Character],
     seated: &'static [([f64; 4], usize)],
@@ -369,7 +394,7 @@ impl Town {
             chatter: &LINES.chatter,
             hours: Some(&LINES.hours),
             curious: true,
-            years: &YEARS,
+            students: students(&YEARS),
             courses: &COURSES,
             characters: &CHARACTERS,
             seated: &SEATED,
@@ -400,7 +425,7 @@ pub static RENNES: LazyLock<Town> = LazyLock::new(|| Town {
     chatter: &LINES.rennes.chatter,
     hours: Some(&RENNES_HOURS),
     curious: false,
-    years: &["Élève", "Élève", "Élève", "Doctorant"],
+    students: students(&["élève", "élève", "élève", DOCTOR]),
     characters: &[],
     seated: &[],
     all: 44,
@@ -913,7 +938,10 @@ impl People {
                 (c.model.as_str(), c.name.as_str())
             }
             Job::Teacher => (TEACHERS[k % TEACHERS.len()], self.town.courses[k % self.town.courses.len()]),
-            Job::Student => (STUDENTS[k % STUDENTS.len()], self.town.years[k % self.town.years.len()]),
+            Job::Student => {
+                let (model, name) = &self.town.students[k];
+                (*model, name.as_str())
+            }
         };
         let (pace, side) = if job == Job::Regular { (0.0, 0.0) } else { (self.between(54.0, 74.0), self.between(8.0, 40.0)) };
         self.all.push(Person {

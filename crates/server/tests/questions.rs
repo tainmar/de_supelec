@@ -2,7 +2,7 @@
 mod common;
 use common::{Drive, Ear, join, room};
 use serde_json::{Value, json};
-use server::people::{Job, LINES};
+use server::people::{DOCTOR, Job, LINES};
 use server::questions::BOOK;
 use server::room::Room;
 use sim::campus::PLACES;
@@ -198,7 +198,7 @@ fn a_doctoral_student_does_not_ask_what_a_pupil_would() {
     for _ in 0..12 {
         let mut t = Table::new();
         let all = &t.r.campus.as_ref().unwrap().people.all;
-        let some: Vec<usize> = all.iter().filter(|p| p.name == "Doctorant" && p.posted.is_none()).map(|p| p.id).collect();
+        let some: Vec<usize> = all.iter().filter(|p| p.name.contains(DOCTOR) && p.posted.is_none()).map(|p| p.id).collect();
         for n in some {
             t.n = n;
             t.beside(t.alice, n, 40.0);

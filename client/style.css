@@ -588,6 +588,12 @@ html.touch #examButtons { bottom: -12px; margin: 0 -16px -12px; padding: 8px 16p
   html.touch .subjects button { padding: 8px 12px; text-align: left; }
   html.touch .subjects b { font-size: 14px; }
 }
+@media (orientation: landscape) and (max-height: 340px) { /* the smallest phones */
+  html.touch .subjects { gap: 5px; }
+  html.touch .subjects button { padding: 2px 12px; min-height: 44px; justify-content: center; }
+  html.touch .exampanel:has(.subjects) { gap: 6px; padding-top: 8px; }
+  html.touch .exampanel:has(.subjects) :is(h2, .hint) { margin: 0; line-height: 1.25; }
+}
 .question { margin: 0; border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; }
 .question legend { float: left; width: 100%; padding: 0; margin-bottom: 6px; font-weight: 600; }
 .question legend + label { clear: both; }

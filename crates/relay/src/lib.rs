@@ -32,8 +32,8 @@ pub const GAP: u32 = 1;
 /// Once a team is done, how long a tap of the other one may still be on its way.
 pub const LATE: u32 = 24;
 pub const LONGEST: u32 = 90 * RATE;
-/// How far from the beat the computers tap, in ticks (83, 60 and 38 ms), by level.
-pub const SPREAD: [f64; 3] = [5.0, 3.6, 2.28];
+/// How far from the beat the computers tap, in ticks (90, 60 and 38 ms), by level.
+pub const SPREAD: [f64; 3] = [5.4, 3.6, 2.28];
 /// And when they only stand in for people who are all asleep: trying, even badly, is worth more.
 pub const ASLEEP: f64 = 30.0;
 

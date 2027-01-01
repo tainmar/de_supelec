@@ -146,7 +146,7 @@ fn drinking_badly_is_worth_more_than_sleeping_and_a_team_does_not_pay_for_one_wh
     let (asleep, badly, stray) = (glasses(1, &[], 0), glasses(1, &[0], 9), glasses(1, &[0], 20));
     assert!(asleep + 0.3 < badly && asleep < stray + 0.5, "asleep {asleep}, badly {badly}, beside the beat {stray}");
     let (both, one) = (glasses(2, &[0, 1], 5), glasses(2, &[0], 5));
-    assert!(one > 4.2, "two awake {both}, one of them asleep {one}: a student of the level drinks for them");
+    assert!(one > 4.4, "two awake {both}, one of them asleep {one}: a student of the level drinks for them");
 }
 
 #[test]

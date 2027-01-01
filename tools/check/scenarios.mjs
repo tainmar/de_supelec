@@ -137,6 +137,23 @@ const trackOff = () => {
   if (owed.length && !ends && !owed.some((n) => n.x > 60 || (n.slam && n.end > 60))) out.push('only what is due now is on the track: nothing is seen coming');
   return out;
 };
+// The faces that what is written hides: of the six who drink and of those who watch, under the glasses of both teams or
+// under whose turn it is. Each is "who under what".
+const hiddenFaces = () => {
+  const { stage, screen } = window.__S.games.get('relais').visit, { camera } = window.__S, out = [];
+  const bodies = [...stage.seats.map((b, i) => [b, 'drinker ' + i]), ...stage.crowd.all.map((one) => [one.body, 'spectator ' + one.spec.id])].filter(([b]) => b?.root.visible);
+  for (const [b, who] of bodies) {
+    const at = b.root.localToWorld(b.head.mouth.clone().setY(b.head.mouth.y + 2.5)), top = b.root.localToWorld(b.head.top.clone());
+    const far = at.distanceTo(top), p = at.clone().project(camera), q = top.clone().project(camera);
+    if (p.z > 1 || Math.abs(p.x) > 1.1 || Math.abs(p.y) > 1.1) continue;
+    const x = (p.x + 1) / 2 * innerWidth, y = (1 - p.y) / 2 * innerHeight, r = Math.max(6, Math.hypot((q.x - p.x) * innerWidth, (q.y - p.y) * innerHeight) / 2 * (5 / Math.max(far, 1)));
+    for (const sel of ['.board', '.turn']) {
+      const e = screen.box.querySelector(sel), box = e.getBoundingClientRect();
+      if (e.checkVisibility() && box.width && e.textContent !== '' && x > box.left - r && x < box.right + r && y > box.top - r && y < box.bottom + r) out.push(`${who} under ${sel} at ${innerWidth}x${innerHeight}`);
+    }
+  }
+  return out;
+};
 // A thumb comes down, stays for `hold` ticks, which `wait(ticks)` lets go by, and leaves. mid(): called halfway.
 async function sip(phone, hold = 0, wait = null, mid = null) {
   const x = phone.width * 0.85, y = phone.height * 0.6; // where a thumb is
@@ -1421,6 +1438,12 @@ export const SCENARIOS = {
       const last = !now.lesson && now.way, spoilt = last && now.glass === 2;
       if (last && now.glass === 3 && !at) { // everybody has come in
         at = await room();
+        // the glasses of both teams are counted where nobody's face is, on every phone lying
+        for (const [width, height] of [[568, 320], [915, 412], ...SIZES].filter(([w, h]) => w > h)) {
+          await phone.page.setViewportSize({ width, height }); await phone.frames(2, 0.001);
+          assert.deepEqual(await phone.page.evaluate(hiddenFaces), []);
+        }
+        await phone.page.setViewportSize({ width: phone.width, height: phone.height }); await phone.frames(1, 0.001);
         const most = await phone.hide(); for (const [k, v] of Object.entries(most)) tell(k, v);
         note(`the room of the relay: ${at.crowd.length} watch, ${most.draws} draw calls and ${most.triangles} triangles`);
         await phone.frames(1, 0.001, { drawn: true }); await shot('room');
@@ -1428,6 +1451,7 @@ export const SCENARIOS = {
       if (now.down) { await phone.frames(1, step); continue; }
       await sip(phone, spoilt ? Math.floor(now.hold / 3) : now.hold, (ticks) => phone.frames(ticks, step)); // spoilt: the thumb leaves too early
       await phone.frames(3, step);
+      if (now.glass !== 3 && i % 5 === 0) assert.deepEqual(await phone.page.evaluate(hiddenFaces), [], `at glass ${now.glass}`); // whoever drinks
       if (last && now.glass === 1) assert.deepEqual([await text(phone, '.relais .word b'), await text(phone, '.relais .word span'), await text(phone, '.relais .mine .pace')], ['Relais !', 'Élan ×3 : ça accélère', 'Élan ×3'], 'a handover on the beat says what it brings');
       if (spoilt) assert.deepEqual([await text(phone, '.relais .word b'), await text(phone, '.relais .word span'), await text(phone, '.relais .mine .pace')], ['Relais raté', 'Lâché trop tôt : le verre n’était pas vide · élan perdu', 'Élan ×1'], 'a spoilt handover says why, and what it costs');
       if (last && !spoilt && now.glass === 1) { await phone.frames(22, step); kept = await room(); await phone.frames(1, 0.001, { drawn: true }); await shot('kept'); }

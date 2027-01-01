@@ -176,7 +176,7 @@ export class Screen {
       const gone = n.down ? 0 : Math.max(0, Math.min(1, (tick - n.tick - rules.windows[POOR]) / 8)), alpha = (1 - gone) * (mine ? faint : 0.55);
       if (nx > wide - 8 || alpha <= 0) continue;
       const first = owed.findIndex((o) => o.glass === n.glass) === i, last = n.glass === rules.drinkers.length - 1, end = n.tick + n.long;
-      const label = !n.long || !(mine ? turn : drinks(n.glass)) ? (first && !mine ? tag(n.glass) : '')
+      const label = !n.long || !(mine ? turn : drinks(n.glass)) ? (first && !mine && !(owed[0].down && nx < x0 + 240) ? tag(n.glass) : '') // not under what the finger is told
         : n.down ? (end - tick <= every * 0.6 ? 'LÂCHE !' : 'TIENS…')
         : (last ? 'CUL SEC : ' : n.whole ? 'GLOTTE BLOQUÉE : ' : '') + (keys ? 'GARDE ESPACE' : 'APPUIE ET TIENS');
       this.shown.push({ tick: n.tick, glass: n.glass, slam: !!n.long, long: n.long, end: x(end), x: nx, label });
@@ -191,7 +191,7 @@ export class Screen {
         c.beginPath(); c.arc(nx - 4.5, y - 5, 4, 0, 7); c.fillStyle = 'rgba(255,255,255,.75)'; c.fill();
         if (added) text('+1 gorgée', nx, above, RED, 14);
       }
-      if (label) text(label, n.long ? Math.max(n.down ? x0 + 40 : nx, x0 + 84) : nx + 8, above, n.long ? AMBER : '#ecebe6', n.long ? 18 : 14);
+      if (label) text(label, n.long ? Math.max(nx, x0 + (n.down ? 150 : 84)) : nx + 8, above, n.long ? AMBER : '#ecebe6', n.long ? 18 : 14);
     }
     c.globalAlpha = 1;
     if (tick < team.beat - every / 2 && !team.glass && !this.quiet) { // the count before the first sip

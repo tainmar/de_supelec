@@ -12,6 +12,7 @@ import { Crowd } from './crowd.js';
 const SIP = 5, SLAM = 12;                 // ticks: how long the glass stays tilted for the last sip, and until it hits the table
 const LIFT = 14;                          // then the next one is up, sooner when its first gulp is due sooner
 const TRAVEL = 10;                        // units up or down that make a lift or a descent of a glass, for who counts them
+const OPEN = 0.62;                        // rad: how far each of the six turns from the table to the end the camera films from
 const AGAIN = 3;                          // for the hand of whoever drinks two in a row to go from one to the other
 const PATIENCE = 9000;                    // ms for a body to come; then another one stands in for it
 // Lying and upright: where the camera is and looks from the place of who drinks, how much it shows across there, and at the end
@@ -92,7 +93,7 @@ export class Stage {
       if (made || !look || !personReady(look, !late, true, i)) continue;
       b?.dispose();
       made = true;
-      this.seats[i] = this.stand(look, i + 11, own, [SEATS[i % 3], this.across(i) ? STAND : -STAND, this.across(i) ? 0 : Math.PI], i);
+      this.seats[i] = this.stand(look, i + 11, own, [SEATS[i % 3], this.across(i) ? STAND : -STAND, this.across(i) ? OPEN : Math.PI - OPEN], i);
     }
     const ready = this.seats.every(Boolean);
     // those who watch: of bodies that are there already, one per picture. The picture waits for them, but not for the bodies
@@ -153,7 +154,8 @@ export class Stage {
 
   // One of the six at this tick.
   play(b, line, seat, at, tick, dt) {
-    const { drinkers } = this.rules, { team } = line, side = b.place < 3 ? 0 : 1, all = this.table.glasses.all, back = b.root.rotation.y !== 0 ? -1 : 1;
+    const { drinkers } = this.rules, { team } = line, side = b.place < 3 ? 0 : 1, all = this.table.glasses.all, far = b.root.position.z > 0, back = far ? 1 : -1, yaw = b.root.rotation.y, cos = Math.cos(yaw), sin = Math.sin(yaw);
+    const open = far ? -OPEN : OPEN; // what the head gives back, to look where it looked when they faced the table
     const own = drinkers.map((s, i) => i).filter((i) => drinkers[i] === seat);
     // The glass their hand is on: the one just put down until they let go of it, else the one they drink or drink next.
     let i = own.find((g) => line.glasses[g].to !== null && tick < line.glasses[g].to + SLAM + AGAIN) ?? own.find((g) => line.glasses[g].to === null);
@@ -164,13 +166,15 @@ export class Stage {
     const over = this.over && tick > this.over.tick, won = over && this.over.won !== 1 - side; // both when nobody has lost
 
     const drinker = drinkers[Math.min(team.glass, last)];
-    if (drinker !== seat) act.look = (drinker > seat ? 1 : -1) * back * -0.95;
+    // at whoever drinks; but nobody turns their back on the camera for it: further up the table, they watch the glasses
+    act.look = open + (drinker === seat ? 0 : drinker > seat ? back * -0.3 : back * 0.95);
     const active = g && (next || g.to !== null && (tick < g.to + SLAM + AGAIN || i === last));
     const home = over && active && g.to === null ? smooth((tick - this.over.tick - 4) / 20) : 0; // it ends in the middle of a glass: they put it down
     if (active) {
       act.reach = 1;
-      const glass = all[at(i)], table = v0.copy(glass.at).clone(), world = (o) => { // from the table to the body and back: they only stand and turn half round
-        o.at.set((o.at.x - b.root.position.x) * back, o.at.y, (o.at.z - b.root.position.z) * back);
+      const glass = all[at(i)], table = v0.copy(glass.at).clone(), world = (o) => { // from the table to the body and back: they only stand, turned around the vertical
+        const x = o.at.x - b.root.position.x, z = o.at.z - b.root.position.z;
+        o.at.set(x * cos - z * sin, o.at.y, x * sin + z * cos);
         return o;
       };
       const put = { at: table, turn: new THREE.Quaternion() };
@@ -179,7 +183,8 @@ export class Stage {
       const pouring = Math.atan2(GLASS.high * (1 - 0.86 * level), GLASS.wide * 1.1), gulp = smooth(k / 4) * (sip?.over ? 1 : 1 - smooth((k - 13) / 11)); // a long gulp does not stop
       const done = g.to === null ? -1 : tick - g.to;
       if (done < 0 && since < 0) { // the hand is on it: ready
-        act.lean = 0.27; act.table = 1; act.look *= 0.8;
+        act.lean = 0.27; act.table = 1; act.look = open + (act.look - open) * 0.8;
+        act.rest = world({ at: new THREE.Vector3(b.root.position.x - 8.5 * back, 30.4, b.root.position.z - 10 * back) }).at;
         act.glass = put;
         if (since > -AGAIN && drinkers[i - 1] === seat) act.quick = 20;
       } else if (done < 0) {
@@ -223,22 +228,21 @@ export class Stage {
           const y = o.at.y, m = g.moved ??= { low: y, high: y, way: 0 };
           if (m.way <= 0 && y > m.low + TRAVEL) { m.way = 1; m.high = y; g.lifts++; } else if (m.way >= 0 && y < m.high - TRAVEL) { if (m.way) g.drops++; m.way = -1; m.low = y; }
           if (m.way > 0) m.high = Math.max(m.high, y); else m.low = Math.min(m.low, y);
-          glass.at.set(o.at.x * back + b.root.position.x, o.at.y + b.root.position.y * (1 - home), o.at.z * back + b.root.position.z); // it hops with them
-          glass.turn.copy(o.turn);
-          if (back < 0) glass.turn.set(-o.turn.x, o.turn.y, -o.turn.z, o.turn.w); // half a turn around the vertical
+          glass.at.set(o.at.x * cos + o.at.z * sin + b.root.position.x, o.at.y + b.root.position.y * (1 - home), o.at.z * cos - o.at.x * sin + b.root.position.z); // it hops with them
+          glass.turn.copy(q0.setFromAxisAngle(v2.set(0, 1, 0), yaw)).multiply(o.turn);
         }
         return o;
       };
     } else {
       const lost = own.map((n) => line.glasses[n]).find((n) => n.kept === false && tick - n.to < 80);
-      if (lost) { act.wipe = smooth((tick - lost.to - 26) / 34); act.look = 0; } // the hand does not go through a cheek
+      if (lost) { act.wipe = smooth((tick - lost.to - 26) / 34); act.look = open; } // the hand does not go through a cheek
       else if (!over) act.clap = clapping(line, tick);
     }
     if (line.choked !== undefined && drinker === seat && tick - line.choked < 45) { const k = (tick - line.choked) / 45; act.nod = 0.35 * Math.abs(Math.sin(k * 9)) * (1 - k); act.back = 0; act.lean = (act.lean ?? 0) + 0.12 * (1 - k); }
     const holds = active && (g.to === null ? home < 1 : won);
     if (home) { act.lean = mix(act.lean ?? 0, 0.27, home); act.back = mix(act.back ?? 0, 0, home); }
     if (over && !holds) act.reach = 0;
-    if (won) { act.hop = holds && g.to === null ? 0 : 1; if (!holds) act.up = 1; act.look = 0; }
+    if (won) { act.hop = holds && g.to === null ? 0 : 1; if (!holds) act.up = 1; act.look = open * 0.4; }
     else if (over) { act.droop = holds || active && i === last ? 0.3 : 1; act.clap = null; act.up = 0; }
     b.pose(dt, act);
   }
@@ -311,10 +315,10 @@ function clapping(line, tick) {
 // Framings to choose from, by `?view=` or window.__relaisView. at(x): where the camera is and what it looks at, around the table,
 // for somebody who drinks at x along it; across: how much it shows there; without: the team it leaves out; theirs: it follows
 // the drinker of the other team; near, dark: from how far behind them the room gets dark, and is darkest.
-const PICKED = new URLSearchParams(globalThis.location?.search ?? '').get('view') ?? 0;
+const PICKED = new URLSearchParams(globalThis.location?.search ?? '').get('view') ?? 1;
 const FRAMINGS = {
   // from the end of the table: both teams, the table and its glasses between them
-  1: { at: (x) => [[-72, 67, 2], [x * 0.3 + 8, 45, -1]], across: 150, near: 90, dark: 280 },
+  1: { at: (x) => [[-122 + x * 0.12, 100, 8], [x * 0.3 - 6, 56, -2]], across: 130, near: 130, dark: 320 },
   // from the place of the other team: ours facing us, whoever drinks in the middle; 4 is the same of theirs, for the inset
   2: { at: (x) => [[x * 0.85 + 24, 70, 56], [x + 2, 55, -24]], across: 96, without: 'theirs' },
   4: { at: (x) => [[x * 0.85 - 24, 70, -56], [x - 2, 55, 24]], across: 96, without: 'ours', theirs: true },

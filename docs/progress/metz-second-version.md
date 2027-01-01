@@ -15,6 +15,7 @@ The first version of Metz is online so that former students can correct it (`met
 - Students and teachers who live there, as in Rennes, with lines that hold for any campus. Memories of Metz are for somebody who studied there to tell.
 - The light of Blender instead of that of the compiler.
 - A lake that is not empty: the other bank nearer, with its trees, as on the photos.
+- No leaves that seem to lie on the roof: from the arrival, only the very top of a tree of the patio shows above the right wing.
 - A shiny floor in the library, a canopy that stands out from the sky, the windows of the gym as on the photos.
 
 ## Done when

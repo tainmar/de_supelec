@@ -7,31 +7,18 @@ import { Cafeteria } from '/shared/cafeteria.js';
 import { Doors } from '/shared/doors.js';
 import { GATES, LOOKS, PC_REACH, PIZZA_REACH, TALK_REACH, atGate, facesGate, findPc, findPizza, isLook } from '/shared/campus.js';
 import { World } from '/shared/collision.js';
-import {
-  TICK_DT, TICK_MS, INTERP_MS, BTN, TEAM, WEAPONS, WEAPON_IDS, EQUIPMENT_FLAGS, RULES, AWP_ZOOM, FOV_DEFAULT, PLAYER_MINS, VIEW_DUCK, CLOSE_IDLE,
-} from '/shared/constants.js';
+import { TICK_DT, BTN, WEAPONS, WEAPON_IDS, RULES, PLAYER_MINS, VIEW_DUCK, CLOSE_IDLE } from '/shared/constants.js';
 import { simulateCmd, unpackSimState, currentItem, currentSpread, hasShield } from '/shared/sim.js';
 import { angleVectors } from '/shared/pmove.js';
 import { rayPlayer, playerBox } from '/shared/hitzones.js';
-import {
-  AutoFire, assistStep, assistTarget, glassPanes, lookGain, nextShot, repeatTrigger, targetOnRay,
-} from '/shared/touch-assist.js';
-import { EffectComposer } from '/vendor/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from '/vendor/jsm/postprocessing/RenderPass.js';
-import { UnrealBloomPass } from '/vendor/jsm/postprocessing/UnrealBloomPass.js';
-import { OutputPass } from '/vendor/jsm/postprocessing/OutputPass.js';
+import { AutoFire, assistStep, assistTarget, glassPanes, lookGain, nextShot, repeatTrigger, targetOnRay } from '/shared/touch-assist.js';
 import { WorldRenderer, q2t } from './render/world.js';
 import { Radar } from './radar.js';
 import { StepSmoother, LandingDip, spreadPixels } from './feel.js';
-import { addRim, setRimView } from './render/rim.js';
-import { armBodies, loadPlayers, playersReady, visitorReady, hasBody, dressed, footShadow, CharacterModel } from './render/players.js';
+import { loadPlayers, hasBody } from './render/players.js';
 import { holdOn } from './render/marks.js';
 import { beyond, openTo, throughPane } from './render/fragile.js';
-import { Effects } from './render/effects.js';
-import { Audio } from './audio.js';
-import { ChaseCamera, DeathCamera } from './chase.js';
-import { Labels, PeopleView, Room } from './people.js';
-import { SliceInView, meal } from './render/pizza.js';
+import { SliceInView } from './render/pizza.js';
 import { Hud, renderPresent, renderScoreboard, renderBuyMenu, BUY_LIST, WEAPON_LABEL } from './hud.js';
 import { TouchControls, noDefault, onTap } from './touch.js';
 import { Account } from './account.js';
@@ -42,228 +29,43 @@ import { ListsMenu } from './lists.js';
 import { listsOf, LISTS, YEARS, watchable } from '/shared/lists.js';
 import { drawSafetySlide } from './render/safety.js';
 import { limitTextureSize } from './render/materials.js';
-import { usePacked } from './render/packed.js';
 import { showcaseAt, asked as fineAsked } from './render/area.js';
 import { askFor, drawOnce } from './render/memory.js';
 import { limitDrawing } from './render/textures.js';
-import { Quality, Resolution, Sharpness, cutArrivals } from './quality.js';
-import { ContactPass } from './render/post.js';
-import { AirPass } from './render/air.js';
 import { Games, asked } from './games/index.js';
-import { ball } from './football/kit.js';
 import { Guide, isNewcomer } from './guide.js';
 import { Offer } from './press.js';
 import { Answers, Deeds } from './answers.js';
 import { Version } from './version.js';
 import { Link, newsOf } from './link.js';
 import { Back, setAddress } from './back.js';
-import { develop, cornersOff, dress, openEye, layShadow } from './render/evening.js';
+import { cornersOff, dress, openEye } from './render/evening.js';
 import { FineLight } from './render/fine.js';
 import { Sight } from './render/sight.js';
+import {
+  $, chooseQuality, CT, DEG, HANDHELD, params, playerName, playerTeam, quality, renderTime, S, saveSettings, serverNow,
+  settings, SPEC, store, T, visit,
+} from './state.js';
+import {
+  airPass, applyQuality, arm, arms, audio, camera, chase, composer, composerTarget, contactPass, drawPart, effects,
+  fallen, labels, offline, outputPass, people, renderer, resolution, rim, scene, sharpness, surroundings, utility,
+  verticalFov, viewCamera, viewFill, viewModel, viewPass, viewScene, vsun, zoomFov,
+} from './stage.js';
+import {
+  awayNote, interpolatedBodies, mealOf, muzzleOf, reflectSelf, sayAloud, spawnCorpse, updateBodies, updateBomb,
+  updateCorpses, updateSelf, viewMuzzleWorld,
+} from './others.js';
 
-const $ = (id) => document.getElementById(id);
-const T = TEAM.T, CT = TEAM.CT, SPEC = TEAM.SPEC;
-const DEG = Math.PI / 180;
-const params = new URLSearchParams(location.search);
-
-// Phone or tablet: the main pointer is a finger. ?touch=1 / ?touch=0 forces it either way (testing).
-const HANDHELD = params.has('touch') ? params.get('touch') === '1'
-  : navigator.maxTouchPoints > 0 && window.matchMedia('(pointer: coarse)').matches;
-
-// ------------------------------------------------------------------ settings
-
-const settings = {
-  sens: 2.5,
-  touchSens: 1,
-  autoFire: true,   // touch only
-  aimAssist: true,  // touch only
-  volume: 0.7,
-  fov: HANDHELD ? 80 : FOV_DEFAULT, // narrower on a small screen, so that players are not tiny
-  keyboard: null, // 'azerty' or 'qwerty' once chosen in the menu; until then, guessed
-};
-let qualityBefore;
-try {
-  const saved = JSON.parse(localStorage.getItem('desupelec.settings') || '{}');
-  if (Number.isFinite(saved.sens)) settings.sens = saved.sens;
-  if (Number.isFinite(saved.touchSens)) settings.touchSens = saved.touchSens;
-  if (typeof saved.autoFire === 'boolean') settings.autoFire = saved.autoFire;
-  if (typeof saved.aimAssist === 'boolean') settings.aimAssist = saved.aimAssist;
-  if (Number.isFinite(saved.volume)) settings.volume = saved.volume;
-  if (Number.isFinite(saved.fov)) settings.fov = saved.fov;
-  qualityBefore = saved.quality;
-  if (saved.keyboard === 'azerty' || saved.keyboard === 'qwerty') settings.keyboard = saved.keyboard;
-} catch { /* storage unavailable */ }
-function saveSettings() {
-  try { localStorage.setItem('desupelec.settings', JSON.stringify(settings)); } catch { /* ignore */ }
-}
-let store = null;
-try { store = localStorage; } catch { /* storage unavailable */ }
-let visit = null;
-try { visit = sessionStorage; } catch { /* storage unavailable */ }
+await chooseQuality();
 const version = new Version(visit); // of the server this page came from
-const quality = new Quality({ store, phone: HANDHELD, memory: navigator.deviceMemory, before: qualityBefore, cut: await cutArrivals(store), locks: navigator.locks, asked: params.get('bench') === 'details' ? HANDHELD ? 'medium' : 'high' : params.get('bench') });
 // The textures are drawn once, at the level chosen when the first map loads.
 const drawAtLevel = () => { quality.start = quality.level; showcaseAt(quality.level); limitTextureSize(quality.photo); limitDrawing(quality.finest); };
 drawAtLevel();
-
-// ------------------------------------------------------------------ renderer
-
-const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.0;
-$('game').append(renderer.domElement);
-if (HANDHELD) usePacked(renderer);
-
-const scene = new THREE.Scene();
-scene.background = new THREE.Color(0.55, 0.65, 0.78);
-const camera = new THREE.PerspectiveCamera(74, window.innerWidth / window.innerHeight, 2, 24000);
-scene.add(new THREE.HemisphereLight(0xfff4e0, 0x3a3428, 1.1));
-const sun = new THREE.DirectionalLight(0xfff2dd, 1.6);
-sun.position.set(0.5, 1, 0.3);
-scene.add(sun);
-
-const viewScene = new THREE.Scene();
-const viewCamera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.5, 200);
-const viewFill = new THREE.HemisphereLight(0xfff7dc, 0x574d3c, 0.92);
-viewScene.add(viewFill);
-// A small shadow frustum around the hands only. World lighting stays baked.
-const vsun = new THREE.DirectionalLight(0xfff0da, 2.25);
-vsun.target.position.set(4, -5, -16);
-vsun.position.set(-8, 17, -11);
-vsun.castShadow = true;
-Object.assign(vsun.shadow.camera, { left: -17, right: 17, top: 17, bottom: -17, near: 1, far: 56 });
-vsun.shadow.camera.updateProjectionMatrix();
-vsun.shadow.mapSize.set(1024, 1024);
-vsun.shadow.normalBias = 0.025;
-vsun.shadow.bias = -0.00025;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-const rim = new THREE.DirectionalLight(0xfff3ce, 1.1);
-rim.position.set(1, 0.6, -1);
-viewScene.add(vsun, vsun.target, rim);
-// The weapons (render/weapons.js), the one in hand and what they throw: loaded for the first game of Counter-Strike.
-let armsReady = null, arms = null, viewModel = null, utility = null;
-const arm = () => armsReady ??= import('./render/weapons.js').catch(offline).then(async (w) => {
-  if (!viewModel) {
-    viewModel = new w.ViewModel(); viewScene.add(viewModel.root);
-    utility = new w.UtilityEffects(scene, $('blind'));
-    armBodies(w);
-  }
-  arms = w;
-  await w.loadStudio();
-}).catch((e) => { armsReady = null; throw e; });
-
-// Image-based lighting for characters and weapons (the map itself uses its baked lightmaps): what those of a match
-// reflect. Nothing on the campus in the evening needs it, and it takes the
-// heaviest shaders of all: a phone would wait for them before it even has the map.
-async function surroundings() {
-  if (scene.environment) return;
-  const { RoomEnvironment } = await import('/vendor/jsm/environments/RoomEnvironment.js').catch(offline);
-  const pmrem = new THREE.PMREMGenerator(renderer);
-  const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
-  scene.environment = env;
-  viewScene.environment = env;
-  scene.environmentIntensity = 0.6;
-  viewScene.environmentIntensity = 0.72;
-  pmrem.dispose();
-}
-
-// Post-processing: MSAA render target -> world -> view model -> bloom -> ACES tone mapping + sRGB.
-const composerTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType) });
-const composer = new EffectComposer(renderer, composerTarget);
-const worldPass = new RenderPass(scene, camera);
-const viewPass = new RenderPass(viewScene, viewCamera);
-viewPass.clear = false;
-viewPass.clearDepth = true;
-const bloomPass = new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.1, 0.5, 1.0);
-const contactPass = new ContactPass(camera);
-const airPass = new AirPass(camera, contactPass);
-composer.addPass(worldPass);
-composer.addPass(contactPass);
-composer.addPass(airPass);
-composer.addPass(viewPass);
-composer.addPass(bloomPass);
-const outputPass = new OutputPass();
-outputPass.needsSwap = false; // the last one, on the screen: in low quality nothing then ever needs the second target, 35 MB on a phone
-composer.addPass(outputPass);
-develop(outputPass, camera);
-// lowered on phones that cannot keep up: the first one in high quality, the second one below
-const resolution = new Resolution(), sharpness = new Sharpness();
-function drawPart(part) { // only a corner of the buffers, that the last pass stretches over the screen
-  for (const t of [composer.renderTarget1, composer.renderTarget2]) t.viewport.set(0, 0, Math.round(t.width * part), Math.round(t.height * part));
-  const { viewport, width, height } = composer.renderTarget1;
-  outputPass.uniforms.part.value.set(viewport.z / width, viewport.w / height);
-  outputPass.uniforms.last.value.set((viewport.z - 0.5) / width, (viewport.w - 0.5) / height);
-}
-let worldRenderer = null; // of the current map
-let games = { playing: false, busy: false, taken: false, cut: false, dispose() {} }; // the mini-games of the campus, see the main loop
-function applyQuality() {
-  const high = quality.level === 'high';
-  renderer.shadowMap.enabled = high;
-  const { fine } = quality;
-  bloomPass.enabled = fine.glow;
-  contactPass.enabled = fine.air;
-  airPass.enabled = fine.air && !!worldRenderer;
-  airPass.world = worldRenderer;
-  worldRenderer?.setQuality(fine);
-  const pr = quality.sharpness(window.devicePixelRatio || 1) * resolution.scale;
-  renderer.setPixelRatio(pr);
-  composer.setPixelRatio(pr);
-  composer.setSize($('game').clientWidth, $('game').clientHeight);
-}
 applyQuality();
 
-function zoomFov(st) {
-  return WEAPONS[st.weapon].optic ? 55 : AWP_ZOOM[st.zoom];
-}
-function verticalFov(horizontalAt43) {
-  return 2 * Math.atan(Math.tan((horizontalAt43 * DEG) / 2) * 0.75) / DEG;
-}
-
-function onResize() {
-  const w = $('game').clientWidth, h = $('game').clientHeight;
-  if (!w || !h) return;
-  renderer.setSize(w, h);
-  composer.setSize(w, h);
-  camera.aspect = viewCamera.aspect = w / h;
-  camera.updateProjectionMatrix();
-  viewCamera.updateProjectionMatrix();
-}
-window.addEventListener('resize', onResize);
-// iOS reports stale sizes in the resize event of a rotation: follow the element itself as well
-new ResizeObserver(onResize).observe($('game'));
-
-const hud = new Hud();
-const audio = new Audio();
-audio.setVolume(settings.volume);
-const effects = new Effects(scene);
-const labels = new Labels($('labels'));
-const people = new PeopleView(scene, labels, { room: HANDHELD ? new Room(9, 24) : new Room(24, 30), far: 2600, phone: HANDHELD, ball: () => ball(1) });
-const chase = new ChaseCamera(), fallen = new DeathCamera();
 const quests = new Quests({ send: (m) => sendSurely(m), onDone: () => audio.notice(), close: () => closeMenus() });
 const listsMenu = new ListsMenu({ onSound: (on) => audio.setVolume(on ? 0 : settings.volume), stillHere: () => reportInput(), close: () => closeMenus() });
-
-// ------------------------------------------------------------------ state
-// stroll: on the open campus, unarmed and seen from behind. Otherwise in a game of Counter-Strike.
-
-const S = {
-  mapId: null, gate: null, stroll: false, map: null, world: null, worldRenderer: null, mapReady: false,
-  link: null, connected: false, myId: 0, seed: 0, code: '', name: '',
-  team: SPEC, alive: false, everSpawned: false,
-  pred: null, prevOrigin: null, prevViewOfs: 28, prevPunch: [0, 0, 0], corr: [0, 0, 0],
-  pending: [], seq: 0, acc: 0,
-  pitch: 0, yaw: 0, slotReq: 0,
-  snaps: [], clockOffset: null,
-  roster: new Map(), game: null, priv: { hp: 100, ar: 0, hm: 0, mn: 0, kit: 0, al: 0, tm2: 0 },
-  meals: new Map(), bodies: new Map(), corpses: [], items: new Map(), broken: new Set(), killed: new Map(), bloodShown: new Set(), paneShots: [], gap: 4, lastSnapTm: 0, buyKey: '',
-  spectateId: 0, deathTime: 0, deathPos: null, lastKiller: 0,
-  bombMesh: null, lastBeep: 0, stepDist: 0, lastTickRealtime: 0,
-  lastPhase: null, rtt: 0, lastPingSent: 0, buyOpen: false, teamOpen: false, chatOpen: false, chatTeam: false,
-  freeCam: null, frameTime: 0, fps: 0, playingFree: false, lockPending: false, lockWanted: false, lockTimer: 0,
-  self: null, face: 0, firstPerson: false, rush: 0, person: null, mate: null, pc: null, touch: false, glass: null, lookDrag: 1, action: null, wakeLock: null,
-};
+const hud = new Hud();
 
 // ------------------------------------------------------------------ map loading
 
@@ -271,7 +73,6 @@ let weaponsReady = false;
 
 const bodyNormals = () => !HANDHELD && quality.level === 'high';
 
-const offline = (e) => { throw Object.assign(e, { offline: true }); };
 const reach = (url, how) => fetch(url, how).catch(offline);
 
 let gateModels = []; // of the map being drawn
@@ -308,9 +109,9 @@ async function loadMap(id, show) {
   const armed = !MAPS[id].stroll, normals = bodyNormals();
   audio.loadSamples({ match: armed });
   if (armed) arm().catch(() => {}); // what goes wrong is said further down, where it is waited for
-  Promise.all([armed && arm().then(() => arms.loadAssets()), loadPlayers(renderer, { normals, teams: armed ? [1, 2] : [], looks: armed ? [] : [look], people: !armed })])
+  Promise.all([armed && arm().then(() => arms.loadAssets()), loadPlayers(renderer, { normals, teams: armed ? [1, 2] : [], looks: armed ? [] : [S.look], people: !armed })])
     .then(() => { S.rebuildBodies = true; S.rebuildItems = true; }).catch((e) => console.warn('character/weapon models unavailable, using fallback', e));
-  if (S.worldRenderer) { scene.remove(S.worldRenderer.group); S.worldRenderer.dispose(); S.worldRenderer = worldRenderer = null; }
+  if (S.worldRenderer) { scene.remove(S.worldRenderer.group); S.worldRenderer.dispose(); S.worldRenderer = null; }
   S.broken.clear();
   S.map = parseMap(buf);
   known(S.map);
@@ -336,7 +137,7 @@ async function loadMap(id, show) {
   const wr = new WorldRenderer(S.map, S.world, renderer, HANDHELD, !armed, fine, await sight);
   wr.setQuality(quality.fine);
   await wr.load((k) => show(`Textures… ${Math.round(k * 100)} %`), (group) => askFor(renderer, group, camera, composerTarget, scene));
-  S.worldRenderer = worldRenderer = wr;
+  S.worldRenderer = wr;
   scene.add(S.worldRenderer.group);
   for (const gate of gateModels) gate.dispose();
   gateModels = (GATES[id] ?? []).map((gate) => new GateModel(gate));
@@ -397,18 +198,18 @@ try { savedName = localStorage.getItem('desupelec.name') || ''; } catch { /* ign
 $('nameInput').value ||= savedName || 'Joueur' + Math.floor(100 + Math.random() * 900); // or what was typed before this file came
 
 // Whom one is on the campus: kept from one visit to the next, and through the games of Counter-Strike.
-let look = null, lookChosen = false, arriveAt; // arriveAt: where the campus button leads, see connect
-try { look = localStorage.getItem('desupelec.look'); } catch { /* ignore */ }
-if (isLook(look)) lookChosen = true; else look = LOOKS[Math.floor(Math.random() * LOOKS.length)][0];
+let lookChosen = false, arriveAt; // arriveAt: where the campus button leads, see connect
+try { S.look = localStorage.getItem('desupelec.look'); } catch { /* ignore */ }
+if (isLook(S.look)) lookChosen = true; else S.look = LOOKS[Math.floor(Math.random() * LOOKS.length)][0];
 function chooseLook(name) {
-  look = name;
+  S.look = name;
   lookChosen = true;
   try { localStorage.setItem('desupelec.look', name); } catch { /* ignore */ }
 }
 $('looks').style.setProperty('--many', LOOKS.length);
 $('looks').append(...LOOKS.map(([name, title], i) => {
   const label = document.createElement('label'), input = document.createElement('input'), face = document.createElement('i'); // its place in looks.webp
-  Object.assign(input, { type: 'radio', name: 'look', value: name, checked: name === look });
+  Object.assign(input, { type: 'radio', name: 'look', value: name, checked: name === S.look });
   face.setAttribute('role', 'img');
   face.setAttribute('aria-label', title);
   face.style.setProperty('--at', i);
@@ -492,7 +293,7 @@ function onNewGame(m) {
   showNotice(`lance une partie de Counter-Supélec (${MAPS[m.map].name})`);
 }
 function onNewPlay(m) {
-  const what = games.news?.(m);
+  const what = S.games.news?.(m);
   if (!what) return;
   notice = { game: m.g, code: m.code, sure: false };
   $('noticeName').textContent = m.n;
@@ -521,7 +322,7 @@ function joinNotice() {
   const { code, game } = notice;
   hideNotice();
   if (S.chatOpen) closeChat(false);
-  if (game && S.stroll && S.mapId === 'campus') { games.play(game, code); return; }
+  if (game && S.stroll && S.mapId === 'campus') { S.games.play(game, code); return; }
   if (game) { // the mini-games are on the campus of Gif
     chooseCampus('campus');
     invited = { name: game, code };
@@ -571,7 +372,7 @@ async function connect(mode, button = $(mode + 'Btn'), at = undefined) {
   const name = $('nameInput').value.trim().slice(0, 20) || 'Joueur';
   const code = $('codeInput').value.trim().toUpperCase();
   if (mode === 'join' && !code) { lobbyMsg('Entrez un code de partie.'); return; }
-  if (mode === 'campus') { chooseLook(look); arriveAt = undefined; }
+  if (mode === 'campus') { chooseLook(S.look); arriveAt = undefined; }
   lobbyMsg('Connexion…');
   lobbyBusy(true);
   if (!S.connected && await version.old()) { renew(mode, code); return; }
@@ -592,7 +393,7 @@ async function connect(mode, button = $(mode + 'Btn'), at = undefined) {
   } finally {
     button.textContent = label;
   }
-  const hello = mode === 'campus' ? { t: 'campus', name, at, look, map: campus } : mode === 'create' ? { t: 'create', name, map: S.mapId, private: $('privateInput').checked } : { t: 'join', code, name };
+  const hello = mode === 'campus' ? { t: 'campus', name, at, look: S.look, map: campus } : mode === 'create' ? { t: 'create', name, map: S.mapId, private: $('privateInput').checked } : { t: 'join', code, name };
   const link = S.link = new Link('/ws', { ...hello, was: lastVisit() }, { message: onMessage, lost: onLost, over });
   function over(ended) {
     const wasConnected = S.connected, { stroll, code: lost } = S;
@@ -638,7 +439,7 @@ function lastVisit() {
 
 // No news from the server, for now: nothing moves, and the screen says why.
 const isCut = () => !!S.link?.lost;
-function showCut() { $('cut').classList.toggle('hidden', !(S.connected && (isCut() || games.cut))); }
+function showCut() { $('cut').classList.toggle('hidden', !(S.connected && (isCut() || S.games.cut))); }
 // Where it says so, and where one is invited to a match: the bubbles leave these places free. The size of the picture, each
 // other and an open chat move them.
 let banners = [];
@@ -697,7 +498,7 @@ $('nameInput').addEventListener('keydown', (e) => {
 function resetGameState() {
   if (S.chatOpen) closeChat(false); // put out while writing: elsewhere, the keys walk
   hud.forget();
-  games.dispose();
+  S.games.dispose();
   utility?.clear();
   for (const b of S.bodies.values()) scene.remove(b.model.root);
   S.bodies.clear();
@@ -724,7 +525,7 @@ function resetGameState() {
 const back = new Back(() => {
   const open = (id) => !$(id).classList.contains('hidden');
   if (!S.connected) return null;
-  if (games.taken) document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', cancelable: true })); // the game has the keys
+  if (S.games.taken) document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', cancelable: true })); // the game has the keys
   else if (S.chatOpen) closeChat(false);
   else if (open('plan')) radar.toggle();
   else if (open('scoreboard')) $('scoreboard').classList.add('hidden');
@@ -761,7 +562,7 @@ function anyMenuOpen() {
 }
 
 function updateClickToPlay() {
-  const show = S.connected && !anyMenuOpen() && !inGame() && !S.chatOpen && !games.taken;
+  const show = S.connected && !anyMenuOpen() && !inGame() && !S.chatOpen && !S.games.taken;
   $('clickToPlay').classList.toggle('hidden', !show);
   document.documentElement.classList.toggle('playing', S.connected && inGame());
 }
@@ -784,7 +585,7 @@ async function copyInvite(url = inviteUrl(), text = 'Rejoins ma partie de_supele
     await navigator.clipboard.writeText(url);
     toast('Lien copié : ' + url);
   } catch {
-    if (!games.taken) $('inviteLink').select();
+    if (!S.games.taken) $('inviteLink').select();
     toast('Copiez le lien : ' + url);
   }
 }
@@ -862,7 +663,7 @@ for (const input of qualityInputs) input.addEventListener('change', () => {
   resolution.again(); sharpness.again(); // measure again from here
   applyQuality();
   showQuality();
-  if (!worldRenderer) {
+  if (!S.worldRenderer) {
     drawAtLevel();
     if (quality.ended) lobbyMsg(quality.notice);
   } else if ((quality.level === 'low') !== (quality.start === 'low')) toast('Les textures changeront à ta prochaine visite');
@@ -1009,7 +810,7 @@ function pauseGame() {
   unlockPointer();
   mouseButtons = 0;
   mouseClicks = 0;
-  if (S.connected && !anyMenuOpen() && !S.chatOpen && !games.taken) {
+  if (S.connected && !anyMenuOpen() && !S.chatOpen && !S.games.taken) {
     $('pauseCode').textContent = S.code;
     $('unstuckBtn').classList.toggle('hidden', !S.alive);
     $('leaveBtn').textContent = S.stroll ? 'Quitter le campus' : 'Quitter la partie et revenir sur le campus';
@@ -1074,7 +875,7 @@ function cycleWeapon(dir) {
 const GAME_KEYS = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'Space', 'ControlLeft', 'ControlRight', 'KeyC', 'ShiftLeft', 'ShiftRight', 'KeyE', 'KeyR', 'KeyG', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown']);
 
 document.addEventListener('keydown', (e) => {
-  if (!S.connected || games.taken) return;
+  if (!S.connected || S.games.taken) return;
   if (S.chatOpen) {
     if (e.code === 'Escape') { $('chatInput').value = ''; closeChat(false); e.preventDefault(); }
     return;
@@ -1322,7 +1123,7 @@ function campusAction(st) {
     const [dx, dy, dz] = S.pizza.map((v, i) => v - origin[i]), d = Math.hypot(dx, dy);
     if (d < PIZZA_REACH && Math.abs(dz) < 50 && Math.cos(S.yaw * DEG) * dx + Math.sin(S.yaw * DEG) * dy > d * 0.5) return 'pizza';
   }
-  S.mini = games.near(origin);
+  S.mini = S.games.near(origin);
   if (!S.mini) guide.brought = null;
   if (guide.arrived && S.mini) return 'game';
   if (answers.on) return null; // one answers first, unless one went to one of those
@@ -1347,7 +1148,7 @@ function writeTo(mate) {
 }
 function actionLabel(action) {
   if (action === 'talk') return (S.person.more > serverNow() ? 'Continuer · ' : 'Parler · ') + S.person.name;
-  return action === 'game' ? games.label(S.mini) : action === 'write' ? 'Écrire à ' + playerName(S.mate) : action === 'lists' ? listsLabel(S.watch.year) : action === 'gate' ? WORDS[S.gate.to].go : useLabels[action];
+  return action === 'game' ? S.games.label(S.mini) : action === 'write' ? 'Écrire à ' + playerName(S.mate) : action === 'lists' ? listsLabel(S.watch.year) : action === 'gate' ? WORDS[S.gate.to].go : useLabels[action];
 }
 function listsLabel(year) { return `Listes ${year} : ${listsOf(YEARS.find((y) => y.year === year)).map((id) => LISTS[id].name).join(' et ')}`; }
 
@@ -1365,7 +1166,7 @@ function useCampus(action) {
   } else if (action === 'gate') travel(S.gate);
   else if (action === 'game') {
     audio.init();
-    games.play(S.mini);
+    S.games.play(S.mini);
   } else if (action === 'projection') {
     unlockPointer();
     keys.clear();
@@ -1534,7 +1335,7 @@ window.addEventListener('beforeunload', (e) => {
 function currentButtons() {
   const tapped = useTap;
   useTap = false;
-  if (S.chatOpen || games.taken || (anyMenuOpen() && !S.buyOpen)) return 0;
+  if (S.chatOpen || S.games.taken || (anyMenuOpen() && !S.buyOpen)) return 0;
   let b = 0;
   if (keys.has('KeyW')) b |= BTN.FORWARD;
   if (keys.has('KeyS')) b |= BTN.BACK;
@@ -1579,8 +1380,6 @@ for (const type of ['keydown', 'pointerdown', 'wheel', 'input']) window.addEvent
 // browsers also send mouse moves when only the page moved under the pointer
 window.addEventListener('pointermove', (e) => { if (e.pointerType !== 'mouse' || e.movementX || e.movementY) reportInput(); }, { capture: true, passive: true });
 
-function serverNow() { return performance.now() + (S.clockOffset ?? 0); }
-function renderTime() { return serverNow() - INTERP_MS; }
 
 function onMessage(m) {
   switch (m.t) {
@@ -1651,7 +1450,7 @@ function onWelcome(m) {
   chase.reset();
   showScreen(null);
   lockPointer();
-  if (invited) { games.play(invited.name, invited.code); invited = null; return; }
+  if (invited) { S.games.play(invited.name, invited.code); invited = null; return; }
   deeds.tell();
   if (WORDS[campus].welcome) { hud.center(...WORDS[campus].welcome, 5000); return; }
   const met = isNewcomer(store, { name: savedName, progress: quests.progress, measuring: params.has('bench') });
@@ -1837,15 +1636,6 @@ function onPhase(prev, ph) {
 
 // ------------------------------------------------------------------ events
 
-function playerName(id) {
-  const p = S.roster.get(id);
-  return p ? p.name : '?';
-}
-function playerTeam(id) {
-  const p = S.roster.get(id);
-  return p ? p.team : 0;
-}
-
 function bodyPos(id) {
   const b = S.bodies.get(id);
   if (b && b.pos) return b.pos;
@@ -1865,15 +1655,6 @@ function bleed(pos, dir) {
   const end = [pos[0] + dir[0] * 96, pos[1] + dir[1] * 96, pos[2] + dir[2] * 96 - 20];
   const tr = S.world.traceLine(pos, end);
   if (tr.fraction < 1 && !tr.sky) effects.bloodSplat(tr.endpos, tr.normal, S.worldRenderer.leafOf(tr.ent));
-}
-
-// Names of the others on the campus, and what they write in the chat, above their heads.
-const awayNote = (id) => (S.roster.get(id)?.away ? 'absent' : '');
-function sayAloud(id, name, text) {
-  // one's own only shows in third person, to see what the others see
-  const mine = (v) => !S.firstPerson && !!S.renderOrigin && !!v.set(S.renderOrigin[0], S.renderOrigin[2] + 46, -S.renderOrigin[1]);
-  const above = id === S.myId ? mine : (v) => { const b = S.bodies.get(id); return !!(b?.visible && b.pos && b.near) && !!v.set(b.pos[0], b.pos[2] + 46, -b.pos[1]); };
-  if (id !== S.myId || text) labels.set('j' + id, text ? 'speech' : 'name', name, text || awayNote(id), above, text ? performance.now() + 4000 + text.length * 60 : Infinity);
 }
 
 const winners = (team) => team === T ? 'Les Terroristes' : 'Les Anti-Terroristes';
@@ -2206,279 +1987,6 @@ function tick() {
   send({ t: 'c', c: [[cmd.seq, cmd.pitch, cmd.yaw, cmd.buttons, cmd.slot, Math.round(cmd.rt)]] });
 }
 
-// ------------------------------------------------------------------ remote players
-
-function interpolatedBodies(rt) {
-  const snaps = S.snaps;
-  const out = new Map();
-  if (!snaps.length) return out;
-  let a = snaps[0], b = snaps[snaps.length - 1];
-  for (let i = 0; i < snaps.length - 1; i++) {
-    if (snaps[i].tm <= rt && snaps[i + 1].tm >= rt) { a = snaps[i]; b = snaps[i + 1]; break; }
-  }
-  if (rt >= snaps[snaps.length - 1].tm) { a = b = snaps[snaps.length - 1]; }
-  const f = b.tm > a.tm ? Math.max(0, Math.min(1, (rt - a.tm) / (b.tm - a.tm))) : 1;
-  const extra = a === b ? Math.min(0.1, Math.max(0, (rt - b.tm) / 1000)) : 0;
-  for (const [id, bb] of b.bodies) {
-    const aa = a.bodies.get(id) || bb;
-    const lerp = (i) => aa[i] + (bb[i] - aa[i]) * f;
-    let dyaw = bb[4] - aa[4];
-    if (dyaw > 180) dyaw -= 360; else if (dyaw < -180) dyaw += 360;
-    out.set(id, {
-      pos: [lerp(1) + bb[8] * extra, lerp(2) + bb[9] * extra, lerp(3) + (bb[10] > 0 ? bb[10] * extra : 0)],
-      yaw: aa[4] + dyaw * f,
-      pitch: lerp(5),
-      flags: f < 0.5 ? aa[6] : bb[6],
-      weapon: WEAPON_IDS[bb[7]] || 'knife',
-      vel: rt - b.tm > 250 ? [0, 0, 0] : [bb[8], bb[9], bb[10]], // without news, they stay there: their legs too
-      viewOfs: lerp(11),
-      stm: b.tm,
-    });
-  }
-  return out;
-}
-
-// The first-person gun is drawn by a separate camera (own FOV, own space). To make the bullet leave the gun
-// on screen, project its muzzle to the screen and take the world point under that pixel at the same depth.
-const _vmA = new THREE.Vector3(), _vmB = new THREE.Vector3();
-function viewMuzzleWorld() {
-  if (!viewModel.id || !viewModel.root.visible || viewModel.id === 'knife' || viewModel.id === 'c4') return null;
-  viewModel.muzzleView(_vmA);
-  const depth = -_vmA.z;
-  if (!(depth > 2)) return null;
-  _vmA.applyMatrix4(viewCamera.projectionMatrix); // normalised screen coordinates
-  _vmB.set(_vmA.x, _vmA.y, 0.5).applyMatrix4(camera.projectionMatrixInverse);
-  _vmB.multiplyScalar(-depth / _vmB.z).applyMatrix4(camera.matrixWorld);
-  return [_vmB.x, -_vmB.z, _vmB.y];
-}
-
-const _mzl = new THREE.Vector3();
-function muzzleOf(b) {
-  // the gun actually held by the character model
-  if (b.model.muzzleWorld && b.model.muzzleWorld(_mzl)) return [_mzl.x, -_mzl.z, _mzl.y];
-  const y = b.yaw * DEG, p = b.pitch * DEG;
-  const f = [Math.cos(p) * Math.cos(y), Math.cos(p) * Math.sin(y), -Math.sin(p)];
-  const r = [Math.sin(y), -Math.cos(y), 0];
-  const eye = [b.pos[0], b.pos[1], b.pos[2] + (b.viewOfs || 28)];
-  return [eye[0] + f[0] * 30 + r[0] * 4, eye[1] + f[1] * 30 + r[1] * 4, eye[2] + f[2] * 30 - 6];
-}
-
-// On the campus a body faces where it goes, whatever its owner looks at. Angles in degrees.
-function turnBody(face, vel, speed, dt, to = null) {
-  if (to === null && speed < 20) return face;
-  const want = to ?? Math.atan2(vel[1], vel[0]) / DEG;
-  // quickly at a walk, in a curve at a run
-  return face + ((((want - face) % 360) + 540) % 360 - 180) * (1 - Math.exp(-dt * (speed > 180 ? 8 : 11)));
-}
-
-// The slice of pizza a player is eating: see render/pizza.js. null when they have none.
-function mealOf(id) { return S.meals.has(id) ? meal(performance.now() - S.meals.get(id)) : null; }
-const eaten = (model, id) => !!model.eat && (S.meals.has(id) || !!model.slice?.visible) && model.eat(performance.now() - (S.meals.get(id) ?? -Infinity));
-let mySlice = null;
-
-// The player's own body, seen from behind.
-function updateSelf(o, dt) {
-  if (!S.stroll || !S.self && !visitorReady(look)) return;
-  if (S.self?.standIn && dressed(look)) { scene.remove(S.self.root); S.self = null; }
-  if (!S.self) {
-    S.self = new CharacterModel(T, S.myId, look);
-    S.self.setWeapon(null);
-    S.self.root.add(S.self.shade = footShadow());
-    scene.add(S.self.root);
-  }
-  const st = S.pred, speed = Math.hypot(st.velocity[0], st.velocity[1]), { faceTo } = S;
-  const to = faceTo?.pos && speed < 20 && performance.now() < faceTo.until ? Math.atan2(faceTo.pos[1] - o[1], faceTo.pos[0] - o[0]) / DEG : null;
-  S.face = turnBody(S.face, st.velocity, speed, dt, to);
-  S.self.root.visible = !S.firstPerson && chase.far > 24;
-  const feet = [o[0], o[1], o[2] - (st.usehull === 1 ? 18 : 36)];
-  q2t(feet, S.self.root.position);
-  if (S.self.root.visible) layShadow(S.self.shade, S.world, feet);
-  S.self.root.rotation.y = (S.face - 90) * DEG;
-  if (S.self.stroll(st.usehull === 1 ? 1 : Math.max(0, Math.min(1, (28 - st.viewOfs) / 16)), st.velocity, S.face, S.yaw, S.pitch * 0.6, dt, st.onground !== -1)) audio.step(null, speed > 180 ? 0.35 : 0.2);
-  if (eaten(S.self, S.myId)) audio.bite(null);
-}
-
-function updateBodies(dt) {
-  const rt = renderTime();
-  const interp = interpolatedBodies(rt);
-  const seen = new Set(), ready = (team, wears) => (S.stroll ? visitorReady(wears) : playersReady(team));
-  setRimView(S.team);
-  for (const [id, st] of interp) {
-    if (id === S.myId && S.alive) continue;
-    const k = S.killed.get(id);
-    if (k !== undefined) {
-      if (st.stm < k) continue; // still interpolating pre-death data: the corpse is shown instead
-      S.killed.delete(id);
-    }
-    const r = S.roster.get(id);
-    const team = r ? r.team : T;
-    seen.add(id);
-    let b = S.bodies.get(id);
-    if (!b || b.team !== team || (S.rebuildBodies && !b.soldier && ready(team, r?.look)) || (b.model.standIn && dressed(r?.look))) {
-      const soldier = ready(team, r?.look);
-      if (S.stroll && !soldier) continue; // the body that stands in for theirs knows nothing but the match
-      if (b) scene.remove(b.model.root);
-      b = { model: soldier ? new CharacterModel(team, id, r?.look) : new arms.PlayerModel(team), soldier, team, stepDist: 0, lastPos: null };
-      scene.add(b.model.root);
-      if (S.stroll) b.model.root.add(b.model.shade = footShadow()); else if (soldier) addRim(b.model.root, team);
-      b.face = st.yaw;
-      S.bodies.set(id, b);
-    }
-    b.visible = !games.hides(S.code, id); // in a mini-game, not here
-    b.model.root.visible = b.visible;
-    b.pos = st.pos;
-    b.yaw = st.yaw;
-    b.pitch = st.pitch;
-    b.viewOfs = st.viewOfs;
-    b.ducked = (st.flags & 1) === 1;
-    b.weapon = st.weapon;
-    const duck = Math.max(0, Math.min(1, (28 - st.viewOfs) / 16));
-    const feetZ = st.pos[2] - (b.ducked ? 18 : 36);
-    q2t([st.pos[0], st.pos[1], feetZ], b.model.root.position);
-    if (S.stroll && b.visible) layShadow(b.model.shade, S.world, [st.pos[0], st.pos[1], feetZ], 3);
-    b.model.root.rotation.y = (st.yaw - 90) * DEG;
-    const speed = Math.hypot(st.vel[0], st.vel[1]);
-    if (S.stroll) {
-      b.face = turnBody(b.face, st.vel, speed, dt);
-      b.model.root.rotation.y = (b.face - 90) * DEG;
-      if (b.soldier) b.model.setWeapon(null);
-      if (b.model.stroll(b.ducked ? 1 : duck, st.vel, b.face, st.yaw, st.pitch * 0.6, dt, (st.flags & 2) !== 0) && speed > 80) audio.step(st.pos, speed > 180 ? 0.6 : 0.35);
-      if (eaten(b.model, id) && b.visible) audio.bite(st.pos);
-      const d = Math.hypot(st.pos[0] - camera.position.x, st.pos[1] + camera.position.z);
-      b.near = d < 1400 && (d < 200 || S.world.traceLine([camera.position.x, -camera.position.z, camera.position.y], [st.pos[0], st.pos[1], st.pos[2] + 30]).fraction > 0.99);
-      const label = labels.all.get('j' + id);
-      if (!label || (label.kind === 'name' && label.text !== awayNote(id))) sayAloud(id, playerName(id), '');
-    } else {
-    b.model.setWeapon(st.weapon === 'c4' && !(st.flags & 8) ? 'c4' : st.weapon, (st.flags & 512) !== 0);
-    b.model.bombPack.visible = (st.flags & 64) !== 0 && st.weapon !== 'c4';
-    b.model.kitPack.visible = (st.flags & 256) !== 0;
-    b.guarding = !!(st.flags & EQUIPMENT_FLAGS.GUARD);
-    arms.poseEquipment(b.model, st.flags, dt, duck);
-    b.model.pose(b.ducked ? 1 : duck, speed, dt, st.pitch, (st.flags & 2) !== 0, st.flags, Math.atan2(st.vel[1], st.vel[0]) - st.yaw * DEG);
-    }
-    // footsteps of others
-    if (!S.stroll && b.lastPos && (st.flags & 2) && speed > 150) {
-      b.stepDist += Math.hypot(st.pos[0] - b.lastPos[0], st.pos[1] - b.lastPos[1]);
-      if (b.stepDist > 72) { b.stepDist = 0; audio.step(st.pos, 0.6); }
-    }
-    b.lastPos = [...st.pos];
-  }
-  S.rebuildBodies = false;
-  for (const [id, b] of S.bodies) {
-    if (!seen.has(id)) {
-      b.visible = false;
-      b.model.root.visible = false;
-      b.lastPos = null;
-    }
-  }
-}
-
-// For the mirror of the weight room: the player's own body, which on the campus is the one the camera follows, and the
-// people behind them.
-function reflectSelf(dt) {
-  const w = S.worldRenderer, st = S.pred;
-  w.reflected = [];
-  if (S.ownBody) S.ownBody.root.visible = false;
-  if (!w.mirror?.visible || !S.alive || !st || !S.renderOrigin) return;
-  if (S.stroll) { w.reflected = [...people.behind, ...(S.self ? [S.self.root] : [])]; return; }
-  if (!playersReady(S.team)) return;
-  if (S.ownBody?.team !== S.team) {
-    if (S.ownBody) scene.remove(S.ownBody.root);
-    S.ownBody = new CharacterModel(S.team, S.myId);
-    S.ownBody.root.visible = false;
-    scene.add(S.ownBody.root);
-  }
-  const m = S.ownBody, flags = S.snaps.at(-1)?.bodies.get(S.myId)?.[6] ?? 0, o = S.renderOrigin, [vx, vy] = st.velocity;
-  const low = st.usehull === 1;
-  q2t([o[0], o[1], o[2] - (low ? 18 : 36)], m.root.position);
-  m.root.rotation.y = (S.yaw - 90) * DEG;
-  m.setWeapon(st.weapon, (flags & 512) !== 0);
-  m.bombPack.visible = (flags & 64) !== 0 && st.weapon !== 'c4';
-  m.kitPack.visible = (flags & 256) !== 0;
-  m.pose(low ? 1 : Math.max(0, Math.min(1, (28 - st.viewOfs) / 16)), Math.hypot(vx, vy), dt, S.pitch, st.onground !== -1, flags, Math.atan2(vy, vx) - S.yaw * DEG);
-  w.reflected = [m.root];
-}
-
-function spawnCorpse(id) {
-  const b = S.bodies.get(id);
-  let pos = null, yaw = b ? b.yaw : 0;
-  let ducked = b ? b.ducked : false;
-  for (let i = S.snaps.length - 1; i >= 0 && !pos; i--) {
-    const sb = S.snaps[i].bodies.get(id);
-    if (sb) { pos = [sb[1], sb[2], sb[3]]; yaw = sb[4]; ducked = (sb[6] & 1) === 1; }
-  }
-  const team = playerTeam(id) || (b ? b.team : T);
-  if (id === S.myId && S.deathPos) { pos = S.deathPos; yaw = S.yaw; }
-  if (!pos) return;
-  const soldier = playersReady(team);
-  const m = soldier ? new CharacterModel(team, id) : new arms.PlayerModel(team);
-  if (soldier) m.die();
-  else { m.setWeapon(null); m.pose(0, 0, 0, 0, true); }
-  const feet = [pos[0], pos[1], pos[2] - (ducked ? 18 : 36)];
-  // find the floor below
-  const tr = S.world.traceLine([pos[0], pos[1], pos[2]], [pos[0], pos[1], pos[2] - 200]);
-  if (tr.fraction < 1) feet[2] = tr.endpos[2];
-  q2t(feet, m.root.position);
-  m.root.rotation.y = (yaw - 90) * DEG;
-  scene.add(m.root);
-  const c = { root: m.root, model: m, t: 0, dir: Math.random() < 0.5 ? 1 : -1, soldier };
-  S.corpses.push(c);
-  if (S.corpses.length > 24) scene.remove(S.corpses.shift().root);
-  if (b) { b.model.root.visible = false; b.visible = false; }
-}
-
-function updateCorpses(dt) {
-  for (const c of S.corpses) {
-    if (c.soldier) {
-      if (c.t < 3) { c.t += dt; c.model.update(dt); }
-      continue;
-    }
-    if (c.t >= 1) continue;
-    c.t = Math.min(1, c.t + dt * 2.2);
-    const e = 1 - (1 - c.t) ** 3;
-    c.model.root.rotation.x = 0;
-    c.model.root.children[0].rotation.x = -e * 1.5 * c.dir;
-    c.model.hips.position.y = 32 - e * 28;
-  }
-}
-
-// ------------------------------------------------------------------ bomb
-
-function updateBomb(now) {
-  const g = S.game;
-  const b = g ? g.b : null;
-  const show = b && (b.s === 'planted' || b.s === 'dropped' || b.s === 'defused');
-  if (!show) {
-    if (S.bombMesh) S.bombMesh.visible = false;
-    return;
-  }
-  if (!S.bombMesh) {
-    S.bombMesh = new THREE.Group();
-    const bomb = arms.studioDropped('c4');
-    if (bomb) {
-      const led = arms.weaponMesh('c4').getObjectByName('led');
-      led.position.set(1, bomb.geometry.boundingBox.max.y + 0.1, 0);
-      bomb.add(led);
-    }
-    S.bombMesh.add(bomb || arms.weaponMesh('c4'));
-    scene.add(S.bombMesh);
-  }
-  S.bombMesh.visible = true;
-  q2t([b.p[0], b.p[1], b.p[2] - (S.bombMesh.children[0].name === 'w_c4' ? 1.9 : 0.8)], S.bombMesh.position);
-  const led = S.bombMesh.getObjectByName('led');
-  if (b.s === 'planted') {
-    const remain = (b.et - serverNow()) / 1000;
-    const frac = Math.max(0, Math.min(1, remain / RULES.bombTimer));
-    const interval = 0.12 + frac * 0.9;
-    const t = now / 1000;
-    if (t - S.lastBeep > interval && remain > 0) {
-      S.lastBeep = t;
-      audio.beep(b.p, 1500 + (1 - frac) * 600);
-    }
-    if (led) led.visible = t - S.lastBeep < 0.08;
-  } else if (led) led.visible = false;
-}
-
 // ------------------------------------------------------------------ camera & HUD
 
 // Whom one may follow: one's own team while somebody in it is alive.
@@ -2497,6 +2005,7 @@ function teamHasAlive(team) {
   return false;
 }
 
+let mySlice = null; // of pizza, in one's hand
 const tmpV = new THREE.Vector3();
 const tmpF = new THREE.Vector3();
 
@@ -2688,10 +2197,10 @@ const guide = new Guide({ store, send: (m) => S.link?.keep(m), people, labels, k
 // ------------------------------------------------------------------ main loop
 
 // What every mini-game is lent: games/README.md.
-games = new Games({
+S.games = new Games({
   camera, renderer, audio, phone: HANDHELD, root: $('games'),
   stage() { const g = new THREE.Group(); scene.add(g); return g; },
-  hello: () => ({ name: S.name, look, campus: [S.code, S.myId] }),
+  hello: () => ({ name: S.name, look: S.look, campus: [S.code, S.myId] }),
   at: () => S.pred?.origin,
   lost: showCut,
   enter(game) {
@@ -2717,14 +2226,14 @@ games = new Games({
   invite: (url, text) => copyInvite(url, text),
   touched: reportInput,
 });
-people.skip = (pos) => games.clears(pos);
-games.ready.then(() => { if (invited && !S.connected && games.awaits(invited.name)) lobbyMsg(`Choisis ton personnage, ${games.awaits(invited.name)}.`); });
+people.skip = (pos) => S.games.clears(pos);
+S.games.ready.then(() => { if (invited && !S.connected && S.games.awaits(invited.name)) lobbyMsg(`Choisis ton personnage, ${S.games.awaits(invited.name)}.`); });
 
 let bench = null; // see bench.js
 function leaveOut(without, sharpest) { // draws without some of the parts of quality.js
   Object.assign(quality, { without, sharpest });
   if (quality.level === 'medium') {
-    worldRenderer.leaveOut(without);
+    S.worldRenderer.leaveOut(without);
     cornersOff(without.has('corners'));
     for (const t of [composer.renderTarget1, composer.renderTarget2]) { t.samples = without.has('smooth') ? 0 : 4; t.dispose(); }
   }
@@ -2754,8 +2263,8 @@ function frame(now) {
     if (w) w.reflections = 0;
     // One automatic downgrade if a high-quality session runs slowly (only while actually playing, tab visible).
     if (bench) { /* measures the level it started with */ } else if (HANDHELD) {
-      if (quality.level === 'high' && S.alive && (inGame() || games.playing) && !document.hidden && resolution.second(S.fps, mirror)) applyQuality();
-    } else if (S.alive && (inGame() || games.playing) && !document.hidden && quality.chosen === 'auto' && quality.level === 'high') {
+      if (quality.level === 'high' && S.alive && (inGame() || S.games.playing) && !document.hidden && resolution.second(S.fps, mirror)) applyQuality();
+    } else if (S.alive && (inGame() || S.games.playing) && !document.hidden && quality.chosen === 'auto' && quality.level === 'high') {
       S.slowSeconds = S.fps < 40 && !mirror ? (S.slowSeconds || 0) + 1 : 0;
       if (S.slowSeconds >= 6 && quality.lower()) {
         applyQuality();
@@ -2765,7 +2274,7 @@ function frame(now) {
     }
   }
 
-  if (S.connected && !S.chatOpen && !games.taken && !(anyMenuOpen() && !S.buyOpen)) {
+  if (S.connected && !S.chatOpen && !S.games.taken && !(anyMenuOpen() && !S.buyOpen)) {
     // keyboard look (CS +left/+right/+lookup/+lookdown)
     const yawSpeed = 210 * (keys.has('ShiftLeft') ? 0.5 : 1), pitchSpeed = 150;
     if (keys.has('ArrowLeft')) S.yaw = (S.yaw + yawSpeed * dt) % 360;
@@ -2791,8 +2300,8 @@ function frame(now) {
     updateCorpses(dt);
     updateBomb(now);
     for (const gate of gateModels) gate.update(dt);
-    if (S.stroll && S.mapId === 'campus') games.update(dt);
-    const filmed = games.taken && games.current.film ? games.current : null; // a game with a camera of its own
+    if (S.stroll && S.mapId === 'campus') S.games.update(dt);
+    const filmed = S.games.taken && S.games.current.film ? S.games.current : null; // a game with a camera of its own
     if (filmed) {
       if (S.self) S.self.root.visible = false;
       filmed.film(camera, dt);
@@ -2814,7 +2323,7 @@ function frame(now) {
     S.worldRenderer.update(camera, S.cafe, serverNow(), filmed?.eye);
     reflectSelf(dt);
     bench?.step('décor');
-    if (S.connected && !games.taken) updateHud(now, dt);
+    if (S.connected && !S.games.taken) updateHud(now, dt);
     bench?.step('affichage');
 
     // view model
@@ -2859,5 +2368,5 @@ $('campusBtn').dataset.there = '';
 if ('asked' in $('campusBtn').dataset && !$('lobby').classList.contains('hidden')) $('campusBtn').click();
 
 // Debug hook for testing (state is client-side only; the server stays authoritative).
-if (params.get('debug') === '1') window.__S = Object.assign(S, { leaveOut, people, guide, offer, answers, quests, games, effects, renderer, composer, camera, setCameraFrom, settings, quality, sharpness });
-if (window.__S) Object.defineProperty(window.__S, 'foot', { get: () => games.get('football') }); // what the checks look at
+if (params.get('debug') === '1') window.__S = Object.assign(S, { leaveOut, people, guide, offer, answers, quests, effects, renderer, composer, camera, setCameraFrom, settings, quality, sharpness });
+if (window.__S) Object.defineProperty(window.__S, 'foot', { get: () => S.games.get('football') }); // what the checks look at

@@ -5,7 +5,7 @@
 
 import { WEAPONS } from '../shared/constants.js';
 
-const STEPS = ['step1', 'step2', 'step3', 'step4', 'step5', 'step6'];
+export const STEP = 15600 / 44100; // seconds: the six steps are in one file, one after the other, each followed by silence up to there
 const MATCH = ['ak47', 'm4a1', 'awp', 'mp5', 'glock', 'usp', 'deagle', 'reload_rifle', 'reload_pistol', 'dry', 'deploy', 'glass', 'explosion', 'knifehit'];
 
 export class Audio {
@@ -47,7 +47,7 @@ export class Audio {
   // Once each: the steps for a walk on the campus, everything for a match.
   async loadSamples({ match = false } = {}, base = '/client/assets/sfx/') {
     if (!this.ensureContext()) return;
-    await Promise.all((match ? [...STEPS, ...MATCH] : STEPS).filter((n) => !this.asked.has(n)).map(async (n) => {
+    await Promise.all((match ? ['steps', ...MATCH] : ['steps']).filter((n) => !this.asked.has(n)).map(async (n) => {
       this.asked.add(n);
       try {
         const res = await fetch(base + n + '.wav');
@@ -59,8 +59,8 @@ export class Audio {
   }
 
   // Play a recorded sample; far sources are muffled (air absorbs highs). Returns false if not loaded.
-  // lowpass: extra low-pass cutoff in Hz (silenced shots).
-  sample(name, pos, { gain = 1, rate = 1, jitter = 0.03, lowpass = 0 } = {}) {
+  // lowpass: extra low-pass cutoff in Hz (silenced shots). part: which of the steps of its file.
+  sample(name, pos, { gain = 1, rate = 1, jitter = 0.03, lowpass = 0, part = null } = {}) {
     const buf = this.buffers.get(name);
     if (!buf || !this.ready()) return false;
     const c = this.ctx;
@@ -81,7 +81,7 @@ export class Audio {
       node = f;
     }
     node.connect(this.out(pos, gain));
-    src.start();
+    if (part === null) src.start(); else src.start(0, part * STEP, STEP);
     return true;
   }
 
@@ -258,7 +258,7 @@ export class Audio {
   step(pos, gain = 0.5) {
     if (!this.ready()) return;
     this.lastStep = (this.lastStep + 1 + Math.floor(Math.random() * 2)) % 6;
-    if (this.sample('step' + (this.lastStep + 1), pos, { gain: gain * 1.4, jitter: 0.06 })) return;
+    if (this.sample('steps', pos, { part: this.lastStep, gain: gain * 1.4, jitter: 0.06 })) return;
     const d = this.out(pos, gain);
     this.noiseBurst(d, { dur: 0.07, freq: 700 + Math.random() * 300, gain: 0.7 });
     this.tone(d, { dur: 0.05, freq: 70 + Math.random() * 20, gain: 0.3 });
@@ -266,7 +266,7 @@ export class Audio {
 
   land(pos) {
     if (!this.ready()) return;
-    if (this.sample('step' + (1 + Math.floor(Math.random() * 6)), pos, { gain: 1.1, rate: 0.8 })) return;
+    if (this.sample('steps', pos, { part: Math.floor(Math.random() * 6), gain: 1.1, rate: 0.8 })) return;
     const d = this.out(pos, 0.8);
     this.noiseBurst(d, { dur: 0.12, freq: 500, gain: 0.8 });
     this.tone(d, { dur: 0.1, freq: 60, gain: 0.5 });

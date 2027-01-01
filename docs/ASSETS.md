@@ -14,7 +14,7 @@ Whatever is served or stored here has an origin and a licence that lets us give 
 | `client/assets/models/players/*.glb` and their clothes | [Microsoft Rocketbox](https://github.com/microsoft/Microsoft-Rocketbox), by `tools/characters/build.mjs` | MIT, notice in `client/assets/models/players/LICENSE.md` |
 | Crouching, jumping and dying, in `moves.glb` | Quaternius, « Animated Base Character », [poly.pizza](https://poly.pizza/m/cwYvO5UauX) | CC-BY 3.0, Quaternius |
 | `client/assets/models/guns/*.glb` | [Quaternius](https://quaternius.com), via poly.pizza | CC0 |
-| `client/assets/sfx/*.wav` | [OpenGameArt](https://opengameart.org): bart, SpringySpringo, zer0_sol, BMacZero, qubodup, TinyWorlds, remaxim | CC0 |
+| `client/assets/sfx/*.wav` | [OpenGameArt](https://opengameart.org): bart, SpringySpringo, zer0_sol, BMacZero, qubodup, TinyWorlds, remaxim. `steps.wav` holds six footsteps, one every 15,600 samples: one file to ask for instead of six | CC0 |
 | `docs/plans/` | [CentraleSupelec/maps](https://github.com/CentraleSupelec/maps) | MIT, `docs/plans/LICENSE.md` |
 | `vendor/` | [three.js](https://threejs.org) 0.170, by `tools/vendor-three.mjs` | MIT, `vendor/LICENSE-three` |
 

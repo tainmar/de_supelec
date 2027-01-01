@@ -2,7 +2,7 @@
 // spreads into limbs, branches and twigs, and the twigs carry sprays of leaves. Drawn in instanced calls, with fewer and
 // larger sprays far away.
 import * as THREE from '/vendor/three.module.js';
-import { crown } from '/shared/trees.js';
+import { crown } from '/shared/mapdata.js';
 import { photoMaterial } from './materials.js';
 import { HAZE } from './surface.js';
 import { SUN_GLSL } from './sun.js';

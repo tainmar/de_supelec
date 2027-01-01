@@ -7,7 +7,7 @@ import { CafeView } from './cafeteria.js';
 import { cafeSheet } from '../objects/cafe-print.js';
 import { carSheets } from '../objects/car.js';
 import { pcScreen } from '../objects/old-pc.js';
-import { FACE_INTS, FACE_FLOATS } from '/shared/mapdata.js';
+import { FACE_INTS, FACE_FLOATS, crown } from '/shared/mapdata.js';
 import { generateTexture, isTransparentName, isLightName, isSky, baseTextureName, drawSupelecLogo, drawMural, LOGO_ASPECT } from './textures.js';
 import { drawPizza } from './pizza-top.js';
 import { Trees } from './trees.js';
@@ -26,7 +26,6 @@ import { trims, STONE } from './trim.js';
 import { FRONT, PAINTED } from './fronts.js';
 import { Walls, Pieces, Lists, MOVE } from './walls.js';
 import { sees, both } from './sight.js';
-import { crown } from '/shared/trees.js';
 import { PLACES } from '/shared/places.js';
 import { PHOTO, inLight, MATTE, GRAIN, LIT, FURNITURE, contactShadow, photoMaterial, photosLoaded, showNextPhoto, loadPhoto } from './materials.js';
 import { VERT, FRAG, SKY_VERT, SKY_FRAG, grainTexture } from './surface.js';
@@ -35,8 +34,7 @@ import { SunMap } from './sun.js';
 import { Clouds } from './clouds.js';
 import { Occlusion } from './occlusion.js';
 import { lastFrame } from './post.js';
-import { sentOnce, pictureSentOnce, paper, directions, places, repeats, send } from './memory.js';
-import { Numbers } from './numbers.js';
+import { Numbers, sentOnce, pictureSentOnce, paper, directions, places, repeats, send } from './memory.js';
 import { EVENING_SKY, SUN_ANGLES, SUNLIGHT as EVENING_SUN, dressed, shareSun } from './evening.js';
 
 // Quake (x fwd, y left, z up) -> three (x, y up, z = -y)

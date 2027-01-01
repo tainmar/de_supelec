@@ -4,8 +4,7 @@
 import os from 'node:os';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { World } from '../../shared/collision.js';
-import { crown } from '../../shared/trees.js';
-import { FACE_INTS, FACE_FLOATS, CONTENTS } from '../../shared/mapdata.js';
+import { FACE_INTS, FACE_FLOATS, CONTENTS, crown } from '../../shared/mapdata.js';
 
 // Response fitted on the lightmaps of the original map: they held direct light only.
 export const TONE = { scale: 30.5, gamma: 0.49 };

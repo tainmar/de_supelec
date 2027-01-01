@@ -6,7 +6,7 @@
 import { FACE_INTS, FACE_FLOATS } from '/shared/mapdata.js';
 import { baseTextureName, isSky, isTransparentName } from './textures.js';
 import { PALETTE } from './details.js';
-import { Numbers } from './numbers.js';
+import { Numbers } from './memory.js';
 import { inSchool, inShowcase } from './area.js';
 import { inSports } from './interior.js';
 import { FRONT, PAINTED, fronts, pointOn, shapes } from './fronts.js';

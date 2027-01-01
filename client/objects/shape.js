@@ -1,7 +1,7 @@
 // Tools that every object of the library is modelled with: rounded boxes and cushions (block), bent tubes (tube), turned
 // shapes (turn), free surfaces (sheet). An improvement here improves all the objects.
 import { PALETTE } from '../render/details.js';
-import { Numbers } from '../render/numbers.js';
+import { Numbers } from '../render/memory.js';
 
 export const TAU = Math.PI * 2;
 const EDGE = 1.2; // the widest rounded edge that a phone draws with fewer points

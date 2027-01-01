@@ -1,0 +1,67 @@
+{
+  "questions": [
+    { "ask": "La feuille circule en amphi. Tu signes pour qui, toi ?", "answers": [
+      { "say": "Pour moi", "then": ["Juste pour toi ? Et le reste de la promo, il fait comment ?"], "later": "Toujours une seule signature par feuille ? Je respecte. Je comprends pas, mais je respecte." },
+      { "say": "Pour tout le monde", "then": ["Change de stylo de temps en temps. C’est un métier."], "later": "Merci pour la signature. La tienne ressemble plus à la mienne que la mienne." },
+      { "say": "Je sèche", "then": ["Alors on se verra pas.", "Enfin si. À la cafét’."], "later": "T’étais pas en amphi. Moi non plus, mais on me l’a dit." } ] },
+    { "ask": "Entre nous : SS1 ou SS2 ?", "answers": [
+      { "say": "SS1", "then": ["Un choix du cœur. Le cœur a rarement la moyenne."] },
+      { "say": "SS2", "then": ["Ah oui. Et sinon, à part souffrir, t’as des loisirs ?"], "later": "J’ai dit à mon binôme que t’aimais bien SS2. Il voudrait te rencontrer." },
+      { "say": "Aucun des deux", "then": ["Voilà ! Enfin quelqu’un qui a lu le sujet en entier."] } ] },
+    { "ask": "T’as compris le dernier TD, toi ?", "answers": [
+      { "say": "Tout", "then": ["Tu m’expliques ?", "Pas maintenant. La veille du partiel, comme tout le monde."], "later": "Je te rappelle que tu dois m’expliquer le TD. J’ai rien oublié. Sauf le TD." },
+      { "say": "Rien", "then": ["Ouf. On est déjà trois.", "À cinq, on a le droit de dire que c’est le prof."], "later": "Bonne nouvelle pour le TD : on est douze à avoir rien compris." },
+      { "say": "Quel TD ?", "then": ["Celui de ce matin. Laisse. J’ai rien dit."] } ] },
+    { "ask": "Jeudi soir, je compte sur toi ?", "answers": [
+      { "say": "J’y serai", "then": ["Parfait. Tu me raconteras la fin. Moi, je m’en souviens jamais."], "later": "Alors, jeudi ? Il paraît que j’étais en forme. Tu confirmes ?" },
+      { "say": "J’ai TL vendredi", "then": ["Moi aussi. C’est bien pour ça que je demande."] },
+      { "say": "Je révise", "then": ["D’accord. À jeudi soir, alors."], "later": "Et tes révisions de jeudi ? T’as bien dansé ?" } ] },
+    { "at": ["Cafétéria"], "ask": "Tu le prends comment, ton café ?", "answers": [
+      { "say": "Sucré", "then": ["Normal. Sans sucre, on sent le café."], "later": "Ton café, tu mets toujours du sucre dedans, ou juste du café dans ton sucre ?" },
+      { "say": "Noir", "then": ["Respect. T’as un partiel, ou c’est un choix de vie ?"] },
+      { "say": "Je bois du thé", "then": ["À Supélec ? Ah.", "T’inquiète, je le dirai à personne."], "later": "Pour le thé, j’ai rien dit à personne. Enfin, à presque personne." } ] },
+    { "at": ["Gymnase", "Galerie du gymnase"], "ask": "Il nous manque quelqu’un au foot. Tu joues où ?", "answers": [
+      { "say": "Devant", "then": ["Encore ! On a neuf attaquants, et un gardien qui révise."] },
+      { "say": "Derrière", "then": ["Enfin ! Surtout, change pas d’avis. Je préviens les autres."], "later": "Toujours derrière, hein ? Tu sais pas à quel point on compte sur toi." },
+      { "say": "Sur le banc", "then": ["On n’a pas de banc. Bienvenue dans l’équipe."] } ] },
+    { "at": ["BDE", "Couloir des assos"], "ask": "Et toi, le BDE, ça te tente pour l’an prochain ?", "answers": [
+      { "say": "Évidemment", "then": ["Commence par apprendre à porter des fûts. Le programme, on verra après."], "later": "Alors, ta liste ? T’as le nom, le logo, ou déjà des ennuis ?" },
+      { "say": "Jamais de la vie", "then": ["C’est exactement ce que je disais. Regarde où j’en suis."] },
+      { "say": "Juste pour le PC", "then": ["Le vieux PC du fond ? Pas besoin d’une liste pour ça.", "Il te faut une chaise, et de la patience."] } ] },
+    { "at": ["Bibliothèque"], "ask": "Tu bosses, ou tu fais semblant ?", "answers": [
+      { "say": "Je bosse", "then": ["Chut ! Tu vas faire monter la moyenne."] },
+      { "say": "Je fais semblant", "then": ["Tourne une page de temps en temps. C’est là qu’on reconnaît les pros."], "later": "Ah, t’en es à la page suivante. Belle progression." } ] },
+    { "at": ["Grand hall"], "ask": "La sculpture, là, tu y vois quoi, toi ?", "answers": [
+      { "say": "Un transistor", "then": ["Tout le monde voit un transistor. C’est l’école qui fait ça."] },
+      { "say": "Un dragon", "then": ["Toi, t’as révisé toute la nuit."], "later": "J’ai bien regardé la sculpture. C’est vrai qu’il y a un dragon. Merci bien." },
+      { "say": "Un mur d’escalade", "then": ["Non. J’y ai pensé aussi. Non."] } ] },
+    { "at": ["Amphi Ferrié", "Amphi Blondel", "Amphi Mesny", "Amphi Boucherot"], "ask": "Tu te mets où, en amphi ?", "answers": [
+      { "say": "Devant", "then": ["Tu nous enverras une carte postale."] },
+      { "say": "Au fond", "then": ["Y a plus de place, au fond. Y en a jamais eu."] },
+      { "say": "Près de la porte", "then": ["Ah, tu penses à long terme. La pause est dans vingt minutes."] } ] },
+    { "at": ["Résidence A", "Résidence B", "Résidence C", "Résidence I"], "ask": "C’est toi qui mets de la musique la nuit ?", "answers": [
+      { "say": "Oui", "then": ["Tu pourrais monter le son ? J’entends mal les paroles."], "later": "Hier soir, c’était mieux. Il manquait juste un peu de basse." },
+      { "say": "Non", "then": ["Dommage. Je voulais le titre du morceau."] },
+      { "say": "Quelle musique ?", "then": ["Alors c’est toi. Les coupables demandent toujours « quelle musique ».", "Elle est bien, hein. C’est juste qu’il était quatre heures."] } ] },
+    { "at": ["Restaurant U", "Self du RU"], "ask": "T’as lu le menu, ou tu joues la surprise ?", "answers": [
+      { "say": "J’ai lu", "then": ["Et t’es là quand même. Ça, c’est du courage."] },
+      { "say": "La surprise", "then": ["Avec la sauce, de toute façon, tout est une surprise."] } ] },
+    { "at": ["Parvis", "Entrée sud"], "ask": "Tu sors de cours, ou tu y vas ?", "answers": [
+      { "say": "J’en sors", "then": ["C’était bien ?", "Pardon. Question idiote."] },
+      { "say": "J’y vais", "then": ["En marchant dans l’autre sens. Bien sûr."] },
+      { "say": "Ni l’un ni l’autre", "then": ["Voilà quelqu’un qui a tout compris à la scolarité."] } ] }
+  ],
+  "silence": [
+    "Prends ton temps. Le partiel, lui, t’attendra pas.",
+    "Bon. Je note « sans opinion ».",
+    "C’était pas une question piège, tu sais.",
+    "Ton silence en dit long. Je sais pas sur quoi, mais long."
+  ],
+  "deeds": {
+    "cs": [["C’est toi qui as gagné, sur le vieux PC du BDE ?", "On t’entendait depuis le couloir. Même quand tu disais rien."], ["Il paraît que t’as gagné ton match, au BDE.", "Mets-le sur ton CV. En tout petit, mais mets-le."]],
+    "foot": [["Il paraît que t’as gagné au Cratère !", "Dans deux jours, tout le monde dira qu’il était dans l’équipe. Moi, je commence maintenant."], ["C’est toi, la victoire au foot ?", "On cherche encore le ballon."]],
+    "relais": [["Le Trophée Ricard, c’est toi ?", "Mes respects. Et un grand verre d’eau."]],
+    "exams": [["T’as eu la moyenne ? À un exam ? Ici ?", "Baisse d’un ton, tu vas nous attirer des ennuis."], ["On m’a dit pour ton exam. La moyenne, carrément !", "Tu me passes tes fiches ? Et tes gènes, aussi."]],
+    "pc": [["T’as trouvé le vieux PC du BDE, toi. Ça se voit aux yeux.", "Le dis pas trop fort. Après, y a la queue."]]
+  }
+}

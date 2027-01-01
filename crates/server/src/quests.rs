@@ -80,6 +80,9 @@ impl Room {
                 .to_string();
         p.link.send(out.clone());
         p.grade = Some((self.time, out));
+        if let Some(campus) = self.campus.as_mut().filter(|_| grade > PASS_ABOVE) {
+            campus.people.heard_of(id, "exams");
+        }
         self.diary.write(p.account, Feat::Exam { subject: sheet.subject, grade });
     }
 

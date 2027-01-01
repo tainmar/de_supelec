@@ -3,6 +3,7 @@
 //! collision test, and they are not obstacles. Positions are on the floor, in game units; everything is decided here.
 use crate::day::{Hour, hour, in_class, taste, taste_rennes};
 use crate::guide::{Stage, Tour};
+use crate::questions::Visit;
 use crate::random::{self, Random};
 use crate::ways::{ASIDE, Near, length, nearest};
 use serde::Deserialize;
@@ -328,6 +329,8 @@ pub struct Town {
     chatter: &'static [Vec<String>],
     /// what a student says about the moment, by name of the hour
     hours: Option<&'static HashMap<String, Vec<Vec<String>>>>,
+    /// whether they ask questions, and speak of what one has done: see questions.rs
+    curious: bool,
     years: &'static [&'static str],
     courses: &'static [&'static str],
     characters: &'static [Character],
@@ -356,6 +359,7 @@ impl Town {
             student: &LINES.student,
             chatter: &LINES.chatter,
             hours: Some(&LINES.hours),
+            curious: true,
             years: &YEARS,
             courses: &COURSES,
             characters: &CHARACTERS,
@@ -385,7 +389,12 @@ pub static RENNES: LazyLock<Town> = LazyLock::new(|| Town {
     taste: taste_rennes,
     student: &LINES.rennes.student,
     chatter: &LINES.rennes.chatter,
+<<<<<<< HEAD
     hours: Some(&RENNES_HOURS),
+=======
+    hours: None,
+    curious: false,
+>>>>>>> e4eb0e7 (Students ask questions, and know what one has done)
     years: &["Élève", "Élève", "Élève", "Doctorant"],
     characters: &[],
     seated: &[],
@@ -484,6 +493,13 @@ pub struct Person {
 impl Person {
     pub fn walking(&self) -> bool {
         self.way.is_some()
+    }
+    /// o: the middle of a player
+    pub(crate) fn within(&self, o: V3, reach: f64) -> bool {
+        hypot(&[self.x - o[0], self.y - o[1]]) <= reach && (self.z + 36.0 - o[2]).abs() <= 70.0
+    }
+    pub(crate) fn afraid(&self, time: f64) -> bool {
+        time < self.fear
     }
     pub fn sits(&self) -> bool {
         self.seated || !self.walking() && self.paths.places[self.place].is_seat(self.spot)
@@ -707,13 +723,17 @@ pub struct People {
     told: HashMap<&'static str, f64>,
     /// what a player and somebody they have spoken to remember, for the visit
     pub met: BTreeMap<(u32, usize), Met>,
+    /// what they all know of a player: see questions.rs
+    pub visits: BTreeMap<u32, Visit>,
+    /// how often they ask rather than tell: 1 in the game, and a test may have it always or never
+    pub curiosity: f64,
     /// the newcomers being shown around, by the number of the player
     pub tours: BTreeMap<u32, Tour>,
     /// doors that a newcomer is about to open: see doors_kept
     kept: Vec<Point>,
     random: Random,
     /// for their words and their gestures: with other lines, everybody still goes to the same places
-    chance: Random,
+    pub(crate) chance: Random,
     pub time: f64,
     pub(crate) ticks: u64,
     /// at which of them a guide last looked for a way: one at a time
@@ -751,6 +771,8 @@ impl People {
             paused: vec![],
             told: HashMap::new(),
             met: BTreeMap::new(),
+            visits: BTreeMap::new(),
+            curiosity: if town.curious { 1.0 } else { 0.0 },
             tours: BTreeMap::new(),
             kept: vec![],
             chance: random::seeded((random() * (1_u64 << 53) as f64) as u64),
@@ -1688,7 +1710,7 @@ impl People {
     }
 
     // They were speaking to one another when something else came up.
-    fn interrupt(&mut self, i: usize) {
+    pub(crate) fn interrupt(&mut self, i: usize) {
         if let Some(k) = self.chats.iter().position(|c| c.pair.contains(&i)) {
             let mut chat = self.chats.remove(k);
             chat.due = self.time + FORGOTTEN;
@@ -1731,7 +1753,7 @@ impl People {
         self.say(i, &lines[k]);
     }
 
-    fn story(&self, stories: &'static [Vec<String>]) -> &'static [String] {
+    pub(crate) fn story(&self, stories: &'static [Vec<String>]) -> &'static [String] {
         &stories[self.fresh(stories.iter().map(|s| &s[0]))]
     }
 
@@ -1753,7 +1775,7 @@ impl People {
         all[random::whole(&self.chance, n)].0
     }
 
-    fn say(&mut self, i: usize, text: &'static str) {
+    pub(crate) fn say(&mut self, i: usize, text: &'static str) {
         self.told.insert(text, self.time);
         let p = &mut self.all[i];
         p.said.push(text.to_owned());
@@ -1769,7 +1791,7 @@ impl People {
         let Some(i) = usize::try_from(id).ok().and_then(|id| id.checked_sub(1)).filter(|i| *i < self.all.len()) else { return };
         let time = self.time;
         let p = &mut self.all[i];
-        if hypot(&[p.x - o[0], p.y - o[1]]) > TALK_REACH + 20.0 || (p.z + 36.0 - o[2]).abs() > 70.0 {
+        if !p.within(o, TALK_REACH + 20.0) {
             return;
         }
         let tour = self.tours.get_mut(&player).filter(|t| t.person == i && t.stage == Stage::Meet);
@@ -1801,6 +1823,7 @@ impl People {
         let job = p.job;
         let place = place_at(p.x, p.y, p.z);
         self.interrupt(i);
+        self.drop_questions(player, i);
         let met = self.met.entry((player, i)).or_insert(Met { last: time, stories: 0 });
         let back = time - met.last > BACK;
         met.last = time;
@@ -1818,18 +1841,39 @@ impl People {
                 }
                 Job::Teacher => self.story(&LINES.teacher),
                 Job::Student => {
+                    if let Some(lines) = self.knows(player, i, back) {
+                        return self.tells(i, lines);
+                    }
+                    if !back && !self.tours.get(&player).is_some_and(|t| t.stage != Stage::Over) && self.asks(player, i, place) {
+                        return;
+                    }
                     let subject = self.subject(place);
                     self.story(subject)
                 }
             }
         };
-        let greets = back && rest.is_empty() && job == Job::Student;
-        let p = &mut self.all[i];
-        p.more = if greets { lines } else { &lines[1..] };
-        if !p.more.is_empty() {
-            p.answer = time + 10000.0;
+        if !(back && rest.is_empty() && job == Job::Student) {
+            return self.tells(i, lines);
         }
-        if greets { self.speak(i, &LINES.again) } else { self.say(i, &lines[0]) }
+        self.all[i].more = lines;
+        self.all[i].answer = time + 10000.0;
+        match self.recalls(player, i) {
+            Some(line) => self.say(i, line),
+            None => self.speak(i, &LINES.again),
+        }
+    }
+
+    /// The first of these lines now, the others when somebody asks to hear them.
+    pub(crate) fn tells(&mut self, i: usize, lines: &'static [String]) {
+        let p = &mut self.all[i];
+        p.more = &lines[1..];
+        p.answer = self.time + if p.more.is_empty() { 4200.0 } else { 10000.0 };
+        self.say(i, &lines[0]);
+    }
+
+    /// Stays there, turned towards whoever speaks to them.
+    pub(crate) fn wait_for(&mut self, i: usize, until: f64) {
+        (self.all[i].more, self.all[i].answer) = (&[], until);
     }
 
     // What a student talks about: where they are above all, then the moment, then the rest. In Janet, of nothing but Janet.

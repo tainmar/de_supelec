@@ -12,6 +12,7 @@ pub mod hub;
 pub mod link;
 pub mod mail;
 pub mod people;
+pub mod questions;
 pub mod quests;
 pub mod random;
 pub mod results;

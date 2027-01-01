@@ -1,7 +1,7 @@
 // The connection to a place of the server, which outlives the network. When it breaks, or when nothing arrives any more, another
 // one takes over with the key that the server gave to this visit, and the same player goes on where they were
 // (Room::come_back in crates/server, Live::come_back in crates/football-server).
-import { CLOSE_AGAIN, CLOSE_IDLE } from '../shared/constants.js';
+import { CLOSE_AGAIN, CLOSE_IDLE, TICK_MS } from '../shared/constants.js';
 
 const LOOK = 500;                       // ms between two looks at how things are
 const SILENT = 3000;                    // ms without news before the player is told
@@ -11,6 +11,10 @@ const ANSWER = 10000;                   // ms left to a new connection
 const PAUSES = [0, 1000, 2000, 4000];   // ms before each new try; the last one again and again
 const WORDS = 10;                       // written and not known to have arrived: more would not find room, see WORDS_WAITING in crates/server
 const GIVE_UP = 90000;                  // ms: the server keeps a place 60 s from the moment it knows
+
+// What happened to this player, in a snapshot. After a cut the server tells again what it cannot know to have arrived, with its tick:
+// the page leaves out what it had in the snapshots up to tick. late: how long ago it was, in milliseconds.
+export const newsOf = ({ pev = [], tk }, tick) => pev.filter((ev) => !(ev.at <= tick)).map((ev) => ({ ev, late: ev.at === undefined ? 0 : (tk - ev.at) * TICK_MS }));
 
 export class Link {
   // hello: the first message, which says where to go. on: { message(m, or an ArrayBuffer), lost(whether), over(code, gone) }.
@@ -138,7 +142,8 @@ export class Link {
       this.again();
     }
     if (!this.over && this.lost && !this.next && now >= this.due && (!this.ws || silence > RENEW)) {
-      this.dial({ t: 'back', code: this.code, key: this.key });
+      const team = this.kept.find((k) => k.m.t === 'team')?.m; // what the team one leaves said meanwhile is not for us any more
+      this.dial({ t: 'back', code: this.code, key: this.key, ...(team && { team }) });
     }
   }
 }

@@ -87,3 +87,18 @@ async fn a_frame_announced_too_large_ends_the_connection_at_once() {
         assert!(ended.is_ok(), "{path} waits for the rest of it");
     }
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn beyond_what_one_may_say_at_once_the_page_knows_what_was_not_heard() {
+    let text = |m: &str| [&[0x81, 0x80 | m.len() as u8, 0, 0, 0, 0][..], m.as_bytes()].concat();
+    let mut to = open(start().await, "/ws").await;
+    to.write_all(&text(r#"{"t":"campus","name":"x"}"#)).await.unwrap();
+    let many = [text(r#"{"t":"input"}"#).repeat(2000), text(r#"{"t":"chat","m":"hello","k":7}"#)].concat();
+    to.write_all(&many).await.unwrap();
+    let (mut got, mut some) = (String::new(), [0; 4096]);
+    while !got.contains(r#""t":"heard""#) {
+        let n = timeout(Duration::from_secs(5), to.read(&mut some)).await.expect("an answer").unwrap();
+        got.push_str(&String::from_utf8_lossy(&some[..n]));
+    }
+    assert!(got.contains(r#"{"k":7,"no":1,"t":"heard"}"#) || got.contains(r#"{"t":"heard","k":7,"no":1}"#), "{got}");
+}

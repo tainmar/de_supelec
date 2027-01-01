@@ -148,6 +148,9 @@ async fn read(
         tokens = (tokens + refilled.elapsed().as_secs_f64() * PER_SECOND).min(BURST);
         refilled = Instant::now();
         if tokens < 1.0 && !hub.is_by_hand() {
+            if let Some(number) = number_of(&text).filter(|_| outbox.waiting() < MAX_WRITTEN) {
+                outbox.send(json!({ "t": "heard", "k": number, "no": 1 }).to_string()); // it will not be listened to
+            }
             continue;
         }
         tokens -= 1.0;
@@ -174,6 +177,12 @@ async fn read(
             return;
         }
     }
+}
+
+/// Of a message which waits for an answer (client/link.js). They are short: a long one is not worth reading.
+fn number_of(text: &str) -> Option<u64> {
+    let msg = (text.len() < 1000 && text.contains("\"k\"")).then(|| serde_json::from_str::<Value>(text).ok())??;
+    msg["k"].as_u64()
 }
 
 fn enter(mut msg: Value, outbox: &Outbox, hub: &Hub, visitor: &Visitor, headers: &HeaderMap) -> Option<Seat> {

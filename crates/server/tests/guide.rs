@@ -229,7 +229,7 @@ fn whoever_was_cut_off_learns_what_the_guide_did_meanwhile() {
 
 #[test]
 fn one_waits_for_somebody_who_lags_and_calls_them() {
-    let mut r = room("campus");
+    let mut r = seeded_room("campus", 1); // nobody comes their way: for one who does, a guide who waits steps aside
     let (a, ear) = newcomer(&mut r, "Alice");
     follow(&mut r, a, Stage::Lead, true);
     r.seconds(12.0);

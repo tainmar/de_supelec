@@ -13,7 +13,10 @@ pub static SITE: LazyLock<Vec<Value>> = LazyLock::new(|| {
 fn read(file: &str) -> Value {
     let json = file.trim().strip_prefix("export default").and_then(|f| f.strip_suffix(';'));
     let json = json.expect("a place.js is `export default`, JSON, and a semicolon");
-    serde_json::from_str(json).unwrap_or_else(|e| panic!("after `export default`, a place.js is strict JSON: {e}\n{json}"))
+    serde_json::from_str(json).unwrap_or_else(|e| {
+        let line = json.lines().nth(e.line().saturating_sub(1)).unwrap_or_default();
+        panic!("after `export default`, a place.js is strict JSON: {e}\n{line}")
+    })
 }
 
 /// What a list of a place holds: nothing when it has no such list.

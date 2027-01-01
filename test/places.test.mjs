@@ -2,21 +2,24 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import SITE from '../places/index.js';
-import { AREAS, GATES, MAPS, areaAt, placeOf, placesOf } from '../shared/places.js';
 
+// When a file is wrong, the page cannot read it, and the first test says where.
+const { default: SITE } = await import('../places/index.js').catch(() => ({ default: [] }));
+const { AREAS, GATES, MAPS, areaAt, placeOf, placesOf } = await import('../shared/places.js').catch(() => ({}));
 const read = (name) => fs.readFileSync(new URL(`../places/${name}`, import.meta.url), 'utf8');
+const folders = fs.readdirSync(new URL('../places/', import.meta.url), { withFileTypes: true }).filter((f) => f.isDirectory()).map((f) => f.name);
 
 test('a place.js is « export default », strict JSON and a semicolon: the server reads it too', () => {
-  for (const place of SITE) {
-    const text = read(`${place.id}/place.js`).trim(), json = text.slice('export default'.length, -1);
-    assert.ok(text.startsWith('export default') && text.endsWith(';'), `places/${place.id}/place.js`);
-    try { assert.deepEqual(JSON.parse(json), place); } catch (e) { assert.fail(`places/${place.id}/place.js must be JSON after « export default »: no comment, no single quote, no comma at the end of a list, no name without quotes.\n${e.message}`); }
+  for (const id of folders) {
+    const text = read(`${id}/place.js`).trim(), json = text.slice('export default'.length, -1);
+    assert.ok(text.startsWith('export default') && text.endsWith(';'), `places/${id}/place.js`);
+    let place;
+    try { place = JSON.parse(json); } catch (e) { assert.fail(`places/${id}/place.js must be JSON after « export default »: a comma between two lines, none at the end of a list, no comment, no single quote, no name without quotes.\n${e.message}`); }
+    assert.deepEqual(SITE.find((p) => p.id === id), place);
   }
 });
 
 test('every folder of places/ is served, or the page and the server do not agree on the list', () => {
-  const folders = fs.readdirSync(new URL('../places/', import.meta.url), { withFileTypes: true }).filter((f) => f.isDirectory()).map((f) => f.name);
   assert.deepEqual(SITE.map(({ id }) => id).sort(), folders.sort());
   for (const { id } of SITE) assert.ok(read('index.js').includes(`import ${id} from './${id}/place.js';\n`), `places/index.js: import ${id} from './${id}/place.js';`); // as crates/sim/build.rs reads it
 });

@@ -15,11 +15,13 @@ const LATER = /^(client\/(objects|assets)\/|client\/render\/(textures|boards|fin
 
 // Anywhere, even inside a word: taste_rennes.
 const PROPER = ['supelec', 'supélec', 'rennes', 'janet', 'ferrié', 'ferrie', 'blondel', 'mesny', 'boucherot', 'cesson', 'breguet', 'coopé', 'cratère'];
+const NAMES = SITE.flatMap(({ places }) => places.map(([name]) => name)), ordinary = (name) => /^\p{Lu}\p{Ll}+$/u.test(name);
 // Whole words.
-const WORDS = ['gif', 'Gif', 'GIF', 'BDE', 'Amphi', 'amphi', ...SITE.flatMap(({ places, id, name }) => [id, name, ...places.map(([name]) => name)])];
-// Between quotes only: « campus » is also an ordinary word.
-const QUOTED = SITE.flatMap(({ maps }) => maps.map(({ id }) => id));
+const WORDS = ['gif', 'Gif', 'GIF', 'BDE', 'Amphi', 'amphi', ...SITE.flatMap(({ id, name }) => [id, name]), ...NAMES.filter((name) => !ordinary(name))];
+// Between quotes only: « campus », « Parking » and « Hall » are also ordinary words.
+const QUOTED = [...SITE.flatMap(({ maps }) => maps.map(({ id }) => id)), ...NAMES.filter(ordinary)];
 // Far from the middle of the map, as only a place is, and below zero, as sizes, sounds and delays never are: -2400, [-96, 1540].
+// A round number is rather a limit: -1000.
 const COORDINATES = String.raw`-\d{4,5}(?![\d\w])(?:\.\d+)?|-\d+(?:\.\d+)?, ?\d{4,5}(?!\w)|(?<![\w.])\d{4,5}(?:\.\d+)?, ?-\d+(?!\w)`;
 const any = (list) => [...new Set(list)].sort((a, b) => b.length - a.length).join('|');
 const ALL = new RegExp(`(?<name>(?<![\\p{L}\\p{N}_])(?:${any(WORDS)})(?![\\p{L}\\p{N}_])|(?<=['"\`])(?:${any(QUOTED)})(?=['"\`])|(?:${any(PROPER)}|${any(PROPER.map((w) => w[0].toUpperCase() + w.slice(1)))}|${any(PROPER.map((w) => w.toUpperCase()))}))|(?<![\\w.#])(?:${COORDINATES})`, 'gu');
@@ -28,7 +30,8 @@ const ALL = new RegExp(`(?<name>(?<![\\p{L}\\p{N}_])(?:${any(WORDS)})(?![\\p{L}\
 export function found(text) {
   return text.split('\n').flatMap((line, i) => {
     if (/^\s*(\/\/|\/?\*|#|<!--)/.test(line)) return [];
-    return [...line.replace(/de_?supelec/g, '').matchAll(ALL)].map(([what]) => [i + 1, what]); // that one is the name of the project
+    const code = line.replace(/\s(\/\/|#|\/\*) .*$/, '').replace(/de_?supelec/g, ''); // that one is the name of the project
+    return [...code.matchAll(ALL)].filter(([what, name]) => name || what.split(',').some((n) => n % 1000)).map(([what]) => [i + 1, what]);
   });
 }
 
@@ -59,5 +62,7 @@ place yet. Code that only moved from a file to another: move its number in test/
     assert.deepEqual(seen("if (id === 'rennes') go('BDE', [-1489, 257]);"), ['rennes', 'BDE', '-1489']);
     assert.deepEqual(seen('let t = taste_rennes(); const EDGE = -2300;'), ['rennes', '-2300']);
     assert.deepEqual(seen("// the door of the BDE\nconst KEY = 'desupelec.look', campus = 'campuses', s = [[800, 2500], 2000 - 1000];"), []);
+    assert.deepEqual(seen("const a = 1; // rennes, at -2300\nconst Hall = [0, -10000], LOW = -1000, text = 'Parking complet';"), []);
+    assert.deepEqual(seen("if (place === 'Parking') open('https://rennes.example');"), ['Parking', 'rennes']);
   });
 }

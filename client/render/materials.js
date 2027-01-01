@@ -86,7 +86,7 @@ Object.assign(PHOTO, {
 
 // Looks given to parts of the school only: see interior.js.
 Object.assign(PHOTO, {
-  hall_ceiling: { id: 'checkCeiling', size: 144, tint: [1, 1, 1], normal: 0.4, wear: 0.06 },
+  hall_ceiling: { id: 'checkCeiling', size: 144, tint: [1, 1, 1], normal: 0.4, wear: 0.06, lit: { tint: [1.75, 2.22, 3.2] } }, // as hall_tiles below, in low quality
   corridor_ceiling: { id: 'tileCeiling', size: 96, tint: [1, 1, 1], normal: 0.6, wear: 0.05 },
   bench_green: { id: 'plaster', size: 90, tint: [0.42, 0.68, 0.03], normal: 0.1, wear: 0.1, gloss: 1.9 },
   planter: { id: 'Concrete034', size: 70, tint: [0.42, 0.33, 0.28], normal: 1 },

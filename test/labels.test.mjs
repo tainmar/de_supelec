@@ -134,3 +134,20 @@ test('a close speaker and one at the edge keep their names and roles in the pict
   labels.update(camera, 1);
   assert.ok(labels.all.get('a').on);
 });
+
+test('two long bubbles at the top of a small screen are both whole, names included', () => {
+  const taken = (w, h) => [{ left: w - 92, right: w, top: 0, bottom: 92 }, { left: w - 150, right: w, top: h - 130, bottom: h }]; // the plan, the buttons
+  for (const [w, h] of [[568, 320], [844, 390]]) for (const apart of [0, 20, 60, 120]) for (const up of [0, 20, 40, 70]) for (const high of [84, 118]) {
+    const labels = new Labels({ clientWidth: w, clientHeight: h, append() {} }), camera = new PerspectiveCamera(60, w / h, 1, 9000);
+    camera.updateMatrixWorld();
+    for (const [id, x] of [['a', -apart / 2], ['b', apart / 2]]) {
+      labels.set(id, 'speech', 'Corail y troubadour', 'Ma dame…', (v) => v.set(x, up, -130));
+      Object.assign(labels.all.get(id).el, { offsetWidth: 250, offsetHeight: high });
+    }
+    for (let i = 0; i < 3; i++) labels.update(camera, i, taken(w, h));
+    const [a, b] = [...labels.all.values()].map((l) => ({ left: l.x - l.w * l.k / 2, right: l.x + l.w * l.k / 2, top: l.y - l.h * l.k, bottom: l.y }));
+    const where = `${w}x${h}, ${apart} apart, ${up} up, ${high} high: ${JSON.stringify([a, b])}`;
+    for (const p of [a, b]) assert.ok(p.top >= 0 && p.left >= 0 && p.right <= w && p.bottom <= h, where);
+    assert.ok(a.right <= b.left || b.right <= a.left || a.bottom <= b.top || b.bottom <= a.top, where);
+  }
+});

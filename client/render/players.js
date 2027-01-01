@@ -374,6 +374,7 @@ export class Person extends Bones {
   detail(level) {
     const { levels } = this;
     this.mesh.geometry = levels[Math.min(level, levels.length - 1)];
+    this.fromAfar?.(level >= 2); // the costume: objects/accessories.js
   }
 
   // fade: seconds to go from what they were doing to this
@@ -393,7 +394,7 @@ export class Person extends Bones {
   // Fit a costume in the pose at rest. The clip will then move it with its bone.
   attach(bone, piece) {
     this.bones ??= bonesOf(this.inner);
-    piece.scale.setScalar(this.inner.scale.x / SCALE);
+    piece.scale.copy(this.inner.scale).divideScalar(SCALE); // as broad and as tall as they are: a hat would stand off a shorter head
     this.root.add(piece);
     this.bones[bone].attach(piece);
     dressBody(piece);

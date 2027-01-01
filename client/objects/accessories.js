@@ -2,6 +2,10 @@
 import * as THREE from '/vendor/three.module.js';
 import { mergeGeometries } from '/vendor/jsm/utils/BufferGeometryUtils.js';
 
+// Seen from afar, the same shapes with fewer sides.
+let afar = false;
+const sides = (near, far) => (afar ? far : near);
+
 // One draw per moving part, including the trim and rivets.
 function model(build, metal = false) {
   const parts = [];
@@ -64,7 +68,7 @@ function pint() {
 // A partial turn leaves the front open for the cape.
 const circle = Math.PI * 2;
 function cloth(rows, folds = 0, arc = Math.PI) {
-  const count = folds ? 60 : 24;
+  const count = folds ? sides(60, 24) : sides(24, 9);
   const g = new THREE.CylinderGeometry(1, 1, 1, count, rows.length - 1, true, -arc, arc * 2);
   const p = g.attributes.position;
   g.userData.shade = [];
@@ -79,8 +83,8 @@ function cloth(rows, folds = 0, arc = Math.PI) {
   return g;
 }
 
-const bead = (w, h, d) => new THREE.SphereGeometry(1, 10, 7).scale(w, h, d);
-const cord = (points, width) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), points.length * 2, width, 5);
+const bead = (w, h, d, round = 10) => new THREE.SphereGeometry(1, sides(round, 5), sides(Math.ceil(round * 0.65), 3)).scale(w, h, d);
+const cord = (points, width, long = points.length * 2) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))), sides(long, Math.min(long, 4)), width, sides(5, 3));
 const bronze = 0xbe894b, pine = 0x185439, enamel = 0x2d7647, teal = 0x009d9b, ivory = 0xfff8eb;
 
 // The breastplate, its raised trim, leather straps and two sliding shoulder plates.
@@ -122,25 +126,35 @@ function bodice(add) {
   add(bead(0.6, 0.88, 0.33).translate(0, 51, -5.15), silver);
 }
 
-function curls(add, long) {
-  const y = long ? 64.4 : 67.2, z = long ? 1.5 : -1.04;
-  const hair = long ? [0x66392b, 0x7a4531, 0x522f26] : [0x4c3128, 0x3e2a24, 0x56372b];
+// Short curls that follow the head, each a little away from the next, down to the hairline: the forehead, the ears, the nape.
+function crop(add) {
+  const hair = [0x4c3128, 0x3e2a24, 0x56372b], count = sides(190, 64), size = sides(0.92, 1.45);
+  for (let i = 0; i < count; i++) {
+    const up = 1 - (2 * i + 1) / count, a = i * 2.39996, flat = Math.sqrt(1 - up * up);
+    const x = Math.sin(a) * flat, z = Math.cos(a) * flat; // z: 1 at the nape, -1 at the forehead
+    if (up < (z < -0.45 ? 0.44 : z < 0.2 ? -0.06 : -0.72)) continue;
+    const s = size * (0.9 + 0.2 * Math.sin(i * 5.3) ** 2);
+    add(bead(s, s * 0.84, s, 7).rotateY(a).translate(x * 3.36, 67.1 + up * 3.65, -1.1 + z * 3.72), hair[i % 3]);
+  }
+}
+
+function waves(add) {
+  const y = 64.4, z = 1.5, hair = [0x66392b, 0x7a4531, 0x522f26], locks = sides(27, 13);
   // Keep the fringe above the eyes, with longer waves down the sides.
   add(bead(4.06, 4.52, 4.15).translate(0, y + 0.6, z + 1.18), hair[0]);
-  for (let i = 0; i < 27; i++) {
-    const a = i * circle / 27;
+  for (let i = 0; i < locks; i++) {
+    const a = i * circle / locks;
     const fall = Math.max(0, Math.min(1, (Math.cos(a) + 0.64) * 2.45));
-    const len = 1.35 + (long ? 11 : 5.85) * fall + 0.35 * Math.sin(i * 3);
+    const len = 12.35 * fall + 1.35 * (1 - fall) + 0.35 * Math.sin(i * 3);
     const lock = [];
     for (let k = 0; k <= 9; k++) {
       const t = k / 9, angle = a + 0.1 * Math.sin(k * 1.55 + i * 0.67) * fall + 0.16 * (1 - t);
-      const r = 1.26 + Math.sin(Math.min(1, t * 1.6) * Math.PI / 2) * (2.36 + (long ? fall * t * 0.46 : 0));
-      lock.push([Math.sin(angle) * r, y + 4.1 - len * t + Math.sin(a) * 0.26, z + Math.cos(angle) * (r + 0.41) + (long ? 0.45 : 0)]);
+      const r = 1.26 + Math.sin(Math.min(1, t * 1.6) * Math.PI / 2) * (2.36 + fall * t * 0.46);
+      lock.push([Math.sin(angle) * r, y + 4.1 - len * t + Math.sin(a) * 0.26, z + Math.cos(angle) * (r + 0.41) + 0.45]);
     }
-    add(cord(lock, long ? 0.7 : 0.82), hair[i % 3]);
-    add(bead(0.69, 0.56, 0.72).translate(...lock.at(-1)), hair[i % 3]);
+    add(cord(lock, sides(0.7, 1.15), 12), hair[i % 3]);
+    add(bead(sides(0.69, 1.1), 0.56, sides(0.72, 1.1), 7).translate(...lock.at(-1)), hair[i % 3]);
   }
-  if (!long) return;
   for (const s of [-1, 1]) {
     add(cord([[0, 67, -3.35], [s * 2.9, 66.5, -2.54], [s * 4.38, 65.7, 0.84]], 0.19), silver);
     add(cord([[0, 68.9, -2.79], [s * 1.28, 67.1, -3.25], [s * 2.92, 68, -2.35], [s * 3.45, 66.47, -1.9]], 0.15), ivory);
@@ -171,50 +185,94 @@ export function accessory(item) {
   return models.get(item).clone();
 }
 
-// Hide the original hoodie, ponytail and shorts under the gown. Only the index
-// changes, leaving the shared student mesh and the animation weights intact.
-const underGown = new WeakMap();
-function tailor(g) {
-  if (!underGown.has(g)) {
-    const { position, uv } = g.attributes;
-    // The model is in centimetres, with the head in the top right of the atlas.
-    const keep = (i) => {
-      const head = uv.getX(i) >= 2 / 3 && uv.getY(i) < 0.5 && position.getZ(i) > -14;
-      const hand = Math.abs(position.getX(i)) > 49 && position.getY(i) < 112;
-      return head || hand || position.getY(i) < 10;
-    };
-    const index = g.index.array, visible = [];
-    for (let i = 0; i < index.length; i += 3) {
-      if (keep(index[i]) || keep(index[i + 1]) || keep(index[i + 2])) visible.push(index[i], index[i + 1], index[i + 2]);
-    }
-    const cut = new THREE.BufferGeometry();
-    cut.attributes = g.attributes;
-    underGown.set(g, cut.setIndex(visible));
+// Hide the clothes that a costume covers: they would come through it as soon as an arm bends. What stays is the head, the hands,
+// and what shows below. Only the index changes, leaving the shared student mesh and the animation weights intact.
+const under = new WeakMap();
+// In the picture of the clothes, the head is in the top right corner. Positions are in centimetres.
+const SHOWS = {
+  // without the ponytail. The skin of the hands is at the top left and beside the head, apart from the sleeves of the hoodie
+  gown: (y, z, u, v) => (u >= 2 / 3 && v < 0.5 && z > -14) || (v < 0.27 && (u < 0.2 || u > 0.48)) || y < 10,
+  knight: (y, z, u, v, bone) => (u >= 2 / 3 && v < 0.5) || /Hand|Finger/.test(bone) || y < 90, // the jeans
+};
+function shown({ position, uv, skinIndex, skinWeight }, bones, name) {
+  const keep = new Uint8Array(position.count);
+  for (let i = 0; i < position.count; i++) {
+    let most = 0;
+    for (let k = 1; k < 4; k++) if (skinWeight.getComponent(i, k) > skinWeight.getComponent(i, most)) most = k;
+    keep[i] = SHOWS[name](position.getY(i), position.getZ(i), uv.getX(i), uv.getY(i), bones[skinIndex.getComponent(i, most)].name) ? 1 : 0;
   }
-  return underGown.get(g);
+  return keep;
+}
+function tailor(levels, bones, name) {
+  if (!under.has(levels)) {
+    const keep = shown(levels[0].attributes, bones, name); // the same for all: they share their vertices
+    under.set(levels, levels.map((g) => {
+      const visible = [], index = g.index.array;
+      for (let i = 0; i < index.length; i += 3) {
+        if (keep[index[i]] || keep[index[i + 1]] || keep[index[i + 2]]) visible.push(index[i], index[i + 1], index[i + 2]);
+      }
+      const cut = new THREE.BufferGeometry();
+      cut.attributes = g.attributes;
+      return cut.setIndex(visible);
+    }));
+  }
+  return under.get(levels);
 }
 
-export function costume(body, name) {
+const MADE_FOR = { knight: 'etudiant1', gown: 'etudiante' };
+
+// [bone, name of the piece, how it is built, metal] of each piece of a costume
+function patterns(name) {
   const knight = name === 'knight';
-  if (!knight && body.wears === 'etudiante') body.levels = body.levels.map(tailor);
-  body.attach('Head', piece(name, (add) => curls(add, !knight)));
-  body.attach('Spine1', knight ? piece('armour', armour, true) : piece('bodice', bodice));
-  body.attach('Pelvis', knight ? piece('cape', cape) : piece('skirt', skirt));
+  const all = knight
+    ? [['Head', 'crop', crop], ['Spine1', 'armour', armour, true], ['Pelvis', 'cape', cape]]
+    : [['Head', 'waves', waves], ['Spine1', 'bodice', bodice], ['Pelvis', 'skirt', skirt]];
   for (const s of [-1, 1]) {
     const side = s > 0 ? 'R' : 'L';
     const arm = (g) => g.rotateZ(s * 0.79).translate(s * (knight ? 8.28 : 6.78), knight ? 56.22 : 54.33, knight ? 1 : 2.38);
-    body.attach(side + '_UpperArm', piece(name + side, (add) => {
+    all.push([side + '_UpperArm', name + side, (add) => {
       add(arm(cloth([[-9.3, 3, 3], [-3, 3.68, 3.68], [0, 3.45, 3.45], [2.4, 0.12, 0.12]])), knight ? pine : teal);
       for (const y of [-9, -7, -5]) {
         const r = 4.19 + y * 0.11;
-        add(arm(new THREE.CylinderGeometry(r, r, 0.29, 16).translate(0, y, 0)), knight ? bronze : silver);
+        add(arm(new THREE.CylinderGeometry(r, r, 0.29, sides(16, 8)).translate(0, y, 0)), knight ? bronze : silver);
       }
-    }, knight));
+    }, knight]);
     const wrist = (g) => g.rotateX(0.36).rotateZ(s * 0.74).translate(s * (knight ? 16.4 : 14.1), knight ? 48.4 : 47.6, knight ? 0.76 : 2.47);
-    body.attach(side + '_Forearm', piece(name + side + 'cuff', (add) => {
+    all.push([side + '_Forearm', name + side + 'cuff', (add) => {
       add(wrist(cloth([[-10.2, 2.15, 2.15], [-3, 2.9, 2.9], [0.8, 2.84, 2.84]])), knight ? pine : ivory);
       add(wrist(bead(2.94, 2.96, 2.94)), knight ? pine : ivory);
-      add(wrist(new THREE.CylinderGeometry(2.32, 2.25, 0.57, 16).translate(0, -9.75, 0)), knight ? bronze : teal);
-    }, knight));
+      add(wrist(new THREE.CylinderGeometry(2.32, 2.25, 0.57, sides(16, 8)).translate(0, -9.75, 0)), knight ? bronze : teal);
+    }, knight]);
   }
+  return all;
+}
+
+const light = new Map(); // the shape of each piece from afar
+function lightShape([, key, build, metal]) {
+  if (!light.has(key)) {
+    afar = true;
+    try { light.set(key, model(build, metal).geometry); } finally { afar = false; }
+  }
+  return light.get(key);
+}
+
+// Cuts one piece at each call, for near or for afar, and says whether they are all there: the whole costume at once would hold up
+// the picture in which its wearer comes into sight.
+export function costumeReady(name) {
+  for (const pattern of patterns(name)) {
+    const [, key, build, metal] = pattern;
+    if (!models.has(key)) { piece(key, build, metal); return false; }
+    if (!light.has(key)) { lightShape(pattern); return false; }
+  }
+  return true;
+}
+
+export function costume(body, name) {
+  if (body.wears === MADE_FOR[name]) body.levels = tailor(body.levels, body.mesh.skeleton.bones, name);
+  const worn = patterns(name).map((pattern) => {
+    const [bone, key, build, metal] = pattern, made = piece(key, build, metal);
+    body.attach(bone, made);
+    return [made, made.geometry, lightShape(pattern)];
+  });
+  body.fromAfar = (far) => { for (const [made, near, less] of worn) made.geometry = far ? less : near; };
 }

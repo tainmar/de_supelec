@@ -100,7 +100,9 @@ fn whoever_walks_goes_round_somebody_who_stands_in_their_way() {
             continue;
         }
         let wide = (0..6).all(|k| all[i].room_at(f64::from(k) * 30.0) > 45.0);
-        if !wide {
+        let ([x0, y0, ..], [x1, y1, ..]) = (all[i].further(0.0), all[i].further(180.0));
+        // where the way turns back, one is beside them from the start
+        if !wide || hypot(&[x1 - x0, y1 - y0]) < 160.0 {
             continue;
         }
         let [x, y, z, _] = all[i].further(110.0);

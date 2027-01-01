@@ -26,6 +26,9 @@ struct Day {
     walked: usize,
     bumped: usize,
     through: usize,
+    /// how many times somebody walks with a friend, and how many of those less than 90 units from them
+    along: usize,
+    near: usize,
 }
 
 fn people(r: &Room) -> &server::people::People {
@@ -39,8 +42,18 @@ fn live(seed: u64) -> Day {
     let mut r = seeded_room("campus", seed);
     let (a, _) = join(&mut r, "Alice");
     let eye = r.players[&a].sim.origin;
-    let mut day =
-        Day { places: vec![], south: vec![], waited: vec![], wrong: vec![], inside: vec![], walked: 0, bumped: 0, through: 0 };
+    let mut day = Day {
+        places: vec![],
+        south: vec![],
+        waited: vec![],
+        wrong: vec![],
+        inside: vec![],
+        walked: 0,
+        bumped: 0,
+        through: 0,
+        along: 0,
+        near: 0,
+    };
     let mut since: HashMap<usize, usize> = HashMap::new(); // in the queue, from which second
     let mut still: HashMap<usize, (f64, f64, usize)> = HashMap::new(); // where somebody who walks was last seen to move
     let mut close: HashMap<(usize, usize), usize> = HashMap::new(); // two who stand in each other, last seen at which second
@@ -54,6 +67,10 @@ fn live(seed: u64) -> Day {
                     all.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, q)| apart(p, q)).fold(f64::INFINITY, f64::min);
                 day.bumped += usize::from(nearest < 14.0);
                 day.through += usize::from(nearest < 10.0);
+                if let Some(f) = p.friend() {
+                    day.along += 1;
+                    day.near += usize::from(apart(p, &all[f]) < 90.0);
+                }
             }
         }
         let now = people(&r);
@@ -222,7 +239,15 @@ fn the_same_seed_gives_the_same_day() {
     assert_eq!(a.iter().map(|p| p.0).collect::<HashSet<_>>().len(), a.len(), "each their number");
 }
 
-/// Those who leave together walk side by side, do not lose each other, and stop together.
+// Over all the days: from one to another, this share goes from 92 to 98 %.
+#[test]
+fn friends_do_not_lose_each_other() {
+    let [along, near] = [|d: &Day| d.along, |d: &Day| d.near].map(|f| DAYS.iter().map(f).sum::<usize>());
+    println!("{near} of {along} are close to their friend");
+    assert!(near as f64 / along as f64 > 0.95, "{near} of {along} are close to their friend");
+}
+
+/// Those who leave together walk side by side, and stop together.
 #[test]
 fn friends_walk_together_and_stay_together_where_they_arrive() {
     let mut r = seeded_room("campus", 3);
@@ -257,16 +282,21 @@ fn friends_walk_together_and_stay_together_where_they_arrive() {
     let share = |n: usize, of: usize| n as f64 / of as f64;
     println!("{along} of {walked} along, near {near}, abreast {abreast}, {together} of {arrived} together, {inside} in a wall");
     assert!(share(along, walked) > 0.2, "{along} of {walked} walk with somebody");
-    assert!(share(near, along) > 0.95, "{near} of {along} are close to their friend");
     assert!(share(abreast, along) > 0.6, "{abreast} of {along} are at their side, or right behind");
     assert!(arrived > 60 && share(together, arrived) > 0.9, "{together} of {arrived} stop together");
     assert_eq!(inside, 0, "times somebody walks in a wall");
 }
 
 /// And they talk on the way: whoever walks behind them hears it.
+/// On eight campuses: on one, it depends on who meets whom.
 #[test]
 fn friends_talk_while_they_walk() {
-    let mut r = seeded_room("campus", 3);
+    let days: Vec<_> = (1..=8).map(|seed| std::thread::spawn(move || pairs_heard(seed))).collect();
+    let heard: Vec<usize> = days.into_iter().map(|d| d.join().unwrap()).collect();
+    assert!(heard.iter().sum::<usize>() >= 24, "{heard:?} pairs of 6 speak on their way");
+}
+fn pairs_heard(seed: u64) -> usize {
+    let mut r = seeded_room("campus", seed);
     let (a, ear) = join(&mut r, "Alice");
     let mut heard = 0;
     for _ in 0..6 {
@@ -290,6 +320,5 @@ fn friends_talk_while_they_walk() {
         let says = |id: usize| ear.events("ev", "say").iter().any(|e| e["n"] == id);
         heard += usize::from(ids.into_iter().all(says));
     }
-    println!("heard {heard}");
-    assert!(heard >= 3, "{heard} pairs of 6 speak on their way");
+    heard
 }

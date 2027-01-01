@@ -20,13 +20,24 @@ const NOTHING = [0, 0, 0], ABOVE = [1, 0, 0];
 export const PLACES = {
   // the ribbon at her waist
   eleve15: [[0.215, 0.815, 0.45, 1], [0.195, 0.49, 0.24, 0.815], [0.415, 0, 0.48, 0.3], [0.196, 0, 0.25, 0.3]].map((at) => ({ at, is: ABOVE })),
-  // boots, which were dyed with the trousers
-  eleve16: [{ at: [0, 0.885, 0.175, 1], is: NOTHING }, { at: [0.49, 0.885, 0.667, 1], is: NOTHING }],
+  // boots, which were dyed with the trousers, and under a jacket a black shirt that was too
+  eleve16: [[0, 0.885, 0.175, 1], [0.49, 0.885, 0.667, 1], [0.23, 0, 0.435, 0.077], [0.225, 0.74, 0.44, 0.818]].map((at) => ({ at, is: NOTHING })),
   eleve17: [{ at: [0, 0.875, 0.667, 1], is: NOTHING }, { at: [0.1, 0.07, 0.185, 0.17], is: NOTHING }, { at: [0.475, 0.07, 0.56, 0.17], is: NOTHING }],
   eleve19: [{ at: [0, 0.84, 0.2, 1], is: NOTHING }, { at: [0.47, 0.84, 0.667, 1], is: NOTHING }],
+  // the bottom of a cardigan, and the top of her shoes
+  prof9: [{ at: [0.235, 0, 0.43, 0.18], is: ABOVE }, { at: [0.225, 0.64, 0.467, 0.93], is: ABOVE }, { at: [0.11, 0, 0.17, 0.15], is: NOTHING }, { at: [0.495, 0, 0.555, 0.15], is: NOTHING }],
   // a hat and hair in the clothes of a kitchen
   cuisine: [{ at: [0, 0, 1, 1], is: NOTHING }, { at: [0.667, 0, 1, 0.088], is: ABOVE }, { at: [0.93, 0.34, 1, 0.52], is: ABOVE }, { at: [0.667, 0.088, 1, 0.28], is: [0, 0, 1], dark: true }],
 };
+// What PLACES says of a point of the picture, null where the sheet is right. The shader of evening.js does the same.
+export const placed = (name, u, v) => PLACES[name]?.findLast(({ at }) => u > at[0] && v > at[1] && u < at[2] && v < at[3])?.is ?? null;
+
+// What is white under a dark garment is another one, and keeps its colour: a T-shirt, a blouse, a lining. It is told by how many
+// times lighter than the garment it is, and by how light: the shine of black leather is neither.
+export const PALE = { times: [3.5, 5.5], light: [0.12, 0.22] };
+const step = ([a, b], x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+export const another = (light, was) => step(PALE.times, light / (was + 0.006)) * step(PALE.light, light);
+
 // The cooks have one body: each has a hat or hair of her own, or they would be twins. How light both are in the picture.
 export const COOK = { name: 'cuisine', was: [0.618, 0, 0.0048], now: [[null, null, null], ['#8fabc9', null, '#443222'], ['#7fa897', null, null]] };
 

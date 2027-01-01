@@ -35,7 +35,7 @@ Found by the QA of `people-looks` and of the tasks after it:
 - On a very slow network (1.6 Mbit/s) the first body comes 29 s after the start (31 December 2026, one run; 37 s on `dev` before `campus-routines`).
 - Four of the twelve regulars have a passer-by with the same body and the same top: Dan l'éclair and passer-by 13 are within ten metres of each other for a minute or two on most days, in the Hall bleu. « Yo ! La laine » and passer-by 45 meet one day in two.
 - « Réponds-lui » can answer a passer-by who is nearer than the guide.
-- Clothes: the very light jeans of `prof1` are a little flat.
+- Clothes: the very light jeans of `prof1` are a little flat; the blue blouse of `eleve5` takes the colour of her jacket; dark shirts of `prof8` have small white seams on the shoulders; the hair of `eleve19` is a little ginger from behind, with black lines.
 - On the way out of the Ferrié theatre, two walkers can stay merged for some seconds.
 
 The QA of `friends-walk-together` adds:

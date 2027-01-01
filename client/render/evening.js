@@ -3,7 +3,7 @@
 // Counter-Strike keeps the light of its map.
 // The shaders (surface.js, trees.js, grass.js) take what is here with their define EVENING. No pass is added to draw it.
 import * as THREE from '/vendor/three.module.js';
-import { softness } from './looks.js';
+import { PALE, softness } from './looks.js';
 import { AIR_GLSL, airAlong } from './fine.js';
 
 export let evening = false;
@@ -164,8 +164,7 @@ export function otherColours(material, { sheet, cell, was, now, places = [] }) {
         float light = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
         for (int i = 0; i < ${PLACED}; i++) if (all(greaterThan(vMapUv, at[i].xy)) && all(lessThan(vMapUv, at[i].zw))) where = isAt[i].xyz * (isAt[i].w > 0.5 ? smoothstep(0.06, 0.02, light) : 1.0);
         where *= changed;
-        // what is white under a dark garment is another one: a T-shirt, a blouse, a lining
-        where.x *= 1.0 - smoothstep(3.5, 5.5, light / (was.x + 0.006)) * smoothstep(0.12, 0.22, light);
+        where.x *= 1.0 - smoothstep(${PALE.times.map((x) => x.toFixed(2))}, light / (was.x + 0.006)) * smoothstep(${PALE.light.map((x) => x.toFixed(2))}, light); // another() in looks.js
         vec3 folds = pow((light + 0.006) / (was + 0.006), soft);
         diffuseColor.rgb = min(mix(diffuseColor.rgb, cloth[0] * folds.x, where.x), 1.0);
         diffuseColor.rgb = min(mix(diffuseColor.rgb, cloth[1] * folds.y, where.y), 1.0);

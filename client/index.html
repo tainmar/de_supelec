@@ -415,24 +415,7 @@
   <div id="cut" class="hidden" role="status"><i></i><span>Reconnexion…</span></div>
   <div id="toast"></div>
 
+  <script src="/client/early.js"></script>
   <script type="module" src="/client/main.js"></script>
-  <script>
-    // On a slow network the page shows seconds before the game has come. Whoever wants to enter by then is heard: main.js lets
-    // them in as soon as it is there, and keeps the name they typed.
-    (() => {
-      const [button, name, says] = ['campusBtn', 'nameInput', 'lobbyMsg'].map((id) => document.getElementById(id)), label = button.textContent;
-      const ask = () => { button.dataset.asked = ''; button.textContent = 'Un instant, le campus arrive…'; };
-      button.onclick = ask;
-      name.onkeydown = (e) => { if (e.key === 'Enter') ask(); };
-      document.querySelector('script[type=module]').onerror = () => {
-        button.textContent = label;
-        says.textContent = 'Le réseau a coupé. Touche le bouton pour réessayer.';
-        button.onclick = () => {
-          try { if (name.value.trim()) localStorage.setItem('desupelec.name', name.value.trim().slice(0, 20)); } catch { /* storage unavailable */ }
-          location.reload();
-        };
-      };
-    })();
-  </script>
 </body>
 </html>

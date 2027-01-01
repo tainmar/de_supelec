@@ -1,11 +1,12 @@
 ---
 title: A walk on the campus loads neither the weapons nor the football match
-status: in-progress
+status: done
 priority: P2
 domain: performance
 gpu: no
 assignee: JustinPar
 files: client/main.js, client/football/index.js, client/render/models.js, client/render/character.js, client/render/effects.js
+merged: 2027-01-01 01:43
 ---
 
 **The goal it serves:** one link and you are in. Keep loading short.
@@ -22,6 +23,22 @@ The same campus, with about fifteen files fewer to wait for. The weapons come wi
 
 ## Where it stands
 
-Counted on 1 January 2027: 219 files to walk on the campus, 19 of which are only for a match. The rest is mostly needed: 33 pictures of surfaces, 28 for the bodies, 59 scripts for the drawing.
+Done. `client/render/weapons.js` gathers what is only for a match, and comes with the first one; the football match comes within 3000 units of the pitch, or when one plays. While it comes, the page says « Le match arrive… » and « Préparation des armes… ». Cut on the way, it says so, and one tries again.
 
 Tried first, on the website with a network slowed down to 10 Mbit/s and 80 ms: asking for all the scripts together (`modulepreload`) brings the home page about 0.15 s sooner. Not enough for a list to keep up by hand.
+
+Left: on an iPhone, Safari may keep in mind that a file failed until the page is loaded again. Nobody has tried.
+
+## Proof
+
+`npm run check --gpu` against `dev`, 58 steps of 58:
+
+| To walk on the campus | before | after | limit |
+|---|---|---|---|
+| files | 219 | 201 | 206 (was 220) |
+
+10.0 MB are downloaded in all.
+
+- New scenario `when-needed`: none of these files on arrival, eight once in the Cratère, and what the page says when they do not come. It failed before.
+- `match` tries again after a cut of the weapons, then of what they reflect.
+- QA, by another agent: accepted. Readability 4, fluidity 4, stability 4; the rest does not change.

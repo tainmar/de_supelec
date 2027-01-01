@@ -1,10 +1,11 @@
 ---
 title: Small things left at Rennes: the names on the plan, the neighbours, the lines
-status: in-progress
+status: done
 priority: P2
 domain: gameplay
 gpu: no
 assignee: tainmar
+merged: 2027-01-01 03:57
 files: test/plan.test.mjs, tools/map/paths.mjs, maps/rennes.paths.json, crates/server/tests/gates.rs, crates/server/src/people.rs, crates/server/data/lines.json
 after: rennes-campus
 ---
@@ -31,3 +32,9 @@ The plan of Rennes names the room of the students and classroom 221. Two neighbo
 
 - `crates/server/tests/gates.rs` listens for a whole day beside the students of a campus, speaking to one every five seconds. On 200 days of each campus (seeds 0 to 199), no line comes back within 20 seconds. Without the silence of those who have nothing new to say, one does on 2 of these days at Gif and on more than half of them at Rennes, after 1 second at worst. Five of these days are played by the test.
 - The same file follows the day of seed 1 at Rennes: nobody stands for 15 seconds in the doorway beside 221. With the former spots, somebody stood there for 41.
+- The `qa` agent refused it once, for the doorway and for tests that did not hold, then approved it: fun 4, legibility 4, stability 4. On 290 days of Rennes and 180 of Gif with other seeds, no quick repeat for a player who walks and talks, and nobody standing in the doorway beside 221.
+
+## Left
+
+- Somebody who only listens at Rennes can wait nearly three minutes between two conversations: more lines are needed, from people who studied there.
+- At Gif, a list heard whole lately can give a line of less than three minutes ago again: `fresh()` only leaves out the last five. No test there tells whether two students keep quiet.

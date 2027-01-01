@@ -572,7 +572,10 @@ impl People {
     fn walk_ahead(&mut self, i: usize, want: f64, o: V3) {
         let time = self.time;
         let p = &mut self.all[i];
+        let from = [p.x, p.y];
         p.go(want);
+        self.go_round(i, from);
+        let p = &mut self.all[i];
         if want == 0.0 && p.pace_now() < 12.0 {
             p.yaw = direction(o[1] - p.y, o[0] - p.x);
         }

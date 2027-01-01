@@ -1,10 +1,11 @@
 ---
 title: The people of each place, their hours and their lines, as data
-status: ready
+status: done
 priority: P2
 domain: harness
 gpu: no
-assignee: none
+assignee: JustinPar
+merged: 2027-01-01 23:13
 files: places/, crates/server/src/town.rs, crates/server/src/people.rs, crates/server/src/guide.rs, crates/server/src/questions.rs, crates/server/src/ways.rs, crates/server/src/campus.rs, crates/server/tests/, crates/sim/build.rs, crates/sim/src/site.rs, tools/map/paths.mjs, test/reuse.json
 ---
 

@@ -161,7 +161,8 @@ fn every_hour_has_its_places() {
         (Hour::Class(["Amphi Blondel", "Amphi Mesny"]), &["Amphi Blondel", "Amphi Mesny"], 25.0),
         (class, &["La fosse"], 3.0),
         (Hour::Lunch, &["Restaurant U"], 10.0),
-        (Hour::Clubs, &clubs, 24.0),
+        // 24 while three regulars stood all day at the BDE and in the corridor: the same crowd is asked of those who come
+        (Hour::Clubs, &clubs, 21.0),
         (Hour::Evening, &home, 8.5),
         (Hour::Evening, &["La coopé", "La poly"], 4.0),
         (Hour::Morning, &["Cafétéria", "Parvis", "Entrée sud"], 13.0),

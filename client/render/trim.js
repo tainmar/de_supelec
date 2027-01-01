@@ -254,15 +254,25 @@ export function trims(map) {
   // Windows in one plane, side by side: those drawn on the front, and true openings between what stands under and over them.
   function windows() {
     const lines = glazed.map((g) => ({ ...g, style: STYLES[g.w.name], glass: true })), strips = new Map(), planes = new Map();
-    for (const w of walls) if (w.name === 'facade') { const key = [...w.n, w.out].map((v) => Math.round(v * 4)).join(); if (!planes.has(key)) planes.set(key, []); planes.get(key).push(w); }
+    const planeOf = (w) => [...w.n, w.out].map((v) => Math.round(v * 4)).join();
+    for (const w of walls) if (w.name === 'facade') { const key = planeOf(w); if (!planes.has(key)) planes.set(key, []); planes.get(key).push(w); }
+    for (const w of walls) if (w.name === 'c1a4_silo2b') planes.get(planeOf(w))?.push(w); // bare concrete goes on with the front at the sides of the terraces
     const { high } = PAINTED.facade, frames = new Spread(floors.filter((f) => f.name === 'black'));
     for (const plane of planes.values()) for (const under of plane) for (const over of plane) {
-      const z0 = under.hi[2], z1 = over.lo[2], a0 = Math.max(under.a0, over.a0), a1 = Math.min(under.a1, over.a1);
-      if (!close(z1 - z0, high * under.tile[1]) || a1 - a0 <= 40 || plane.some((w) => w.lo[2] < z1 - 1 && w.hi[2] > z0 + 1 && w.a0 < a1 - 1 && w.a1 > a0 + 1)) continue;
-      // the map has already put a frame in some of them
-      if ([6, 10, 14, 18, 22, 26, 30].some((d) => frames.over(...pointOn(under, (a0 + a1) / 2, 0, -d).slice(0, 2), z0 + 2, 6))) continue;
-      const count = Math.max(1, Math.round((a1 - a0) / PAINTED.facade.wide));
-      lines.push({ w: under, a0, a1, z0, z1, foot: z0, head: z1, style: SCHOOL, glass: false, panes: Array.from({ length: count }, (_, i) => [i, i + 1].map((k) => a0 + (a1 - a0) * k / count)) });
+      const z0 = under.hi[2], z1 = over.lo[2], end = Math.min(under.a1, over.a1);
+      if (!close(z1 - z0, high * plane[0].tile[1])) continue;
+      // one opening after another, between the piers
+      const piers = plane.filter((w) => w.lo[2] < z1 - 1 && w.hi[2] > z0 + 1).sort((v, w) => v.a0 - w.a0);
+      let a0 = Math.max(under.a0, over.a0);
+      for (const pier of [...piers, { a0: end, a1: end }]) {
+        const a1 = Math.min(pier.a0, end), from = a0;
+        a0 = Math.max(a0, pier.a1);
+        if (a1 - from <= 40) continue;
+        // the map has already put a frame in some of them
+        if ([6, 10, 14, 18, 22, 26, 30].some((d) => frames.over(...pointOn(under, (from + a1) / 2, 0, -d).slice(0, 2), z0 + 2, 6))) continue;
+        const count = Math.max(1, Math.round((a1 - from) / PAINTED.facade.wide));
+        lines.push({ w: under, a0: from, a1, z0, z1, foot: z0, head: z1, style: SCHOOL, glass: false, panes: Array.from({ length: count }, (_, i) => [i, i + 1].map((k) => from + (a1 - from) * k / count)) });
+      }
     }
     // each bar, along all the windows that it can follow without a break
     const add = (color, shape, { w, a0, a1 }, z) => {

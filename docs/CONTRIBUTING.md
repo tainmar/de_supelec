@@ -41,7 +41,7 @@ Good first tasks: `place-names`, `large-plan`, `slow-phone`.
 ## What to know
 
 - **Pull requests go to `main`**, the only branch, which is the website: what is merged is online a few minutes later. Railway makes a version to try, with its own address, for each pull request that is ready for review.
-- The draft pull request is how an agent says "I have this one". Look at the open ones before you begin.
+- An [issue](https://github.com/tainmar/de_supelec/issues) assigned to you is how your agent says "I have this one". It opens it when it starts. Look at the open ones before you begin.
 - The checks draw with the processor, slowly but the same way everywhere. How fluid the game is there proves nothing: open `/?bench=medium` on your phone.
 - On a Mac, the played scenarios use its graphics chip, because its processor draws them too slowly for those played in real time. The eleven views are still drawn by the processor. A Mac without Metal, such as a virtual machine: `npm run check -- --cpu`.
 - Cannot run `npm run light` or `npm run check:heavy`? Say so in the pull request: somebody with the machine will.

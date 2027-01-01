@@ -47,7 +47,7 @@ To play one thing at once: `/?cs` the match, `/?foot` football, `/?game=<name>` 
 
 - Code, comments and docs in plain English; what the player reads in French.
 - Comments say why, in full sentences, and are few. No name of a model or an agent in the code.
-- One task, one branch, one pull request to `main`, small enough to be read. `main` is the only lasting branch, accepts rebase only, and every merge deploys the website.
+- One task, one issue opened when it starts and assigned to the person you work for, one branch, one pull request to `main`, small enough to be read. `main` is the only lasting branch, accepts rebase only, and every merge deploys the website.
 - A pull request that changes a command, a convention or the architecture changes the documentation with it.
 - Chance is drawn from a seed: same place, same result, for everybody and in the tests.
 - No new dependency without asking.

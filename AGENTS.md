@@ -51,6 +51,7 @@ npm run playtest   # two browsers play a round; add -- --gpu on a machine with a
 - **Use free assets** (CC0, CC-BY, MIT) and credit them in the README. The weapon models are the exception: they belong to Valve, do not add others.
 - **A bug fixed in `shared/` or `crates/` gets a test** that failed before. Never skip or loosen one.
 - **There is one branch, `main`, and it is the website.** Work goes straight to it, by a small pull request. Do not make a `dev` again, nor any other branch where work waits. `docs/LOOP.md` says how to take a task and `docs/progress/` holds them.
+- **Open an issue when you start working on something**, before the first change, whatever it is and whoever asked. Several people and their agents work here at once: the issue says who is on what. Its author and its assignee are the person you work for. Read the open ones first, and do not start what somebody has. The command is in `docs/LOOP.md`.
 - **Merging to `main` deploys the website** and ends the games in progress. It waits for matches to end, for an hour at most, but not for people walking on the campus: look at `/health` first. Documentation and tests alone do not deploy.
 
 ## Play it before you say it works

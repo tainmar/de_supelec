@@ -46,24 +46,32 @@ export function clash(a, b) {
   return list(a.files).some((f) => list(b.files).some((g) => f === g || (f.endsWith('/') && g.startsWith(f)) || (g.endsWith('/') && f.startsWith(g))));
 }
 
-// The open pull requests to main, [{ number, title, branch, body }]: a task that one of them names is taken, and its file only says so
-// once it is merged. The repository is public, no account is needed. null: GitHub did not answer.
-export async function openPulls() {
+// The open issues that somebody is assigned to, and the open pull requests to main: a task that one of them names is taken, and its
+// file does not say so. Anybody can open an issue here, but only collaborators can assign one. The repository is public, no account
+// is needed. null: GitHub did not answer.
+export async function openWork() {
+  const ask = async (what) => {
+    const r = await fetch(`https://api.github.com/repos/tainmar/de_supelec/${what}&state=open&per_page=100`, { signal: AbortSignal.timeout(8000) });
+    if (!r.ok) throw new Error(`GitHub: ${r.status}`);
+    return r.json();
+  };
   try {
-    const r = await fetch('https://api.github.com/repos/tainmar/de_supelec/pulls?state=open&base=main&per_page=100', { signal: AbortSignal.timeout(8000) });
-    return r.ok ? (await r.json()).map(({ number, title, head, body }) => ({ number, title, branch: head.ref, body: body ?? '' })) : null;
+    const [issues, pulls] = await Promise.all([ask('issues?assignee=*'), ask('pulls?base=main')]);
+    return [...taking(issues), ...pulls.map(({ number, title, head, body }) => ({ what: `pull request ${number}`, title, branch: head.ref, body: body ?? '' }))];
   } catch { return null; }
 }
+// GitHub lists the pull requests among the issues.
+export const taking = (issues) => issues.filter((i) => !i.pull_request && i.assignees.length).map(({ number, title, body, assignees }) => ({ what: `issue ${number} (${assignees.map((a) => a.login).join(', ')})`, title, branch: '', body: body ?? '' }));
 const named = ({ title, branch, body }, name) => body.includes(`docs/progress/${name}.md`) || `${title} ${branch}`.split(/[^\w-]+/).includes(name);
 
 // What comes next: tasks in the order to take them, the kind of cycle that is due, whether to ask the user.
-export function next(tasks, gpu = false, pulls = []) {
+export function next(tasks, gpu = false, work = []) {
   const done = tasks.filter((t) => t.status === 'done').sort((a, b) => (a.merged < b.merged ? -1 : 1));
   const recent = done.slice(done.length - done.length % 3).map((t) => DOMAINS[t.domain]), due = KINDS.filter((k) => !recent.includes(k));
   const asked = tasks.filter((t) => CHECK.test(t.name)).map((t) => t.asked ?? '').sort().at(-1) ?? ''; // when the user was asked for the last time
   const over = new Set(done.map((t) => t.name));
   const open = tasks.filter((t) => t.status === 'ready' && t.assignee === 'none' && (gpu || t.gpu === 'no'));
-  const taken = new Map(tasks.map((t) => [t, pulls.filter((p) => named(p, t.name)).map((p) => `taken by pull request ${p.number}`)]));
+  const taken = new Map(tasks.map((t) => [t, work.filter((w) => named(w, t.name)).map((w) => `taken by ${w.what}`)]));
   const busy = tasks.filter((t) => t.status === 'in-progress' || (t.status === 'ready' && taken.get(t).length));
   // why each one has to wait: somebody has it, a task before it, or one in progress on the same files
   const wait = new Map(open.map((t) => [t, taken.get(t).length ? taken.get(t) : [...list(t.after).filter((a) => !over.has(a)).map((a) => `after ${a}`), ...busy.filter((b) => !list(t.after).includes(b.name) && clash(t, b)).map((b) => `same files as ${b.name}`)]]).filter(([, why]) => why.length));
@@ -77,7 +85,7 @@ export function next(tasks, gpu = false, pulls = []) {
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
-  const tasks = readTasks(), pulls = await openPulls(), { due, free, wait, ask, few } = next(tasks, process.argv.includes('--gpu'), pulls ?? []);
+  const tasks = readTasks(), work = await openWork(), { due, free, wait, ask, few } = next(tasks, process.argv.includes('--gpu'), work ?? []);
   const broken = tasks.flatMap((t) => faults(t, tasks).map((what) => `  docs/progress/${t.name}.md: ${what}`));
   if (broken.length) { console.error(`These tasks cannot be read as they are. Correct them first (docs/progress/README.md):\n${broken.join('\n')}`); process.exit(1); }
   const show = (title, list) => { if (list.length) console.log(`\n${title}\n${list.map((t) => `  ${t.priority}  ${t.name.padEnd(28)} ${t.domain.padEnd(12)}${t.gpu === 'yes' ? 'gpu  ' : '     '}${t.title}${t.assignee === 'none' ? '' : ` (${t.assignee})`}`).join('\n')}`); };
@@ -87,7 +95,7 @@ if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
   if (few) console.log('Fewer than five tasks to take without the graphics card: play the whole game and write new ones, or help those in progress to end (docs/LOOP.md).');
   show('In progress', of('in-progress'));
   show('Waiting for an answer', of('check-utilisateur'));
-  show(pulls ? 'To take, in this order' : 'To take, in this order. GitHub did not answer: first look at the open pull requests, a task that has one is taken', free);
+  show(work ? 'To take, in this order' : 'To take, in this order. GitHub did not answer: first look at the open issues and pull requests, a task that has one is taken', free);
   if (wait.size) console.log(`\nReady, but taken or for later\n${[...wait].map(([t, why]) => `  ${t.priority}  ${t.name.padEnd(28)} ${why.join(', ')}`).join('\n')}`);
   show('Blocked', of('blocked'));
 }

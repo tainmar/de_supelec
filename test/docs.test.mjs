@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { FOLDER, faults, next, parseTask, readTasks } from '../tools/progress.mjs';
+import { FOLDER, faults, next, parseTask, readTasks, taking } from '../tools/progress.mjs';
 
 const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), 'utf8');
 
@@ -36,13 +36,21 @@ test('what comes next: by priority, then the kind of cycle that is due', () => {
 
 test('a task that an open pull request names is taken, before its file says so', () => {
   const mine = ['after-a-cut', 'phone-quests', 'south-sign', 'far-sign', 'paths', 'free'].map((name) => ({ name, status: 'ready', priority: 'P2', domain: 'bugs', gpu: 'no', assignee: 'none', files: name === 'free' || name === 'paths' ? 'maps/' : `client/${name}.js` }));
-  const pull = (number, title, branch, body = '') => ({ number, title, branch, body });
+  const pull = (number, title, branch, body = '') => ({ what: `pull request ${number}`, title, branch, body });
   const { free, wait } = next(mine, false, [
     pull(188, 'after-a-cut', 'claude/project-thread-n5e9sn'), pull(111, 'Quests', 'phone-quests'), pull(137, 'south-sign: the letters', 'x'),
     pull(140, 'The way', 'y', 'Takes `docs/progress/paths.md`.'), pull(141, 'not-far-sign', 'so-far-sign-2', 'Nothing of far-sign, which is free'),
   ]);
   assert.deepEqual(free.map((t) => t.name), ['far-sign']);
   assert.deepEqual([...wait].map(([t, why]) => [t.name, why]), [['after-a-cut', ['taken by pull request 188']], ['phone-quests', ['taken by pull request 111']], ['south-sign', ['taken by pull request 137']], ['paths', ['taken by pull request 140']], ['free', ['same files as paths']]]);
+});
+
+test('an issue takes a task for whoever is assigned to it, and only then', () => {
+  const tasks = ['mine', 'wished', 'pulled'].map((name) => ({ name, status: 'ready', priority: 'P2', domain: 'bugs', gpu: 'no', assignee: 'none', files: `client/${name}.js` }));
+  const issue = (number, name, logins, more) => ({ number, title: `${name}: what it is about`, body: null, assignees: logins.map((login) => ({ login })), ...more });
+  const { free, wait } = next(tasks, false, taking([issue(201, 'mine', ['somebody']), issue(202, 'wished', []), issue(203, 'pulled', ['somebody'], { pull_request: {} })]));
+  assert.deepEqual(free.map((t) => t.name), ['wished', 'pulled'], 'an issue of a stranger reserves nothing, and a pull request is not an issue');
+  assert.deepEqual([...wait].map(([t, why]) => [t.name, why]), [['mine', ['taken by issue 201 (somebody)']]]);
 });
 
 test('what has to wait is not offered: a task before it, or the same files as one in progress', () => {

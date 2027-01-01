@@ -17,7 +17,7 @@ const less = (a, b) => a.map((x, k) => x - b[k]), dot = (a, b) => a.reduce((sum,
 const triangles = (parts) => parts.flatMap(({ pos, idx }) => Array.from({ length: idx.length / 3 }, (_, i) => [0, 1, 2].map((k) => [0, 1, 2].map((m) => pos[idx[i * 3 + k] * 3 + m]))));
 // One box alone.
 const box = (coarse, ...args) => { const m = new Mesher(coarse); m.use('oak'); m.block(...args); return Array.from(m.batches.values(), ({ pos, idx }) => ({ pos: pos.done(), idx: idx.done() })); };
-const { MODELS, PAINTS, PLATES, carUV } = await import('../client/objects/car.js');
+const { CARS, MODELS, PAINTS, PLATES, carUV } = await import('../client/objects/car.js');
 const { parseMap } = await import('../shared/mapdata.js');
 
 test('books that do not stand against anything have a rear', () => {
@@ -267,7 +267,7 @@ test('neither rust nor tape hangs in the air across the opening of a wheel', () 
   }
 });
 
-test('the paint of a car never shows through a lamp, the rear window or the black strip under the 206', () => {
+test('the paint of a car never shows through a lamp, a window, the red A or the black strip under the 206', () => {
   const ray = ([a, b, c], from, to) => { // how far along `to` it meets the triangle
     const e = less(b, a), f = less(c, a), h = cross(to, f), det = dot(e, h);
     if (Math.abs(det) < 1e-9) return Infinity;
@@ -279,7 +279,7 @@ test('the paint of a car never shows through a lamp, the rear window or the blac
     const model = MODELS[look.split(' ')[0]], [{ pos, uv, idx }] = drawObject('car', look, 1, coarse);
     const faces = Array.from({ length: idx.length / 3 }, (_, i) => { const k = [0, 1, 2].map((q) => idx[i * 3 + q]); return { at: k.map((q) => [pos[q * 3], pos[q * 3 + 1], pos[q * 3 + 2]]), uv: [0, 1].map((c) => k.reduce((sum, q) => sum + uv[q * 2 + c] / 3, 0)) }; });
     const paint = faces.filter((f) => within(look.split(' ')[1])(f.uv));
-    for (const name of [model.rear[0], 'hatch', ...(model.lamp.box ?? model.lamp.cat ?? []).slice(0, 1)]) {
+    for (const name of [model.rear[0], 'hatch', 'door', 'rearSide', ...(CARS[look].novice ? ['novice'] : []), ...(model.lamp.box ?? model.lamp.cat ?? []).slice(0, 1)]) {
       const lying = faces.filter((f) => within(name)(f.uv));
       assert.ok(lying.length, `${look} has no ${name}`);
       for (const { at: [a, b, c] } of lying) {
@@ -294,6 +294,19 @@ test('the paint of a car never shows through a lamp, the rear window or the blac
       const [first] = faces.map((f) => [ray(f.at, [-120, 11, y + 0.1], [1, 0, 0]), f]).filter(([d]) => d > 0 && d < 120).sort((p, q) => p[0] - q[0]);
       assert.ok(within(model.plastic)(first[1].uv), `${look}, ${coarse}: no black strip at ${y}`);
     }
+  }
+});
+
+test('most cars carry the red A of young drivers, at the rear on the left as the law wants, even from afar', () => {
+  const [a, b] = [carUV('novice', 0, 0), carUV('novice', 1, 1)], [u0, u1] = [a[0], b[0]].sort((p, q) => p - q), [v0, v1] = [a[1], b[1]].sort((p, q) => p - q);
+  const learners = CATALOG.car.looks.filter((look) => CARS[look].novice);
+  assert.ok(learners.length >= 8 && learners.length < CATALOG.car.looks.length, `${learners.length} cars with an A`);
+  for (const look of CATALOG.car.looks) for (const coarse of [0, 1, 2, 3]) {
+    const [{ pos, uv }] = drawObject('car', look, 1, coarse), disc = [];
+    for (let k = 0; k < uv.length / 2; k++) if (uv[k * 2] > u0 && uv[k * 2] < u1 && uv[k * 2 + 1] > v0 && uv[k * 2 + 1] < v1) disc.push([pos[k * 3], pos[k * 3 + 1], pos[k * 3 + 2]]);
+    assert.equal(disc.length > 0, learners.includes(look), `${look}, ${coarse}: the A`);
+    for (const [x, y, z] of disc) assert.ok(x < -40 && y > 20 && y < 60 && z < -5, `${look}, ${coarse}: the A at ${[x, y, z].map((n) => n.toFixed(1))}`);
+    if (disc.length) for (const k of [1, 2]) { const size = Math.max(...disc.map((p) => p[k])) - Math.min(...disc.map((p) => p[k])); assert.ok(size > 3.5 && size < 6.5, `${look}, ${coarse}: an A ${size.toFixed(1)} inches wide`); }
   }
 });
 

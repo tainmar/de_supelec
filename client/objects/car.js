@@ -28,6 +28,7 @@ const clamp = (v) => Math.max(0, Math.min(1, v));
 //   cowl: [x at the side, x in the middle, height in the middle] of the foot of the windscreen; bonnet: how much it bulges
 //   roof: [front, rear, half width], and roofZ its height along it; doors: x of the joints; panes: [foot from, to, top from, to]
 //   along the side, in shares of it, and how much the foot climbs at the rear; bumper: [bottom, top at the front, top at the rear]
+//   flap: [x, z] of that of the tank; post: black between the panes; wiper: 1 when a single one sweeps the windscreen
 export const MODELS = {
   twingo: {
     front: 67.6, back: -67.6, W: 32, from: [46, -52], square: [2.9, 3.6], wheels: [44.6, -47.7], R: 10.6,
@@ -36,7 +37,7 @@ export const MODELS = {
     side: [[7, 3], [10, 1.2], [17, 0.2], [24, 0], [31, 0.8], [38, 2.6]],
     cowl: [33, 43, 36.2], bonnet: 1.2, roof: [2, -58, 23.5], roofZ: [[0, 52.6], [0.35, 54.6], [0.75, 54], [1, 51.8]], crown: 1.4,
     doors: [29, -20], panes: [[0.07, 0.5, 0.03, 0.49], [0.545, 0.93, 0.535, 0.86]], bumper: [8.5, 20.6, 20], plastic: 'gommegrise', strip: 18,
-    lamp: { dome: [57, 21.2, 28.8, 6.8, 5.6] }, rear: ['twingoTail', 21, 28.6, 27, 36], plateY: [15, 26], grille: [['black', 10, 23.4, 24.6]], cap: 'cap', vents: true, handle: 28,
+    lamp: { dome: [57, 21.2, 28.8, 6.8, 5.6] }, rear: ['twingoTail', 21, 28.6, 27, 36], flap: [-49, 29.5], wiper: 1, plateY: [15, 26], grille: [['black', 10, 23.4, 24.6]], cap: 'cap', vents: true, handle: 28,
   },
   golf: {
     front: 78.5, back: -78.5, W: 33, from: [48, -56], square: [3.4, 3.9], wheels: [46.4, -50.6], R: 11.4,
@@ -45,7 +46,7 @@ export const MODELS = {
     side: [[7, 3], [10, 1.4], [16, 0.3], [23, 0], [30, 0.5], [38, 2.6]],
     cowl: [27, 35, 38], bonnet: 0.8, roof: [-1, -61, 23.6], roofZ: [[0, 53], [0.35, 55], [0.75, 54.4], [1, 52]], crown: 1.3,
     doors: [23, -19, -46], panes: [[0.07, 0.445, 0.04, 0.45], [0.47, 0.8, 0.475, 0.74]], bumper: [8.5, 20.8, 20.8], plastic: 'plastique', strip: 20,
-    lamp: { box: ['golfLamp', 13, 27.5, 22.6, 28.8] }, rear: ['golfTail', 20.5, 29.4, 23, 36], plateY: [15, 28.6], grille: [['golfGrille', 12.4, 23.2, 28.4], ['black', 20, 10.8, 13.6]], cap: 'capStar', handle: 30.5,
+    lamp: { box: ['golfLamp', 13, 27.5, 22.6, 28.8] }, rear: ['golfTail', 20.5, 29.4, 23, 36], flap: [-54.5, 30.5], post: true, plateY: [15, 28.6], grille: [['golfGrille', 12.4, 23.2, 28.4], ['black', 20, 10.8, 13.6]], cap: 'capStar', handle: 30.5,
   },
   206: {
     front: 75.4, back: -75.4, W: 32.5, from: [38, -46], square: [2.5, 2.8], wheels: [47.9, -48.2], R: 11.3,
@@ -54,7 +55,7 @@ export const MODELS = {
     side: [[7, 3.6], [10, 1.6], [16, 0.2], [22, 0], [29, 0.8], [40, 3.8]],
     cowl: [30, 43, 36.6], bonnet: 2, roof: [-4, -53, 22], roofZ: [[0, 53.4], [0.3, 56.2], [0.65, 54.6], [1, 50]], crown: 1.8,
     doors: [25, -22], panes: [[0.08, 0.52, 0.05, 0.52], [0.565, 0.96, 0.555, 0.78, 0.34]], bumper: [8.5, 0, 0], plastic: 'plastique', strip: 18.5,
-    lamp: { cat: ['lamp206', 12.5, 27, 6.6] }, rear: ['tail206', 16, 28, 25.4, 38.4], plateY: [16.6, 27.5], grille: [['mouth', 15, 10.6, 14.8], ['black', 9, 20.8, 22.2]], cap: 'capStar', handle: 30.5,
+    lamp: { cat: ['lamp206', 12.5, 27, 6.6] }, rear: ['tail206', 16, 28, 25.4, 38.4], flap: [-43, 30.5], post: true, plateY: [16.6, 27.5], grille: [['mouth', 15, 10.6, 14.8], ['black', 9, 20.8, 22.2]], cap: 'capStar', handle: 30.5,
   },
   super5: {
     front: 70.7, back: -70.7, W: 31, from: [46, -50], square: [4.6, 4.8], wheels: [45.4, -49.4], R: 10.6,
@@ -63,24 +64,24 @@ export const MODELS = {
     side: [[7, 2.6], [10, 1], [16, 0.2], [23, 0], [30, 0.7], [36, 2]],
     cowl: [28, 33, 35.4], bonnet: 0.4, roof: [2, -49, 23.6], roofZ: [[0, 51.4], [0.35, 53.2], [0.75, 52.8], [1, 51]], crown: 1,
     doors: [25, -21], panes: [[0.06, 0.5, 0.04, 0.51], [0.545, 0.84, 0.555, 0.8]], bumper: [8.5, 20, 19], plastic: 'plastique', strip: 18,
-    lamp: { box: ['boxLamp', 14, 26, 21.4, 29] }, rear: ['boxTail', 21.5, 27, 21, 34], plateY: [14.4, 25], grille: [['boxGrille', 13, 22, 28.6]], cap: 'cap', handle: 29,
+    lamp: { box: ['boxLamp', 14, 26, 21.4, 29] }, rear: ['boxTail', 21.5, 27, 21, 34], flap: [-52, 28.5], plateY: [14.4, 25], grille: [['boxGrille', 13, 22, 28.6]], cap: 'cap', handle: 29,
   },
 };
 
 // paint; other: parts from the scrapyard, of another colour (bonnet, wing, door, hatch, with the side it is on);
 // dents: [side, x, z, how wide, how deep]; bare: wheels without their hubcap, 0 and 1 at the front, 2 and 3 at the rear, right then left;
-// rust: patches along the sill, [side, x, z, how long, how high]; arches: around a wheel, [side, wheel, from, to] in half turns from the rear; novice: the red A of who has just passed the test
-const CARS = {
-  'twingo coriandre': { model: 'twingo', paint: 'coriandre', plate: 0, bare: [1], dents: [[1, -34, 26, 9, 1.8]], rust: [[1, -61, 21.6, 6.5, 1.9], [-1, -24, 9.6, 9.5, 1.8]], novice: true, sticker: true, arches: [[1, 1, 0.45, 0.95], [-1, 1, 0.5, 0.9]] },
-  'twingo indien': { model: 'twingo', paint: 'indien', plate: 1, other: { bonnet: 'coriandre' }, bare: [2, 3], dents: [[-1, 6, 23, 12, 1.6]], arches: [[-1, 1, 0.4, 0.95], [1, 0, 0.1, 0.5]] },
-  'twingo outremer': { model: 'twingo', paint: 'outremer', plate: 2, bare: [0], dents: [[1, 10, 21, 9, 1.4]], tape: [1, 62], rust: [[1, -24, 9.4, 8.6, 1.6]], sticker: true, arches: [[1, 1, 0.5, 0.95]] },
+// rust: patches along the sill, [side, x, z, how long, how high]; arches: around a wheel, [side, wheel, from, to] in half turns from the rear; novice: the red A of who has just passed the test, at the rear on the left as the law wants it: [how far to the left, above the plate, how crooked], or 'pane'
+export const CARS = {
+  'twingo coriandre': { model: 'twingo', paint: 'coriandre', plate: 0, novice: [13, 4.4, 0.15], bare: [1], dents: [[1, -34, 26, 9, 1.8]], rust: [[1, -61, 21.6, 6.5, 1.9], [-1, -24, 9.6, 9.5, 1.8]], sticker: true, arches: [[1, 1, 0.45, 0.95], [-1, 1, 0.5, 0.9]] },
+  'twingo indien': { model: 'twingo', paint: 'indien', plate: 1, novice: 'pane', other: { bonnet: 'coriandre' }, bare: [2, 3], dents: [[-1, 6, 23, 12, 1.6]], arches: [[-1, 1, 0.4, 0.95], [1, 0, 0.1, 0.5]] },
+  'twingo outremer': { model: 'twingo', paint: 'outremer', plate: 2, novice: [14, 5.2, -0.2], bare: [0], dents: [[1, 10, 21, 9, 1.4]], tape: [1, 62], rust: [[1, -24, 9.4, 8.6, 1.6]], sticker: true, arches: [[1, 1, 0.5, 0.95]] },
   'golf rouge': { model: 'golf', paint: 'rouge', plate: 3, other: { wing: ['appret', 1] }, bare: [0, 2], dents: [[-1, -8, 25, 13, 1.9]], rust: [[1, 5, 9.4, 15.6, 1.9]], arches: [[-1, 1, 0.35, 0.97], [1, 1, 0.45, 0.95]] },
-  'golf sapin': { model: 'golf', paint: 'sapin', plate: 4, other: { door: ['bordeaux', -1] }, bare: [3], dents: [[1, -30, 24, 10, 1.7]], sticker: true, arches: [[1, 1, 0.4, 0.95]] },
-  'golf blanche': { model: 'golf', paint: 'blanc', plate: 5, bare: [0, 1, 2, 3], dents: [[1, 2, 22, 12, 1.8]], tape: [-1, 66], rust: [[-1, 12, 9.6, 18.2, 2.1]], novice: true, arches: [[1, 1, 0.3, 0.97], [-1, 1, 0.4, 0.97], [-1, 0, 0.05, 0.6]] },
-  '206 grise': { model: '206', paint: 'gris', plate: 6, other: { wing: ['noir', -1] }, bare: [2], dents: [[1, -30, 25, 11, 1.7]], arches: [[1, 1, 0.6, 0.95]] },
-  '206 recife': { model: '206', paint: 'recife', plate: 7, bare: [1], dents: [[-1, 4, 22, 12, 1.7]], tape: [1, 66], sticker: true },
-  '206 bordeaux': { model: '206', paint: 'bordeaux', plate: 8, other: { hatch: 'gris' }, bare: [0, 3], dents: [[1, 8, 24, 10, 1.6]], novice: true },
-  'super5 beige': { model: 'super5', paint: 'beige', plate: 9, bare: [0, 1], dents: [[1, -8, 22, 10, 1.7]], rust: [[-1, 0, 9.4, 19.5, 2.2]], sticker: true, arches: [[1, 1, 0.25, 0.97], [-1, 1, 0.4, 0.97], [1, 0, 0.05, 0.6]] },
+  'golf sapin': { model: 'golf', paint: 'sapin', plate: 4, novice: [13.2, 4.6, 0.3], other: { door: ['bordeaux', -1] }, bare: [3], dents: [[1, -30, 24, 10, 1.7]], sticker: true, arches: [[1, 1, 0.4, 0.95]] },
+  'golf blanche': { model: 'golf', paint: 'blanc', plate: 5, novice: [13, 3.4, -0.12], bare: [0, 1, 2, 3], dents: [[1, 2, 22, 12, 1.8]], tape: [-1, 66], rust: [[-1, 12, 9.6, 18.2, 2.1]], arches: [[1, 1, 0.3, 0.97], [-1, 1, 0.4, 0.97], [-1, 0, 0.05, 0.6]] },
+  '206 grise': { model: '206', paint: 'gris', plate: 6, novice: [12.6, 4.6, 0.1], other: { wing: ['noir', -1] }, bare: [2], dents: [[1, -30, 25, 11, 1.7]], arches: [[1, 1, 0.6, 0.95]] },
+  '206 recife': { model: '206', paint: 'recife', plate: 7, novice: 'pane', bare: [1], dents: [[-1, 4, 22, 12, 1.7]], tape: [1, 66], sticker: true },
+  '206 bordeaux': { model: '206', paint: 'bordeaux', plate: 8, novice: [12.4, 4, -0.25], other: { hatch: 'gris' }, bare: [0, 3], dents: [[1, 8, 24, 10, 1.6]] },
+  'super5 beige': { model: 'super5', paint: 'beige', plate: 9, novice: [13.4, 4.6, 0.2], bare: [0, 1], dents: [[1, -8, 22, 10, 1.7]], rust: [[-1, 0, 9.4, 19.5, 2.2]], sticker: true, arches: [[1, 1, 0.25, 0.97], [-1, 1, 0.4, 0.97], [1, 0, 0.05, 0.6]] },
   'super5 turquoise': { model: 'super5', paint: 'turquoise', plate: 10, other: { door: ['blanc', 1] }, bare: [3], dents: [[-1, -26, 24, 9, 1.6]], arches: [[-1, 1, 0.35, 0.97], [1, 0, 0.05, 0.5]] },
 };
 
@@ -182,6 +183,7 @@ function car(m, r, look) {
     return [a[0] + (b[0] - a[0]) * t - (over === undefined ? 0 : swell), a[1] + (s * b[1] - a[1]) * t + (over === undefined ? s * swell : 0), a[2] + (b[2] - a[2]) * t];
   }; };
 
+  const screen = {}; // places on the windscreen, as it is drawn: u from the middle to the pillar, v upwards
   for (const s of [-1, 1]) {
     const edge = rim(s), glassAt = pane(s), tub = levels.map((z) => ring.map((p) => body(p, Math.max(foot(p[0]), Math.min(belt(p[0]), z)), s)));
     tub.push(ring.map((p) => body(p, Math.max(foot(p[0]), belt(p[0])), s)));
@@ -209,7 +211,11 @@ function car(m, r, look) {
     skin.grid(house, (i) => [i < first ? life.other?.hatch ?? life.paint : life.paint, topUV, 'paint']);
     const eaves = house.at(-1), rail = eaves.slice(first).reverse(), aft = eaves.slice(0, first + 1), top = rail.map((p, i) => { const a = mix(brow[0], aft[0], clamp((p[0] - rail[0][0]) / (rail.at(-1)[0] - rail[0][0]))); return [a[0], 0, p[2] + S.crown]; });
     top[0] = brow[0]; top[top.length - 1] = aft[0];
-    skin.grid(coons(brow, aft, top, rail), () => [life.paint, topUV, 'paint']);
+    const roof = coons(brow, aft, top, rail);
+    skin.grid(roof, () => [life.paint, topUV, 'paint']);
+    // the strips that hide how the roof is joined to the sides
+    if (!afar) skin.grid(roof.slice(plain ? 0 : 1).map((row) => [0.45, 0.75].map((k) => { const p = mix(row[nEnd - 1], row[nEnd], k); return [p[0], p[1], p[2] + 0.4]; })), () => ['black', () => [0.5, 0.5], 'strip' + s]);
+    screen[s] = (u, v) => { const a = Math.min(nEnd - 1, Math.floor(u * nEnd)), b = Math.min(n - 1, Math.floor(v * n)); return mix(mix(glassRows[b][a], glassRows[b][a + 1], u * nEnd - a), mix(glassRows[b + 1][a], glassRows[b + 1][a + 1], u * nEnd - a), v * n - b); };
 
     // What lies on a surface, a hair above it: f(u, v) gives its points.
     const lay = (f, nu, nv, tile, out = 0.14, group = tile, uv = (u, v) => [u, v]) => {
@@ -228,19 +234,26 @@ function car(m, r, look) {
     const n1 = plain ? 1 : fine ? 5 : 3;
 
     // panes of the doors, and that of the hatch
-    S.panes.forEach(([a, b, c, d, climb = 0], i) => lay((u, v) => glassAt((a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v, undefined, 0.05 + 0.84 * v + climb * u * u * (1 - v)), plain ? 3 : 6, plain ? 3 : 4, i ? 'rearSide' : 'door', 0.4, 'pane' + i, (u, v) => [1 - u, v]));
+    S.panes.forEach(([a, b, c, d, climb = 0], i) => lay((u, v) => glassAt((a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v, undefined, 0.05 + 0.84 * v + climb * u * u * (1 - v)), plain && !climb ? 3 : 6, plain && !climb ? 3 : 4, i ? 'rearSide' : 'door', climb ? 0.6 : 0.4, 'pane' + i, (u, v) => [1 - u, v]));
     if (s > 0) { const other = pane(-1); lay((u, v) => (u < 0.5 ? other : glassAt)(1, Math.abs(2 * u - 1) * 0.86, 0.06 + 0.8 * v), plain ? 8 : 12, plain ? 3 : 4, 'hatch', 0.5); }
 
+    if (S.post && !afar) { const [[, a, , b], [c, , d]] = S.panes, under = 0.006; lay((u, v) => glassAt((a - under + (c - a + 2 * under) * u) * (1 - v) + (b - under + (d - b + 2 * under) * u) * v, undefined, 0.05 + 0.84 * v), 1, plain ? 3 : 4, 'black', 0.3, 'post'); }
+
     // joints of the doors, of the hatch and of the bonnet
-    const thin = plain ? 0.42 : 0.3, joint = (f, n) => lay((u, v) => f(v, (u - 0.5) * thin), 1, n, 'black', plain ? 0.4 : 0.1, 'joint');
+    const thin = plain ? 0.42 : 0.3, joint = (f, n, wide = thin) => lay((u, v) => f(v, (u - 0.5) * wide), 1, n, 'black', plain ? 0.4 : 0.1, 'joint');
     S.doors.forEach((x, i) => { const low = Math.max(foot(x) + 0.4, i === 2 ? foot(x) : 9.6); joint((t, d) => flankAt(x + d - (i === 0 ? 1.2 * (1 - t) : 0), low + (belt(x) - low) * t), plain ? 3 : 7); });
     joint((t, d) => flankAt(S.doors[0] + (S.doors.at(-1) + (S.doors.length > 2 ? 10 : 0) - S.doors[0]) * t, 9.6 + d), plain ? 3 : 8);
-    if (!plain) joint((t, d) => endAt(-1)(wide(xr) * 0.86 * t, (bumper[2] || 21) + 1.6 + d), 5);
+    if (!afar) joint((t, d) => endAt(-1)(wide(xr) * t, (bumper[2] || 21) + 1.6 + d), 5);
+    if (s < 0 && !afar) { // the flap of the tank
+      const [x, z] = S.flap, q = 3.3;
+      for (const e of [-1, 1]) { joint((t, d) => flankAt(x + e * q + d, z + (q - 0.9) * (2 * t - 1)), 2, 0.24); joint((t, d) => flankAt(x + (q - 0.9) * (2 * t - 1), z + e * q + d), 2, 0.24); for (const f of [-1, 1]) joint((t, d) => flankAt(x + e * (q - 0.9 * t + d), z + f * (q - 0.9 * (1 - t) + d)), 1, 0.2); }
+    }
+    if (!afar) lay((u, v) => flankAt(S.doors[0] + 3.4 + 2.6 * u, S.handle - 2.6 + 1.3 * v), 1, 1, 'amber', plain ? 0.35 : 0.2, 'repeater');
     joint((t, d) => { const k = cowl + 1 + t * (last - cowl - 1), a = Math.floor(k), p = mix(ring[a], ring[Math.min(last, a + 1)], k - a), q = rim(s)(p); return [q[0], q[1] - s * (0.5 + d), q[2] + 0.1]; }, plain ? 4 : 10);
 
     // bumping strip along the doors, handles
     lay((u, v) => flankAt(S.wheels[1] + arch + 2.5 + (S.wheels[0] - S.wheels[1] - 2 * arch - 5) * u, S.strip - 0.9 + 1.8 * v), plain ? 4 : 12, 1, S.plastic, 0.42, 'strip', (u, v) => [u, 0.5 + v * 0.1]);
-    for (const x of S.doors.slice(1)) lay((u, v) => flankAt(x + 2.6 + 5.4 * u, S.handle - 0.8 + 1.7 * v), 1, 1, 'black', 0.3, 'handle' + x);
+    for (const x of S.doors.slice(1)) lay((u, v) => flankAt(x + 2.4 + 6.4 * u, S.handle - 1.2 + 2.4 * v), 1, 1, 'handle', 0.3, 'handle' + x);
 
     // rust, tape, sticker
     for (const [side, wheel, a, b] of life.arches ?? []) if (side === s) lay((u, v) => { const t = Math.PI * (a + (b - a) * u), q = arch + 0.1 + v * Math.sin(clamp(u) * Math.PI) ** 0.5 * (plain ? 1.8 + 0.4 * Math.sin(u * 7 + wheel) : 1.7 + 0.9 * Math.sin(u * 19 + wheel)); return flankAt(wheels[wheel] - q * Math.cos(t), R + q * Math.sin(t)); }, plain ? 9 : 16, 1, 'rust', plain ? 0.3 : 0.12, 'arch' + wheel);
@@ -258,12 +271,12 @@ function car(m, r, look) {
       }, plain ? 8 : 12, plain ? 2 : 4, tile, 0.45);
     }
     if (lamp.dome) { // the eyes of a frog, on the edge of the bonnet
-      const [x, y, z, a, b] = lamp.dome, k = afar ? [6, 2] : plain ? [12, 4] : fine ? [18, 7] : [12, 5];
+      const [x, y, z, a, b] = lamp.dome, k = afar ? [6, 2] : plain ? [16, 4] : fine ? [24, 7] : [18, 5];
       const dome = (grow) => (u, v) => { const t = u * TAU, q = v * Math.PI / 2; return [x + 3 * Math.sin(q) * 1 + a * 0.75 * Math.cos(t) * Math.cos(q) * grow, s * (y + a * Math.sin(t) * Math.cos(q) * grow), z + b * 0.62 * Math.sin(q) * grow - a * 0.52 * Math.cos(t) * Math.cos(q)]; };
       const rows = range(k[1], (v) => range(k[0], (u) => dome(1)(u, v)));
       skin.grid(rows, () => ['roundLamp', (p, i, j) => { const t = (i / k[0]) * TAU, q = 0.48 * Math.cos((j / k[1]) * Math.PI / 2); return [0.5 + Math.sin(t) * q, 0.5 - Math.cos(t) * q]; }, 'lamp']);
-      skin.grid(range(1, (v) => range(k[0], (u) => { const p = dome(1.2)(u, 0); return [p[0] + 0.9 - v * 4, p[1], p[2] + 0.7 - v * 4.5]; })), () => [life.paint, () => [0.5, 0.8], 'eyelid']);
-      skin.grid([0, 1].map((v) => range(k[0], (u) => { const p = dome(v ? 0.94 : 1.2)(u, 0); return [p[0] + 0.9, p[1], p[2] + 0.7]; })), () => [life.paint, () => [0.5, 0.8], 'eyelid']);
+      // the bodywork rises around it
+      skin.grid([[0.96, 0.5], [1.07, 0.45], [1.16, -0.9], [1.2, -3.6]].map(([grow, out]) => range(k[0], (u) => { const p = dome(grow)(u, 0); return [p[0] + out, p[1], p[2] + out * 0.8]; })), () => [life.paint, () => [0.5, 0.8], 'eyelid']);
     }
     const [tile, y0, y1, z0, z1] = S.rear;
     const climbs = life.model === '206', inner = (v) => (climbs ? y0 + 8.5 * v ** 1.4 : y0), wraps = (v) => (climbs ? 3 + 8 * v * v : 5.5);
@@ -273,10 +286,10 @@ function car(m, r, look) {
       lay((u, v) => { const z = z0 + (z1 - z0) * v, x = xr + wraps(v) * (u - k) / (1 - k); return u <= k ? endAt(-1)(inner(v) + (yc - inner(v)) * (u / k), z) : body([x, wide(x)], z, s); },
         nr + ns, plain ? 2 : 4, tile, afar ? 1 : 0.45, tile, (u, v) => [u <= k ? 0.8 * u / k : 0.8 + 0.2 * (u - k) / (1 - k), v]);
     }
-    lay((u, v) => endAt(1)(15 + 8 * u, 11.4 + 2.6 * v), 3, 1, 'black', 0.35);
+    lay((u, v) => endAt(1)(15 + 8 * u, 11.2 + 3 * v), 3, 1, afar ? 'black' : 'fog', 0.35);
 
     // mirror
-    const mx = S.doors[0] - 4.5, my = Math.abs(rim(1)([mx, wide(mx)])[1]) - 0.6, mz = belt(mx) + 2.2, shell = (x) => range(afar ? 4 : plain ? 6 : 10, (u) => { const t = u * TAU, c = Math.cos(t), z = Math.sin(t), q = 1 / Math.max(Math.abs(c) ** 0.6, Math.abs(z) ** 0.6, 0.8); return [mx + x, s * (my + 4.8 + 3.7 * c * Math.min(1, q)), mz + 2.7 + 2.5 * z * Math.min(1, q)]; });
+    const mx = S.doors[0] - 4.5, my = Math.abs(rim(1)([mx, wide(mx)])[1]) - 0.6, mz = belt(mx) + 2.2, shell = (x) => range(afar ? 4 : plain ? 8 : 12, (u) => { const t = u * TAU, c = Math.cos(t), z = Math.sin(t), q = 1 / Math.max(Math.abs(c) ** 0.6, Math.abs(z) ** 0.6, 0.8); return [mx + x, s * (my + 4.8 + 3.7 * c * Math.min(1, q)), mz + 2.7 + 2.5 * z * Math.min(1, q)]; });
     const small = (rows, c, tile) => skin.grid(rows.map((row, j) => row.map((p) => [p[0], s * (my + 4.8) + (p[1] - s * (my + 4.8)) * c[j], mz + 2.7 + (p[2] - mz - 2.7) * c[j]])), () => [tile, () => [0.5, 0.7], 'mirror' + tile]);
     small([shell(-1.4), shell(0.8), shell(2.6), shell(3)], [1, 1, 0.7, 0], S.plastic); small([shell(-1.4), shell(-1.4)], [0.0, 0.95], 'chrome');
   }
@@ -291,15 +304,21 @@ function car(m, r, look) {
   const plate = (e, z, tile) => { const x = (e > 0 ? body([front, 0], z, 1) : body([back, 0], z, 1))[0] + e * 0.75, lean = (r() - 0.5) * 0.9; skin.grid([0, 1].map((v) => [-1, 1].map((u) => [x, u * 9.6, z - 2 + 4 * v + lean * u])), () => [tile, (p, i, j) => [e > 0 ? i : 1 - i, j], tile]); };
   plate(1, S.plateY[0] + 1, 'front' + life.plate); plate(-1, S.plateY[1], 'rear' + life.plate);
 
-  const disc = (at, q, tile, axis) => skin.grid([0, 1].map((v) => range(plain ? 9 : 16, (u) => { const t = u * TAU; return axis(at, Math.sin(t) * q * v, Math.cos(t) * q * v); })), () => [tile, (p, i, j) => { const t = (i / (plain ? 9 : 16)) * TAU; return [0.5 + Math.sin(t) * j * 0.48, 0.5 + Math.cos(t) * j * 0.48]; }, tile]);
-  if (life.novice) { const c = body([end(13, -1), 13], S.plateY[1] + 4.4, -1); disc([c[0] - 0.35, c[1], c[2]], 2.9, 'novice', ([x, y, z], a, b) => [x + b * 0.1, y - a, z + b]); }
-  if (life.sticker) { const at = (v) => body([end(13, -1), 13], S.plateY[1] + 2.6 + 3.4 * v, 1); skin.grid([0, 1].map((v) => [8.6, 17].map((y) => { const p = at(v); return [body([end(y, -1), y], p[2], 1)[0] - 0.3, y, p[2]]; })), () => ['sticker', (p, i, j) => [1 - i, j], 'sticker']); }
+  if (!afar) span(-1, 9.4, S.plateY[1] + 2.7, S.plateY[1] + 4, 'plastique', plain ? 0.55 : 0.4, 2); // what lights the plate
+
+  // Each of its points lies on what it is stuck on.
+  if (life.novice) {
+    const pane0 = pane(1), [y, up, turn] = life.novice === 'pane' ? [0.6, 0, -0.1] : life.novice, n = afar ? 8 : plain ? 16 : 24, q = 2.95, long = Math.hypot(...pane0(1, 0.6, 1).map((v, k) => v - pane0(1, 0.6, 0)[k]));
+    const on = life.novice === 'pane' ? (a, b) => { const p = pane0(1, y + a / wide(xr), 0.3 + b / long); return [p[0] - 0.85, p[1], p[2] + 0.1]; } : (a, b) => { const p = body([end(y + a, -1), y + a], S.plateY[1] + up + b, 1); return [p[0] - (afar ? 0.9 : 0.5), p[1], p[2]]; };
+    skin.grid([0, 1].map((v) => range(n, (u) => on(Math.sin(u * TAU) * q * v, Math.cos(u * TAU) * q * v))), () => ['novice', (p, i, j) => { const t = (i / n) * TAU + turn; return [0.5 - Math.sin(t) * j * 0.48, 0.5 + Math.cos(t) * j * 0.48]; }, 'novice']);
+  }
+  if (life.sticker) skin.grid([0, 1].map((v) => range(2, (u) => { const y = 10 + 7.4 * u, p = body([end(y, -1), y], S.plateY[1] + 2.4 + 3.2 * v, -1); return [p[0] - (afar ? 0.9 : 0.5), p[1], p[2]]; })), () => ['sticker', (p, i, j) => [i / 2, j], 'sticker']);
   if (S.vents) for (let i = 0; i < 3; i++) skin.grid([0, 1].map((v) => [0, 1].map((u) => { const x = 52 + i * 1.7 + v * 0.9, t = (x - S.cowl[1]) / (62 - S.cowl[1]); return [x, 5 + u * 7, S.cowl[2] + (28.9 - S.cowl[2]) * t + 0.9 + 2 * Math.sin(t * Math.PI) * 0.5]; })), () => ['black', () => [0.5, 0.5], 'vent' + i]);
 
   // under it all
   skin.grid([-1, 1].map((s) => [back + 7, front - 7].map((x) => [x, s * (W - 4), 8.4])), () => ['dessous', () => [0.5, 0.5], 'under']);
   // wheels, in the dark of their arches
-  const turns = afar ? 8 : plain ? 12 : fine ? 28 : 18;
+  const turns = afar ? 8 : plain ? 16 : fine ? 28 : 20;
   for (const [i, x] of wheels.entries()) for (const [j, s] of [-1, 1].entries()) {
     const y = W - 1.7, circle = (q, d) => range(turns, (u) => [x + Math.cos(u * TAU) * q, s * (y + d), R + Math.sin(u * TAU) * q]);
     skin.grid([circle(R, -6.5), circle(R, -0.7), circle(R - 0.8, 0), circle(R - 3.5, 0.25)], () => ['black', () => [0.5, 0.5], 'tyre' + i + s]);
@@ -314,6 +333,11 @@ function car(m, r, look) {
   const line = (points, q) => { const { uv } = m.b, from = uv.length; m.sweep(points, q, 4); for (let k = from; k < uv.length; k += 2) uv.list.set(carUV('black', 0.5, 0.5), k); };
   line([[rf - 6, 8, roofZ(0.15) + S.crown], [rf - 15, 8, roofZ(0.2) + S.crown + 11]], afar ? 0.3 : 0.14);
   line([[back + 9, -14, 9], [back + 1.2, -14, 8.6]], 0.9);
+  if (afar) return;
+  const arm = (place, out, points) => line(points.map(([u, v], i) => { const p = place(u, v), lift = i ? 1 : 0.4; return [p[0] + out[0] * lift, p[1], p[2] + out[1] * lift]; }), 0.34);
+  const glass = (u, v) => screen[u < 0 ? -1 : 1](Math.min(1, Math.abs(u)), v), sweep = (...list) => arm(glass, [0.5, 0.75], list);
+  if (S.wiper === 1) { sweep([-0.1, 0], [-0.3, 0.09], [-0.5, 0.12]); sweep([-0.8, 0.07], [-0.5, 0.12], [-0.2, 0.15], [0.08, 0.15]); } else for (const u of [-0.62, 0.12]) { sweep([u, 0], [u + 0.2, 0.09], [u + 0.34, 0.1]); sweep([u + 0.06, 0.12], [u + 0.34, 0.1], [u + 0.62, 0.07]); }
+  const behind = pane(1), other = pane(-1); arm((u, v) => (u < 0 ? other : behind)(1, Math.abs(u), v), [-1, 0.3], [[0, 0.02], [-0.16, 0.12], [-0.58, 0.14]]);
 }
 
 export default {
@@ -338,6 +362,7 @@ const areas = {
   golfLamp: [0, 324, 96, 52], lamp206: [100, 324, 112, 52], boxLamp: [216, 324, 48, 48], roundLamp: [268, 324, 48, 48],
   golfTail: [0, 384, 48, 64], tail206: [52, 384, 48, 64], twingoTail: [104, 384, 48, 48], boxTail: [156, 384, 32, 72],
   golfGrille: [208, 384, 160, 32], boxGrille: [208, 420, 160, 36], mouth: [208, 460, 160, 44],
+  handle: [672, 369, 56, 14], amber: [732, 369, 24, 14], fog: [760, 369, 56, 14],
   novice: [0, 456, 48, 48], sticker: [52, 456, 80, 32], tape: [140, 464, 16, 16], chrome: [160, 464, 16, 16], rust: [180, 464, 16, 16], black: [140, 488, 16, 16],
 };
 Object.keys(PAINTS).forEach((name, i) => { areas[name] = [(i % 8) * 128, Math.floor(i / 8) * 128, 128, 128]; });
@@ -420,23 +445,40 @@ export function carSheets() {
   wheel('steel', (q) => { ink('#2a2a2b', 0.7, 0.1); oval(0, 0, q); ink('#3a3a3b', 0.65, 0.1); oval(0, 0, q * 0.82); ink('#0c0c0c', 0.9); for (let i = 0; i < 8; i++) oval(Math.cos(i / 8 * TAU) * q * 0.62, Math.sin(i / 8 * TAU) * q * 0.62, 5.5); ink('#5b3a24', 0.9); oval(0, 0, q * 0.36); ink('#343230', 0.8); oval(0, 0, q * 0.27); ink('#6d4328', 0.9); for (let i = 0; i < 4; i++) oval(Math.cos(i / 4 * TAU + 0.5) * q * 0.2, Math.sin(i / 4 * TAU + 0.5) * q * 0.2, 3); });
   for (const name of ['cap', 'capStar']) paint(name, (w, h) => { for (let i = 0; i < 90; i++) { c.fillStyle = `rgba(48,38,28,${0.1 + r() * 0.16})`; c.beginPath(); c.arc(r() * w, r() * h, 1 + r() * 6, 0, TAU); c.fill(); } });
 
-  // lamps: a reflector in its dark housing, and glass yellowed by the years. Their outer side is on the right.
-  const lamp = (name, housing, draw) => paint(name, (w, h) => { ink(housing, 0.3); rect(0, 0, w, h); draw(w, h); c.fillStyle = 'rgba(206,178,96,.16)'; c.fillRect(0, 0, w, h); });
+  // lamps: bright bowls in a dark housing, behind a glass yellowed by the years. Their outer side is on the right.
+  const shade = (x0, y0, x1, y1, ...stops) => { const g = c.createLinearGradient(x0, y0, x1, y1); stops.forEach((color, i) => g.addColorStop(i / (stops.length - 1), color)); return g; };
+  const glass = (w, h) => { c.fillStyle = shade(0, 0, 0, h, 'rgba(255,250,232,.3)', 'rgba(206,178,96,.1)', 'rgba(20,18,12,.28)'); c.fillRect(0, 0, w, h); };
+  const rubber = (w, h, wide) => { ink('#101112', 0.6); both((g) => { g.lineWidth = wide; g.strokeRect(0, 0, w, h); }); };
+  const lamp = (name, housing, draw) => paint(name, (w, h) => { ink(housing, 0.2); rect(0, 0, w, h); draw(w, h); glass(w, h); });
   const reflector = (x, y, q) => {
-    ink('#5f686d', 0.12, 0.4); oval(x, y, q);
-    const bowl = c.createRadialGradient(x, y + q * 0.35, q * 0.1, x, y, q * 0.94); bowl.addColorStop(0, '#cfcdc0'); bowl.addColorStop(0.35, '#7f888d'); bowl.addColorStop(0.75, '#a9b0b3'); bowl.addColorStop(1, '#565e62');
-    c.fillStyle = bowl; c.beginPath(); c.arc(x, y, q * 0.92, 0, TAU); c.fill();
+    ink('#1f2325', 0.2); oval(x, y, q);
+    const bowl = c.createRadialGradient(x, y + q * 0.5, q * 0.1, x, y, q * 0.9); bowl.addColorStop(0, '#d2cfc0'); bowl.addColorStop(0.45, '#6f777b'); bowl.addColorStop(0.8, '#a4aaac'); bowl.addColorStop(1, '#3c4346');
+    c.fillStyle = bowl; c.beginPath(); c.arc(x, y, q * 0.88, 0, TAU); c.fill();
+    c.fillStyle = 'rgba(30,35,38,.75)'; c.beginPath(); c.arc(x, y, q * 0.17, 0, TAU); c.fill(); // the cap of the bulb
   };
-  const flutes = (w, h, x0 = 0) => { c.strokeStyle = 'rgba(255,255,255,.22)'; c.lineWidth = 0.8; for (let x = x0; x < w; x += 4) { c.beginPath(); c.moveTo(x, 2); c.lineTo(x, h - 2); c.stroke(); } };
-  lamp('golfLamp', '#848c90', (w, h) => { reflector(w * 0.32, h / 2, h * 0.4); ink('#e08a1c', 0.2); rect(w * 0.8, 0, w, h); flutes(w * 0.8, h); ink('#17181a', 0.5); both((g) => { g.lineWidth = 3; g.strokeRect(1, 1, w - 2, h - 2); }); });
-  lamp('lamp206', '#8d9599', (w, h) => { reflector(w * 0.24, h * 0.5, h * 0.4); reflector(w * 0.52, h * 0.5, h * 0.36); ink('#e0902a', 0.2); oval(w * 0.76, h * 0.5, 8, 15); });
-  lamp('boxLamp', '#838b8f', (w, h) => { reflector(w / 2, h / 2, h * 0.4); flutes(w, h); ink('#1a1b1c', 0.5); both((g) => { g.lineWidth = 3; g.strokeRect(1, 1, w - 2, h - 2); }); });
-  lamp('roundLamp', '#7f888d', (w, h) => { reflector(w / 2, h * 0.46, h * 0.3); ink('#c07a22', 0.2); rect(0, h * 0.8, w, h); flutes(w, h * 0.8); });
-  const tail = (name, bands) => paint(name, (w, h) => { let y = 0; for (const [share, color] of bands) { ink(color, 0.16); rect(0, y * h, w, share * h + 1); y += share; } c.strokeStyle = 'rgba(0,0,0,.25)'; c.lineWidth = 1; for (let i = 4; i < h; i += 4) { c.beginPath(); c.moveTo(0, i); c.lineTo(w, i); c.stroke(); } ink('#141415', 0.5); both((g) => { g.lineWidth = 2.5; g.strokeRect(0.5, 0.5, w - 1, h - 1); }); });
-  tail('golfTail', [[0.3, '#b86a18'], [0.45, '#96151a'], [0.25, '#c9c6bd']]);
-  tail('tail206', [[0.42, '#a3161c'], [0.2, '#cfccc4'], [0.38, '#8c1217']]);
-  tail('twingoTail', [[0.36, '#b96c1b'], [0.4, '#9d161b'], [0.24, '#c6c3ba']]);
-  tail('boxTail', [[0.3, '#bb6e1c'], [0.5, '#98161a'], [0.2, '#cac7be']]);
+  const flutes = (w, h, x0 = 0) => { c.strokeStyle = 'rgba(255,255,255,.13)'; c.lineWidth = 0.8; for (let x = x0; x < w; x += 4) { c.beginPath(); c.moveTo(x, 2); c.lineTo(x, h - 2); c.stroke(); } };
+  lamp('golfLamp', '#555d61', (w, h) => { reflector(w * 0.21, h / 2, h * 0.36); reflector(w * 0.57, h / 2, h * 0.42); ink('#a85f12', 0.2); rect(w * 0.82, 0, w, h); ink('#101112', 0.5); rect(w * 0.805, 0, 2, h); flutes(w * 0.8, h); rubber(w, h, 5); });
+  lamp('lamp206', '#4b5357', (w, h) => { reflector(w * 0.22, h * 0.52, h * 0.38); reflector(w * 0.5, h * 0.5, h * 0.36); ink('#b0661a', 0.2); oval(w * 0.75, h * 0.5, 9, 14); rubber(w, h, 3.5); });
+  lamp('boxLamp', '#555d61', (w, h) => { reflector(w / 2, h / 2, h * 0.42); flutes(w, h); rubber(w, h, 5); });
+  lamp('roundLamp', '#596165', (w, h) => { reflector(w / 2, h * 0.44, h * 0.31); ink('#a35c14', 0.2); rect(0, h * 0.78, w, h); ink('#15171a', 0.4); rect(0, h * 0.765, w, 1.2); flutes(w, h * 0.77); });
+  paint('fog', (w, h) => { ink('#0b0b0c', 0.8); rect(0, 0, w, h); ink('#54595b', 0.25); oval(w * 0.66, h / 2, 9, 5.6); ink('#8d8f8a', 0.2); oval(w * 0.66, h / 2, 6.5, 3.8); ink('#1c1d1f', 0.7); for (let i = 1; i < 4; i++) rect(2, i * h / 4, w * 0.44, 1); });
+  paint('amber', (w, h) => { ink('#a45c12', 0.2); rect(0, 0, w, h); c.fillStyle = shade(0, 0, 0, h, 'rgba(255,220,150,.35)', 'rgba(60,20,0,.3)'); c.fillRect(0, 0, w, h); rubber(w, h, 2); });
+  // the dark hollow for the fingers, the bar that one pulls, the lock
+  paint('handle', (w, h) => { ink('#131415', 0.65); rect(0, 0, w, h); ink('#060606', 0.9); round(4, 6, w * 0.66, h - 8, 3); ink('#35373a', 0.5); round(3, 2.5, w * 0.7, 4.5, 2); ink('#8b8e90', 0.35, 0.3); oval(w * 0.87, h / 2, 2.6); });
+
+  // rear lamps: [x, y, width, height, colour] in shares of the glass, its outer side on the right; then its ribs, its seams and the light it catches
+  const tail = (name, parts) => paint(name, (w, h) => {
+    ink('#3a0a0d', 0.2); rect(0, 0, w, h);
+    for (const [x, y, a, b, color] of parts) { ink(color, 0.18); rect(x * w + 0.7, y * h + 0.7, a * w - 1.4, b * h - 1.4); }
+    c.fillStyle = 'rgba(0,0,0,.2)'; for (let y = 3; y < h; y += 3) c.fillRect(0, y, w, 1);
+    c.fillStyle = shade(0, 0, 0, h, 'rgba(255,235,215,.24)', 'rgba(255,235,215,0)', 'rgba(10,0,0,.32)'); c.fillRect(0, 0, w, h);
+    rubber(w, h, 4);
+  });
+  const RED = '#8c1319', AMBER = '#a05713', CLEAR = '#a19d92';
+  tail('golfTail', [[0, 0, 0.42, 0.44, RED], [0.42, 0, 0.58, 0.44, AMBER], [0, 0.44, 0.42, 0.56, CLEAR], [0.42, 0.44, 0.58, 0.56, RED]]);
+  tail('tail206', [[0, 0, 1, 0.4, RED], [0, 0.4, 0.5, 0.24, CLEAR], [0.5, 0.4, 0.5, 0.24, AMBER], [0, 0.64, 1, 0.36, RED]]);
+  tail('twingoTail', [[0, 0, 1, 0.34, AMBER], [0, 0.34, 1, 0.4, RED], [0, 0.74, 1, 0.26, CLEAR]]);
+  tail('boxTail', [[0, 0, 1, 0.3, AMBER], [0, 0.3, 1, 0.48, RED], [0, 0.78, 1, 0.22, CLEAR]]);
 
   const slats = (name, n, badge) => paint(name, (w, h) => { ink('#0b0b0c', 0.8); rect(0, 0, w, h); ink('#2f3032', 0.5); for (let i = 0; i < n; i++) rect(2, (i + 0.4) * h / n, w - 4, h / n * 0.36); if (badge) { ink('#c3c7c9', 0.25, 0.7); oval(w / 2, h / 2, h * 0.36); ink('#3b3e41', 0.4); oval(w / 2, h / 2, h * 0.24); } });
   slats('golfGrille', 4, true); slats('boxGrille', 5, false); slats('mouth', 3, false);
@@ -446,7 +488,7 @@ export function carSheets() {
     c.font = 'bold 19px "DejaVu Sans Condensed", "Arial Narrow", Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(text, w / 2, h / 2 + 1, w - 10);
     const mud = c.createLinearGradient(0, 0, 0, h); mud.addColorStop(0.4, 'rgba(96,80,58,0)'); mud.addColorStop(1, 'rgba(96,80,58,.45)'); c.fillStyle = mud; c.fillRect(0, 0, w, h);
   }); });
-  paint('novice', (w, h) => { ink('#e9e7df', 0.5); rect(0, 0, w, h); ink('#b81d22', 0.5); c.font = 'bold 40px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('A', w / 2, h / 2 + 2); });
+  paint('novice', (w, h) => { ink('#e9e7df', 0.5); rect(0, 0, w, h); ink('#8f8d86', 0.5); both((g) => { g.lineWidth = 1.5; g.beginPath(); g.arc(w / 2, h / 2, w * 0.455, 0, TAU); g.stroke(); }); ink('#b8141a', 0.5); c.font = 'bold 41px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('A', w / 2, h / 2 + 2); });
   paint('sticker', (w, h) => { ink('#e4e0d4', 0.6); rect(0, 0, w, h); ink('#b6421e', 0.6); rect(0, h * 0.68, w, h); c.font = 'bold 17px Arial, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#22314f'; c.fillText('SUPÉLEC', w / 2, h * 0.38, w - 6); });
   for (const [name, color, rough, metal] of [['tape', '#8b8d8c', 0.5, 0.2], ['chrome', '#b8bcbe', 0.22, 0.8], ['rust', '#6b3a1e', 0.95, 0], ['black', '#0d0d0e', 0.7, 0]]) paint(name, (w, h) => { ink(color, rough, metal); rect(0, 0, w, h); });
   paint('rust', (w, h) => { for (let i = 0; i < 60; i++) { c.fillStyle = r() < 0.5 ? 'rgba(150,84,38,.5)' : 'rgba(48,26,16,.5)'; c.fillRect(r() * w, r() * h, 1 + r() * 2, 1 + r() * 2); } });

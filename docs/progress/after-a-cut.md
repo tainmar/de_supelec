@@ -28,14 +28,15 @@ Found by the second QA of `reconnection-leftovers`; none of it prevented from pl
 
 - **Who won** is kept for a minute and told to whoever comes back, whatever their side, with how long the next match still waits, or that it has begun. It stays in the chat too, since the next round calls at once.
 - **The words** are kept with the list of those who heard them. The page says in its first message (`back`) which team was chosen during the cut, so that the team one leaves keeps its secrets.
-- **Last words** go on at one a second after their author has left, as if they were still there, so that leaving is no way to write faster.
+- **Last words** go on after their author has left, one a second for all those who left together and thirty at most, so that leaving is no way to write faster.
 - **Beyond 300 messages at once**, the server answers « heard: no » to those that carry a number. Football and the relay have a loop of their own, and no numbered message.
 - **A file that did not come**: only the promises of the network go through `arrived()` (`client/render/packed.js`). A `TypeError` from anywhere else is a mistake again.
 - **What was on its way**: a quest, a return to life, a question are told again for a minute, everybody's events for as long as they were already (5 s, 10 for a slice of pizza, which is the time to eat it), each with its tick. The page leaves out what it had.
 
 ## Proof
 
-- `crates/server/tests/come_back.rs` (four more tests), `flood.rs` on a real socket, `test/link.test.mjs` and `test/pictures.test.mjs`.
+- `crates/server/tests/come_back.rs` (six more tests), `flood.rs` on a real socket, `test/link.test.mjs` and `test/pictures.test.mjs`.
 - The scenario `who-won` plays two whole matches on an emulated phone, cut before the last round: [back before the next match, and after it began](img/who-won.webp). With the code of before, it waits in vain.
+- The QA refused it once: the tick of an event took the place of where a grenade goes off, for a browser on a slow network, and a team chosen while the page was already calling came too late to keep the secrets of the other. Both repaired, each with a test that failed.
 
 Not checked: a real phone.

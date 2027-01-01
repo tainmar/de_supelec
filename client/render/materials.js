@@ -9,7 +9,8 @@
 import * as THREE from '/vendor/three.module.js';
 import { pictureSentOnce } from './memory.js';
 import { packed, fill } from './packed.js';
-import { isCampus, drawCampus, TONES, N as DRAWN } from './campus.js';
+import { isCampus, drawCampus, N as DRAWN } from './campus.js';
+import { MEANS } from './packed-list.js';
 
 const PLINTH = { band: [-2, 5], bandColor: [0.72, 0.69, 0.62] }; // white skirting board of the panelled walls
 
@@ -180,7 +181,7 @@ export let maxSize = Infinity;
 export function limitTextureSize(px) { maxSize = px; }
 
 // Photos are decoded away from the main thread, then handed to the GPU one per frame: nothing waits for them.
-// Until then a plain colour stands in.
+// Until then its average colour stands in, so that the campus has its colours from the first picture.
 let pending = 0;
 const ready = [];
 export function photosLoaded() { return pending === 0; }
@@ -245,8 +246,7 @@ function blank(standIn, srgb, maxAniso) {
   return t;
 }
 
-const GREY = [120, 118, 112, 255], FLAT = [128, 128, 190, 255];
-export function loadPhoto(url, srgb, maxAniso, standIn = srgb ? GREY : FLAT, most = maxSize) {
+export function loadPhoto(url, srgb, maxAniso, standIn, most = maxSize) {
   const t = blank(standIn, srgb, maxAniso);
   fetchPhoto(t, url, most);
   return t;
@@ -279,7 +279,7 @@ function drawHere() {
   for (const id of [...drawing.keys()]) drawn({ id, ...drawCampus(id) });
 }
 function loadDrawn(id, maxAniso) {
-  const m = { color: blank([...TONES[id], 255], true, maxAniso), relief: blank(FLAT, false, maxAniso) };
+  const { color, relief } = MEANS[id], m = { color: blank([...color, 255], true, maxAniso), relief: blank([...relief, 255], false, maxAniso) };
   drawing.set(id, m);
   if (worker === null) {
     try {
@@ -296,8 +296,8 @@ function loadDrawn(id, maxAniso) {
 export function photoMaterial(id, maxAniso = 8) {
   let m = cache.get(id);
   if (!m) {
-    const base = `/client/assets/tex/${id}`, most = FULL.has(id) ? Infinity : maxSize;
-    m = isCampus(id) ? loadDrawn(id, maxAniso) : { color: loadPhoto(`${base}_color.webp`, true, maxAniso, GREY, most), relief: loadPhoto(`${base}_relief.webp`, false, maxAniso, FLAT, most) };
+    const photo = (kind, srgb) => loadPhoto(`/client/assets/tex/${id}_${kind}.webp`, srgb, maxAniso, [...MEANS[id][kind], 255], FULL.has(id) ? Infinity : maxSize);
+    m = isCampus(id) ? loadDrawn(id, maxAniso) : { color: photo('color', true), relief: photo('relief', false) };
     cache.set(id, m);
   }
   return m;

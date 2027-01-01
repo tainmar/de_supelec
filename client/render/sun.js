@@ -35,7 +35,7 @@ float sunlit(vec3 p, vec3 side) {
 export class SunMap {
   // toSun: direction of the sun; box: bounds of the map (three.js axes); light: what it gives
   constructor(renderer, toSun, box, size, light = SUNLIGHT) {
-    this.on = false;
+    this.on = this.last = false; // drawn; drawn for good
     const cam = this.camera = new THREE.OrthographicCamera();
     const mid = box.getCenter(new THREE.Vector3());
     cam.position.copy(mid).addScaledVector(toSun, box.getSize(new THREE.Vector3()).length() / 2);

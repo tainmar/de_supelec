@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import zlib from 'node:zlib';
 import { isPacked, LARGE, SIDE } from '../../client/render/packed-list.js';
+import { writeMeans } from './means.mjs';
 
 export const ASSETS = fileURLToPath(new URL('../../client/assets/', import.meta.url)), LIST = new URL('./packed.json', import.meta.url);
 const FOLDERS = ['tex', 'models/players'];
@@ -100,6 +101,7 @@ async function main() {
     } finally { await browser.close(); fs.rmSync(tmp, { recursive: true }); }
   }
   save();
+  writeMeans();
   console.log(`${count} compressed, ${wanted.length - count} already were`);
 }
 if (process.argv[1] === fileURLToPath(import.meta.url)) await main();

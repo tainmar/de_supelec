@@ -217,7 +217,7 @@ export class WorldRenderer {
     if (fineLight && shade) box.intersect(new THREE.Box3(new THREE.Vector3(shade.x[0], -Infinity, -shade.y[1]), new THREE.Vector3(shade.x[1], shade.z, -shade.y[0])));
     this.sun = new SunMap(renderer, this.sunDir, box, Math.min(light ? 2048 : 4096, renderer.capabilities.maxTextureSize), fineLight ? EVENING_SUN : undefined);
     shareSun(this.sun.uniforms, this.sunDir);
-    const skyTex = loadPhoto('/client/assets/env/sky.webp', false, 1);
+    const skyTex = loadPhoto('/client/assets/env/sky.webp', false, 1, [50, 64, 90, 255]); // the blue between its clouds
     skyTex.minFilter = THREE.LinearFilter; // no mipmaps: avoids a seam where the longitude wraps
     skyTex.generateMipmaps = false;
     this.skyUniforms = { skyMap: { value: skyTex }, sunDir: { value: this.sunDir }, sunOn: this.probes.uniforms.probesOn, skyA: { value: skyTex }, skyB: { value: skyTex }, skyMix: { value: 0 }, skyOn: { value: 0 } };
@@ -280,7 +280,7 @@ export class WorldRenderer {
     if (photo) {
       const pm = photoMaterial(photo.id, Math.min(8, this.maxAniso));
       t.tex = pm.color; t.relief = pm.relief;
-    } else if (mt.name === '{treeline') t.tex = loadPhoto('/client/assets/tex/treeline_color.webp', true, Math.min(8, this.maxAniso), [70, 84, 32, 255], Infinity);
+    } else if (mt.name === '{treeline') t.tex = loadPhoto('/client/assets/tex/treeline_color.webp', true, Math.min(8, this.maxAniso), [0, 0, 0, 0], Infinity); // nothing until it has come, rather than a wall
     else {
       const tex = t.tex = new THREE.CanvasTexture(generateTexture(mt.name, mt.width, mt.height));
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
@@ -712,7 +712,7 @@ export class WorldRenderer {
     }
     this.shown = version.list;
     for (const { list } of this.furniture.values()) for (const { mesh } of list) mesh.visible = list === this.shown;
-    if (this.fine.models) this.sun.on = false; // the shadows of low quality are those of its furniture: draw them again
+    if (this.fine.models) this.sun.on = this.sun.last = false; // the shadows of low quality are those of its furniture: draw them again
   }
 
   // See ../objects. Each one takes the light of the floor around it.
@@ -1141,7 +1141,7 @@ export class WorldRenderer {
   }
 
   // The photos are there, the furniture, and what the surfaces reflect
-  get complete() { return this.sun.on && !this.furniture.get(!this.fine.models).work && !(this.fine.surfaces && this.probes.queue.length); }
+  get complete() { return this.sun.last && !this.furniture.get(!this.fine.models).work && !(this.fine.surfaces && this.probes.queue.length); }
 
   // eye: from where one sees, when the camera is somewhere that nobody can be: behind a wall, for football
   update(camera, cafe, now, eye = camera.position) {
@@ -1153,8 +1153,10 @@ export class WorldRenderer {
     showNextPhoto(this.renderer);
     if (fine.sky) this.clouds?.update(this.renderer, performance.now() / 1000);
     if (this.furniture.get(!fine.models).work) this.buildFurniture(PAUSE);
-    if (photosLoaded() && !this.sun.on) { // the leaves have to be there
+    // From the first picture, and once more with the photos: the trees at the end of the campus are cut out of one.
+    if (photosLoaded() ? !this.sun.last : !this.sun.on) {
       this.sun.on = true;
+      this.sun.last = photosLoaded();
       this.occlusion.reset();
       this.look(null);
       if (!fine.models) this.showSeen(camera); // what was hidden casts its shadow too

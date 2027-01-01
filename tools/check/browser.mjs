@@ -146,7 +146,7 @@ export class Phone {
   // Everything is loaded and in its place: photos, bodies, sun, furniture.
   async settle() {
     await this.page.waitForLoadState('networkidle');
-    await this.until(() => { const w = window.__S.worldRenderer; return w.sun.on && ![...w.furniture.values()].some((f) => f.work); }, { seconds: 120 });
+    await this.until(() => { const w = window.__S.worldRenderer; return w.sun.last && ![...w.furniture.values()].some((f) => f.work); }, { seconds: 120 });
     if (this.server.seed === null) await sleep(300); else await this.frames(8);
   }
 

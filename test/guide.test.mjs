@@ -111,6 +111,20 @@ test('a door that shut between the two: one opens it, whatever else there was to
   assert.equal(live(l, 2, shut).at(-1), 'open');
 });
 
+test('the light on the floor comes and goes as one runs round the corners: what is written does not', () => {
+  const l = new Lesson();
+  live(l, 2, { speed: 190, turn: 90 });
+  l.stage = 'run';
+  assert.equal(live(l, 2).at(-1), 'run');
+  for (const seconds of [0.3, 0.9, 1.3]) {
+    assert.deepEqual(live(l, seconds, { line: true }), ['run'], `a light of ${seconds} s`);
+    assert.deepEqual(live(l, 2), ['run']);
+  }
+  assert.deepEqual(live(l, 3, { line: true }), ['run', 'line'], 'the guide is out of sight for good; and never nothing in between');
+  assert.deepEqual(live(l, 0.5), ['line']);
+  assert.deepEqual(live(l, 2), ['line', 'run']);
+});
+
 test('coming back elsewhere, or north again, is neither a walk nor a look around', () => {
   const l = new Lesson();
   l.step(0.1, { pos: [0, 0, 0], yaw: 359, speed: 0 });

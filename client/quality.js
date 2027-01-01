@@ -16,22 +16,30 @@ const SAFE = 25; // seconds on the campus without trouble: it holds
 const RETURN = 5000; // milliseconds after the page is on show again
 const FORGET = 7 * 24 * 3600 * 1000; // a phone may have been short of memory for another reason: try again a week later
 
-// The marks of the windows that are arriving now. Browsers only tell on a safe address: nothing is known on the others.
-export async function arrivingElsewhere(locks = globalThis.navigator?.locks) {
-  const late = new Promise((done) => { setTimeout(done, 300); });
-  const all = await Promise.race([locks?.query().catch(() => null), late]);
-  return (all?.held ?? []).map((l) => l.name).filter((name) => name.startsWith(MARK)).map((name) => name.slice(MARK.length + 1));
+// The marks of the visits that were cut while they arrived: no window holds their lock any more. Browsers only tell on a safe
+// address; elsewhere, or without an answer, every mark is one. A computer may be too busy to answer at once: there is time,
+// since most visits find no mark, and ask nothing.
+const marksIn = (store) => { try { return Array.from({ length: store.length }, (_, i) => store.key(i)).filter((key) => key.startsWith(MARK)); } catch { return []; } };
+export async function cutArrivals(store, locks = globalThis.navigator?.locks) {
+  const marks = marksIn(store);
+  if (!marks.length || !locks) return marks;
+  // the second wait: a page that was kept busy finds the answer right behind the end of the first one
+  const late = new Promise((done) => { setTimeout(() => setTimeout(done, 100), 3000); });
+  const all = await Promise.race([locks.query().catch(() => null), late]);
+  const left = marksIn(store); // less those of the windows that have arrived meanwhile
+  return marks.filter((mark) => left.includes(mark) && !all?.held.some((lock) => lock.name === mark));
 }
+
+const newMark = () => `${MARK} ${Math.random().toString(36).slice(2)}`;
 
 export class Quality {
   // store: localStorage, or what stands for it in the tests. memory: what the browser says of it, in GB, if it does.
-  // elsewhere: marks of the windows that are arriving. locks: those of the browser, to hold one's own.
+  // cut: marks of the visits that ended while they arrived. locks: those of the browser, to hold one's own.
   // asked: a level for this visit alone, whatever was chosen. If the phone does not stand it, the next visits do not care.
-  constructor({ store = null, phone = false, memory = undefined, before = undefined, now = Date.now(), asked = undefined, elsewhere = [], locks = undefined } = {}) {
-    Object.assign(this, { store, phone, locks, id: Math.random().toString(36).slice(2), on: 0, arriving: false, back: -Infinity, without: new Set(), sharpest: Infinity });
-    const marks = this.marks(), going = marks.filter((id) => elsewhere.includes(id));
-    this.ended = marks.length > going.length; // the last visit ended while it arrived
-    if (this.ended) { this.write(MARK, going.join(' ') || null); this.write(LIGHT, now); }
+  constructor({ store = null, phone = false, memory = undefined, before = undefined, now = Date.now(), asked = undefined, cut = marksIn(store), locks = undefined } = {}) {
+    Object.assign(this, { store, phone, locks, own: newMark(), on: 0, arriving: false, back: -Infinity, without: new Set(), sharpest: Infinity });
+    this.ended = cut.length > 0; // the last visit ended while it arrived
+    if (this.ended) { for (const mark of cut) this.write(mark, null); this.write(LIGHT, now); }
     const light = Number(this.read(LIGHT)) || 0;
     this.tight = now - light < FORGET || memory <= 2;
     const chosen = this.read(KEY);
@@ -49,11 +57,8 @@ export class Quality {
   read(key) { try { return this.store?.getItem(key) ?? null; } catch { return null; } }
   write(key, value) { try { if (value === null) this.store?.removeItem(key); else this.store?.setItem(key, String(value)); } catch { /* storage unavailable */ } }
 
-  marks() { return this.read(MARK)?.split(' ') ?? []; }
-  mark(on) {
-    const others = this.marks().filter((id) => id !== this.id);
-    this.write(MARK, (on ? [...others, this.id] : others).join(' ') || null);
-  }
+  // Each window writes its own and no other: two of them hidden at the same instant do not hear of each other in time.
+  mark(on) { this.write(this.own, on ? 1 : null); }
 
   get automatic() { return this.tight ? 'low' : this.phone || this.slow ? 'medium' : 'high'; }
   get level() { return this.chosen === 'auto' ? this.automatic : this.chosen; }
@@ -91,7 +96,7 @@ export class Quality {
     this.on = 0;
     if (!this.arriving) return;
     this.free?.();
-    this.locks?.request(`${MARK} ${this.id}`, () => new Promise((free) => { this.free = free; })).catch(() => {});
+    this.locks?.request(this.own, () => new Promise((free) => { this.free = free; })).catch(() => {});
     this.mark(true);
   }
   show(visible, now = Date.now()) {
@@ -99,14 +104,15 @@ export class Quality {
     if (this.arriving) this.mark(visible);
   }
   second() { if (this.arriving && ++this.on >= SAFE) this.leave(); }
-  leave() { this.arriving = false; this.free?.(); this.mark(false); }
+  leave() { this.arriving = false; this.mark(false); this.free?.(); } // in that order: see cutArrivals
   // The browser took the graphics card back. From a phone, and a page that was on show: it asks for too much, as if the
   // phone had closed the page. One that comes back into view only learns then what it lost while it was away.
   failed(now = Date.now()) {
     if (!this.phone || this.asked || now - this.back < RETURN) return;
-    this.arriving = false; // the page reloads: that must not take the mark away
+    this.arriving = false; // the page reloads: nothing it does until then must take the mark away
     this.free?.();
     this.mark(true);
+    this.own = newMark();
   }
 }
 

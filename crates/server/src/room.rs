@@ -125,13 +125,12 @@ struct Words {
     to: Vec<u32>,
 }
 
-/// What somebody who left had written and not said yet: a word a second, as if they were still there.
+/// What somebody who left had written and not said yet.
 struct LastWords {
     id: u32,
     name: String,
     dead: bool,
-    next: f64,
-    words: VecDeque<(String, Team, bool)>,
+    words: (String, Team, bool),
 }
 
 pub struct Player {
@@ -293,7 +292,9 @@ pub struct Room {
     /// the last words of the players and when they were said, for whoever was cut off. How many were ever said: each has a number
     words: VecDeque<Words>,
     said: u64,
-    last_words: Vec<LastWords>,
+    /// a word a second for all those who left: to come, write and leave again and again is no way to write faster
+    last_words: VecDeque<LastWords>,
+    last_word_at: f64,
     pub roster_dirty: bool,
     last_roster_sent: f64,
     pub empty_since: Option<Instant>,
@@ -346,7 +347,7 @@ fn counts_after_a_cut(event: &Value) -> bool {
 /// The same event, with its tick: the page knows by it those that it has had.
 fn dated(tick: u64, event: &Value) -> Value {
     let mut event = event.clone();
-    event["at"] = tick.into();
+    event["tk"] = tick.into();
     event
 }
 
@@ -385,7 +386,8 @@ impl Room {
             past_events: vec![],
             words: VecDeque::new(),
             said: 0,
-            last_words: vec![],
+            last_words: VecDeque::new(),
+            last_word_at: 0.0,
             roster_dirty: true,
             last_roster_sent: f64::NEG_INFINITY,
             empty_since: Some(Instant::now()),
@@ -489,12 +491,14 @@ impl Room {
             self.drop_on_death(id);
         }
         self.abort_defuse_of(id);
-        let mut p = self.players.remove(&id)?;
+        let p = self.players.remove(&id)?;
         self.roster_dirty = true;
-        if !p.to_say.is_empty() {
-            let (name, words) = (p.name.clone(), std::mem::take(&mut p.to_say));
-            self.last_words.push(LastWords { id, name, dead: !p.alive, next: self.time + 1000.0, words });
+        if !p.to_say.is_empty() && self.last_words.is_empty() {
+            self.last_word_at = self.time;
         }
+        let room = WORDS_KEPT.saturating_sub(self.last_words.len());
+        let last = p.to_say.iter().take(room);
+        self.last_words.extend(last.map(|words| LastWords { id, name: p.name.clone(), dead: !p.alive, words: words.clone() }));
         self.tell_all(json!({ "e": "info", "k": why, "n": p.name }));
         if self.players.is_empty() {
             self.empty_since = Some(Instant::now());
@@ -1726,7 +1730,7 @@ impl Room {
                 self.past_events.iter().filter(|(tick, _)| *tick > p.last_snapshot).map(|(tick, event)| dated(*tick, event));
             let own_events = std::mem::take(&mut p.events);
             for event in own_events.iter().filter(|event| counts_after_a_cut(event)) {
-                let at = event["at"].as_u64().unwrap_or(self.tick); // told again already, and maybe lost again
+                let at = event["tk"].as_u64().unwrap_or(self.tick); // told again already, and maybe lost again
                 p.told.push_back((at, event.clone()));
             }
             p.told.drain(..p.told.len().saturating_sub(TOLD_KEPT));
@@ -1835,14 +1839,11 @@ impl Room {
     }
 
     fn say_last_words(&mut self) {
-        let time = self.time;
-        let mut due = vec![];
-        for left in self.last_words.iter_mut().filter(|left| left.next <= time) {
-            left.next = time + 1000.0;
-            due.extend(left.words.pop_front().map(|words| (left.id, left.name.clone(), left.dead, words)));
+        if self.time - self.last_word_at < 1000.0 {
+            return;
         }
-        self.last_words.retain(|left| !left.words.is_empty());
-        for (id, name, dead, (text, team, team_only)) in due {
+        if let Some(LastWords { id, name, dead, words: (text, team, team_only) }) = self.last_words.pop_front() {
+            self.last_word_at = self.time;
             self.say(id, &name, dead, &text, team, team_only);
         }
     }

@@ -280,6 +280,39 @@ fn what_one_wrote_is_said_even_if_one_leaves() {
 }
 
 #[test]
+fn to_leave_again_and_again_is_no_way_to_write_faster() {
+    let mut room = room("campus");
+    let (_, bob) = join(&mut room, "Bob");
+    for _ in 0..20 {
+        let (alice, _) = join(&mut room, "Alice");
+        for k in 1..=15 {
+            room.say(alice, json!({ "t": "chat", "m": k.to_string() }));
+        }
+        room.part(alice, 0, true, None);
+    }
+    let at_once = words(&bob).len();
+    room.seconds(10.1);
+    assert_eq!(words(&bob).len() - at_once, 10);
+    room.seconds(60.0);
+    assert!(words(&bob).len() - at_once <= 30, "and it ends");
+}
+
+#[test]
+fn what_a_slow_browser_skipped_is_told_as_it_was() {
+    let mut room = room("ecole");
+    let ((_, fast), (_, slow)) = (join(&mut room, "Fast"), join(&mut room, "Slow"));
+    slow.late.store(true, std::sync::atomic::Ordering::Relaxed);
+    let place = json!([10, 20, 30]); // a grenade: the page must find its place, not the tick
+    room.tell_all(json!({ "e": "detonation", "w": "he", "at": place }));
+    room.steps(4);
+    slow.late.store(false, std::sync::atomic::Ordering::Relaxed);
+    room.steps(4);
+    let (seen, late) = (fast.events("ev", "detonation"), slow.events("pev", "detonation"));
+    assert_eq!((&seen[0]["at"], &late[0]["at"]), (&place, &place));
+    assert!(seen[0]["tk"].is_null() && late[0]["tk"].is_u64());
+}
+
+#[test]
 fn whoever_comes_back_in_time_learns_who_won() {
     for (away, told) in [(3.0, 1), (30.0, 1), (58.0, 1)] {
         let mut room = room("ecole");
@@ -299,7 +332,7 @@ fn whoever_comes_back_in_time_learns_who_won() {
             room.seconds(0.1);
             let won: Vec<_> = ear.events("pev", "msg").into_iter().filter(|e| e["k"] == "matchwin").collect();
             assert_eq!(won.len(), told, "{away} s");
-            assert!(won[0]["w"] == T && won[0]["at"].as_u64().unwrap().abs_diff(at) < 4, "{won:?}");
+            assert!(won[0]["w"] == T && won[0]["tk"].as_u64().unwrap().abs_diff(at) < 4, "{won:?}");
             assert!(ear.of_type("s").iter().skip(1).all(|s| s["pev"].is_null()), "once");
         }
     }
@@ -324,7 +357,7 @@ fn what_was_on_its_way_when_the_connection_broke_is_told_again() {
         for (what, count) in [("quest", 1), ("kill", 1), ("hurt", 0)] {
             let again = ear.events("pev", what);
             assert_eq!(again.len(), count, "{what}");
-            assert!(again.iter().all(|e| e["at"] == sent["tk"]), "the page knows by it those that it has had");
+            assert!(again.iter().all(|e| e["tk"] == sent["tk"]), "the page knows by it those that it has had");
         }
     }
     assert!(bob.events("pev", "kill").is_empty(), "nothing is told twice to who was there");

@@ -2,7 +2,7 @@
 
 import * as THREE from '/vendor/three.module.js';
 import { parseMap } from '/shared/mapdata.js';
-import { MAPS, DEFAULT_MAP } from '/shared/maps.js';
+import { MAPS, DEFAULT_MAP, amphiAction } from '/shared/places.js';
 import { Cafeteria } from '/shared/cafeteria.js';
 import { Doors } from '/shared/doors.js';
 import { GATES, LOOKS, PC_REACH, PIZZA_REACH, TALK_REACH, atGate, facesGate, findPc, findPizza, isLook } from '/shared/campus.js';
@@ -40,7 +40,6 @@ import { goalsLeft } from '/shared/quests.js';
 import { GateModel } from './render/gate.js';
 import { ListsMenu } from './lists.js';
 import { listsOf, LISTS, YEARS, watchable } from '/shared/lists.js';
-import { amphiAction } from '/shared/places.js';
 import { drawSafetySlide } from './render/safety.js';
 import { limitTextureSize } from './render/materials.js';
 import { usePacked } from './render/packed.js';

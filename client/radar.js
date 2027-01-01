@@ -2,18 +2,13 @@
 // the map, one picture per storey. Shows teammates, the sites and the bomb, never the enemies.
 
 import { FACE_INTS, FACE_FLOATS } from '/shared/mapdata.js';
-import { PLACES, RENNES, placeAt } from '/shared/places.js';
+import { placeAt, placeOf, placesOf } from '/shared/places.js';
 import { GATES } from '/shared/campus.js';
 import { PlanView, aim, apart, areaOf, atHome, choices, namesOf, pinned, placeNames } from './plan.js';
 
-const STOREY = { rennes: 168, else: 220 }, GROUND = 17; // from one floor to the next
-const SHUT = new Set(['La poly', 'La coopé', 'Toilettes', 'Le stu', 'La radio']); // open on the campus only
 const SPAN = 2300; // units across the small plan
 // Drawn by the processor: with the graphics memory full, Chromium leaves a large accelerated canvas empty, without an error.
 const paint = (canvas) => canvas.getContext('2d', { willReadFrequently: true });
-
-// Sites, in the order players know them. The nearest name is the one of a bomb target.
-const SITES = [['A', 167, 2166], ['B', -1603, -1557], ['A', -9288, -1190], ['B', -5420, -830]];
 
 const TEAM_COLOR = { 1: '#e6a53a', 2: '#6fa8ff' };
 
@@ -40,8 +35,10 @@ export class Radar {
   setMap(map, sites, id) {
     this.map = map;
     this.gate = GATES[id]?.at; // to the other campus
-    this.high = STOREY[id] ?? STOREY.else;
-    this.places = id === 'rennes' ? RENNES : PLACES.filter(([name, , , x1]) => id === 'campus' || ((x1 < -2600) === (id === 'residences') && !SHUT.has(name)));
+    const { floors, matches, shut = [] } = placeOf(id), match = matches?.[id];
+    this.low = floors.ground; this.high = floors.storey; // from one floor to the next
+    // a match is played in a part of the place, and some doors are shut there
+    this.places = placesOf(id).filter(([name, , , x1]) => !match || (x1 >= (match.shows[0] ?? -Infinity) && x1 < (match.shows[1] ?? Infinity) && !shut.includes(name)));
     this.storeys.clear(); this.kept = this.joined = this.written = null; this.home = undefined;
     let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
     const I = map.faceInts, V = map.verts;
@@ -55,7 +52,8 @@ export class Radar {
     this.box = [x0, y0, x1, y1];
     this.sites = sites.map((s) => {
       const x = (s.mins[0] + s.maxs[0]) / 2, y = (s.mins[1] + s.maxs[1]) / 2;
-      const near = SITES.slice().sort((a, b) => Math.hypot(a[1] - x, a[2] - y) - Math.hypot(b[1] - x, b[2] - y))[0];
+      // the nearest name is the one of a bomb target
+      const near = match.sites.slice().sort((a, b) => Math.hypot(a[1] - x, a[2] - y) - Math.hypot(b[1] - x, b[2] - y))[0];
       return { x, y, name: near[0] };
     });
   }
@@ -67,7 +65,7 @@ export class Radar {
     const [x0, y0, x1, y1] = this.box, { map, upp } = this;
     c = document.createElement('canvas');
     c.width = Math.ceil((x1 - x0) / upp); c.height = Math.ceil((y1 - y0) / upp);
-    const ctx = paint(c), base = GROUND + n * this.high;
+    const ctx = paint(c), base = this.low + n * this.high;
     const I = map.faceInts, F = map.faceFloats, V = map.verts;
     const px = (v) => (V[v * 3] - x0) / upp, py = (v) => (y1 - V[v * 3 + 1]) / upp;
     const floors = [], walls = [];
@@ -113,7 +111,7 @@ export class Radar {
     if (!this.map) return;
     const name = this.place(me.x, me.y, me.feet);
     if (name !== this.name) { this.label.textContent = this.name = name; this.measured = null; }
-    const n = Math.max(0, Math.round((me.feet - GROUND) / this.high)), picture = this.storey(n);
+    const n = Math.max(0, Math.round((me.feet - this.low) / this.high)), picture = this.storey(n);
     const c = this.fit(this.small), ctx = paint(c), r = c.width / 2;
     ctx.save();
     ctx.clearRect(0, 0, c.width, c.height);

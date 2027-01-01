@@ -22,7 +22,7 @@ pub struct Campus {
 impl Campus {
     pub fn new(room: &Room) -> Self {
         let entities = &room.world.map.data.entities;
-        let town = if MAPS[CAMPUS].id == room.map_id { &*GIF } else { &*RENNES };
+        let town = if MAPS[*CAMPUS].id == room.map_id { &*GIF } else { &*RENNES };
         let people = People::new(town, entities, room.random.clone());
         Self { people, pc: find_pc(entities), pizza: find_pizza(entities) }
     }

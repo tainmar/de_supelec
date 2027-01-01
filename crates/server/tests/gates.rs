@@ -36,7 +36,7 @@ fn each_campus_has_its_visitors_and_a_match_is_not_one() {
 
 #[test]
 fn a_whole_group_comes_out_of_a_gate_on_free_ground() {
-    for gate in &GATES {
+    for gate in GATES.iter() {
         let mut r = room(gate.map);
         let mut stood: Vec<[f64; 3]> = vec![];
         for n in 0..9 {

@@ -12,7 +12,7 @@ import { MAPS } from '../../shared/maps.js';
 import { World } from '../../shared/collision.js';
 import { Doors } from '../../shared/doors.js';
 import { Cafeteria } from '../../shared/cafeteria.js';
-import { PLACES, RENNES, placeAt } from '../../shared/places.js';
+import { placeAt, placesOf } from '../../shared/places.js';
 import { BTN, PLAYER_MINS } from '../../shared/constants.js';
 import { mulberry32, newSimState, cloneSimState, simulateCmd } from '../../shared/sim.js';
 
@@ -119,7 +119,7 @@ export function staysAt(map, origin, crouched = false) {
 function wander({ map: id, seed, bots, minutes, places, pits }) {
   const map = open(id), { world, ctx, bounds } = map, found = [];
   let ticks = 0, metres = 0;
-  const tell = (kind, o, how) => found.push({ kind, at: o.map((v) => Math.round(v * 100) / 100), place: placeAt(id === 'rennes' ? RENNES : PLACES, o[0], o[1], o[2] - 36) ?? '', how });
+  const tell = (kind, o, how) => found.push({ kind, at: o.map((v) => Math.round(v * 100) / 100), place: placeAt(placesOf(id), o[0], o[1], o[2] - 36) ?? '', how });
   const between = (rnd, a, b) => a + rnd() * (b - a);
   const random = (rnd) => BTN.FORWARD | (rnd() < 0.5 ? BTN.SPRINT : 0) | (rnd() < 0.3 ? BTN.JUMP : 0) | (rnd() < 0.15 ? BTN.DUCK : 0) | (rnd() < 0.2 ? BTN.LEFT : 0);
   for (const { from, home } of pits) { // is there really no way out?

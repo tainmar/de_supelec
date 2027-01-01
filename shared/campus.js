@@ -34,13 +34,9 @@ export function findPc(entities) {
   return { at: [x, y, z + 40], stand: [x + out[0] * 62, y + out[1] * 62, z + 37], yaw: (yaw + 90) % 360 };
 }
 
-// The gates between the campuses: one before the entrance of each. The same values as in crates/sim/src/campus.rs.
-// They are not in the maps: nothing of a map, its light or what is seen from where is computed again when one moves.
-// to: the map it leads to. at: its foot. yaw: where its front looks. look: where one looks on coming out of it.
-export const GATES = {
-  campus: { to: 'rennes', at: [415, -2165, 201], yaw: 215, look: 135 },
-  rennes: { to: 'campus', at: [-31160, -100, 181], yaw: 135, look: 0 },
-};
+// The gates between the places: one before the entrance of each, in places/<place>/place.js. They are not in the maps: nothing
+// of a map, its light or what is seen from where is computed again when one moves.
+export { GATES } from './places.js';
 export const GATE_REACH = 90;
 
 // Whether one looks at it, or stands in it.

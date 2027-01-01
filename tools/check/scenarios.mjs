@@ -165,7 +165,7 @@ const listen = (phone) => phone.page.evaluate(() => {
 // The game as it is, but for the title of its page: what a deployment puts in place of a server.
 async function updatedServer() {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'supelec-')), link = (what) => fs.symlinkSync(path.join(ROOT, what), path.join(root, what));
-  for (const folder of ['maps', 'models', 'shared', 'vendor']) link(folder);
+  for (const folder of ['maps', 'models', 'places', 'shared', 'vendor']) link(folder);
   fs.mkdirSync(path.join(root, 'client'));
   for (const name of fs.readdirSync(path.join(ROOT, 'client'))) if (name !== 'index.html') link(`client/${name}`);
   fs.writeFileSync(path.join(root, 'client/index.html'), fs.readFileSync(path.join(ROOT, 'client/index.html'), 'utf8').replace(/<title>.*?<\/title>/, '<title>La suite</title>'));

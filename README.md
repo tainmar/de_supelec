@@ -210,6 +210,7 @@ For a local preview, omit `--public`, start the server and open [the AK-47 in fi
 
 ## Architecture
 
+- `places/` says what each place is, in one file that the page and the server both read: its maps and their zones, the names of its rooms, its gates, what the picture needs to know of it. The rest is the engine, which should run in any place. [`places/README.md`](places/README.md) says where to add something, and what of this school is still written in the engine.
 - `crates/`, in Rust, is the server. It decides everything:
   - `sim/`: the rules both sides must agree on: map, collisions, movement, weapons, doors. It is the twin of `shared/`, which the browser runs to predict its own player without waiting for the network. `crates/sim/tests/parity.rs` runs both on the same random inputs and compares every result, constants included: change them together.
   - `server/`: 64 ticks/s, rooms by code, snapshots at 32 Hz, **lag compensation** (rewinds up to 400 ms), anti-speedhack (command credit), round, bomb and economy rules. `web.rs` answers requests and `files.rs` serves the files, `hub.rs` holds the rooms and `connection.rs` a player's WebSocket, `room.rs` runs a match, `grenades.rs` the grenades and the shield, `quests.rs` the exams.
@@ -220,12 +221,12 @@ For a local preview, omit `--public`, start the server and open [the AK-47 in fi
   - **A connection that breaks does not end the visit.** The welcome of the server brings a key that nobody else sees. When the network fails without a goodbye, the player keeps their place for a minute (`RULES.comeBack`): their body stays where it is, a computer plays football for them. `client/link.js` opens another connection, says `{ t: 'back', key }` and the same player goes on. It also does so when nothing has arrived for six seconds, and the screen says « Reconnexion… » after three. Closing the page or leaving through the menu is a goodbye: the place is free at once. Since nobody knows what arrived before the break, the server tells again the last events and words that were for them, with their tick or their number, and the page leaves out those it has had.
   - `campus.rs` is the room of the walk: no team, no weapon, no damage. `people.rs` moves the students and teachers, `day.rs` says what the hour is (class, lunch, clubs, evening...) and where people like to be then, and `data/lines.json` holds what they say. `questions.rs` is what they ask, and what they know of each visitor. They exist on the server only, so all players see the same ones. The manager of the halls of residence waits in the CESAL office. They follow ways computed in advance (`maps/campus.paths.json`), which costs the server almost nothing.
 - `shared/`, in JavaScript, is used by the browser, the map tools and the tests:
-  - `constants.js`: rules, weapons and prices; `maps.js`: the maps and their zones; `mapdata.js`: reads the compiled map.
+  - `constants.js`: rules, weapons and prices; `mapdata.js`: reads the compiled map, and gives the shape of its trees.
   - `collision.js`: moves a player's box or a bullet through the map's convex brushes, objects, ladders, bomb sites.
   - `pmove.js`: player movement ported from `pm_shared` (HL/CS 1.6): friction, air-strafing, steps, crouching, ladders, jump stamina.
   - `touch-assist.js`: touch aids (virtual stick, auto-fire, aim assist), the server makes no difference between players.
-  - `campus.js`: what both sides need to know about the walk around the campus (speed, gestures, reach, the old computer, the gates between Gif and Rennes); `places.js`: the names of the places.
-  - `hitzones.js`: where a bullet hits a body; `doors.js`: the swing doors, on the campus walk only; `cafeteria.js`: the staff door, which slides, and the coffee machines; `trees.js`: the shape of the trees.
+  - `campus.js`: what both sides need to know about the walk around the campus (speed, gestures, reach, the old computer, how one goes through a gate); `places.js`: what the files of `places/` hold, as the page and the tools use it. `maps.js` is another name for its maps.
+  - `hitzones.js`: where a bullet hits a body; `doors.js`: the swing doors, on the campus walk only; `cafeteria.js`: the staff door, which slides, and the coffee machines.
   - `sim.js`: per-command simulation (movement and weapons) with the spread, recoil (`KickBack`) and accuracy of CS 1.6, on shared randomness.
 - `client/`: `main.js` for the game loop, input and prediction, `hud.js`, `radar.js` and `audio.js`, `render/` for everything drawn, `objects/` for the [furniture](#objects), `seated.js` for what those on a chair do, `people.js` for the students and teachers (as many as the pictures leave time for: 9 to 24 on a phone; lighter bodies further away; `render/looks.js` gives each of them their own clothes, hair and build) and their bubbles, `chase.js` for the third-person camera, `touch.js` for the touch controls, `games/` for the mini-games of the campus (one folder each and one line in the list of `games/index.js`, the only file that `main.js` speaks to; `games/README.md` says what a game must do and what it is given), `football/` for the first of them, the match in the Cratère (`match.js` the network, `stage.js` the picture, with `kit.js` for the strips and the ball, `floor.js` for the floor and the shadows, `effects.js` for what flies; `controls.js` the hands), `arsenal.html` for the armory. It uses three.js, client-side prediction with reconciliation, interpolation of the other players (100 ms), precomputed lightmaps, photo materials (normal and roughness maps), bloom, ACES tone mapping, MSAA, animated characters, real sounds (CC0 recordings) and synthesized ones (WebAudio).
   - The level of quality (`quality.js`) chooses itself until the player does, before entering or in the menu: high on a computer, medium on a phone or a slow computer, low on a phone short of memory. Phones close a page that takes too much of it without a word, mostly while the campus loads: the page leaves a mark while it arrives, and a visit that finds one starts in low quality, with smaller textures. `render/memory.js` lets go of the pictures and vertices that the graphics card has received; what changes after it is drawn must not go through it. The clothes are the heaviest pictures after the map: phones scale them down and send them all before anybody is seen, computers send those of each body, at full size, when somebody is about to be seen in them (`render/players.js`).
@@ -234,7 +235,7 @@ For a local preview, omit `--public`, start the server and open [the AK-47 in fi
 
 ## Editing the map
 
-The map is ours: its sources are in `maps/src/`, one `.map` file per zone (Valve 220 format, which opens in [TrenchBroom](https://trenchbroom.github.io) with the Half-Life profile). `shared/maps.js` says which zones make up each map:
+The map is ours: its sources are in `maps/src/`, one `.map` file per zone (Valve 220 format, which opens in [TrenchBroom](https://trenchbroom.github.io) with the Half-Life profile). [`places/gif/place.js`](places/gif/place.js) says which zones make up each map:
 
 | Map | File | Content |
 |---|---|---|
@@ -243,7 +244,7 @@ The map is ours: its sources are in `maps/src/`, one `.map` file per zone (Valve
 | Campus entier (whole campus) | `campus.dsm`, `campus.light` | Everything, both doors open. The one you arrive on. Its light is by Blender (see below); the one compiled here is apart, and only used when that is out of date |
 | Campus de Rennes | `rennes.dsm`, `rennes.light` | The campus of Rennes, reached by the gate before the south entrance of Gif, or by `/?rennes`. About forty people live there. Its light is made like that of the whole campus |
 
-To add a zone, add a file and list it in `shared/maps.js`. Where two brushes share a surface, the zone listed first draws it: `salles` (student clubs, offices, rooms east of the gym) comes first, to lay its floors over the old ones.
+To add a zone, add a file and list it in `places/gif/place.js`. Where two brushes share a surface, the zone listed first draws it: `salles` (student clubs, offices, rooms east of the gym) comes first, to lay its floors over the old ones.
 
 ```bash
 npm run map                          # recompiles the four maps, lighting included
@@ -254,7 +255,7 @@ npm run sight                        # what can be seen from where on the campus
 
 The lighting uses every core and takes nearly all the time: on 4 cores, the school alone took 2 minutes even with `--fast`.
 
-- Rennes is to scale: 40 units to a metre, its floors at z = 17 and z = 185, `x = 40 X - 30000` and `y = 40 Y - 1600` for the metres X, Y of its plan. It lies far to the west of Gif in the same coordinates, so that what the page places at Gif by its coordinates never shows there. The gates between the two campuses are in `shared/campus.js` and `crates/sim/src/campus.rs`, not in the maps: moving one computes nothing again.
+- Rennes is to scale: 40 units to a metre, its floors at z = 17 and z = 185, `x = 40 X - 30000` and `y = 40 Y - 1600` for the metres X, Y of its plan. It lies far to the west of Gif in the same coordinates, so that what the page places at Gif by its coordinates never shows there. The gates between the two campuses are in `places/gif/place.js` and `places/rennes/place.js`, not in the maps: moving one computes nothing again.
 - The plans of the real building are in [`docs/plans/`](docs/plans/README.md), with the position of each room in the game.
 - Units: 1 ≈ 1 inch. Floors at z = 17 and z = 237. A new texture is declared in `maps/textures.json` (size) and drawn in `client/render/materials.js` or `textures.js`.
 - A photo of `client/assets/tex/` or the clothes of a character (`client/assets/models/players/`) was changed: run `npm run pictures`, which makes the compressed copies that phones get (`.ktx2`, see `client/render/packed.js`). It needs `ktx`, of [KTX-Software](https://github.com/KhronosGroup/KTX-Software/releases) 4.4; the game and its server do not. A test says when it was forgotten.

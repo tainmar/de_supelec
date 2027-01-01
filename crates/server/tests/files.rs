@@ -1,6 +1,6 @@
 //! What browsers download.
 use axum::body::to_bytes;
-use axum::http::{HeaderMap, HeaderValue, Method, header};
+use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use server::files::Files;
 use std::fs;
 use std::io::Read;
@@ -33,9 +33,11 @@ async fn the_light_is_asked_for_again_and_the_other_pictures_are_kept() {
     for (url, kept) in [
         ("/client/assets/light/shine.webp", "no-cache"),
         ("/client/main.js", "no-cache"),
+        ("/places/index.js", "no-cache"),
         ("/client/assets/icon-180.png", "public, max-age=3600"),
     ] {
         let answer = files.clone().serve(url, &Method::GET, &HeaderMap::new()).await;
+        assert_eq!(answer.status(), StatusCode::OK, "{url}");
         assert_eq!(answer.headers()[header::CACHE_CONTROL], kept, "{url}");
     }
 }

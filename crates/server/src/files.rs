@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::SystemTime;
 
 /// Folders open to everyone, and nothing else is.
-const OPEN: [&str; 3] = ["client", "shared", "vendor"];
+const OPEN: [&str; 4] = ["client", "shared", "places", "vendor"];
 /// Where `server --compress` keeps the files in brotli, each under the fingerprint of what it holds. It takes half a minute: done
 /// when the server is built, for it sleeps when nobody plays and wakes up with the first visitor.
 const SMALL: &str = "bin/small";
@@ -128,7 +128,8 @@ fn under(folder: PathBuf) -> Vec<PathBuf> {
 /// The code and the maps. A page whose pictures alone have changed still understands the server.
 fn version(root: &Path) -> String {
     let code = |p: &PathBuf| matches!(p.extension().and_then(|e| e.to_str()), Some("js" | "css" | "html" | "wasm" | "dsm"));
-    let mut files: Vec<_> = ["client", "shared", "maps"].into_iter().flat_map(|f| under(root.join(f))).filter(code).collect();
+    let mut files: Vec<_> =
+        ["client", "shared", "places", "maps"].into_iter().flat_map(|f| under(root.join(f))).filter(code).collect();
     files.sort();
     let mut hash = DefaultHasher::new();
     for path in files {
@@ -183,7 +184,7 @@ impl Files {
 
     /// Compresses the maps before anybody asks: they are the longest.
     pub fn warm_up(&self) {
-        for map in &MAPS {
+        for map in MAPS.iter() {
             self.load(self.root.join(format!("maps/{}.dsm", map.file)));
         }
     }

@@ -10,11 +10,11 @@ import fs from 'node:fs';
 import { parseMap } from '../../shared/mapdata.js';
 import { MAPS } from '../../shared/maps.js';
 import { World } from '../../shared/collision.js';
-import { OUTLINES, PLACES, RENNES, placeAt } from '../../shared/places.js';
+import { OUTLINES, placeAt, placesOf } from '../../shared/places.js';
 import { mulberry32 as rng } from '../../shared/sim.js';
 import { G, walkable } from './walkable.mjs';
 
-const FEET = 36, gif = process.argv[2] !== 'rennes', id = gif ? 'campus' : 'rennes', PLACED = gif ? PLACES : RENNES;
+const FEET = 36, gif = process.argv[2] !== 'rennes', id = gif ? 'campus' : 'rennes', PLACED = placesOf(id);
 // Nobody goes there: passages rather than places, or locked away from the people.
 const SKIP = new Set(!gif ? ['Couloir', 'Sous le hall', 'Hall du gymnase', 'Parking'] : ['Escalier du RU', 'Sous-sol', 'Aile est', 'Aile ouest', 'Bureaux', 'Salles est', 'Terrain de sport']);
 const MAX_SPOTS = 7;

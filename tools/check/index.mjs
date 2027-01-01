@@ -61,7 +61,7 @@ async function pool(size, list, run) {
 function sources(dir) {
   return fs.readdirSync(path.join(ROOT, dir), { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? sources(path.join(dir, f.name)) : /\.m?js$/.test(f.name) ? [path.join(dir, f.name)] : []));
 }
-const lint = () => step('every script can be read', () => pool(Math.min(8, CORES), ['client', 'shared', 'test', 'tools'].flatMap(sources), (f) => command('node', ['--check', f])));
+const lint = () => step('every script can be read', () => pool(Math.min(8, CORES), ['client', 'shared', 'places', 'test', 'tools'].flatMap(sources), (f) => command('node', ['--check', f])));
 
 async function code() {
   if (!wanted('code')) return false;

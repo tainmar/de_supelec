@@ -141,7 +141,7 @@ impl Hub {
             }
             // the open world: the same for everyone, another one when it is full. map: Gif unless another campus is asked for
             Some("campus") => {
-                let map = text("map").and_then(map_named).filter(|m| MAPS[*m].stroll).unwrap_or(CAMPUS);
+                let map = text("map").and_then(map_named).filter(|m| MAPS[*m].stroll).unwrap_or(*CAMPUS);
                 let space = |r: &&SharedRoom| {
                     let r = lock(r);
                     r.map_id == MAPS[map].id && !r.hidden && r.players.len() < r.max_players

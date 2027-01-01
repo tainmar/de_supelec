@@ -29,6 +29,12 @@ const LOST: f64 = 3500.0; // ms out of sight, after which the way to them shows 
 const STEPS_APART: f64 = 40.0;
 const MOST_STEPS: usize = 80;
 const BEFORE_DOOR: f64 = 118.0; // further than the people reach for a door
+const HANDS_FULL: f64 = 14000.0; // ms in front of the door, after which they push it with a shoulder
+const WAIT_FOR_OTHERS: f64 = 40000.0; // the same, when it would be opened in front of another newcomer who has just come
+/// Where each of them stands when several wait at the same door: how far behind the first one, how far aside. And on which side
+/// of the way they walk.
+const PLACES: [[f64; 2]; MOST] = [[0.0, 0.0], [50.0, 26.0], [50.0, -26.0], [100.0, 0.0], [150.0, 26.0], [150.0, -26.0]];
+const ONE_BODY: f64 = 44.0; // as near as they walk behind one another
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Stage {
@@ -63,6 +69,8 @@ impl Stage {
 
 pub struct Tour {
     pub person: usize,
+    /// which of PLACES is theirs
+    pub rank: usize,
     pub stage: Stage,
     since: f64,
     /// they answered
@@ -156,13 +164,16 @@ impl People {
         self.unsettle(i);
         self.send(i, way);
         self.hush(i);
+        let taken = |rank: &usize| self.tours.values().any(|t| t.stage != Stage::Over && t.rank == *rank);
+        let rank = (0..MOST).find(|rank| !taken(rank)).unwrap_or(0);
         let p = &mut self.all[i];
-        (p.guide, p.ball) = (true, true);
+        (p.guide, p.ball, p.beside) = (true, true, PLACES[rank][1]);
         p.s = 0.0;
         p.follow(1.0);
         let door = self.door_ahead(doors);
         let tour = Tour {
             person: i,
+            rank,
             stage: Stage::Come,
             since: self.time,
             talked: false,
@@ -243,9 +254,10 @@ impl People {
         let time = self.time;
         let Some(tour) = self.tours.get_mut(&player) else { return };
         let moved = hypot(&[o[0] - tour.sought[0], o[1] - tour.sought[1], o[2] - tour.sought[2]]) > 40.0;
-        if time - tour.looked < if moved { 300.0 } else { 1000.0 } || tour.found && !moved {
+        if time - tour.looked < if moved { 300.0 } else { 1000.0 } || tour.found && !moved || self.looked == self.ticks {
             return;
         }
+        self.looked = self.ticks;
         let mut back = self.all[i].back();
         let way = towards(world, &back, o, REACH);
         (tour.sought, tour.looked, tour.found) = (o, time, way.is_some());
@@ -276,7 +288,8 @@ impl People {
         if matches!(before, Stage::Come | Stage::Meet) {
             self.set_out(i, world);
         }
-        self.all[i].guide = false;
+        let p = &mut self.all[i];
+        (p.guide, p.hands_off) = (false, f64::INFINITY);
     }
 
     /// Forgets those who left.
@@ -298,7 +311,9 @@ impl People {
             self.seek(player, i, o, world);
         }
         let ahead = self.all[i].further(AHEAD);
+        let (in_front, patience) = (self.in_front(player), self.patience(player));
         let tour = self.tours.get_mut(&player)?;
+        let back = PLACES[tour.rank][0];
         let p = &self.all[i];
         let d = hypot(&[o[0] - p.x, o[1] - p.y]);
         let (mut want, mut next) = (0.0, stage);
@@ -344,7 +359,7 @@ impl People {
                 if let Some(since) = tour.hidden {
                     want = want.min(if time - since < PATIENCE { 0.0 } else { 70.0 });
                 }
-                let shut = tour.door.filter(|_| stage == Stage::Lead && tour.opened(&open).is_none());
+                let shut = tour.door.filter(|_| stage == Stage::Lead && tour.opened(&open).is_none()).map(|(d, at)| (d, at - back));
                 if let Some((_, at)) = shut {
                     want = want.min((at - p.s).max(0.0) * 4.0 + 8.0); // and does not run into it
                 }
@@ -363,7 +378,7 @@ impl People {
                 }
             }
             Stage::Door => {
-                if tour.opened(&open).is_some() || since > 14000.0 {
+                if tour.opened(&open).is_some() || since > patience {
                     next = Stage::Run;
                 } else if d > LET_GO {
                     next = Stage::Over;
@@ -376,6 +391,11 @@ impl People {
             }
             Stage::Over => {}
         }
+        if let Some(pace) = in_front.filter(|_| stage != Stage::Meet) {
+            want = want.min(pace * 0.7); // not in the steps of another guide
+        }
+        let keeps_off = matches!(stage, Stage::Lead | Stage::Door) && tour.opened(&open).is_none();
+        self.all[i].hands_off = tour.door.filter(|_| keeps_off).map_or(f64::INFINITY, |(_, at)| at + BEFORE_DOOR / 2.0);
         self.walk_ahead(i, want, o);
         self.remark(player, i, stage);
         if next == stage {
@@ -383,6 +403,35 @@ impl People {
         }
         self.begin(player, i, stage, next, world, &open);
         Some(next)
+    }
+
+    // How fast another guide goes who walks right in front of this one, the same way. Of two side by side, the last to come waits.
+    fn in_front(&self, player: u32) -> Option<f64> {
+        let tour = self.tours.get(&player)?;
+        let p = &self.all[tour.person];
+        let (sin, cos) = p.yaw.to_radians().sin_cos();
+        let others = self.tours.iter().filter(|(id, t)| **id != player && t.stage != Stage::Over);
+        let near = others.filter_map(|(_, t)| {
+            let q = &self.all[t.person];
+            let (dx, dy) = (q.x - p.x, q.y - p.y);
+            let (ahead, same_way) = (dx * cos + dy * sin, (q.yaw - p.yaw).to_radians().cos() > 0.5);
+            let first = if ahead.abs() < 6.0 { t.rank < tour.rank } else { ahead > 0.0 };
+            let close = hypot(&[dx, dy]) < ONE_BODY && (q.z - p.z).abs() < 60.0;
+            (first && same_way && close && q.pace_now() > 40.0).then(|| q.pace_now())
+        });
+        near.reduce(f64::min)
+    }
+
+    // How long they wait for the door to be opened. Longer when another newcomer comes to the same one, or has just come: it
+    // would open by itself in front of them.
+    fn patience(&self, player: u32) -> f64 {
+        let Some(tour) = self.tours.get(&player) else { return HANDS_FULL };
+        let about_to = |t: &Tour| match (t.stage, t.door) {
+            (Stage::Lead, Some((_, at))) => at - self.all[t.person].s < AT_THE_DOOR,
+            (stage, _) => stage == Stage::Door && t.since > tour.since && self.time - t.since <= HANDS_FULL,
+        };
+        let same = |t: &Tour| t.doorways.iter().any(|(d, _)| tour.doorways.iter().any(|(e, _)| d == e));
+        if self.tours.values().any(|t| about_to(t) && same(t)) { WAIT_FOR_OTHERS } else { HANDS_FULL }
     }
 
     /// The way from a newcomer to the guide they have lost sight of, on the floor: what to show them from now on, nothing once
@@ -406,10 +455,11 @@ impl People {
             } else {
                 4000.0
             }
+            || self.looked == self.ticks
         {
             return None;
         }
-        (tour.looked, tour.sought) = (time, o);
+        (tour.looked, tour.sought, self.looked) = (time, o, self.ticks);
         let i = tour.person;
         let p = &self.all[i];
         if straight(world, o, &[p.x, p.y, p.z, ASIDE]) {

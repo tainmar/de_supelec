@@ -280,7 +280,7 @@ export class WorldRenderer {
       t.tex = pm.color; t.relief = pm.relief;
     } else if (mt.name === '{treeline') t.tex = loadPhoto('/client/assets/tex/treeline_color.webp', true, Math.min(8, this.maxAniso), [0, 0, 0, 0], Infinity); // nothing until it has come, rather than a wall
     else {
-      const tex = t.tex = new THREE.CanvasTexture(generateTexture(mt.name, mt.width, mt.height));
+      const tex = t.tex = new THREE.CanvasTexture(generateTexture(this.trimmed && baseTextureName(mt.name) === 'facade' ? 'facade_bare' : mt.name, mt.width, mt.height));
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
       tex.colorSpace = THREE.SRGBColorSpace;
       tex.anisotropy = Math.min(8, this.maxAniso);

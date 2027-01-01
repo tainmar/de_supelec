@@ -1,4 +1,4 @@
-// Outdoor trees (env_tree entities). The map only holds a plain prism for each trunk, for the collisions: here the trunk
+// Outdoor trees (env_tree and env_shrub entities). The map only holds a plain prism for each trunk, for the collisions: here the trunk
 // spreads into limbs, branches and twigs, and the twigs carry sprays of leaves. Drawn in instanced calls, with fewer and
 // larger sprays far away.
 import * as THREE from '/vendor/three.module.js';
@@ -267,7 +267,7 @@ export class Trees {
     this.group = new THREE.Group();
     this.light = light;
     this.near = []; // per batch of trees: its detailed meshes and its simple ones
-    const trees = entities.filter((e) => e.classname === 'env_tree');
+    const trees = entities.filter((e) => e.classname === 'env_tree' || e.classname === 'env_shrub'); // the second: out of reach, closes a gap; it has no trunk in the map, nor a shadow in its light
     if (!trees.length) return;
     const map = this.map = leafSheet(), bark = photoMaterial('bark'), r = rng(5), defines = dressed();
     const common = { ...sun.uniforms, sunDir: { value: sunDir }, time };

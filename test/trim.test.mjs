@@ -336,3 +336,17 @@ test('the grass that climbs to a slab is a low bank, not a wall, on every campus
     for (const l of grass.values()) for (let i = 0; i < l.length; i += 4) for (const [low, high] of [[l[i], l[i + 1]], [l[i + 3], l[i + 2]]]) assert.ok(Math.abs(high[2] - low[2]) < 13, `${id}: ${low.map(Math.round)} rises by ${Math.round(high[2] - low[2])}`);
   }
 });
+
+// A wall that a slope cuts keeps its texture, and its painted windows stood there without posts nor rails, in low quality.
+test('where trim.js puts the windows of the school, its walls have none painted on them', async () => {
+  const { generateTexture } = await import('../client/render/textures.js'), { document } = globalThis, glass = ['#12161a', '#20272d', '#3a464e', '#2a2c2c'];
+  const painted = (name) => {
+    const used = new Set(), gradient = { addColorStop: (_, c) => used.add(c) }, data = { data: new Uint8ClampedArray(4 * 2048 * 2048) };
+    const ctx = new Proxy({}, { get: (_, k) => (k === 'createLinearGradient' ? () => gradient : k === 'createImageData' || k === 'getImageData' ? () => data : () => {}), set: (_, k, v) => { if (typeof v === 'string') used.add(v); return true; } });
+    globalThis.document = { createElement: () => ({ getContext: () => ctx }) };
+    try { generateTexture(name, 256, 256); } finally { globalThis.document = document; }
+    return glass.filter((c) => used.has(c));
+  };
+  assert.deepEqual(painted('facade'), glass);
+  assert.deepEqual(painted('facade_bare'), []);
+});

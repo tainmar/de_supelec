@@ -909,22 +909,24 @@ G.vending = (ctx, w, h, seed, kind) => {
 // ---- outdoors ----
 
 // Two storeys' worth of the school's front: a strip of dark windows under a band of white concrete.
-G.facade = (ctx, w, h, seed) => {
+G.facade = (ctx, w, h, seed, windows = true) => {
   noiseFill(ctx, w, h, hex('#e9e5da'), 0.07, seed, 4, 4);
   const y = h * 0.44, r = rng(seed);
-  const g = ctx.createLinearGradient(0, 0, 0, y);
-  g.addColorStop(0, '#12161a'); g.addColorStop(0.25, '#20272d'); g.addColorStop(1, '#3a464e');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, w, y);
-  for (let i = 0; i < 4; i++) { // each pane has its own reflection, some have a blind
-    const x = (i * w) / 4;
-    ctx.fillStyle = `rgba(150,175,190,${0.05 + r() * 0.16})`;
-    ctx.fillRect(x, y * (0.3 + r() * 0.3), w / 4, y);
-    if (i === 2) { ctx.fillStyle = 'rgba(205,200,186,0.5)'; ctx.fillRect(x, 0, w / 4, y * 0.42); }
-    ctx.fillStyle = '#2a2c2c'; ctx.fillRect(x - w * 0.008, 0, w * 0.016, y);
+  if (windows) {
+    const g = ctx.createLinearGradient(0, 0, 0, y);
+    g.addColorStop(0, '#12161a'); g.addColorStop(0.25, '#20272d'); g.addColorStop(1, '#3a464e');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, w, y);
+    for (let i = 0; i < 4; i++) { // each pane has its own reflection, some have a blind
+      const x = (i * w) / 4;
+      ctx.fillStyle = `rgba(150,175,190,${0.05 + r() * 0.16})`;
+      ctx.fillRect(x, y * (0.3 + r() * 0.3), w / 4, y);
+      if (i === 2) { ctx.fillStyle = 'rgba(205,200,186,0.5)'; ctx.fillRect(x, 0, w / 4, y * 0.42); }
+      ctx.fillStyle = '#2a2c2c'; ctx.fillRect(x - w * 0.008, 0, w * 0.016, y);
+    }
+    ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, 0, w, h * 0.025);
+    ctx.fillStyle = '#8f8c84'; ctx.fillRect(0, y - h * 0.012, w, h * 0.018); // sill
   }
-  ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(0, 0, w, h * 0.025);
-  ctx.fillStyle = '#8f8c84'; ctx.fillRect(0, y - h * 0.012, w, h * 0.018); // sill
-  for (let i = 0; i <= 2; i++) { ctx.fillStyle = 'rgba(70,66,58,0.35)'; ctx.fillRect((i * w) / 2 - 1, y, 2, h - y); }
+  for (let i = 0; i <= 2; i++) { ctx.fillStyle = 'rgba(70,66,58,0.35)'; ctx.fillRect((i * w) / 2 - 1, windows ? y : 0, 2, windows ? h - y : h); }
   for (let i = 0; i < 26; i++) { // rain marks
     const l = (0.1 + r() * 0.4) * (h - y);
     const m = ctx.createLinearGradient(0, y, 0, y + l);
@@ -1275,6 +1277,7 @@ const MAP = {
   tableau_vert: (c, w, h, s) => G.greenBoard(c, w, h, s),
   pop_art: (c, w, h) => G.popArt(c, w, h),
   facade: (c, w, h, s) => G.facade(c, w, h, s),
+  facade_bare: (c, w, h, s) => G.facade(c, w, h, s, false), // where trim.js puts true windows: what it leaves out, as where a slope cuts the wall, is concrete
   roof_gravel: (c, w, h, s) => G.ground(c, w, h, s, hex('#a39a88')),
   roof_slate: (c, w, h, s) => G.ground(c, w, h, s, hex('#4c566a')),
   rez_white: (c, w, h, s) => noiseFill(c, w, h, hex('#ece8dd'), 0.08, s, 4, 4),

@@ -168,6 +168,17 @@ test('no hole outdoors: whatever a player looks at is drawn', () => {
   assertNoHole(campus, walk.filter(([x, y]) => x > -4200 && x < 0 && y < -3000), 30000, [[-645, -260, 640], [-120, 120, 700]]);
 });
 
+test('at both ends of the main road, leaves close what is left between the trees: no sky down to the ground', () => {
+  const shrubs = campus.map.entities.filter((e) => e.classname === 'env_shrub').map((e) => ({ at: e.origin.split(' ').map(Number), h: Number(e.height) })), bare = [];
+  for (const [eye, end] of [[-4111, -5190], [1956, 3700]]) for (let from = 6860; from <= 7060; from += 50) for (let y = 6710; y < 6800; y += 10) for (let z = 75; z < 240; z += 15) {
+    const a = [eye, from, 126], b = [end, y, z], t = campus.world.traceLine(a, b.map((v, c) => a[c] + (v - a[c]) * 1.2));
+    if (!t.sky) continue;
+    const hidden = shrubs.some(({ at, h }) => { const k = (at[0] - a[0]) / (b[0] - a[0]), up = a[2] + (b[2] - a[2]) * k; return Math.abs(a[1] + (b[1] - a[1]) * k - at[1]) < h * 0.25 && up > at[2] + h * 0.2 && up < at[2] + h * 0.8; });
+    if (!hidden) bare.push(`${a} -> ${b}`);
+  }
+  assert.deepEqual(bare.slice(0, 5), []);
+});
+
 test('the roof of the gym meets its wall, without a slit for the sun', () => {
   const gym = reachable(campus, 48).filter(([x, y]) => x > -570 && x < 670 && y > 1148 && y < 3240);
   assertNoHole(campus, gym, 60000, [[540, 1146, 450], [542, 2988, 470]]);

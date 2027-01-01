@@ -5740,3 +5740,35 @@
 "origin" "1402 4620 150"
 "_light" "255 232 200 90"
 }
+// entity 104
+{
+"classname" "env_shrub"
+"origin" "-5170 6730 -60"
+"kind" "bush"
+"height" "470"
+"angles" "0 40 0"
+}
+// entity 105
+{
+"classname" "env_shrub"
+"origin" "-5150 6775 -50"
+"kind" "bush"
+"height" "400"
+"angles" "0 130 0"
+}
+// entity 106
+{
+"classname" "env_shrub"
+"origin" "3640 6730 -60"
+"kind" "bush"
+"height" "470"
+"angles" "0 130 0"
+}
+// entity 107
+{
+"classname" "env_shrub"
+"origin" "3620 6775 -50"
+"kind" "bush"
+"height" "400"
+"angles" "0 40 0"
+}

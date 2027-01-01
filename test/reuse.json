@@ -24,7 +24,7 @@
   "crates/server/src/day.rs": 114,
   "crates/server/src/guide.rs": 8,
   "crates/server/src/hub.rs": 1,
-  "crates/server/src/people.rs": 36,
+  "crates/server/src/people.rs": 35,
   "crates/server/src/questions.rs": 3,
   "crates/sim/src/campus.rs": 2,
   "shared/campus.js": 1,

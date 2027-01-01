@@ -1,9 +1,8 @@
 //! What the students ask, what is made of the answers, and what they know of whoever they talk to.
 mod common;
-use common::{Drive, Ear, join, room};
+use common::{BOOK, Drive, Ear, LINES, join, room};
 use serde_json::{Value, json};
-use server::people::{DOCTOR, Job, LINES};
-use server::questions::BOOK;
+use server::people::Job;
 use server::room::Room;
 use sim::campus::PLACES;
 use std::collections::HashSet;
@@ -198,7 +197,7 @@ fn a_doctoral_student_does_not_ask_what_a_pupil_would() {
     for _ in 0..12 {
         let mut t = Table::new();
         let all = &t.r.campus.as_ref().unwrap().people.all;
-        let some: Vec<usize> = all.iter().filter(|p| p.name.contains(DOCTOR) && p.posted.is_none()).map(|p| p.id).collect();
+        let some: Vec<usize> = all.iter().filter(|p| p.name.contains("doctorant") && p.posted.is_none()).map(|p| p.id).collect();
         for n in some {
             t.n = n;
             t.beside(t.alice, n, 40.0);
@@ -208,7 +207,7 @@ fn a_doctoral_student_does_not_ask_what_a_pupil_would() {
         asked.extend(t.asked().iter().map(|a| a["s"].as_str().unwrap().to_owned()));
     }
     assert!(doctors > 12 && !asked.is_empty());
-    let pupils: Vec<_> = BOOK.questions.iter().filter(|q| q.pupils).collect();
+    let pupils: Vec<_> = BOOK.questions.iter().filter(|q| q.not_by.is_some()).collect();
     assert!(pupils.len() >= 4);
     assert!(pupils.iter().all(|q| !asked.contains(&q.ask)), "{asked:?}");
 }

@@ -1,8 +1,11 @@
-//! How one of the people reaches somebody who may stand anywhere (guide.rs): along the ways of maps/campus.paths.json, which
-//! go round the walls and the furniture, then the last steps over the floor, if nothing is in between.
-use crate::people::{PATHS, Point, route};
+//! The ways of the people between the places of a map, computed in advance, which go round the walls and the furniture. And how one
+//! of them reaches somebody who may stand anywhere (guide.rs): along those ways, then the last steps over the floor, if nothing is
+//! in between.
+use crate::people::DEG;
+use serde::Deserialize;
 use sim::collision::World;
-use sim::math::{V3, hypot};
+use sim::math::{V3, cos, hypot, sin};
+use std::collections::BTreeMap;
 
 /// Instead of the free space around, for a point aside of the ways: whoever goes there comes back by the same steps.
 pub const ASIDE: f64 = -1.0;
@@ -11,6 +14,92 @@ const STRIDE: f64 = 16.0;
 const STEP: f64 = 18.0; // as high as one goes up without a jump
 const FAR: f64 = 900.0; // from a way: nobody goes there
 const TRIES: usize = 24; // where there is a way, it is among the first ones; and where there is none, it takes 5 ms at most to know
+
+/// The directions of three who stand around a spot: two of them are not quite face to face, and the third has room.
+const ROUND: [f64; 3] = [0.0, 150.0, 255.0];
+
+/// x, y, floor, and free space around, or ASIDE
+pub type Point = [f64; 4];
+
+#[derive(Deserialize)]
+pub struct PlacePaths {
+    pub name: String,
+    /// the ways from the middle of the place to each spot where one can stand
+    pub spots: Vec<Vec<Point>>,
+    /// and to each chair. The last point says where one faces instead of the free space
+    #[serde(default)]
+    pub seats: Vec<Vec<Point>>,
+    /// where the cooks stand, likewise
+    #[serde(default)]
+    pub posts: Vec<Vec<Point>>,
+}
+
+// Spots, seats and posts are numbered one after the other.
+impl PlacePaths {
+    pub(crate) fn way(&self, spot: usize) -> &[Point] {
+        self.spots.iter().chain(&self.seats).chain(&self.posts).nth(spot).map_or(&[], |w| w)
+    }
+    pub(crate) fn is_seat(&self, spot: usize) -> bool {
+        (self.spots.len()..self.spots.len() + self.seats.len()).contains(&spot)
+    }
+    /// How many can be at a spot, a seat or a post.
+    pub(crate) fn room(&self, spot: usize) -> usize {
+        if spot < self.spots.len() { ROUND.len() } else { 1 }
+    }
+    /// Where each of them is: around the spot, facing its middle, or on the chair. The last number says where they face.
+    pub(crate) fn slot(&self, spot: usize, seat: usize) -> Point {
+        let way = self.way(spot);
+        let end = way[way.len() - 1];
+        if spot >= self.spots.len() {
+            return end;
+        }
+        let a = (spot * 77) as f64 + ROUND[seat % ROUND.len()];
+        [end[0] + cos(a / DEG) * 19.0, end[1] + sin(a / DEG) * 19.0, end[2], (a + 180.0) % 360.0]
+    }
+    // From the middle of the place.
+    pub(crate) fn way_to(&self, spot: usize, seat: usize) -> Vec<Point> {
+        let mut way = self.way(spot).to_vec();
+        let [x, y, ..] = self.slot(spot, seat);
+        if let Some(end) = way.last_mut() {
+            (end[0], end[1], end[3]) = (x, y, 6.0); // no room aside
+        }
+        way
+    }
+}
+
+/// The self-service of the restaurant.
+#[derive(Default, Deserialize)]
+pub struct Queue {
+    /// from the cash desk back to the last one who waits
+    pub line: Vec<Point>,
+    /// from the middle of the restaurant to the end of the queue
+    #[serde(rename = "in")]
+    pub arrive: Vec<Point>,
+    /// from the cash desk to the middle of the restaurant
+    #[serde(rename = "out")]
+    pub depart: Vec<Point>,
+}
+
+/// maps/<map>.paths.json, which tools/map/paths.mjs makes.
+#[derive(Default, Deserialize)]
+pub struct Paths {
+    pub places: Vec<PlacePaths>,
+    pub routes: BTreeMap<String, Vec<Point>>,
+    /// none where nobody serves
+    #[serde(default)]
+    pub queue: Queue,
+}
+
+impl Paths {
+    /// The way between two places, from the middle of one to the middle of the other.
+    pub fn route(&self, a: usize, b: usize) -> Vec<Point> {
+        if a == b {
+            return vec![];
+        }
+        let way = self.routes.get(&format!("{}-{}", a.min(b), a.max(b))).cloned().unwrap_or_default();
+        if a < b { way } else { way.into_iter().rev().collect() }
+    }
+}
 
 fn middle(q: &Point) -> V3 {
     [q[0], q[1], q[2] + FEET]
@@ -95,10 +184,9 @@ fn steps(world: &World, a: &Point, b: &Point, reach: f64) -> Option<Vec<Point>> 
     ((b[2] - way[way.len() - 1][2]).abs() < 60.0).then_some(way)
 }
 
-/// Whether one gets from there to one of the ways in a few steps.
-pub fn beside_a_way(world: &World, feet: &Point) -> bool {
-    let near = PATHS.routes.values().map(|way| nearest(way, middle(feet))).filter(|on| on.far < 60.0);
-    near.min_by(|a, b| a.far.total_cmp(&b.far)).is_some_and(|on| steps(world, &on.at, feet, 0.0).is_some())
+/// Straight ahead, to somebody whose middle is at `o`, or as near as `reach`.
+pub fn at_once(world: &World, from: &Point, o: V3, reach: f64) -> Option<Vec<Point>> {
+    steps(world, from, &[o[0], o[1], o[2] - FEET, ASIDE], reach)
 }
 
 /// Whether somebody whose middle is at o gets to `to` straight ahead: no corner, wall nor railing in between.
@@ -108,75 +196,78 @@ pub fn straight(world: &World, o: V3, to: &Point) -> bool {
     under.startsolid || steps(world, &[o[0], o[1], under.endpos[2] - FEET, ASIDE], to, 0.0).is_some()
 }
 
-// By the shortest of the ways that pass near both.
-fn by_a_way(world: &World, from: &Point, to: &Point, reach: f64) -> Option<Vec<Point>> {
-    let mut all: Vec<_> = PATHS
-        .routes
-        .values()
-        .map(|way| (way, nearest(way, middle(from)), nearest(way, middle(to))))
-        .filter(|(_, on, off)| on.far < FAR && off.far < FAR)
-        .map(|(way, on, off)| {
-            let (a, b) = (length(&way[..=on.leg]) + on.along, length(&way[..=off.leg]) + off.along);
-            // twice as long aside of the ways, or one would leave them too early
-            ((b - a).abs() + (on.far + off.far) * 2.0, b < a, way, on, off)
-        })
-        .collect();
-    all.sort_by(|a, b| a.0.total_cmp(&b.0));
-    let mut blocked: Vec<Point> = vec![]; // many ways pass by the same places
-    for (_, back, way, on, off) in all {
-        let known = |q: &Point| blocked.iter().any(|b| hypot(&[b[0] - q[0], b[1] - q[1], b[2] - q[2]]) < 12.0);
-        if blocked.len() >= TRIES {
-            return None;
-        }
-        if known(&on.at) || known(&off.at) {
-            continue;
-        }
-        let Some(last) = steps(world, &off.at, to, reach) else {
-            blocked.push(off.at);
-            continue;
-        };
-        let Some(mut whole) = steps(world, from, &on.at, 0.0) else {
-            blocked.push(on.at);
-            continue;
-        };
-        if let Some(there) = whole.last_mut() {
-            *there = on.at;
-        }
-        if back {
-            whole.extend(way[off.leg + 1..=on.leg].iter().rev());
-        } else {
-            whole.extend(&way[on.leg + 1..=off.leg]);
-        }
-        whole.extend(last);
-        return Some(whole);
+impl Paths {
+    /// Whether one gets from there to one of the ways in a few steps.
+    pub fn beside(&self, world: &World, feet: &Point) -> bool {
+        let near = self.routes.values().map(|way| nearest(way, middle(feet))).filter(|on| on.far < 60.0);
+        near.min_by(|a, b| a.far.total_cmp(&b.far)).is_some_and(|on| steps(world, &on.at, feet, 0.0).is_some())
     }
-    None
-}
 
-/// The same, but straight ahead.
-pub fn at_once(world: &World, from: &Point, o: V3, reach: f64) -> Option<Vec<Point>> {
-    steps(world, from, &[o[0], o[1], o[2] - FEET, ASIDE], reach)
-}
+    // By the shortest of the ways that pass near both.
+    fn by_a_way(&self, world: &World, from: &Point, to: &Point, reach: f64) -> Option<Vec<Point>> {
+        let mut all: Vec<_> = self
+            .routes
+            .values()
+            .map(|way| (way, nearest(way, middle(from)), nearest(way, middle(to))))
+            .filter(|(_, on, off)| on.far < FAR && off.far < FAR)
+            .map(|(way, on, off)| {
+                let (a, b) = (length(&way[..=on.leg]) + on.along, length(&way[..=off.leg]) + off.along);
+                // twice as long aside of the ways, or one would leave them too early
+                ((b - a).abs() + (on.far + off.far) * 2.0, b < a, way, on, off)
+            })
+            .collect();
+        all.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut blocked: Vec<Point> = vec![]; // many ways pass by the same places
+        for (_, back, way, on, off) in all {
+            let known = |q: &Point| blocked.iter().any(|b| hypot(&[b[0] - q[0], b[1] - q[1], b[2] - q[2]]) < 12.0);
+            if blocked.len() >= TRIES {
+                return None;
+            }
+            if known(&on.at) || known(&off.at) {
+                continue;
+            }
+            let Some(last) = steps(world, &off.at, to, reach) else {
+                blocked.push(off.at);
+                continue;
+            };
+            let Some(mut whole) = steps(world, from, &on.at, 0.0) else {
+                blocked.push(on.at);
+                continue;
+            };
+            if let Some(there) = whole.last_mut() {
+                *there = on.at;
+            }
+            if back {
+                whole.extend(way[off.leg + 1..=on.leg].iter().rev());
+            } else {
+                whole.extend(&way[on.leg + 1..=off.leg]);
+            }
+            whole.extend(last);
+            return Some(whole);
+        }
+        None
+    }
 
-/// To somebody whose middle is at `o`, or as near as `reach`. back: from where one stands, the steps back to one of the ways.
-/// None when nobody gets there: behind a counter, between two rows of seats, on a roof.
-pub fn towards(world: &World, back: &[Point], o: V3, reach: f64) -> Option<Vec<Point>> {
-    let (from, anchor) = (back.first()?, back.last()?);
-    let to = [o[0], o[1], o[2] - FEET, ASIDE];
-    steps(world, from, &to, reach).or_else(|| by_a_way(world, from, &to, reach)).or_else(|| {
-        let way = by_a_way(world, anchor, &to, reach).filter(|_| back.len() > 1)?;
-        Some([back, &way].concat())
-    })
-}
+    /// To somebody whose middle is at `o`, or as near as `reach`. back: from where one stands, the steps back to one of the ways.
+    /// None when nobody gets there: behind a counter, between two rows of seats, on a roof.
+    pub fn towards(&self, world: &World, back: &[Point], o: V3, reach: f64) -> Option<Vec<Point>> {
+        let (from, anchor) = (back.first()?, back.last()?);
+        let to = [o[0], o[1], o[2] - FEET, ASIDE];
+        steps(world, from, &to, reach).or_else(|| self.by_a_way(world, from, &to, reach)).or_else(|| {
+            let way = self.by_a_way(world, anchor, &to, reach).filter(|_| back.len() > 1)?;
+            Some([back, &way].concat())
+        })
+    }
 
-/// To the middle of a place, by one end of the way they are on: long, but always there.
-pub fn round_to(back: &[Point], place: usize) -> Vec<Point> {
-    let Some(anchor) = back.last() else { return vec![] };
-    let on = PATHS.routes.iter().map(|(name, way)| (name, way, nearest(way, middle(anchor))));
-    let Some((name, way, on)) = on.min_by(|a, b| a.2.far.total_cmp(&b.2.far)) else { return back.to_vec() };
-    let end = name.split('-').next().and_then(|n| n.parse().ok()).unwrap_or(place);
-    let mut whole = back.to_vec();
-    whole.extend(way[..=on.leg].iter().rev());
-    whole.extend(route(end, place));
-    whole
+    /// To the middle of a place, by one end of the way they are on: long, but always there.
+    pub fn round_to(&self, back: &[Point], place: usize) -> Vec<Point> {
+        let Some(anchor) = back.last() else { return vec![] };
+        let on = self.routes.iter().map(|(name, way)| (name, way, nearest(way, middle(anchor))));
+        let Some((name, way, on)) = on.min_by(|a, b| a.2.far.total_cmp(&b.2.far)) else { return back.to_vec() };
+        let end = name.split('-').next().and_then(|n| n.parse().ok()).unwrap_or(place);
+        let mut whole = back.to_vec();
+        whole.extend(way[..=on.leg].iter().rev());
+        whole.extend(self.route(end, place));
+        whole
+    }
 }

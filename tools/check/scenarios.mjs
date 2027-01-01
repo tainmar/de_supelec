@@ -695,7 +695,7 @@ export const SCENARIOS = {
   // Somebody asks a question: one answers with the thumb, is answered, walks away from another one, and is spoken to about what
   // one has done.
   async questions(phone, { shot, note }) {
-    const { questions, deeds } = JSON.parse(fs.readFileSync(new URL('../../crates/server/data/questions.json', import.meta.url), 'utf8'));
+    const { questions, deeds } = JSON.parse(fs.readFileSync(new URL('../../places/gif/questions.json', import.meta.url), 'utf8'));
     await phone.enter('Camille');
     await phone.settle();
     const asked = () => phone.page.evaluate(() => { const { asked, shown } = window.__S.answers; return shown ? asked : null; });

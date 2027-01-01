@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { registerHooks } from 'node:module';
+import SITE from '../places/index.js';
 
 registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) });
 const { outfit, build, softness, PLACES, COOK, placed, another } = await import('../client/render/looks.js');
@@ -128,5 +129,20 @@ test('no two of the three cooks are twins', () => {
   const cooks = [0, 1, 2].map((copy) => written(outfit(110 + copy, COOK.name, COOK.was, copy)));
   assert.equal(new Set(cooks).size, 3, cooks.join(' / '));
   assert.equal(cooks[0], '-,-,-', 'the first one as in the picture');
-  assert.match(source, /COOKS: usize = 3;/, 'a fourth one needs her own');
+  for (const { id } of SITE) {
+    const file = new URL(`../places/${id}/people.json`, import.meta.url), { cooks = 0 } = fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : {};
+    assert.ok(cooks <= 3, `${id}: a fourth one needs her own`);
+  }
+});
+
+test('whoever is always at the same place has a body, and a thing in hand that exists', () => {
+  const made = fs.readFileSync(new URL('../client/objects/accessories.js', import.meta.url), 'utf8'), wrong = [];
+  for (const { id } of SITE) {
+    const file = new URL(`../places/${id}/characters.json`, import.meta.url);
+    for (const { name, model, item, costume } of fs.existsSync(file) ? JSON.parse(fs.readFileSync(file)) : []) {
+      if (!fs.existsSync(new URL(`../client/assets/models/players/${model}.glb`, import.meta.url))) wrong.push(`${name}: no body « ${model} »`);
+      for (const thing of [item, costume]) if (thing && !made.includes(`'${thing}'`) && !new RegExp(`\\b${thing}: `).test(made)) wrong.push(`${name}: no « ${thing} »`);
+    }
+  }
+  assert.deepEqual(wrong, []);
 });

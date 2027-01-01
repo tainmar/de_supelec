@@ -1,11 +1,12 @@
 //! The open campus: everyone walks around unarmed, among its people. A room without teams, rounds, weapons or damage.
 use crate::link::Link;
-use crate::people::{GIF, People, RENNES};
+use crate::people::People;
 use crate::room::{Player, Room};
+use crate::town::town;
 use serde_json::{Value, json};
 use sim::campus::{EAT_MS, GATES, LOOKS, PIZZA_REACH, Pc, find_pc, find_pizza};
 use sim::constants::T;
-use sim::maps::{CAMPUS, MAPS};
+use sim::maps::{MAPS, map_named};
 use sim::math::{V3, hypot};
 use sim::player::Body;
 use sim::sim::{Sim, num};
@@ -22,8 +23,8 @@ pub struct Campus {
 impl Campus {
     pub fn new(room: &Room) -> Self {
         let entities = &room.world.map.data.entities;
-        let town = if MAPS[*CAMPUS].id == room.map_id { &*GIF } else { &*RENNES };
-        let people = People::new(town, entities, room.random.clone());
+        let place = map_named(room.map_id).map_or("", |i| MAPS[i].place);
+        let people = People::new(town(place), entities, room.random.clone());
         Self { people, pc: find_pc(entities), pizza: find_pizza(entities) }
     }
 }

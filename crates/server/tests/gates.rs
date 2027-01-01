@@ -1,9 +1,9 @@
 //! The gates between the campuses.
 mod common;
-use common::{Drive, Ear, room, seeded_room};
+use common::{Drive, Ear, RENNES, room, seeded_room};
 use serde_json::json;
 use server::hub::{Hub, Seat};
-use server::people::{Job, LINES, RENNES};
+use server::people::Job;
 use server::results::Diary;
 use server::room::Room;
 use sim::campus::{GATES, PLACES};
@@ -103,7 +103,6 @@ fn no_line_is_said_again_within_twenty_seconds_on_either_campus() {
 
 #[test]
 fn rennes_has_its_people_who_keep_to_its_hours_and_say_nothing_of_gif() {
-    let town = &*RENNES;
     let (mut walked, mut class, mut inside) = (0, 0, 0);
     // for how long each has stood in the doorway beside classroom 221, and the longest of all
     let (mut there, mut longest, mut air) = (HashMap::new(), 0, None);
@@ -120,7 +119,7 @@ fn rennes_has_its_people_who_keep_to_its_hours_and_say_nothing_of_gif() {
             *seconds = if stands { *seconds + 1 } else { 0 };
             longest = longest.max(*seconds);
         }
-        let seated = |name: &str| all.iter().filter(|p| p.sits() && town.paths.places[p.place].name == name).count();
+        let seated = |name: &str| all.iter().filter(|p| p.sits() && RENNES.paths.places[p.place].name == name).count();
         class = class.max(seated("Amphi"));
         assert_eq!(seated("Jardin") + seated("Parvis"), 0, "{s}: there is no seat there");
     });
@@ -129,11 +128,11 @@ fn rennes_has_its_people_who_keep_to_its_hours_and_say_nothing_of_gif() {
     assert!(class >= 6, "{class} seated in the lecture theatre");
     assert!(inside == 0, "{inside} times in a wall");
     assert!(heard.len() > 20, "{heard:?}");
-    let l = &*LINES;
+    let l = &RENNES.lines;
     let hours: Vec<_> = l.hours.values().flatten().cloned().collect();
-    assert!(l.rennes.student.len() >= 11 && l.rennes.chatter.len() >= 5);
+    assert!(l.student.len() >= 11 && l.chatter.len() >= 5);
     assert!(heard.iter().any(|(_, line)| hours.iter().any(|s| s.contains(line))), "nothing about the hour: {heard:?}");
-    let own = [&l.rennes.student, &l.rennes.chatter, &l.teacher, &hours];
+    let own = [&l.student, &l.chatter, &l.teacher, &hours];
     for (_, line) in &heard {
         let known = own.iter().any(|stories| stories.iter().flatten().any(|s| s == line))
             || [&l.bump, &l.flee, &l.late, &l.again].iter().any(|s| s.contains(line));

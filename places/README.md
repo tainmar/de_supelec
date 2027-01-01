@@ -1,10 +1,12 @@
 # The places
 
-The engine knows how: walk, draw, open doors, talk, play. A place says what: a campus, a hospital, a family house. There is one folder per place, and a fork for another place should only have to write here. We are at the first step: what is still elsewhere is listed below.
+The engine knows how: walk, draw, open doors, talk, play. A place says what: a campus, a hospital, a family house. There is one folder per place, and a fork for another place should only have to write here. We are at the second step: what is still elsewhere is listed below.
 
 - `index.js`: the places this site serves, one `import` line each. The first is where one arrives.
 - `<place>/place.js`: everything about it that is a name, a number or a list. The page, the server and the tools read this same file. Nothing is copied anywhere else.
+- `<place>/people.json`: who lives there, what they do at each hour, and the names of the files with what they say. Without it nobody lives there. Only the server reads it.
 - `<place>/README.md`: why its numbers are what they are.
+- `school-lines.json`: what anybody can say in any school.
 
 ## To add something
 
@@ -16,7 +18,14 @@ The engine knows how: walk, draw, open doors, talk, play. A place says what: a c
 | A group of walls left out of the walk | its name in `drop.groups` of the map |
 | A gate | a line in `gates`, and the one that leads back in the other place |
 
-Then `npm test`. After a change of zones, `npm run map` too. After a change of places, `node tools/map/paths.mjs`.
+| | In the files of the people |
+|---|---|
+| Somebody who is always at the same place | an entry in `characters.json`, and their lines under the same name in `characters` of `lines.json` |
+| A line | in `lines.json`: the README of the project says who says what |
+| A question with two or three answers | in `questions.json` |
+| Another hour, or another use of a place | `day`, `tastes` and `habits` of `people.json` |
+
+Then `npm test`, and restart the server. After a change of zones, `npm run map` too. After a change of places, `node tools/map/paths.mjs`.
 
 ## The file
 
@@ -55,12 +64,35 @@ And in `area`:
 
 `shared/places.js` turns these files into what the page and the tools use, `crates/sim/src/site.rs`, `maps.rs` and `campus.rs` into what the server uses. `crates/sim/tests/parity.rs` compares the two.
 
+## The people
+
+`people.json`, strict JSON too. The server reads it before anything else, and the files it names. A key, a place, an hour or a name written wrong, a name written twice, a story without a line: it stops there and says which one (`crates/server/src/town.rs`). It does the same when the image of the website is built, so the one online stays. It does not count the chairs: more `seated` or more cooks than there is room for would be one inside the other. `crates/server/tests/town.rs` has a whole example, a house with three rooms.
+
+| Key | What it holds |
+|---|---|
+| `people`, `cooks` | how many they are, without the characters; how many of them cook |
+| `years` | what follows the first names of the students, one after the other. A pair when it is not the same for a man and for a woman |
+| `teachers` | what they teach, one after the other: one person in eight is a teacher. Nobody is when there is no such list |
+| `lines` | files of lines, by their name in `places/`. The lists of the second one come after those of the first |
+| `characters`, `questions` | a file each, only if there are some |
+| `day` | the hours, in their order; then it starts again. `minutes`; `class`, the places where there is a lecture; `home`, one goes home however far it is, and stays there. Several hours may have the same `name` |
+| `tastes` | by job (`student`, `teacher`, `cook`), then by name of the hour: how much they like each place then. `always` is added to it, whatever the hour. The place called `class` stands for those of the lecture. Nobody goes where it is 0 |
+| `arrival` | where visitors arrive: at least `least` people, whatever the hour, and the `last` ones wait for somebody else before they leave |
+| `gatherings` | the same elsewhere, at some hours only. `when`: by name of the hour, from and until how many seconds after its beginning |
+| `habits` | by place, what one does there. `sits`: how often one takes a chair; with 1, nobody comes when none is left. `teachers_sit`: the same for them. `lesson`: one stays until the end of the hour when there is a class. `stays`: for how many seconds. `night`: whoever comes at the hour when one goes home, or just before, stays until so many seconds after it. `queue`: one waits for their turn first. `only`: there they speak of nothing but the place |
+| `seated` | the chairs of the map in that `box` (two corners) taken by `students` who never leave |
+| `guide` | the one who shows a newcomer around. `from`: where they come from, the first place where nobody sees them appear; `meet`, `by`, `to`: the way; `remarks`: where they say something, in the order of the lines |
+
+In `tastes` and `habits`, `Amphi*` stands for every place whose name begins with it. The closest to the name wins, and the rest stays: a place can have the `stays` of `Amphi*` and its own `sits`.
+
+The ways between the places are computed from the map: `node tools/map/paths.mjs`. It knows Gif and Rennes only until now.
+
 ## What is still elsewhere
 
 | | Where |
 |---|---|
 | The map, its light, what is seen, the ways of the people | `maps/`, `client/assets/light/`, `client/assets/sight*.bin.gz` |
-| The people: who, how many, their hours and tastes, what they say | `crates/server/src/day.rs`, `people.rs`, `guide.rs`, `crates/server/data/` |
+| The jobs of the people, their bodies and their first names | `crates/server/src/people.rs` |
 | The looks: which wall gets which material, window or skirting; signs and murals | `client/render/interior.js`, `trim.js`, `fronts.js`, `world.js`, `textures.js`, `boards.js` |
 | Its own furniture | `client/objects/` |
 | Quests, exams, student lists, where the mini-games are | `shared/quests.js`, `shared/lists.js`, `crates/server/data/exams.json`, `client/games/relais/index.js` |
@@ -71,6 +103,6 @@ And in `area`:
 
 `test/reuse.test.mjs` counts what is left of them in each file of the engine, and the number may only go down. Something new that only this place has, and no key for it above? Add a key to `place.js`, in each place that has one, a line in the table, and read it in `shared/places.js` or `crates/sim/src/site.rs`.
 
-Next steps, one pull request each: the day and the people as data, the looks, the furniture, the quests and the games, the tools and the checks; then an example place, and a command that makes an empty one.
+Next steps, one pull request each: the quests, the games and their texts; the looks and the furniture; the tools and the checks; then an example place, and a command that makes an empty one.
 
 One limit to know: the server only knows the named places of the first one (`PLACES` in `crates/sim/src/campus.rs`): nothing asked it for the others until now. The page gets all these files as one (`joined` in `crates/server/src/files.rs`), so one more place is not one more download.

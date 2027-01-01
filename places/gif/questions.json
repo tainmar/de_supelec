@@ -1,18 +1,18 @@
 {
   "questions": [
-    { "pupils": true, "ask": "La feuille circule en amphi. Tu signes pour qui, toi ?", "answers": [
+    { "not_by": "doctorant", "ask": "La feuille circule en amphi. Tu signes pour qui, toi ?", "answers": [
       { "say": "Pour moi", "then": ["Juste pour toi ? Et le reste de la promo, il fait comment ?"], "later": "Toujours une seule signature par feuille ? Je respecte. Je comprends pas, mais je respecte." },
       { "say": "Pour tout le monde", "then": ["Change de stylo de temps en temps. C’est un métier."], "later": "Merci pour la signature. La tienne ressemble plus à la mienne que la mienne." },
       { "say": "Je sèche", "then": ["Alors on se verra pas.", "Enfin si. À la cafét’."], "later": "T’étais pas en amphi. Moi non plus, mais on me l’a dit." } ] },
-    { "pupils": true, "ask": "Entre nous : SS1 ou SS2 ?", "answers": [
+    { "not_by": "doctorant", "ask": "Entre nous : SS1 ou SS2 ?", "answers": [
       { "say": "SS1", "then": ["Un choix du cœur. Le cœur a rarement la moyenne."] },
       { "say": "SS2", "then": ["Ah oui. Et sinon, à part souffrir, t’as des loisirs ?"], "later": "J’ai dit à mon binôme que t’aimais bien SS2. Il voudrait te rencontrer." },
       { "say": "Aucun des deux", "then": ["Voilà ! Enfin quelqu’un qui a lu le sujet en entier."] } ] },
-    { "pupils": true, "ask": "T’as compris le dernier TD, toi ?", "answers": [
+    { "not_by": "doctorant", "ask": "T’as compris le dernier TD, toi ?", "answers": [
       { "say": "Tout", "then": ["Tu m’expliques ?", "Pas maintenant. La veille du partiel, comme tout le monde."], "later": "Je te rappelle que tu dois m’expliquer le TD. J’ai rien oublié. Sauf le TD." },
       { "say": "Rien", "then": ["Ouf. On est déjà trois.", "À cinq, on a le droit de dire que c’est le prof."], "later": "Bonne nouvelle pour le TD : on est douze à avoir rien compris." },
       { "say": "Quel TD ?", "then": ["Celui de ce matin. Laisse. J’ai rien dit."] } ] },
-    { "pupils": true, "ask": "Jeudi soir, je compte sur toi ?", "answers": [
+    { "not_by": "doctorant", "ask": "Jeudi soir, je compte sur toi ?", "answers": [
       { "say": "J’y serai", "then": ["Parfait. Tu me raconteras la fin. Moi, je m’en souviens jamais."], "later": "Alors, jeudi ? Il paraît que j’étais en forme. Tu confirmes ?" },
       { "say": "J’ai TL vendredi", "then": ["Moi aussi. C’est bien pour ça que je demande."] },
       { "say": "Je révise", "then": ["D’accord. À jeudi soir, alors."], "later": "Et tes révisions de jeudi ? T’as bien dansé ?" } ] },
@@ -24,7 +24,7 @@
       { "say": "Devant", "then": ["Encore ! On a neuf attaquants, et un gardien qui révise."] },
       { "say": "Derrière", "then": ["Enfin ! Surtout, change pas d’avis. Je préviens les autres."], "later": "Toujours derrière, hein ? Tu sais pas à quel point on compte sur toi." },
       { "say": "Sur le banc", "then": ["On n’a pas de banc. Bienvenue dans l’équipe."] } ] },
-    { "at": ["BDE", "Couloir des assos"], "pupils": true, "ask": "Et toi, le BDE, ça te tente pour l’an prochain ?", "answers": [
+    { "at": ["BDE", "Couloir des assos"], "not_by": "doctorant", "ask": "Et toi, le BDE, ça te tente pour l’an prochain ?", "answers": [
       { "say": "Évidemment", "then": ["Commence par apprendre à porter des fûts. Le programme, on verra après."], "later": "Alors, ta liste ? T’as le nom, le logo, ou déjà des ennuis ?" },
       { "say": "Jamais de la vie", "then": ["C’est exactement ce que je disais. Regarde où j’en suis."] },
       { "say": "Juste pour le PC", "then": ["Le vieux PC du fond ? Pas besoin d’une liste pour ça.", "Il te faut une chaise, et de la patience."] } ] },
@@ -46,7 +46,7 @@
     { "at": ["Restaurant U", "Self du RU"], "ask": "T’as lu le menu, ou tu joues la surprise ?", "answers": [
       { "say": "J’ai lu", "then": ["Et t’es là quand même. Ça, c’est du courage."] },
       { "say": "La surprise", "then": ["Avec la sauce, de toute façon, tout est une surprise."] } ] },
-    { "at": ["Parvis", "Entrée sud"], "pupils": true, "ask": "Tu sors de cours, ou tu y vas ?", "answers": [
+    { "at": ["Parvis", "Entrée sud"], "not_by": "doctorant", "ask": "Tu sors de cours, ou tu y vas ?", "answers": [
       { "say": "J’en sors", "then": ["C’était bien ?", "Pardon. Question idiote."] },
       { "say": "J’y vais", "then": ["En marchant dans l’autre sens. Bien sûr."] },
       { "say": "Ni l’un ni l’autre", "then": ["Voilà quelqu’un qui a tout compris à la scolarité."] } ] }

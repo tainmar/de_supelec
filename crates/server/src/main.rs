@@ -10,6 +10,7 @@ use server::files::Files;
 use server::hub::Hub;
 use server::results::{Diary, Feat, keep_all};
 use server::telemetry;
+use server::town;
 use server::web::{Site, router};
 use std::error::Error;
 use std::net::SocketAddr;
@@ -21,6 +22,7 @@ use tokio::net::TcpListener;
 use tokio::signal::unix::{SignalKind, signal};
 
 fn main() -> Result<(), Box<dyn Error>> {
+    town::read_all(); // a mistake in them stops everything here: when the image is built too, and the one online stays
     let traces = telemetry::start();
     let root = PathBuf::from(".");
     let args: Vec<String> = env::args().skip(1).collect();

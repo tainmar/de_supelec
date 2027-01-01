@@ -2,8 +2,11 @@
 #![allow(dead_code)]
 use serde_json::{Value, json};
 use server::link::Link;
+use server::questions::Book;
 use server::random;
 use server::room::{Phase, Player, Room};
+use server::town::{Lines, Town, town};
+use server::ways::Paths;
 use sim::collision::Map;
 use sim::constants::*;
 use sim::mapdata::parse_map;
@@ -16,6 +19,14 @@ static LOADED: LazyLock<Vec<Arc<Map>>> = LazyLock::new(|| {
     let read = |file: &str| std::fs::read(format!("{}/../../maps/{file}.dsm", env!("CARGO_MANIFEST_DIR"))).unwrap();
     MAPS.iter().map(|m| Arc::new(Map::new(parse_map(&read(m.file)).unwrap()))).collect()
 });
+
+/// Who lives at Gif, and in Rennes.
+pub static GIF: LazyLock<&Town> = LazyLock::new(|| town("gif"));
+pub static RENNES: LazyLock<&Town> = LazyLock::new(|| town("rennes"));
+pub static LINES: LazyLock<&Lines> = LazyLock::new(|| &GIF.lines);
+/// What is asked at Gif.
+pub static BOOK: LazyLock<&Book> = LazyLock::new(|| &GIF.book);
+pub static PATHS: LazyLock<&Paths> = LazyLock::new(|| &GIF.paths);
 
 pub fn room(map: &str) -> Room {
     drawn(map, random::secret())

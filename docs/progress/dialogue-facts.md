@@ -5,7 +5,7 @@ priority: P3
 domain: story
 gpu: no
 assignee: JustinPar
-files: crates/server/data/lines.json
+files: places/gif/lines.json, places/school-lines.json
 asked: 2026-12-31 16:30
 ---
 

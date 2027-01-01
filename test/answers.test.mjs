@@ -99,6 +99,11 @@ test('what one has done is told until a student speaks of it, then never again',
 });
 
 test('every answer the server offers fits on a button of a narrow phone', () => {
-  const { questions } = JSON.parse(readFileSync(new URL('../crates/server/data/questions.json', import.meta.url)));
+  const { questions } = JSON.parse(readFileSync(new URL('../places/gif/questions.json', import.meta.url)));
   for (const { answers } of questions) for (const { say } of answers) assert.ok(say.length <= 18, say);
+});
+
+test('the deeds that people speak of are those of the quests, or the old computer found', async () => {
+  const { QUESTS } = await import('../shared/quests.js'), { deeds } = JSON.parse(readFileSync(new URL('../places/gif/questions.json', import.meta.url)));
+  assert.deepEqual(Object.keys(deeds).filter((deed) => deed !== 'pc' && !QUESTS.some((q) => q.id === deed)), []);
 });

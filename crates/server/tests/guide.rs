@@ -1,12 +1,12 @@
 //! The student who meets a newcomer and takes them to the gym: crates/server/src/guide.rs.
 mod common;
-use common::{Drive, Ear, join, room, seeded_room};
+use common::{Drive, Ear, LINES, PATHS, join, room, seeded_room};
 use serde_json::{Value, json};
 use server::guide::Stage;
-use server::people::{Job, LINES, PATHS, Person, Point, route};
+use server::people::{Job, Person};
 use server::random::{seeded, whole};
 use server::room::Room;
-use server::ways::round_to;
+use server::ways::Point;
 use sim::campus::{SPEED, SPRINT, TALK_REACH, WALK};
 use sim::collision::PART;
 use sim::constants::btn;
@@ -319,7 +319,7 @@ fn whatever_they_were_telling_the_guide_speaks_of_nothing_but_the_tour() {
     assert_eq!(person(&r, a).id, number, "the only one who is free");
     r.seconds(40.0);
     let g = &LINES.guide;
-    let theirs: Vec<_> = [&g.meet, &g.go, &g.cafe, &g.door, &g.wait, &g.lost].into_iter().flatten().collect();
+    let theirs: Vec<_> = [&g.meet, &g.go, &g.remarks[0], &g.door, &g.wait, &g.lost].into_iter().flatten().collect();
     let said: Vec<_> = ear.events("ev", "say").into_iter().filter(|e| e["n"] == number).collect();
     assert!(!said.is_empty());
     for e in said {
@@ -476,7 +476,7 @@ fn the_sculpture_is_spoken_of_in_front_of_it() {
     quiet(&mut r);
     let (a, ear) = newcomer(&mut r, "Alice");
     follow(&mut r, a, Stage::Run, true);
-    while !said(&ear, &LINES.guide.hall) {
+    while !said(&ear, &LINES.guide.remarks[1]) {
         assert_eq!(stage(&r, a), Some(Stage::Run), "not a word of it");
         follow_a_little(&mut r, a);
     }
@@ -583,7 +583,7 @@ fn wherever_a_newcomer_goes_the_guide_walks_like_anybody() {
         for _ in 0..4 {
             let to = whole(&random, PATHS.places.len());
             let spot = &PATHS.places[to].spots[whole(&random, PATHS.places[to].spots.len())];
-            way.extend(route(from, to).iter().chain(spot).chain(spot.iter().rev()));
+            way.extend(PATHS.route(from, to).iter().chain(spot).chain(spot.iter().rev()));
             from = to;
         }
         let (speed, walks) = ([WALK, SPEED, SPRINT][whole(&random, 3)], random() * 40_000.0);
@@ -779,8 +779,8 @@ fn from_anywhere_one_can_go_round_to_the_forecourt() {
     let way = &PATHS.routes["5-19"]; // from the gym to the cafeteria
     let q = way[way.len() / 2];
     let back = [[q[0] + 20.0, q[1], q[2], -1.0], q];
-    let round = round_to(&back, parvis);
-    assert_eq!((&round[..2], round.last()), (&back[..], route(5, parvis).last()));
+    let round = PATHS.round_to(&back, parvis);
+    assert_eq!((&round[..2], round.last()), (&back[..], PATHS.route(5, parvis).last()));
     let known = |a: &Point, b: &Point| {
         let legs = PATHS.routes.values().flat_map(|w| w.windows(2)).chain([&back[..]]);
         a == b || legs.into_iter().any(|l| (l[0], l[1]) == (*a, *b) || (l[1], l[0]) == (*a, *b))
@@ -977,7 +977,8 @@ fn a_single_way_is_looked_for_at_a_time_however_many_newcomers_move() {
 #[test]
 fn what_a_guide_says_fits_in_a_bubble_and_fits_everybody() {
     let g = &LINES.guide;
-    let all = [&g.meet, &g.go, &g.busy, &g.cafe, &g.door, &g.thanks, &g.push, &g.run, &g.hall, &g.wait, &g.there, &g.lost];
+    let all =
+        [&g.meet, &g.go, &g.busy, &g.remarks[0], &g.door, &g.thanks, &g.push, &g.run, &g.remarks[1], &g.wait, &g.there, &g.lost];
     for line in all.into_iter().flatten() {
         assert!(!line.trim().is_empty() && line.chars().count() < 110, "{line}");
         assert!(!line.contains("un nouveau") && !line.contains("une nouvelle"), "{line}");

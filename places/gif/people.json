@@ -1,0 +1,90 @@
+{
+  "people": 112,
+  "cooks": 3,
+  "years": ["1A", "2A", "3A", "1A", "2A", ["doctorant", "doctorante"]],
+  "teachers": ["Prof d’automatique", "Prof de signal", "Prof d’électronique", "Prof de physique", "Prof de maths"],
+  "lines": ["gif/lines.json", "school-lines.json"],
+  "characters": "gif/characters.json",
+  "questions": "gif/questions.json",
+  "day": [
+    { "name": "break", "minutes": 2 },
+    { "name": "class", "minutes": 3, "class": ["Amphi Boucherot", "Amphi Ferrié"] },
+    { "name": "lunch", "minutes": 4 },
+    { "name": "class", "minutes": 3, "class": ["Amphi Blondel", "Amphi Mesny"] },
+    { "name": "clubs", "minutes": 3 },
+    { "name": "evening", "minutes": 4, "home": true },
+    { "name": "morning", "minutes": 1.5 },
+    { "name": "class", "minutes": 1.5, "class": ["Amphi Ferrié", "Amphi Mesny"] }
+  ],
+  "tastes": {
+    "student": {
+      "always": {
+        "*": 0.3, "Amphi*": 0, "Self du RU": 0,
+        "Cafétéria": 3, "Entrée sud": 2, "Parvis": 2, "Bibliothèque": 1.5,
+        "Hall bleu": 1, "Grand hall": 1, "Couloir des assos": 1, "BDE": 1,
+        "Résidence D": 0.1, "CESAL": 0.1, "Hall nord": 0.1, "La fosse": 0.1,
+        "La poly": 0.05, "La coopé": 0.05, "Le stu": 0.05, "La radio": 0.05, "Toilettes": 0.05
+      },
+      "break": {
+        "Cafétéria": 12, "Hall bleu": 11, "Grand hall": 6, "Cour intérieure": 5, "Parvis": 5, "Entrée sud": 5,
+        "Couloir des assos": 4, "La fosse": 8
+      },
+      "class": { "class": 24, "Salles de TD": 9, "La fosse": 16, "Bibliothèque": 5, "Cafétéria": 1 },
+      "lunch": { "Restaurant U": 34, "Cafétéria": 9, "Stand pizza": 3, "Cour intérieure": 3, "La fosse": 4 },
+      "clubs": {
+        "Gymnase": 16, "Couloir des assos": 18, "BDE": 10, "Salle de muscu": 8,
+        "J2S": 8, "BDA": 8, "BDS": 8, "Court-Circuit": 8, "Terrain de basket": 8,
+        "Court de tennis": 3, "Galerie du gymnase": 3, "Forum": 3, "Le stu": 2, "La radio": 2
+      },
+      "evening": {
+        "BDE": 9, "Couloir des assos": 9, "Résidence A": 22, "Résidence B": 22, "Résidence C": 22, "Résidence I": 9,
+        "La coopé": 16, "La poly": 16, "Cafétéria": 4, "Parvis": 3, "Gymnase": 3
+      },
+      "morning": {
+        "Parvis": 9, "Entrée sud": 9, "Cafétéria": 12, "Parvis nord": 5, "Entrée nord": 5, "Grand hall": 5, "Hall bleu": 5,
+        "La fosse": 8
+      }
+    },
+    "teacher": {
+      "always": {
+        "Cafétéria": 2, "Grand hall": 2, "Hall bleu": 2, "Bibliothèque": 1, "Entrée sud": 1, "Parvis nord": 1, "Entrée nord": 1
+      },
+      "break": { "Cafétéria": 5, "La fosse": 4 },
+      "class": { "class": 5, "Salles de TD": 6, "La fosse": 6 },
+      "lunch": { "Restaurant U": 10 },
+      "clubs": { "Parvis nord": 3 },
+      "evening": { "Parvis nord": 3 },
+      "morning": { "Cafétéria": 5, "La fosse": 4 }
+    },
+    "cook": { "always": { "Self du RU": 1 } }
+  },
+  "arrival": { "places": ["Parvis"], "least": 15, "last": 10 },
+  "gatherings": [
+    { "places": ["La fosse"], "least": 4, "when": { "break": [0, 120] } },
+    { "places": ["La fosse"], "least": 4, "last": 3, "when": { "class": [0, 180] } },
+    { "places": ["La coopé", "La poly"], "least": 6, "when": { "clubs": [0, 180], "evening": [0, 80] } },
+    { "places": ["Résidence A", "Résidence B", "Résidence C"], "least": 9, "when": { "clubs": [150, 180], "evening": [0, 80] } }
+  ],
+  "habits": {
+    "Restaurant U": { "queue": true, "sits": 1, "stays": [50, 90] },
+    "Amphi*": { "sits": 1, "teachers_sit": 0, "lesson": true },
+    "Amphi Janet": { "only": true },
+    "Salles de TD": { "sits": 0.8, "lesson": true },
+    "Bibliothèque": { "sits": 0.8 },
+    "La fosse": { "stays": [120, 240] },
+    "Résidence*": { "night": [0, 60] },
+    "La coopé": { "night": [-30, 30] },
+    "La poly": { "night": [-30, 30] }
+  },
+  "seated": [
+    { "box": [-1521, 1344, -576, 3650], "students": 4 },
+    { "box": [-976, -1375, 992, -245], "students": 4 }
+  ],
+  "guide": {
+    "from": ["Entrée sud", "Amphi Blondel", "Amphi Ferrié", "Cafétéria"],
+    "meet": "Parvis",
+    "by": "Grand hall",
+    "to": "Gymnase",
+    "remarks": [[520, -1264], [1056, 2850]]
+  }
+}

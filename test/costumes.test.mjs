@@ -50,7 +50,7 @@ test('costumes fit the bones of their wearer and leave the other students intact
   const { GLTFLoader } = await import('../vendor/jsm/loaders/GLTFLoader.js');
   const { levelsOf, Person } = await import('../client/render/players.js');
   const { costume, costumeReady } = await import('../client/objects/accessories.js');
-  const cast = JSON.parse(fs.readFileSync(new URL('../crates/server/data/characters.json', import.meta.url)));
+  const cast = JSON.parse(fs.readFileSync(new URL('../places/gif/characters.json', import.meta.url)));
   for (const { model, costume: suit } of cast.filter((p) => p.costume)) {
     const data = read(new URL('models/players/' + model + '.glb', assets));
     const gltf = await new GLTFLoader().parseAsync(data, '');

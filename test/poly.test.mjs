@@ -221,7 +221,7 @@ test('the table of the « Trophée Ricard » is as solid as it looks: one walks 
 // The knight hides in the reserve behind the bar of the coopé, beside the racks and the crates: one finds him by going round the bar.
 test('the knight of the reserve is found by whoever goes behind the bar, and seen by nobody in front of it', async () => {
   const fs = await import('node:fs'), { TALK_REACH } = await import('../shared/campus.js');
-  const cast = JSON.parse(fs.readFileSync(new URL('../crates/server/data/characters.json', import.meta.url)));
+  const cast = JSON.parse(fs.readFileSync(new URL('../places/gif/characters.json', import.meta.url)));
   const [x, y, feet] = cast.find((c) => c.costume === 'knight').at, chest = [x, y, feet + 46];
   assert.equal(placeAt(PLACES, x, y, feet), 'La coopé');
   const stands = (px, py) => { const t = world.playerTrace([px, py, FLOOR + 60], [px, py, FLOOR - 40], 0); return !t.startsolid && t.fraction < 1 && Math.abs(t.endpos[2] - 36 - FLOOR) < 6; };
@@ -257,7 +257,7 @@ test('the knight of the reserve is found by whoever goes behind the bar, and see
 });
 
 test('the regulars are spoken to from around them, over the bar too, and not from the other side of a wall', async () => {
-  const { hears } = await import('../client/people.js'), cast = JSON.parse(fs.readFileSync(new URL('../crates/server/data/characters.json', import.meta.url)));
+  const { hears } = await import('../client/people.js'), cast = JSON.parse(fs.readFileSync(new URL('../places/gif/characters.json', import.meta.url)));
   const idle = { act: ACTS.indexOf('idle') }, origin = (px, py, feet) => world.playerTrace([px, py, feet + 50], [px, py, feet - 20], 0);
   for (const { name, at: [x, y, z, yaw] } of cast) {
     let heard = 0;
@@ -274,7 +274,7 @@ test('the regulars are spoken to from around them, over the bar too, and not fro
 });
 
 test('no door swings through somebody who always stands at the same place', () => {
-  const cast = JSON.parse(fs.readFileSync(new URL('../crates/server/data/characters.json', import.meta.url))), leaves = [...new Doors(world).all.values()].flatMap((d) => d.leaves);
+  const cast = JSON.parse(fs.readFileSync(new URL('../places/gif/characters.json', import.meta.url))), leaves = [...new Doors(world).all.values()].flatMap((d) => d.leaves);
   for (const { name, at: [x, y, z] } of cast) for (const { pivot, mins, maxs } of leaves) {
     if (Math.abs(mins[2] - z) > 60) continue;
     const long = Math.hypot(maxs[0] - mins[0], maxs[1] - mins[1]), away = Math.hypot(x - pivot[0], y - pivot[1]);

@@ -1,0 +1,42 @@
+{
+  "people": 44,
+  "years": ["élève", "élève", "élève", ["doctorant", "doctorante"]],
+  "teachers": ["Prof d’automatique", "Prof de signal", "Prof d’électronique", "Prof de physique", "Prof de maths"],
+  "lines": ["rennes/lines.json", "school-lines.json"],
+  "day": [
+    { "name": "break", "minutes": 2 },
+    { "name": "class", "minutes": 3, "class": ["Amphi"] },
+    { "name": "lunch", "minutes": 4 },
+    { "name": "class", "minutes": 3, "class": ["Amphi"] },
+    { "name": "clubs", "minutes": 3 },
+    { "name": "evening", "minutes": 4, "home": true },
+    { "name": "morning", "minutes": 1.5 },
+    { "name": "class", "minutes": 1.5, "class": ["Amphi"] }
+  ],
+  "tastes": {
+    "student": {
+      "always": {
+        "Cafétéria": 3, "Foyer des élèves": 3, "Parvis": 2.5, "Bibliothèque": 2.5, "Hall": 2, "Jardin": 1.5, "Salles de cours": 0.5
+      },
+      "break": { "Cafétéria": 8, "Hall": 6, "Parvis": 3.5, "Jardin": 3.5 },
+      "class": { "class": 16, "Salle 218": 6, "Salle 221": 6 },
+      "lunch": { "Restaurant": 24, "Cafétéria": 8, "Jardin": 3.5 },
+      "clubs": { "Foyer des élèves": 6, "Gymnase": 9 },
+      "evening": { "Foyer des élèves": 6, "Parvis": 3.5, "Jardin": 3.5 },
+      "morning": { "Cafétéria": 8, "Parvis": 3.5 }
+    },
+    "teacher": {
+      "always": { "Cafétéria": 1.5, "Hall": 1.5, "Bibliothèque": 1.5, "Parvis": 1.5 },
+      "class": { "class": 4, "Salle 218": 4, "Salle 221": 4 },
+      "lunch": { "Restaurant": 6 }
+    }
+  },
+  "arrival": { "places": ["Parvis"], "least": 5, "last": 2 },
+  "habits": {
+    "Amphi": { "sits": 1, "teachers_sit": 0, "lesson": true },
+    "Salle 218": { "sits": 0.95, "lesson": true },
+    "Salle 221": { "sits": 0.95, "lesson": true },
+    "Restaurant": { "sits": 0.95 },
+    "Bibliothèque": { "sits": 0.8 }
+  }
+}

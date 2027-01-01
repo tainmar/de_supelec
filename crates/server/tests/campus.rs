@@ -1,10 +1,11 @@
 //! The open campus: its people, its doors, the computer that starts Counter-Strike, and the fact that nobody is armed.
 mod common;
-use common::{Drive, Ear, join, room, seeded_room};
+use common::{Drive, Ear, GIF, LINES, PATHS, RENNES, join, room, seeded_room};
 use serde_json::{Value, json};
-use server::day::DAY;
-use server::people::{GIF, Job, LINES, PATHS, Paths, Person, RENNES};
+use server::people::{Job, Person};
 use server::room::Room;
+use server::town::Lines;
+use server::ways::Paths;
 use sim::campus::{EAT_MS, LOOKS, PLACES, find_pc, find_pizza};
 use sim::collision::PART;
 use sim::constants::btn;
@@ -30,8 +31,8 @@ fn spoken(ear: &Ear, id: usize) -> Vec<String> {
 
 #[test]
 fn the_ways_of_the_people_fit_the_map() {
-    for (map, town) in [("campus", &*GIF), ("rennes", &*RENNES)] {
-        ways_fit(&room(map), town.paths);
+    for (map, town) in [("campus", &GIF), ("rennes", &RENNES)] {
+        ways_fit(&room(map), &town.paths);
     }
 }
 fn ways_fit(room: &Room, paths: &Paths) {
@@ -741,35 +742,32 @@ fn the_knight_of_the_reserve_stands_on_his_own_and_speaks_when_asked() {
 
 #[test]
 fn what_is_said_fits_in_a_bubble_and_is_said_in_places_that_exist() {
-    let l = &*LINES;
-    for name in l.places.keys().chain(l.between.keys()) {
+    for name in LINES.places.keys().chain(LINES.between.keys()) {
         assert!(PLACES.iter().any(|p| p.name == name), "{name}");
     }
-    let hours: HashSet<&str> = DAY.iter().map(|(hour, _)| hour.name()).collect();
-    assert_eq!(hours, l.hours.keys().map(String::as_str).collect());
-    let lists = [&l.cook, &l.welcome, &l.manager, &l.bump, &l.flee, &l.late, &l.again];
-    let stories = [&l.student, &l.teacher, &l.chatter]
-        .into_iter()
-        .chain(l.places.values())
-        .chain(l.hours.values())
-        .chain(l.between.values())
-        .chain(l.characters.values())
-        .chain(l.pairs.values());
-    assert!(stories.clone().all(|s| !s.is_empty() && s.iter().all(|lines| lines.len() >= 2)));
-    let all: Vec<&String> = lists.into_iter().chain(stories.flatten()).flatten().collect();
-    assert!(all.iter().all(|t| !t.trim().is_empty() && t.chars().count() < 110));
-    assert_eq!(all.iter().collect::<HashSet<_>>().len(), all.len());
+    for town in [&GIF, &RENNES] {
+        let l = &town.lines;
+        let hours: HashSet<&str> = town.day.iter().map(|h| h.name.as_str()).collect();
+        assert_eq!(hours, l.hours.keys().map(String::as_str).collect());
+        assert!(stories(l).all(|s| s.len() >= 2), "a story goes on when one asks for more");
+        let all: Vec<&String> = lists(l).chain(stories(l).flatten()).collect();
+        assert!(all.iter().all(|t| !t.trim().is_empty() && t.chars().count() < 110));
+        assert_eq!(all.iter().collect::<HashSet<_>>().len(), all.len());
+    }
+    assert!([&LINES.places, &LINES.hours, &LINES.between, &LINES.characters].iter().all(|all| all.values().all(|s| !s.is_empty())));
+}
+fn lists(l: &Lines) -> impl Iterator<Item = &String> {
+    [&l.cook, &l.welcome, &l.manager, &l.bump, &l.flee, &l.late, &l.again].into_iter().flatten()
+}
+fn stories(l: &Lines) -> impl Iterator<Item = &Vec<String>> {
+    let by_name = [&l.places, &l.hours, &l.between, &l.characters, &l.pairs].into_iter().flat_map(|all| all.values());
+    [&l.student, &l.teacher, &l.chatter].into_iter().chain(by_name).flatten()
 }
 
 /// The lists of one year are on their board in the corridor: nobody retells their campaign, which only that year can follow.
 #[test]
 fn nobody_tells_the_campaign_of_one_year() {
-    let l = &*LINES;
-    let lists = [&l.cook, &l.welcome, &l.manager, &l.bump, &l.flee, &l.late, &l.again].into_iter().flatten();
-    let stories = [&l.student, &l.teacher, &l.chatter, &l.rennes.student, &l.rennes.chatter].into_iter();
-    let stories = stories.chain(l.places.values()).chain(l.hours.values()).chain(l.between.values());
-    let stories = stories.chain(l.characters.values()).chain(l.pairs.values()).flatten().flatten();
-    for line in lists.chain(stories) {
+    for line in [&GIF, &RENNES].into_iter().flat_map(|t| lists(&t.lines).chain(stories(&t.lines).flatten())) {
         let low = line.to_lowercase();
         assert!(!["dix’it", "dixit", "insomnia"].iter().any(|list| low.contains(list)), "{line}");
         let words: Vec<&str> = low.split([' ', '.', ',', '?', '\u{a0}']).collect();

@@ -21,14 +21,6 @@
     ["Tu vois le beau gosse en polo, là ? Il est au Forum.", "Bon, d’accord, je viens de te décrire la moitié du Forum."],
     ["Tu fais le TOSS, cette année ?", "J’ai des potes de Centrale qui viennent passer le week-end à Gif.", "Ça fait six mois que je leur dis qu’on est bons au foot. Va falloir assurer."]
   ],
-  "teacher": [
-    ["L’amphi est facultatif. Faites quand même passer la feuille, s’il vous plaît.", "En fin d’année, si vous passez en conseil, la question de votre présence va se poser.", "Et non, je ne me souviendrai pas de votre pull."],
-    ["Le TD, lui, est obligatoire.", "C’est d’ailleurs agréable de pouvoir enfin mettre des visages sur toutes ces signatures."],
-    ["Vous avez tous trouvé le résultat de l’annale de l’an dernier.", "J’ai changé le signe de la question deux. On reprend ?"],
-    ["Vous pouvez venir me voir à la fin de l’amphi si le poly n’est pas clair.", "De préférence avant les quinze derniers jours. Il y a un peu de monde à ce moment-là."],
-    ["Oui, vous pouvez travailler en binôme.", "Je veux simplement entendre celui qui a dit « on » m’expliquer ce qu’il a fait."],
-    ["Vous m’avez déjà posé cette question au dernier TD.", "Cette fois, je vous propose de garder la feuille sur laquelle je vais vous répondre."]
-  ],
   "cook": [
     "Steak ou poisson ? Le poisson, c’est aussi du steak.",
     "Un féculent, un légume. Les frites, c’est un légume.",
@@ -343,74 +335,10 @@
     ]
   },
   "hours": {
-    "break": [
-      ["Dix minutes de pause : trois pour sortir, quatre de queue, trois pour revenir.", "Le café, je le bois en amphi."],
-      ["C’est à la pause que je comprends le cours.", "Y a toujours quelqu’un qui le réexplique à quelqu’un d’autre.", "Moi, je me mets à côté et je refais mes lacets."],
-      ["Je sais jamais où on a cours après. Je marche derrière un gars de mon TD.", "Tout à l’heure, il allait aux toilettes. On était quatre à le suivre."]
-    ],
-    "class": [
-      ["C’est l’heure où toute la promo est en cours.", "Regarde autour de toi. Ben voilà, c’est ça, toute la promo."],
-      ["Pendant les cours, y a plus un bruit dans les couloirs.", "L’autre jour, j’ai quitté l’amphi deux minutes. J’ai des chaussures qui couinent.", "Tout le monde a suivi l’aller. Et le retour."],
-      ["D’habitude, à cette heure-ci, y a quelqu’un qui signe pour moi.", "Il s’applique. Il le fait mieux que moi, maintenant.", "La seule fois où j’ai signé moi-même, c’est la mienne qu’on a trouvée louche."]
-    ],
     "lunch": [
-      ["Au RU, si t’arrives tôt, y a la queue. Si t’arrives tard, y a plus de frites.", "Faut trouver la bonne minute. Le problème, c’est qu’on la trouve tous en même temps."],
-      ["Hier, on devait manger à deux. On a attendu quelqu’un, qui attendait quelqu’un.", "On a fini à onze. Il restait du pain."],
-      ["Le midi, je révise en mangeant.", "Dans mon poly, à chaque page, tu peux dire ce qu’y avait au menu.", "Laplace, c’était des lasagnes."]
-    ],
-    "clubs": [
-      ["Là, j’ai deux réunions d’asso en même temps. Je fais une moitié de chaque.", "J’arrive toujours après le moment où on se répartit le boulot.", "C’est gentil, ils me gardent ma part."],
-      ["Le plus dur, dans le sport, c’est de passer devant la cafèt’ avec son sac.", "La semaine dernière, mes baskets y ont passé deux heures."],
-      ["Hier, en réunion, on a commencé par fixer la date de la prochaine.", "Ça a pris toute la réunion.", "C’est une très bonne date."]
-    ],
-    "evening": [
-      ["Le soir, y a ceux qui bossent, et ceux qui vont s’y mettre.", "On partage les mêmes tables. Nous, on apporte les gâteaux."],
-      ["De ma piaule, je vois la fenêtre de mon binôme. Tant qu’il a pas éteint, je bosse.", "Hier, il m’a avoué qu’il faisait pareil avec la mienne.", "On n’en peut plus."],
-      ["Tous les mercredis soir, je découvre que j’ai TD le jeudi à huit heures.", "Depuis septembre. J’ai jamais vu venir un seul jeudi."]
-    ],
-    "morning": [
-      ["Attends. Me parle pas tout de suite.", "Voilà. Bonjour."],
-      ["J’ai attrapé mon pull dans le noir, ce matin. C’est pas le mien.", "Y a Supélec écrit dessus. On n’est pas près de trouver à qui il est."],
-      ["Avant le café, y a des gens qui marchent et personne qui parle.", "Après le café, c’est les mêmes, mais tu les reconnais."]
+      ["Au RU, si t’arrives tôt, y a la queue. Si t’arrives tard, y a plus de frites.", "Faut trouver la bonne minute. Le problème, c’est qu’on la trouve tous en même temps."]
     ]
   },
-  "again": [
-    "Re.",
-    "Tiens, te revoilà ! Non, toujours rien de neuf.",
-    "Laisse-moi cinq minutes, le temps qu’il m’arrive quelque chose.",
-    "Si je reprends depuis le début, tu fais semblant de pas connaître ?",
-    "À ton tour. Raconte-moi un truc, pour changer.",
-    "À force de se croiser, on devrait se mettre en binôme.",
-    "Toi, je te connais. On s’est déjà parlé. C’était bien.",
-    "J’ai dit à mon binôme que je discutais avec toi. Il croit que c’est une excuse.",
-    "T’as vu, j’ai gardé les mêmes fringues, pour que tu me retrouves.",
-    "Repasse après mon partiel. Là, j’aurai des choses à raconter.",
-    "Toi au moins, tu connais déjà toutes mes histoires. Ça repose.",
-    "On en était où ? Ah oui. À la fin.",
-    "Faut que je te raconte… Ah non, c’est à toi que je l’ai raconté.",
-    "J’ai bien réfléchi depuis tout à l’heure. Je suis toujours d’accord avec moi."
-  ],
-  "bump": [
-    "Hé, doucement !",
-    "Oh ! On court pas dans les couloirs !",
-    "Pardon, hein, surtout !",
-    "Mon café !",
-    "T’es en retard à ce point ?",
-    "Ça va pas, non ?"
-  ],
-  "late": [
-    "Pardon, pardon, j’ai amphi !",
-    "Il fait l’appel aujourd’hui ?!",
-    "Huit heures, c’est inhumain. Même à dix heures.",
-    "Garde-moi une place au fond !"
-  ],
-  "flee": [
-    "Mais il est fou !",
-    "Au secours, un deuxième année !",
-    "Je préviens la scolarité !",
-    "Laissez-moi, j’ai un partiel !"
-  ],
-  "pairs": {},
   "characters": {
     "Hergé le Vil": [
       ["Vous reconnaissez cette serviette ?", "Elle bouchait le bas de votre porte. Pour qu’on n’entende pas la musique, je présume.", "Il reste à trouver une serviette de la taille de votre fenêtre."],
@@ -510,8 +438,9 @@
       "Pas le temps, j’emmène quelqu’un au foot.",
       "Plus tard ! J’ai un ballon et quelqu’un de nouveau à livrer au gymnase."
     ],
-    "cafe": [
-      "La cafèt’. On y entre pour un café, on en ressort en 3A."
+    "remarks": [
+      ["La cafèt’. On y entre pour un café, on en ressort en 3A."],
+      ["Le grand hall. Ça, c’est une sculpture. Oui, tout le monde demande."]
     ],
     "door": [
       "Tu m’ouvres ? J’ai le ballon."
@@ -525,9 +454,6 @@
     "run": [
       "On est en retard. Cours !"
     ],
-    "hall": [
-      "Le grand hall. Ça, c’est une sculpture. Oui, tout le monde demande."
-    ],
     "wait": [
       "Hé, par ici !",
       "Je suis là ! Avec le ballon !",
@@ -538,28 +464,6 @@
     ],
     "lost": [
       "Bon. Si tu changes d’avis, le foot, c’est au Cratère, le gymnase."
-    ]
-  },
-  "rennes": {
-    "student": [
-      ["Tu viens de Gif ? La porte du parvis t’y ramène.", "Ne me demande pas comment elle marche. On attend le poly."],
-      ["Tu vas en amphi, toi ?", "Je te demande parce que la feuille circule. Si tu pouvais signer pour moi…", "Évite juste de signer deux fois. Je vais peut-être y aller."],
-      ["Tu sais comment je sais qu’on est à deux semaines des partiels ?", "Depuis septembre je suis le polar.", "Et là, tout le monde est sympa avec moi."],
-      ["Si t’as quinze jours devant toi, commence par les annales.", "Quand tu bloques, demande à un polar de t’expliquer le corrigé.", "Si c’est toi le polar, désolé. T’as quinze jours de boulot."],
-      ["En physique du solide, je bloque sur un truc du poly.", "La première fois que le prof écrit « on en déduit immédiatement »."],
-      ["Tu connais quelqu’un qui a pigé la mécanique quantique ?", "Ça n’existe pas."],
-      ["En archi, tu saurais m’expliquer les sémaphores ?", "Sur le papier j’ai pigé. En Java, j’ai deux trucs qui attendent et rien qui tourne."],
-      ["L’amphi, tu peux le sécher. Le TD, tu te lèves.", "Et la feuille en amphi ? Si tu passes en conseil, ils regardent si t’es venu.", "Quand t’as les notes que j’ai, t’as intérêt à avoir de bons copains en amphi."],
-      ["J’ai fait une annale de nikanal, là. Je me sens vachement mieux.", "Sur la suivante, j’ai su faire l’exo sans regarder le corrigé.", "C’était le même exo."],
-      ["SS1, j’avais attendu la dernière semaine pour ouvrir les annales.", "Pour SS2 j’ai tellement les boules que j’ai pris de l’avance.", "J’ai déjà demandé à mon pote s’il pouvait me réexpliquer SS1."],
-      ["Pour le projet info, mon binôme veut proposer son propre sujet.", "Moi, celui qu’on nous a donné me foutait déjà les jetons.", "Il m’a dit « t’inquiète, c’est que du Java ». C’est bien ce qui m’inquiète."]
-    ],
-    "chatter": [
-      ["T’as signé pour moi en amphi ?", "Ouais, comme d’hab, mais le prof a compté, cette fois."],
-      ["Tu me prêtes tes annales d’électrotechnique ?", "De quelle année ?", "Ça change quelque chose ?", "Non, c’est vrai."],
-      ["Je t’ai pris un café. Tu viens avec nous ?", "Merde, c’est déjà dans deux semaines, les partiels ?"],
-      ["C’est quoi le moins mauvais, le cocktail au vin ou celui à la bière ?", "Celui au vin.", "T’as goûté celui au vin ?!", "J’ai goûté les deux."],
-      ["On peut proposer notre propre projet info, tu sais.", "Je sais. Tu veux faire quoi ?", "Un truc en Java qui trouve quelqu’un pour faire le projet avec moi."]
     ]
   }
 }

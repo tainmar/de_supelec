@@ -1,12 +1,12 @@
 //! What the students ask, and what they know of whoever they talk to: how they answered, and what they have just achieved.
-//! One answers with one of two or three words (client/answers.js). Everything is in data/questions.json: to add a question, a
-//! line there. What is known of a visitor is forgotten when they leave.
-use crate::people::{DOCTOR, People};
+//! One answers with one of two or three words (client/answers.js). Everything is in the file that the people.json of the place
+//! names: to add a question, a line there. What is known of a visitor is forgotten when they leave.
+use crate::people::People;
+use crate::town::Year;
 use serde::Deserialize;
 use sim::campus::TALK_REACH;
 use sim::math::V3;
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::LazyLock;
 
 /// How long one has to answer, in ms.
 const PATIENCE: f64 = 14_000.0;
@@ -17,6 +17,7 @@ const ANYWHERE: f64 = 0.3;
 const FAR: f64 = TALK_REACH + 60.0;
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Choice {
     pub say: String,
     /// what they reply, the first line at once
@@ -27,18 +28,20 @@ pub struct Choice {
 }
 
 #[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Question {
     /// the places it is asked in; anywhere when there is none
     #[serde(default)]
     pub at: Vec<String>,
-    /// about lectures, exams and Thursday nights: a doctoral student would not ask it
+    /// those who would not ask it, by their year: lectures, exams and Thursday nights are behind a doctoral student
     #[serde(default)]
-    pub pupils: bool,
+    pub not_by: Option<String>,
     pub ask: String,
     pub answers: Vec<Choice>,
 }
 
-#[derive(Deserialize)]
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Book {
     pub questions: Vec<Question>,
     /// to whoever does not answer
@@ -47,8 +50,22 @@ pub struct Book {
     pub deeds: BTreeMap<String, Vec<Vec<String>>>,
 }
 
-pub static BOOK: LazyLock<Book> =
-    LazyLock::new(|| serde_json::from_str(include_str!("../data/questions.json")).expect("data/questions.json"));
+impl Book {
+    /// places: those of the campus. years: what its students study. Stops at the first thing that is wrong, and says what.
+    pub fn check(&self, file: &str, places: &[&str], years: &[Year]) {
+        assert!(
+            self.questions.is_empty() || !self.silence.is_empty(),
+            "{file}: nobody has a word for a question without an answer"
+        );
+        for q in &self.questions {
+            let nobody = q.not_by.as_ref().filter(|year| !years.iter().any(|y| y.is(year)));
+            assert!(nobody.is_none(), "{file}: « {} » is not asked by « {} », and nobody is", q.ask, nobody.unwrap());
+            let lost = q.at.iter().find(|at| !places.contains(&at.as_str()));
+            assert!(lost.is_none(), "{file}: « {} » is asked where no place is called « {} »", q.ask, lost.unwrap());
+            assert!(q.answers.len() > 1, "{file}: « {} » has one answer, or none", q.ask);
+        }
+    }
+}
 
 pub struct Pending {
     /// who waits for an answer
@@ -83,7 +100,7 @@ impl People {
 
     /// They have just achieved that. It changes nothing but what one student says to them, once.
     pub fn heard_of(&mut self, player: u32, deed: &str) {
-        let Some((deed, _)) = BOOK.deeds.get_key_value(deed) else { return };
+        let Some((deed, _)) = self.town.book.deeds.get_key_value(deed) else { return };
         let visit = self.visits.entry(player).or_default();
         if visit.deeds.insert(deed) {
             visit.news.push(deed);
@@ -97,7 +114,7 @@ impl People {
             return None;
         }
         let deed = visit.news.remove(0);
-        Some(self.story(&BOOK.deeds[deed]))
+        Some(self.story(&self.town.book.deeds[deed]))
     }
 
     /// The last word on what a player had answered them, when they come back.
@@ -109,18 +126,19 @@ impl People {
     pub(crate) fn asks(&mut self, player: u32, i: usize, place: Option<&'static str>) -> bool {
         let asked = self.visits.get(&player).map(|v| &v.asked);
         let new = |k: &usize| asked.is_none_or(|a| !a.contains(k));
-        let doctor = self.all[i].name.contains(DOCTOR);
-        let all = || BOOK.questions.iter().enumerate().filter(|(_, q)| !(doctor && q.pupils));
+        let (name, questions) = (self.all[i].name, &self.town.book.questions);
+        let all =
+            || questions.iter().enumerate().filter(|(_, q)| q.not_by.as_ref().is_none_or(|year| !name.contains(year.as_str())));
         let here: Vec<_> =
             all().filter(|(k, q)| new(k) && place.is_some_and(|p| q.at.iter().any(|a| a == p))).map(|(k, _)| k).collect();
         let anywhere: Vec<_> = all().filter(|(k, q)| new(k) && q.at.is_empty()).map(|(k, _)| k).collect();
-        let janet = place == Some("Amphi Janet"); // where they talk of nothing but Janet
-        let k = [(here, HERE), (anywhere, if janet { 0.0 } else { ANYWHERE })].into_iter().find_map(|(some, luck)| {
+        let only = place.is_some_and(|p| self.town.speaks_only_of(p));
+        let k = [(here, HERE), (anywhere, if only { 0.0 } else { ANYWHERE })].into_iter().find_map(|(some, luck)| {
             let wants = !some.is_empty() && (self.chance)() < luck * self.curiosity;
             wants.then(|| some[((self.chance)() * some.len() as f64) as usize % some.len()])
         });
         let Some(k) = k else { return false };
-        let (question, until) = (&BOOK.questions[k], self.time + PATIENCE);
+        let (question, until) = (&questions[k], self.time + PATIENCE);
         let visit = self.visits.entry(player).or_default();
         visit.asked.insert(k);
         visit.pending = Some(Pending { person: i, question, until });
@@ -169,7 +187,7 @@ impl People {
         if !busy {
             self.wait_for(i, 0.0);
             if late {
-                self.speak(i, &BOOK.silence);
+                self.speak(i, &self.town.book.silence);
             }
         }
     }

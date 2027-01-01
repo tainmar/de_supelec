@@ -10,7 +10,7 @@ import fs from 'node:fs';
 import { parseMap } from '../../shared/mapdata.js';
 import { MAPS } from '../../shared/maps.js';
 import { World } from '../../shared/collision.js';
-import { OUTLINES, placeAt, placesOf } from '../../shared/places.js';
+import { OUTLINES, placeAt, placeOf, placesOf } from '../../shared/places.js';
 import { mulberry32 as rng } from '../../shared/sim.js';
 import { G, walkable } from './walkable.mjs';
 
@@ -327,9 +327,10 @@ function traffic(x, y, z) {
   return { near: Math.min(near, ASIDE), many: through.size };
 }
 // Not against those who always stand at the same place either.
-const ALWAYS_THERE = gif ? JSON.parse(fs.readFileSync(new URL('../../crates/server/data/characters.json', import.meta.url))).map(({ at }) => at) : [];
+const inPlaces = (name) => JSON.parse(fs.readFileSync(new URL(`../../places/${name}`, import.meta.url)));
+const { characters } = inPlaces(`${placeOf(id).id}/people.json`), ALWAYS_THERE = characters ? inPlaces(characters).map(({ at }) => at) : [];
 const besideOne = (x, y, z) => ALWAYS_THERE.some((c) => Math.hypot(c[0] - x, c[1] - y) < 60 && Math.abs(c[2] - z) < 40);
-// Whoever arrives has to see somebody: where one arrives (`town.arrival` in people.rs), a group stays in sight, further if need be.
+// Whoever arrives has to see somebody: where one arrives (`arrival` in people.json), a group stays in sight, further if need be.
 const ARRIVAL = ['Parvis', 'Entrée sud'];
 const arrivals = [...world.spawns[1], ...world.spawns[2]].map((e) => [...e.origin.slice(0, 2), e.origin[2] + 28]);
 const inSight = (a, [x, y, z]) => Math.hypot(a[0] - x, a[1] - y) < 1300

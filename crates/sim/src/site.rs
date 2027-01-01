@@ -19,6 +19,12 @@ fn read(file: &str) -> Value {
     })
 }
 
+/// A file that only the server reads, as places/README.md names it: `gif/people.json`, `maps/campus.paths.json`.
+pub fn data(name: &str) -> Option<&'static str> {
+    let files: &'static [(&str, &str)] = &include!(concat!(env!("OUT_DIR"), "/data.rs"));
+    files.iter().find(|(file, _)| *file == name).map(|(_, text)| *text)
+}
+
 /// What a list of a place holds: nothing when it has no such list.
 pub fn list(of: &'static Value, key: &str) -> impl Iterator<Item = &'static Value> {
     of[key].as_array().into_iter().flatten()

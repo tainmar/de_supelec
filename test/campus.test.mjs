@@ -154,6 +154,22 @@ test('nothing catches a player who slides along the wall of a residence corridor
   near(stroll(campus, [-7400, -1510, 98], [-8200, -1510, 98], [-8600, -1300, 98]), 62);
 });
 
+test('the rugby pitch behind residence I: one walks to it and between its posts, and nothing grows on it', () => {
+  near(stroll(campus, [-9000, -3400, 98], [-10300, -3400, 98], [-11700, -3600, 98], [-11700, -5600, 98]), 60);
+  const props = campus.map.entities.filter((e) => e.classname === 'env_prop').map((e) => ({ kind: e.kind, at: e.origin.split(' ').map(Number) }));
+  const posts = props.filter((p) => p.kind === 'rugbyPosts').map((p) => p.at), lines = props.filter((p) => p.kind === 'pitchLine').map((p) => p.at);
+  assert.equal(posts.length, 2);
+  assert.ok(Math.abs(Math.abs(posts[0][1] - posts[1][1]) / 39.37 - 95.5) < 1, 'as far apart as on the photos from above');
+  for (const [x, y] of posts) for (const side of [-110, 110]) {
+    const hit = campus.world.playerTrace([x + side, y - 60, 96], [x + side, y + 60, 96], 0);
+    assert.ok(hit.fraction < 1, `a player goes through the upright at ${x + side} ${y}`);
+  }
+  const [west, east] = [Math.min, Math.max].map((f) => f(...lines.map(([x]) => x))), [south, north] = [Math.min, Math.max].map((f) => f(...lines.map(([, y]) => y)));
+  const on = campus.map.entities.filter((e) => e.classname === 'env_tree').map((e) => e.origin.split(' ').map(Number)).filter(([x, y]) => x > west - 40 && x < east + 40 && y > south - 40 && y < north + 40);
+  assert.deepEqual(on, [], 'a tree stands on the pitch');
+  for (const [x, y] of lines) assert.equal(placeAt(PLACES, x, y, 60), 'Terrain de rugby');
+});
+
 test('no hole outdoors: whatever a player looks at is drawn', () => {
   const walk = reachable(campus, 48);
   assert.ok(walk.some(([x, y]) => x < -11000 && y > 4000), 'the far corner can be reached');

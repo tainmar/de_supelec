@@ -61,6 +61,34 @@ function outdoorBin(m) {
   m.use(DARK); m.turn([0, 0, 29], [[8, 0], [9.4, 0.4], [9.4, 2], [8, 2.4]], 24);
 }
 
+// Rugby posts: an H, its bar three metres up, its uprights 5.60 m apart. Painted white and nothing else, as on the photos from above.
+function rugbyPosts(m) {
+  m.use(WHITE);
+  for (const x of [-110, 110]) { m.tube([[x, 0, -4], [x, 0, 320]], 2.2, 12); m.turn([x, 0, 320], [[2.2, 0], [1.6, 1], [0, 1.4]], 12); }
+  m.tube([[-110, 0, 118], [110, 0, 118]], 1.9, 10);
+}
+
+// Small football goal, six metres by two: the frame and the two stays that hold it from behind. It has no net.
+function smallGoal(m) {
+  m.use(WHITE); m.tube([[-118, 0, -4], [-118, 0, 81], [118, 0, 81], [118, 0, -4]], 2.1, 10);
+  m.use(STEEL); for (const x of [-118, 118]) m.tube([[x, 1, 79], [x, 34, 0]], 0.9, 6);
+}
+
+// A line of chalk on the grass, along x. look: its length, and 'dashed'. The mower and the boots have worn it: its edges waver and
+// the grass comes through here and there.
+const CHALK = 1.1; // over the lawn, for the two not to flicker from afar
+function pitchLine(m, r, look) {
+  const [size, how] = look.split(' '), long = Number(size), step = how ? 79 : 60, n = Math.round(long / step);
+  m.use(WHITE);
+  let from = 3 + r() * 0.8;
+  for (let i = 0; i < n; i++) {
+    const to = 3 + r() * 0.8, x0 = (i / n - 0.5) * long, x1 = ((i + (how ? 0.5 : r() < 0.16 ? 0.86 : 1)) / n - 0.5) * long;
+    const [a, b, c, d] = [[x0, -from], [x1, -to], [x1, to], [x0, from]].map(([x, y]) => m.vertex([x, y, CHALK], [0, 0, 1]));
+    m.b.idx.push(a, b, c, a, c, d);
+    from = to;
+  }
+}
+
 export default {
   streetLamp: { name: 'Lampadaire', on: 'floor', far: true, looks: ['plain'], draw: streetLamp },
   globeLamp: { name: 'Lampadaire à boule', on: 'floor', far: true, looks: ['plain'], draw: globeLamp },
@@ -68,4 +96,7 @@ export default {
   flagpole: { name: 'Mât', on: 'floor', far: true, looks: ['plain'], draw: flagpole },
   assemblyPoint: { name: 'Point de rassemblement', on: 'floor', far: true, looks: ['plain'], draw: assemblyPoint },
   outdoorBin: { name: 'Poubelle de parvis', on: 'floor', far: true, looks: ['plain'], draw: outdoorBin },
+  rugbyPosts: { name: 'Poteaux de rugby', on: 'floor', far: true, looks: ['plain'], draw: rugbyPosts },
+  smallGoal: { name: 'But de foot à huit', on: 'floor', far: true, looks: ['plain'], draw: smallGoal },
+  pitchLine: { name: 'Ligne de terrain', on: 'floor', far: true, part: 2000, looks: ['504', '476', '504 dashed'], draw: pitchLine },
 };

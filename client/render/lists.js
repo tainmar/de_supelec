@@ -124,20 +124,39 @@ export function hangLists(group, anisotropy, light) {
   const far = PANELS.map((panel) => {
     const again = hang(panel, (c, w, h) => drawPanel(c, panel, w, h, logos));
     const ids = yearsOf(panel).flatMap(({ won, lost, open }) => open ?? [won, lost]).filter((id) => id && LISTS[id].logo);
-    // tells whether the network was cut, to be asked again
-    return { panel, load: () => Promise.all(ids.map(async (id) => {
-      if (logos.has(id)) return;
-      const r = await fetch(logoUrl(id)); // an image tag would not tell a cut network from a file that is wrong
-      if (!r.ok) throw new Error(`${id}: ${r.status}`);
-      logos.set(id, await createImageBitmap(await r.blob()));
-    })).catch((e) => { cutOrWrong(e)('a list logo is missing', e); return e instanceof TypeError; }).finally(again) };
+    return { panel, ids, again, retries: 0 };
   });
+  // Finish the whole panel even if one logo is missing. Only a failed transfer can be tried again.
+  const load = async ({ panel, ids, again, retries }) => {
+    const interrupted = [];
+    let changed = false;
+    await Promise.all(ids.map(async (id) => {
+      let blob;
+      try {
+        const r = await fetch(logoUrl(id));
+        if (!r.ok) throw new Error(String(r.status));
+        blob = await r.blob();
+      } catch (e) {
+        if (e instanceof TypeError) interrupted.push(id);
+        cutOrWrong(e)('a list logo is missing', id, e);
+        return;
+      }
+      try {
+        logos.set(id, await createImageBitmap(blob));
+        changed = true;
+      } catch (e) { console.warn('a list logo is unreadable', id, e); }
+    }));
+    if (changed) again();
+    // At most twice, after five then ten seconds, and only when the player is near.
+    if (interrupted.length && retries < 2) {
+      setTimeout(() => far.push({ panel, ids: interrupted, again, retries: retries + 1 }), 5000 * (retries + 1));
+    }
+  };
   return (eye) => {
     for (let i = far.length - 1; i >= 0; i--) {
-      const { panel: { x, y, z }, load } = far[i];
+      const { x, y, z } = far[i].panel;
       if (Math.hypot(eye.x - x, -eye.z - (y[0] + y[1]) / 2, eye.y - z[0]) < NEAR) {
-        const [panel] = far.splice(i, 1);
-        load().then((cut) => { if (cut) setTimeout(() => far.push(panel), 5000); });
+        load(far.splice(i, 1)[0]);
       }
     }
   };

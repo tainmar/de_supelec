@@ -259,6 +259,13 @@ const LINE: usize = 17;
 const SERVED_EVERY: f64 = 6000.0;
 /// People who walk keep that far from one another.
 const ROOM: f64 = 30.0;
+/// The least there is from the middle of whoever walks to the middle of somebody who stands still, of somebody else who walks, and
+/// of a friend.
+const BODY: f64 = 22.0;
+const PASSING: f64 = 18.0;
+const FRIENDS: f64 = 12.0;
+/// How far back whoever goes round somebody is pushed at most, at each step.
+const PUSHED_BACK: f64 = 2.0;
 /// Behind somebody they keep at least that much of their pace: nobody ever waits for somebody who waits for them.
 const SLOWEST: f64 = 0.12;
 
@@ -584,7 +591,7 @@ impl Person {
         let (wx, wy) = (x + ox * within, y + oy * within);
         let (ax, ay) = ((wx - self.x) * share, (wy - self.y) * share);
         // no faster aside than a step, except when put there
-        let most = if share < 1.0 { self.speed.unwrap_or(0.0).max(60.0) * DT + 3.0 } else { f64::INFINITY };
+        let most = if share < 1.0 { self.stride() } else { f64::INFINITY };
         let k = (most / hypot(&[ax, ay]).max(0.01)).min(1.0);
         self.x += ax * k;
         self.y += ay * k;
@@ -631,6 +638,11 @@ impl Person {
         [x, y, z, ASIDE]
     }
 
+    /// How much room there is on both sides of the way, that much further.
+    pub fn room_at(&mut self, distance: f64) -> f64 {
+        self.on(self.s + distance).free
+    }
+
     /// Are they at the end of their way?
     pub fn arrived(&self) -> bool {
         self.s >= self.length
@@ -657,6 +669,26 @@ impl Person {
         self.speed = Some(if self.arrived() { 0.0 } else { speed });
         self.follow(1.0 - exp(-DT * 9.0));
         self.keep_to_the_way();
+    }
+
+    // How far they can go at once.
+    fn stride(&self) -> f64 {
+        self.pace_now().max(60.0) * DT + 3.0
+    }
+
+    // Puts the body there, unless it is out of the way, and further out than where it is.
+    fn move_to(&mut self, x: f64, y: f64) {
+        self.on(self.s - 60.0);
+        let from = self.leg;
+        self.on(self.s);
+        let Some(Way { points, .. }) = &self.way else { return };
+        let out = |x: f64, y: f64| {
+            let Near { at, far, .. } = nearest(&points[from..=self.leg + 1], [x, y, self.z + 36.0]);
+            far - (at[3] - 2.0).max(0.0)
+        };
+        if out(x, y) <= out(self.x, self.y).max(0.0) {
+            (self.x, self.y) = (x, y);
+        }
     }
 
     // The body is a little behind on the way, and would cut its corners: not by more than the room there is.
@@ -1510,8 +1542,12 @@ impl People {
             let speed = before + (want - before) * 0.35;
             p.speed = Some(speed);
             p.s = (p.s + speed * DT).min(limit.max(p.s));
-            let yaw = p.yaw;
+            let (yaw, from) = (p.yaw, [p.x, p.y]);
             p.follow(1.0 - exp(-DT * 5.0));
+            if !p.queueing && !answering {
+                self.go_round(i, from);
+            }
+            let p = &mut self.all[i];
             p.act = if answering {
                 "talk"
             } else if speed > 120.0 {
@@ -1576,6 +1612,34 @@ impl People {
         if time > self.all[i].until {
             self.leave_unless_last(i);
         }
+    }
+
+    // Nobody walks through somebody: the body of whoever walks goes round the others, as far as the way has room. Hardly back: they
+    // could stay behind a group while their way goes on. from: where they were before this step.
+    pub(crate) fn go_round(&mut self, i: usize, from: [f64; 2]) {
+        let p = &self.all[i];
+        let (hx, hy) = (cos(p.yaw / DEG), sin(p.yaw / DEG));
+        let (mut x, mut y) = (p.x, p.y);
+        for (k, q) in self.all.iter().enumerate() {
+            let (dx, dy) = (x - q.x, y - q.y);
+            let d = hypot(&[dx, dy]);
+            if k == i || d >= BODY || (q.z - p.z).abs() > 40.0 {
+                continue;
+            }
+            let room = match q.pace_now() > 12.0 && q.walking() {
+                true if q.group == p.group => FRIENDS, // pushed further, they would lose each other
+                true => PASSING,
+                false => BODY,
+            };
+            // right behind them, on their right side
+            let (ux, uy) = if d > 1.0 { (dx / d, dy / d) } else { (hy, -hx) };
+            let out = (room - d).clamp(0.0, 6.0);
+            (x, y) = (x + ux * out, y + uy * out);
+        }
+        let back = (-(hx * (x - p.x) + hy * (y - p.y)) - PUSHED_BACK).max(0.0);
+        let (dx, dy) = (x + hx * back - from[0], y + hy * back - from[1]);
+        let k = (p.stride() / hypot(&[dx, dy]).max(0.01)).min(1.0);
+        self.all[i].move_to(from[0] + dx * k, from[1] + dy * k);
     }
 
     // Those in the way of somebody who walks: behind whoever goes the same way, aside of the others and when they run. Returns how much of

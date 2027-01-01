@@ -1,6 +1,6 @@
 //! The open campus: its people, its doors, the computer that starts Counter-Strike, and the fact that nobody is armed.
 mod common;
-use common::{Drive, Ear, join, room};
+use common::{Drive, Ear, join, room, seeded_room};
 use serde_json::{Value, json};
 use server::day::DAY;
 use server::people::{GIF, Job, LINES, PATHS, Paths, Person, RENNES};
@@ -85,6 +85,36 @@ fn everyone_is_somewhere_walks_smoothly_and_stays_out_of_the_walls() {
     }
     assert!((inside as f64) < 0.002 * looked as f64, "{inside} of {looked} positions are inside a wall");
     assert!(before.iter().zip(&from).filter(|(a, b)| far(a, b) > 300.0).count() > 15, "most went somewhere");
+}
+
+#[test]
+fn whoever_walks_goes_round_somebody_who_stands_in_their_way() {
+    let mut r = seeded_room("campus", 3);
+    join(&mut r, "Alice");
+    r.seconds(5.0);
+    let stands = find(&mut r, |p| p.posted.is_some()); // they stay where one puts them
+    let mut met = 0;
+    for i in 0..people(&mut r).len() {
+        let all = people(&mut r);
+        if !all[i].walking() || all[i].guide || all[i].queueing {
+            continue;
+        }
+        let wide = (0..6).all(|k| all[i].room_at(f64::from(k) * 30.0) > 45.0);
+        if !wide {
+            continue;
+        }
+        let [x, y, z, _] = all[i].further(110.0);
+        (all[stands].x, all[stands].y, all[stands].z) = (x, y, z);
+        let mut least = f64::INFINITY;
+        for _ in 0..64 * 4 {
+            r.step();
+            let all = people(&mut r);
+            least = least.min(hypot(&[all[i].x - x, all[i].y - y]));
+        }
+        met += usize::from(least < 60.0);
+        assert!(least > 20.0, "{} goes through somebody: {least:.0} from the middle of them", people(&mut r)[i].name);
+    }
+    assert!(met > 5, "only {met} have met them");
 }
 
 #[test]

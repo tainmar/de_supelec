@@ -1513,6 +1513,48 @@ export const SCENARIOS = {
     await phone.until(() => !!document.pointerLockElement, { seconds: 10 }); // and the campus takes it back
   },
 
+  // On a slow network, the button of the home page shows before the game has come: it hears already, and the name one types stays.
+  async early(phone, { shot }) {
+    const held = [];
+    let way = 'hold';
+    await phone.context.route('**/client/main.js', async (route) => {
+      if (way === 'hold') await new Promise((come) => held.push(come));
+      await (way === 'cut' ? route.abort() : route.continue()).catch(() => {});
+    });
+    const again = async () => {
+      held.length = 0;
+      await phone.page.goto('about:blank');
+      await phone.page.goto(`${phone.server.url}/?debug=1`, { waitUntil: 'commit' });
+      await phone.page.waitForSelector('#campusBtn');
+      for (let t = 0; t < 500 && !held.length; t++) await sleep(10);
+      assert.equal(held.length, 1, 'the game waits');
+    };
+    await again();
+    await phone.page.fill('#nameInput', 'Pressé');
+    await phone.page.tap('#campusBtn');
+    assert.match(await phone.page.textContent('#campusBtn'), /instant/, 'the button says that it has heard');
+    await shot('heard');
+    way = 'come';
+    held[0]();
+    await phone.until(() => window.__S?.stroll && window.__S.mapReady && window.__S.pred, { seconds: 120, ms: 4 });
+    assert.equal(await phone.page.evaluate(() => window.__S.roster.get(window.__S.myId)?.name), 'Pressé');
+    // the network goes: the button loads the page again
+    way = 'hold';
+    await again();
+    await phone.page.fill('#nameInput', 'Tenace');
+    await phone.page.tap('#campusBtn');
+    way = 'cut';
+    held[0]();
+    await phone.page.waitForFunction(() => /réseau/.test(document.getElementById('lobbyMsg').textContent));
+    await shot('cut');
+    assert.equal(await phone.page.textContent('#campusBtn'), 'Entrer sur le campus');
+    way = 'come';
+    await Promise.all([phone.page.waitForEvent('load'), phone.page.tap('#campusBtn')]);
+    await phone.until(() => !!window.__S);
+    assert.equal(await phone.page.inputValue('#nameInput'), 'Tenace');
+    phone.problems = phone.problems.filter((p) => !/ERR_FAILED/.test(p)); // the file that was cut
+  },
+
   // White is white, whatever the light that the floor sends up: the ceiling of the cafeteria was khaki. Low quality has its own.
   async white(phone, { shot, note }) {
     const low = await Phone.open(phone.context.browser(), phone.server, { quality: 'low' });

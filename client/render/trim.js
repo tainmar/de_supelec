@@ -41,7 +41,7 @@ const close = (a, b, d = 0.3) => Math.abs(a - b) < d;
 // The faces of the map: walls, floors, ceilings. a0, a1: ends of a wall along the way it runs; out: where its plane is.
 function readFaces(map) {
   const { faceInts: I, faceFloats: F, verts } = map, { firstface, numfaces } = map.models[0], walls = [], floors = [], ceilings = [];
-  const names = map.textures.map((t) => (isSky(t.name) || isTransparentName(t.name) || ['bark', 'treeline', 'hedge'].includes(t.name) ? null : baseTextureName(t.name)));
+  const names = map.textures.map((t) => (isSky(t.name) || isTransparentName(t.name) || ['bark', 'treeline', 'hedge', 'hedge_red'].includes(t.name) ? null : baseTextureName(t.name)));
   for (let fi = firstface; fi < firstface + numfaces; fi++) {
     const o = fi * FACE_INTS, q = fi * FACE_FLOATS, name = names[I[o + 2]], count = I[o + 1], up = F[q + 2];
     if (!name || (Math.abs(up) > 0.1 && Math.abs(up) < 0.9)) continue;

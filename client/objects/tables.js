@@ -54,7 +54,39 @@ function desk(m, r, look = '45x42') {
   if (r() < 0.6) cup(m, r, w - 8, -d + 8, 29);
 }
 
+// Round table of a reading room: its top cut in sectors of two greys, blue panels under it on half of its edge.
+function sectors(m, r) {
+  const k = 27, turn = r() * 0.8;
+  m.use(C.grey); m.turn([0, 0, 0], [[0, 27.4], [k - 0.6, 27.4], [k, 27.9], [k, 28.5], [k - 0.5, 28.9], [0, 28.9]], 32);
+  for (let i = 0; i < 8; i++) {
+    m.use(C[i % 2 ? 'slate' : 'slatePale']);
+    m.sheet((u, v) => { const a = turn + ((i + u) * Math.PI) / 4; return [Math.cos(a) * (0.5 + v * (k - 1.1)), Math.sin(a) * (0.5 + v * (k - 1.1)), 29]; }, 4, 1);
+    m.sheet((u, v) => { const a = turn + ((i + 1 - u) * Math.PI) / 4; return [Math.cos(a) * (0.5 + v * (k - 1.1)), Math.sin(a) * (0.5 + v * (k - 1.1)), 29]; }, 4, 1);
+  }
+  for (const i of [0, 1, 4, 5]) { // a panel, and the grey upright beside it
+    const at = (j) => [Math.cos(turn + (j * Math.PI) / 4) * 22, Math.sin(turn + (j * Math.PI) / 4) * 22], [a, b] = [at(i), at(i + 1)];
+    m.use(C.panelBlue); m.sheet((u, v) => [a[0] + (b[0] - a[0]) * u, a[1] + (b[1] - a[1]) * u, 4 + v * 23], 1, 1, { both: true });
+    m.use(C.grey); for (const [x, y] of [a, b]) m.tube([[x, y, 0], [x, y, 27.4]], 1.1, 8);
+  }
+  for (const a of [0.3, 2.3, 4.2]) if (r() < 0.6) work(m, r, Math.cos(a + turn) * 15, Math.sin(a + turn) * 15, 29.1);
+}
+
+// Table football: a wooden box on legs, eight bars across it, players in two colours.
+function foosball(m, r) {
+  m.use(C.barwood);
+  for (const s of [-1, 1]) { m.block([-29, s * 14 - 1, 24], [29, s * 14 + 1, 36], 0.4); m.block([s * 29 - 1, -15, 24], [s * 29 + 1, 15, 36], 0.4); for (const y of [-12, 12]) m.block([s * 26 - 2, y - 2, 0], [s * 26 + 2, y + 2, 24], 0.4); }
+  m.use(C.book3); m.block([-28, -13, 28], [28, 13, 29], 0.1, { fine: 1 });
+  for (let i = 0; i < 8; i++) {
+    const x = -24.5 + i * 7, side = [0, 0, 1, 0, 1, 0, 1, 1][i], n = [1, 2, 3, 5, 5, 3, 2, 1][i], slide = (r() - 0.5) * 4, out = side ? 1 : -1;
+    m.use(STEEL); m.tube([[x, -21 + slide, 34], [x, 21 + slide, 34]], 0.4, 6);
+    m.use(C.black); m.tube([[x, out * 21 + slide, 34], [x, out * 25 + slide, 34]], 0.9, 8);
+    m.use(C[side ? 'book2' : 'book1']); for (let k = 0; k < n; k++) { const y = slide + (k - (n - 1) / 2) * (22 / Math.max(2, n)); m.block([x - 0.8, y - 1, 30], [x + 0.8, y + 1, 36.4], 0.3, { fine: 1 }); }
+  }
+}
+
 export default {
+  sectors: { name: 'Table ronde à secteurs', on: 'floor', looks: [''], draw: sectors, top: () => [40, 40] },
+  foosball: { name: 'Baby-foot', on: 'floor', looks: [''], draw: foosball },
   table: { name: 'Table à manger', on: 'floor', looks: ['98x54', '70x40', '98x54 travail', '70x40 travail'], draw: table, top: sizes },
   coffee: { name: 'Table basse', on: 'floor', looks: [''], draw: coffee },
   desk: { name: "Bureau d'étudiant", on: 'wall', afar: 500, looks: ['36x25', '45x42', '45x42 vide'], draw: desk, top: sizes },

@@ -9,6 +9,9 @@ const JACKETS = ['book2', 'black', 'book1', 'terracotta', 'fabricBlue', 'kerb', 
 
 // Moulded seat and back on a frame of steel tubes, its back towards +y. look: material of the shell.
 function seat(m, r, look = 'oak') {
+  const [model, color, more] = look.split(' ');
+  if (model === 'tip') return theatreSeat(m, C[color], more);
+  if (model === 'office') return officeSeat(m, r, color === 'red' ? C.leadRed : C.labBlue);
   m.use(C[look] ?? look);
   const dish = ([x, y, z]) => [x, y, z + (x / 8) ** 2 * 0.5 - (y < -4 ? (y + 4) ** 2 * 0.07 : 0) + (y > 4 ? (y - 4) ** 2 * 0.06 : 0)];
   m.block([-8, -8, 16.7], [8, 7, 17.4], 0.34, { fine: 1, bend: dish });
@@ -22,6 +25,30 @@ function seat(m, r, look = 'oak') {
   m.tube([[-6.4, -4, 16.2], [6.4, -4, 16.2]], 0.36, 6);
   m.use(C.black);
   for (const [x, y] of [[-7.6, -7.2], [7.6, -7.2], [-7.6, 8.4], [7.6, 8.4]]) m.turn([x, y, 0], [[0.6, 0], [0.6, 0.9], [0.45, 1.1]], 7);
+  if (r() < 0.07) jacket(m, r);
+}
+
+// Padded seat of a lecture theatre, fixed to the step, its back towards +y. more: 'tablet', the small white table on its arm.
+function theatreSeat(m, color, more) {
+  const lean = (y) => ([x, q, z]) => [x, q + Math.max(0, z - 16) * 0.2 + y, z];
+  m.use(color);
+  m.block([-9.6, -8, 14.6], [9.6, 7.4, 17.8], 1.2, { fine: 1 });
+  // its back is round at the top. s: from one side (-1) to the other (1); v: from the bottom to the top
+  const wide = (v) => 9.9 * Math.sqrt(1 - Math.max(0, (v - 0.55) / 0.45) ** 2.6 * 0.8), on = (y, s, v) => lean(0)([s * wide(v), y + Math.cos((s * Math.PI) / 2) * 0.9, 17 + v * 20]);
+  m.sheet((u, v) => on(6, u * 2 - 1, v), 4, 6);
+  m.use(C.black); m.sheet((u, v) => on(8, 1 - u * 2, v), 4, 6);
+  m.sheet((u, k) => on(6 + k * 2, u < 0.4 ? -1 : u > 0.6 ? 1 : (u - 0.5) * 10, u < 0.4 ? u / 0.4 : u > 0.6 ? (1 - u) / 0.4 : 1), 10, 1, { both: true });
+  m.block([-1.6, 1, 0], [1.6, 8, 14.6], 0.3, { fine: 1 });
+  m.block([10.1, -5, 23.6], [11.3, 9, 25], 0.3, { fine: 1 }); m.block([10.3, 5.4, 12], [11.1, 8.4, 23.6], 0.2, { fine: 1 });
+  if (more) { m.use(WHITE); m.block([-8, -13, 25.2], [11.2, -2, 25.9], 0.2, { fine: 1 }); }
+}
+
+// Black padded back on a frame of black tubes, a seat in colour.
+function officeSeat(m, r, color) {
+  m.use(color); m.block([-9, -8.6, 15.8], [9, 8, 18.4], 1, { fine: 1 });
+  m.use(C.black);
+  m.block([-8.6, 7.6, 23], [8.6, 9, 36], 0.8, { fine: 1, bend: ([x, y, z]) => [x, y - (x / 9) ** 2 * -1.2 + (z - 23) * 0.12, z] });
+  for (const s of [-1, 1]) { m.tube([[s * 8.6, -8, 0], [s * 8, -6.6, 15.6], [s * 8, 7, 15.6]], 0.45, 6, 1.6); m.tube([[s * 8.6, 9, 0], [s * 7.4, 7.6, 16], [s * 7, 9.4, 30]], 0.45, 6, 1.6); }
   if (r() < 0.07) jacket(m, r);
 }
 
@@ -131,11 +158,11 @@ function stack(m, r, look = '82x36x94') {
 }
 
 // Desk of the librarian, who sits on the side of +y.
-function counter(m, r) {
+function counter(m, r, look) {
   m.use(WHITE); m.block([-75, -13, 3], [75, 13, 40], 0.3, { fine: 1 });
   m.use(C.black); m.block([-74, -11.5, 0], [74, 12, 3], 0.1, { fine: 1 });
-  m.use('oak'); for (let i = 0; i < 5; i++) m.block([-74.6 + i * 30, -13.8, 3.6], [-45.4 + i * 30, -12.6, 39.6], 0.3, { fine: 1 });
-  m.block([-81, -17, 40], [81, 17, 43], 0.8);
+  m.use(look === 'blanc' ? WHITE : 'oak'); for (let i = 0; i < 5; i++) m.block([-74.6 + i * 30, -13.8, 3.6], [-45.4 + i * 30, -12.6, 39.6], 0.3, { fine: 1 });
+  m.use('oak'); m.block([-81, -17, 40], [81, 17, 43], 0.8); if (look === 'blanc') { for (const s of [-1, 1]) m.block([s * 75 - 1.2, -14.2, 0], [s * 75 + 1.2, 13.4, 40], 0.3, { grain: 2 }); m.use(WHITE); m.block([-79.5, -15.5, 42.8], [79.5, 15.5, 43.3], 0.1, { fine: 1 }); }
   m.raise(43);
   m.use(C.black);
   m.block([-6, 2, 0], [6, 9, 0.6], 0.25); m.block([-1.2, 3, 0.4], [1.2, 4.4, 8], 0.4, { fine: 1 });
@@ -153,9 +180,9 @@ function counter(m, r) {
 export const sizes = (look) => look.split(' ')[0].split('x').map(Number);
 
 export default {
-  seat: { name: 'Chaise d’école', on: 'floor', looks: ['oak', 'shellOrange', 'shellGreen', 'shellBlue'], draw: seat },
+  seat: { name: 'Chaise d’école', on: 'floor', looks: ['oak', 'shellOrange', 'shellGreen', 'shellBlue', 'office red', 'office blue', 'tip mauve', 'tip wine', 'tip mauve tablet'], draw: seat },
   lecture: { name: 'Table d’amphi', on: 'floor', looks: ['110x24', '83x24', '69x24'], draw: lecture, top: sizes },
   reading: { name: 'Table de lecture', on: 'floor', looks: ['120x58'], draw: reading, top: sizes },
   stack: { name: 'Rayonnage', on: 'floor', afar: 220, part: 400, looks: ['82x36x94', '89x19x94'], draw: stack },
-  counter: { name: 'Bureau de la bibliothèque', on: 'floor', looks: [''], draw: counter },
+  counter: { name: 'Bureau de la bibliothèque', on: 'floor', looks: ['', 'blanc'], draw: counter },
 };

@@ -159,6 +159,15 @@ Object.assign(PHOTO, {
   ren_brown: { id: 'paint', size: 90, tint: [0.115, 0.085, 0.07], normal: 0.5, wear: 0.06, gloss: 1.2 },
 });
 
+// The campus by the lake.
+Object.assign(PHOTO, {
+  lino_brown: { id: 'darkFloor', size: 192, tint: [0.72, 0.43, 0.29], normal: 0.4, wear: 0.15, gloss: 1.2, f0: 0.1 },
+  stone_beige: { id: 'darkFloor', size: 128, tint: [3.5, 2.75, 2.05], normal: 0.35, wear: 0.15, gloss: 1.2, f0: 0.1 }, // polished slabs
+  panel_tan: { id: 'paint', size: 90, tint: [0.66, 0.46, 0.27], normal: 0.4, wear: 0.06 },
+  brick_dark: { id: 'paint', size: 90, tint: [0.33, 0.1, 0.065], normal: 0.5, wear: 0.05 },
+  paint_blue: { id: 'paint', size: 90, tint: [0.045, 0.1, 0.36], normal: 0.5, wear: 0.06 },
+});
+
 // Drawn textures that borrow the grain of a photo: its relief, and its light and dark.
 const plastered = { id: 'plaster', size: 110, amount: 0.7 }, concrete = { id: 'Concrete034', size: 120, amount: 1 }, tarmac = { id: 'asphalt', size: 90, amount: 0.8 };
 export const GRAIN = {
@@ -167,7 +176,7 @@ export const GRAIN = {
   rez_white: { ...plastered, amount: 0.35, wear: 0.07 }, rez2_win: plastered, rez2_bay: plastered, rez2_side: plastered,
   sign_south: { id: 'precast', size: 126, amount: 0.6, wear: 0.2 },
   poly_floor: { ...concrete, amount: 0.35 }, poly_base: { ...concrete, amount: 0.3 },
-  ren_white: { ...plastered, amount: 0.2, wear: 0.05 }, ren_pave: { ...concrete, amount: 0.7 }, ren_schist: { ...concrete, amount: 1 },
+  ren_white: { ...plastered, amount: 0.2, wear: 0.05 }, gravel_washed: { ...concrete, amount: 0.8 }, ren_pave: { ...concrete, amount: 0.7 }, ren_schist: { ...concrete, amount: 1 },
   sand: { id: 'gravel', size: 60, amount: 0.35 }, tk_fabric: concrete, carrelage: { ...concrete, amount: 0.4 },
 };
 

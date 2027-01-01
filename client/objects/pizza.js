@@ -232,9 +232,9 @@ function bench(m) {
 }
 
 // Round-cornered table of the cafeteria on a single leg, with what is left of a lunch.
-function bistro(m, r) {
+function bistro(m, r, look) {
   m.use(C.black); m.block([-24, -13, 28], [24, 13, 28.9], 0.45);
-  m.use(WHITE); m.block([-23.8, -12.8, 28.7], [23.8, 12.8, 29.5], 0.3);
+  m.use(look === 'jaune' ? C.cheese : WHITE); m.block([-23.8, -12.8, 28.7], [23.8, 12.8, 29.5], 0.3);
   m.use(C.black);
   m.turn([0, 0, 0], [[0, 0], [10.6, 0], [10.8, 0.5], [9, 1], [2.4, 1.7], [1.6, 3], [1.5, 26], [4, 27.6], [4, 28], [0, 28]], 26);
   for (const x of [-11, 11]) {
@@ -262,7 +262,7 @@ export default {
   bar: { name: 'Comptoir', on: 'floor', looks: ['96.7x36x41'], draw: bar },
   till: { name: 'Caisse', on: 'floor', looks: [''], draw: till },
   standing: { name: 'Mange-debout', on: 'floor', afar: 300, looks: [''], draw: standing },
-  bistro: { name: 'Table de cafétéria', on: 'floor', looks: [''], draw: bistro, top: () => [48, 26] },
+  bistro: { name: 'Table de cafétéria', on: 'floor', looks: ['', 'jaune'], draw: bistro, top: () => [48, 26] },
   bench: { name: 'Banquette verte', on: 'wall', looks: [''], draw: bench },
   litter: { name: 'Poubelle de couloir', on: 'floor', looks: ['paintRed 16x45', 'inox 18x31'], draw: litter },
   sorting: { name: 'Borne de tri', on: 'floor', looks: [''], draw: sorting },

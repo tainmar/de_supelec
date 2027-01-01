@@ -11,6 +11,8 @@ PALETTE.push(
   [[212, 138, 28], 0.12, 0, 'beer'], [[142, 84, 44], 0.5, 0, 'barwood'], [[86, 48, 27], 0.55, 0, 'bardark'], [[172, 112, 62], 0.3, 0, 'bartop'], [[118, 66, 42], 0.62, 0, 'lounge'], [[96, 54, 36], 0.66, 0, 'lounge2'],
   [[92, 96, 104], 0.8, 0, 'stagetop'], [[142, 144, 148], 0.8, 0, 'scuff'], [[164, 168, 172], 0.42, 0.6, 'galva'], [[26, 26, 29], 0.6, 0, 'casing'], [[206, 196, 176], 0.45, 0, 'laminate'], [[150, 194, 226], 0.3, 0, 'fabricSky'],
   [[182, 184, 186], 0.28, 0.75, 'kegsteel'], [[206, 164, 72], 0.25, 0.85, 'cymbal'], [[112, 20, 24], 0.2, 0, 'drumred'], [[148, 164, 172], 0.5, 0, 'partition'], [[70, 98, 118], 0.5, 0, 'partdoor'], [[52, 54, 60], 0.95, 0, 'foamdark'], [[196, 206, 212], 0.05, 0.2, 'water'], [[176, 190, 196], 0.12, 0.3, 'mirror'],
+  // seats of a lecture theatre and the round tables of a reading room
+  [[166, 152, 166], 0.9, 0, 'mauve'], [[112, 22, 32], 0.9, 0, 'wine'], [[72, 82, 88], 0.45, 0, 'slate'], [[86, 97, 103], 0.45, 0, 'slatePale'], [[40, 62, 122], 0.5, 0, 'panelBlue'],
 );
 export const [WHITE, DARK, , STEEL, , RIM, RUBBER, RED, , , , LEAF, LEAF2] = PALETTE.map((_, i) => i);
 export const C = Object.fromEntries(PALETTE.map((p, i) => [p[3], i]).filter(([name]) => name));

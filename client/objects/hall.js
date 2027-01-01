@@ -46,8 +46,8 @@ function board(m, r, look = '70x69x28 fabricBlue') {
 
 // Papers pinned side by side on a wall at +y. look: width x height.
 function notices(m, r, look = '172x44') {
-  const [w, h] = look.split('x').map(Number), W = w / 2;
-  m.use('fabricGreen'); m.block([-W, -0.4, 0], [W, 0, h], 0);
+  const [size, cork] = look.split(' '), [w, h] = size.split('x').map(Number), W = w / 2;
+  m.use(cork ? C.card : 'fabricGreen'); m.block([-W, -0.4, 0], [W, 0, h], 0);
   for (let x = -W + 4; x < W - 14;) { const pw = 13 + r() * 14, ph = Math.min(h - 6, pw * (0.95 + r() * 0.5)); if (x + pw > W - 2) break; print(m, r, x + pw / 2, -0.4, h / 2 + (r() - 0.5) * (h - ph - 5), pw, ph, -1); x += pw + 2.5 + r() * 5; }
 }
 
@@ -235,7 +235,7 @@ function balls(m, r) {
 
 export default {
   board: { name: 'Panneau d’exposition', on: 'floor', looks: ['70x69x28 fabricBlue', '70x69x28 fabricGrey', '109x64x26 fabricRed', '70x69x28 cadre'], draw: board },
-  notices: { name: 'Vitrine d’affichage', on: 'hung', looks: ['172x44', '150x44', '110x44'], draw: notices },
+  notices: { name: 'Vitrine d’affichage', on: 'hung', looks: ['172x44', '150x44', '110x44', '150x44 liege'], draw: notices },
   stall: { name: 'Table d’association', on: 'floor', afar: 500, looks: ['robot', 'labo', 'tracts', 'coupes'], draw: stall },
   lecturer: { name: 'Bureau du professeur', on: 'floor', looks: [''], draw: lecturer },
   podium: { name: "Table d'intervenants", on: 'floor', looks: [''], draw: podium },

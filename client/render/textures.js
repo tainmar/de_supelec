@@ -1143,8 +1143,51 @@ const RENNES = {
   },
 };
 
+// Another school by a lake, from the same architects' years: bands of brown windows, a gym floor with every game drawn on it, slotted wood.
+const LAKESIDE = {
+  // eight panes in dark brown frames, a transom under the top; one has its blind half down, another a little
+  panes_dark(c, w, h) {
+    const n = 8, a = w / n, e = w / 144; c.fillStyle = '#241c17'; c.fillRect(0, 0, w, h);
+    for (let i = 0; i < n; i++) {
+      const g = c.createLinearGradient(i * a, 0, (i + 1) * a, h); g.addColorStop(0, i % 3 ? '#35414a' : '#3d4851'); g.addColorStop(0.5, '#2a333a'); g.addColorStop(1, i % 2 ? '#1f272d' : '#252e35');
+      for (const [y, tall] of [[e, h * 0.2], [h * 0.2 + 2 * e, h * 0.8 - 3 * e]]) { c.fillStyle = g; c.fillRect(i * a + e / 2, y, a - e, tall); }
+      const blind = [0, 0, 0.34, 0, 0, 0, 0.12, 0][i]; c.fillStyle = 'rgba(178,176,166,0.5)'; if (blind) c.fillRect(i * a + e / 2, h * 0.2 + 2 * e, a - e, h * blind);
+    }
+  },
+  // handball 40 x 20 m in yellow, basket in white and black across and along it, volleyball in red: one picture for the whole floor
+  court_hall(c, w, h, s) {
+    noiseFill(c, w, h, hex('#7498bb'), 0.07, s, 10, 4);
+    const m = h / 40, x0 = w / 2, y0 = h / 2, X = (x) => x0 + x * m, Y = (y) => y0 + y * m, thick = m * 0.07;
+    const line = (color, ...p) => { c.strokeStyle = color; c.lineWidth = thick; c.beginPath(); p.forEach(([x, y], i) => (i ? c.lineTo(X(x), Y(y)) : c.moveTo(X(x), Y(y)))); c.stroke(); };
+    const box = (color, a, b, d, e) => line(color, [a, b], [d, b], [d, e], [a, e], [a, b], [d, b]);
+    const ring = (color, x, y, k, from = 0, to = Math.PI * 2) => { c.strokeStyle = color; c.lineWidth = thick; c.beginPath(); c.arc(X(x), Y(y), k * m, from, to); c.stroke(); };
+    const yellow = '#e6c33a', red = '#b8402f', white = '#eceae0', black = '#23262a', W = 8.9, L = 19.5;
+    for (const y of [-12.2, 0, 12.2]) { box(red, -W + 0.3, y - 4.5, W - 0.3, y + 4.5); line(red, [0, y - 4.5], [0, y + 4.5]); line(red, [-3, y - 4.5], [-3, y + 4.5]); line(red, [3, y - 4.5], [3, y + 4.5]); }
+    box(yellow, -W, -L, W, L); line(yellow, [-W, 0], [W, 0]);
+    for (const k of [-1, 1]) {
+      const end = k * L; c.strokeStyle = yellow; c.lineWidth = thick; c.beginPath(); // the area of the goal: two quarters of a circle and a straight line
+      if (k < 0) { c.arc(X(-1.5), Y(end), 6 * m, Math.PI, Math.PI / 2, true); c.arc(X(1.5), Y(end), 6 * m, Math.PI / 2, 0, true); } else { c.arc(X(-1.5), Y(end), 6 * m, Math.PI, Math.PI * 1.5); c.arc(X(1.5), Y(end), 6 * m, Math.PI * 1.5, 0); } c.stroke();
+      c.setLineDash([m * 0.3, m * 0.3]); line(yellow, [-5, end - k * 8.6], [5, end - k * 8.6]); c.setLineDash([]); line(yellow, [-0.5, end - k * 7], [0.5, end - k * 7]);
+    }
+    for (const y of [-9.15, 9.15]) { // two basketball courts across
+      box(white, -W + 0.1, y - 6.6, W - 0.1, y + 6.6); line(white, [0, y - 6.6], [0, y + 6.6]); ring(white, 0, y, 1.8);
+      for (const k of [-1, 1]) { const a = k * (W - 0.1); box(black, a, y - 2.45, a - k * 5.8, y + 2.45); ring(black, a - k * 5.8, y, 1.8); }
+    }
+  },
+  // a board of pale wood: rows of short slots in its upper two thirds, small holes under
+  panel_slots(c, w, h, s) {
+    G.wood(c, w, h, s, hex('#c9a25c'), 1, true); c.fillStyle = 'rgba(58,38,18,0.8)';
+    for (let j = 0; j < 30; j++) for (let i = 0; i < 5; i++) if (j % 10 !== 9) c.fillRect(w * (0.13 + i * 0.155), h * (0.05 + j * 0.0205), w * 0.1, Math.max(1, h * 0.006));
+    c.fillStyle = 'rgba(58,38,18,0.55)'; for (let j = 0; j < 12; j++) for (let i = 0; i < 20; i++) c.fillRect(w * (0.1 + i * 0.042), h * (0.72 + j * 0.02), Math.max(1, w / 130), Math.max(1, w / 130));
+    c.fillStyle = 'rgba(70,44,22,0.7)'; c.fillRect(0, h * 0.68, w, Math.max(1, h / 150));
+  },
+  hedge_red: (c, w, h, s) => G.leaves(c, w, h, s, hex('#7a3038')),
+  lake(c, w, h, s) { noiseFill(c, w, h, hex('#4c6470'), 0.2, s, 9, 5, hex('#6d8894')); },
+  gravel_washed(c, w, h, s) { noiseFill(c, w, h, hex('#a59d8f'), 0.3, s, 34, 3, hex('#c0b7a5')); c.fillStyle = 'rgba(225,222,212,0.85)'; const e = Math.max(1, w / 60); c.fillRect(0, 0, w, e); c.fillRect(0, 0, e, h); },
+};
+
 const MAP = {
-  ...RENNES,
+  ...RENNES, ...LAKESIDE,
   fifties_wall03: (c, w, h, s) => G.creamWall(c, w, h, s),
   tnnl_crt1b: (c, w, h, s) => G.floorTiles(c, w, h, s, hex('#8e8b84')),
   core_urban_027: (c, w, h, s) => G.ceilingTiles(c, w, h, s),

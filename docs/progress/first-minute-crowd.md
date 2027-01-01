@@ -1,10 +1,10 @@
 ---
 title: Several newcomers at the same door
-status: ready
+status: in-progress
 priority: P2
 domain: gameplay
 gpu: no
-assignee: none
+assignee: JustinPar
 files: crates/server/src/guide.rs, crates/server/src/ways.rs, client/main.js, client/guide.js
 ---
 

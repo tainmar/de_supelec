@@ -590,7 +590,8 @@ html.touch #examButtons { bottom: -12px; margin: 0 -16px -12px; padding: 8px 16p
 }
 @media (orientation: landscape) and (max-height: 340px) { /* the smallest phones */
   html.touch .subjects { gap: 5px; }
-  html.touch .subjects button { padding: 2px 12px; min-height: 44px; justify-content: center; }
+  html.touch .subjects button { padding: 2px 8px; min-height: 44px; justify-content: center; }
+  html.touch .subjects b { font-size: 13px; } /* they all fit, even when a wide font puts « Traitement du signal » on two lines */
   html.touch .exampanel:has(.subjects) { gap: 6px; padding-top: 8px; }
   html.touch .exampanel:has(.subjects) :is(h2, .hint) { margin: 0; line-height: 1.25; }
 }

@@ -11,6 +11,16 @@ const TAP_MS = 250, TAP_PX = 10;
 
 export function noDefault(e) { if (e.cancelable) e.preventDefault(); }
 
+// For a button that shows while one walks: phones make no click as long as the other thumb holds the stick.
+export function onTap(button, f) {
+  button.addEventListener('touchend', (e) => {
+    noDefault(e); // or the click would come too, when there is one
+    const { clientX, clientY } = e.changedTouches[0];
+    if (button.contains(document.elementFromPoint(clientX, clientY))) f();
+  }, { passive: false });
+  button.addEventListener('click', f);
+}
+
 export class TouchControls {
   // onLook(dx, dy, pxPerMs); onPress(name); onRelease(name, heldMs); onTap(): short touch on the look area
   // watching(): somebody else is followed, there is nothing to walk with: the whole screen looks and taps, however slowly

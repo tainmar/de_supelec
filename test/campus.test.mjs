@@ -1,5 +1,6 @@
 // Checks on the open campus: the way out by the south door, the halls of residence, no hole outdoors.
 import { test } from 'node:test';
+import { registerHooks } from 'node:module';
 import assert from 'node:assert/strict';
 import { PLACES, amphiAction, placeAt } from '../shared/places.js';
 import { Doors } from '../shared/doors.js';
@@ -86,8 +87,9 @@ test('north entrance: the stairs before the doors go down to the road that passe
   near(stroll(campus, [1181, 4560, 98], [1840, 4550, 98], [1840, 4080, 98]), 61); // the yard along the wing
 });
 
-// Down or up a flight, as the browser does it: whether the feet left the ground, and the largest move of the view in a tick.
-function flight(way, speed, unarmed) {
+// Down or up a flight, as the browser does it: whether the feet left the ground, and the largest move of the view in a tick. each: told
+// of every tick.
+function flight(way, speed, unarmed, each) {
   const s = newSimState(), cam = new StepSmoother(), seen = { flying: 0, drop: 0, view: 0, ticks: 0 };
   const go = (buttons, yaw) => simulateCmd(s, { seq: 1, buttons, yaw, pitch: 0, slot: 0 }, { world: campus.world, boxes: [], unarmed });
   s.origin = [...way[0]];
@@ -100,6 +102,7 @@ function flight(way, speed, unarmed) {
     cam.tick(s.origin[2] - z, ground && s.onground !== -1);
     seen.drop = Math.max(seen.drop, z - s.origin[2]);
     seen.view = Math.max(seen.view, Math.abs(s.origin[2] + cam.offset - eye));
+    each?.(s);
   }
   return { ...seen, feet: s.origin[2] };
 }
@@ -118,6 +121,25 @@ test('down the stairs of the campus, the feet are on every step and the view goe
     assert.equal(back.flying, 0, what);
     assert.ok(there.drop <= MOVE.stepsize, `${what}: ${there.drop} in a tick`);
     assert.ok(there.view < gentle, `${what}: the view goes down by ${there.view} in a tick, ${back.view} on the way up`);
+  }
+});
+
+test('the body of a visitor has its feet on the step under them, not on the highest one that it touches, and goes up and down without a jerk', async () => {
+  registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) });
+  globalThis.Path2D ??= class {};
+  const { stepped } = await import('../client/people.js'), { world } = campus;
+  for (const [name, down] of Object.entries(FLIGHTS)) for (const way of [down, down.toReversed()]) for (const speed of [BTN.WALK, 0, BTN.SPRINT]) {
+    const body = {}, off = [], moves = []; // above the step, and how much higher or lower than at the tick before
+    flight(way, speed, true, ({ origin: [x, y, z], onground }) => {
+      const was = body.feet, [, , feet] = stepped(body, world, [x, y, z - 36], onground !== -1, 1 / 64), under = world.traceLine([x + 0.03, y + 0.03, z - 24], [x + 0.03, y + 0.03, z - 76]);
+      if (was !== undefined) moves.push(feet - was);
+      if (!under.startsolid && under.fraction < 1) off.push(Math.abs(feet - under.endpos[2])); // not along the face of a step
+    });
+    const what = `${name}, ${way === down ? 'down' : 'up'}, buttons ${speed}`, share = off.filter((v) => v > 8).length / off.length;
+    assert.ok(off.length > 40, what);
+    assert.ok(Math.max(...off) < 12 && share < (speed === BTN.SPRINT ? 0.25 : 0.03), `${what}: up to ${Math.max(...off).toFixed(1)} from the step, more than 8 for ${(share * 100).toFixed()} % of the way`);
+    const jerk = Math.hypot(...moves.slice(1).map((m, i) => m - moves[i])) / Math.sqrt(moves.length);
+    assert.ok(jerk < 1.8, `${what}: the body goes up and down by jerks, ${jerk.toFixed(2)}`);
   }
 });
 

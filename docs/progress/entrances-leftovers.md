@@ -1,25 +1,30 @@
 ---
-title: What is left of the two entrances, two views of the check
+title: The feet of the visitors on the steps, and the ends of the main road seen by the check
 status: ready
 priority: P3
 domain: graphics
 gpu: no
 assignee: none
-files: tools/check/, client/others.js
+files: client/others.js, client/people.js, test/campus.test.mjs, tools/check/scenarios.mjs
 ---
 
 ## What the player will see
 
-Nothing new: what they see at both ends of the main road and on the walls of the school in low quality stays as it is.
+On stairs, one's own body, seen from behind, and those of the other visitors have their feet on the step under them. They stood on the highest step that the box of their body touches: up to 17 units in the air, 43 cm, and went up and down by jerks.
 
 ## Done when
 
-- From both barriers of the main road, in low and medium quality, a view of the check looks for sky down to the ground. Another one looks in low quality at a wall of the school that a slope cuts, from (-2150, -2000, 102), heading 20.
-- The other visitors have their feet on the steps too, as the people of the campus: `footing` in `client/people.js`.
+- On five staircases of the campus, at a walk, at a run and in a sprint, up and down, the feet are on the step under them, and the body goes up and down without a jerk. A test measures both.
+- In a jump, the body is where it was.
+- From both barriers of the main road, in low and medium quality, the check looks for sky down to the ground.
+- The match has not changed.
 
 ## Where it stands
 
 Found by the review of `north-entrance` and `south-entrance`. The crossing, the line of sky at the ends of the main road and the feet of the people on the stairs are done with [`south-stairs`](south-stairs.md).
 
-- **Two tests see half of what they are about.** « At both ends of the main road » reads the leaves in the map, and the one on painted windows reads what the texture draws: if the page stopped using them, both would still pass. Hence the two views above.
-- **The other visitors** stand on stairs where the box of their body does, up to two steps too high. They are drawn in `client/others.js`.
+- **The feet** (`stepped` in `client/people.js`). The people slide along a line, and [`footing`](south-stairs.md) lowers them. The box of a visitor goes up and down by whole steps: lowered the same way, they still jerked. Their feet follow the ground itself. On the stairs of the RU, two points out of three were more than 8 units too high; at a walk and at a run it is now less than 3 in 100, and the jerks are three to four times smaller.
+- **The ends of the road** (`road` in `tools/check/scenarios.mjs`). The unit test only reads the leaves in the map: if the page stopped drawing them, it would still pass. Seen from the pavement, where the line was: on the map of before, the sky came down to 2.5 and 3 degrees above the eyes, and the scenario fails; now it stays above 7.
+- **Not done: a view of the painted windows** of a wall that a slope cuts, in low quality, from (-2150, -2000, 102), heading 20. What the texture draws is tested, and a wall is not told from another in a picture.
+
+![The feet of a visitor on the steps in front of the south doors: before, then after](img/entrances-leftovers.webp)

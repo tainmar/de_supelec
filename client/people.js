@@ -32,6 +32,19 @@ export function footing(was, ground, [x, y, z], dt) {
   return floor === null ? was ?? 0 : was === undefined ? floor - z : was + (floor - z - was) * (1 - Math.exp(-dt * 12));
 }
 
+// The same for a visitor, whom the keys move: their box goes up and down by whole steps, where that of the people slides along a line.
+// The feet follow the ground instead, fast enough not to be left behind in a sprint; in the air, the box. body: keeps how much
+// lower than the box they are
+export function stepped(body, world, [x, y, z], onGround, dt) {
+  const late = Math.exp(-dt * 30), was = body.feet ?? z;
+  if (!onGround) body.drop = (body.drop ?? 0) * late;
+  else {
+    const floor = groundOf(world)(x, y, z + 6, z - 30) ?? z + (body.drop ?? 0);
+    body.drop = Math.min(Math.max(floor + (was - floor) * late, z - 30), z + 6) - z;
+  }
+  return [x, y, body.feet = z + body.drop];
+}
+
 // How many people are drawn: as many as the pictures leave time for. A phone starts from few, and they come one by one.
 export class Room {
   constructor(least, most) { Object.assign(this, { least, most, now: least, dt: 1 / 60, wait: 0 }); }

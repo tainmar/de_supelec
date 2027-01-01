@@ -8,6 +8,7 @@ import { addRim, setRimView } from './render/rim.js';
 import { playersReady, visitorReady, dressed, footShadow, CharacterModel } from './render/players.js';
 import { meal } from './render/pizza.js';
 import { layShadow } from './render/evening.js';
+import { stepped } from './people.js';
 import { DEG, S, SPEC, T, playerName, playerTeam, renderTime, serverNow } from './state.js';
 import { arms, audio, camera, chase, labels, people, scene, viewCamera, viewModel } from './stage.js';
 
@@ -92,7 +93,7 @@ export function updateSelf(o, dt) {
   const to = faceTo?.pos && speed < 20 && performance.now() < faceTo.until ? Math.atan2(faceTo.pos[1] - o[1], faceTo.pos[0] - o[0]) / DEG : null;
   S.face = turnBody(S.face, st.velocity, speed, dt, to);
   S.self.root.visible = !S.firstPerson && chase.far > 24;
-  const feet = [o[0], o[1], o[2] - (st.usehull === 1 ? 18 : 36)];
+  const feet = stepped(S.self, S.world, [o[0], o[1], o[2] - (st.usehull === 1 ? 18 : 36)], st.onground !== -1, dt);
   q2t(feet, S.self.root.position);
   if (S.self.root.visible) layShadow(S.self.shade, S.world, feet);
   S.self.root.rotation.y = (S.face - 90) * DEG;
@@ -135,9 +136,9 @@ export function updateBodies(dt) {
     b.ducked = (st.flags & 1) === 1;
     b.weapon = st.weapon;
     const duck = Math.max(0, Math.min(1, (28 - st.viewOfs) / 16));
-    const feetZ = st.pos[2] - (b.ducked ? 18 : 36);
-    q2t([st.pos[0], st.pos[1], feetZ], b.model.root.position);
-    if (S.stroll && b.visible) layShadow(b.model.shade, S.world, [st.pos[0], st.pos[1], feetZ], 3);
+    let feet = [st.pos[0], st.pos[1], st.pos[2] - (b.ducked ? 18 : 36)];
+    if (S.stroll && b.visible) layShadow(b.model.shade, S.world, feet = stepped(b, S.world, feet, (st.flags & 2) !== 0, dt), 3);
+    q2t(feet, b.model.root.position);
     b.model.root.rotation.y = (st.yaw - 90) * DEG;
     const speed = Math.hypot(st.vel[0], st.vel[1]);
     if (S.stroll) {

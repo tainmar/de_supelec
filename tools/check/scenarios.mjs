@@ -2541,6 +2541,44 @@ export const SCENARIOS = {
     assert.ok(cut < places * 0.005, `the shadows are cut in ${(cut / places * 100).toFixed(1)} % of the places`);
   },
 
+  // From both barriers of the main road, on the pavement along the hedge, leaves close the end of it: drawn in red then in blue, the
+  // sky changes, and nothing of it comes down between the trees, as a line of it did. The unit test of it only reads the map.
+  async road(phone, { shot, note }) {
+    await phone.enter();
+    await phone.settle();
+    const low = [];
+    for (const level of ['low', 'medium']) {
+      await phone.page.evaluate((level) => { window.__S.firstPerson = true; const input = document.querySelector('#pauseMenu .qualityInput'); input.value = level; input.dispatchEvent(new Event('change')); }, level);
+      await phone.settle();
+      for (const [end, at, yaw] of [['west', [-4130, 7060, 62], 186], ['east', [1956, 7084, 62], 4]]) {
+        await phone.stand(at, yaw);
+        await phone.frames(4, 16, { drawn: true });
+        const sky = await phone.page.evaluate(async () => {
+          const { __check: c, __S: S } = window, { MeshBasicMaterial } = await import('/vendor/three.module.js'), w = 844, h = 390, canvas = Object.assign(document.createElement('canvas'), { width: w, height: h }), to = canvas.getContext('2d', { willReadFrequently: true }), all = [];
+          S.worldRenderer.group.traverse((o) => { if (o.material?.uniforms?.skyMap) all.push(o); });
+          const was = all.map((o) => o.material), pictures = [];
+          for (const color of [0xff0000, 0x0000ff]) {
+            for (const o of all) o.material = new MeshBasicMaterial({ color, toneMapped: false });
+            c.seen = () => to.drawImage(S.renderer.domElement, 0, 0, w, h); c.drawn = true;
+            await c.frame(0.001); await c.frame(0.001);
+            c.seen = null; c.drawn = false;
+            pictures.push(to.getImageData(0, 0, w, h).data);
+          }
+          all.forEach((o, i) => { o.material = was[i]; });
+          const [red, blue] = pictures, half = Math.tan(S.camera.fov * Math.PI / 360), seen = [];
+          for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (red[i] - blue[i] > 60 && blue[i + 2] - red[i + 2] > 60) seen.push([Math.atan((x + 0.5 - w / 2) / (w / 2) * half * S.camera.aspect), Math.atan((h / 2 - y - 0.5) / (h / 2) * half)].map((v) => v * 180 / Math.PI)); }
+          return { meshes: all.length, seen };
+        });
+        await phone.frames(1, 0.001, { drawn: true }); await shot(`${end}, ${level}`);
+        assert.ok(sky.meshes && sky.seen.length > 2000, `the sky over the trees: ${sky.seen.length}`);
+        const under = sky.seen.filter(([x, y]) => y < 5);
+        low.push(...under.slice(0, 3).map(([x, y]) => `${end}, ${level}: sky ${x.toFixed(1)} degrees aside, ${y.toFixed(1)} above the eyes, ${under.length} in all`));
+        note(`${end}, ${level}: ${Math.min(...sky.seen.map(([, y]) => y)).toFixed(1)}`);
+      }
+    }
+    assert.deepEqual(low, []);
+  },
+
   // Every place of the campus, in four directions, as one sees it when one plays: nothing black, nothing empty.
   async places(phone, { shot, note, tell }) {
     await phone.enter();

@@ -109,6 +109,8 @@ test('boots and shoes are not dyed with the trousers, a ribbon and the bottom of
   const top = { eleve15: [[0.38, 0.9], [0.27, 0.87], [0.22, 0.22], [0.45, 0.22], [0.22, 0.7]], prof9: [[0.33, 0.1], [0.28, 0.72], [0.42, 0.72]] };
   for (const [name, points] of Object.entries(nothing)) for (const [u, v] of points) assert.deepEqual(placed(name, u, v), [0, 0, 0], `${name} at ${u} ${v}`);
   for (const [name, points] of Object.entries(top)) for (const [u, v] of points) assert.deepEqual(placed(name, u, v), [1, 0, 0], `${name} at ${u} ${v}`);
+  const shader = fs.readFileSync(new URL('../client/render/evening.js', import.meta.url), 'utf8');
+  assert.match(shader, /greaterThan\(vMapUv, at\[i\]\.xy\)[^]*?lessThan\(vMapUv, at\[i\]\.zw\)[^]*?where = isAt\[i\]\.xyz/, 'the picture is drawn with them');
   // and the trousers keep what the sheet says
   for (const name of ['eleve15', 'eleve16', 'eleve17', 'prof9']) for (const u of [0.1, 0.56]) assert.equal(placed(name, u, 0.75), null, `${name}: trousers`);
 });

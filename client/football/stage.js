@@ -280,9 +280,10 @@ export class Stage {
     this.mark.visible = playing && !!s.mark;
     if (s.mark) { place((s.me < 5 ? 1 : -1) * PITCH.goal[0], s.mark.y, s.mark.z, this.mark.position); this.mark.material.color.set(s.style[s.me < 5 ? 0 : 1] >= 1 && s.charge >= 0.5 ? '#ff6a1a' : '#ffd23e'); }
     s.players.forEach((p, i) => {
-      if (p.human < 0 || i === s.me) return;
+      const name = this.names.get(p.human);
+      if (p.human < 0 || i === s.me || !name) return; // whoever has just come in plays before the list of names is there
       if (!this.tags.has(p.human)) {
-        const t = nameTag(this.names.get(p.human) ?? '', i < 5 ? '#a9c6ff' : '#ffb3a8');
+        const t = nameTag(name, i < 5 ? '#a9c6ff' : '#ffb3a8');
         this.tags.set(p.human, t);
         this.group.add(t);
       }

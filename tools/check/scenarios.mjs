@@ -498,6 +498,7 @@ export const SCENARIOS = {
     await phone.walk([front('campus', 50)]);
     assert.equal(await text(phone, '.t-action'), 'Partir au campus de Rennes');
     await seen('the gate of Gif');
+    await phone.seconds(0.5); // one reads it: pressed any sooner, it was perhaps for « Parler »
     await phone.tap('.t-action');
     await arrive('rennes');
     assert.ok(await near('rennes') < 200, 'one comes out of the gate');
@@ -518,6 +519,7 @@ export const SCENARIOS = {
     // a football match is played at Gif: whoever joins it from here goes there first (see joinNotice)
     await phone.stand(front('rennes', 50), GATES.rennes.yaw + 180);
     assert.equal(await text(phone, '.t-action'), 'Rentrer au campus de Gif');
+    await phone.seconds(0.5); // one reads it: pressed any sooner, it was perhaps for « Parler »
     await phone.tap('.t-action');
     await arrive('campus');
     assert.ok(await near('campus') < 200);
@@ -1308,6 +1310,15 @@ export const SCENARIOS = {
     }, name);
     const kept = () => phone.page.evaluate(() => [...window.__made.values()].filter((back) => !back).length);
     for (const name of names) {
+      // somebody writes while the game is coming: it puts the line away, or the hidden field would take the keys of the game
+      await phone.frames(2);
+      await phone.page.evaluate((name) => { window.__S.games.play(name); }, name);
+      await phone.page.keyboard.press('KeyY');
+      await phone.page.evaluate(() => { document.getElementById('chatInput').value = 'À demain'; });
+      assert.ok(await phone.visible('#chatLine'), 'the line of the chat');
+      await phone.until((name) => { const { games } = window.__S; return games.current === games.get(name) && games.current.score(); }, { seconds: 30, arg: name });
+      assert.deepEqual(await phone.page.evaluate(() => [window.__S.chatOpen, document.getElementById('chatLine').classList.contains('hidden'), document.activeElement.id, document.getElementById('chatInput').value]), [false, true, '', 'À demain'], `the chat under ${name}`);
+      await phone.page.evaluate(() => { document.getElementById('chatInput').value = ''; window.__S.games.leave(); });
       const bare = await held();
       let half = 0, most = 0;
       for (let turn = 1; turn <= 20; turn++) {

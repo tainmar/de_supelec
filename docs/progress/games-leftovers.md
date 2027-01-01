@@ -1,11 +1,11 @@
 ---
 title: An invitation that cannot be followed says so
-status: ready
+status: in-progress
 priority: P3
 domain: harness
 gpu: no
-assignee: none
-files: client/games/index.js, client/main.js, test/games.test.mjs
+assignee: JustinPar
+files: client/games/index.js, client/main.js, test/games.test.mjs, tools/check/scenarios.mjs
 ---
 
 ## What the player will see

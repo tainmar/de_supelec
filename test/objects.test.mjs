@@ -17,7 +17,8 @@ const less = (a, b) => a.map((x, k) => x - b[k]), dot = (a, b) => a.reduce((sum,
 const triangles = (parts) => parts.flatMap(({ pos, idx }) => Array.from({ length: idx.length / 3 }, (_, i) => [0, 1, 2].map((k) => [0, 1, 2].map((m) => pos[idx[i * 3 + k] * 3 + m]))));
 // One box alone.
 const box = (coarse, ...args) => { const m = new Mesher(coarse); m.use('oak'); m.block(...args); return Array.from(m.batches.values(), ({ pos, idx }) => ({ pos: pos.done(), idx: idx.done() })); };
-const { CARS, MODELS, PAINTS, PLATES, carUV } = await import('../client/objects/car.js');
+const { CARS, MODELS, PAINTS, PANE, PLATES, carUV } = await import('../client/objects/car.js');
+const { ROUGH } = await import('../client/render/probes.js');
 const { parseMap } = await import('../shared/mapdata.js');
 
 test('books that do not stand against anything have a rear', () => {
@@ -314,4 +315,5 @@ test('most cars carry the red A of young drivers, at the rear on the left as the
 
 test('the paint of the cars is dulled by the years: none shines like a new one', () => {
   for (const [name, [, rough, metal]] of Object.entries(PAINTS)) assert.ok(rough >= 0.6 && metal <= 0.2, `${name}: ${rough}, ${metal}`);
+  assert.ok(PANE >= ROUGH[1], 'a pane that reads the sharp panorama shows its pixels, as stair steps along the trees it reflects');
 });

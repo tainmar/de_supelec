@@ -11,7 +11,7 @@ export const MAX_PROBES = 152;
 const COLS = 8;
 export const CELL = [96, 96, 55], GRID_TOP = 660; // game units covered by one cell of the lookup grid
 export const LEAST = 60, REACH = 0.3; // how much farther than the nearest one a panorama still counts a little
-const ROUGH = [0, 0.18, 0.38, 0.65, 1];
+export const ROUGH = [0, 0.18, 0.38, 0.65, 1];
 
 // Reflections computed ahead (tools/scene/probes.mjs) are kept in a picture: brightness up to 16, on a logarithmic scale.
 const unpack = (c) => `(exp2(${c} * 7.0112273) - 1.0) / 8.0`;

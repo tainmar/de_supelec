@@ -355,6 +355,8 @@ export const PAINTS = {
   coriandre: ['#44762f', 0.7, 0], indien: ['#b98a12', 0.7, 0], outremer: ['#272e74', 0.69, 0], rouge: ['#8a2018', 0.76, 0], sapin: ['#23423a', 0.68, 0.04], blanc: ['#c2bfb3', 0.72, 0], gris: ['#73797e', 0.7, 0.14], recife: ['#1b4c68', 0.68, 0.06],
   noir: ['#1b1c20', 0.69, 0], bordeaux: ['#4a121d', 0.69, 0.04], beige: ['#998866', 0.76, 0], turquoise: ['#1f6c69', 0.71, 0], appret: ['#77787a', 0.8, 0], plastique: ['#2c2d2f', 0.62, 0], gommegrise: ['#393b3e', 0.66, 0], dessous: ['#0c0c0d', 0.95, 0],
 };
+// Roughness of the panes. Any smoother, a phone reads them in the sharp panorama, whose few pixels draw stair steps along the trees.
+export const PANE = 0.21;
 // Only numbers with an O or an I, which the plates of the time never had: they belong to nobody.
 export const PLATES = ['42 OHM 91', '201 GIF 91', '404 OUI 78', '314 PIO 91', '8086 IO 92', '110 BOF 94', '220 OIE 91', '1664 OI 67', '13 PIF 13', '56 KIO 29', '99 LOL 59'];
 const areas = {
@@ -420,7 +422,7 @@ export function carSheets() {
   // panes: black rubber around, the inside of the car behind
   const pane = (name, inside) => paint(name, (w, h) => {
     ink('#0b0b0c', 0.6); rect(0, 0, w, h);
-    ink('#1a2023', 0.09); round(4, 4, w - 8, h - 8, 9);
+    ink('#1a2023', PANE); round(4, 4, w - 8, h - 8, 9);
     both((g) => { g.beginPath(); g.roundRect(4, 4, w - 8, h - 8, 9); g.clip(); });
     const sky = c.createLinearGradient(0, 0, 0, h); sky.addColorStop(0, '#0f1315'); sky.addColorStop(1, '#2b3234'); c.fillStyle = sky; c.fillRect(0, 0, w, h);
     inside(w, h);

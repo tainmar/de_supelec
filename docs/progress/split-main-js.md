@@ -1,10 +1,10 @@
 ---
 title: client/main.js in pieces
-status: ready
+status: in-progress
 priority: P2
 domain: harness
 gpu: no
-assignee: none
+assignee: tainmar
 files: client/main.js, client/
 after: new-version
 ---

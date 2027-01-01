@@ -61,7 +61,9 @@ test('behind a menu they wait, and cannot be chosen', () => {
   answers.update(2000, me, them, true);
   assert.ok(answers.on && el.hidden && !answers.choose(0, 2000));
   answers.update(3000, me, them, false);
-  assert.ok(!el.hidden && answers.choose(0, 3000));
+  assert.ok(!el.hidden && !answers.choose(0, 3050), 'the thumb was going to what was there just before');
+  answers.update(3500, me, them, false);
+  assert.ok(answers.choose(0, 3500));
   assert.equal(sent.length, 1);
 });
 

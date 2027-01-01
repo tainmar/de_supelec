@@ -1,10 +1,11 @@
 ---
 title: The twelve characters, seen close up and from afar
-status: in-progress
+status: done
 priority: P3
 domain: graphics
 gpu: no
 assignee: tainmar
+merged: 2027-01-01 07:16
 files: test/costumes.test.mjs, test/labels.test.mjs, client/people.js, client/objects/accessories.js, client/render/players.js, crates/server/src/people.rs
 ---
 
@@ -46,9 +47,9 @@ Costumes that hold together when one stands in front of them, and names that are
 
 The `qa` agent refused it once, as one saw through John from behind between his neck and his collar, then approved it: fun, legibility, graphics, fluidity and stability 4. Not checked: a real phone.
 
-`npm run check`: 57 steps of 59. The two others do not come from here, and pass since:
+`npm run check`, after the last change: 61 steps of 62, budgets included. Two scenarios depended on chance, on `dev` too:
 
-- `gates` failed on `dev` too, two times out of three: the robot pressed « Rentrer au campus de Gif » at once, before the 350 ms after which `client/press.js` believes that the button was read. It reads it first now, and passes five times out of five.
-- `furniture` saw 2.30 % of the cafeteria change, then 0.55 and 0.49 %: bodies that were still on their way, see [furniture-measure](furniture-measure.md).
+- `gates` failed two times out of three: the robot pressed « Rentrer au campus de Gif » at once, before the 350 ms after which `client/press.js` believes that the button was read. It reads it first now.
+- `furniture` is the one that failed. Alone, it fails 2 times out of 8 on `dev` and 2 out of 9 here, at the cafeteria: a passer-by whose body arrives during the twelve pictures it compares counts as a change, 1.7 to 3.3 % for a limit of 1. Left to [furniture-measure](furniture-measure.md).
 
 Left, found by the QA: whoever taps the button of the gate without a pause, faster than every 350 ms, right after somebody has passed by, is not heard as long as they go on (`Offer.pressed` in `client/press.js`).

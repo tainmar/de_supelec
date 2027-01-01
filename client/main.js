@@ -1586,6 +1586,7 @@ function onMessage(m) {
       lobbyMsg(msgs[m.k] || 'Erreur.');
       if (m.k === 'nametaken') account.refused();
       S.link?.leave();
+      quality.leave(); // refused: it no longer arrives, and whoever reads that may stay on this screen
       lobbyBusy(false);
       break;
     }

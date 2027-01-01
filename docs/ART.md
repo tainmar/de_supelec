@@ -132,3 +132,11 @@ To compare materials with the version online, these places show the most:
 | Download to walk on the campus | 10.5 MB, 206 files | 6 MB, 100 files |
 
 What costs most now is the work for each pixel, not the number of objects: prefer something computed ahead to an effect. Fluidity is only proven by a real phone: 60 images a second is the aim, 30 the floor, slowest 1 % included.
+
+**These numbers are an alarm, not a method.** They come from the way the game is drawn today. They are there so that nobody makes it heavier without noticing. What has to hold is what they stand for: fluid on a real phone, no crash, a short loading, and a school that one recognises.
+
+So a better way to draw may go over them, or make them pointless:
+
+1. Show it first on one place, beside the game: the same pictures before and after, and `/?bench=medium` on a real phone, at least as fluid as the version online.
+2. Say in the pull request which limits no longer make sense, and what should be watched instead. They change in that same pull request.
+3. A collaborator agrees. Another engine, or a dependency that the page downloads, is asked before the work and not after.

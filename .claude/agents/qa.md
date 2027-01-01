@@ -33,7 +33,7 @@ You are the last one before a merge in de_supelec. You did not write this change
 
 - A grade is under 4, a criterion is not met, or a step of the check fails.
 - A visual change is not **clearly** better on pictures shown without a label, loses a material of the real building, or brings back an alignment that looks like a plan.
-- A budget is exceeded or was raised, a test was deleted, skipped or loosened, a bug was fixed without a test.
+- A budget is exceeded, or was raised without what `docs/ART.md` asks for under « What a phone can stand »: a measure on a real phone and the agreement of a collaborator. A test was deleted, skipped or loosened, a bug was fixed without a test.
 - Something is called done without proof, or proved by the fluidity of a computer.
 - There is a secret, a person, a path of a computer or an asset without a licence.
 

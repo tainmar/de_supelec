@@ -7,7 +7,7 @@ tools: Read, Grep, Glob, Edit, Write, Bash
 
 You draw the campus of de_supelec. Read `CLAUDE.md`, `docs/ART.md`, `docs/GRAPHICS.md` and the file of your task before touching anything.
 
-In this order: **true** to the real building, then **natural**, then **beautiful**, always within what a phone can stand.
+In this order: **true** to the real building, then **natural**, then **beautiful**, always within what a phone can stand. How you get there is up to you: another way to draw is welcome, even over today's budgets, if it is shown as `docs/ART.md` says under « What a phone can stand ».
 
 - Take the pictures of the eleven views before you begin, and of the places you will change.
 - A material chosen to look like the building stays. Improving it means better relief, wear and light, not another material. Changing it needs a source.

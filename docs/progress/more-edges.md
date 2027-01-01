@@ -1,15 +1,17 @@
 ---
 title: The last dark lines beside the lawns, and two slits in a path
-status: ready
+status: in-progress
 priority: P3
 domain: graphics
 gpu: no
-assignee: none
+assignee: tainmar
 files: client/render/trim.js, maps/src/, test/trim.test.mjs
 after: slab-outline
 ---
 
 ## What the player will see
+
+Serves the look of the grounds, which every visitor crosses on the way to the residences and the sports grounds.
 
 The asphalt road, the sand court and the basket court sit in their ground like the running track does, and the paths have no open slit.
 

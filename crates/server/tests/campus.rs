@@ -118,6 +118,7 @@ fn one_speaks_to_somebody_close_who_stops_turns_round_and_answers_not_to_somebod
 #[test]
 fn a_second_press_continues_the_same_public_conversation_until_the_last_line() {
     let mut r = room("campus");
+    r.campus.as_mut().unwrap().people.curiosity = 0.0; // what they ask: tests/questions.rs
     let (a, alice) = join(&mut r, "Alice");
     let (b, bob) = join(&mut r, "Bob");
     let i = find(&mut r, |p| p.seated);
@@ -186,6 +187,7 @@ fn a_teacher_speaks_as_one_even_in_janet() {
 #[test]
 fn students_take_turns_in_earshot_and_stop_when_addressed() {
     let mut r = room("campus");
+    r.campus.as_mut().unwrap().people.curiosity = 0.0; // what they ask: tests/questions.rs
     let (a, ear) = join(&mut r, "Alice");
     let i = find(&mut r, |p| p.seated && p.x < -800.0 && p.y < 0.0);
     let p = &people(&mut r)[i];
@@ -315,6 +317,7 @@ fn nobody_hears_two_conversations_at_once() {
 #[test]
 fn somebody_one_comes_back_to_remembers_it() {
     let mut r = room("campus");
+    r.campus.as_mut().unwrap().people.curiosity = 0.0; // what they ask: tests/questions.rs
     let (a, ear) = join(&mut r, "Alice");
     let (b, _) = join(&mut r, "Bob");
     let i = find(&mut r, |p| p.seated && p.x < -800.0 && p.y < 0.0);

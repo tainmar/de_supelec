@@ -132,7 +132,7 @@ export function contactShadow() {
 // Chalk on a lawn: it multiplies the light that the grass sends back, so a tree throws its shadow on both. The picture, black
 // where there is none, is 18 units wide for a line of 7, and blurs into the grass from afar: no line is thinner than a pixel.
 export function chalk(anisotropy = 8) {
-  const W = 64, H = 512, canvas = Object.assign(document.createElement('canvas'), { width: W, height: H }), c = canvas.getContext('2d'), image = c.createImageData(W, H);
+  const W = 64, H = 512, canvas = Object.assign(document.createElement('canvas'), { width: W, height: H }), c = canvas.getContext('2d', { willReadFrequently: true }), image = c.createImageData(W, H);
   const wave = (y, ...parts) => parts.reduce((sum, [turns, at, high]) => sum + Math.sin((y / H * turns + at) * Math.PI * 2) * high, 0); // whole turns: it repeats
   let seed = 7;
   const r = () => (seed = seed * 16807 % 2147483647) / 2147483647;

@@ -7,11 +7,11 @@
   {"name": "Yo ! La laine bourrée d’ail", "role": "Professeure et cheffe du département informatique", "model": "prof3", "place": "Bibliothèque", "at": [-802, 2090, 238, 140]},
   {"name": "Ci-gît le duc", "role": "Professeur d’automatique", "model": "prof4", "place": "Amphi Ferrié", "at": [-986, -1524, 237, 30]},
   {"name": "Dan l’éclair", "role": "Responsable de la messagerie", "model": "prof1", "place": "Hall bleu", "at": [-1230, 838, 237, 345]},
-  {"name": "Le rouleur", "role": "Roule pour tout le bar", "model": "eleve3", "place": "La coopé", "at": [-5690, 3138, 64, 250]},
+  {"name": "Le rouleur", "role": "Roule pour tout le bar", "model": "eleve3", "place": "La coopé", "at": [-5720, 3158, 64, 250]},
   {"name": "Celui de la dernière", "role": "Prend toujours la dernière", "model": "etudiant2", "item": "pint", "place": "La coopé", "at": [-5852, 3138, 64, 290]},
   {"name": "La barmaid", "role": "Au bar ce soir", "model": "eleve6", "place": "La coopé", "at": [-5775, 3066, 64, 90]},
   {"name": "Le pote d’une autre école", "role": "Venu voir un copain", "model": "eleve11", "at": [-5220, 2600, 62, 250]},
   {"name": "La dame de la cafèt’", "role": "Derrière le comptoir depuis toujours", "model": "cuisine", "place": "Cafétéria", "at": [88, -604, 237, 90]},
   {"name": "L’ancien", "role": "Diplômé, de passage", "model": "eleve10", "place": "La coopé", "at": [-5750, 3232, 64, 250]},
-  {"name": "Celle qui court", "role": "Sept heures, tous les matins", "model": "eleve15", "place": "Parvis", "at": [-300, -2300, 200, 250]}
+  {"name": "Celle qui court", "role": "Sept heures, tous les matins", "model": "etudiante", "place": "Parvis", "at": [-300, -2300, 200, 250]}
 ]

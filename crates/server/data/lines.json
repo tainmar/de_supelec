@@ -254,7 +254,7 @@
     ["Tu vois le beau gosse du Forum ?", "Lequel, celui en polo ?", "Ouais, à côté du gars de la JE.", "Bon, j’hésite encore entre les deux tables."],
     ["Au TOSS, tu m’as mis avec qui ?", "Avec moi, on fait l’accueil des écoles.", "Quand j’ai dit que j’étais dispo, c’était pour jouer au foot…"],
     ["Je te file mes annales de SS1. Avec les corrigés.", "Même pas en rêve.", "Je te présente le polar qui me les a expliqués.", "Même le prof, je lui lâche pas ma place en gym en musique."],
-    ["Je t’ai vu dormir au yoga.", "Je méditais.", "Je suis passé deux fois !", "Je sais. La deuxième, t’as dit « putain, j’aurais dû prendre ça »."],
+    ["Je t’ai vu dormir au yoga.", "Je méditais.", "J’ai fait deux passages !", "Je sais. La deuxième, t’as dit « putain, j’aurais dû prendre ça »."],
     ["Tu lui laisses ton lit pour la Semaine Européenne ? Et toi, tu dors où ?", "On verra bien…", "Elle aussi, elle a dit ça ?", "Non, elle m’a demandé si je connaissais quelqu’un qui avait un matelas."],
     ["C’est quoi le moins mauvais, le cocktail au vin ou celui à la bière ?", "Celui au vin.", "T’as goûté celui au vin ?!", "J’ai goûté les deux."],
     ["On peut proposer notre propre projet info, tu sais.", "Je sais. Tu veux faire quoi ?", "Un truc en Java qui trouve quelqu’un pour faire le projet avec moi."],
@@ -468,7 +468,7 @@
     "Celui de la dernière": [
       ["C’est la dernière.", "Je le dis à chaque fois. Comme ça, au moins une fois dans la soirée, c’est vrai."],
       ["Un verre d’eau entre chaque. C’est mon binôme qui m’a appris.", "Du coup, je passe mes soirées aux toilettes.", "Elles sont grandes. Je m’y suis fait des amis."],
-      ["À ce prix-là la pinte, je m’étais fait un budget pour l’année.", "Je l’ai dépassé en octobre.", "Depuis, je tiens le bar le jeudi. Ça coûte moins cher, et j’ai plus le temps de boire."]
+      ["Au prix où est la pinte, je m’étais fait un budget pour l’année.", "Je l’ai dépassé en octobre.", "Depuis, je tiens le bar le jeudi. Ça coûte moins cher, et j’ai plus le temps de boire."]
     ],
     "La barmaid": [
       ["Toi, je te connais pas encore.", "Dans une heure, je saurai ce que tu bois et avec qui t’es fâché."],
@@ -484,7 +484,7 @@
     "La dame de la cafèt’": [
       ["Un café ? T’as la tête de quelqu’un qui en veut deux.", "Le deuxième, je te le garde. Tu reviens à la pause, comme tous les jours."],
       ["Ton copain, le grand, il me doit trente centimes depuis la rentrée.", "Je dis rien. J’attends la remise des diplômes.", "Devant ses parents."],
-      ["J’en ai vu passer, des promos.", "Vous dites toutes que c’était mieux l’année d’avant.", "L’année d’avant disait pareil."]
+      ["J’en ai vu passer, des promos.", "Elles disent toutes que c’était mieux l’année d’avant.", "L’année d’avant disait pareil."]
     ],
     "L’ancien": [
       ["De mon temps, la coopé, c’était autre chose.", "C’était exactement pareil. Mais j’avais vingt ans."],

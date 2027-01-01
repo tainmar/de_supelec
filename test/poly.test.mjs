@@ -1,5 +1,6 @@
 // « La poly », the party hall between the school and the halls of residence: the way in, each of its rooms, the two stairs and
 // the mezzanine; what stays shut; and nothing of it in a match.
+import fs from 'node:fs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
@@ -237,4 +238,13 @@ test('the knight of the reserve is found by whoever goes behind the bar, and see
     for (const eye of [FLOOR + 50, FLOOR + 64, FLOOR + 72]) assert.ok(world.traceLine([px, py, eye], chest).fraction < 0.999, `seen from ${px} ${py}`);
   }
   assert.ok(floor > 200, `${floor} places for a customer`);
+});
+
+test('no door swings through somebody who always stands at the same place', () => {
+  const cast = JSON.parse(fs.readFileSync(new URL('../crates/server/data/characters.json', import.meta.url))), leaves = [...new Doors(world).all.values()].flatMap((d) => d.leaves);
+  for (const { name, at: [x, y, z] } of cast) for (const { pivot, mins, maxs } of leaves) {
+    if (Math.abs(mins[2] - z) > 60) continue;
+    const long = Math.hypot(maxs[0] - mins[0], maxs[1] - mins[1]), away = Math.hypot(x - pivot[0], y - pivot[1]);
+    assert.ok(away > long + 16, `${name} stands ${Math.round(away)} from the hinge of a leaf of ${Math.round(long)}`);
+  }
 });

@@ -8,7 +8,7 @@
 // To run again when walls, doors or furniture move: test/people.test.mjs tells when the paths no longer fit the map.
 import fs from 'node:fs';
 import { parseMap } from '../../shared/mapdata.js';
-import { MAPS, placeOf } from '../../shared/maps.js';
+import { MAPS } from '../../shared/maps.js';
 import { World } from '../../shared/collision.js';
 import { OUTLINES, placeAt, placeOf, placesOf } from '../../shared/places.js';
 import { mulberry32 as rng } from '../../shared/sim.js';

@@ -407,6 +407,7 @@ uniform vec2 planes; // near and far
 uniform vec2 part; // of the buffers, that is drawn: see Sharpness in quality.js
 uniform vec2 last; // middle of the last pixel of it
 uniform float eye; // how much light the camera lets in
+uniform vec3 night; // a room by night: from how far it gets dark, how far it is darkest, and how much (0: never)
 #include <tonemapping_pars_fragment>
 varying vec2 vUv;
 // Hollows: where the two sides of a point are both closer to the eye than it is. What the depth holds goes like one over
@@ -435,7 +436,7 @@ void main() {
   vec2 px = 1.0 / vec2(textureSize(tDiffuse, 0)), mid = vUv - 0.5, at = min(vUv * part, last);
   vec3 c = texture2D(tDiffuse, at).rgb;
 #ifdef PLAIN
-  float o = 0.0;
+  float o = 0.0, w = 1.0;
 #else
   // from the middle of a pixel of the depth: from anywhere else, the two sides of a slanted wall are not at the same distance
   // once rounded to theirs, and stripes appear on it when only a part of the buffers is drawn
@@ -446,6 +447,9 @@ void main() {
   c *= mix(vec3(1.0), vec3(0.3, 0.24, 0.26), min(o * 1.9, 0.8) * smoothstep(1.6, 0.4, grey(c)));
   // as a film lets light in: shoulders that keep their colour, then warm lights against blue shade
   float v = 1.0 - 0.3 * smoothstep(0.32, 0.95, length(mid * vec2(1.0, 0.86)));
+  // by night, the lamps are over what one looks at: warm there, dim and blue behind. One over the distance is there already.
+  float dark = night.z * smoothstep(night.x, night.y, 1.0 / max(w, 1e-5));
+  c *= mix(mix(vec3(1.0), vec3(1.2, 1.0, 0.74), night.z), vec3(0.2, 0.19, 0.36), dark);
   c = ACESFilmicToneMapping(c * v * eye);
   c = toEye(c);
   float l = grey(c);
@@ -458,10 +462,14 @@ void main() {
 
 // To measure what the dark corners cost (bench.js).
 let developed = null;
+// A room lit for the evening, for as long as a game wants it: what is further than `near` from the camera gets dim and blue, down
+// to `far`; what is closer is warm. Nothing (0) gives the room back as it is.
+const NIGHT = { value: new THREE.Vector3(0, 1, 0) };
+export function nightfall(near = 0, far = 1, much = 0) { NIGHT.value.set(near, far, much); }
 export function cornersOff(off) { if (off) developed.defines.PLAIN = 1; else delete developed.defines.PLAIN; developed.needsUpdate = true; }
 
 export function develop(outputPass, camera) {
-  const usual = outputPass.material, uniforms = Object.assign(outputPass.uniforms, { depth: { value: null }, planes: { value: new THREE.Vector2(camera.near, camera.far) }, eye: { value: 1 }, part: { value: new THREE.Vector2(1, 1) }, last: { value: new THREE.Vector2(1, 1) } });
+  const usual = outputPass.material, uniforms = Object.assign(outputPass.uniforms, { depth: { value: null }, planes: { value: new THREE.Vector2(camera.near, camera.far) }, eye: { value: 1 }, night: NIGHT, part: { value: new THREE.Vector2(1, 1) }, last: { value: new THREE.Vector2(1, 1) } });
   usual.vertexShader = usual.vertexShader.replace('varying vec2 vUv;', 'uniform vec2 part;\nvarying vec2 vUv;').replace('vUv = uv;', 'vUv = uv * part;');
   // nothing of what is not drawn. A shader of the first WebGL: textureSize and the like do not exist there, and nothing would be seen
   usual.fragmentShader = usual.fragmentShader.replace('varying vec2 vUv;', 'uniform vec2 last;\nvarying vec2 vUv;')

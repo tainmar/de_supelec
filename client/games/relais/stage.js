@@ -3,6 +3,7 @@
 import * as THREE from '/vendor/three.module.js';
 import { personReady } from '../../render/players.js';
 import { quality } from '../../state.js';
+import { nightfall } from '../../render/evening.js';
 import { CHOKED } from './rules.js';
 import { EMPTY, FULL, GLASS, SEATS, STAND, spot } from './table.js';
 import { Body, atMouth, clamp, smooth } from './people.js';
@@ -12,7 +13,6 @@ const SIP = 5, SLAM = 12;                 // ticks: how long the glass stays til
 const LIFT = 22;                          // then the next one is up
 const AGAIN = 7;                          // for the hand of whoever drinks two in a row to go from one to the other
 const PATIENCE = 9000;                    // ms for a body to come; then another one stands in for it
-const LOW = new THREE.Vector3(1.6, -9.5, -6), LOW_TILT = 0.12; // where the glass is between two sips, from the mouth
 // Lying and upright: where the camera is and looks from the place of who drinks, how much it shows across there, and at the end
 const VIEW = [{ from: [-38, 104, 112], to: [4, 47, -14], across: 172, all: 184 }, { from: [-34, 112, 108], to: [0, 50, -14], across: 72, all: 100 }];
 const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), q0 = new THREE.Quaternion();
@@ -177,16 +177,14 @@ export class Stage {
         act.glass = put;
         if (since > -AGAIN && drinkers[i - 1] === seat) act.quick = 20;
       } else if (done < 0) {
-        const up = smooth(since / LIFT), p = line.swing(tick), first = tick < team.beat - line.every / 2;
-        const near = first ? 0 : smooth(p < 0 ? 1 + p * 2.5 : 1 - (p - 0.17) * 3.4), r = Math.max(near, gulp);
+        // Lifted once, and it stays at the lips until it is empty: a sip is a gulp, the glass and the head tip a little
+        // further back as it empties. The arm only comes down to slam it.
+        const up = smooth(since / LIFT);
         act.lean = 0.27 * (1 - up);
-        act.back = up * (0.05 + r * 0.06 + gulp * (0.22 + 0.22 * (1 - level)));
+        act.back = up * (0.06 + 0.12 * (1 - level) + gulp * 0.1);
         act.quick = 14;
         act.glass = ({ mouth }) => {
-          const o = atMouth(mouth, mix(pouring * 0.72, pouring + 0.18, gulp), { at: new THREE.Vector3(), turn: new THREE.Quaternion() });
-          const low = v1.copy(mouth).add(LOW);
-          o.at.lerpVectors(low, o.at, r);
-          o.turn.slerpQuaternions(q0.setFromAxisAngle(v2.set(1, 0, 0), LOW_TILT + 0.1 * p), o.turn, r);
+          const o = atMouth(mouth, mix(pouring * 0.8, pouring + 0.14, gulp), { at: new THREE.Vector3(), turn: new THREE.Quaternion() });
           o.at.lerpVectors(put.at, o.at, up); o.at.y += 2.5 * up * (1 - up);
           o.turn.slerp(put.turn, 1 - up);
           return o;
@@ -238,6 +236,8 @@ export class Stage {
   // Over the shoulders of the other team, from the side, so that whoever drinks and their glasses show between two backs. It goes
   // along with the glass: whoever drinks is always at the same place of the screen.
   look(camera, dt) {
+    const framing = FRAMINGS[window.__relaisView ?? PICKED];
+    if (framing) return this.frame(camera, dt, framing);
     const wide = camera.aspect > 1, seat = this.rules.drinkers[Math.min(this.lines?.[this.side].team.glass ?? 0, 5)], calm = this.over ? 1 : 0;
     const want = { x: SEATS[seat], calm }, e = this.eye ??= { ...want }, k = 1 - Math.exp(-dt * (calm ? 1.6 : 4));
     e.x += (want.x * (1 - calm) - e.x) * k; e.calm += (calm - e.calm) * k;
@@ -253,6 +253,31 @@ export class Stage {
     camera.updateMatrixWorld();
   }
 
+  // Another way to film it, to choose from (FRAMINGS below). Whoever would stand between the camera and who drinks is left
+  // out of the picture, their glass with them.
+  frame(camera, dt, f) {
+    const { drinkers } = this.rules, seatOf = (side) => SEATS[drinkers[Math.min(this.lines?.[side].team.glass ?? 0, drinkers.length - 1)]];
+    const e = this.eye ??= { x: seatOf(this.side), calm: 0 }, k = 1 - Math.exp(-dt * 4);
+    e.x += (seatOf(this.side) - e.x) * k;
+    const x = f.theirs ? seatOf(1 - this.side) : e.x, [from, to] = f.at(x);
+    camera.position.copy(this.root.localToWorld(v0.set(...from)));
+    camera.up.set(0, 1, 0);
+    camera.lookAt(this.root.localToWorld(v1.set(...to)));
+    const far = Math.hypot(from[0] - to[0], from[1] - to[1], from[2] - to[2]);
+    camera.fov = 2 * Math.atan(f.across / 2 / far / camera.aspect) * 180 / Math.PI;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
+    nightfall(far + (f.near ?? 30), far + (f.dark ?? 190), 1);
+    const gone = (side) => f.without === (side === this.side ? 'ours' : 'theirs');
+    this.seats.forEach((b, i) => { if (b) b.root.visible = !gone(Math.floor(i / 3)); });
+    for (const one of this.crowd.all) if (gone(one.spec.side ? 1 - this.side : this.side)) { one.body.root.visible = false; if (one.cup) one.cup.shown = false; }
+    if (f.without) {
+      const { glasses } = this.table, first = f.without === 'ours' ? 0 : 6;
+      for (let i = first; i < first + 6; i++) if (glasses.all[i].at.y > 31) glasses.all[i].at.y = -500;
+      glasses.draw();
+    }
+  }
+
   // The six who drink are whole, hands and faces: while one plays there is little else to draw. Those who watch choose for
   // themselves (crowd.js).
   spare() { for (const b of this.seats) b?.detail(0); }
@@ -260,6 +285,7 @@ export class Stage {
   dispose() {
     for (const b of this.seats) b?.dispose();
     this.crowd.dispose();
+    nightfall();
     this.root.removeFromParent();
   }
 }
@@ -269,3 +295,18 @@ function clapping(line, tick) {
   const p = line.swing(tick), loud = Math.abs(p) < 0.25, k = loud ? Math.abs(p) * 4 : (0.5 - Math.abs(p)) * 4;
   return smooth(k) * (p < 0 ? 1 : 0.62);
 }
+
+// Framings to choose from, by `?view=` or window.__relaisView. at(x): where the camera is and what it looks at, around the table,
+// for somebody who drinks at x along it; across: how much it shows there; without: the team it leaves out; theirs: it follows
+// the drinker of the other team; near, dark: from how far behind them the room gets dark, and is darkest.
+const PICKED = new URLSearchParams(globalThis.location?.search ?? '').get('view') ?? 0;
+const FRAMINGS = {
+  // from the end of the table: both teams, the table and its glasses between them
+  1: { at: (x) => [[-72, 67, 2], [x * 0.3 + 8, 45, -1]], across: 150, near: 90, dark: 280 },
+  // from the place of the other team: ours facing us, whoever drinks in the middle; 4 is the same of theirs, for the inset
+  2: { at: (x) => [[x * 0.85 + 24, 70, 56], [x + 2, 55, -24]], across: 96, without: 'theirs' },
+  4: { at: (x) => [[x * 0.85 - 24, 70, -56], [x - 2, 55, 24]], across: 96, without: 'ours', theirs: true },
+  // a duel: the face of our drinker, and 5 that of theirs; each is the middle half of its picture
+  3: { at: (x) => [[x + 26, 63, 22], [x + 1, 59, -25]], across: 64, without: 'theirs', near: 24, dark: 150 },
+  5: { at: (x) => [[x - 26, 63, -22], [x - 1, 59, 25]], across: 64, without: 'ours', theirs: true, near: 24, dark: 150 },
+};

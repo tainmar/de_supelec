@@ -91,6 +91,7 @@ export class Screen {
         g.classList.toggle('now', i === t.glass); g.classList.toggle('empty', i < t.glass);
       });
       write(pace, 'Élan ×' + (t.pace + 1));
+      pace.dataset.n = '×' + (t.pace + 1);
       if (pace.n !== t.pace) { pace.classList.toggle('up', pace.n < t.pace); pace.classList.toggle('down', pace.n > t.pace); void pace.offsetWidth; pace.n = t.pace; }
       pace.classList.toggle('fast', t.pace > 0);
     });

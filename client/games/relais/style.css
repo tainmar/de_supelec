@@ -74,3 +74,17 @@
   .relais .end { width: 330px; top: 42%; }
   .relais .again { right: auto; left: 50%; margin-left: -150px; width: 300px; bottom: max(40px, calc(env(safe-area-inset-bottom) + 12px)); }
 }
+
+/* The framings to choose from (stage.js): the glasses of both teams go down the left edge, or down the seam of a duel, where
+   nobody's head is; and the lights of the party next door come in from the corners. */
+.relais[data-view]:not([data-view="0"]) .board { left: var(--left); top: calc(var(--top) + 52px); transform: none; grid-auto-flow: column; gap: 8px; padding: 7px 8px; }
+.relais[data-view="3"]:not([data-view="0"]) .board { left: 50%; top: var(--top); transform: translateX(-50%); }
+.relais[data-view]:not([data-view="0"]) .strip { grid-template-columns: none; justify-items: center; gap: 5px; }
+.relais[data-view]:not([data-view="0"]) .strip .row { flex-direction: column; align-items: center; gap: 4px; }
+.relais[data-view]:not([data-view="0"]) .strip i, .relais[data-view]:not([data-view="0"]) .strip.theirs i { width: 15px; height: 17px; }
+.relais[data-view]:not([data-view="0"]) .name { font-size: 0; }
+.relais[data-view]:not([data-view="0"]) .name::before { content: 'NOUS'; font-size: 11px; font-weight: 800; }
+.relais[data-view]:not([data-view="0"]) .theirs .name::before { content: 'EUX'; }
+.relais[data-view]:not([data-view="0"]) .pace { font-size: 0; }
+.relais[data-view]:not([data-view="0"]) .pace::before { content: attr(data-n); font-size: 15px; }
+.relais[data-view]:not([data-view="0"])::before { content: ''; position: absolute; inset: 0; pointer-events: none; mix-blend-mode: screen; background: radial-gradient(42% 70% at 0% 12%, rgba(255, 40, 150, .3), transparent 70%), radial-gradient(38% 64% at 100% 0%, rgba(40, 170, 255, .26), transparent 70%); }

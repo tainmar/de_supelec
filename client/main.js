@@ -262,7 +262,7 @@ const S = {
   spectateId: 0, deathTime: 0, deathPos: null, lastKiller: 0,
   bombMesh: null, lastBeep: 0, stepDist: 0, lastTickRealtime: 0,
   lastPhase: null, rtt: 0, lastPingSent: 0, buyOpen: false, teamOpen: false, chatOpen: false, chatTeam: false,
-  freeCam: null, frameTime: 0, fps: 0, playingFree: false, lockPending: false, lockTimer: 0,
+  freeCam: null, frameTime: 0, fps: 0, playingFree: false, lockPending: false, lockWanted: false, lockTimer: 0,
   self: null, face: 0, firstPerson: false, rush: 0, person: null, mate: null, pc: null, touch: false, glass: null, lookDrag: 1, action: null, wakeLock: null,
 };
 
@@ -975,6 +975,7 @@ function lockPointer() {
   if (!S.connected) return;
   if (S.touch) { startTouchPlay(); return; }
   const el = renderer.domElement;
+  S.lockWanted = true;
   if (document.pointerLockElement === el) return;
   S.lockPending = true;
   try {
@@ -994,7 +995,7 @@ function unlockPointer() {
   S.playingFree = false;
   renderer.domElement.style.cursor = '';
   clearTimeout(S.lockTimer);
-  S.lockPending = false;
+  S.lockPending = S.lockWanted = false;
   useTap = false;
   touch.reset();
   if (document.pointerLockElement) document.exitPointerLock();
@@ -1015,6 +1016,7 @@ function pauseGame() {
 
 document.addEventListener('pointerlockchange', () => {
   const locked = document.pointerLockElement === renderer.domElement;
+  if (locked && !S.lockWanted) { document.exitPointerLock(); return; } // asked for just before a menu or a game came, and given since
   if (locked) {
     S.playingFree = false;
     S.lockPending = false; // or the next Escape would not open the pause menu

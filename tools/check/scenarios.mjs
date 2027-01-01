@@ -519,7 +519,7 @@ export const SCENARIOS = {
     // a football match is played at Gif: whoever joins it from here goes there first (see joinNotice)
     await phone.stand(front('rennes', 50), GATES.rennes.yaw + 180);
     assert.equal(await text(phone, '.t-action'), 'Rentrer au campus de Gif');
-    await phone.seconds(0.5); // one reads it: pressed any sooner, it was perhaps for « Parler »
+    await phone.seconds(0.5); // one reads the button first: a press of what has just appeared does nothing (see READ in press.js)
     await phone.tap('.t-action');
     await arrive('campus');
     assert.ok(await near('campus') < 200);
@@ -1489,6 +1489,27 @@ export const SCENARIOS = {
       assert.ok(whole > 0.3, `there are dark corners: ${found.at(-1)}`);
       assert.ok(small < whole * 1.25, `darker once smaller: ${found.at(-1)}`);
     }
+  },
+
+  // On a computer, a mini-game leaves the mouse free, even for somebody who was writing in the chat when it came: the campus had
+  // just asked for the mouse, and the browser gives it a moment later.
+  async mouse(phone) {
+    await phone.enter();
+    await phone.settle();
+    await phone.page.keyboard.press('KeyY');
+    await phone.until(() => document.activeElement.id === 'chatInput', { seconds: 5 });
+    await phone.page.keyboard.type('j’arrive');
+    await phone.page.evaluate(() => { window.__S.games.play('football'); });
+    await phone.until(() => { const { games } = window.__S; return games.playing && games.current.score(); }, { seconds: 30 });
+    await sleep(500);
+    assert.equal(await phone.page.evaluate(() => !!document.pointerLockElement), false, 'the campus still holds the mouse');
+    assert.equal(await phone.page.inputValue('#chatInput'), 'j’arrive', 'what was written waits for the way back');
+    await phone.page.keyboard.press('Escape');
+    await phone.until(() => document.getElementById('footLeave').checkVisibility(), { seconds: 10 });
+    const box = await phone.page.locator('#footLeave').boundingBox();
+    await phone.page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await phone.until(() => !window.__S.games.playing, { seconds: 10 });
+    await phone.until(() => !!document.pointerLockElement, { seconds: 10 }); // and the campus takes it back
   },
 
   // White is white, whatever the light that the floor sends up: the ceiling of the cafeteria was khaki. Low quality has its own.
@@ -2537,4 +2558,4 @@ export const SCENARIOS = {
     assert.deepEqual(bad, []);
   },
 };
-export const OPTIONS = { football: { query: 'foot' }, upright: { query: 'foot' }, games: { query: 'game=football' }, match: { query: 'cs' }, bench: { query: 'bench', sharp: 2 }, quality: { quality: '', sharp: 3 }, objects: { touch: false }, newcomer: { newcomer: true }, company: { newcomer: true }, invitation: { newcomer: true } };
+export const OPTIONS = { mouse: { query: 'touch=0', touch: false, quality: 'low' }, football: { query: 'foot' }, upright: { query: 'foot' }, games: { query: 'game=football' }, match: { query: 'cs' }, bench: { query: 'bench', sharp: 2 }, quality: { quality: '', sharp: 3 }, objects: { touch: false }, newcomer: { newcomer: true }, company: { newcomer: true }, invitation: { newcomer: true } };

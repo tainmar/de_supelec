@@ -246,6 +246,8 @@ const AT_HOME: usize = 9;
 const AT_THE_PARTY: usize = 6;
 /// ms from the school to there, and more.
 const LONG_WALK: f64 = 160_000.0;
+/// The first to go home leave their clubs that long before the evening (ms): the residences were empty for most of it.
+const OFF_EARLY: f64 = 30_000.0;
 const RESTAURANT: &str = "Restaurant U";
 /// Practical work is done by several, and so far away that on some days nobody would have drawn it.
 const LAB: &str = "La fosse";
@@ -1012,7 +1014,8 @@ impl People {
             let home = |i: usize| HOMES.contains(&town.paths.places[i].name.as_str());
             let open: Vec<usize> = (0..town.paths.places.len()).filter(|i| home(*i) && !full(*i)).collect();
             let there = self.all.iter().filter(|p| home(p.place)).count();
-            if self.hour == Hour::Evening && there < AT_HOME && !open.is_empty() {
+            let late = self.hour == Hour::Evening || self.hour_ends - self.time < OFF_EARLY;
+            if late && there < AT_HOME && !open.is_empty() {
                 return *self.pick(&open);
             }
         }
@@ -1275,7 +1278,7 @@ impl People {
                 self.all[i].along = None;
                 return None;
             }
-            let (speed, at, most) = (q.pace_now(), q.s - q.joins, q.pace_now().max(q.pace) * 1.5);
+            let (speed, at, most) = (q.pace_now(), q.s - q.joins, q.pace_now().max(q.pace) * 1.8);
             let p = &mut self.all[i];
             let behind = at - p.lag(along) - (p.s - p.joins);
             return Some((speed + behind * 1.5).clamp(0.0, most));
@@ -1335,12 +1338,11 @@ impl People {
         if in_class(name, self.hour) {
             return self.hour_ends + self.between(0.0, 20.0) * 1000.0;
         }
-        if self.hour == Hour::Evening && name.starts_with("Résidence") {
-            return self.hour_ends + self.between(0.0, 60.0) * 1000.0; // the night
-        }
-        if PARTY.contains(&name) && matches!(self.hour, Hour::Clubs | Hour::Evening) {
+        let (home, party) = (name.starts_with("Résidence"), PARTY.contains(&name));
+        if (home || party) && matches!(self.hour, Hour::Clubs | Hour::Evening) {
             let more = if self.hour == Hour::Clubs { Hour::Evening.lasts() } else { 0.0 };
-            return self.hour_ends + more + self.between(-30.0, 30.0) * 1000.0;
+            // the night, or until the party is over
+            return self.hour_ends + more + if home { self.between(0.0, 60.0) } else { self.between(-30.0, 30.0) } * 1000.0;
         }
         self.time
             + 1000.0

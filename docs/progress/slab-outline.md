@@ -1,12 +1,13 @@
 ---
 title: The slab of the sports grounds without a dark outline, and grass with some grain beside the slabs
-status: in-progress
+status: done
 priority: P3
 domain: graphics
 gpu: no
 assignee: tainmar
 files: client/render/trim.js, client/render/world.js, test/trim.test.mjs
 after: earth-shoulder
+merged: 2027-01-01 10:20
 ---
 
 ## What the player will see
@@ -37,4 +38,4 @@ A new test follows the edges of the sports grounds and fails where the grass doe
 
 Left to do on a machine with a big graphics card: nothing urgent. The baked light does not know of the grass that climbs; it takes the light of the lawn it comes from.
 
-Judged by the QA on 1 January 2027: approved, graphics 4, fluidity 5, stability 5. What it saw beside this task is in `more-edges`.
+Judged by the QA on 1 January 2027: approved, graphics 4, fluidity 5, stability 5. What it saw beside this task is in `more-edges`. `npm run check`: 64 steps, all well; 301 draws and 284 k triangles at worst. Not measured on a real phone.

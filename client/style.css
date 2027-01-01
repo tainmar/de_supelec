@@ -495,6 +495,17 @@ html.campus .t-action { right: calc(var(--R) + var(--s) * 1.5); bottom: calc(var
 .label.name span { display: block; margin-bottom: 3px; }
 html.touch .label.speech span { font-size: 12px; }
 
+/* ------------------------------------------------ what one answers (answers.js) */
+#answers { position: fixed; left: 50%; bottom: 13%; transform: translateX(-50%); z-index: 12; display: flex; gap: 10px; animation: guide-in .2s ease-out; }
+#answers button { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 8px 18px 8px 10px; border: 2px solid var(--accent); border-radius: 14px; background: rgba(250, 247, 238, .96); color: #1d1b17; font-size: 16px; font-weight: 650; line-height: 1.15; white-space: nowrap; box-shadow: 0 2px 10px rgba(0, 0, 0, .35); touch-action: none; }
+#answers button:hover, #answers button:active { background: #ffe9b0; }
+#answers kbd { min-width: 1.7em; padding: 2px 6px; border-radius: 6px; background: #1d1b17; color: #f6f1e2; font: inherit; font-size: .82em; text-align: center; }
+/* one above the other under the right thumb, beside the buttons to run and to jump */
+html.touch #answers { left: auto; right: calc(var(--R) + var(--s) * 2.65); bottom: var(--B); transform: none; flex-direction: column; align-items: stretch; gap: 7px; }
+html.touch #answers button { justify-content: center; min-width: 128px; padding: 8px 16px; font-size: 15px; }
+html.touch #answers kbd { display: none; }
+html:has(#plan:not(.hidden)) #answers { visibility: hidden; }
+
 /* ------------------------------------------------ the first minute (guide.js) */
 #guideHint { position: fixed; left: 50%; bottom: 17%; transform: translateX(-50%); z-index: 12; display: flex; align-items: center; gap: 14px; padding: 9px 9px 9px 18px; border-radius: 999px; background: rgba(15, 13, 9, .82); color: #fff; font-size: 17px; font-weight: 600; white-space: nowrap; pointer-events: none; animation: guide-in .25s ease-out; }
 #guideHint.made { background: #2f7a45; }

@@ -270,9 +270,12 @@ fn what_one_has_achieved_earns_one_remark_from_one_student() {
     t.r.seconds(1.0);
     t.talk(t.alice);
     assert!(BOOK.deeds["foot"].iter().any(|s| s[..] == t.said()[..]), "and the rest of it: {:?}", t.said());
+    let told = |t: &Table| t.ear.events("pev", "told").iter().map(|e| e["d"].as_str().unwrap().to_owned()).collect::<Vec<_>>();
+    assert_eq!(told(&t), ["foot"], "the page need not say it on their next visit");
     t.r.seconds(1.0);
     t.talk(t.alice);
     assert!(BOOK.deeds["cs"].iter().any(|s| s[0] == t.said()[2]), "{:?}", t.said());
+    assert_eq!(told(&t), ["foot", "cs"]);
     t.r.say(t.alice, json!({ "t": "deeds", "d": ["foot", "cs"] }));
     for _ in 0..8 {
         t.r.seconds(1.0);

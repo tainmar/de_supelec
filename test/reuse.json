@@ -32,7 +32,7 @@
   "shared/campus.js": 1,
   "shared/places.js": 4,
   "shared/quests.js": 12,
-  "tools/map/paths.mjs": 39,
+  "tools/map/paths.mjs": 38,
   "tools/map/sight.mjs": 1,
   "tools/playtest/play.cjs": 6,
   "tools/scene/bake.mjs": 2,

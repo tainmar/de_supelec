@@ -42,5 +42,12 @@ Its second review adds:
 
 The QA of `friends-walk-together` adds:
 
-- Somebody who walks goes through somebody who stands still, for 127 s of a day of 22 minutes, all of them together: 13 s in the hall of the south entrance, around (0, -1600), and 5 s around (-200, -400). See `mind_the_others` in `crates/server/src/people.rs`.
-- They turn sharply 222 times a day, against 199 before that task.
+- People turn sharply 222 times a day, against 199 before that task. That they walked through somebody who stands still is `people-go-round`.
+
+The QA of `talk-choices` and of `first-minute-crowd` adds:
+
+- The second line of a student goes to whoever speaks to them next, within ten seconds.
+- « Parler » pressed too early, just after another button, is refused on purpose, but nothing says so.
+- Whoever goes elsewhere once the door is open is still told to run for a while.
+- Two students in sight can have the same name.
+- At 568x320, two subjects of the exam are under the bar.

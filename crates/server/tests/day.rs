@@ -22,9 +22,10 @@ struct Day {
     wrong: Vec<String>,
     /// those who stand in somebody else, with the second and where
     inside: Vec<String>,
-    /// how many times somebody walks, and how many of those on somebody else
+    /// how many times somebody walks, how many of those on somebody else, and right through them
     walked: usize,
     bumped: usize,
+    through: usize,
 }
 
 fn people(r: &Room) -> &server::people::People {
@@ -38,7 +39,8 @@ fn live(seed: u64) -> Day {
     let mut r = seeded_room("campus", seed);
     let (a, _) = join(&mut r, "Alice");
     let eye = r.players[&a].sim.origin;
-    let mut day = Day { places: vec![], south: vec![], waited: vec![], wrong: vec![], inside: vec![], walked: 0, bumped: 0 };
+    let mut day =
+        Day { places: vec![], south: vec![], waited: vec![], wrong: vec![], inside: vec![], walked: 0, bumped: 0, through: 0 };
     let mut since: HashMap<usize, usize> = HashMap::new(); // in the queue, from which second
     let mut still: HashMap<usize, (f64, f64, usize)> = HashMap::new(); // where somebody who walks was last seen to move
     let mut close: HashMap<(usize, usize), usize> = HashMap::new(); // two who stand in each other, last seen at which second
@@ -48,7 +50,10 @@ fn live(seed: u64) -> Day {
             let all = &people(&r).all;
             for (i, p) in all.iter().enumerate().filter(|(_, p)| p.walking()) {
                 day.walked += 1;
-                day.bumped += usize::from(all.iter().enumerate().any(|(j, q)| j != i && apart(p, q) < 14.0));
+                let nearest =
+                    all.iter().enumerate().filter(|(j, _)| *j != i).map(|(_, q)| apart(p, q)).fold(f64::INFINITY, f64::min);
+                day.bumped += usize::from(nearest < 14.0);
+                day.through += usize::from(nearest < 10.0);
             }
         }
         let now = people(&r);
@@ -187,6 +192,13 @@ fn nobody_is_stuck_nor_sits_on_somebody() {
         let share = day.bumped as f64 / day.walked as f64;
         assert!(share < 0.012, "day {n}: {:.2} % of the time on somebody", share * 100.0);
     }
+}
+
+#[test]
+fn whoever_walks_goes_round_the_others() {
+    let [through, walked] = [|d: &Day| d.through, |d: &Day| d.walked].map(|f| DAYS.iter().map(f).sum::<usize>());
+    let share = through as f64 / walked as f64 * 100.0;
+    assert!(share < 0.2, "{share:.2} % of the time through somebody");
 }
 
 #[test]

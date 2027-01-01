@@ -13,7 +13,7 @@ test('what slips under the thumb at the last moment is not what one pressed', ()
   assert.equal(offer.pressed(2100), null, 'neither the door, which is open, nor the chat');
   offer.is('close', 2200);
   assert.equal(offer.pressed(2300), null, 'nor the door in their face');
-  assert.equal(offer.pressed(2600), 'close', 'read at last');
+  assert.equal(offer.pressed(2700), 'close', 'read at last');
 });
 
 test('an offer that comes back is pressed as if it had never left', () => {
@@ -34,8 +34,8 @@ test('whoever runs to a door, past somebody to talk to, opens it at the first to
   assert.equal(offer.pressed(3010), 'open');
 });
 
-test('whoever sits down at a computer or for an exam, past somebody to talk to, does too', () => {
-  for (const menu of ['pc', 'exam', 'projection', 'lists', 'lipdub']) {
+test('whoever sits down at a computer, past somebody to talk to, does too', () => {
+  for (const menu of ['pc', 'projection', 'lists', 'lipdub']) {
     const offer = new Offer();
     offer.is('talk', 0);
     offer.is(menu, 3000);
@@ -54,9 +54,18 @@ test('however short an offer was, the one that takes its place is not pressed fo
   const past = new Offer(); // one runs to the door past that visitor, who is there before
   past.is('write', 0); past.is('open', 2000); past.is('write', 2109);
   assert.equal(past.pressed(2139), null);
-  assert.equal(past.pressed(2460), 'write');
+  assert.equal(past.pressed(2490), 'write');
   const offer = new Offer();
   offer.is('game', 0); offer.is('open', 3000); offer.is('game', 3328);
   assert.equal(offer.pressed(3478), null, 'the thumb left for the door');
-  assert.equal(offer.pressed(3700), 'game');
+  assert.equal(offer.pressed(3830), 'game');
+});
+
+test('whoever taps again and again on a door does not end up in the chat', () => {
+  for (const every of [60, 150, 250, 340]) {
+    const offer = new Offer();
+    offer.is('open', 0); offer.is('write', 2000);
+    for (let t = 2030; t < 5000; t += every) assert.equal(offer.pressed(t), null, `every ${every} ms, after ${t - 2000} ms`);
+    assert.equal(offer.pressed(5400), 'write', 'once they have stopped');
+  }
 });

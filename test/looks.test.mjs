@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import { registerHooks } from 'node:module';
 
 registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) });
-const { outfit, build, softness } = await import('../client/render/looks.js');
+const { outfit, build, softness, PLACES, COOK } = await import('../client/render/looks.js');
 
 const DIR = new URL('../client/assets/models/players/', import.meta.url), has = (f) => fs.existsSync(new URL(f, DIR));
 const { columns, rows, people } = JSON.parse(fs.readFileSync(new URL('regions.json', DIR)));
@@ -74,4 +74,39 @@ test('a cloth much lighter than the one of the picture does not show its shine a
   assert.ok(lighter[0] < 1 && lighter[1] < lighter[0] && lighter[2] < lighter[1] && lighter[2] >= 0.4, `the lighter, the smoother: ${lighter}`);
   // a reflection three times lighter than the leather around it, on the lightest top that such a jacket may take
   assert.ok(3 ** lighter[2] < 1.8);
+});
+
+const hue = (c) => { const { h, s } = c.getHSL({}, 'srgb'); return [h * 360, s]; };
+
+test('denim is blue, grey or black', () => {
+  const was = people.etudiant2.slice(1);
+  for (let id = 1; id <= 200; id++) for (const copy of [undefined, id % 8]) {
+    const [top] = outfit(id, 'etudiant2', was, copy);
+    if (!top) continue;
+    const [h, s] = hue(top);
+    assert.ok(s < 0.1 || (h > 200 && h < 235), `a jacket in #${top.getHexString()}`);
+  }
+});
+
+test('hair is black, brown, blond or grey, never burgundy', () => {
+  for (const name of [...students, ...teachers]) for (let id = 1; id <= 100; id++) {
+    const hair = outfit(id, name, people[name].slice(1))[2];
+    if (!hair) continue;
+    const [h, s] = hue(hair);
+    assert.ok(s < 0.1 || (h >= 24 && h < 45), `${name} ${id}: #${hair.getHexString()}, hue ${h.toFixed()}`);
+  }
+});
+
+test('the parts of a picture that the sheet does not say well are parts of a picture', () => {
+  for (const [name, places] of Object.entries(PLACES)) {
+    assert.ok(has(name + '.webp') && places.length <= 4, name);
+    for (const { at: [x0, y0, x1, y1], is } of places) assert.ok(x0 >= 0 && y0 >= 0 && x0 < x1 && y0 < y1 && x1 <= 1 && y1 <= 1 && is.length === 3, `${name}: ${[x0, y0, x1, y1]}`);
+  }
+});
+
+test('no two of the three cooks are twins', () => {
+  const cooks = [0, 1, 2].map((copy) => written(outfit(110 + copy, COOK.name, COOK.was, copy)));
+  assert.equal(new Set(cooks).size, 3, cooks.join(' / '));
+  assert.equal(cooks[0], '-,-,-', 'the first one as in the picture');
+  assert.match(source, /COOKS: usize = 3;/, 'a fourth one needs her own');
 });

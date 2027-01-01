@@ -2677,6 +2677,7 @@ games = new Games({
     if (guide.on) guide.skip(); // there they are
     answers.close();
     if (game.walks) return; // the campus keeps the screen and the hands
+    if (S.chatOpen) closeChat(false); // opened while the game was loading: what was written waits there
     hud.forget();
     keys.clear();
     mouseButtons = mouseClicks = 0;

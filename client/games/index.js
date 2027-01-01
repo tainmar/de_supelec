@@ -111,10 +111,13 @@ export class Games {
   async play(name, code) {
     await this.ready;
     const g = this.all.get(name);
-    if (!g || this.out.has(name) || g.playing || g.opening) return;
-    this.leave('other');
-    this.init();
-    if (this.lent.has(name)) g.play(code ?? undefined);
+    if (this.lent.has(name) && (g.playing || g.opening)) return; // whatever a game that has failed still says of itself
+    if (g && !this.out.has(name)) {
+      this.leave('other');
+      this.init();
+      if (this.lent.has(name)) { g.play(code ?? undefined); return; }
+    }
+    this.host.toast('Impossible de jouer pour le moment.'); // it could not be downloaded, or it has failed since one came
   }
 
   // The game one may start from this place of the campus, if any.

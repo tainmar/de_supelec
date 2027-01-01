@@ -26,6 +26,8 @@ Found by the QA of `earth-shoulder` on 31 December 2026. `creep` only works alon
 
 Now the lawn itself climbs to the edge: `bank()` in `trim.js` gives four corners for each piece of slope to the face of lawn beside it, and `world.js` draws them with that face, so with its photo and its light, in the same draw. It does so along `red_concrete` where the lawn is lower, and around the track and the courts. The colour `turf` is gone.
 
+## Proof
+
 Measured on an emulated phone, medium quality:
 
 - From `-2500 -2480`, yaw 180: the darkest pixel of the edge averages 176 in luminance, against 66 before; the darkest of the lawn beside it, 167.

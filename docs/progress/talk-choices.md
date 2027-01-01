@@ -31,4 +31,6 @@ Written on top of `first-minute-crowd`. The lines of the people stay where they 
 - A student asks about the place once in two conversations, about anything once in three. Never during the tour of a newcomer, never at Rennes: nothing about Rennes is made up.
 - One has 14 seconds. Whoever walks off is let go, whoever says nothing hears a word about it, and somebody else who speaks to that student takes their place.
 - On a phone the answers are where « Parler » was: they ignore the first 450 ms, so that a second tap on « Parler » chooses nothing.
-- The page tells what was achieved elsewhere (a match, a mini-game) when one comes back on the campus, until a student has spoken of it. It only earns a line: the server need not check it.
+- When somebody else speaks to the same student, the first one's answers go away: the server says so (`letgo`), since the next question may be the very same. The old computer, the pizza and the gate still come first: one can go to them without answering.
+- A doctoral student does not ask what a pupil would (`pupils` in the file).
+- The page tells what was achieved elsewhere (a match, a mini-game) when one comes back on the campus, until a student has spoken of it, then never again. It only earns a line: the server need not check it.

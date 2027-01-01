@@ -677,6 +677,95 @@ export const SCENARIOS = {
     } finally { b.leave(); }
   },
 
+  // Somebody asks a question: one answers with the thumb, is answered, walks away from another one, and is spoken to about what
+  // one has done.
+  async questions(phone, { shot, note }) {
+    const { questions, deeds } = JSON.parse(fs.readFileSync(new URL('../../crates/server/data/questions.json', import.meta.url), 'utf8'));
+    await phone.enter('Camille');
+    await phone.settle();
+    const asked = () => phone.page.evaluate(() => { const { asked, shown } = window.__S.answers; return shown ? asked : null; });
+    // the last words of this person, over their head
+    const words = (n) => phone.page.evaluate((n) => window.__S.people.labels.all.get('p' + n)?.text ?? '', n);
+    const speaks = async () => await phone.visible('.t-action') && /^(Parler|Continuer)/.test(await text(phone, '.t-action'));
+    // a word with a student who sits somewhere, the next one each time: returns their number
+    let next = 0;
+    const talk = async () => {
+      for (;;) {
+        const seated = (await phone.ask()).people.map((p, i) => ({ ...p, n: i + 1 })).filter((p) => p.act === 'sit' && !p.name.startsWith('Prof')), p = seated[next++];
+        assert.ok(p, `nobody else to talk to, after ${next}`);
+        for (const [dx, dy] of [[50, 0], [-50, 0], [0, 50], [0, -50]]) {
+          await phone.stand([p.at[0] + dx, p.at[1] + dy, p.at[2] + 1], angle([dx, dy], [0, 0]));
+          await phone.frames(8);
+          const who = await phone.page.evaluate(() => window.__S.person?.id);
+          if (!await speaks() || who !== p.n) continue;
+          await phone.tap('.t-action');
+          await phone.seconds(0.6);
+          return p.n;
+        }
+      }
+    };
+    const question = async () => { for (;;) { const n = await talk(); if (await asked()) return n; } };
+
+    const n = await question(), { s, a } = await asked(), { answers } = questions.find((q) => q.ask === s);
+    assert.deepEqual(a, answers.map((one) => one.say));
+    assert.equal(await words(n), s);
+    assert.ok(!await speaks(), 'one answers first');
+    await phone.frames(1, 16, { drawn: true });
+    await shot('a question');
+
+    // at every size: easy to hit, clear of the other buttons and of the question, whatever they say
+    const bad = [], longest = questions.flatMap((q) => q.answers.map((one) => one.say)).sort((a, b) => b.length - a.length).slice(0, 3);
+    for (const [width, height] of [[568, 320], [667, 375], [844, 390], [932, 430]]) {
+      await phone.page.setViewportSize({ width, height });
+      await phone.page.evaluate((longest) => document.querySelectorAll('#answers button').forEach((b, i) => { b.lastChild.textContent = longest[i]; }), longest);
+      await sleep(300); await phone.frames(20);
+      bad.push(...await phone.page.evaluate((n) => {
+        const box = (e) => e.getBoundingClientRect(), over = (a, b) => a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top, at = `at ${innerWidth}x${innerHeight}`, wrong = [];
+        const all = [...document.querySelectorAll('#answers button')].map(box), others = [...document.querySelectorAll('#touchPad .tb, #tStick, #radar'), window.__S.people.labels.all.get('p' + n).el].filter((e) => e.checkVisibility());
+        for (const b of all) {
+          if (b.height < 44 || b.width < 44) wrong.push(`${b.width}x${b.height} ${at}`);
+          if (b.left < 0 || b.right > innerWidth || b.top < 0 || b.bottom > innerHeight) wrong.push(`outside ${at}`);
+          for (const e of others) if (over(b, box(e))) wrong.push(`over ${e.id || e.className} ${at}`);
+        }
+        return all.length < 2 ? [`${all.length} answers ${at}`] : wrong;
+      }, n));
+    }
+    await phone.page.setViewportSize({ width: phone.width, height: phone.height });
+    await sleep(100); await phone.frames(3);
+    assert.deepEqual(bad, []);
+
+    // the other thumb holds the stick: an iPhone makes no click then
+    await phone.down(1, phone.width * 0.2, phone.height * 0.65);
+    await phone.tap('#answers button:nth-child(2)');
+    await phone.up(1);
+    assert.ok(!await phone.visible('#answers'));
+    await phone.until(([n, then]) => window.__S.people.labels.all.get('p' + n)?.text === then, { seconds: 4, arg: [n, answers[1].then[0]] });
+    await phone.frames(1, 16, { drawn: true });
+    await shot('the reply');
+    await phone.until(() => document.querySelector('.t-action').checkVisibility(), { seconds: 4 });
+
+    // one walks away from another question
+    const other = await question(), heard = await words(other);
+    assert.notEqual(heard, s, 'the same question twice');
+    const from = await phone.at();
+    await phone.stand([from[0], from[1] + 400, from[2] - 36]);
+    await phone.until(() => !document.querySelector('#answers').checkVisibility(), { seconds: 2 });
+
+    // the old computer: the next one they talk to has heard of it
+    const pc = await phone.page.evaluate(() => window.__S.pc);
+    await phone.stand([pc.stand[0], pc.stand[1], pc.stand[2] - 36], pc.yaw);
+    await phone.until(() => document.querySelector('.t-action').checkVisibility(), { seconds: 4 });
+    await phone.tap('.t-action');
+    assert.ok(await phone.visible('#pcMenu'));
+    await phone.page.keyboard.press('Escape');
+    await phone.frames(20);
+    const news = await words(await talk());
+    assert.ok(deeds.pc.some(([first]) => first === news), `« ${news} »`);
+    await phone.frames(1, 16, { drawn: true });
+    await shot('they know');
+    note(`« ${s} », « ${heard} », and « ${news} »`);
+  },
+
   // Somebody starts a match at the very moment when the student who came for the newcomer speaks: one can read both.
   async invitation(phone, { shot }) {
     await phone.enter();

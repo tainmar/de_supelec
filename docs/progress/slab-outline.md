@@ -36,3 +36,5 @@ Measured on an emulated phone, medium quality:
 A new test follows the edges of the sports grounds and fails where the grass does not reach them. Rennes has none of these surfaces.
 
 Left to do on a machine with a big graphics card: nothing urgent. The baked light does not know of the grass that climbs; it takes the light of the lawn it comes from.
+
+Judged by the QA on 1 January 2027: approved, graphics 4, fluidity 5, stability 5. What it saw beside this task is in `more-edges`.

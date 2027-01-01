@@ -1,11 +1,11 @@
 ---
 title: People of the campus that a visitor of any year recognises
-status: in-progress
+status: check-utilisateur
 priority: P2
 domain: story
 gpu: no
 assignee: JustinPar
-files: crates/server/data/characters.json, crates/server/data/lines.json, crates/server/tests/campus.rs, test/labels.test.mjs
+files: crates/server/data/characters.json, crates/server/data/lines.json, crates/server/src/day.rs, crates/server/tests/campus.rs, crates/server/tests/day.rs, test/labels.test.mjs, test/poly.test.mjs, maps/campus.paths.json
 ---
 
 ## What the player will see
@@ -22,9 +22,33 @@ Nobody on the campus tells the jokes of one group of friends any more. The peopl
 
 ## Where it stands
 
-- **Gone** from `characters.json` and `lines.json`: the president and the treasurer of the BDE, the president of the BDL, the lady of Gif. Eight regulars stay. 80 sentences of 837 left, 757 stay: the 15 stories of the four, the 3 conversations of the pair, and 8 stories of students (1 of any place, 2 of the BDE, 2 of the corridor of the clubs, 2 between two students anywhere, 1 between two at the bar), and the last sentence of one story of the knight, which named his lady.
-- **Fewer lines in two places.** The BDE has one story of its own left, the corridor of the clubs two; six other places already had two. Nothing in the code or the tests asks for more than one, and the lines of the hour and of any place are still told there. New ones wait for the choice.
-- **Tests.** `each_regular_has_one_place_a_role_and_their_own_conversations` counts eight. The story told from its first page to each player is that of another regular. The test of the pair became `the_champion_by_the_poly_stands_on_his_own_and_speaks_when_asked`. `the_lists_of_2010_are_eight_votes_apart_whoever_tells_it` became `nobody_tells_the_campaign_of_one_year`: no line names the two lists or counts their votes.
-- **The hour of the clubs.** `every_hour_has_its_places` in `crates/server/tests/day.rs` asks for 24 people on average in the places of the clubs, and counted the three regulars who stood there all day: 26.3 before, 22.4 now. It fails until new regulars stand there, and its limit stays: this is merged with the chosen ones, not before.
-- **Left as it is**: `partner` and `pairs` in `crates/server/src/people.rs`, unused now, as another pull request is open on that file and a proposal may need a pair again; the gown and the bouquet in `client/objects/accessories.js`, which nobody wears now; `maps/campus.paths.json`, which still keeps walkers away from the four empty spots (compute it again once the new regulars have a place).
-- **Not done**: the proposals are not chosen, so nothing new is written in the game. Not played in a browser: four people fewer, no new picture.
+**Waits for a collaborator to read**, before anything is online: the four exchanges of the barmaid and the new lines of the knight (both in the game on this branch), and what is proposed and not in the game (replacement lines for the BDE and the corridor of the clubs, a scene of three at the bar, fifteen lines full of jargon rewritten).
+
+Decided by a collaborator on 1 January 2027:
+
+- **The names of the eight regulars who stay are kept as they are.**
+- **Seven new regulars**, among twelve proposed, with the lines he read. They stand all day, like the others.
+
+| Who | Where | Body |
+|---|---|---|
+| Le rouleur | the coopé, east end of the bar, customers' side | `eleve3` |
+| Celui de la dernière | the coopé, west end of the bar, customers' side, a pint in his hand | `etudiant2` |
+| La barmaid | the coopé, behind the bar, turned to the customers | `eleve6` |
+| L’ancien | the coopé, in the room, some steps from the bar | `eleve10` |
+| Le pote d’une autre école | before the poly, where the knight stood, beside the manager | `eleve11` |
+| La dame de la cafèt’ | the cafeteria, behind the counter of the coffee | `cuisine` |
+| Celle qui court | the forecourt | `eleve15` |
+
+- **The barmaid** says nothing about tidying up: she asks whether one's account is topped up, in two exchanges of her four.
+- **The knight stays, hidden**: in the corner of the reserve behind the bar of the coopé, beside the racks and the crates of bottles. His role reads « Chevalier de la réserve ». His lines are those of somebody in armour who guards the reserve; the brand of beer and « celui qui a le plus commandé » are gone. One walks there round the west end of the bar and through the opening under the shelf of glasses. He is seen from nowhere in front of the bar nor from the door to the hall; from the way round the west end of the bar, ten places in 1,478 have a line to him, 250 units away and more. The kegs themselves are in full view of the room: he is not among them.
+
+What was done before that:
+
+- **Gone** from `characters.json` and `lines.json`: the president and the treasurer of the BDE, the president of the BDL, the lady of Gif, with 80 sentences of 837: their 15 stories, the 3 conversations of the pair, and 8 stories of students that told the campaign of one year.
+- **Fewer lines in two places.** The BDE has one story of its own left, the corridor of the clubs two. Nothing asks for more than one. New ones are proposed, not chosen.
+- **The hour of the clubs.** Three of the four stood all day in the places of the clubs, and none of the new ones does: `every_hour_has_its_places` found 22.4 people there on average where it asks for 24. Its limit has not moved. At that hour the corridor of the clubs weighs 12 instead of 9 and the BDE 7 instead of 5 in `crates/server/src/day.rs`: 24.7.
+- **The evening at the poly.** Five regulars now stand all day in the coopé, and the same test wants the coopé and the poly clearly fuller in the evening than at some other hour (under six tenths). In the evening the coopé weighs 32 instead of 16 and the poly 24 instead of 16: 8.4 people on average instead of 6.9, which passes by little. The evening is short and the walk is long, so more weight brings few more people. If more regulars come to stand there, they should rather come in the evening only, which needs code.
+- **The ways** of `maps/campus.paths.json` are computed again: nobody stops against the new regulars, and the four empty spots are free.
+- **Tests.** `each_regular_has_one_place_a_role_and_their_own_conversations` counts fifteen. `one_orders_across_the_counter_from_those_who_serve`: a customer stands on the floor in front of the counter, the counter is between them, who serves looks at them and answers; the two at the bar are on the customers' side. `the_knight_of_the_reserve_stands_on_his_own_and_speaks_when_asked`. In `test/poly.test.mjs`, a visitor walks to the knight and back, and no customer in front of the bar has a line to his chest. `nobody_tells_the_campaign_of_one_year`: no line names the two lists or counts their votes.
+- **Left as it is**: `partner` and `pairs` in `crates/server/src/people.rs`, unused, which the scene of three at the bar could use; the gown and the bouquet in `client/objects/accessories.js`, which nobody wears.
+- **Seen in a browser**, at 844x390: the seven new ones and the knight at their place, and the first answer of each, whole on the screen. Not checked: a real phone, and the sound.

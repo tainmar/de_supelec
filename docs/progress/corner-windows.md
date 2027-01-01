@@ -1,10 +1,11 @@
 ---
 title: The corner windows of Mesny and Boucherot with their bars
-status: blocked
+status: done
 priority: P3
 domain: graphics
 gpu: no
-assignee: none
+assignee: JustinPar
+merged: 2027-01-01 11:25
 files: client/render/fronts.js, client/render/trim.js
 ---
 
@@ -16,6 +17,10 @@ The two lecture theatres with the same window frames as the rest of the front.
 
 - The corner windows of Mesny and Boucherot have posts and rails, inside and outside.
 - `test/trim.test.mjs` covers them.
+
+## Proof
+
+Found on 1 January 2027 by a former student, who walked along the south side on a phone: see [first-remarks-on-rennes](first-remarks-on-rennes.md) and its picture. Nine large windows of the two pairs of lecture theatres had no bars, at their corners under the canopies and where a pier stands between two windows. `windows()` in `trim.js` now frames each opening between two piers, and follows a front into bare or painted concrete beside one of its piers. A test in `test/trim.test.mjs` measures the distance between two bars of the seventeen windows; it fails with the rule of before.
 
 ## Where it stands
 

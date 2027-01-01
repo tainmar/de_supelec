@@ -37,6 +37,14 @@ for (let k = 1; ring.length && k < 8; k++) {
 for (let n = 0; n < N; n++) if (space[n] === 255) space[n] = 8;
 
 // ---- places
+// Within a step of a passage hardly wider than a body, as a doorway: whoever stops there to talk is in the way of the others.
+// Gif keeps the spots it has.
+const blocked = (from, dx, dy) => world.playerTrace(from, [from[0] + dx, from[1] + dy, from[2]], 0).fraction < 1;
+const narrow = (at) => blocked(at, 30, 0) && blocked(at, -30, 0) || blocked(at, 0, 30) && blocked(at, 0, -30);
+const byDoorway = (here) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([i, j]) => {
+  const t = world.playerTrace(here, [here[0] + i * 36, here[1] + j * 36, here[2]], 0);
+  return narrow(t.endpos);
+});
 const r = rng(4), places = [];
 for (const place of PLACED) {
   const [name, x0, y0, x1, y1, low = -1e9, high = 1e9] = place;
@@ -56,6 +64,7 @@ for (const place of PLACED) {
   for (let i = 0; i < 4000 && spots.length < MAX_SPOTS; i++) {
     const n = inside[Math.floor(r() * inside.length)];
     if (space[n] < Math.max(1, roomy - (i > 2000 ? 1 : 0)) || Math.hypot(X[n] - X[hub], Y[n] - Y[hub]) > 1100) continue;
+    if (!gif && byDoorway([X[n], Y[n], Z[n]])) continue;
     if (spots.every((m) => Math.hypot(X[n] - X[m], Y[n] - Y[m]) > 110)) spots.push(n);
   }
   places.push({ name, hub, spots });
@@ -290,7 +299,7 @@ for (const p of places) {
   // not those one has to leave the place to reach
   p.spots = p.spots.filter((n) => w.cost[n] < 120 + (Math.hypot(X[n] - X[p.hub], Y[n] - Y[p.hub]) / G) * 5);
   p.out = p.spots.map((n) => line(w.back, n)); // from the middle to the spot
-  const own = before.places[drawn(p.name)]?.spots ?? [];
+  const own = (before.places[drawn(p.name)]?.spots ?? []).filter((way) => gif || !byDoorway([way.at(-1)[0], way.at(-1)[1], way.at(-1)[2] + FEET]));
   if (own.length >= p.out.length && own.every((way) => same(way[0], p.out[0][0]) && holds(way))) p.out = own;
   ok.forEach((q, i) => {
     const [a, b] = [drawn(q.name), drawn(p.name)], was = before.routes[`${a}-${b}`] ?? before.routes[`${b}-${a}`]?.toReversed();

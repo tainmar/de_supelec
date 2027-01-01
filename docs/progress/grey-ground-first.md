@@ -1,11 +1,11 @@
 ---
 title: On arrival, the ground is grey for a few seconds, then red
-status: ready
+status: in-progress
 priority: P3
 domain: graphics
 gpu: no
-assignee: none
-files: client/render/materials.js, client/render/surface.js
+assignee: JustinPar
+files: client/render/materials.js, client/render/packed-list.js, client/render/world.js, client/render/sun.js, tools/textures/
 ---
 
 ## What the player will see
@@ -20,4 +20,16 @@ From the first picture of the campus, the concrete is red, the lawn green and th
 
 ## Where it stands
 
-Not started. Seen on 31 December 2026 on the site: three seconds after "Entrer sur le campus", the forecourt is grey; it is red at ten seconds.
+![The first picture before, the first picture now, and the picture once all is loaded](img/first-picture.webp)
+
+**What was wrong.** Three things, one on top of the other: every photo was replaced by the same grey until it had come; the sun waited for the last photo, so that everything outside was in the shade; and the materials drawn by the page had their average worked out by hand, a little too dark.
+
+**What changes.**
+
+- `MEANS`, in `client/render/packed-list.js`: for each material, the average colour of its photo, and of its relief (so its polish too). Written by `tools/textures/means.mjs`, which `npm run pictures` runs as well. It needs nothing installed: a compressed photo ends with its smallest size, a single pixel, and that is its average. No file more to download.
+- The sun shines from the first picture. It is drawn once more when the photos are there, because the trees at the edge of the campus are cut out of one; until then these trees are missing, where a dark wall stood.
+- The sky is the blue between its clouds, then the clouds come.
+
+**Measured.** The south entrance from the end of the red path, the photos held back, then all there. In the lower half of the picture, the colours of 16 parts changed by 14 to 137 (out of 441); they now change by 0 or 1. The scenario `arrival` keeps it under 12.
+
+**What it costs.** The shadows of the sun are drawn twice instead of once: 1319 draws and 2.3 million triangles, on the first picture, while the page is still loading.

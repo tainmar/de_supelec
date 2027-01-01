@@ -1746,7 +1746,7 @@ export const SCENARIOS = {
     const look = (white, glass) => phone.page.evaluate(([white, glass]) => {
       const { worldRenderer: { probes }, renderer, camera } = window.__S, check = window.__check, gl = renderer.getContext(), { probeAtlas } = probes.uniforms, was = probeAtlas.value;
       if (white) {
-        const sheet = Object.assign(document.createElement('canvas'), { width: 4, height: 4 }), all = sheet.getContext('2d');
+        const sheet = Object.assign(document.createElement('canvas'), { width: 4, height: 4 }), all = sheet.getContext('2d', { willReadFrequently: true });
         all.fillStyle = '#fff';
         all.fillRect(0, 0, 4, 4);
         probeAtlas.value = Object.assign(was.clone(), { source: new was.source.constructor(sheet), needsUpdate: true });

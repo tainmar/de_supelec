@@ -241,8 +241,11 @@ fn students_take_turns_in_earshot_and_stop_when_addressed() {
     let heard = ear.events("ev", "say").into_iter().next().unwrap();
     assert!(waited == 0 || heard["n"] != id, "nobody else talked, and it took {waited} s");
     let chat = LINES.chatter.iter().chain(&LINES.between["Cafétéria"]).find(|lines| &lines[0] == first).unwrap();
-    r.seconds(5.0);
-    let other = ear.events("ev", "say").into_iter().find(|e| e["s"] == chat[1]).unwrap();
+    // the other one answers once the line has had time to be read: 5.2 s for the longest
+    let read = 2.3 + first.chars().count() as f64 * 0.04;
+    let answered = |_| (r.seconds(0.25), ear.events("ev", "say").into_iter().find(|e| e["s"] == chat[1])).1;
+    let other =
+        (0..(read * 4.0) as usize + 2).find_map(answered).unwrap_or_else(|| panic!("no answer to « {first} » in {read:.1} s"));
     assert_ne!(other["n"], id);
     r.say(a, json!({ "t": "talk", "n": id }));
     r.seconds(6.0);

@@ -1,10 +1,11 @@
 ---
 title: The trees of the long forecourt, in the shape they had
-status: ready
+status: done
 priority: P3
 domain: graphics
 gpu: no
-assignee: none
+assignee: JustinPar
+merged: 2027-01-02 07:52
 files: client/render/trees.js, maps/src/nord.map
 after: north-entrance
 ---
@@ -26,3 +27,9 @@ Along the long red forecourt of the north, dense evergreens in the shape of an e
 The trees do have a part in the light computed ahead: they give shade in the scene that Blender lights. It is computed once for these, for the [rugby pitch](rugby-pitch.md) and for what hangs on the walls.
 
 Seen on a photo taken from the ground while doing `north-entrance`. That photo is not free and is not in the repository. Their height and their number are a guess: to be confirmed by whoever remembers.
+
+## Proof
+
+- `test/trees.test.mjs`: closed down to the ground, its trunk hidden from all around, and no more triangles than a pine.
+- Together with the six other branches of the same night, on `main` as it was then: 527 tests of the browser side, and `npm run check -- --gpu`: 73 steps, all well, at most 302 draws, 279,000 triangles, 114.4 MB of buffers, 10.3 MB to download.
+- Not checked: a real phone.

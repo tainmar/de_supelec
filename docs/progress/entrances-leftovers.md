@@ -1,10 +1,11 @@
 ---
 title: The feet of the visitors on the steps, and the ends of the main road seen by the check
-status: ready
+status: done
 priority: P3
 domain: graphics
 gpu: no
-assignee: none
+assignee: JustinPar
+merged: 2027-01-02 07:51
 files: client/others.js, client/people.js, test/campus.test.mjs, tools/check/scenarios.mjs
 ---
 
@@ -29,3 +30,10 @@ Found by the review of `north-entrance` and `south-entrance`. The crossing, the 
 - **Not done: a view of the painted windows** of a wall that a slope cuts, in low quality, from (-2150, -2000, 102), heading 20. What the texture draws is tested, and a wall is not told from another in a picture.
 
 ![The feet of a visitor on the steps in front of the south doors: before, then after](img/entrances-leftovers.webp)
+
+## Proof
+
+- `test/campus.test.mjs` goes over five staircases, at a walk, at a run and in a sprint, up and down, and measures the feet and the jerks.
+- The scenarios `road` and `stairs` pass with the graphics card.
+- Together with the six other branches of the same night, on `main` as it was then: 527 tests of the browser side, and `npm run check -- --gpu`: 73 steps, all well, at most 302 draws, 279,000 triangles, 114.4 MB of buffers, 10.3 MB to download.
+- Not checked: a real phone.

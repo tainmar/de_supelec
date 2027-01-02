@@ -29,3 +29,5 @@ The first version of Metz is online so that former students can correct it (`met
 ## Where it stands
 
 Not started. Expected from the graphics card: `walls`, `sun`, `air` and `shine` in WebP for `MAP=metz`, of the sizes of those of Rennes. Until then the light of `npm run map` stands in for it.
+
+To mend when the map is compiled again: in the library, a pillar stands in the middle of a row of shelves (-65256, 836, 185).

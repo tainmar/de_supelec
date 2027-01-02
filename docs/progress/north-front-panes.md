@@ -1,10 +1,11 @@
 ---
 title: The dark windows of the fronts reflect the sky and the trees, never a room
-status: ready
+status: done
 priority: P2
 domain: graphics
 gpu: yes
-assignee: none
+assignee: JustinPar
+merged: 2027-01-02 07:51
 files: client/render/evening.js, client/render/surface.js, client/render/world.js, tools/check/scenarios.mjs
 ---
 
@@ -34,3 +35,5 @@ Found by the QA of `reflections-pushed-out` on the north front, then on 1 Januar
 - `npm run check -- --only scenarios:panes` paints all the panoramas white and looks at seven panes of three fronts: none changes. Before, the first one went from (67, 52, 39) to (125, 110, 98).
 - Left wing of the north front, medium quality: 138 on average, 136 before.
 - `npm run check -- --gpu`: 67 steps, all well. At most 313 draws, 250.9 MB of pictures, 52 programs: a phone draws nothing more.
+- Together with the six other branches of the same night, on `main` as it was then: 527 tests of the browser side, and `npm run check -- --gpu`: 73 steps, all well, at most 302 draws, 279,000 triangles, 114.4 MB of buffers, 10.3 MB to download.
+- Not checked: a real phone.

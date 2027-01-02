@@ -1,10 +1,11 @@
 ---
 title: The first seconds say nothing of the match, and the first minute is checked again
-status: ready
+status: done
 priority: P2
 domain: bugs
 gpu: no
-assignee: none
+assignee: JustinPar
+merged: 2027-01-02 07:51
 files: client/main.js, client/controls.js, client/guide.js, client/people.js, tools/check/scenarios.mjs, test/crowd.test.mjs, test/check-progress.test.mjs
 ---
 
@@ -30,3 +31,5 @@ Found on 1 January 2027 by reading again what was left from the tours of the cam
 - `npm run check -- --gpu --only scenarios:arrival` failed with the sentence of the match, written at each picture until the arrival, and passes.
 - `two scenarios have the same name` fails on the file as it was.
 - `whoever is sent to somebody is offered a word with nobody else`, in `test/crowd.test.mjs`.
+- Together with the six other branches of the same night, on `main` as it was then: 527 tests of the browser side, and `npm run check -- --gpu`: 73 steps, all well, at most 302 draws, 279,000 triangles, 114.4 MB of buffers, 10.3 MB to download.
+- Not checked: a real phone.

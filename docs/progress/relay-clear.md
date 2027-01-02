@@ -1,10 +1,11 @@
 ---
 title: The « Trophée Ricard » says what to do, when, and what a handover brings
-status: ready
+status: done
 priority: P1
 domain: gameplay
 gpu: no
-assignee: none
+assignee: JustinPar
+merged: 2027-01-02 07:52
 files: client/games/relais/, crates/relay/, crates/relay-server/, test/relais.test.mjs, test/relais-room.test.mjs, tools/check/scenarios.mjs
 ---
 
@@ -37,7 +38,7 @@ A collaborator asked, after playing: « c'est pas ouf », one does not understan
 
 ## Where it stands
 
-2 January 2027, third round. The collaborator who asked played the second one: the gameplay and the sound are right and do not change any more; the glasses were half in the faces and the arms made no sense. The bodies, the glasses and the last glass are redone; not merged.
+2 January 2027, third round. The collaborator who asked played the second one: the gameplay and the sound are right and do not change any more; the glasses were half in the faces and the arms made no sense. The bodies, the glasses and the last glass are redone.
 
 **How a hand holds** (`hold.js`, `people.js`, `face.js`). Everything is read on the skin of each body, once: where the lips are, how far the palm has to be for the skin to touch, how much each finger can close. Three things to know: bodies are scaled evenly (stretched one way, a hand changes with where it points); a turn whose length is not quite 1 makes what it turns larger, twice as much at each bone, and the hand grew by 5 %: `Body.setTurn` puts it back to 1; the scenario `drink` measures hands, lips, face, table and feet on the fifteen bodies.
 
@@ -47,8 +48,15 @@ A collaborator asked, after playing: « c'est pas ouf », one does not understan
 
 **The picture in two** (`halves` in `client/stage.js`, `Stage.show`). Each half draws only who is in it, and nobody before the face it films: in a real race the elbow of who drinks across the table filled our half. The two are resolved once, together: 270,000 triangles and 7 passes in low and medium quality, as `drink` checks.
 
-**Still to do.** The pressure (the other team felt, the élan lost that hurts); the numbers of a good player and of a beginner at each level.
+**Left for later.** The pressure (the other team felt, the élan lost that hurts); the numbers of a good player and of a beginner at each level.
 
 **Rules and numbers that changed.** Paces 46, 42, 38, 34, 30, 26 ticks (70 to 40 before); windows of 3, 6 and 9 ticks (3, 6, 12): the perfect one is as wide as it was, the outer ones never touch at the fastest pace; the end of a glass is a finger kept down one beat and let go within 8 ticks of the beat; from élan ×5 a full glass is one gulp of 9 beats; count of 3 beats, 1 beat between glasses (2 before). A perfect race takes 40 s.
 
 **Not checked.** A real phone: the long press under a thumb on an iPhone (no menu, no magnifier), the feel of the faster pace, the sound. The keyboard was played by the tests of the rules only, not by hand.
+
+## Proof
+
+- The scenarios `relais`, `drink`, `gestures` and `room`, and the tests of the rules in Rust and in JavaScript.
+- The `qa` agent refused two versions; what it found was repaired, and it did not see the last one.
+- Together with the six other branches of the same night, on `main` as it was then: 527 tests of the browser side, and `npm run check -- --gpu`: 73 steps, all well, at most 302 draws, 279,000 triangles, 114.4 MB of buffers, 10.3 MB to download.
+- Not checked: a real phone.

@@ -1,10 +1,11 @@
 ---
 title: The glass doors of the corridors have a frame and a handle
-status: ready
+status: done
 priority: P2
 domain: graphics
 gpu: no
-assignee: none
+assignee: JustinPar
+merged: 2027-01-02 07:51
 files: client/render/details.js, client/render/world.js, client/render/materials.js, test/leaves.test.mjs
 ---
 
@@ -29,3 +30,10 @@ Found on 1 January 2027 by going round all the places of the school where people
 - Seen on the same round, and left for the next time that the map is compiled: `panels-and-foam`.
 
 ![Left, before; right, after: the blue hall, then the gallery of the gym](img/glass-leaves.webp)
+
+## Proof
+
+- `test/leaves.test.mjs` counts the doors, their frames and their bars.
+- Looked at from both sides in the three qualities.
+- Together with the six other branches of the same night, on `main` as it was then: 527 tests of the browser side, and `npm run check -- --gpu`: 73 steps, all well, at most 302 draws, 279,000 triangles, 114.4 MB of buffers, 10.3 MB to download.
+- Not checked: a real phone.

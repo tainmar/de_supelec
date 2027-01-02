@@ -1,10 +1,11 @@
 ---
 title: The rugby pitch behind residence I
-status: ready
+status: done
 priority: P2
 domain: graphics
 gpu: yes
-assignee: none
+assignee: JustinPar
+merged: 2027-01-02 07:52
 files: maps/src/rugby.map, maps/src/exterieur.map, client/objects/outdoors.js, places/gif/place.js, tools/map/paths.mjs
 ---
 
@@ -31,10 +32,18 @@ Serves: a campus that a former student recognises.
 - Eleven trees that stood on the pitch moved, most to its south and east, where the photos have trees.
 - Posts, goals and lines are objects (`rugbyPosts`, `smallGoal`, `pitchLine`). Nobody is sent there by the timetable of the campus: the place is in `quiet`, in `places/gif/place.js`, with « Terrain de sport ».
 
-**The light** is computed by Blender on `rugby-light`, with the [evergreens of the long forecourt](north-thujas.md) and what hung beside its wall, which change the same map:
+**The light** was computed once, with the [evergreens of the long forecourt](north-thujas.md) and what hung beside its wall, which change the same map:
 
 - Boards, flyers, posters and extinguishers hang on their walls, on the three campuses: see [`boards-on-walls`](boards-on-walls.md).
 - In the Mesny lecture theatre, an orange panel was missing beside the door.
 - The kitchen of the restaurant reflects itself, and no longer the room beside it (`reflections` in `places/gif/place.js`).
 
 **The shadows of the sun** come from a map of 11 units per point: what is thinner, like a lamp post, a rugby post or the needles of a pine, had a shadow or not according to where it stood. `client/render/sun.js` draws them several times, a fraction of a point aside. The scenario `shade` of `npm run check` looks for the shadow of each post and of each tree.
+
+## Proof
+
+- `test/campus.test.mjs` walks to the pitch and between its posts, and is stopped by the posts, the goals and their stays.
+- The scenario `shade` finds the shadow of each post and of each tree. It fails on the code of before.
+- The `qa` agent refused a first version, then accepted this one (graphics 4).
+- Together with the six other branches of the same night, on `main` as it was then: 527 tests of the browser side, and `npm run check -- --gpu`: 73 steps, all well, at most 302 draws, 279,000 triangles, 114.4 MB of buffers, 10.3 MB to download.
+- Not checked: a real phone.

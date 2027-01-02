@@ -6,7 +6,7 @@ import { gunzipSync } from 'node:zlib';
 import { registerHooks } from 'node:module';
 
 registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL(`..${name}`, import.meta.url).href : name, context) });
-const { parseMap, isPane, FACE_INTS } = await import('../shared/mapdata.js');
+const { parseMap, isPane, FACE_INTS, FACE_FLOATS } = await import('../shared/mapdata.js');
 const { World } = await import('../shared/collision.js');
 const { boxesOf, sightPrint, sightFile, Sight, sees, both } = await import('../client/render/sight.js');
 const { Walls, Lists, MOVE } = await import('../client/render/walls.js');
@@ -96,6 +96,22 @@ test('from the windows that the map closes with sky, one sees what stands outsid
   // what one sees from [1560, y]: the lawn and the front across it, then the lawn and the woods
   for (const [y, ...spots] of [[-800, [1900, -800, 140], [1991, -800, 300]], [-430, [2000, -100, 140], [3696, 600, 300]]])
     for (const spot of spots) assert.ok(sees(sight.from(1560, y, 301), sight.touched(spot, spot)), `${spot} from 1560, ${y}`);
+});
+
+test('no hole in the walls across the lawn, seen from the windows of the east wing', () => {
+  const { verts, faceInts: I, models, entities } = map, faces = [];
+  for (const m of [models[0], ...entities.filter((e) => e.classname === 'func_wall').map((e) => models[Number(e.model.slice(1))])]) for (let f = m.firstface; f < m.firstface + m.numfaces; f++) {
+    const o = f * FACE_INTS, p = Array.from({ length: I[o + 1] }, (_, k) => new THREE.Vector3().fromArray(verts, (I[o] + k) * 3));
+    if (map.textures[I[o + 2]].name.startsWith('{') || p.every((q) => q.x < 1600) || p.every((q) => q.x > 2100) || p.every((q) => q.y < -1130) || p.every((q) => q.y > -300)) continue;
+    for (let k = 1; k + 1 < p.length; k++) faces.push([p[0], p[k], p[k + 1], new THREE.Vector3().fromArray(map.faceFloats, f * FACE_FLOATS)]);
+  }
+  const ray = new THREE.Ray(), to = new THREE.Vector3(), at = new THREE.Vector3(), holes = [];
+  for (const y of [-950, -800]) for (let z = 210; z < 469; z += 6.3) for (let side = -1112; side < -1070; side += 0.37) {
+    ray.origin.set(1598, y, 301);
+    ray.direction.copy(to.set(1991, side, z)).sub(ray.origin).normalize();
+    if (!faces.some(([a, b, c, n]) => n.dot(ray.direction) < 0 && ray.intersectTriangle(a, b, c, false, at))) holes.push([y, side.toFixed(1), z.toFixed()].join(' '));
+  }
+  assert.deepEqual(holes, [], 'from y, towards y and z of the corner');
 });
 
 test('what is seen from two places is seen from either, and is the same row the next time', () => {

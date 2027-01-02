@@ -23,6 +23,8 @@ A frame around the openings between two halls, like the other doors, and somethi
 
 - **The passages.** Seven openings, 166 to 189 units wide, now have the casing of the other doors on both sides (`trim.js`). Boards on a wall and windows have a lintel of the same size: what has a wall under it gets none.
 - **The windows.** The map closes them with sky, for its light and for the matches. On the campus that sky is no longer drawn (`isPane` in `shared/mapdata.js`), and what is seen from there was computed again with them open: the lawn, the woods, and the front of the building across, which nobody had seen.
-- **A wall with no outside.** From those windows one saw through the wall of the room beside them. Two thin faces close it, as a `func_wall` of `balade.map`, so that the light computed with Blender still holds.
+- **A wall with no outside.** From those windows one saw through the wall of the room beside them. Two thin faces close it, as a `func_wall` of `balade.map`, so that the light computed with Blender still holds. Dark ones behind the walls of that corner stop the sky from showing through their joins. `npm run light` is left to do on the machine with the graphics card: until then, these faces have the light of the map.
+
+First review: refused, for two bright slits in that corner. They are closed, and a test looks for holes there.
 
 ![Before, and after](img/wide-passages.webp)

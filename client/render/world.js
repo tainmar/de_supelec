@@ -1185,7 +1185,7 @@ export class WorldRenderer {
       this.look(null);
       if (!fine.models) this.showSeen(camera); // what was hidden casts its shadow too
       this.trees.place(null);
-      this.sun.render(this.renderer, this.group);
+      this.sun.render(this.renderer, this.group, this.shown?.filter((part) => part.far).map((part) => part.mesh));
     }
     // not before: the reflections would keep the blanks. Each one draws the map six times: high quality only
     if (fine.surfaces && photosLoaded() && !this.furniture.get(!fine.models).work && this.probes.queue.length) {

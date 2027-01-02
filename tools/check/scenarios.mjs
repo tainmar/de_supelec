@@ -2641,6 +2641,52 @@ export const SCENARIOS = {
     note(seen.map(({ at: [x, y, , yaw], draws, triangles }) => `${x},${y} looking to ${yaw}: ${draws} draws, ${triangles} triangles`).join('; '));
   },
 
+  // Every post, and every tree with needles, throws its shadow: thinner than what the picture of the sun can hold, a post had one
+  // or not depending on where it stood (sun.js). Just behind each of them, away from the sun, one is in the shade.
+  async shade(phone, { shot, note }) {
+    await phone.enter();
+    await phone.settle();
+    const { posts, trees, bare } = await phone.page.evaluate(async () => {
+      const THREE = await import('/vendor/three.module.js'), w = window.__S.worldRenderer, { sun, renderer } = w, { uniforms: u } = sun, out = sun.camera.getWorldDirection(new THREE.Vector3());
+      const at = (e) => e.origin.split(' ').map(Number), points = [], all = { posts: 0, trees: 0 };
+      const put = (e, kind, [x, y, z], away) => points.push({ e, kind, q: new THREE.Vector3(x, z, -y).addScaledVector(out, away).applyMatrix4(u.sunMatrix.value) });
+      for (const e of w.map.entities) {
+        const [x, y, z] = e.origin ? at(e) : [];
+        if (e.classname === 'env_prop' && ['streetLamp', 'flagpole', 'rugbyPosts'].includes(e.kind)) {
+          const a = Number(e.angles?.split(' ')[1] ?? 0) * Math.PI / 180;
+          for (const side of e.kind === 'rugbyPosts' ? [-110, 110] : [0]) { all.posts++; for (const up of [70, 95, 120]) put(e, 'post', [x + Math.cos(a) * side, y + Math.sin(a) * side, z + up], 60); }
+        } else if (e.classname === 'env_tree' && ['pine', 'bush', 'thuja'].includes(e.kind)) {
+          all.trees++;
+          const h = Number(e.height);
+          for (const up of [0.5, 0.65]) for (const aside of [-0.1, 0, 0.1]) put(e, 'tree', [x - out.z * aside * h, y - out.x * aside * h, z + up * h], 0.3 * h + 40);
+        }
+      }
+      // the sun map only answers a shader: a point for each pixel, and the most shade within half a texel
+      const n = points.length, data = new Float32Array(n * 4), target = new THREE.WebGLRenderTarget(n, 1), px = new Uint8Array(n * 4), was = renderer.getRenderTarget();
+      points.forEach(({ q }, i) => data.set([q.x, q.y, q.z, 1], i * 4));
+      const given = Object.assign(new THREE.DataTexture(data, n, 1, THREE.RGBAFormat, THREE.FloatType), { needsUpdate: true });
+      const look = new THREE.ShaderMaterial({ depthTest: false, uniforms: { sunMap: u.sunMap, given: { value: given } }, vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: `
+        uniform highp sampler2DShadow sunMap; uniform highp sampler2D given;
+        void main() {
+          vec3 q = texelFetch(given, ivec2(gl_FragCoord.xy), 0).xyz; vec2 px = 1.0 / vec2(textureSize(sunMap, 0)); float lit = 1.0;
+          for (int i = -1; i <= 1; i++) for (int j = -1; j <= 1; j++) lit = min(lit, texture(sunMap, vec3(q.xy + vec2(i, j) * 0.5 * px, q.z)));
+          gl_FragColor = vec4(vec3(lit), 1.0);
+        }` });
+      const page = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), look), scene = new THREE.Scene().add(page);
+      page.frustumCulled = false;
+      renderer.setRenderTarget(target); renderer.render(scene, new THREE.Camera()); renderer.readRenderTargetPixels(target, 0, 0, n, 1, px); renderer.setRenderTarget(was);
+      for (const one of [target, given, look, page.geometry]) one.dispose();
+      const lit = new Map();
+      points.forEach((p, i) => { if (px[i * 4] > 64) lit.set(p.e, [...(lit.get(p.e) ?? []), p.kind]); });
+      return { ...all, bare: [...lit].filter(([, kinds]) => kinds[0] === 'post' || kinds.length > 2).map(([e, kinds]) => `${e.kind} at ${e.origin}: ${kinds.length}`) };
+    });
+    await phone.stand([-500, 6400, 62], 275, 10);
+    await phone.frames(1, 16, { drawn: true });
+    await shot('the long forecourt');
+    note(`${posts} posts and ${trees} trees`);
+    assert.deepEqual(bare, []);
+  },
+
   // La poly: out of its door, where the halls of residence fill the picture, seen from behind as one plays; then in, to the bar.
   async poly(phone, { shot, note, tell }) {
     await phone.enter();

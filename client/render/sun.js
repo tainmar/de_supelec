@@ -58,28 +58,39 @@ export class SunMap {
   }
 
   // When the map is there, and once more with its photos. group: what casts shadows; meshes marked noShadow (panes, sky) let the light through.
-  render(renderer, group) {
+  // thin: those of its meshes that hold things thinner than a texel, as the post of a lamp. A texel is drawn when its middle is
+  // covered: such a post has a shadow or not depending on where it stands. Drawn again every quarter of a texel, it always has one.
+  render(renderer, group, thin = []) {
     const plain = new THREE.MeshDepthMaterial({ side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: 1.5, polygonOffsetUnits: 2 });
     plain.colorWrite = false;
-    const cut = new Map(), swapped = [];
+    const cut = { leaves: new Map(), needles: new Map() }, swapped = [];
     group.traverse((o) => {
       if (!o.isMesh) return;
       swapped.push([o, o.material, o.visible]);
       const m = [o.material].flat()[0], hole = m.uniforms?.alphaTest?.value > 0 || o.userData.leaves ? m.uniforms.map.value : null;
       if (o.userData.noShadow || m.transparent) { o.visible = false; return; }
-      if (hole && !cut.has(hole)) { const c = plain.clone(); c.map = hole; c.alphaTest = 0.45; c.colorWrite = false; cut.set(hole, c); }
-      const cast = hole ? cut.get(hole) : plain;
+      // needles are thinner than a texel: from there their picture is a veil that lets most of the sun through, and a dense tree had no shadow
+      const kind = o.userData.leaves === 'needles' ? 'needles' : 'leaves';
+      if (hole && !cut[kind].has(hole)) { const c = plain.clone(); c.map = hole; c.alphaTest = kind === 'needles' ? 0.15 : 0.45; c.colorWrite = false; cut[kind].set(hole, c); }
+      const cast = hole ? cut[kind].get(hole) : plain;
       o.material = Array.isArray(o.material) ? o.material.map(() => cast) : cast;
     });
     const target = renderer.getRenderTarget(), auto = renderer.autoClear;
     renderer.autoClear = true;
     renderer.setRenderTarget(this.target);
     renderer.render(group, this.camera);
+    if (thin.length) {
+      const { width, height } = this.target, again = new Set(thin);
+      renderer.autoClear = false;
+      for (const [o] of swapped) o.visible &&= again.has(o);
+      for (const aside of [-0.25, 0.25, 0.5]) { this.camera.setViewOffset(width, height, aside, aside, width, height); renderer.render(group, this.camera); }
+      this.camera.clearViewOffset();
+    }
     this.uniforms.sunOn.value = 1;
     renderer.setRenderTarget(target);
     renderer.autoClear = auto;
     for (const [o, material, visible] of swapped) { o.material = material; o.visible = visible; }
-    for (const c of [plain, ...cut.values()]) c.dispose();
+    for (const c of [plain, ...cut.leaves.values(), ...cut.needles.values()]) c.dispose();
   }
 
   dispose() { this.target.dispose(); this.depth.dispose(); }

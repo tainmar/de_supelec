@@ -297,7 +297,7 @@ export class Trees {
           const mesh = new THREE.InstancedMesh(g, i ? wood : leaves, spots.length);
           mesh.setColorAt(0, spots[0].tone); // creates the colours
           mesh.frustumCulled = false;
-          mesh.userData.leaves = !i;
+          mesh.userData.leaves = !i && (look.needles ? 'needles' : 'leaves'); // see sun.js
           this.group.add(mesh);
           return mesh;
         }));

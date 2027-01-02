@@ -156,13 +156,17 @@ test('nothing catches a player who slides along the wall of a residence corridor
 
 test('the rugby pitch behind residence I: one walks to it and between its posts, and nothing grows on it', () => {
   near(stroll(campus, [-9000, -3400, 98], [-10300, -3400, 98], [-11700, -3600, 98], [-11700, -5600, 98]), 60);
-  const props = campus.map.entities.filter((e) => e.classname === 'env_prop').map((e) => ({ kind: e.kind, at: e.origin.split(' ').map(Number) }));
+  const props = campus.map.entities.filter((e) => e.classname === 'env_prop').map((e) => ({ kind: e.kind, at: e.origin.split(' ').map(Number), yaw: Number(e.angles?.split(' ')[1] ?? 0) }));
   const posts = props.filter((p) => p.kind === 'rugbyPosts').map((p) => p.at), lines = props.filter((p) => p.kind === 'pitchLine').map((p) => p.at);
   assert.equal(posts.length, 2);
   assert.ok(Math.abs(Math.abs(posts[0][1] - posts[1][1]) / 39.37 - 95.5) < 1, 'as far apart as on the photos from above');
   for (const [x, y] of posts) for (const side of [-110, 110]) {
     const hit = campus.world.playerTrace([x + side, y - 60, 96], [x + side, y + 60, 96], 0);
     assert.ok(hit.fraction < 1, `a player goes through the upright at ${x + side} ${y}`);
+  }
+  for (const { at: [x, y], yaw } of props.filter((p) => p.kind === 'smallGoal')) for (const side of [-118, 118]) for (const behind of [0, 20]) { // the frame, and its stay, which goes down behind it
+    const [c, s] = [Math.cos(yaw * Math.PI / 180), Math.sin(yaw * Math.PI / 180)], at = (along) => [x + c * along - s * behind, y + s * along + c * behind, 98], out = side + Math.sign(side) * 60;
+    assert.ok(campus.world.playerTrace(at(out), at(side - Math.sign(side) * 60), 0).fraction < 1, `a player goes through the goal at ${x} ${y}, ${behind} behind its frame`);
   }
   const [west, east] = [Math.min, Math.max].map((f) => f(...lines.map(([x]) => x))), [south, north] = [Math.min, Math.max].map((f) => f(...lines.map(([, y]) => y)));
   const on = campus.map.entities.filter((e) => e.classname === 'env_tree').map((e) => e.origin.split(' ').map(Number)).filter(([x, y]) => x > west - 40 && x < east + 40 && y > south - 40 && y < north + 40);

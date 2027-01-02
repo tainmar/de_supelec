@@ -17,7 +17,7 @@ Serves: a campus that a former student recognises.
 ## Done when
 
 - The pitch is where the photos from above show it: its long side along the hedge, west of the south wing of residence I.
-- One walks to it and everywhere on it; the posts stop whoever walks into them; no tree stands on it.
+- One walks to it and everywhere on it; the posts and the goals, with the stays behind them, stop whoever walks into them; no tree stands on it.
 - The small plan says « Terrain de rugby ».
 - The light of the campus is computed again (`npm run light`).
 
@@ -33,8 +33,8 @@ Serves: a campus that a former student recognises.
 
 **The light** is computed by Blender on `rugby-light`, with the [evergreens of the long forecourt](north-thujas.md) and what hung beside its wall, which change the same map:
 
-- In the poly, the foam of the radio covered the frame of the door, and two groups of flyers hung in front of their wall, one of them in the air.
+- Boards, flyers, posters and extinguishers hang on their walls, on the three campuses: see [`boards-on-walls`](boards-on-walls.md).
 - In the Mesny lecture theatre, an orange panel was missing beside the door.
-- At Metz, a board went past the end of its wall, and an extinguisher hung over a window.
-- `test/props.test.mjs` now looks for a wall behind every board, flyer, foam and extinguisher of Gif and Metz. Rennes: see [`boards-on-walls`](boards-on-walls.md).
 - The kitchen of the restaurant reflects itself, and no longer the room beside it (`reflections` in `places/gif/place.js`).
+
+**The shadows of the sun** come from a map of 11 units per point: what is thinner, like a lamp post, a rugby post or the needles of a pine, had a shadow or not according to where it stood. `client/render/sun.js` draws them several times, a fraction of a point aside. The scenario `shade` of `npm run check` looks for the shadow of each post and of each tree.

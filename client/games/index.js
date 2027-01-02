@@ -4,6 +4,7 @@
 // One line per game, in alphabetical order. Football was there before this folder, and stays where it is.
 export const GAMES = {
   football: () => import('../football/index.js'),
+  muscu: () => import('./muscu/index.js'),
   relais: () => import('./relais/index.js'),
   tennis: () => import('./tennis/index.js'),
 };
@@ -56,11 +57,17 @@ export class Games {
       this.guard(name, () => g.init({
         ...this.host, name, root, scene,
         on(target, type, heed, options) { target.addEventListener(type, heed, options); heard.push([target, type, heed, options]); },
+        send: (message) => this.host.send({ t: 'play', g: name, ...message }),
         enter: () => { if (!g.walks) document.documentElement.classList.add('minigame'); this.host.enter(g); },
         left: (message) => { document.documentElement.classList.remove('minigame'); this.host.left(message); },
       }));
     }
   }
+
+  // For the games played in the room of the campus. hear: something its server tells this player only. see: what goes on in
+  // each of them, by name, with every snapshot of the room.
+  hear({ g: name, ...event }) { if (this.lent.has(name)) this.guard(name, () => this.all.get(name).hear(event)); }
+  see(states = {}) { for (const [name, g] of this.all) if (this.lent.has(name) && g.see) this.guard(name, () => g.see(states[name] ?? null)); }
 
   // Every frame on the campus.
   update(dt) {
@@ -142,6 +149,8 @@ export class Games {
   // What waits for whoever came by an invitation, before they are on the campus.
   awaits(name) { return this.all.get(name)?.awaits; }
 
+  // Poses the body of a player in a game that is played with the bodies of the campus. Returns where it is, or null.
+  poses(id, model, dt) { for (const g of this.set()) { const at = g.poses?.(id, model, dt); if (at) return at; } return null; }
   // Bodies of the campus not to draw: their owner is in a game. Places where the inhabitants must not stand meanwhile.
   hides(room, id) { for (const g of this.set()) if (g.hides?.(room, id)) return true; return false; }
   clears(pos) { for (const g of this.set()) if (g.clears?.(pos)) return true; return false; }

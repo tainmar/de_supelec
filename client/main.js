@@ -351,6 +351,10 @@ S.games = new Games({
   stage() { const g = new THREE.Group(); scene.add(g); return g; },
   hello: () => ({ name: S.name, look: S.look, campus: [S.code, S.myId] }),
   at: () => S.pred?.origin,
+  yaw: () => S.yaw,
+  furniture: () => S.map.entities,
+  bars: (moved) => S.worldRenderer.moveBars(moved),
+  send,
   lost: showCut,
   enter(game) {
     hideNotice();
@@ -454,7 +458,7 @@ function frame(now) {
     if (S.stroll) tellDoing();
     const filmed = S.games.taken && S.games.current.film ? S.games.current : null; // a game with a camera of its own
     if (filmed) {
-      if (S.self) S.self.root.visible = false;
+      if (S.self) S.self.root.visible = !!S.games.poses(S.myId, S.self, dt);
       filmed.film(camera, dt);
       camera.getWorldDirection(tmpF);
       audio.setListener(filmed.ear ?? camera.position, tmpF, camera.up);

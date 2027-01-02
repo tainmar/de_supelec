@@ -276,6 +276,12 @@ const HAND = {
   Lunder: { side: 1, fingers: new THREE.Vector3(0.5, -0.45, -0.75), thumb: new THREE.Vector3(-0.35, 0.7, -0.6), elbow: new THREE.Vector3(-1, -0.1, 0.55) },
 };
 
+// On a bench press: up becomes along the bench, forward becomes up. LAID: the same turn, for a body that stood in the
+// space of the model. SHOULDERS: how far along the bench they are, and how high.
+const LYING = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(new THREE.Vector3(0, 0, 1), X, Y));
+const LAID = LYING.clone().multiply(new THREE.Quaternion().setFromAxisAngle(Y, -Math.PI)), NONE = new THREE.Quaternion();
+const SHOULDERS = [5, 22.5];
+
 // The bones of a body, and how an arm reaches a place.
 class Bones {
   // Directions and lengths of the pose at rest, in the space of the model.
@@ -305,6 +311,11 @@ class Bones {
       arm.fingers.push(curl(`${s}_Finger0`, 0.25), curl(`${s}_Finger01`, 0.45));
       arm.fingers = arm.fingers.filter(Boolean).map(([bone, q]) => [bone, q.clone(), bone.quaternion.clone()]);
       this.rest[s] = arm;
+      const thigh = at(`${s}_Thigh`), knee = at(`${s}_Calf`), foot = at(`${s}_Foot`);
+      this.rest[s + 'leg'] = {
+        upper: `${s}_Thigh`, fore: `${s}_Calf`, l1: thigh.distanceTo(knee), l2: knee.distanceTo(foot), d1: knee.clone().sub(thigh).normalize(), d2: foot.clone().sub(knee).normalize(),
+        q1: turn(`${s}_Thigh`), q2: turn(`${s}_Calf`), qf: turn(`${s}_Foot`),
+      };
     }
   }
 
@@ -323,25 +334,33 @@ class Bones {
     return out;
   }
 
-  // Brings the palm of a hand to a point of the gun: the arm bends at the elbow to follow.
-  hand(s, pose, point, aim) {
-    const b = this.bones, arm = this.rest[s];
-    const fingers = v2.copy(pose.fingers).normalize().applyQuaternion(aim).clone();
-    const wrist = point.clone().applyQuaternion(aim).add(this.gun.position).addScaledVector(fingers, -3.1);
-    const from = this.placeOf(b[arm.upper], new THREE.Vector3());
-    const to = wrist.sub(from), reach = arm.l1 + arm.l2 - 0.05, d = Math.min(reach, Math.max(2, to.length()));
+  // How a limb bends to bring its end to a point: the directions of its two parts. pole: where the elbow or the knee points.
+  limbTo(limb, to, pole) {
+    to.sub(this.placeOf(this.bones[limb.upper], new THREE.Vector3()));
+    const d = Math.min(limb.l1 + limb.l2 - 0.05, Math.max(2, to.length()));
     to.normalize();
-    const cos = Math.max(-1, Math.min(1, (arm.l1 ** 2 + d ** 2 - arm.l2 ** 2) / (2 * arm.l1 * d)));
-    const pole = pose.elbow ? v3.copy(pose.elbow) : v3.set(s === 'R' ? 0.75 : -0.35, -1, 0.15);
+    const cos = Math.max(-1, Math.min(1, (limb.l1 ** 2 + d ** 2 - limb.l2 ** 2) / (2 * limb.l1 * d)));
     pole.addScaledVector(to, -pole.dot(to)).normalize();
     const upper = to.clone().multiplyScalar(cos).addScaledVector(pole, Math.sqrt(1 - cos * cos));
-    const fore = to.clone().multiplyScalar(d).addScaledVector(upper, -arm.l1).normalize();
-    q2.setFromUnitVectors(arm.d1, upper).multiply(arm.q1);
-    this.setTurn(b[arm.upper], q2);
+    return { upper, fore: to.clone().multiplyScalar(d).addScaledVector(upper, -limb.l1).normalize() };
+  }
+
+  // Brings the palm of a hand to a point of the gun: the arm bends at the elbow to follow.
+  hand(s, pose, point, aim) {
+    const fingers = v2.copy(pose.fingers).normalize().applyQuaternion(aim).clone();
+    const wrist = point.clone().applyQuaternion(aim).add(this.gun.position).addScaledVector(fingers, -3.1);
+    this.armTo(s, wrist, pose, pose.elbow ? v3.copy(pose.elbow) : v3.set(s === 'R' ? 0.75 : -0.35, -1, 0.15), NONE, aim);
+  }
+
+  // Bends an arm to bring its wrist to a point. laid: how the body lies, from standing; aim: what the hand is turned with.
+  armTo(s, wrist, pose, pole, laid, aim) {
+    const b = this.bones, arm = this.rest[s], { upper, fore } = this.limbTo(arm, wrist, pole);
+    const [d1, d2] = [arm.d1, arm.d2].map((d) => d.clone().applyQuaternion(laid)), [r1, r2, rh] = [arm.q1, arm.q2, arm.qh].map((q) => laid.clone().multiply(q));
+    this.setTurn(b[arm.upper], q2.setFromUnitVectors(d1, upper).multiply(r1));
     const turned = frame(pose.fingers, pose.thumb, new THREE.Quaternion()).premultiply(aim).multiply(arm.frame).multiply(arm.qh);
     // the forearm takes half of the twist of the wrist
-    const straight = q2.setFromUnitVectors(arm.d2, fore).multiply(arm.q2).clone();
-    const wristTurn = turned.clone().multiply(arm.qh.clone().invert()).multiply(arm.q2).multiply(straight.clone().invert());
+    const straight = q2.setFromUnitVectors(d2, fore).multiply(r2).clone();
+    const wristTurn = turned.clone().multiply(rh.invert()).multiply(r2).multiply(straight.clone().invert());
     const along = v1.set(wristTurn.x, wristTurn.y, wristTurn.z).dot(fore);
     let twist = 2 * Math.atan2(along, wristTurn.w);
     if (twist > Math.PI) twist -= 2 * Math.PI; else if (twist < -Math.PI) twist += 2 * Math.PI;
@@ -580,7 +599,11 @@ export class CharacterModel extends Bones {
   stroll(duck, vel, face, look, pitch, dt, onground) {
     const act = (n) => (this.actions[n] ??= cast.clips.has(n) ? this.mixer.clipAction(cast.clips.get(n)) : null);
     const s = (this.gait ??= { phase: 0, w: {}, speed: 0, face, lean: 0, bank: 0, turn: 0, air: 0 });
-    if (this.move) { this.mixer.stopAllAction(); this.move = null; }
+    if (this.move) {
+      this.mixer.stopAllAction();
+      if (this.move === 'lie') { this.inner.position.set(0, 0, 0); this.fingers(false); }
+      this.move = null;
+    }
     const cm = Math.hypot(vel[0], vel[1]) / SCALE, ease = (k) => 1 - Math.exp(-dt * k), want = {};
     const was = s.speed;
     s.speed += (cm - s.speed) * ease(14);
@@ -685,7 +708,7 @@ export class CharacterModel extends Bones {
     aimQ.copy(q2).multiply(r.Head);
     if (armed && hold.blade > 20) aimQ.premultiply(q1.setFromAxisAngle(v1.set(0, 0, -1), 9 * DEG));
     this.setTurn(b.Head, aimQ);
-    for (const s of ['L', 'R']) for (const [bone, closed, open] of r[s].fingers) bone.quaternion.copy(armed && !(s === 'R' && this.throwing) ? closed : open);
+    this.fingers(armed);
     if (!armed) return;
 
     // the weapon turns with the view around the right shoulder
@@ -722,6 +745,37 @@ export class CharacterModel extends Bones {
         p.lerp(v2.set(-0.5, -3, -3), Math.min(1, this.reload * 4)).lerp(v2.set(-6, -15, 7), k);
       }
       this.hand('L', hold.both ? HAND.Lpistol : HAND.L, p, aimQ);
+    }
+  }
+
+  fingers(closed) {
+    for (const s of ['L', 'R']) for (const [bone, shut, open] of this.rest[s].fingers) bone.quaternion.copy(closed && !(s === 'R' && this.throwing) ? shut : open);
+  }
+
+  // On the back on a bench press, both hands on the bar. The space of the model is that of the bench here: origin on the
+  // floor under its middle, the head towards +x. bar: where the middle of the bar is, [along the bench, height].
+  lie(bar, dt) {
+    const { bones: b, rest: r } = this;
+    if (this.move !== 'lie') {
+      this.mixer.stopAllAction();
+      this.actions.idle.reset().setEffectiveWeight(1).setEffectiveTimeScale(1).play();
+      this.gait = null;
+      this.move = 'lie';
+    }
+    this.mixer.update(dt);
+    this.inner.quaternion.copy(LYING);
+    this.inner.position.set(0, 0, 0);
+    const middle = this.placeOf(b.L_UpperArm, new THREE.Vector3()).add(this.placeOf(b.R_UpperArm, v4)).multiplyScalar(0.5);
+    this.inner.position.set(SHOULDERS[0] - middle.x, SHOULDERS[1] - middle.y, -middle.z);
+    this.fingers(true);
+    for (const s of ['L', 'R']) {
+      const side = s === 'R' ? -1 : 1, leg = r[s + 'leg'];
+      const { upper, fore } = this.limbTo(leg, new THREE.Vector3(-31, 4, side * 11), v3.set(-1, 1, side * 0.35));
+      this.setTurn(b[leg.upper], q2.setFromUnitVectors(v1.copy(leg.d1).applyQuaternion(LAID), upper).multiply(LAID).multiply(leg.q1));
+      this.setTurn(b[leg.fore], q2.setFromUnitVectors(v1.copy(leg.d2).applyQuaternion(LAID), fore).multiply(LAID).multiply(leg.q2));
+      this.setTurn(b[`${s}_Foot`], q2.setFromAxisAngle(Y, Math.PI / 2).multiply(leg.qf)); // flat on the floor, the toes away from the head
+      const fingers = new THREE.Vector3(-0.35, 1, 0).normalize(), wrist = new THREE.Vector3(bar[0] + 0.9, bar[1], side * 13).addScaledVector(fingers, -3.1);
+      this.armTo(s, wrist, { fingers, thumb: v4.set(0, 0, -side).clone() }, v3.set(-0.55, -0.6, side), LAID, NONE);
     }
   }
 

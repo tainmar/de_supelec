@@ -144,10 +144,12 @@ export function updateBodies(dt) {
       b.face = turnBody(b.face, st.vel, speed, dt);
       b.model.root.rotation.y = (b.face - 90) * DEG;
       if (b.soldier) b.model.setWeapon(null);
-      if (b.model.stroll(b.ducked ? 1 : duck, st.vel, b.face, st.yaw, st.pitch * 0.6, dt, (st.flags & 2) !== 0) && speed > 80) audio.step(st.pos, speed > 180 ? 0.6 : 0.35);
+      b.posed = b.soldier && S.games.poses(id, b.model, dt);
+      if (b.posed) b.pos = b.posed;
+      else if (b.model.stroll(b.ducked ? 1 : duck, st.vel, b.face, st.yaw, st.pitch * 0.6, dt, (st.flags & 2) !== 0) && speed > 80) audio.step(st.pos, speed > 180 ? 0.6 : 0.35);
       if (eaten(b.model, id) && b.visible) audio.bite(st.pos);
-      const d = Math.hypot(st.pos[0] - camera.position.x, st.pos[1] + camera.position.z);
-      b.near = d < 1400 && (d < 200 || S.world.traceLine([camera.position.x, -camera.position.z, camera.position.y], [st.pos[0], st.pos[1], st.pos[2] + 30]).fraction > 0.99);
+      const d = Math.hypot(b.pos[0] - camera.position.x, b.pos[1] + camera.position.z);
+      b.near = d < 1400 && (d < 200 || S.world.traceLine([camera.position.x, -camera.position.z, camera.position.y], [b.pos[0], b.pos[1], b.pos[2] + 30]).fraction > 0.99);
       const label = labels.all.get('j' + id);
       if (!label || (label.kind === 'name' && label.text !== awayNote(id))) sayAloud(id, playerName(id), '');
     } else {

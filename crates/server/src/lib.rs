@@ -1,6 +1,7 @@
 //! The game server: rooms, the campus, and what browsers download.
 pub mod account_routes;
 pub mod accounts;
+pub mod benchpress;
 pub mod campus;
 pub mod connection;
 pub mod crowd;

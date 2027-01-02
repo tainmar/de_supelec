@@ -746,7 +746,10 @@ export class WorldRenderer {
     if (!this.map.entities.some((e) => e.classname === 'env_prop')) return;
     this.furnitureTools ??= this.furnitureLight();
     const { lightAt, materialOf } = this.furnitureTools;
-    for (const b of furnish(this.map.entities, lightAt, coarse, !!this.sight && coarse === 2)) {
+    const isBench = (e) => e.kind === 'benchPress', { entities } = this.map;
+    // one lifts the bars on the campus: they are drawn apart from the benches
+    const sets = this.stroll ? [[entities.map((e) => (isBench(e) ? { ...e, look: 'sans la barre' } : e))], ...entities.filter(isBench).map((e, bar) => [[{ ...e, look: 'barre seule' }], bar])] : [[entities]];
+    for (const [some, bar] of sets) for (const b of furnish(some, lightAt, coarse, !!this.sight && coarse === 2)) {
       yield;
       if (!b) continue;
       const g = new THREE.BufferGeometry();
@@ -760,9 +763,14 @@ export class WorldRenderer {
       if (b.afar) g.setDrawRange(...b.near);
       send(this.renderer, [g]);
       const { x, z } = g.boundingBox.getCenter(ahead), home = this.sight && HOMES.find((h) => x > h[0] && -z > h[1] && x < h[2] && -z < h[3]);
-      list.push({ mesh, afar: b.afar, near: b.near, beyond: b.beyond, far: b.far, from: b.from, home, boxes: this.sight && touchedBy(this.sight, b.pos), test: coarse === 2 ? this.occlusion.add(g.boundingBox, (b.afar ? b.near[1] : g.index.count) / 3) : null });
+      list.push({ mesh, bar, afar: b.afar, near: b.near, beyond: b.beyond, far: b.far, from: b.from, home, boxes: this.sight && touchedBy(this.sight, b.pos), test: coarse === 2 ? this.occlusion.add(g.boundingBox, (b.afar ? b.near[1] : g.index.count) / 3) : null });
       this.group.add(mesh);
     }
+  }
+
+  // bars: how far each is from its rack, as three.js vectors, in the order of the benches of the map
+  moveBars(bars) {
+    for (const { mesh, bar } of this.shown) if (bar !== undefined) mesh.position.copy(bars[bar]);
   }
 
   furnitureLight() {

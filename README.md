@@ -117,6 +117,18 @@ A relay from the evenings of the students, for adults: two teams of three face e
 - The end of a glass is a long gulp, a bar on the track: press when its head is in the ring, keep the finger (or Space) down, and let go when its end is in the ring. The glass is slammed on the table and the neighbour starts. On the beat, the team gains « élan », up to ×6: everybody drinks faster, from a sip every 46 ticks down to every 26. Let go too early or too late, or start the bar off the beat, and the élan is lost; the screen says which it was. From élan ×5 the throat is blocked (« Glotte bloquée ! »): a full glass is one single bar.
 - One drinks alone for three, or shares the glasses with up to two friends; the empty places go to computers of level 1A, 2A or 3A. The end of a race offers a rematch and the link that invites.
 
+### Bench press in the weight room
+
+Walk up to one of the two loaded benches of the weight room, under the library, and press **E** (**S’allonger au développé couché**), or open `/?game=muscu`. The aim is as many repetitions as possible before running out of energy.
+
+- Hold **Space** or the mouse button to raise the bar (on a phone: a finger anywhere), let go and it comes down. **E** or Escape gets up.
+- A repetition counts when the bar has come down into the green zone and is back at arm's length.
+- Push again before it lands on the chest: that costs a lot of energy, and more for as long as it stays there.
+- After 3 seconds at arm's length, energy goes down too.
+- The more tired, the faster the bar falls and the slower it goes up.
+
+The others see the set, one person per bench. The server replays each push, a second later, and counts; the browser keeps the record. The rules are in `shared/benchpress.js` and `crates/sim/src/benchpress.rs`.
+
 ### Away players
 
 On the campus and in a match, someone who touches nothing (keyboard, mouse, screen) for 1 minute shows as **absent** to the others: above their head on the campus, next to their name on the Tab list and when aimed at in a match. After 5 minutes they are taken out, with a warning in the last 30 seconds. The delays are `awayAfter`, `idleKick` and `idleWarning` in `shared/constants.js`. The server keeps the time; the page only tells it, every 2 seconds at most, that something was touched, because movement commands arrive even when nobody is there.
@@ -234,7 +246,7 @@ For a local preview, omit `--public`, start the server and open [the AK-47 in fi
 - `places/` says what each place is, in one file that the page and the server both read: its maps and their zones, the names of its rooms, its gates, what the picture needs to know of it. The rest is the engine, which should run in any place. [`places/README.md`](places/README.md) says where to add something, and what of this school is still written in the engine.
 - `crates/`, in Rust, is the server. It decides everything:
   - `sim/`: the rules both sides must agree on: map, collisions, movement, weapons, doors. It is the twin of `shared/`, which the browser runs to predict its own player without waiting for the network. `crates/sim/tests/parity.rs` runs both on the same random inputs and compares every result, constants included: change them together.
-  - `server/`: 64 ticks/s, rooms by code, snapshots at 32 Hz, **lag compensation** (rewinds up to 400 ms), anti-speedhack (command credit), round, bomb and economy rules. `web.rs` answers requests and `files.rs` serves the files, `hub.rs` holds the rooms and `connection.rs` a player's WebSocket, `room.rs` runs a match, `grenades.rs` the grenades and the shield, `quests.rs` the exams.
+  - `server/`: 64 ticks/s, rooms by code, snapshots at 32 Hz, **lag compensation** (rewinds up to 400 ms), anti-speedhack (command credit), round, bomb and economy rules. `web.rs` answers requests and `files.rs` serves the files, `hub.rs` holds the rooms and `connection.rs` a player's WebSocket, `room.rs` runs a match, `grenades.rs` the grenades and the shield, `quests.rs` the exams, `benchpress.rs` the bench press.
   - `football/` is the match in the Cratère: ball, players, goalkeepers, bots, rules. No dependency and no clock, so the browser runs the very same code to be ahead of the network: `npm run football` compiles it to `client/football/match.wasm`, which is committed. **Run it after any change to `crates/football/`**; the tests on GitHub check it.
   - `play-server/`: what every mini-game with its own rooms has in common: codes, places, who comes back after a cut, and the WebSocket. Its first lines describe what travels. A game is a `Game` (`room.rs`), which knows nothing of all that. `pace.rs` tells how far a browser has read, for football and for the rooms: a phone on a slow network gets fewer positions, but recent ones. `crates/server/tests/slow.rs` plays such a phone.
   - `football-server/`: the matches as such a game, 60 ticks/s, at `/foot`.

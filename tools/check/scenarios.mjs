@@ -1974,6 +1974,37 @@ export const SCENARIOS = {
     assert.ok(worst('head').head < 1, `the glass goes through their head: ${say(worst('head'))}`);
   },
 
+  // The bench press, with a thumb on the smallest phone: a set, its end, another one, and out while a finger is still down.
+  async muscu(phone, { shot }) {
+    await phone.page.setViewportSize({ width: 568, height: 320 });
+    Object.assign(phone, { width: 568, height: 320 });
+    await phone.enter();
+    await phone.settle();
+    await phone.page.evaluate(() => window.__S.games.play('muscu'));
+    await phone.until(() => window.__S.games.get('muscu').playing, { seconds: 4 });
+    const set = () => phone.page.evaluate(() => ({ ...window.__S.games.get('muscu').mine?.set })), lower = async () => { await phone.until(() => { const { set } = window.__S.games.get('muscu').mine; return set.low || set.over; }, { seconds: 10 }); };
+    await phone.down(1, 300, 160); await phone.seconds(1);
+    for (let i = 0; i < 2; i++) {
+      await phone.up(1); await lower();
+      await phone.down(1, 300, 160); await phone.seconds(2);
+    }
+    assert.ok((await set()).reps >= 1, 'a thumb anywhere lifts the bar');
+    await phone.up(1);
+    await phone.until(() => window.__S.games.get('muscu').mine.set.over, { seconds: 40 }); // the bar lies on the chest
+    await phone.frames(4);
+    const wide = await phone.page.evaluate(() => { const disc = document.querySelector('.muscu .push'), r = document.createRange(); r.selectNodeContents(disc); return r.getBoundingClientRect().width / disc.clientWidth; });
+    assert.ok(wide < 0.8, `what the disc says takes ${Math.round(wide * 100)} % of it`);
+    await phone.frames(1, 16, { drawn: true });
+    await shot('the end of a set', phone);
+    await phone.seconds(1);
+    await phone.down(1, 300, 160);
+    await phone.until(() => !window.__S.games.get('muscu').mine.set.over, { seconds: 10 });
+    const { x, y } = await phone.page.evaluate(() => { const r = document.querySelector('.muscu .up').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
+    await phone.down(2, x, y); await phone.frames(3); await phone.up(2); await phone.frames(3);
+    assert.ok(!await phone.page.evaluate(() => window.__S.games.playing), '« Se relever » answers while another finger is on the screen');
+    await phone.up(1);
+  },
+
   async games(phone, { note }) {
     // the address is /?game=football: an invitation
     await phone.until(() => /le match de foot t’attend/.test(document.getElementById('lobbyMsg').textContent), { seconds: 20 });
@@ -2029,7 +2060,8 @@ export const SCENARIOS = {
       }
       assert.deepEqual(await held(), bare, `${name} leaves something behind`);
       assert.equal(await kept(), half, `${name} holds more meshes or pictures after twenty times than after ten`);
-      assert.ok(most > 0 || !await phone.page.evaluate((name) => !!window.__S.games.get(name).film, name), `${name} draws nothing`);
+      // one that poses the bodies of the campus has nothing of its own to draw
+      assert.ok(most > 0 || !await phone.page.evaluate((name) => { const game = window.__S.games.get(name); return !!game.film && !game.poses; }, name), `${name} draws nothing`);
       note(`${name}: ${bare.listeners} listeners as before, ${half} of the ${most} meshes and pictures it drew are kept`);
     }
     await phone.frames(4);

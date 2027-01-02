@@ -60,7 +60,7 @@ export const S = {
   pred: null, prevOrigin: null, prevViewOfs: 28, prevPunch: [0, 0, 0], corr: [0, 0, 0],
   pending: [], seq: 0, acc: 0,
   pitch: 0, yaw: 0, slotReq: 0,
-  games: { playing: false, busy: false, taken: false, cut: false, dispose() {} }, // the mini-games of the campus, see the main loop
+  games: { playing: false, busy: false, taken: false, cut: false, dispose() {}, see() {} }, // the mini-games of the campus, see the main loop
   snaps: [], clockOffset: null,
   roster: new Map(), game: null, priv: { hp: 100, ar: 0, hm: 0, mn: 0, kit: 0, al: 0, tm2: 0 },
   meals: new Map(), bodies: new Map(), corpses: [], items: new Map(), broken: new Set(), killed: new Map(), bloodShown: new Set(), paneShots: [], gap: 4, lastSnapTm: 0, buyKey: '',

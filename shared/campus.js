@@ -50,3 +50,9 @@ export function atGate(gates, [x, y, z]) {
   const far = (gate) => Math.hypot(gate.at[0] - x, gate.at[1] - y);
   return gates?.filter((gate) => far(gate) < GATE_REACH && Math.abs(gate.at[2] + 36 - z) < 50).sort((a, b) => far(a) - far(b))[0];
 }
+
+// The benches of a map: the middle of each on the floor, and the direction of its head (degrees).
+export function findBenches(entities) {
+  return entities.filter((e) => e.classname === 'env_prop' && e.kind === 'benchPress')
+    .map((e) => ({ at: e.origin.split(/\s+/).map(Number), yaw: Number(e.angles?.split(/\s+/)[1] ?? 0) }));
+}

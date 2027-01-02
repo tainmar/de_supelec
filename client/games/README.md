@@ -1,6 +1,6 @@
 # Mini-games
 
-A mini-game is something one plays on the campus for a few minutes: football in the Cratère, the « Trophée Ricard » and the serves of the tennis court today, darts and hide-and-seek next. Each is **a folder with one entry**, and `index.js` here is the only file that knows them all. `main.js` speaks to `index.js`, never to a game.
+A mini-game is something one plays on the campus for a few minutes: football in the Cratère, the « Trophée Ricard », the serves of the tennis court and the bench press of the weight room today, darts and hide-and-seek next. Each is **a folder with one entry**, and `index.js` here is the only file that knows them all. `main.js` speaks to `index.js`, never to a game.
 
 ## Adding one
 
@@ -43,6 +43,7 @@ What the campus reads besides. Only `playing`, `opening` and `play` are needed t
 | `walks` | true for a game played while walking: the campus keeps its camera, its controls and its screen |
 | `film(camera, dt)`, `ear`, `eye` | a camera of its own: place it each frame. `ear` is where one listens from, `eye` what the eye gets used to and where one stands to know what the walls hide: a place where one could walk, or the whole campus is drawn. Both default to the camera |
 | `hides(room, id)` | bodies of the campus not to draw: their owner is in the game |
+| `hear(event)`, `see(state)`, `poses(id, model, dt)` | for a game played in the room of the campus, below |
 | `clears(pos)` | places where the inhabitants must not stand meanwhile |
 
 ## What `game` gives
@@ -55,11 +56,14 @@ What the campus reads besides. Only `playing`, `opening` and `play` are needed t
 | `on(target, type, heed, options)` | `addEventListener`, taken back after `dispose()`, not when a game ends: use it for the listeners of `init`. A visit takes back its own, or they add up from one game to the next |
 | `camera`, `renderer`, `audio`, `phone` | those of the campus; `phone` is true on a phone or a tablet. `audio.ctx` and `audio.out(pos, gain)` are enough to make one's own sounds |
 | `at()` | where the player stands on the campus, `[x, y, z]`, or nothing yet |
+| `yaw()`, `furniture()` | where the player looks, in degrees; the entities of the map |
 | `hello()` | who they are: `{ name, look, campus: [room, id] }`, to send to the server |
 | `enter()` | **call it when the player is in.** The campus puts away its menus, notices, keys and pointer, and its screen unless the game `walks` |
 | `left(message)` | **call it when the player is out by the game's own doing**: its button, the end, a lost server. `message`, if any, is shown |
 | `lost()` | call it when `cut` changes |
 | `toast(text)`, `invite(url, text)`, `quest(id)` | a short word on the screen; the share sheet or the clipboard; a quest achieved, as told by the server. The campus then shows a notice in the middle of the screen: a game with a panel at its end tells the quest once one leaves |
+| `send(message)` | to the room of the campus, below |
+| `bars(offsets)` | moves the bars of the bench presses, which the campus draws: how far each is from its rack |
 | `touched(now)` | call it while the player touches the controls of the game: nobody is sent away for idleness meanwhile |
 
 ## Leave nothing
@@ -83,6 +87,13 @@ The server decides the result; the page shows it and, if the game needs it, play
 2. a crate for its `Game`, and `pub type MyGame = Rooms<…>`;
 3. in `crates/server`, its router, its summary in `/health`, its announcement and its line in `reserve_with`, beside those of football.
 
+**A game played in the room of the campus**, where everybody around sees it, needs neither a crate nor a connection of its own: `muscu/` is the example, with `crates/server/src/benchpress.rs`.
+
+- `game.send({ … })` reaches `Room::on_message` as `{ t: 'play', g: <name>, … }`. Not with a key `k`: that is the number of a message that must arrive.
+- `p.tell(json!({ "e": "play", "g": <name>, … }))` tells one player, and the game hears it with `hear(event)`.
+- What everybody sees goes in `play.<name>` of the snapshot, only while there is something to see: `see(state)` gets it with each snapshot, or `null`.
+- `poses(id, model, dt)` gives a body of the campus another pose and another place, and returns `[x, y, z]`, or `null` for who does not play.
+
 ## The example: the « Trophée Ricard »
 
 `relais/` is what a game looks like, one file for each thing it does:
@@ -105,4 +116,4 @@ A rematch is one message on the same connection: no `end`, no `init`. The level 
 
 **Darts** (`flechettes/`). The target is in `game.scene` from `init`; `near` is true in front of it. Alone, there is no server to wait for: `play()` calls `game.enter()` at once, and the server only keeps the result. `film` looks at the target, the thumb aims and swipes in `game.root`. Against somebody: the same room as the relay, a turn each.
 
-**Hide-and-seek** (`cache-cache/`). `walks = true`: the campus keeps the camera, the stick and its screen; `game.root` only adds a banner and the button « Trouvé ! ». The server of the campus already knows where everybody is, so the game is a state of the campus room rather than a room apart, and its messages travel on the connection of the campus: this is the one thing `game` does not give yet. Add `game.send(message)` and `hear(message)` to the entry, routed by the name of the game, when that game is written.
+**Hide-and-seek** (`cache-cache/`). `walks = true`: the campus keeps the camera, the stick and its screen; `game.root` only adds a banner and the button « Trouvé ! ». The server of the campus already knows where everybody is, so the game is a state of the campus room rather than a room apart, as the bench press is.

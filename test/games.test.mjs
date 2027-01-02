@@ -73,6 +73,22 @@ test('a game is given its own element, group and ears, and the host takes them b
   assert.deepEqual(host.said.filter(([what]) => what === 'left').length, 10, 'back to the campus when the host takes one out of a game, not when one leaves the campus');
 });
 
+test('a game played in the room of the campus speaks to it, hears it and poses its bodies', async () => {
+  class Lift extends Darts { hear(event) { this.heard = event; } see(state) { this.state = state; } poses(id) { return id === this.state?.[0] ? [1, 2, 3] : null; } }
+  const { host } = page(), sent = [], games = new Games({ ...host, send: (m) => sent.push(m) }, list({ darts: Darts, lift: Lift }));
+  await games.ready;
+  games.hear({ e: 'play', g: 'lift', ok: 1 }); games.see({ lift: [7] });
+  const lift = games.get('lift');
+  assert.ok(!lift.heard && !lift.state, 'not before it is set up');
+  games.update(0.016);
+  lift.game.send({ b: 1 });
+  assert.deepEqual(sent, [{ t: 'play', g: 'lift', b: 1 }]);
+  games.hear({ e: 'play', g: 'lift', ok: 1 }); games.see({ lift: [7] });
+  assert.deepEqual([lift.heard, games.poses(7), games.poses(8)], [{ e: 'play', ok: 1 }, [1, 2, 3], null]);
+  games.see();
+  assert.equal(games.poses(7), null, 'nobody plays any more');
+});
+
 test('a game played while walking leaves the screen to the campus', async () => {
   const { html, host } = page(), games = new Games(host, list({ darts: Darts, walk: Walk }));
   await games.ready;

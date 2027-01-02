@@ -2,6 +2,7 @@
 //! A port of `shared/*.js`, which the browser still runs to predict its own player. Change both together:
 //! `tests/parity.rs` replays the same inputs through the two and compares every result.
 
+pub mod benchpress;
 pub mod cafeteria;
 pub mod campus;
 pub mod collision;

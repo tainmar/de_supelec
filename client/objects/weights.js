@@ -9,18 +9,26 @@ const lean = (x0, z0, a) => ([x, y, z]) => [x0 + (x - x0) * Math.cos(a) - (z - z
 // Cast iron plate on a bar that runs along y.
 const plate = (m, x, y, z, r, w) => { m.use(RUBBER); m.turn([x, y, z], [[1.1, -w / 2], [r - 0.6, -w / 2], [r, -w / 2 + 0.5], [r, w / 2 - 0.5], [r - 0.6, w / 2], [1.1, w / 2]], 26, 1); };
 
-// Bench press, its head and the barbell towards +x.
-function benchPress(m) {
+// The loaded bar of the bench press, on its rack.
+function barbell(m) {
+  for (const s of [-1, 1]) {
+    for (const [y, r, w] of [[27.4, 9, 2.3], [30, 9, 2.3], [32.4, 6, 1.8]]) plate(m, 9.5, s * y, 39, r, w);
+    m.use(RIM); m.turn([9.5, s * 34.6, 39], [[1, -0.7], [1.9, -0.7], [1.9, 0.7], [1, 0.7]], 16, 1);
+  }
+  m.use(STEEL); m.turn([9.5, 0, 39], [[0, -43], [1.1, -43], [1.1, -25.6], [1.6, -25.6], [1.6, -25], [0.6, -25], [0.6, 25], [1.6, 25], [1.6, 25.6], [1.1, 25.6], [1.1, 43], [0, 43]], 14, 1);
+}
+
+// Bench press, its head and the barbell towards +x. On the campus the bar is drawn apart, to be lifted: client/games/muscu/.
+function benchPress(m, r, look) {
+  if (look !== 'sans la barre') barbell(m);
+  if (look === 'barre seule') return;
   pad(m, [-30, -6, 15], [19, 6, 18.2]);
   beam(m, [-26, -1.5, 5], [15, 1.5, 7.5]); beam(m, [-27, -1.5, 0.6], [-24, 1.5, 15]); beam(m, [11, -1.5, 0.6], [14, 1.5, 15]);
   beam(m, [-27.5, -14, 0], [-23.5, 14, 2.6]); beam(m, [11, -24, 0], [16, 24, 2.6]);
   for (const s of [-1, 1]) {
     beam(m, [12, s * 21 - 1.5, 2], [15, s * 21 + 1.5, 43]);
     m.use(STEEL); m.block([6.5, s * 21 - 1.2, 36.4], [13, s * 21 + 1.2, 37.8], 0.3, { fine: 1 }); m.block([6, s * 21 - 1.2, 36.4], [7.4, s * 21 + 1.2, 41], 0.3, { fine: 1 });
-    for (const [y, r, w] of [[27.4, 9, 2.3], [30, 9, 2.3], [32.4, 6, 1.8]]) plate(m, 9.5, s * y, 39, r, w);
-    m.use(RIM); m.turn([9.5, s * 34.6, 39], [[1, -0.7], [1.9, -0.7], [1.9, 0.7], [1, 0.7]], 16, 1);
   }
-  m.use(STEEL); m.turn([9.5, 0, 39], [[0, -43], [1.1, -43], [1.1, -25.6], [1.6, -25.6], [1.6, -25], [0.6, -25], [0.6, 25], [1.6, 25], [1.6, 25.6], [1.1, 25.6], [1.1, 43], [0, 43]], 14, 1);
 }
 
 // Frame of a machine and its stack of weights, its back to the wall at +y. top: height of the frame.
@@ -146,7 +154,7 @@ function exerciseBike(m) {
 }
 
 export default {
-  benchPress: { name: 'Développé couché', on: 'floor', looks: [''], draw: benchPress },
+  benchPress: { name: 'Développé couché', on: 'floor', looks: ['', 'sans la barre', 'barre seule'], draw: benchPress },
   pecDeck: { name: 'Machine à pectoraux', on: 'wall', looks: [''], draw: pecDeck },
   chestPress: { name: 'Presse à pectoraux', on: 'wall', looks: [''], draw: chestPress },
   legExtension: { name: 'Machine à quadriceps', on: 'wall', looks: [''], draw: legExtension },

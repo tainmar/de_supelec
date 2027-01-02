@@ -1,4 +1,5 @@
 //! One game room: authoritative simulation of players, rounds, bomb and economy.
+use crate::benchpress::Lift;
 use crate::campus::{Campus, PEOPLE_EVERY};
 use crate::grenades::{Grenades, Target, shield_hit};
 use crate::link::Link;
@@ -193,6 +194,8 @@ pub struct Player {
     pub grade: Option<(f64, String)>,
     /// the exam they are sitting
     pub sheet: Option<Sheet>,
+    /// the bench press they are lying on
+    pub lift: Option<Lift>,
     /// how many they were given
     pub sheets: u32,
     /// until when they are eating a slice of pizza
@@ -489,6 +492,7 @@ impl Room {
             look: None,
             rounds: 0,
             sheet: None,
+            lift: None,
             sheets: 0,
             offer: None,
             asked: vec![],
@@ -1091,10 +1095,11 @@ impl Room {
         }
     }
 
-    /// The other players close enough to be bumped into.
+    /// The other players close enough to be bumped into. Not those lying on a bench press, whose body is no longer there.
     fn boxes_for(&self, id: u32) -> Vec<PlayerBox> {
         let Some(o) = self.players.get(&id).map(|p| p.sim.origin) else { return vec![] };
-        let near = |q: &&Player| q.id != id && q.alive && (0..3).all(|k| (q.sim.origin[k] - o[k]).abs() <= 200.0);
+        let near =
+            |q: &&Player| q.id != id && q.alive && q.lift.is_none() && (0..3).all(|k| (q.sim.origin[k] - o[k]).abs() <= 200.0);
         self.players.values().filter(near).map(|q| player_box(q.id, q.sim.origin, q.sim.usehull == 1)).collect()
     }
 
@@ -1506,6 +1511,7 @@ impl Room {
 
     pub fn step(&mut self) {
         self.step_people();
+        self.step_lifts();
         self.tick += 1;
         self.time = self.tick as f64 * TICK_MS;
         for p in self.players.values_mut() {
@@ -1720,11 +1726,14 @@ impl Room {
             "be": num(self.buy_end), "b": self.bomb.json(), "wv": self.world_version,
         });
         let events = std::mem::take(&mut self.events);
-        let shared = json!({
+        let mut shared = json!({
             "t": "s", "tk": self.tick, "tm": num(self.time), "pl": bodies, "gr": self.grenades.snapshot(), "g": game,
             "ev": events,
-        })
-        .to_string();
+        });
+        if let Some(lifts) = self.lifts() {
+            shared["play"] = json!({ "muscu": lifts });
+        }
+        let shared = shared.to_string();
         let shared = &shared[..shared.len() - 1];
 
         if self.roster_dirty || self.time - self.last_roster_sent > 1000.0 {
@@ -1822,6 +1831,7 @@ impl Room {
             "chat" => self.chat(id, text("m").unwrap_or(""), truthy(&msg["team"])),
             "unstuck" => self.unstuck(id),
             "exam" => self.start_exam(id, text("s")),
+            "play" if msg["g"] == "muscu" => self.on_lift(id, msg),
             "answers" => self.grade_exam(id, &msg["a"]),
             "guide" => self.guide(id, truthy(&msg["no"])),
             "talk" => self.talk(id, msg["n"].as_f64().map_or(0, int32)),

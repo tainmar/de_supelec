@@ -2,8 +2,9 @@
 import fs from 'node:fs';
 import * as C from '../../../shared/constants.js';
 import { MAPS, DEFAULT_MAP } from '../../../shared/maps.js';
-import { ACTS, CAMPUS, EAT_MS, GATES, LOOKS, PIZZA_REACH, TALK_REACH } from '../../../shared/campus.js';
+import { ACTS, CAMPUS, EAT_MS, GATES, LOOKS, PIZZA_REACH, TALK_REACH, findBenches } from '../../../shared/campus.js';
 import { OUTLINES, PLACES } from '../../../shared/places.js';
+import { LIFT, newSet, stepSet } from '../../../shared/benchpress.js';
 import { POUR_MS } from '../../../shared/cafeteria.js';
 import { DIST_EPSILON, World } from '../../../shared/collision.js';
 import { Doors } from '../../../shared/doors.js';
@@ -30,7 +31,7 @@ say({
     w.reload ?? 0, w.speed, w.scopedSpeed ?? 0, w.deploy ?? 0.75, w.team ?? 0, w.pellets ?? 0, w.limit ?? 0, !!w.optic, !!w.suppressed,
     w.burst && [w.burst.cycle, w.burst.count, w.burst.gap, w.burst.dmg, w.burst.range, w.burst.spread], w.silencer && [w.silencer.dmg, w.silencer.range, w.silencer.time]].map((v) => v ?? null)),
   MAPS: Object.entries(MAPS).map(([id, m]) => [id, m.file, !!m.stroll]), DEFAULT_MAP,
-  CAMPUS, LOOKS: LOOKS.map(([name]) => name), ACTS, PLACES: PLACES.map(([name, x0, y0, x1, y1, low = -1e9, high = 1e9]) => [name, x0, y0, x1, y1, low, high]),
+  LIFT, CAMPUS, LOOKS: LOOKS.map(([name]) => name), ACTS, PLACES: PLACES.map(([name, x0, y0, x1, y1, low = -1e9, high = 1e9]) => [name, x0, y0, x1, y1, low, high]),
   OUTLINES: Object.entries(OUTLINES), GATES: Object.entries(GATES).flatMap(([map, gates]) => gates.map((g) => [map, g.to, ...g.at, g.yaw, g.look])),
 });
 
@@ -78,6 +79,19 @@ for (const id of Object.keys(MAPS)) {
       const c = { seq, buttons: buttons | (rnd() < 0.004 ? BTN.DROP : 0), yaw, pitch, slot: !plants && rnd() < 0.01 ? 1 + int(4) : 0 };
       const events = simulateCmd(s, c, ctx).map((e) => [e.type, event(e)]).filter(([, v]) => v);
       say({ c: [c.seq, c.buttons, c.pitch, c.yaw, c.slot], s: packSimState(s), e: events });
+    }
+  }
+
+  if (id === 'campus') {
+    say({ benches: findBenches(map.entities).map((b) => b.at) });
+    for (let i = 0; i < 40; i++) {
+      const s = newSet(), pushes = [], steps = [];
+      while (!s.over) {
+        if (rnd() < 0.03) { s.push = !s.push; pushes.push(s.ticks); }
+        stepSet(s);
+        steps.push([s.h, s.v, s.energy, s.reps, +s.low, s.still]);
+      }
+      say({ pushes, steps });
     }
   }
 

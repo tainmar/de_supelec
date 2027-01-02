@@ -163,7 +163,7 @@ function latestBoxes() {
   const out = [];
   const o = S.pred.origin;
   for (const [id, b] of snap.bodies) {
-    if (id === S.myId) continue;
+    if (id === S.myId || S.bodies.get(id)?.posed) continue; // in a mini-game, nobody is in the way where they stood
     if (Math.abs(b[1] - o[0]) > 200 || Math.abs(b[2] - o[1]) > 200 || Math.abs(b[3] - o[2]) > 200) continue;
     const box = playerBox([b[1], b[2], b[3]], (b[6] & 1) === 1);
     box.id = id;
@@ -194,6 +194,7 @@ function onSnapshot(m) {
   if (!S.alive) S.pred = null;
 
   if (m.np) people.news(m.tm, m.np);
+  if (S.stroll) S.games.see(m.play);
   if (m.ws) applyWorldState(m.ws);
   S.lastSnapTm = m.tm;
   // private events first: 'spawn' resets prediction before the new authoritative state is applied. With them, on a slow
@@ -439,6 +440,7 @@ function handleEvent(ev, priv = false, late = 0) {
       break;
     }
     case 'round': break;
+    case 'play': S.games.hear(ev); break;
     case 'quest': quests.achieved(ev.q); deeds.did(ev.q); break;
     case 'guide': guide.stage(ev.s, ev.n); break;
     case 'way': guide.way(ev.p); break;

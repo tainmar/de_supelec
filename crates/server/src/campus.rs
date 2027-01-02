@@ -4,6 +4,7 @@ use crate::people::{People, Words};
 use crate::room::{Player, Room};
 use crate::town::town;
 use serde_json::{Value, json};
+use sim::benchpress::find_benches;
 use sim::campus::{EAT_MS, GATES, LOOKS, PIZZA_REACH, Pc, find_pc, find_pizza};
 use sim::constants::T;
 use sim::maps::{MAPS, map_named};
@@ -18,6 +19,8 @@ pub struct Campus {
     pub people: People,
     pc: Option<Pc>,
     pizza: Option<V3>,
+    /// how many bench presses there are
+    pub benches: usize,
 }
 
 impl Campus {
@@ -25,7 +28,7 @@ impl Campus {
         let entities = &room.world.map.data.entities;
         let place = map_named(room.map_id).map_or("", |i| MAPS[i].place);
         let people = People::new(town(place), entities, room.random.clone());
-        Self { people, pc: find_pc(entities), pizza: find_pizza(entities) }
+        Self { people, pc: find_pc(entities), pizza: find_pizza(entities), benches: find_benches(entities).len() }
     }
 }
 

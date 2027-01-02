@@ -27,6 +27,8 @@ const FLAT = { fingers: vec(0.25, -0.05, -1), thumb: vec(1, 0.1, -0.3), elbow: v
 export const LEFT = vec(-8.5, TABLE.high + 1, -11);                                                                   // where it lies
 // What the left hand does of who drinks: it hangs, or it is on the hip.
 const HANG = { fingers: vec(0.1, -1, -0.2), thumb: vec(0.35, -0.1, -1), elbow: vec(-0.5, 0, 1) }, HIP = { fingers: vec(0.12, -0.62, -0.78), thumb: vec(0, 0.7, -0.4), elbow: vec(-1, 0.05, 0.9) };
+// A phone held up, in its space: its screen faces whoever holds it, the fingers are behind it and the thumb on its edge.
+export const PHONE = { wide: 2.7, high: 5.2, thick: 0.4, palm: vec(0.9, -0.7, -0.85), fingers: vec(-1, 0.22, -0.05), thumb: vec(0.15, 1, 0.25), elbow: vec(0.5, -1, 0.2) };
 const WIPE = { fingers: vec(-1, 0.15, -0.2), thumb: vec(0.1, 1, 0.1), elbow: vec(1, -0.1, -0.2) };            // the back of the hand on the mouth
 const HIGH = { R: { fingers: vec(-0.1, 1, -0.1), thumb: vec(-0.6, 0.2, 0.6), elbow: vec(1, -0.1, -0.1) }, L: { fingers: vec(0.1, 1, -0.1), thumb: vec(0.6, 0.2, 0.6), elbow: vec(-1, -0.1, -0.1) } };
 
@@ -123,16 +125,16 @@ export class Body extends Person {
 
   // What they do, for one picture. All shares go from 0 to 1.
   //   clip: of the legs and the rest; clap: how far apart the hands are, null when they do not clap; look: where the head turns (rad)
-  //   reach: the right hand is on the glass; glass: { at, turn } in the space of the body, or a function that places it once the head is
+  //   reach: the right hand is on the glass; glass: { at, turn } in the space of the body (phone: it is one), or a function that places it once the head is
   //   stoop: bent at the hips over the table; back: the head thrown back (rad); lean: of the chest, forward (rad); nod: of the head, on the beat (rad)
   //   table: the left hand is on it; free: it waits for the end of the glass; up: arms in the air; wipe: the mouth, from 0 to 1 along it; droop: beaten
-  //   speed: of the clip, for who walks; style: { wide, high } of their claps; only: the one arm that goes up, 'L' or 'R';
+  //   speed: of the clip, for who walks; style: { wide, high } of their claps; only: the one arm that goes up, 'L' or 'R'; fist: closed, and it beats the air;
   //   rest: where the left hand lies when it is not on the table of the race; high: how much higher the arms go up
-  pose(dt, { clip = 'idle', clap = null, look = 0, reach = 0, glass = null, back = 0, lean = 0, stoop = 0, nod = 0, table = 0, free = 0, up = 0, wipe = null, droop = 0, hop = 0, at = 0, quick = 9, speed = 0, style = null, only = null, rest = null, high = 0 }) {
+  pose(dt, { clip = 'idle', clap = null, look = 0, reach = 0, glass = null, back = 0, lean = 0, stoop = 0, nod = 0, table = 0, free = 0, up = 0, wipe = null, droop = 0, hop = 0, at = 0, quick = 9, speed = 0, style = null, only = null, fist = false, rest = null, high = 0 }) {
     const e = this.ease, to = (k, want, speed) => (e[k] += (want - e[k]) * (1 - Math.exp(-dt * speed)));
     to('reach', reach, reach ? 16 : 8); to('clap', clap === null ? 0 : 1, 7); to('lean', lean + stoop * LEAN, quick); to('stoop', stoop, quick); to('table', table, table ? 9 : 14); to('free', free, 9); to('up', up, 9); to('wipe', wipe === null ? 0 : 1, 12);
     to('droop', droop, 4); to('yaw', look, 6); to('hop', hop, 8);
-    Object.assign(this, { style, only, high, wave: at });
+    Object.assign(this, { style, only, fist, high, wave: at });
     this.do(clip, speed);
     const { hips, bones: { Bip01 } } = this;
     for (const [bone, was] of this.kept) bone.quaternion.copy(was); // the clip only writes what it changes
@@ -163,7 +165,7 @@ export class Body extends Person {
     }
     if (placed && e.reach > 0.001) {
       hold.copy(placed.at);
-      this.grasp(e.reach, placed);
+      if (placed.phone) this.arm('R', e.reach, PHONE, v1.copy(PHONE.palm), placed.turn, 0.16); else this.grasp(e.reach, placed);
     }
     this.clapping('L', clap);
     if (e.free > 0.01) this.waiting(e.free);
@@ -191,7 +193,9 @@ export class Body extends Person {
     const e = this.ease, side = s === 'R' ? 1 : -1, hold = this.gun.position.set(0, 0, 0);
     const chest = this.placeOf(this.bones.Spine2, v0);
     const { style, only } = this;
-    if (e.up > 0.02 && (e.up > e.clap || only) && (!only || only === s)) { this.arm(s, e.up, HIGH[s], v1.set(side * 11, chest.y + 24 + this.high + 1.5 * Math.sin(this.wave * 1.15 + side), chest.z - 3), still, only ? 0.8 : 0.12); return hold; }
+    if (e.up > 0.02 && (e.up > e.clap || only) && (!only || only === s)) {
+      const { fist } = this, beat = Math.sin(this.wave * (fist ? 1.9 : 1.15) + side * (fist ? 0.2 : 1));
+      this.arm(s, e.up, HIGH[s], v1.set(side * (fist ? 9.5 : 11), chest.y + 24 + this.high + (fist ? -5 + 6 * Math.abs(beat) : 1.5 * beat), chest.z - (fist ? 6 : 3)), still, fist || only ? 1 : 0.12); return hold; }
     const open = (apart ?? 0.6) * (style?.wide ?? 1);
     this.arm(s, e.clap, CLAP[s], v1.set(side * (0.55 + 5.6 * open) - 0.8, chest.y + 1.5 + (style?.high ?? 0) - 1.2 * open, chest.z - 10.5 + 0.8 * open), still, 0.1);
     return hold;

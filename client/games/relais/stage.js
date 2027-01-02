@@ -247,7 +247,7 @@ export class Stage {
     const holds = active && (g.to === null ? home < 1 : won);
     if (home) { act.stoop = mix(act.stoop ?? 0, 1, home); act.back = mix(act.back ?? 0, 0, home); }
     if (over && !holds) act.reach = 0;
-    if (won) { act.hop = holds && g.to === null ? 0 : 1; if (!holds) act.up = 1; act.look = open * 0.4; }
+    if (won) { act.hop = holds && g.to === null ? 0 : 1; if (!holds) { act.up = 1; act.fist = b.place % 3 !== 2; act.only = b.place % 3 === 1 ? 'R' : null; } act.look = open * 0.4; }
     else if (over) { act.droop = holds || active && i === last ? 0.3 : 1; act.clap = null; act.up = 0; }
     b.pose(dt, act);
   }

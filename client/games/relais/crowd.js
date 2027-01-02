@@ -4,14 +4,12 @@ import * as THREE from '/vendor/three.module.js';
 import { hasBody, personReady } from '../../render/players.js';
 import { LOOKS } from '/shared/campus.js';
 import { LATE, SPECTATORS, hands, mood, onTheWay, shown, turnOf } from './spectators.js';
-import { Body, atMouth, clamp, smooth } from './people.js';
-import { GLASS } from './table.js';
+import { Body, PHONE, atMouth, clamp, smooth } from './people.js';
 
 const STUDENTS = LOOKS.map(([l]) => l).filter((l) => !/^prof/.test(l));
 const ALIKE = 2;                 // nobody is there three times: rather a smaller crowd until other bodies have come
 const SLAM = 12;                 // ticks from the last sip to the glass on the table: it is the slam that the room answers
 const BAR = new THREE.Vector3(-10.5, 42.6, 8.5); // where the hand of who leans on the bar lies, from their feet: the counter is behind them
-const PALM = new THREE.Vector3(GLASS.narrow + 0.75, GLASS.high * 0.46, 0.35);
 const Y = new THREE.Vector3(0, 1, 0);
 const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), q0 = new THREE.Quaternion();
 const mix = (a, b, k) => a + (b - a) * k;
@@ -24,7 +22,8 @@ export class Crowd {
     Object.assign(this, { root, glasses, low, all: [], cups: 0, open: false });
     this.specs = shown(low).filter((s) => !(lesson && s.role === 'late'));
     this.left = [...this.specs].sort((a, b) => a.side - b.side || Number(b.low) - Number(a.low) || Number(!!a.way) - Number(!!b.way)); // ours first, whose faces one sees; of them those of low quality, who make the picture; then those who could not walk in
-    this.phone = new THREE.Mesh(new THREE.BoxGeometry(2.7, 5.2, 0.4).translate(PALM.x - 1.1, PALM.y + 0.3, PALM.z), new THREE.MeshBasicMaterial({ color: '#15171a' }));
+    this.phone = new THREE.Mesh(new THREE.BoxGeometry(PHONE.wide, PHONE.high, PHONE.thick), new THREE.MeshBasicMaterial({ vertexColors: true }));
+    this.phone.geometry.setAttribute('color', new THREE.Float32BufferAttribute(Array.from({ length: 24 }, (_, i) => (i > 15 && i < 20 ? [0.3, 0.42, 0.55] : [0.008, 0.009, 0.01])).flat(), 3)); // its screen is lit
     this.phone.visible = false;
     root.add(this.phone);
   }
@@ -139,8 +138,8 @@ export class Crowd {
     const { body: b } = one, { phone } = this, aim = act.look * 0.75;
     act.reach = 1;
     act.glass = ({ mouth }) => {
-      const o = { at: new THREE.Vector3(), turn: new THREE.Quaternion().setFromAxisAngle(Y, aim) };
-      o.at.set(2.5, 2.2, -10.5).applyQuaternion(o.turn).add(mouth).sub(v0.copy(PALM).applyQuaternion(o.turn));
+      const o = { at: new THREE.Vector3(), turn: new THREE.Quaternion().setFromAxisAngle(Y, aim), phone: true };
+      o.at.set(3.4, 1.2, -12.5).applyQuaternion(o.turn).add(mouth);
       b.root.updateMatrix();
       phone.position.copy(o.at).applyMatrix4(b.root.matrix);
       phone.quaternion.copy(b.root.quaternion).multiply(o.turn);

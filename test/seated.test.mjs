@@ -7,7 +7,7 @@ import { readClips } from '../tools/characters/fold.mjs';
 
 registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) });
 globalThis.Path2D ??= class {}; // of the browser
-const { Tables, Sitter, SEATED, ONCE, SHARED } = await import('../client/seated.js');
+const { Tables, Sitter, Lounger, GROUND, SEATED, ONCE, SHARED } = await import('../client/seated.js');
 const { CATALOG, drawObject, whatIsOn } = await import('../client/objects/index.js');
 const { Mesher } = await import('../client/objects/shape.js');
 const { parseMap } = await import('../shared/mapdata.js');
@@ -24,7 +24,7 @@ const plain = (name) => name.replace('~', '');
 const gestures = new URL('../client/assets/models/players/gestures.glb', import.meta.url), clips = new Map(readClips(gestures).map((c) => [c.name, c]));
 
 test('every way to sit has its clip', () => {
-  for (const name of [...SEATED, ...ONCE]) assert.ok(clips.has(name), `${name}: run tools/characters/build.mjs ... gestures`);
+  for (const name of [...SEATED, ...GROUND, ...ONCE]) assert.ok(clips.has(name), `${name}: run tools/characters/build.mjs ... gestures`);
 });
 
 test('what lies on a table is known without modelling it, and is where the picture has it', () => {
@@ -116,4 +116,24 @@ test('at a desk the hands lie on it: neither under, nor above', async () => {
     // on the other side, the other hand does the same
     hands[0].forEach(([l, r], i) => { const [ml, mr] = hands[1][i]; for (const [p, q] of [[l, mr], [r, ml]]) assert.ok(Math.hypot(p.x + q.x, p.y - q.y, p.z - q.z) < 3, `${name}~ at ${i / 4} s`); });
   }
+});
+
+test('on the grass, three in a ring have room for their legs, and sit up to speak', () => {
+  const often = new Map(), long = (name) => ['hands', 'lies'].includes(plain(name));
+  let changes = 0;
+  for (let ring = 0; ring < 60; ring++) {
+    const all = [0, 150, 255].map((a, i) => new Lounger(ring * 3 + i, [Math.cos(a * Math.PI / 180) * 38, Math.sin(a * Math.PI / 180) * 38, 60])), was = [];
+    for (let now = 0; now < 600; now += 2) {
+      const speaks = Math.floor(now / 7) % 4; // nobody, now and then
+      all.forEach((one, i) => {
+        const does = one.pose(now, all, i === speaks);
+        if (i === speaks) assert.equal(plain(does), 'tells');
+        else { often.set(plain(does), (often.get(plain(does)) ?? 0) + 1); if (was[i] && was[i] !== does) changes++; was[i] = does; }
+      });
+      assert.ok(all.filter((one) => long(one.doing)).length < 2, all.map((one) => one.doing).join(' '));
+    }
+  }
+  const total = [...often.values()].reduce((a, b) => a + b);
+  for (const name of GROUND) if (name !== 'tells') assert.ok(often.get(name) > total * 0.03, `${name}: ${often.get(name)} of ${total}`);
+  assert.ok(changes > 60 * 3 * 4, `they stay as they are: ${changes} changes`);
 });

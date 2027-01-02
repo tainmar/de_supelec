@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { GLTFExporter } from 'three/examples/jsm/exporters/GLTFExporter.js';
-import { SEATED, seated } from './seated.mjs';
+import { GROUND, SEATED, seated } from './seated.mjs';
 import { foldClips } from './fold.mjs';
 import { mergeVertices } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
@@ -357,7 +357,7 @@ if (wanted('gestures')) {
   for (const [name, [file, from, seconds]] of Object.entries(CHAIR)) clips.push(ownClip(name, path.join(A, file + '.max.fbx'), SLOW, seconds, from));
   for (const [name, file] of [['brisk', 'm_walk_fast_02'], ['sprint', 'm_run_fast_01']]) clips.push(ownClip(name, path.join(A, file + '.max.fbx')));
   const { scene } = await new GLTFLoader().parseAsync(buffer(path.join(OUT, 'moves.glb')), ''); // the same bare skeleton
-  for (const [name, how] of Object.entries(SEATED)) clips.push(seated(name, how, ownClip(name, path.join(A, how.base + '.max.fbx'), SLOW, how.seconds), scene));
+  for (const [name, how] of Object.entries({ ...SEATED, ...GROUND })) clips.push(seated(name, how, ownClip(name, path.join(A, how.base + '.max.fbx'), SLOW, how.seconds), scene));
   await write('gestures.glb', scene, clips.map(thin));
   console.log('gestures.glb', (fs.statSync(path.join(OUT, 'gestures.glb')).size / 1024).toFixed(0), 'KB');
 }

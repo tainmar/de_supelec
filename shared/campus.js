@@ -10,7 +10,7 @@ export const LOOKS = [
 export const isLook = (name) => LOOKS.some(([n]) => n === name);
 
 // What someone can be doing, by index in the snapshots.
-export const ACTS = ['idle', 'walk', 'run', 'talk', 'talk2', 'talk3', 'listen', 'laugh', 'phone', 'text', 'wait', 'sit', 'wave'];
+export const ACTS = ['idle', 'walk', 'run', 'talk', 'talk2', 'talk3', 'listen', 'laugh', 'phone', 'text', 'wait', 'sit', 'wave', 'ground', 'tells'];
 export const TALK_REACH = 100; // how far one can speak to somebody
 export const PC_REACH = 95;
 export const PIZZA_REACH = 95;

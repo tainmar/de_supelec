@@ -124,6 +124,8 @@ pub struct Habit {
     /// how often one sits when there is a chair: with 1, nobody comes when there is none left
     sits: Option<f64>,
     teachers_sit: Option<f64>,
+    /// how many of the spots are for those who sit on the ground, where there is room
+    ground: f64,
     /// one stays until the bell when there is a class at that hour
     pub lesson: bool,
     /// for how long, in seconds
@@ -466,7 +468,7 @@ impl Town {
             return Self::empty();
         }
         let map = list(place, "maps").find(|m| m["stroll"] == true).map_or(id, |m| text(&m["file"]));
-        let (folk, paths): (Folk, Paths) = (parsed(files, &file), parsed(files, &format!("maps/{map}.paths.json")));
+        let (folk, mut paths): (Folk, Paths) = (parsed(files, &file), parsed(files, &format!("maps/{map}.paths.json")));
         let shown: Vec<&str> = list(place, "places").map(|p| text(&p[0])).collect();
         let twice = folk.spots.iter().zip(1..).find(|(s, k)| shown.contains(&&*s.0) || folk.spots[*k..].iter().any(|o| o.0 == s.0));
         assert!(twice.is_none(), "{file}: there are two places called « {} »", twice.unwrap().0.0);
@@ -478,6 +480,23 @@ impl Town {
             let wrong = c.place.as_ref().filter(|at| !named.contains(&at.as_str()));
             assert!(wrong.is_none(), "{who}: {} is where no place is called « {} »", c.name, wrong.unwrap());
         }
+
+        let habit = |name: &str| -> Habit {
+            let whole: Map<String, Value> =
+                about(&folk.habits, name).into_iter().flatten().map(|(k, v)| (k.clone(), v.clone())).collect();
+            let habit: Habit = serde_json::from_value(whole.into()).unwrap_or_else(|e| panic!("{file}, habits of « {name} »: {e}"));
+            let often = [habit.sits, habit.teachers_sit, Some(habit.ground)];
+            assert!(
+                often.iter().flatten().all(|sits| (0.0..=1.0).contains(sits)),
+                "{file}, habits of « {name} »: one sits from 0 to 1"
+            );
+            // of a night, it is from the end of the hour
+            let long = habit.stays.iter().all(|[a, b]| 0.0 <= *a && a <= b) && habit.night.iter().all(|[a, b]| a <= b);
+            assert!(long, "{file}, habits of « {name} »: one stays from so many seconds to more");
+            habit
+        };
+        let habits: Vec<Habit> = paths.places.iter().map(|p| habit(&p.name)).collect();
+        paths.places.iter_mut().zip(&habits).for_each(|(p, habit)| p.sit_down(habit.ground));
 
         let index = |name: &String| {
             let found = paths.places.iter().position(|p| p.name == *name);
@@ -507,20 +526,6 @@ impl Town {
             .tastes()
             .map(|hours| day.iter().map(|hour| all.clone().map(|i| taste(hours, hour, i)).collect()).collect())
             .collect();
-        let habit = |name: &str| -> Habit {
-            let whole: Map<String, Value> =
-                about(&folk.habits, name).into_iter().flatten().map(|(k, v)| (k.clone(), v.clone())).collect();
-            let habit: Habit = serde_json::from_value(whole.into()).unwrap_or_else(|e| panic!("{file}, habits of « {name} »: {e}"));
-            let often = [habit.sits, habit.teachers_sit];
-            assert!(
-                often.iter().flatten().all(|sits| (0.0..=1.0).contains(sits)),
-                "{file}, habits of « {name} »: one sits from 0 to 1"
-            );
-            // of a night, it is from the end of the hour
-            let long = habit.stays.iter().all(|[a, b]| 0.0 <= *a && a <= b) && habit.night.iter().all(|[a, b]| a <= b);
-            assert!(long, "{file}, habits of « {name} »: one stays from so many seconds to more");
-            habit
-        };
         let gathering = |g: &FolkGathering| Gathering {
             places: indices(&g.places),
             least: g.least,
@@ -566,7 +571,7 @@ impl Town {
             groups: folk.groups.iter().map(|g| g.students).collect(),
             arrival: folk.arrival.as_ref().map(gathering),
             gatherings: folk.gatherings.iter().map(gathering).collect(),
-            habits: paths.places.iter().map(|p| habit(&p.name)).collect(),
+            habits,
             guide,
             tastes,
             only: named.iter().filter(|name| habit(name).only).map(|name| (*name).to_owned()).collect(),

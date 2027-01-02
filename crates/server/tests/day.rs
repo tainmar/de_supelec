@@ -376,12 +376,57 @@ fn pairs_heard(seed: u64) -> usize {
         let both = ear.events("ev", "say").iter().any(|e| e["n"] == ids[0] && e["with"] == ids[1]);
         heard += usize::from(both);
         if both {
-            // they stop for it, and then go on together
-            let before = pair.map(|i| [people(&r).all[i].x, people(&r).all[i].y]);
+            // they stop for it, in a second even when one was running after the other
             r.steps(64);
-            let after = pair.map(|i| [people(&r).all[i].x, people(&r).all[i].y]);
-            assert!((0..2).all(|k| hypot(&[after[k][0] - before[k][0], after[k][1] - before[k][1]]) < 30.0), "they stay to answer");
+            let pace = pair.map(|i| people(&r).all[i].pace_now());
+            assert!(pace.iter().all(|p| *p < 8.0), "they stay to answer: {pace:?}");
         }
     }
     heard
+}
+
+/// On the lawns most sit in the grass: in a ring, with room for their legs, and nobody gets up to answer.
+#[test]
+fn on_the_lawns_one_sits_in_the_grass() {
+    let mut r = seeded_room("campus", 5);
+    r.campus.as_mut().unwrap().people.curiosity = 0.0;
+    let (a, ear) = join(&mut r, "Alice");
+    let on_lawn = |p: &Person| !p.walking() && GIF.paths.places[p.place].name.starts_with("Pelouse");
+    let (mut lawn, mut seated, mut told) = (0, 0, 0);
+    for minute in 0..12 {
+        r.steps(64 * 60);
+        let all: Vec<&Person> = people(&r).all.iter().filter(|p| on_lawn(p)).collect();
+        lawn += all.len();
+        for p in all.iter().filter(|p| p.on_ground()) {
+            seated += 1;
+            assert!(["ground", "tells"].contains(&p.act), "minute {minute}: {} does « {} » in the grass", p.name, p.act);
+            for q in all.iter().filter(|q| q.id != p.id && p.is_with(q)) {
+                assert!(
+                    q.on_ground() && apart(p, q) > 45.0,
+                    "minute {minute}: {} and {}, {:.0} apart",
+                    p.name,
+                    q.name,
+                    apart(p, q)
+                );
+            }
+        }
+        // one goes to one of them, from behind
+        let Some((n, yaw, at)) = all
+            .iter()
+            .find(|p| p.on_ground() && p.until - r.time > 20_000.0)
+            .map(|p| (p.id, p.yaw, [p.x - cos(p.yaw.to_radians()) * 60.0, p.y - sin(p.yaw.to_radians()) * 60.0, p.z + 36.0]))
+        else {
+            continue;
+        };
+        ear.forget();
+        r.put(a, at);
+        r.say(a, json!({ "t": "talk", "n": n }));
+        r.steps(32);
+        let p = people(&r).all.iter().find(|p| p.id == n).unwrap();
+        if ear.events("ev", "say").iter().any(|e| e["n"] == n) {
+            told += 1;
+            assert_eq!((p.yaw, p.act), (yaw, "tells"), "{} gets up to answer", p.name);
+        }
+    }
+    assert!(seated * 2 > lawn && seated > 20 && told > 4, "{seated} of {lawn} sit, {told} answer");
 }

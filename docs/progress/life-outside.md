@@ -40,4 +40,4 @@ Everybody had the same tastes, and a place where few people go was nearly always
 - **Seven lawns** where people stop. The plan does not name them, so the visitor sees no new name. They stop on the grass only: a first version had some of them standing on the road of the car park (`on a lawn one stops on the grass` in `test/people.test.mjs`).
 - The same test of six pairs of friends met on their way asked the same pair twice, who then only said so. It now takes six different ones, and asks for more: 22 answers by both out of 48, where it was 12.
 
-Left for later: nobody sits on the grass yet. The library of movements has no such pose, it has to be made.
+Left for `on-the-grass`: everybody stands. The library of movements has no pose on the ground, it has to be made.

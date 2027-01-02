@@ -6,7 +6,7 @@ import { ACTS, TALK_REACH } from '/shared/campus.js';
 import { Person, peopleReady, personReady, dressed } from './render/players.js';
 import { groundOf, layShadow, liftShadow } from './render/evening.js';
 import { accessory, costume, costumeReady } from './objects/accessories.js';
-import { Tables, Sitter } from './seated.js';
+import { Lounger, Tables, Sitter } from './seated.js';
 
 const LATE = 160;      // ms behind the players: two positions are needed to move between them
 const GONE = 700;      // ms without news of them, when there are some of the others: they are out of range
@@ -165,10 +165,15 @@ export class Labels {
   }
 }
 
+// Units above the floor: where the bubbles of somebody are, and what one sees of them over a table, standing, on a chair or on the ground.
+const UPRIGHT = { over: 80, seen: [64, 46] }, LOW = { sit: { over: 58, seen: [46, 34] }, ground: { over: 50, seen: [30, 18] } };
+LOW.tells = LOW.ground;
+const heights = (act) => LOW[ACTS[act]] ?? UPRIGHT;
+
 // Whether nothing but a counter or a table stands between a player, whose middle is at origin, and somebody of the campus: one does
 // not speak through a wall. p: { pos, act }
 export function hears(world, [x, y, z], { pos: [px, py, pz], act }) {
-  const d = Math.hypot(px - x, py - y) || 1, high = ACTS[act] === 'sit' ? [46, 34] : [64, 46];
+  const d = Math.hypot(px - x, py - y) || 1, high = heights(act).seen;
   return high.some((h) => [0, 10, -10].some((s) => world.traceLine([x, y, z + 28], [px - (s * (py - y)) / d, py + (s * (px - x)) / d, pz + h]).fraction > 0.99));
 }
 
@@ -258,7 +263,7 @@ export class PeopleView {
     if (k === story.k) return;
     const text = story.lines.slice(0, story.k).map((l) => (q ? '– ' : '') + l.line).join('\n'), names = all.map((one) => one.name.split(',')[0]).join(' et ');
     const over = (v) => all.some((one) => one.shown && one.seen) && all.every((one) => one.pos) // above the one who speaks, or between the two
-      && !!v.set(0, 0, 0).addScaledVector(V.set(p.pos[0], p.pos[2] + (ACTS[p.act] === 'sit' ? 58 : 80), -p.pos[1]), q ? 0.5 : 1).addScaledVector(q ? V.set(q.pos[0], q.pos[2] + (ACTS[q.act] === 'sit' ? 58 : 80), -q.pos[1]) : V.set(0, 0, 0), q ? 0.5 : 1);
+      && !!v.set(0, 0, 0).addScaledVector(V.set(p.pos[0], p.pos[2] + heights(p.act).over, -p.pos[1]), q ? 0.5 : 1).addScaledVector(q ? V.set(q.pos[0], q.pos[2] + heights(q.act).over, -q.pos[1]) : V.set(0, 0, 0), q ? 0.5 : 1);
     this.labels.set('p' + p.id, q ? 'speech two' : 'speech', q ? names : p.name, text, over, Math.max(story.until, p.speaks), q ? '' : p.role);
   }
 
@@ -373,7 +378,7 @@ export class PeopleView {
       if (!inView) this.behind.push(p.body.root);
       let turn = ((p.want - p.yaw) % 360 + 540) % 360 - 180;
       p.yaw += turn * (1 - Math.exp(-dt * 7));
-      const { sits } = p, ease = 1 - Math.exp(-dt * 5);
+      const { sits } = p, ground = sits instanceof Lounger, ease = 1 - Math.exp(-dt * 5);
       // on a chair, a little further ahead or turned, to be at the table
       p.slide = (p.slide ?? 0) + ((sits?.seat.shift ?? 0) - (p.slide ?? 0)) * ease;
       p.turn = (p.turn ?? 0) + ((sits?.seat.turn ?? 0) - (p.turn ?? 0)) * ease;
@@ -381,14 +386,15 @@ export class PeopleView {
       p.body.settle(p.settled);
       const face = (p.yaw + p.turn) * DEG;
       // a chair is no step
-      p.drop = p.d > TREAD || sits || ACTS[p.act] === 'sit' ? 0 : footing(p.drop, floor, p.pos, dt);
+      p.drop = p.d > TREAD || sits && !ground || ACTS[p.act] === 'sit' ? 0 : footing(p.drop, floor, p.pos, dt);
       const feet = [p.pos[0], p.pos[1], p.pos[2] + p.drop];
       p.body.root.position.set(feet[0] + Math.cos(face) * p.slide, feet[2], -(feet[1] + Math.sin(face) * p.slide));
       p.body.root.rotation.y = face - Math.PI / 2;
       if (p.d > SHADE) liftShadow(p.body.shade); else if (laid < 2 && layShadow(p.body.shade, world, feet, 3)) laid++;
-      if (sits) p.body.do(sits.pose(performance.now() / 1000, sitters, (name) => p.body.lasts(name)), 0, p.wasSitting ? 0.9 : 0.3);
-      else p.body.do(ACTS[p.act], p.speed);
-      p.wasSitting = !!sits;
+      const now = performance.now() / 1000, slowly = ground || p.wasSitting instanceof Lounger; // one does not get up from the ground as from a chair
+      if (sits) p.body.do(ground ? sits.pose(now, sitters, ACTS[p.act] === 'tells') : sits.pose(now, sitters, (name) => p.body.lasts(name)), 0, p.wasSitting || slowly ? 0.9 : 0.3);
+      else p.body.do(ACTS[p.act], p.speed, slowly ? 0.7 : 0.3);
+      p.wasSitting = sits;
       // from a chair, one only turns the head to whom one speaks to
       const [dx, dy] = me ? [me[0] - p.pos[0], me[1] - p.pos[1]] : [Infinity, 0];
       const spoken = sits && p.speaks > performance.now() && Math.hypot(dx, dy) < TALK_REACH * 1.5;
@@ -416,11 +422,12 @@ export class PeopleView {
     this.scene.add(p.body.root);
   }
 
-  // What they do on their chair, if they are on one: see seated.js.
+  // What they do on their chair or on the ground, if they sit: see seated.js.
   sitter(p) {
-    const moved = p.sits && Math.hypot(p.sits.pos[0] - p.pos[0], p.sits.pos[1] - p.pos[1]) > 3;
-    if (ACTS[p.act] !== 'sit' || !this.tables) p.sits = null;
-    else if (!p.sits || moved) p.sits = new Sitter(p.id, p.pos, p.want, this.tables);
+    const moved = p.sits ? Math.hypot(p.sits.pos[0] - p.pos[0], p.sits.pos[1] - p.pos[1]) : 0;
+    if (heights(p.act) === LOW.ground) { if (!(p.sits instanceof Lounger) || moved > 20) p.sits = new Lounger(p.id, p.pos); }
+    else if (ACTS[p.act] !== 'sit' || !this.tables) p.sits = null;
+    else if (!(p.sits instanceof Sitter) || moved > 3) p.sits = new Sitter(p.id, p.pos, p.want, this.tables);
     return p.sits;
   }
 

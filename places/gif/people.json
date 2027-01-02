@@ -92,6 +92,7 @@
     "Salles de TD": { "sits": 0.8, "lesson": true },
     "Bibliothèque": { "sits": 0.8 },
     "La fosse": { "stays": [120, 240] },
+    "Pelouse*": { "ground": 0.75, "stays": [60, 160] },
     "Résidence*": { "night": [0, 60] },
     "La coopé": { "night": [-30, 30] },
     "La poly": { "night": [-30, 30] }

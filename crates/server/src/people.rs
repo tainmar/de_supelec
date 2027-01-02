@@ -262,6 +262,10 @@ impl Person {
     pub fn sits(&self) -> bool {
         self.seated || !self.walking() && self.paths.places[self.place].is_seat(self.spot)
     }
+    /// Do they sit on the ground, in the grass?
+    pub fn on_ground(&self) -> bool {
+        !self.seated && !self.walking() && self.paths.places[self.place].is_ground(self.spot)
+    }
     /// What is left of the way.
     fn left_to_walk(&self) -> f64 {
         self.length - self.s
@@ -1295,25 +1299,33 @@ impl People {
             }
             return;
         }
-        p.x += (x + p.push[0] * 0.5 - p.x) * 0.25;
-        p.y += (y + p.push[1] * 0.5 - p.y) * 0.25;
+        // from the ground, one only turns the head to whom one answers
+        let ground = p.on_ground();
+        let push = if ground { [0.0; 2] } else { p.push };
+        p.x += (x + push[0] * 0.5 - p.x) * 0.25;
+        p.y += (y + push[1] * 0.5 - p.y) * 0.25;
         p.z = z;
-        p.yaw = if answering { p.face } else { yaw };
+        p.yaw = if answering && !ground { p.face } else { yaw };
         if answering {
-            p.act = "talk";
+            p.act = if ground { "tells" } else { "talk" };
             return;
+        }
+        if ground && p.act != "tells" {
+            p.act = "ground";
         }
         let at = (p.place, p.spot);
         let there = |q: &Person| (q.place, q.spot) == at && !q.walking();
         let here: Vec<usize> = self.settled.iter().copied().filter(|q| there(&self.all[*q])).collect();
         if here.len() < 2 {
-            self.all[i].act = self.all[i].solo.unwrap_or("wait");
+            self.all[i].act = if ground { "ground" } else { self.all[i].solo.unwrap_or("wait") };
         } else if here[0] == i && time > self.all[i].next {
             // the first to arrive says whose turn it is
             self.all[i].next = time + (4.0 + (self.chance)() * 5.0) * 1000.0;
             let speaker = here[random::whole(&self.chance, here.len())];
             for q in here {
-                self.all[q].act = if q == speaker {
+                self.all[q].act = if ground {
+                    if q == speaker { "tells" } else { "ground" }
+                } else if q == speaker {
                     ["talk", "talk2", "talk3"][random::whole(&self.chance, 3)]
                 } else if (self.chance)() < 0.2 {
                     "laugh"

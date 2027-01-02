@@ -17,6 +17,11 @@ const TRIES: usize = 24; // where there is a way, it is among the first ones; an
 
 /// The directions of three who stand around a spot: two of them are not quite face to face, and the third has room.
 const ROUND: [f64; 3] = [0.0, 150.0, 255.0];
+/// How far from the middle of the spot they are: standing, and sitting on the ground, where the legs need room.
+const STANDS: f64 = 19.0;
+const LIES: f64 = 38.0;
+/// Free space around a spot where three people sit on the ground.
+const LAWN: f64 = 60.0;
 
 /// x, y, floor, and free space around, or ASIDE
 pub type Point = [f64; 4];
@@ -32,6 +37,9 @@ pub struct PlacePaths {
     /// where the cooks stand, likewise
     #[serde(default)]
     pub posts: Vec<Vec<Point>>,
+    /// of each spot: does one sit on the ground there? From the habits of the place
+    #[serde(skip)]
+    pub ground: Vec<bool>,
 }
 
 // Spots, seats and posts are numbered one after the other.
@@ -41,6 +49,14 @@ impl PlacePaths {
     }
     pub(crate) fn is_seat(&self, spot: usize) -> bool {
         (self.spots.len()..self.spots.len() + self.seats.len()).contains(&spot)
+    }
+    /// One spot in so many, always the same ones: those who share it all sit, or all stand.
+    pub(crate) fn sit_down(&mut self, often: f64) {
+        let some = |k: usize| (k as f64 + 0.5) * 0.618_034 % 1.0 < often;
+        self.ground = self.spots.iter().enumerate().map(|(k, way)| some(k) && way[way.len() - 1][3] >= LAWN).collect();
+    }
+    pub(crate) fn is_ground(&self, spot: usize) -> bool {
+        self.ground.get(spot).is_some_and(|sits| *sits)
     }
     /// How many can be at a spot, a seat or a post.
     pub(crate) fn room(&self, spot: usize) -> usize {
@@ -54,7 +70,8 @@ impl PlacePaths {
             return end;
         }
         let a = (spot * 77) as f64 + ROUND[seat % ROUND.len()];
-        [end[0] + cos(a / DEG) * 19.0, end[1] + sin(a / DEG) * 19.0, end[2], (a + 180.0) % 360.0]
+        let far = if self.is_ground(spot) { LIES } else { STANDS };
+        [end[0] + cos(a / DEG) * far, end[1] + sin(a / DEG) * far, end[2], (a + 180.0) % 360.0]
     }
     // From the middle of the place.
     pub(crate) fn way_to(&self, spot: usize, seat: usize) -> Vec<Point> {

@@ -137,6 +137,9 @@ test('the head of the star is made in short steps, and is light from the other e
     assert.ok(Math.max(...longest) < 15, `step ${longest.indexOf(Math.max(...longest))} takes ${Math.max(...longest).toFixed(1)} ms`);
     const [fine, light] = top.children[0].children.map((g) => g.children.reduce((n, { geometry: { index, attributes } }) => n + (index ?? attributes.position).count / 3, 0));
     assert.ok(fine < 85000 && light < 18000, `${fine} triangles close, ${light} from afar`);
+    // the light one stays in the memory of whoever walked by: corners are shared, not written again for each triangle
+    const weight = top.children[0].children[1].children.reduce((n, { geometry: { index, attributes } }) => n + [index, ...Object.values(attributes)].reduce((m, a) => m + (a?.array.byteLength ?? 0), 0), 0);
+    assert.ok(weight < 450000, `${weight} bytes from afar`);
     for (const { geometry } of top.children[0].children.flatMap((g) => g.children)) assert.ok(geometry.attributes.position.array.every(Number.isFinite), 'every point is somewhere');
   } finally { globalThis.document = kept; }
 });

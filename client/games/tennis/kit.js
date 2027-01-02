@@ -20,9 +20,11 @@ export const HEAD = 19.5; // inches from the hand to the middle of the strings
 export function racket(color, second) {
   const ring = new THREE.TorusGeometry(1, 0.075, 6, 28).rotateY(Math.PI / 2).scale(4.2, 6.6, 5.1).translate(0, HEAD, 0), g = new THREE.Group();
   const frame = mergeGeometries([tint(ring, color), between([0, 4, 0], [0, HEAD - 5.6, 2.9], 0.36, second), between([0, 4, 0], [0, HEAD - 5.6, -2.9], 0.36, second), between([0, -3.6, 0], [0, 4.6, 0], 0.66, '#26282c')]);
+  // one face for each side: a material that shows both would be one more program to compile
+  const strings = mergeGeometries([1, -1].map((side) => new THREE.CircleGeometry(1, 24).rotateY(side * Math.PI / 2).scale(1, 6.4, 4.9).translate(0, HEAD, 0)));
   const map = canvas(128, 128, (c) => { c.strokeStyle = '#f4f1dc'; c.lineWidth = 2.4; for (let i = 0; i <= 12; i++) { const k = i * 128 / 12; c.beginPath(); c.moveTo(k, 0); c.lineTo(k, 128); c.moveTo(0, k); c.lineTo(128, k); c.stroke(); } });
   g.add(new THREE.Mesh(frame, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4 })),
-    new THREE.Mesh(new THREE.CircleGeometry(1, 24).rotateY(Math.PI / 2).scale(1, 6.4, 4.9).translate(0, HEAD, 0), new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0.75, side: THREE.DoubleSide, depthWrite: false })));
+    new THREE.Mesh(strings, new THREE.MeshBasicMaterial({ map, transparent: true, opacity: 0.75, depthWrite: false })));
   dressBody(g);
   return g;
 }

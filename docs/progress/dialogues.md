@@ -1,10 +1,11 @@
 ---
 title: Talking is something one chooses, and some conversations are worth it
-status: ready
+status: done
 priority: P1
 domain: story
 gpu: no
-assignee: none
+assignee: JustinPar
+merged: 2027-01-02 13:30
 files: client/talk.js, client/people.js, client/quests.js, client/controls.js, client/touch.js, client/style.css, crates/server/src/scenes.rs, crates/server/src/people.rs, crates/server/src/town.rs, places/gif/scenes.json, places/gif/lines.json, places/gif/characters.json, places/README.md, tools/check/scenarios.mjs
 after: campus-regulars
 ---
@@ -44,3 +45,10 @@ A first version lost the legs of the player: the keys pressed during the 0.4 s i
 Whoever reads on with a thumb where **Parler** was does not start the same conversation again: that person is not offered for a second. And a mini-game that ends its download during a conversation closes it (scenario `talk-then-play`).
 
 Left as it is: whoever leaves in the middle of a text that asks nothing does not hear the rest of it. Missions says what is left to do.
+
+## Proof
+
+- `crates/server/tests/scenes.rs`: every story can be finished whatever one answers, and every word is heard by somebody. `test/talk.test.mjs`, and the scenarios `face` and `talk-then-play` on an emulated phone.
+- The `qa` agent played it three times, and accepted it the third (4 at least everywhere). The collaborator who had asked for it read all the texts and played it.
+- Whole check with #268, #202 and #262: 304 tests in Rust, 565 in JavaScript, 79 steps. One failed, and was repaired before the merge: the menu opened at its bottom.
+- Not checked: the sound, and several phones in the same conversation.

@@ -1,10 +1,11 @@
 ---
 title: Who is on the campus, and proposing a game to them
-status: ready
+status: done
 priority: P2
 domain: gameplay
 gpu: no
-assignee: none
+assignee: Straussette
+merged: 2027-01-02 13:22
 files: client/present.js, client/lobby.js, client/controls.js, client/network.js, client/index.html, client/style.css, crates/server/src/offers.rs, crates/server/src/hub.rs, crates/play-server/src/, tools/check/scenarios.mjs
 ---
 
@@ -32,3 +33,10 @@ Asked for by a collaborator (2 January 2027).
 - **A mini-game is in the list of what one may propose** when it has an `offer` (`client/games/README.md`). The serves of the tennis court have none: one plays them alone.
 - On the campus, Tab opens the list and closes it, as it has buttons now; in a match it still shows the scores while it is held.
 - Left aside: those who are in a match of the old computer have left the campus, and are not in the list. Asking somebody who is on another campus is not possible either.
+
+## Proof
+
+- `crates/server/tests/offers.rs`, a room kept in `two_players.rs`, and the scenario `propose` of `npm run check`.
+- Played by its author with two real browsers, a computer and an emulated phone: a Trophée Ricard proposed with the mouse and accepted with the thumb, then a Counter the other way round.
+- During a conversation with a character, the offer shows beside « Partir » and may be accepted (scenario `talk-then-play`, with `dialogues`).
+- Not checked: a real phone, the sound.

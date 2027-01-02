@@ -8,6 +8,7 @@ const HOLD = { fire: BTN.ATTACK, alt: BTN.ATTACK2, jump: BTN.JUMP, reload: BTN.R
 const LOOK_FROM = new Set(['fire', 'alt', 'jump', 'duck', 'reload', 'sprint']); // these buttons can be dragged to aim
 const BUTTON_SLOP = 8;           // px a finger may roll on a button before it starts turning the view
 const TAP_MS = 250, TAP_PX = 10;
+const SLIP_PX = 15; // further, a finger on a button of a menu did not want to press it: as far as browsers let it go
 
 export function noDefault(e) { if (e.cancelable) e.preventDefault(); }
 
@@ -23,27 +24,43 @@ export function onTap(button, f) {
 
 // The same for every other button of the page: what comes up while one walks finds a thumb on the stick, and its way out must answer,
 // whichever of the two leaves first. The click says where the finger is, as one of the browser: a menu that has just come up does not
-// take the second tap of a finger that is still there (lobby.js).
+// take the second tap of a finger that is still there (lobby.js). And for its lists: with a thumb on the stick, no browser scrolls them.
 export function clickAlways() {
-  const ours = new Map(); // finger -> the button it came down on
+  const ours = new Map(); // finger -> the button it came down on, the list it may scroll, where it was, and whether it slid
   let several = false; // since the first finger of those on the screen: the browser makes no click for any of them
   document.addEventListener('touchstart', (e) => {
     several = e.touches.length > 1;
     if (!several) ours.clear();
-    const button = e.target.closest?.('button');
-    if (button && !e.defaultPrevented) for (const t of e.changedTouches) if (button.contains(t.target)) ours.set(t.identifier, button); // the others answer by themselves
+    if (e.defaultPrevented) return; // the others answer by themselves
+    const button = e.target.closest?.('button') ?? null, list = scrolls(e.target);
+    if (button || list) for (const t of e.changedTouches) if (e.target.contains(t.target)) ours.set(t.identifier, { button, list, x: t.clientX, y: t.clientY, last: t.clientY, slid: false });
   }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    for (const { identifier, clientX, clientY } of e.changedTouches) {
+      const f = ours.get(identifier);
+      if (!f) continue;
+      f.slid ||= Math.hypot(clientX - f.x, clientY - f.y) > SLIP_PX;
+      if (several && f.slid && f.list && e.cancelable) { e.preventDefault(); f.list.scrollTop -= clientY - f.last; }
+      f.last = clientY;
+    }
+  }, { passive: false });
   document.addEventListener('touchcancel', (e) => { for (const t of e.changedTouches) ours.delete(t.identifier); });
   document.addEventListener('touchend', (e) => {
     for (const { identifier, target, clientX, clientY } of e.changedTouches) {
       if (!e.target.contains(target)) continue; // two that leave at once: each has its own event, some browsers name both in each
-      const button = ours.get(identifier);
+      const { button, slid } = ours.get(identifier) ?? {};
       ours.delete(identifier);
-      if (!button || !several || button.disabled || !e.cancelable || e.defaultPrevented || !button.contains(document.elementFromPoint(clientX, clientY))) continue;
+      if (!button || slid || !several || button.disabled || !e.cancelable || e.defaultPrevented || !button.contains(document.elementFromPoint(clientX, clientY))) continue;
       e.preventDefault();
       button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, view: window, detail: 1, clientX, clientY }));
     }
   }, { passive: false });
+}
+
+// What moves up and down under a finger that comes down there, or null.
+function scrolls(el) {
+  for (; el && el !== document.body; el = el.parentElement) if (el.scrollHeight > el.clientHeight + 1 && /auto|scroll/.test(getComputedStyle(el).overflowY)) return el;
+  return null;
 }
 
 export class TouchControls {

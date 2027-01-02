@@ -1493,7 +1493,7 @@ impl People {
             return;
         }
         let p = &self.all[i];
-        if self.town.scenes.contains_key(p.name) {
+        if self.town.scenes.people.contains_key(p.name) {
             self.drop_questions(player, i);
             return self.open_scene(player, i);
         }

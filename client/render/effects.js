@@ -43,6 +43,9 @@ export function flashTexture() {
   return _flashTex;
 }
 
+// What floats is drawn after the signs, the lines and the panes of the world, which would show through it; then the farthest first.
+export const IN_THE_AIR = 4;
+
 export class Effects {
   constructor(scene) {
     this.scene = scene;
@@ -81,6 +84,7 @@ export class Effects {
   }
 
   add(obj, life, update) {
+    obj.renderOrder = IN_THE_AIR;
     this.scene.add(obj);
     this.items.push({ obj, life, t: 0, update });
   }

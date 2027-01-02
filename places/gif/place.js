@@ -110,6 +110,9 @@ export default {
     "residences": { "shows": [-10400, -2600], "sites": [["A", -9288, -1190], ["B", -5420, -830]] }
   },
   "quiet": ["Terrain de sport", "Terrain de rugby"],
+  "games": {
+    "tennis": { "at": [-4732, -3924, 62.1], "other": -5382 }
+  },
   "shut": ["La poly", "La coopé", "Toilettes", "Le stu", "La radio"],
   "area": {
     "box": [-900, -3400, 1100, -900],

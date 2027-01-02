@@ -3,15 +3,15 @@ import { WEAPON_IDS, SMOKE_LIFE, SMOKE_RADIUS, SHIELD_TIME, SHIELD, EQUIPMENT_FL
 import { mulberry32 } from '/shared/sim.js';
 import { studioHeld } from './studio.js';
 import { equipment } from './equipment.js';
+import { IN_THE_AIR } from './effects.js';
+import { paper } from './memory.js';
 import { q2t } from './world.js';
 
 const smooth = THREE.MathUtils.smoothstep;
 let texture;
 function smokeMap() {
   if (texture) return texture;
-  const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = 128;
-  const ctx = canvas.getContext('2d');
+  const ctx = paper(128, 128);
   const rng = mulberry32(1722);
   // Overlapping wisps baked once. The same soft texture is used at both quality levels.
   for (let i = 0; i < 190; i++) {
@@ -27,7 +27,7 @@ function smokeMap() {
     ctx.fillStyle = gradient;
     ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
   }
-  texture = new THREE.CanvasTexture(canvas);
+  texture = new THREE.CanvasTexture(ctx.canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   return texture;
 }
@@ -39,6 +39,7 @@ function cloudFor(id, center, world) {
   cloud.userData.material = material;
   for (let i = 0; i < 15; i++) {
     const sprite = new THREE.Sprite(material);
+    sprite.renderOrder = IN_THE_AIR;
     const angle = i * 2.4,
       r = SMOKE_RADIUS * 0.6 * Math.sqrt(i / 15);
     const end = [center[0] + Math.cos(angle) * r, center[1] + Math.sin(angle) * r, center[2] + 26 + rng() * 55];
@@ -95,8 +96,7 @@ export class UtilityEffects {
       live.add(id);
       let g = this.active.get(id);
       if (!g) {
-        const id = WEAPON_IDS[index];
-        const model = studioHeld(id) || equipment(id);
+        const kind = WEAPON_IDS[index], model = studioHeld(kind) || equipment(kind);
         const ring = model.getObjectByName('ring');
         if (ring) {
           ring.visible = false;
@@ -179,6 +179,7 @@ export class UtilityEffects {
         density = Math.max(density, g.density * (1 - smooth(dist, 52, SMOKE_RADIUS)));
     }
     this.veil.visible = density > 0.001;
+    for (const g of this.active.values()) if (g.cloud) g.cloud.visible = density < 0.99; // nobody sees it from inside, and a phone would fill the screen fifteen times
     if (this.veil.visible) {
       this.veil.quaternion.copy(camera.quaternion);
       this.veil.position.copy(camera.position);

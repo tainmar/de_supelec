@@ -5,4 +5,5 @@ export { ViewModel, PlayerModel, weaponMesh } from './models.js';
 export { UtilityEffects, poseEquipment } from './utility.js';
 export { loadStudio, hasStudio, studioFov, studioDropped, studioHeld } from './studio.js';
 export { loadAssets, gunMesh } from './character.js';
+export { addRim, setRimView } from './rim.js';
 export { lightWeapon } from './view-light.js';

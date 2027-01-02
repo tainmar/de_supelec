@@ -177,8 +177,9 @@ export class Glasses {
     this.all = Array.from({ length: count }, (_, i) => ({ at: new THREE.Vector3(), turn: new THREE.Quaternion(), left: 1, shown: i < COUNT }));
     this.cups = new THREE.InstancedMesh(cup(), clear(), count);
     this.cups.renderOrder = 3;
-    // then how far they are, without a colour: the room behind them gets dark with the distance (evening.js), and they do not
-    this.near = new THREE.InstancedMesh(this.cups.geometry, clear({ colorWrite: false, depthWrite: true, forceSinglePass: true }), count);
+    // then how far they are, without a colour: the room behind them gets dark with the distance (evening.js), and they do not.
+    // Each side in its turn, as above: both at once would be one more program to compile
+    this.near = new THREE.InstancedMesh(this.cups.geometry, clear({ colorWrite: false, depthWrite: true }), count);
     this.near.instanceMatrix = this.cups.instanceMatrix;
     this.near.renderOrder = 4;
     this.cups.frustumCulled = this.near.frustumCulled = false;

@@ -53,6 +53,9 @@ export function placeAt(places, x, y, feet) {
   })?.[0];
 }
 
+// Where the mini-games are played, by their name: see « games » in places/README.md.
+export const GROUNDS = Object.assign({}, ...SITE.map(({ games }) => games));
+
 // What is computed ahead for the picture of each, by the map one walks around in: see « area » in places/README.md.
 export const AREAS = Object.fromEntries(SITE.map((p) => [walk(p), { ...p.area, school: p.area.school ?? -Infinity }]));
 // They all lie in the same space, each between two lines from south to north: where a thing stands tells which one it

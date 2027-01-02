@@ -1724,6 +1724,146 @@ export const SCENARIOS = {
     assert.ok(Math.hypot(...(await phone.at()).map((v, i) => v - from[i])) > 50, 'one walks again on the campus');
   },
 
+  // The serves on the tennis court, from the button one gets by walking there: one thumb aims while the other holds the gauge,
+  // a whole game, the end that fits every screen, another game, the pause, and the campus again where one was.
+  async tennis(phone, { shot, note }) {
+    const picture = async (name) => { await phone.frames(1, 16, { drawn: true }); await shot(name); };
+    const ask = (f, arg) => phone.page.evaluate(f, arg), court = [-4732, -4300, 62];
+    const match = (test, arg) => phone.until(test, { seconds: 40, arg });
+    await phone.enter();
+    await phone.settle();
+    await phone.stand(court, 90);
+    await phone.until(() => window.__S.games.get('tennis').court?.stage.star, { seconds: 40 }); // there before anybody plays
+    await phone.frames(20);
+    await picture('the star waits');
+    assert.equal(await text(phone, '.t-action'), 'Défier la star du tennis');
+    await phone.tap('.t-action');
+    await match(() => window.__S.games.get('tennis').court?.ready);
+    await phone.frames(20);
+    await picture('the star');
+    await match(() => window.__S.games.get('tennis').court.show === 'close'); await phone.frames(50);
+    await picture('the star, close');
+    await phone.tap('.tennis'); // passes the introduction
+    await match(() => !window.__S.games.get('tennis').court.intro);
+    await phone.frames(20);
+    const { draws, triangles } = await phone.hide(); // the budgets only look at the campus
+    assert.ok(draws <= 320 && triangles <= 150000, `${draws} draws, ${triangles} triangles where one serves`); // the star is at the other end: its light head
+    note(`where one serves: ${draws} draws, ${triangles} triangles`);
+    await picture('to serve');
+    const target = () => ask(() => [...window.__S.games.get('tennis').court.match.target]);
+    const [x, y] = await phone.middle('.tennis .serve'), before = await target();
+    await phone.down(1, 300, 200); await phone.move(1, 340, 200); await phone.frames(2);
+    assert.deepEqual(await target(), before, 'nobody aims before the ball is up');
+    await phone.down(2, x, y);
+    await phone.move(2, x - 30, y); await phone.frames(2);
+    const slid = await target();
+    assert.ok(slid[0] < before[0] - 0.8, `the thumb that serves aims in the same gesture: ${before}, ${slid}`);
+    await phone.move(1, 370, 200); await phone.frames(2);
+    assert.ok((await target())[0] > slid[0] + 0.8, 'the other thumb aims too');
+    await phone.up(1);
+    await match(() => window.__S.games.get('tennis').court.match.phase === 'ready'); // held too long: the ball comes down, no fault
+    await phone.up(2);
+    assert.deepEqual(await ask(() => { const { match: m } = window.__S.games.get('tennis').court; return [m.points.length, m.second]; }), [0, false]);
+    await phone.tap('[data-effect=slice]');
+    assert.equal(await ask(() => window.__S.games.get('tennis').court.match.effect), 'slice');
+    await phone.tap('.tennis .menu');
+    assert.ok(await phone.visible('.tennis .end:not(.hidden)'), 'the pause');
+    await phone.page.keyboard.press('Escape'); await phone.frames(2);
+    const [mx, my] = await phone.middle('.tennis .menu');
+    await phone.down(2, x, y); await phone.frames(10);
+    await phone.down(1, mx, my); await phone.frames(2); await phone.up(1); await phone.frames(2); // while the other thumb holds the gauge
+    assert.equal(await ask(() => document.querySelectorAll('.tennis .end:not(.hidden)').length), 1, 'the pause, with a second finger');
+    assert.equal(await ask(() => window.__S.games.get('tennis').court.match.phase), 'ready');
+    const [gx, gy] = await phone.middle('.tennis .end:not(.hidden) .primary');
+    await phone.down(1, gx, gy); await phone.frames(2); await phone.up(1); await phone.frames(2); // that thumb has still not moved
+    assert.equal(await ask(() => document.querySelectorAll('.tennis .end:not(.hidden)').length), 0, 'and on again, with the same finger');
+    await phone.up(2);
+    for (let i = 0; i < 25 && !await ask(() => window.__S.games.get('tennis').court.match.over); i++) {
+      await match(() => window.__S.games.get('tennis').court.match.phase === 'ready');
+      await ask((i) => { const { match: m } = window.__S.games.get('tennis').court; m.choose(['flat', 'slice', 'kick'][i % 3]); }, i);
+      // where one sees the star is where the rules have them, from the first moment one may serve
+      assert.ok(await ask(() => { const { stage, match: m } = window.__S.games.get('tennis').court; return Math.abs(stage.x - m.star) < 0.05; }), 'the star is in place');
+      await phone.down(2, x, y);
+      await match(() => window.__S.games.get('tennis').court.match.phase === 'toss');
+      await ask(() => { const { match: m } = window.__S.games.get('tennis').court; m.aim(-m.side * (Math.abs(m.star) > 3.05 ? 0.2 : 3.9), 6); });
+      await match(() => { const { gauge } = window.__S.games.get('tennis').court.match; return gauge > 0.845; });
+      await phone.up(2);
+      await match(() => ['after', 'over'].includes(window.__S.games.get('tennis').court.match.phase));
+      if (!i) {
+        await phone.frames(4); await picture('a point');
+        await match(() => window.__S.games.get('tennis').court.show === 'behind'); await phone.frames(16);
+        const behind = await phone.hide();
+        assert.ok(behind.draws <= 320 && behind.triangles <= 300000, `${behind.draws} draws, ${behind.triangles} triangles behind the star`);
+        note(`behind the star: ${behind.draws} draws, ${behind.triangles} triangles`);
+        await picture('what the star does before each ball');
+      }
+    }
+    await match(() => window.__S.games.get('tennis').score()?.over && document.querySelector('.tennis .end:not(.hidden)'));
+    const points = await ask(() => window.__S.games.get('tennis').court.match.points);
+    assert.equal(points.length, 10);
+    note(`tennis: ${points.join(', ')}`);
+    await picture('the end');
+    for (const [width, height] of SIZES) {
+      await phone.page.setViewportSize({ width, height }); await phone.frames(2);
+      assert.deepEqual(await misplaced(phone, '.tennis .end:not(.hidden)'), [], `the end on ${width} x ${height}`);
+    }
+    await phone.page.setViewportSize({ width: phone.width, height: phone.height }); await phone.frames(2);
+    assert.equal(await ask(() => document.querySelectorAll('.tennis .end:not(.hidden)').length), 1);
+    await phone.tap('.tennis .end:not(.hidden) .primary');
+    await phone.frames(4);
+    assert.equal(await ask(() => window.__S.games.get('tennis').court.match.points.length), 0, 'another game at once');
+    await phone.tap('.tennis .menu');
+    await phone.tap('.tennis .end:not(.hidden) button:not(.primary)');
+    await phone.frames(4);
+    assert.equal(await ask(() => window.__S.games.busy), false);
+    await ask(() => { window.__S.games.play('tennis'); });
+    await match(() => window.__S.games.get('tennis').court?.ready);
+    await phone.tap('.tennis');
+    await match(() => !window.__S.games.get('tennis').court.intro);
+    await ask(() => { window.__S.games.get('tennis').court.match.points = Array(9).fill('back'); }); // the last point
+    await match(() => window.__S.games.get('tennis').court.match.phase === 'ready');
+    for (let i = 0; i < 2 && !await ask(() => window.__S.games.get('tennis').court.match.over); i++) {
+      await match(() => window.__S.games.get('tennis').court.match.phase === 'ready');
+      await phone.down(2, x, y);
+      await match(() => window.__S.games.get('tennis').court.match.gauge > 0.845);
+      await phone.up(2);
+      await match(() => window.__S.games.get('tennis').court.match.phase === 'after');
+    }
+    await match(() => window.__S.games.get('tennis').court.match.phase === 'over');
+    await phone.page.keyboard.press('Escape'); await phone.frames(4); // the back button of a phone: out, no pause over the end
+    assert.equal(await ask(() => window.__S.games.busy), false);
+    assert.ok(Math.hypot(...(await phone.at()).map((v, i) => v - court[i])) < 60, 'on the campus, where one was');
+  },
+
+  // The same with a mouse and keys, by the address: the pointer that the campus asks for must not stay with it.
+  async serves(phone) {
+    const ask = (f, arg) => phone.page.evaluate(f, arg), match = (test) => phone.until(test, { seconds: 40 });
+    await phone.until(() => !document.getElementById('campusBtn').disabled);
+    await phone.page.fill('#nameInput', 'Souris');
+    await phone.page.click('#campusBtn');
+    await match(() => { const t = window.__S?.games.get?.('tennis')?.court; return t?.ready && !t.intro; });
+    await phone.frames(20);
+    assert.equal(await ask(() => !!document.pointerLockElement), false, 'the pointer is free');
+    const state = () => ask(() => { const { match: m } = window.__S.games.get('tennis').court; return { phase: m.phase, effect: m.effect, target: [...m.target] }; });
+    const { width, height } = phone, mouse = async (x) => { await phone.page.mouse.move(width * x, height * 0.38); await phone.frames(2); return (await state()).target; };
+    const still = await mouse(0.36);
+    assert.deepEqual(await mouse(0.45), still, 'nobody aims before the ball is up');
+    await phone.page.keyboard.press('3');
+    assert.equal((await state()).effect, 'kick');
+    for (const [down, up] of [[() => phone.page.mouse.down(), () => phone.page.mouse.up()], [() => phone.page.keyboard.down('Space'), () => phone.page.keyboard.up('Space')]]) {
+      await match(() => window.__S.games.get('tennis').court.match.phase === 'ready');
+      await down();
+      const left = await mouse(0.4), right = await mouse(0.48);
+      assert.ok(right[0] > left[0] + 0.5, `the target follows the mouse while the gauge goes up: ${left}, ${right}`);
+      await match(() => window.__S.games.get('tennis').court.match.gauge > 0.8);
+      await up();
+      await match(() => window.__S.games.get('tennis').court.match.phase === 'after');
+    }
+    await phone.page.keyboard.press('Escape'); await phone.frames(2);
+    await phone.page.click('.tennis .end:not(.hidden) button:not(.primary)'); await phone.frames(2);
+    assert.equal(await ask(() => window.__S.games.busy), false);
+  },
+
   // Alone in a match of Counter-Strike: a team, a weapon, shots, the magazine changed.
   async match(phone, { shot }) {
     await phone.until(() => !document.getElementById('createBtn').disabled);
@@ -1763,10 +1903,57 @@ export const SCENARIOS = {
     assert.equal((await ammo()).clip, 30);
   },
 
+  // A smoke grenade thrown in a match: seen in flight, then its smoke from outside, from inside, and gone.
+  async grenades(phone, { shot }) {
+    await phone.until(() => !document.getElementById('createBtn').disabled);
+    await phone.page.check('#privateInput');
+    await phone.tap('#createBtn');
+    await phone.until(() => window.__S.connected && window.__S.mapReady && !document.getElementById('teamMenu').classList.contains('hidden'), { seconds: 120 });
+    await phone.tap('[data-team="T"]');
+    await phone.until(() => window.__S.alive && window.__S.pred, { seconds: 20 });
+    await phone.seconds(2);
+    await phone.tap('.t-buy');
+    await phone.page.locator('#buyList button:not([disabled])', { hasText: 'Fumigène' }).first().tap();
+    await phone.page.locator('#buyClose').scrollIntoViewIfNeeded();
+    await phone.tap('#buyClose');
+    await phone.until(() => window.__S.pred.slots[4]?.id === 'smokegrenade', { seconds: 10 });
+    await phone.page.evaluate(async () => {
+      const { scene, utility } = await import('/client/stage.js');
+      window.__grenades = () => [...utility.active.values()].map((g) => ({ at: g.model.position.toArray(), drawn: g.model.parent === scene, rest: !!g.rest, density: g.density ?? 0, veil: utility.veil.visible ? utility.veil.material.opacity : 0 }));
+    });
+    await phone.page.evaluate(() => { window.__S.slotReq = 4; });
+    await phone.until(() => window.__S.pred.weapon === 'smokegrenade', { seconds: 10 });
+    await phone.seconds(1.5);
+    await phone.page.evaluate(() => { // towards the longest way, a little down: it lands in sight
+      const S = window.__S, [x, y, z] = S.pred.origin, far = (yaw) => { const a = yaw * Math.PI / 180; return S.world.traceLine([x, y, z + 20], [x + Math.cos(a) * 3000, y + Math.sin(a) * 3000, z + 20]).fraction; };
+      S.yaw = Array.from({ length: 72 }, (_, i) => i * 5).sort((a, b) => far(b) - far(a))[0];
+      S.pitch = 12;
+    });
+    await phone.down(5, ...await phone.middle('.t-fire')); await phone.seconds(0.5); await phone.up(5);
+    await phone.until(() => window.__grenades().some((g) => g.drawn && !g.rest), { seconds: 5 });
+    await phone.frames(1, 16, { drawn: true });
+    await shot('grenade-in-flight');
+    await phone.until(() => window.__grenades().some((g) => g.density > 0.99), { seconds: 20 });
+    await phone.frames(2, 16, { drawn: true });
+    await shot('smoke');
+    const away = () => phone.page.evaluate(() => { const S = window.__S, [x, , z] = window.__grenades()[0].at; S.yaw = Math.atan2(-z - S.pred.origin[1], x - S.pred.origin[0]) * 180 / Math.PI; return Math.hypot(x - S.pred.origin[0], -z - S.pred.origin[1]); });
+    for (const [name, near] of [['smoke, near', 330], ['smoke, inside', 30]]) {
+      await phone.stick(0, 1);
+      for (let i = 0; i < 300 && await away() > near; i++) await phone.seconds(0.05);
+      await phone.stick();
+      await phone.frames(2, 16, { drawn: true });
+      await shot(name);
+    }
+    assert.ok(await phone.page.evaluate(() => window.__grenades()[0].veil > 0.9), 'one sees nothing from inside');
+    await phone.until(() => !window.__grenades().length, { seconds: 40 });
+    await phone.frames(2, 16, { drawn: true });
+    await shot('smoke-gone');
+  },
+
   // What serves neither to walk nor to look is not asked for on arrival: the weapons wait for a match, football for whoever gets
   // near the Cratère. And without network at that moment, one is told so, and may try again.
   async 'when-needed'(phone, { note }) {
-    const late = /\/render\/(weapons|models|arsenal|rifles|sidearms|hands|equipment|studio|character|utility|view-\w+)\.js$|\/football\/(match|stage|controls|flow|effects)\.js$|\/football\/match\.wasm$|weapons\.bin$/;
+    const late = /\/render\/(weapons|models|arsenal|rifles|sidearms|hands|equipment|studio|character|utility|rim|view-\w+)\.js$|\/football\/(match|stage|controls|flow|effects)\.js$|\/football\/match\.wasm$|weapons\.bin$/;
     const asked = async () => (await phone.page.evaluate(() => performance.getEntriesByType('resource').map((e) => new URL(e.name).pathname))).filter((f) => late.test(f));
     const goals = () => phone.page.evaluate(() => { const g = window.__S.foot.ground; return !!g?.parent && g.children.length > 0; });
     await phone.enter();
@@ -3235,4 +3422,4 @@ export const SCENARIOS = {
     assert.deepEqual(bad, []);
   },
 };
-export const OPTIONS = { mouse: { query: 'touch=0', touch: false, quality: 'low' }, football: { query: 'foot' }, upright: { query: 'foot' }, games: { query: 'game=football' }, room: { query: 'game=relais' }, drink: { query: 'game=relais' }, gestures: { query: 'game=relais' }, match: { query: 'cs' }, bench: { query: 'bench', sharp: 2 }, quality: { quality: '', sharp: 3 }, objects: { touch: false }, newcomer: { newcomer: true }, company: { newcomer: true }, invitation: { newcomer: true } };
+export const OPTIONS = { mouse: { query: 'touch=0', touch: false, quality: 'low' }, football: { query: 'foot' }, upright: { query: 'foot' }, games: { query: 'game=football' }, room: { query: 'game=relais' }, drink: { query: 'game=relais' }, gestures: { query: 'game=relais' }, match: { query: 'cs' }, grenades: { query: 'cs' }, bench: { query: 'bench', sharp: 2 }, quality: { quality: '', sharp: 3 }, serves: { query: 'game=tennis', touch: false }, objects: { touch: false }, newcomer: { newcomer: true }, company: { newcomer: true }, invitation: { newcomer: true } };

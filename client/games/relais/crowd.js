@@ -114,7 +114,7 @@ export class Crowd {
     if (ended && team.end === false && spec.cheer === 'clap') { act.droop = 0.15; act.clap = hands(spec, p); } // a good loser
     if (spec.role === 'bar') { act.table = 1; act.rest = BAR; act.lean = -0.07; }
     if (spec.role === 'film') this.film(one, act);
-    if (cup) this.drink(one, act, m, t);
+    if (cup) this.drink(one, act, m, t, dt);
     Object.assign(one, { mood: m, does: act }); // for who checks the room
     b.pose(dt, act);
   }
@@ -149,9 +149,10 @@ export class Crowd {
   }
 
   // A glass of their own: at the chest, at the mouth now and then when it is quiet, in the air when it goes well.
-  drink(one, act, m, t) {
-    const { spec, body: b, cup } = one, every = 430 + spec.id % 90, since = (t + spec.id * 37) % every, sip = smooth(since / 16) * (1 - smooth((since - 44) / 18)) * (m.heat < 0.75 ? 1 : 0);
-    const up = Math.max(m.cheer, m.heat >= spec.wild ? 0.6 + 0.4 * Math.abs(Math.sin(t * 0.13)) : 0) * (m.groan > 0.25 ? 0 : 1);
+  drink(one, act, m, t, dt) {
+    const { spec, body: b, cup } = one, every = 430 + spec.id % 90, since = (t + spec.id * 37) % every, ease = (k, want) => (one[k] = (one[k] ?? want) + (want - (one[k] ?? want)) * (1 - Math.exp(-dt * 9)));
+    const sip = smooth(since / 16) * (1 - smooth((since - 44) / 18)) * smooth(ease('calm', m.heat < 0.75 ? 1 : 0));
+    const up = smooth(ease('lifted', Math.max(m.cheer, m.heat >= spec.wild ? 0.6 + 0.4 * Math.abs(Math.sin(t * 0.13)) : 0) * (m.groan > 0.25 ? 0 : 1))); // never at once
     cup.left = 0.62 - 0.1 * Math.min(4, Math.floor((t + spec.id * 37) / every));
     act.reach = 1;
     act.back = 0.16 * sip;

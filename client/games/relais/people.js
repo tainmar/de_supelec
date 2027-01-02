@@ -128,8 +128,8 @@ export class Body extends Person {
   //   stoop: bent at the hips over the table; back: the head thrown back (rad); lean: of the chest, forward (rad); nod: of the head, on the beat (rad)
   //   table: the left hand is on it; free: it waits for the end of the glass; up: arms in the air; wipe: the mouth, from 0 to 1 along it; droop: beaten
   //   speed: of the clip, for who walks; style: { wide, high } of their claps; only: the one arm that goes up, 'L' or 'R'; fist: closed, and it beats the air;
-  //   rest: where the left hand lies when it is not on the table of the race; high: how much higher the arms go up
-  pose(dt, { clip = 'idle', clap = null, look = 0, reach = 0, glass = null, back = 0, lean = 0, stoop = 0, nod = 0, table = 0, free = 0, up = 0, wipe = null, droop = 0, hop = 0, at = 0, quick = 9, speed = 0, style = null, only = null, fist = false, rest = null, high = 0 }) {
+  //   which: the number of the glass: from one to the next the hand slides; rest: where the left hand lies when it is not on the table of the race; high: how much higher the arms go up
+  pose(dt, { clip = 'idle', clap = null, look = 0, reach = 0, glass = null, back = 0, lean = 0, stoop = 0, nod = 0, table = 0, free = 0, up = 0, wipe = null, droop = 0, hop = 0, at = 0, quick = 9, speed = 0, style = null, only = null, fist = false, rest = null, high = 0, which = null }) {
     const e = this.ease, to = (k, want, speed) => (e[k] += (want - e[k]) * (1 - Math.exp(-dt * speed)));
     to('reach', reach, reach ? 16 : 8); to('clap', clap === null ? 0 : 1, 7); to('lean', lean + stoop * LEAN, quick); to('stoop', stoop, quick); to('table', table, table ? 9 : 14); to('free', free, 9); to('up', up, 9); to('wipe', wipe === null ? 0 : 1, 12);
     to('droop', droop, 4); to('yaw', look, 6); to('hop', hop, 8);
@@ -158,12 +158,12 @@ export class Body extends Person {
     this.head.middle.set(0, (TOP.y + this.face.lips.y) / 2, TOP.z).applyQuaternion(way).add(head);
 
     // the right arm, then the left one: one gesture over the other, so that they go from one to the next
-    const placed = typeof glass === 'function' ? glass(this.head) : glass, hold = this.gun.position, reached = smooth(e.reach); // a hand sets off gently
+    const placed = this.holding(typeof glass === 'function' ? glass(this.head) : glass, which, dt), hold = this.gun.position, reached = smooth(e.reach); // a hand sets off gently
     for (const arm of ['L', 'R']) for (const [bone, closed, open] of this.rest[arm].fingers) bone.quaternion.copy(open).slerp(closed, 0.22);
     this.clapping('R');
     if (e.wipe > 0.01 && !(e.reach > 0.5 && reach)) {
       hold.set(0, 0, 0);
-      this.arm('R', smooth(e.wipe), WIPE, v1.copy(this.head.mouth).add(v2.set(6 - 5.5 * (wipe ?? 1), -0.2, -2.1)), still, 0.45);
+      this.raise('R', smooth(e.wipe), WIPE, v1.copy(this.head.mouth).add(v2.set(6 - 5.5 * (wipe ?? 1), -0.2, -2.1)).clone(), 0.45);
     }
     if (placed && e.reach > 0.001) {
       hold.copy(placed.at);
@@ -173,6 +173,19 @@ export class Body extends Person {
     if (e.free > 0.01) this.waiting(smooth(e.free));
     if (e.table > 0.01) { hold.set(0, 0, 0); this.arm('L', smooth(e.table), FLAT, v1.copy(rest ?? LEFT).add(v2.set(0, this.flat, 0)), still, FLAT.shut); }
     this.gun.position.set(0, 0, 0);
+  }
+
+  // What the right hand is on. It lets go little by little of what it held, where that was, and slides from one glass to the next.
+  holding(placed, which, dt) {
+    const { was } = this;
+    if (!placed) return was;
+    if (was && which !== this.which && this.ease.reach > 0.3) this.slide = { off: was.at.clone().sub(placed.at), left: 1 };
+    this.which = which;
+    this.was = { ...placed, at: placed.at.clone(), turn: placed.turn.clone() };
+    if (!this.slide) return placed;
+    this.slide.left -= dt * SLIDE;
+    if (this.slide.left <= 0) { this.slide = null; return placed; }
+    return { ...placed, at: placed.at.clone().addScaledVector(this.slide.off, smooth(this.slide.left)) };
   }
 
   // The right hand around a glass. The elbow goes where the wrist is at ease, as far as the arm lets it.
@@ -229,6 +242,7 @@ export class Body extends Person {
 const wristAt = (palm, [x, z]) => palm.clone().addScaledVector(GRIP.fingers, -WRIST).add(v0.set(x, TABLE.high + 0.1, z));
 const sag = (bow) => v3.set(0, -3.2 * bow, 6 * bow); // where the hips go when one bends that much
 const TOP = vec(0, 7.2, -0.6); // from the bone of the head, at rest
+const SLIDE = 9;            // times a second: how fast it goes from one glass to the next
 const WRIST = 3.1;           // from the wrist to the palm (players.js)
 const PALM = vec(0, HOLD, 0).addScaledVector(OUT, GLASS.narrow + THICK).addScaledVector(GRIP.fingers, 0.3); // from the foot of the glass
 export const RIM = vec(0, GLASS.high - 0.12, GLASS.wide - 0.05); // what the lips hold

@@ -64,8 +64,10 @@ class Line {
   level(i, tick) {
     const g = this.glasses[i], sip = g.sips.at(-1);
     if (!sip) return g.to === null ? 1 : 0;
-    if (sip.over) return mix(sip.was, sip.left, clamp((Math.min(tick, sip.until) - sip.tick) / sip.over)) / this.rules.glass;
-    return mix(sip.was, sip.left, smooth((tick - sip.tick) / 11)) / this.rules.glass;
+    // a finger that leaves a little early and in time leaves a drop, which goes down with the rest: upside down on a head, it filled the glass
+    const all = g.to !== null && (g.kept || i === this.glasses.length - 1) ? 1 - clamp((tick - g.to) / SIP) : 1;
+    if (sip.over) return all * mix(sip.was, sip.left, clamp((Math.min(tick, sip.until) - sip.tick) / sip.over)) / this.rules.glass;
+    return all * mix(sip.was, sip.left, smooth((tick - sip.tick) / 11)) / this.rules.glass;
   }
 
   get every() { return this.rules.paces[this.team.pace]; }
@@ -163,7 +165,7 @@ export class Stage {
     const open = far ? -OPEN : OPEN; // what the head gives back, to look where it looked when they faced the table
     const own = drinkers.map((s, i) => i).filter((i) => drinkers[i] === seat);
     // The glass their hand is on: the one just put down until they let go of it, else the one they drink or drink next.
-    let i = own.find((g) => line.glasses[g].to !== null && tick < line.glasses[g].to + SLAM + AGAIN) ?? own.find((g) => line.glasses[g].to === null);
+    let i = own.find((g) => line.glasses[g].to !== null && tick < line.glasses[g].to + SLAM + (drinkers[g + 1] === seat ? 0 : AGAIN)) ?? own.find((g) => line.glasses[g].to === null);
     const last = drinkers.length - 1, crowned = seat === drinkers[last] && line.glasses[last].to !== null;
     if (crowned) i = last;
     const g = i === undefined ? null : line.glasses[i], next = g && g.to === null && (i === team.glass || i === team.glass + 1 && drinkers[team.glass] !== seat);
@@ -174,6 +176,7 @@ export class Stage {
     // at whoever drinks; but nobody turns their back on the camera for it: further up the table, they watch the glasses
     act.look = open + (drinker === seat ? 0 : drinker > seat ? back * -0.3 : back * 0.95);
     const active = g && (next || g.to !== null && (tick < g.to + SLAM + AGAIN || i === last));
+    act.which = i; // the hand slides from one glass to the next
     const home = over && active && g.to === null ? smooth((tick - this.over.tick - 4) / 20) : 0; // it ends in the middle of a glass: they put it down
     if (active) {
       act.reach = 1;

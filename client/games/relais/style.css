@@ -66,7 +66,8 @@
 .relais .veil.on { opacity: 1; transition: none; }
 
 /* on a small phone the button of the next race is beside the panel, not on it */
-@media (orientation: landscape) and (max-width: 800px) { .relais .end { left: calc(50% - 72px); } }
+@media (orientation: landscape) and (max-width: 800px) { .relais .end { left: calc(50% - 72px); } .relais small { white-space: normal; } }
+@media (orientation: landscape) and (max-width: 640px) { .relais .end { left: calc(50% - 66px); } .relais .again { width: 158px; } }
 @media (orientation: portrait) {
   .relais .board { top: calc(var(--top) + 52px); }
   .relais .turn { top: calc(var(--top) + 118px); }

@@ -28,8 +28,8 @@ test('the boards, the flyers and the extinguishers hang on a wall, and never ove
   for (const [id, many] of [['campus', 30], ['metz', 30], ['rennes', 15]]) {
     const { map, world } = openMap(id), { faceInts: I, faceFloats: F, verts } = map, bad = [], hung = [], openings = [];
     for (let f = 0; f < I.length / FACE_INTS; f++) {
-      if (!/door|dr1b|firedr|glass|vitre/.test(map.textures[I[f * FACE_INTS + 2]].name) || Math.abs(F[f * FACE_FLOATS + 2]) > 0.1) continue;
-      openings.push({ pane: /glass|vitre/.test(map.textures[I[f * FACE_INTS + 2]].name), n: F.subarray(f * FACE_FLOATS, f * FACE_FLOATS + 3), pts: Array.from({ length: I[f * FACE_INTS + 1] }, (_, k) => [...verts.subarray((I[f * FACE_INTS] + k) * 3, (I[f * FACE_INTS] + k) * 3 + 3)]) });
+      if (!/door|dr1b|firedr|glass|vitre|panes|_win/.test(map.textures[I[f * FACE_INTS + 2]].name) || Math.abs(F[f * FACE_FLOATS + 2]) > 0.1) continue;
+      openings.push({ pane: /glass|vitre|panes|_win/.test(map.textures[I[f * FACE_INTS + 2]].name), n: F.subarray(f * FACE_FLOATS, f * FACE_FLOATS + 3), pts: Array.from({ length: I[f * FACE_INTS + 1] }, (_, k) => [...verts.subarray((I[f * FACE_INTS] + k) * 3, (I[f * FACE_INTS] + k) * 3 + 3)]) });
     }
     for (const e of map.entities) {
       if (e.classname !== 'env_prop' || !['notices', 'posters', 'flyers', 'foam', 'fireset', 'trophies', 'pennants'].includes(e.kind)) continue;

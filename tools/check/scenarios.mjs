@@ -967,7 +967,7 @@ export const SCENARIOS = {
     await phone.enter('Alice');
     await phone.settle();
     const url = phone.server.url.replace('http', 'ws'), word = () => text(phone, '#toast');
-    const bob = new WebSocket(url + '/ws'), heard = [], say = (m) => bob.send(JSON.stringify(m));
+    const bob = new WebSocket(url + '/ws'), crowd = [], heard = [], say = (m) => bob.send(JSON.stringify(m));
     bob.on('message', (d) => { const m = JSON.parse(d); if (m.t === 'welcome') bob.id = m.id; heard.push(...m.pev ?? []); });
     const learns = async (e) => { for (let i = 0; i < 200; i++) { const at = heard.findIndex((x) => x.e === e); if (at >= 0) return heard.splice(at, 1)[0]; await phone.frames(2); } throw new Error(`Bob waits for ${e}`); };
     const list = (what) => phone.until((w) => document.getElementById('presentList').textContent.includes(w), { seconds: 10, arg: what });
@@ -1011,16 +1011,49 @@ export const SCENARIOS = {
       say({ t: 'offer', p: alice, g: 'cs' });
       for (let k; k !== 'busy';) ({ k } = await learns('offered')); // whoever plays is left alone
       await phone.page.evaluate(() => { window.__S.games.leave(); });
-      await phone.frames(20);
+      await phone.seconds(11); // those who have just agreed are left alone for a moment
 
-      await sleep(100);
+      // a list longer than the screen: what unfolds at the bottom of it is in sight
+      for (let i = 0; i < 14; i++) { const ws = new WebSocket(url + '/ws'); crowd.push(ws); ws.on('open', () => ws.send(JSON.stringify({ t: 'campus', name: 'Visiteur ' + String(i).padStart(2, '0') }))); }
+      await phone.until(() => document.getElementById('presentBadge').textContent === '15', { seconds: 20 });
+      await phone.page.setViewportSize({ width: 667, height: 375 }); await sleep(200);
+      await phone.tap('.t-present');
+      await list('Visiteur 13');
+      const last = await phone.page.evaluate(() => { // the lowest button in sight, as a thumb would find it
+        const edge = document.getElementById('presentList').getBoundingClientRect().bottom, all = [...document.querySelectorAll('#presentList .who button')].filter((b) => b.getBoundingClientRect().bottom <= edge), r = all.at(-1).getBoundingClientRect();
+        return [r.left + r.width / 2, r.top + r.height / 2];
+      });
+      await phone.down(9, ...last); await phone.frames(3); await phone.up(9); await phone.frames(3);
+      const unfolded = await phone.page.evaluate(() => { const r = document.querySelector('#presentList .games').getBoundingClientRect(), l = document.getElementById('presentList').getBoundingClientRect(); return { above: r.top >= l.top - 1, below: r.bottom <= l.bottom + 1 }; });
+      assert.deepEqual(unfolded, { above: true, below: true });
+      await shot('a long list');
+      // they leave at the very moment when one asks: one is told, and may ask somebody else
+      const name = await phone.page.evaluate(() => document.querySelector('#presentList .games').parentElement.querySelector('b').textContent);
+      crowd[Number(name.slice(-2))].close(); await sleep(300);
+      await phone.page.evaluate(() => { document.querySelector('#presentList .games button').click(); });
+      await phone.until(() => /n’est plus sur le campus/.test(document.getElementById('toast').textContent), { seconds: 5 });
+      assert.ok(await phone.page.evaluate(() => [...document.querySelectorAll('#presentList .who button')].every((b) => !b.disabled)), 'the others may be asked');
+      // one starts something else before they have answered: they are not left to say yes to nobody
+      const ann = crowd.find((ws) => ws.readyState === 1), ann_hears = [];
+      ann.on('message', (d) => ann_hears.push(...JSON.parse(d).pev ?? []));
+      const row = `#presentList li:has-text("Visiteur ${String(crowd.indexOf(ann)).padStart(2, '0')}")`;
+      await phone.tap(`${row} .who button`); await phone.tap(`${row} .games button`);
+      const first = () => ann_hears.map((e) => e.e);
+      for (let i = 0; !first().includes('offer'); i++) { assert.ok(i < 100, 'the first of the list hears nothing'); await phone.frames(2); }
+      await phone.page.evaluate(() => { window.__S.games.play('relais'); });
+      for (let i = 0; !first().includes('unoffer'); i++) { assert.ok(i < 100, 'the offer still holds'); await phone.frames(2); }
+      await phone.until(() => window.__S.games.playing, { seconds: 30 });
+      await phone.page.evaluate(() => { window.__S.games.leave(); });
+      await phone.page.setViewportSize({ width: phone.width, height: phone.height });
+      await phone.frames(20); await sleep(100);
+
       say({ t: 'offer', p: alice, g: 'cs' });
       await phone.until(() => document.getElementById('gameNotice').checkVisibility(), { seconds: 5 });
       await phone.tap('#noticeJoin');
       const match = await learns('match');
       await phone.until((code) => window.__S.code === code && window.__S.mapReady && !document.getElementById('teamMenu').classList.contains('hidden'), { seconds: 120, arg: match.code });
       await shot('in the same match');
-    } finally { bob.close(); }
+    } finally { for (const ws of [bob, ...crowd]) ws.close(); }
   },
 
   // Two quick taps on the button of the moment open what it says: the second one does not press what has just come under the thumb.

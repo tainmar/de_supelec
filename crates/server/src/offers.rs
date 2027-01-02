@@ -9,6 +9,8 @@ use sim::sim::num;
 pub const ANSWER: f64 = 30_000.0;
 /// ms before the same person may be asked again by somebody they did not say yes to: nobody is pestered.
 pub const PATIENCE: f64 = 60_000.0;
+/// ms after two people agreed during which neither is asked again: each time, a room is opened for them.
+pub const SETTLED: f64 = 10_000.0;
 const LONGEST: usize = 12; // letters in the name of a game
 
 pub struct Offer {
@@ -42,15 +44,29 @@ impl Room {
     pub fn make_offer(&mut self, id: u32, to: &Value, what: Option<&str>) {
         let (Some(to), Some(game), true) = (number(to).filter(|to| *to != id), game(what), self.campus.is_some()) else { return };
         let now = self.time;
+        if !self.players.contains_key(&to) {
+            if let Some(p) = self.players.get_mut(&id) {
+                became(p, "", "gone"); // they left while the finger was coming down
+            }
+            return;
+        }
         let taken = self.players.values().any(|p| p.offer.as_ref().is_some_and(|o| o.to == to));
         let Some(from) = self.players.get(&id).filter(|p| p.offer.is_none()) else { return };
+        // each asks the other at the same moment: the same game is a yes
+        let crossed = self.players.get(&to).and_then(|p| p.offer.as_ref()).filter(|o| o.to == id).map(|o| o.game == game);
+        if crossed == Some(true) {
+            return self.answer_offer(id, &json!(to), true);
+        }
+        let just_agreed = now - from.agreed_at < SETTLED;
         let asked = from.asked.iter().any(|(who, at)| *who == to && now - at < PATIENCE);
         let name = from.name.clone();
         let Some(other) = self.players.get_mut(&to) else { return };
         let their_name = other.name.clone();
         let refused = if other.away {
             Some("away")
-        } else if other.doing.is_some() || other.offer.is_some() || taken {
+        } else if crossed.is_some() {
+            Some("crossed")
+        } else if just_agreed || now - other.agreed_at < SETTLED || other.doing.is_some() || other.offer.is_some() || taken {
             Some("busy")
         } else {
             asked.then_some("soon")
@@ -74,7 +90,13 @@ impl Room {
         let Some(offer) = other.offer.take_if(|o| o.to == id) else { return };
         if yes {
             other.asked.retain(|(who, _)| *who != id);
-            self.agreed.push(Agreed { from: other.id, to: id, game: offer.game });
+            let from = other.id;
+            for who in [from, id] {
+                if let Some(p) = self.players.get_mut(&who) {
+                    p.agreed_at = self.time;
+                }
+            }
+            self.agreed.push(Agreed { from, to: id, game: offer.game });
         } else {
             became(other, &name, "no");
         }
@@ -125,7 +147,7 @@ impl Room {
         }
     }
 
-    /// The mini-game they are in, as their page says: the others see it in the list of who is there.
+    /// The mini-game they are in, or "exam", as their page says: the others see it in the list of who is there.
     pub fn now_doing(&mut self, id: u32, what: Option<&str>) {
         let doing = game(what);
         if doing.is_some() {

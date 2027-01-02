@@ -17,7 +17,9 @@ struct Client {
 }
 
 async fn server() -> (Football, String) {
-    let football = Football::new(|_| {});
+    serve(Football::new(|_| {})).await
+}
+async fn serve(football: Football) -> (Football, String) {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let url = format!("ws://{}/foot", listener.local_addr().unwrap());
     let listener = listener.tap_io(|io| io.set_nodelay(true).unwrap()); // as the server does
@@ -193,19 +195,23 @@ async fn a_reserved_nickname_does_not_get_on_the_pitch() {
 
 #[tokio::test]
 async fn a_room_kept_for_two_people_waits_for_them_and_for_nobody_else() {
-    let (football, url) = server().await;
+    let heard = Arc::new(Mutex::new(0));
+    let told = heard.clone();
+    let (football, url) = serve(Football::new(move |_| *told.lock().unwrap() += 1)).await;
     let code = football.reserve().expect("a room");
     assert_eq!(football.matches(), 0, "a deployment does not wait for it");
+    tokio::time::sleep(std::time::Duration::from_secs(7)).await; // longer than a room that everybody has left
+    let friend = |name| json!({ "t": "play", "name": name, "code": code });
+    let mut alice = Client::new(&url, friend("Alice")).await;
+    assert_eq!(alice.text("welcome").await["code"], code);
+    assert_eq!(*heard.lock().unwrap(), 0, "nobody is invited to take the place of the other one");
     let mut passer = Client::new(&url, json!({ "t": "play", "name": "Carl" })).await;
     assert_ne!(passer.text("welcome").await["code"], code, "whoever passes by gets a room of their own");
-    tokio::time::sleep(std::time::Duration::from_secs(7)).await; // longer than a room that everybody has left
-    for name in ["Alice", "Bob"] {
-        let mut friend = Client::new(&url, json!({ "t": "play", "name": name, "code": code })).await;
-        assert_eq!(friend.text("welcome").await["code"], code);
-        if name == "Bob" {
-            assert_eq!(friend.text("roster").await["humans"].as_array().unwrap().len(), 2);
-        } else {
-            tokio::spawn(async move { while friend.ws.next().await.is_some() {} });
-        }
-    }
+    assert_eq!(*heard.lock().unwrap(), 1);
+    let mut bob = Client::new(&url, friend("Bob")).await;
+    bob.text("welcome").await;
+    let who = bob.text("roster").await["humans"].clone();
+    let teams: Vec<_> = who.as_array().unwrap().iter().map(|h| h["team"].as_u64().unwrap()).collect();
+    assert!(teams.len() == 2 && teams[0] != teams[1], "one against the other: {who}");
+    assert_eq!(*heard.lock().unwrap(), 2, "once both are there, the others may come");
 }

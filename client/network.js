@@ -19,7 +19,7 @@ import { arms, audio, bodyNormals, chase, effects, fallen, hud, people, renderer
 import { muzzleOf, sayAloud, spawnCorpse, viewMuzzleWorld } from './others.js';
 import {
   account, back, buy, campus, deeds, guide, homeAddress, isCut, lobbyBusy, lobbyMsg, onMatch, onNewGame, onNewPlay,
-  onOffer, onOffered, onUnoffer, openTeamMenu, refreshPresent, quests, savedName, showScreen, toast, VISIT,
+  onOffer, onOffered, onUnoffer, openTeamMenu, refreshPresent, startDoing, quests, savedName, showScreen, toast, VISIT,
 } from './lobby.js';
 import { answers, autoFire, currentButtons, lockPointer, showScores, touch } from './controls.js';
 
@@ -110,6 +110,7 @@ function onWelcome(m) {
   hud.badge(m.code);
   $('pauseCode').textContent = m.code;
   if (!S.stroll) { openTeamMenu(); return; }
+  startDoing();
   people.setRoster(m.people);
   chase.reset();
   showScreen(null);

@@ -3,7 +3,7 @@ mod common;
 use common::{Drive, Ear, join, room};
 use serde_json::{Value, json};
 use server::hub::{Hub, Seat, lock};
-use server::offers::{ANSWER, PATIENCE};
+use server::offers::{ANSWER, PATIENCE, SETTLED};
 use server::results::Diary;
 use server::room::Room;
 use std::path::Path;
@@ -46,7 +46,10 @@ fn a_game_is_proposed_to_one_person_who_says_yes() {
         assert_eq!((&place["g"], &place["code"], &place["n"]), (&json!("relais"), &json!("ABCDE"), &json!(other)));
     }
     room.say(a, json!({ "t": "offer", "p": b, "g": "relais" }));
-    assert_eq!(became(&mut room, &alice), ["sent"], "whoever said yes may be asked again at once");
+    assert_eq!(became(&mut room, &alice), ["busy"], "a room is opened each time: not in a loop");
+    room.seconds(SETTLED / 1000.0);
+    room.say(a, json!({ "t": "offer", "p": b, "g": "relais" }));
+    assert_eq!(became(&mut room, &alice), ["sent"], "whoever said yes may be asked again soon");
 }
 
 #[test]
@@ -109,7 +112,6 @@ fn whoever_is_taken_or_absent_is_not_asked_and_the_list_says_so() {
     room.p(b).away = false;
     for nonsense in [
         json!({ "t": "offer", "p": a, "g": "cs" }),
-        json!({ "t": "offer", "p": 99, "g": "cs" }),
         json!({ "t": "offer", "p": -1, "g": "cs" }),
         json!({ "t": "offer", "p": b, "g": "<b>" }),
         json!({ "t": "offer", "p": b, "g": "a".repeat(13) }),
@@ -121,10 +123,24 @@ fn whoever_is_taken_or_absent_is_not_asked_and_the_list_says_so() {
     }
     assert!(told(&mut room, &bob, "offer").is_empty() && became(&mut room, &alice).is_empty() && room.agreed.is_empty());
 
+    room.say(a, json!({ "t": "offer", "p": 99, "g": "cs" }));
+    assert_eq!(became(&mut room, &alice), ["gone"], "they left a moment before: the page must not wait for them");
+
     let (c, carl) = join(&mut room, "Carl");
     room.say(a, json!({ "t": "offer", "p": b, "g": "cs" }));
     room.say(c, json!({ "t": "offer", "p": b, "g": "cs" }));
     assert_eq!(became(&mut room, &carl), ["busy"], "one offer at a time for them too");
+}
+
+#[test]
+fn two_who_ask_each_other_at_the_same_moment_understand_one_another() {
+    let (mut room, (a, alice), (b, _)) = campus();
+    room.say(b, json!({ "t": "offer", "p": a, "g": "cs" }));
+    room.say(a, json!({ "t": "offer", "p": b, "g": "relais" }));
+    assert_eq!(became(&mut room, &alice), ["crossed"], "not the same game: one answers first");
+    room.say(a, json!({ "t": "offer", "p": b, "g": "cs" }));
+    let agreed = room.agreed.pop().expect("the same game is a yes");
+    assert_eq!((agreed.from, agreed.to), (b, a));
 }
 
 #[test]
@@ -151,6 +167,7 @@ fn the_hub_opens_what_they_agreed_on() {
     play(&a, &b, "relais");
     assert_eq!(bob.events("pev", "match").pop().unwrap()["code"], "ABCDE");
 
+    lock(&a.room).seconds(SETTLED / 1000.0);
     play(&b, &a, "cs");
     let [code, same] = [&alice, &bob].map(|ear| ear.events("pev", "match").pop().unwrap()["code"].as_str().unwrap().to_owned());
     assert_eq!(code, same);
@@ -159,6 +176,7 @@ fn the_hub_opens_what_they_agreed_on() {
     assert_eq!((&news["code"], &news["n"]), (&json!(code), &json!("Bob")));
     assert!(alice.of_type("newgame").is_empty() && bob.of_type("newgame").is_empty(), "they know already");
 
+    lock(&a.room).seconds(SETTLED / 1000.0);
     play(&a, &b, "flechettes");
     assert_eq!(alice.events("pev", "offered").pop().unwrap()["k"], "full", "nobody knows how to open it");
 }

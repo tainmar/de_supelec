@@ -38,7 +38,7 @@ import {
   awayNote, cycleSpectate, mealOf, reflectSelf, toWatch, updateBodies, updateBomb, updateCorpses, updateSelf,
 } from './others.js';
 import {
-  anyMenuOpen, banners, connect, copyInvite, deeds, guide, hideNotice, isCut, lobbyMsg, quests, showCut, showQuality,
+  anyMenuOpen, banners, connect, copyInvite, deeds, guide, hideNotice, isCut, lobbyMsg, quests, showCut, showQuality, tellDoing,
   showScreen, startLobby, toast,
 } from './lobby.js';
 import {
@@ -352,8 +352,7 @@ S.games = new Games({
   hello: () => ({ name: S.name, look: S.look, campus: [S.code, S.myId] }),
   at: () => S.pred?.origin,
   lost: showCut,
-  enter(game, name) {
-    S.link?.keep({ t: 'doing', g: name }); // the others read it in the list of who is there
+  enter(game) {
     hideNotice();
     if (guide.on) guide.skip(); // there they are
     answers.close();
@@ -369,9 +368,7 @@ S.games = new Games({
   },
   left(message) {
     if (message) toast(message);
-    if (!S.connected) return;
-    S.link?.keep({ t: 'doing' });
-    lockPointer();
+    if (S.connected) lockPointer();
   },
   quest: (id) => { quests.achieved(id); deeds.did(id); },
   toast,
@@ -453,6 +450,7 @@ function frame(now) {
     updateBomb(now);
     for (const gate of gateModels) gate.update(dt);
     if (S.stroll && S.mapId === 'campus') S.games.update(dt);
+    if (S.stroll) tellDoing();
     const filmed = S.games.taken && S.games.current.film ? S.games.current : null; // a game with a camera of its own
     if (filmed) {
       if (S.self) S.self.root.visible = false;

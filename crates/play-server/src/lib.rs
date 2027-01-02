@@ -151,7 +151,7 @@ impl<G: Game> Rooms<G> {
                 .cloned()
                 .ok_or("notfound");
         }
-        // one that is kept for those who agreed on it opens to the others once they are there
+        // one that is kept for two who agreed on it opens to the others once both are there, or a minute later
         let open = rooms.values().filter(|r| !r.is_kept() && r.summary().players < G::SEATS).max_by_key(|r| r.summary().players);
         if let Some(room) = open {
             return Ok(room.clone());
@@ -170,8 +170,8 @@ impl<G: Game> Rooms<G> {
         Some(room)
     }
 
-    /// A room for people who have agreed to play together, and its code: it waits a minute for the first of them. Called from
-    /// within a tokio runtime, as the room is a task.
+    /// A room for two people who have agreed to play together, and its code: it waits a minute for them, and the others hear
+    /// of it once both are there. Called from within a tokio runtime, as the room is a task.
     pub fn reserve(&self) -> Option<String> {
         let mut rooms = self.rooms();
         rooms.retain(|_, r| !r.is_over());

@@ -1,10 +1,11 @@
 ---
 title: Casings for the wide passages, a view from the east wing
-status: in-progress
+status: done
 priority: P3
 domain: graphics
 gpu: no
 assignee: tainmar
+merged: 2027-01-02 07:59
 files: client/render/trim.js, client/render/world.js, shared/mapdata.js, tools/map/sight.mjs, maps/src/balade.map, test/trim.test.mjs, test/sight.test.mjs
 after: new-version, true-materials
 ---
@@ -28,3 +29,10 @@ A frame around the openings between two halls, like the other doors, and somethi
 First review: refused, for two bright slits in that corner. They are closed, and a test looks for holes there.
 
 ![Before, and after](img/wide-passages.webp)
+
+## Proof
+
+- `npm run check`: 64 steps of 65 in one run, budgets included (294 draws, 280 k triangles, 113.9 MB of buffers). The Rust tests stopped there on `students_take_turns_in_earshot_and_stop_when_addressed`, which fails as rarely on `main` (2 runs of 500 on each side); the whole Rust suite passed when run again.
+- The `qa` agent refused, then accepted (graphics 4): the corner closed in medium and low, nobody can walk anywhere new, 55 places of the campus compared with `main`.
+- Left: a faint dotted line in the soffit across the lawn, which one has to look for. The light with Blender.
+- Not checked: a real phone.

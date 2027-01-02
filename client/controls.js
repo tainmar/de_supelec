@@ -639,7 +639,7 @@ export function startControls() {
     if (!params.has('touch')) setTouchMode(e.pointerType !== 'mouse');
     if (!S.touch) return;
     if (facing.justOver() && e.target.closest('[data-t="map"]')) e.stopPropagation(); // it lies under « Partir »
-    if (S.chatOpen && !e.target.closest('#chatLine')) closeChat(false);
+    if (S.chatOpen && !e.target.closest('#chatLine, #gameNotice')) closeChat(false); // closed, the notice would move from under the finger
     if (!e.target.closest('[data-t="score"]')) $('scoreboard').classList.add('hidden');
   }, true);
   window.addEventListener('pointerup', () => { if (S.touch && S.connected) audio.init(); }, true); // iOS suspends audio in the background

@@ -204,7 +204,7 @@ impl Room {
 
     fn pass_on_words(&mut self) {
         let words = self.campus.as_mut().map(|c| std::mem::take(&mut c.people.words)).unwrap_or_default();
-        for Words { who, with, mut lines } in words {
+        for Words { who, with, to, mut lines } in words {
             let then = lines.split_off(1);
             let mut say = json!({ "e": "say", "n": who, "s": lines[0] });
             if !then.is_empty() {
@@ -212,6 +212,9 @@ impl Room {
             }
             if let Some(with) = with {
                 say["with"] = json!(with);
+            }
+            if let Some(to) = to {
+                say["to"] = json!(to);
             }
             self.tell_all(say);
         }

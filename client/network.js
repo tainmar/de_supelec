@@ -345,10 +345,9 @@ function handleEvent(ev, priv = false, late = 0) {
     case 'offered': onOffered(ev); break;
     case 'match': onMatch(ev); break;
     case 'say':
-      people.say(ev.n, ev.s, { then: ev.then, other: ev.with ?? null, stays: answers.says(ev.n, ev.s, performance.now()) });
-      if (ev.n === S.spokenTo && !answers.on) { people.heard(ev.n); S.spokenTo = null; }
+      people.say(ev.n, ev.s, { then: ev.then, other: ev.with ?? null, stays: answers.says(ev.n, ev.s, performance.now()), mine: ev.to === S.myId });
       break;
-    case 'scene': facing.play(ev, people.all.get(ev.n), performance.now()); memory.keep(ev.k); break;
+    case 'scene': people.silence(); facing.play(ev, people.all.get(ev.n), performance.now()); memory.keep(ev.k); break;
     case 'news': people.haveNews(ev.n); break;
     case 'letgo': answers.letGo(ev.n); people.hush(ev.n); break;
     case 'told': deeds.spokenOf(ev.d); break;

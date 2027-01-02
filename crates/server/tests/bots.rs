@@ -64,7 +64,11 @@ fn the_place_of_one_of_them_goes_to_whoever_joins_and_they_come_back_after() {
     assert!(!room.p(friend).alive, "in the middle of a round, one waits for the next one");
     assert_eq!(sides(&room), [SIDE, SIDE - 1, 1, 1], "and nobody vanishes from it");
     let gone = room.players.values().find(|p| p.bot && p.team == T).unwrap().id;
-    room.damage(gone, Some(me), server::room::Damage { amount: 500.0, weapon: "ak47", group: HitGroup::Chest, from: None, pen: 1.0 });
+    room.damage(
+        gone,
+        Some(me),
+        server::room::Damage { amount: 500.0, weapon: "ak47", group: HitGroup::Chest, from: None, pen: 1.0 },
+    );
     room.seconds(1.0);
     assert_eq!(sides(&room), [SIDE - 1, SIDE - 1, 1, 1], "a dead one goes at once");
     room.end_round(T, "elim");

@@ -14,7 +14,8 @@ use std::collections::BTreeMap;
 /// In each team, with the players.
 pub const SIDE: usize = 5;
 // Those of the formulas taught at Gif: nobody of the school.
-const NAMES: [&str; 2 * SIDE] = ["Ampère", "Bode", "Fourier", "Gauss", "Kirchhoff", "Laplace", "Maxwell", "Norton", "Nyquist", "Thévenin"];
+const NAMES: [&str; 2 * SIDE] =
+    ["Ampère", "Bode", "Fourier", "Gauss", "Kirchhoff", "Laplace", "Maxwell", "Norton", "Nyquist", "Thévenin"];
 
 const LOOK_EVERY: u64 = 6; // ticks
 const LOST: f64 = 2500.0; // ms without seeing somebody, before they are forgotten
@@ -41,15 +42,45 @@ impl Level {
 
     fn skill(self) -> Skill {
         match self {
-            Self::Easy => {
-                Skill { reaction: 750.0, late: 12, wide: 9.0, least: 2.2, settle: 900.0, turn: 200.0, recoil: 0.0, head: 0.05, click: 330.0, rest: 750.0, view: 50.0 }
-            }
-            Self::Normal => {
-                Skill { reaction: 420.0, late: 8, wide: 6.0, least: 1.5, settle: 600.0, turn: 320.0, recoil: 0.5, head: 0.2, click: 240.0, rest: 480.0, view: 60.0 }
-            }
-            Self::Hard => {
-                Skill { reaction: 360.0, late: 4, wide: 3.5, least: 0.9, settle: 350.0, turn: 520.0, recoil: 0.85, head: 0.35, click: 180.0, rest: 330.0, view: 70.0 }
-            }
+            Self::Easy => Skill {
+                reaction: 750.0,
+                late: 12,
+                wide: 9.0,
+                least: 2.2,
+                settle: 900.0,
+                turn: 200.0,
+                recoil: 0.0,
+                head: 0.05,
+                click: 330.0,
+                rest: 750.0,
+                view: 50.0,
+            },
+            Self::Normal => Skill {
+                reaction: 420.0,
+                late: 8,
+                wide: 6.0,
+                least: 1.5,
+                settle: 600.0,
+                turn: 320.0,
+                recoil: 0.5,
+                head: 0.2,
+                click: 240.0,
+                rest: 480.0,
+                view: 60.0,
+            },
+            Self::Hard => Skill {
+                reaction: 360.0,
+                late: 4,
+                wide: 3.5,
+                least: 0.9,
+                settle: 350.0,
+                turn: 520.0,
+                recoil: 0.85,
+                head: 0.35,
+                click: 180.0,
+                rest: 330.0,
+                view: 70.0,
+            },
         }
     }
 }
@@ -333,8 +364,14 @@ impl Mind {
                 let left = (b.explode_at - now) / 1000.0;
                 let need = if me.defuser { rules::DEFUSE_TIME_KIT } else { rules::DEFUSE_TIME };
                 let begun = if b.defuser == 0 { need } else { (b.defuse_end - now) / 1000.0 };
-                let walk = |to: V3| ground.length(&ground.route(ground.near(&room.world, here), ground.near(&room.world, to), |_, _| 1.0)) / RUN;
-                let hopeless = if me.team == CT { b.defuser != me.id && walk(bomb) + begun > left } else { left < 12.0 && b.defuser == 0 || left < 5.0 };
+                let walk = |to: V3| {
+                    ground.length(&ground.route(ground.near(&room.world, here), ground.near(&room.world, to), |_, _| 1.0)) / RUN
+                };
+                let hopeless = if me.team == CT {
+                    b.defuser != me.id && walk(bomb) + begun > left
+                } else {
+                    left < 12.0 && b.defuser == 0 || left < 5.0
+                };
                 if hopeless && dist(here, bomb) < SAFE {
                     (Errand::Go, away(bomb), now + 20000.0)
                 } else if hopeless {
@@ -503,7 +540,8 @@ impl Mind {
         let wide = (skill.least + (skill.wide - skill.least) * exp(-watched / skill.settle)) * (1.0 + speed / 400.0);
         let (pitch, yaw) = aim(eye, at);
         let punch = s.punch;
-        let (pitch, yaw) = (pitch + self.off[0] * wide * 0.6 - punch[0] * skill.recoil, yaw + self.off[1] * wide - punch[1] * skill.recoil);
+        let (pitch, yaw) =
+            (pitch + self.off[0] * wide * 0.6 - punch[0] * skill.recoil, yaw + self.off[1] * wide - punch[1] * skill.recoil);
         self.face(me, pitch, yaw, skill.turn * 1.5, out);
 
         let (def, far) = (s.def(), dist(eye, at));
@@ -523,7 +561,13 @@ impl Mind {
             return;
         }
         if self.burst_end == 0.0 {
-            let long = if far < 350.0 { 1100.0 } else if far < 900.0 { 450.0 } else { 220.0 };
+            let long = if far < 350.0 {
+                1100.0
+            } else if far < 900.0 {
+                450.0
+            } else {
+                220.0
+            };
             self.burst_end = now + long * between(random, 0.7, 1.3);
         }
         if now < self.burst_end {
@@ -543,8 +587,20 @@ impl Mind {
     // The keys that lead there, whatever they look at.
     fn step(here: V3, to: V3, yaw: f64) -> i32 {
         let a = turn(yaw, atan2(to[1] - here[1], to[0] - here[0]) * 180.0 / std::f64::consts::PI);
-        let ahead = if a.abs() < 67.5 { btn::FORWARD } else if a.abs() > 112.5 { btn::BACK } else { 0 };
-        let aside = if !(22.5..157.5).contains(&a.abs()) { 0 } else if a > 0.0 { btn::LEFT } else { btn::RIGHT };
+        let ahead = if a.abs() < 67.5 {
+            btn::FORWARD
+        } else if a.abs() > 112.5 {
+            btn::BACK
+        } else {
+            0
+        };
+        let aside = if !(22.5..157.5).contains(&a.abs()) {
+            0
+        } else if a > 0.0 {
+            btn::LEFT
+        } else {
+            btn::RIGHT
+        };
         ahead | aside
     }
 
@@ -755,7 +811,17 @@ impl Room {
         all.filter_map(|(id, m)| {
             let p = self.players.get(id).filter(|p| p.alive)?;
             let o = p.sim.origin.map(f64::round);
-            Some(format!("{} {} {o:?} {:?} {} steps to {:?}, stuck {}, foe {:?}, {} hp", p.team, p.name, m.errand, m.way.len(), m.end.map(f64::round), m.stuck, m.foe.map(|f| f.id), p.health))
+            Some(format!(
+                "{} {} {o:?} {:?} {} steps to {:?}, stuck {}, foe {:?}, {} hp",
+                p.team,
+                p.name,
+                m.errand,
+                m.way.len(),
+                m.end.map(f64::round),
+                m.stuck,
+                m.foe.map(|f| f.id),
+                p.health
+            ))
         })
         .collect()
     }
@@ -777,7 +843,8 @@ impl Room {
                 continue;
             }
             if mind.round != self.round {
-                *mind = Mind { round: self.round, site: (k + self.round as usize) % crew.ground.sites.len(), ..Mind::new(self.time) };
+                *mind =
+                    Mind { round: self.round, site: (k + self.round as usize) % crew.ground.sites.len(), ..Mind::new(self.time) };
                 mind.taste = whole(&self.random, 1 << 30) as u64;
                 let leads = matches!(self.bomb, Bomb::Carried(carrier) if carrier != id);
                 let late = between(&self.random, 0.0, if leads { 1200.0 } else { 2500.0 });

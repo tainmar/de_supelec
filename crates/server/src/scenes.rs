@@ -80,6 +80,10 @@ fn one_or_more<'de, D: Deserializer<'de>>(from: D) -> Result<Vec<String>, D::Err
 }
 
 impl Scene {
+    pub fn steps(&self) -> impl Iterator<Item = &Step> {
+        self.steps.values()
+    }
+
     fn start(&self, known: &BTreeSet<&'static str>) -> Option<&str> {
         self.starts.iter().find(|s| s.when.is_met(known)).map(|s| s.at.as_str())
     }
@@ -124,8 +128,12 @@ pub struct Scenes {
 }
 
 impl Scenes {
+    pub fn stories(&self) -> &[Story] {
+        &self.stories
+    }
+
     fn steps(&self) -> impl Iterator<Item = &Step> {
-        self.people.values().flat_map(|s| s.steps.values())
+        self.people.values().flat_map(Scene::steps)
     }
 }
 
@@ -174,6 +182,13 @@ pub fn check(scenes: &Scenes, file: &str, characters: &[&str]) {
         }
         let lost = scene.steps.keys().find(|k| !reached.contains(k.as_str()));
         assert!(lost.is_none(), "{file}: {name} never comes to « {} »", lost.unwrap());
+        for (at, step) in &scene.steps {
+            let mut then = step.then.as_ref();
+            for _ in &scene.steps {
+                then = then.and_then(|t| scene.steps[t].then.as_ref());
+            }
+            assert!(then.is_none(), "{file}: {name} never stops talking after « {at} »");
+        }
     }
 }
 

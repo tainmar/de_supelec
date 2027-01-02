@@ -20,7 +20,7 @@ The engine knows how: walk, draw, open doors, talk, play. A place says what: a c
 
 | | In the files of the people |
 |---|---|
-| Somebody who is always at the same place | an entry in `characters.json`, and their lines under the same name in `characters` of `lines.json` |
+| Somebody who is always at the same place | an entry in `characters.json`, and what they say under the same name in `scenes.json`: see [Face to face](#face-to-face) |
 | A line | in `lines.json`: the README of the project says who says what |
 | A question with two or three answers | in `questions.json` |
 | Another hour, or another use of a place | `day`, `tastes` and `habits` of `people.json` |
@@ -76,7 +76,7 @@ And in `area`:
 | `years` | what follows the first names of the students, one after the other. A pair when it is not the same for a man and for a woman |
 | `teachers` | what they teach, one after the other: one person in eight is a teacher. Nobody is when there is no such list |
 | `lines` | files of lines, by their name in `places/`. The lists of the second one come after those of the first |
-| `characters`, `questions` | a file each, only if there are some |
+| `characters`, `questions`, `scenes` | a file each, only if there are some. A character without a conversation in `scenes` needs lines under the same name in `characters` of a file of `lines`, one story per visit |
 | `day` | the hours, in their order; then it starts again. `minutes`; `class`, the places where there is a lecture; `home`, one goes home however far it is, and stays there. Several hours may have the same `name` |
 | `tastes` | by job (`student`, `teacher`, `cook`), then by name of the hour: how much they like each place then. `always` is added to it, whatever the hour. The place called `class` stands for those of the lecture. Nobody goes where it is 0 |
 | `arrival` | where visitors arrive: at least `least` people, whatever the hour, and the `last` ones wait for somebody else before they leave |
@@ -88,6 +88,74 @@ And in `area`:
 In `tastes` and `habits`, `Amphi*` stands for every place whose name begins with it. The closest to the name wins, and the rest stays: a place can have the `stays` of `Amphi*` and its own `sits`.
 
 The ways between the places are computed from the map: `node tools/map/paths.mjs`. It knows Gif and Rennes only until now.
+
+## Face to face
+
+`scenes.json` holds the conversations with the characters, and the stories that go from one to another. To write one, this file is enough: neither the page (`client/talk.js`) nor the server (`crates/server/src/scenes.rs`) knows a name.
+
+```json
+{
+  "stories": [
+    { "title": "Les chips", "steps": [
+      { "if": "chips-wanted", "say": "Demander des chips à la barmaid" },
+      { "if": "chips-bought", "say": "Apporter les chips à Paul" },
+      { "if": "chips-eaten", "say": "Paul n’a plus faim", "done": true }
+    ] }
+  ],
+  "people": {
+    "Paul": {
+      "starts": [
+        { "if": "chips-eaten", "at": "full" },
+        { "if": "chips-bought", "at": "eats" },
+        { "if": "chips-wanted", "at": "waits" },
+        { "at": "hello" }
+      ],
+      "steps": {
+        "hello": { "say": ["J’ai faim."], "answers": [
+          { "say": "Je te trouve des chips.", "to": "asks" },
+          { "say": "Moi aussi.", "to": ["laughs", "sighs"] }
+        ] },
+        "asks": { "say": ["Au paprika, s’il te plaît."], "keep": "chips-wanted", "note": "Paul attend des chips" },
+        "laughs": { "say": ["On est deux. Tu y vas ?"], "as": "laugh", "then": "asks" },
+        "sighs": { "say": ["…"] },
+        "waits": { "say": ["Alors, ces chips ?"] },
+        "eats": { "say": ["Merci."], "keep": "chips-eaten" },
+        "full": { "say": ["J’ai soif."] }
+      }
+    },
+    "La barmaid": {
+      "starts": [{ "at": "asks" }],
+      "steps": {
+        "asks": { "say": ["Je te sers quoi ?"], "answers": [
+          { "say": "Des chips, pour Paul.", "if": "chips-wanted", "unless": "chips-bought", "to": "sells" },
+          { "say": "Rien, merci.", "to": "bye" }
+        ] },
+        "sells": { "say": ["Il ne reste que nature."], "keep": "chips-bought" },
+        "bye": { "say": ["À plus."] }
+      }
+    }
+  }
+}
+```
+
+| Key | What it holds |
+|---|---|
+| `people` | by the name of the character, as in `characters.json` |
+| `starts` | where the conversation begins: the first line whose conditions are met. The last one has none, for whoever comes for the first time. Put the end of a story before its beginning |
+| `steps` | `say`: the lines, one after the other. `as`: how they stand meanwhile (`talk2`, `talk3`, `laugh`…, the names of `ACTS` in `shared/campus.js`). Then either `answers`, or `then`, the step that follows at once, or nothing: it is over |
+| `answers` | what one can say, and the step it leads `to`. Several steps: one of them by chance, as a throw of the dice. Three are shown at most, the first ones whose conditions are met, and one at least has none |
+| `keep` | a fact, or several, that is remembered once this was said. It is a word of your own: no player reads it |
+| `if`, `unless` | of a start or an answer: the facts one must have, and must not have. Any character may ask for what another one made one remember |
+| `note` | a line shown at the end of the step: what one got, or what is left to do |
+| `stories` | those of **Missions**, in this order. The last step whose fact is known is shown, `done` ends it. A story that has not begun is not shown: one finds it by talking |
+
+To keep in mind:
+
+- An answer must change something: what they say next, what one learns, or what somebody else will say. If all the answers lead to the same words, it is a line, not a question.
+- One idea per conversation, and its end belongs to it: nobody goes on with an unrelated story.
+- A line has 190 characters at most, an answer 60 and a note 90, so that all of it fits on the smallest phone. Much shorter is better.
+- Facts are kept by the browser, and told to the server at each arrival. They change words only. Something that earns more than that must be known by the server.
+- The server reads the file when it starts and stops at the first mistake: a step that nobody comes to, a fact that nothing makes one remember, a story without an end, two steps that follow each other for ever.
 
 ## What is still elsewhere
 

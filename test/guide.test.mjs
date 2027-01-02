@@ -153,9 +153,9 @@ test('everybody sees the ball under the arm of a guide, and their hands empty af
 test('two newcomers arrive together: the button speaks to the guide who came for this one, even behind the other', async () => {
   globalThis.Path2D ??= class {};
   const { PeopleView } = await import('../client/people.js');
-  const person = (id, x, y, more = 0) => [id, { id, pos: [x, y, 201], body: {}, act: 0, more }], at = [-190, -2600, 237], yaw = 23; // towards theirs
-  const before = (expected, ...people) => PeopleView.prototype.nearest.call({ expected, all: new Map(people) }, at, yaw, 1000)?.id;
-  const mine = person(32, -133, -2576), other = person(33, -151, -2571, 2000);
+  const person = (id, x, y, speaks = false) => [id, { id, pos: [x, y, 201], body: {}, act: 0, story: speaks ? { k: 0, lines: [{}] } : null }], at = [-190, -2600, 237], yaw = 23; // towards theirs
+  const before = (expected, ...people) => PeopleView.prototype.nearest.call(Object.assign(Object.create(PeopleView.prototype), { expected, all: new Map(people), mine: null }), at, yaw, 1000)?.id;
+  const mine = person(32, -133, -2576), other = person(33, -151, -2571, true);
   assert.equal(before(32, mine, other), 32);
   assert.equal(before(33, mine, other), 33);
   assert.equal(before(null, mine, other), 33, 'the nearest, for whoever has no guide');

@@ -819,7 +819,7 @@ export const SCENARIOS = {
     const asked = () => phone.page.evaluate(() => { const { asked, shown } = window.__S.answers; return shown ? asked : null; });
     // the last words of this person, over their head
     const words = (n) => phone.page.evaluate((n) => window.__S.people.labels.all.get('p' + n)?.text ?? '', n);
-    const speaks = async () => await phone.visible('.t-action') && /^(Parler|Continuer)/.test(await text(phone, '.t-action'));
+    const speaks = async () => await phone.visible('.t-action') && /^(Parler|Suite)/.test(await text(phone, '.t-action'));
     // a word with a student who sits somewhere, the next one each time, then the first one again: returns their number
     let next = 0;
     const spoken = new Set();
@@ -876,7 +876,10 @@ export const SCENARIOS = {
     await phone.until(([n, then]) => window.__S.people.labels.all.get('p' + n)?.text === then, { seconds: 4, arg: [n, answers[1].then[0]] });
     await phone.frames(1, 16, { drawn: true });
     await shot('the reply');
-    await phone.until(() => document.querySelector('.t-action').checkVisibility(), { seconds: 4 });
+    // they say it to the end, and one is not offered to start again at once
+    await phone.until(([n, then]) => window.__S.people.labels.all.get('p' + n)?.text === then, { seconds: 20, arg: [n, answers[1].then.join('\n')] });
+    await phone.frames(20);
+    assert.notEqual(await phone.page.evaluate(() => window.__S.person?.id), n);
 
     // one walks away from another question
     const other = await question(), heard = await words(other);
@@ -915,11 +918,126 @@ export const SCENARIOS = {
     for (const known = (line) => deeds.pc.some(([first]) => first === line); !known(news);) {
       const teller = await talk();
       news = await words(teller);
+      news = news.split('\n')[0];
       assert.ok(known(news) || spoken.has(teller), `« ${news} »`);
     }
     await phone.frames(1, 16, { drawn: true });
     await shot('they know');
     note(`« ${s} », « ${heard} », and « ${news} »`);
+  },
+
+  // Nobody writes on the screen of somebody who walks past. One goes to a character: the picture comes close, one answers with the
+  // thumb, leaves, and can run and jump as before. What they asked is in the missions, and is still there on the next visit.
+  async face(phone, { shot, note }) {
+    const { people: scenes, stories } = JSON.parse(fs.readFileSync(new URL('../../places/gif/scenes.json', import.meta.url), 'utf8'));
+    await phone.enter('Camille');
+    await phone.settle();
+    const bubbles = () => phone.page.evaluate(() => [...window.__S.people.labels.all.values()].filter((l) => l.kind.startsWith('speech')).map((l) => l.text));
+    const heard = [], route = [[30, -1700, 238, 90], [30, 900, 238, 90], [-1056, 1931, 239, 146], [80, -464, 238, 191], [-5700, 3250, 65, 240]];
+    for (const [x, y, z, yaw] of route) {
+      await phone.stand([x, y, z], yaw);
+      await phone.stick(0, 1);
+      for (let i = 0; i < 6; i++) { await phone.seconds(0.5); heard.push(...await bubbles()); }
+      await phone.stick();
+    }
+    assert.deepEqual(heard.filter((l) => !/^(Aïe|Hé|Eh|Oh|Pardon|Attention|Doucement)/.test(l)), [], 'nobody speaks unless one goes to them');
+
+    // beside them, looking at them, from where the button offers it
+    const go = async (name) => {
+      const p = (await phone.ask()).people.find((p) => p.name === name);
+      for (let a = 0; a < 360; a += 45) {
+        const [x, y] = [Math.cos(a * Math.PI / 180), Math.sin(a * Math.PI / 180)];
+        await phone.stand([p.at[0] + x * 62, p.at[1] + y * 62, p.at[2] + 1], a + 180).catch(() => {});
+        await phone.frames(20);
+        if (await phone.visible('.t-action') && (await text(phone, '.t-action')).includes(name)) { await phone.tap('.t-action'); await phone.until(() => document.getElementById('talk').checkVisibility(), { seconds: 3 }); return; }
+      }
+      throw new Error(`${name} is not offered`);
+    };
+    // reads on, with a tap anywhere, until they ask something or have finished
+    const read = async () => { for (let i = 0; i < 60; i++) { const s = await phone.page.evaluate(() => { const c = document.getElementById('talk').classList; return c.contains('hidden') ? 'over' : c.contains('asks') ? 'asks' : c.contains('read') ? 'read' : ''; }); if (s === 'over' || s === 'asks') return s; if (s === 'read') { await phone.down(5, 300, 200); await phone.frames(3); await phone.up(5); } await phone.frames(12); } throw new Error('they never finish'); };
+    const answer = async (begins) => { const all = await phone.page.locator('#talk .replies button').allTextContents(), k = all.findIndex((a) => a.slice(1).startsWith(begins)); assert.ok(k >= 0, `« ${begins} » is not in ${all}`); await phone.seconds(0.5); await phone.tap(`#talk .replies button:nth-child(${k + 1})`); };
+
+    const name = 'Le rouleur';
+    await go(name);
+    assert.equal(await read(), 'asks');
+    await phone.seconds(0.7);
+    const close = await phone.page.evaluate(() => { const { camera, facing } = window.__S, p = facing.who.pos; return Math.hypot(camera.position.x - p[0], camera.position.z + p[1]); });
+    assert.ok(close < 75, `the picture stays ${close.toFixed(0)} units away`);
+    assert.ok(!await phone.visible('.t-jump') && !await phone.visible('#radar'), 'nothing else on the screen');
+    await phone.frames(1, 16, { drawn: true });
+    await shot('face to face');
+
+    // whatever they say, on every phone: three answers under the thumb, and the words beside them
+    const steps = Object.values(scenes).flatMap((s) => Object.values(s.steps)), longest = (all, n) => all.sort((a, b) => b.length - a.length).slice(0, n), bad = [];
+    const words = longest(steps.filter((s) => s.answers).map((s) => s.say.at(-1)), 1)[0], all = longest(steps.flatMap((s) => (s.answers ?? []).map((a) => a.say)), 3);
+    for (const [width, height] of [[568, 320], [667, 375], [844, 390], [932, 430]]) {
+      await phone.page.setViewportSize({ width, height });
+      await phone.page.evaluate(([words, all]) => {
+        const el = document.getElementById('talk'), list = el.querySelector('.replies');
+        el.querySelector('p').textContent = words;
+        while (list.children.length < all.length) list.append(list.lastChild.cloneNode(true));
+        all.forEach((a, i) => { list.children[i].lastChild.textContent = a; });
+      }, [words, all]);
+      await sleep(300); await phone.frames(20);
+      bad.push(...(await misplaced(phone, '#talk')).map((m) => `${m} at ${width}x${height}`), ...await phone.page.evaluate(() => {
+        const box = (e) => e.getBoundingClientRect(), says = box(document.querySelector('#talk .says p')), at = `at ${innerWidth}x${innerHeight}`, wrong = [];
+        if (says.bottom > innerHeight || says.left < 0) wrong.push(`the words leave the screen ${at}`);
+        for (const b of document.querySelectorAll('#talk .replies button')) { const r = box(b); if (r.height < 40) wrong.push(`${r.height} high ${at}`); if (says.right > r.left && says.left < r.right && says.bottom > r.top && says.top < r.bottom) wrong.push(`an answer over the words ${at}`); }
+        return wrong;
+      }));
+    }
+    await phone.page.setViewportSize({ width: phone.width, height: phone.height });
+    await sleep(100); await phone.frames(3);
+    assert.deepEqual(bad, []);
+
+    // they leave, and come back: it is the same question; the other thumb may be on the stick, an iPhone makes no click then
+    const question = await phone.page.evaluate(() => window.__S.facing.line);
+    await phone.tap('#talk .bye');
+    await phone.seconds(0.6);
+    assert.ok(!await phone.visible('#talk') && await phone.visible('.t-jump'));
+    await go(name);
+    assert.equal(await read(), 'asks');
+    assert.equal(await phone.page.evaluate(() => window.__S.facing.line), question);
+    await phone.down(1, phone.width * 0.2, phone.height * 0.5);
+    await answer('T’en fumes');
+    await phone.up(1);
+    await phone.seconds(1.5);
+    assert.equal(await read(), 'asks');
+    await answer('T’as regardé');
+    await phone.seconds(1.5);
+    assert.equal(await read(), 'over');
+
+    // free again: one runs, and one jumps
+    await phone.stand([30, -1700, 238], 90);
+    await phone.seconds(0.5);
+    await phone.stick(0, 1);
+    await phone.tap('.t-sprint');
+    await phone.seconds(1);
+    const speed = await phone.page.evaluate(() => Math.hypot(...window.__S.pred.velocity.slice(0, 2)));
+    assert.ok(speed > 300, `${speed.toFixed(0)} units per second in a sprint`);
+    await phone.stick();
+    const floor = (await phone.at())[2];
+    const [x, y] = await phone.middle('.t-jump');
+    await phone.down(3, x, y); await phone.frames(12);
+    const high = (await phone.at())[2] - floor;
+    await phone.up(3);
+    assert.ok(high > 15, `${high.toFixed(0)} units off the floor in a jump`);
+
+    // what is left to do
+    const story = stories.find((s) => s.title === 'Le briquet'), missions = async () => { await phone.tap('.t-quests'); await phone.frames(4); const all = await phone.page.locator('#questList li').allInnerTexts(); return all.map((t) => t.replace(/\s+/g, ' ')); };
+    assert.ok((await missions())[0].startsWith(`${story.title} ${story.steps[0].say}`), 'it comes first');
+    await phone.frames(1, 16, { drawn: true });
+    await shot('the missions');
+    await phone.page.goto(`${phone.server.url}/?debug=1`); // one leaves, and comes back another day
+    await phone.enter('Camille');
+    await phone.settle();
+    assert.ok((await missions())[0].startsWith(`${story.title} ${story.steps[0].say}`), 'on the next visit too');
+    assert.deepEqual(await misplaced(phone, '#questMenu'), []);
+    await phone.tap('#questClose');
+    await go('Celui de la dernière');
+    assert.equal(await read(), 'asks');
+    await answer('T’as pas le briquet');
+    note(`${heard.length} words on the way, the picture ${close.toFixed(0)} units from the face`);
   },
 
   // Somebody starts a match at the very moment when the student who came for the newcomer speaks: one can read both.

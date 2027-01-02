@@ -243,6 +243,10 @@ impl Person {
     pub fn walking(&self) -> bool {
         self.way.is_some()
     }
+    /// Have they not finished what they have to say?
+    pub fn is_telling(&self, time: f64) -> bool {
+        time < self.telling
+    }
     /// o: the middle of a player
     pub(crate) fn within(&self, o: V3, reach: f64) -> bool {
         hypot(&[self.x - o[0], self.y - o[1]]) <= reach && (self.z + 36.0 - o[2]).abs() <= 70.0
@@ -1474,7 +1478,7 @@ impl People {
         for (i, p) in self.all.iter_mut().enumerate() {
             if with.contains(&i) {
                 p.to = Some(player);
-            } else if p.to.take_if(|to| *to == player).is_some() && time < p.telling {
+            } else if p.to.take_if(|to| *to == player).is_some() && p.is_telling(time) {
                 (p.telling, p.answer) = (time, time);
             }
         }
@@ -1498,7 +1502,7 @@ impl People {
             return self.open_scene(player, i);
         }
         // the end of what they tell comes before anything else
-        if time < p.fear || time < p.telling {
+        if time < p.fear || p.is_telling(time) {
             return;
         }
         if p.guide {
@@ -1570,8 +1574,8 @@ impl People {
         let free = |q: &Person| q.job == Job::Student && !q.guide && !q.queueing && self.time >= q.answer.max(q.fear);
         let j = (0..self.all.len()).find(|&j| j != i && free(&self.all[j]) && p.is_with(&self.all[j]))?;
         let local = place.filter(|_| !p.walking()).and_then(|name| self.town.lines.between.get(name));
-        let new =
-            [local, Some(&self.town.lines.chatter)].into_iter().flatten().find(|all| all.iter().any(|s| !self.lately(&s[0])))?;
+        let anywhere = (!place.is_some_and(|p| self.town.speaks_only_of(p))).then_some(&self.town.lines.chatter);
+        let new = [local, anywhere].into_iter().flatten().find(|all| all.iter().any(|s| !self.lately(&s[0])))?;
         ((self.chance)() < 0.7).then(|| (j, self.story(new)))
     }
 

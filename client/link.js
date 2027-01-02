@@ -37,6 +37,7 @@ export class Link {
   // For what must arrive even if the network fails meanwhile, and only once: it has a number, the server says up to which one it
   // has heard, and does not listen twice to the same (Room::on_message in crates/server). False: too many words wait already.
   keep(m) {
+    if ('k' in m) throw new Error(`${m.t}: « k » is the number of the message`);
     if (m.t === 'chat' && this.kept.filter((k) => k.m.t === 'chat').length >= WORDS) return false;
     this.kept = this.kept.filter((k) => k.m.t !== m.t || m.t === 'chat'); // of two choices, only the last one counts
     this.kept.push({ m: { ...m, k: ++this.number }, by: null });

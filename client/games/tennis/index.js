@@ -3,6 +3,7 @@
 // It is a mini-game like the others: ../README.md says what the campus asks of it, and what `game` gives. This file is all that
 // is downloaded to walk on the campus; the rest comes when one is near the court.
 
+import { late } from '../../page.js';
 import { Vector3 } from '/vendor/three.module.js';
 import { GROUNDS } from '/shared/places.js';
 
@@ -25,7 +26,7 @@ export default class Tennis {
   // What draws and plays it, once it has come.
   load() {
     const { turn } = this;
-    return this.coming ??= import('./play.js').then(({ Court }) => { if (turn === this.turn) this.court = new Court(this.game); })
+    return this.coming ??= late('./play.js', import.meta.url).then(({ Court }) => { if (turn === this.turn) this.court = new Court(this.game); })
       .catch((e) => { if (turn === this.turn) { this.coming = null; this.failed = performance.now(); } throw e; });
   }
 

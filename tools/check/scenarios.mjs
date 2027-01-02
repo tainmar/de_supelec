@@ -2189,7 +2189,7 @@ export const SCENARIOS = {
       await phone.tap('#createBtn');
       await phone.until(() => !document.getElementById('createBtn').disabled && /^Pas de réseau pour le moment/.test(document.getElementById('lobbyMsg').textContent), { seconds: 120 });
       await phone.page.unroute(file);
-      phone.problems.splice(0, Infinity, ...phone.problems.filter((p) => !/ERR_FAILED|imported module: \S+weapons\.js/.test(p)));
+      phone.problems.splice(0, Infinity, ...phone.problems.filter((p) => !/ERR_FAILED|imported module: \S+weapons\.js|Failed to fetch/.test(p)));
     }
     await phone.tap('#createBtn');
     await phone.until(() => window.__S.connected && window.__S.mapReady && !document.getElementById('teamMenu').classList.contains('hidden'), { seconds: 120 });
@@ -2282,7 +2282,7 @@ export const SCENARIOS = {
     assert.match(await phone.page.evaluate(() => { window.__S.foot.play(); return document.getElementById('toast').textContent; }), /^Le match arrive/, 'a word at once, however slow the network');
     await phone.until(() => /fermé pour le moment/.test(document.getElementById('toast').textContent) && !window.__S.foot.opening, { seconds: 20 });
     await phone.page.unroute(files);
-    phone.problems.splice(0, Infinity, ...phone.problems.filter((p) => !/ERR_FAILED|dynamically imported module/.test(p)));
+    phone.problems.splice(0, Infinity, ...phone.problems.filter((p) => !/ERR_FAILED|dynamically imported module|Failed to fetch/.test(p)));
     await phone.unhurried(12); // it asks again by itself
     assert.ok(await goals(), 'the goals stand in the Cratère once one is there');
     note(`${(await asked()).length} files once in the Cratère`);

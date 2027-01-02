@@ -1,5 +1,6 @@
 // The scene, what draws it and what sounds in it: the same from the first map to the last.
 
+import { late } from './page.js';
 import * as THREE from '/vendor/three.module.js';
 import { WEAPONS, AWP_ZOOM } from '/shared/constants.js';
 import { EffectComposer } from '/vendor/jsm/postprocessing/EffectComposer.js';
@@ -63,7 +64,7 @@ viewScene.add(vsun, vsun.target, rim);
 let armsReady = null;
 export let arms = null, viewModel = null, utility = null;
 export const offline = (e) => { throw Object.assign(e, { offline: true }); };
-export const arm = () => armsReady ??= import('./render/weapons.js').catch(offline).then(async (w) => {
+export const arm = () => armsReady ??= late('./render/weapons.js', import.meta.url).catch(offline).then(async (w) => {
   if (!viewModel) {
     viewModel = new w.ViewModel(); viewScene.add(viewModel.root);
     utility = new w.UtilityEffects(scene, $('blind'));
@@ -78,7 +79,7 @@ export const arm = () => armsReady ??= import('./render/weapons.js').catch(offli
 // heaviest shaders of all: a phone would wait for them before it even has the map.
 export async function surroundings() {
   if (scene.environment) return;
-  const { RoomEnvironment } = await import('/vendor/jsm/environments/RoomEnvironment.js').catch(offline);
+  const { RoomEnvironment } = await late('/vendor/jsm/environments/RoomEnvironment.js', import.meta.url).catch(offline);
   const pmrem = new THREE.PMREMGenerator(renderer);
   const env = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
   scene.environment = env;

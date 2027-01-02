@@ -1,5 +1,6 @@
 // de_supelec client: the start, the loading of a map, the camera, what is written on the screen, the loop.
 
+import { late } from './page.js';
 import * as THREE from '/vendor/three.module.js';
 import { parseMap } from '/shared/mapdata.js';
 import { MAPS } from '/shared/places.js';
@@ -390,7 +391,7 @@ function leaveOut(without, sharpest) { // draws without some of the parts of qua
   applyQuality();
 }
 if (params.has('bench')) {
-  import('./bench.js').then(({ Bench }) => {
+  late('./bench.js', import.meta.url).then(({ Bench }) => {
     bench = new Bench({ renderer, quality, sharpness, ready: () => S.connected && S.worldRenderer.complete, enter: () => connect('campus'), details: params.get('bench') === 'details' && leaveOut });
   });
 }

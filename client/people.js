@@ -270,6 +270,7 @@ export class PeopleView {
   hurry(p, now = performance.now()) {
     const { lines, k } = p.story, early = lines[k].due - now;
     for (const l of lines.slice(k)) l.due -= early;
+    lines[k].due = now; // as rounded, it may be just after
     p.story.until -= early;
     for (const q of p.story.two) this.all.get(q).speaks = p.story.until;
     this.tell(p.story, now);
@@ -292,7 +293,7 @@ export class PeopleView {
       if (d >= TALK_REACH || (ahead < (beside && ACTS[p.act] === 'sit' ? -0.35 : 0.35) && d > 45)) continue;
       // Favour a speaker we're facing over someone brushing past us in a group, and who came for us over somebody else's guide.
       const tells = this.tells(p);
-      if (!tells && performance.now() - p.said < SAID) continue;
+      if (!tells && p.id !== this.expected && performance.now() - p.said < SAID) continue; // but whoever shows one around
       if (tells && p.story === this.mine && (!this.world || hears(this.world, origin, p))) return p; // they have not finished: nobody else is offered
       const score = d + (1 - ahead) * 60 - (ahead <= 0.8 ? 0 : p.id === this.expected ? 60 : tells ? 35 : 0);
       if (score < least && (!this.world || hears(this.world, origin, p))) { least = score; best = p; }

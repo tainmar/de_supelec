@@ -307,11 +307,11 @@ fn whatever_they_were_telling_the_guide_speaks_of_nothing_but_the_tour() {
         beside(&mut r);
         r.say(bob, json!({ "t": "talk", "n": number }));
         r.steps(3);
-        goes_on = ear.events("ev", "say").last().is_some_and(|e| e["n"] == number && !e["more"].is_null());
+        goes_on = ear.events("ev", "say").last().is_some_and(|e| e["n"] == number && !e["then"].is_null());
         if goes_on {
             break;
         }
-        r.seconds(11.0);
+        r.seconds(50.0);
     }
     assert!(goes_on, "nobody tells anything");
     ear.forget();
@@ -324,7 +324,7 @@ fn whatever_they_were_telling_the_guide_speaks_of_nothing_but_the_tour() {
     assert!(!said.is_empty());
     for e in said {
         assert!(theirs.iter().any(|l| e["s"] == l.as_str()), "{e}");
-        assert!(e["more"].is_null(), "nothing to go on with: {e}");
+        assert!(e["then"].is_null(), "and nothing of what they were telling: {e}");
     }
 }
 

@@ -70,7 +70,10 @@ fn a_day(map: &str, seed: u64, mut each_second: impl FnMut(usize, &Room)) -> Vec
     for s in 0..1350 {
         r.steps(64);
         each_second(s, &r);
-        heard.extend(ear.events("ev", "say").iter().map(|e| (s, e["s"].as_str().unwrap().to_owned())));
+        for e in ear.events("ev", "say") {
+            let then = e["then"].as_array().cloned().unwrap_or_default();
+            heard.extend(std::iter::once(&e["s"]).chain(&then).map(|l| (s, l.as_str().unwrap().to_owned())));
+        }
         ear.forget();
         let all = &r.campus.as_ref().unwrap().people.all;
         let who = all
@@ -91,7 +94,7 @@ fn soonest_again(heard: &[(usize, String)]) -> (usize, &str) {
     (0..heard.len()).filter_map(again).min().unwrap_or((usize::MAX, ""))
 }
 
-// Days on which whoever is late, or two students with nothing new to say, used to repeat what another had just said.
+// Days on which two students with nothing new to say used to repeat what another had just said.
 #[test]
 fn no_line_is_said_again_within_twenty_seconds_on_either_campus() {
     for (map, seed) in [("campus", 20), ("campus", 22), ("rennes", 2), ("rennes", 62), ("rennes", 138)] {
@@ -135,7 +138,7 @@ fn rennes_has_its_people_who_keep_to_its_hours_and_say_nothing_of_gif() {
     let own = [&l.student, &l.chatter, &l.teacher, &hours];
     for (_, line) in &heard {
         let known = own.iter().any(|stories| stories.iter().flatten().any(|s| s == line))
-            || [&l.bump, &l.flee, &l.late, &l.again].iter().any(|s| s.contains(line));
+            || [&l.bump, &l.flee, &l.again].iter().any(|s| s.contains(line));
         assert!(known, "{line}");
         let gif = PLACES.iter().find(|p| line.contains(p.name));
         assert!(gif.is_none() && !line.contains("RU"), "{line}");

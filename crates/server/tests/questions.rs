@@ -46,7 +46,8 @@ impl Table {
     }
     fn said(&self) -> Vec<String> {
         let of = self.ear.events("ev", "say").into_iter().filter(|e| e["n"] == self.n);
-        of.map(|e| e["s"].as_str().unwrap().to_owned()).collect()
+        let lines = of.flat_map(|e| std::iter::once(e["s"].clone()).chain(e["then"].as_array().cloned().unwrap_or_default()));
+        lines.map(|l| l.as_str().unwrap().to_owned()).collect()
     }
     fn waits(&self) -> bool {
         self.r.campus.as_ref().unwrap().people.question_to(self.alice).is_some()
@@ -102,10 +103,10 @@ fn a_student_asks_everybody_hears_it_and_only_one_answers() {
     assert_eq!(t.said().len(), 1, "it was not for him");
     t.answer(t.alice, &ask["n"], &json!(1));
     let then = replies(ask)[1];
-    assert_eq!(t.said()[1..], then[..1]);
+    assert_eq!(t.said()[1..], *then);
     assert!(!t.waits());
     t.answer(t.alice, &ask["n"], &json!(0));
-    assert_eq!(t.said().len(), 2, "one answer");
+    assert_eq!(t.said().len(), 1 + then.len(), "one answer");
 }
 
 #[test]
@@ -117,11 +118,10 @@ fn every_answer_has_its_own_reply_up_to_the_last_line() {
         let all = replies(ask);
         let k = k % all.len();
         t.answer(t.alice, &ask["n"], &json!(k));
-        for _ in 1..all[k].len() {
-            t.r.seconds(1.0);
-            t.talk(t.alice);
-        }
         assert_eq!(t.said()[1..], *all[k]);
+        t.r.seconds(1.0);
+        t.talk(t.alice);
+        assert_eq!(t.said().len(), 1 + all[k].len(), "and nobody cuts it");
     }
 }
 
@@ -233,11 +233,15 @@ fn they_remember_the_answer_when_one_comes_back() {
     };
     let (mut t, later) = with(true);
     assert_eq!(t.said().last(), later);
-    t.r.seconds(60.0);
     t.talk(t.alice);
-    assert!(LINES.again.contains(t.said().last().unwrap()), "once");
+    assert!(LINES.again.contains(t.said().last().unwrap()), "that is all, for now");
+    t.r.seconds(60.0);
+    let before = t.said();
+    t.talk(t.alice);
+    assert!(t.said().len() > before.len() && t.said()[before.len()..].iter().all(|l| !before.contains(l)), "once");
     let (t, _) = with(false);
-    assert!(LINES.again.contains(t.said().last().unwrap()));
+    let laters: Vec<_> = BOOK.questions.iter().flat_map(|q| &q.answers).filter_map(|a| a.later.as_ref()).collect();
+    assert!(t.said().iter().all(|l| !laters.contains(&l)));
 }
 
 #[test]
@@ -289,19 +293,17 @@ fn what_one_has_achieved_earns_one_remark_from_one_student() {
     t.r.say(t.alice, json!({ "t": "deeds", "d": ["foot", "foot", "nothing", 3, null, "cs"] }));
     t.r.say(t.alice, json!({ "t": "deeds", "d": "foot" }));
     t.talk(t.alice);
-    assert!(BOOK.deeds["foot"].iter().any(|s| s[0] == t.said()[0]), "{:?}", t.said());
-    t.r.seconds(1.0);
-    t.talk(t.alice);
-    assert!(BOOK.deeds["foot"].iter().any(|s| s[..] == t.said()[..]), "and the rest of it: {:?}", t.said());
+    let foot = t.said();
+    assert!(BOOK.deeds["foot"].contains(&foot), "{foot:?}");
     let told = |t: &Table| t.ear.events("pev", "told").iter().map(|e| e["d"].as_str().unwrap().to_owned()).collect::<Vec<_>>();
     assert_eq!(told(&t), ["foot"], "the page need not say it on their next visit");
-    t.r.seconds(1.0);
+    t.r.seconds(60.0);
     t.talk(t.alice);
-    assert!(BOOK.deeds["cs"].iter().any(|s| s[0] == t.said()[2]), "{:?}", t.said());
+    assert!(BOOK.deeds["cs"].iter().any(|s| s[..] == t.said()[foot.len()..]), "{:?}", t.said());
     assert_eq!(told(&t), ["foot", "cs"]);
     t.r.say(t.alice, json!({ "t": "deeds", "d": ["foot", "cs"] }));
     for _ in 0..8 {
-        t.r.seconds(1.0);
+        t.r.seconds(50.0);
         t.talk(t.alice);
     }
     let all = |deed: &str| t.said().iter().filter(|l| BOOK.deeds[deed].iter().any(|s| s[0] == **l)).count();
@@ -316,7 +318,7 @@ fn nothing_is_asked_during_the_tour_of_a_newcomer_nor_at_rennes() {
     assert!(t.r.campus.as_ref().unwrap().people.tours.contains_key(&bob));
     t.beside(bob, t.n, 60.0);
     t.talk(bob);
-    assert!(t.said().len() == 1 && ear.events("pev", "ask").is_empty());
+    assert!(!t.said().is_empty() && ear.events("pev", "ask").is_empty());
 
     let mut r = room("rennes");
     let (a, ear) = join(&mut r, "Alice");

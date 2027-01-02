@@ -29,6 +29,45 @@ fn spoken(ear: &Ear, id: usize) -> Vec<String> {
     of.map(|e| e["s"].as_str().unwrap().to_owned()).collect()
 }
 
+/// All that a player hears when they go to somebody: who says it, and what they say to the end.
+fn told(r: &mut Room, ear: &Ear, who: u32, i: usize) -> (Value, Vec<String>) {
+    let p = &people(r)[i];
+    let (x, y, z, id) = (p.x, p.y, p.z, p.id);
+    place(r, who, x, y + 60.0, z);
+    let before = ear.events("ev", "say").len();
+    r.say(who, json!({ "t": "talk", "n": id }));
+    r.steps(2);
+    let heard = ear.events("ev", "say").into_iter().skip(before).find(|e| e["to"] == who).expect("they answer");
+    let then = heard["then"].as_array().cloned().unwrap_or_default();
+    let lines = std::iter::once(&heard["s"]).chain(&then).map(|l| l.as_str().unwrap().to_owned()).collect();
+    (heard, lines)
+}
+/// Until they have said all they had begun.
+fn finished(r: &mut Room, i: usize) {
+    let busy = |r: &mut Room| {
+        let now = r.time;
+        people(r)[i].is_telling(now)
+    };
+    while busy(r) {
+        r.steps(16);
+    }
+    r.step();
+}
+/// What a character says face to face to a player who speaks to them from there.
+fn scene(r: &mut Room, ear: &Ear, who: u32, i: usize) -> Value {
+    let before = ear.events("pev", "scene").len();
+    r.say(who, json!({ "t": "talk", "n": i + 1 }));
+    r.steps(2);
+    let all = ear.events("pev", "scene");
+    assert_eq!(all.len(), before + 1, "{} speaks face to face", people(r)[i].name);
+    assert_eq!(all[before]["n"], i + 1);
+    all[before].clone()
+}
+/// Somebody who sits in the cafeteria, with others at their table.
+fn at_a_table(r: &mut Room) -> usize {
+    find(r, |p| p.seated && p.x < -800.0 && p.y < 0.0)
+}
+
 #[test]
 fn the_ways_of_the_people_fit_the_map() {
     for (map, town) in [("campus", &GIF), ("rennes", &RENNES)] {
@@ -155,7 +194,7 @@ fn one_speaks_to_somebody_close_who_stops_turns_round_and_answers_not_to_somebod
 }
 
 #[test]
-fn a_second_press_continues_the_same_public_conversation_until_the_last_line() {
+fn one_press_is_enough_to_hear_it_all_and_another_does_not_cut_it() {
     let mut r = room("campus");
     r.campus.as_mut().unwrap().people.curiosity = 0.0; // what they ask: tests/questions.rs
     let (a, alice) = join(&mut r, "Alice");
@@ -163,146 +202,113 @@ fn a_second_press_continues_the_same_public_conversation_until_the_last_line() {
     let i = find(&mut r, |p| p.seated);
     let p = &people(&mut r)[i];
     let (x, y, z, id) = (p.x, p.y, p.z, p.id);
-    place(&mut r, a, x + 60.0, y, z);
     place(&mut r, b, x - 60.0, y, z);
-    let talk = json!({ "t": "talk", "n": id });
-    r.say(a, talk.clone());
-    r.say(a, talk.clone());
-    r.steps(64);
-    assert_eq!(spoken(&alice, id).len(), 1);
-    let first = &alice.events("ev", "say").into_iter().find(|e| e["n"] == id).unwrap();
-    assert!(first["more"].as_f64().unwrap_or_default() > r.time);
-    let mut openings = LINES.student.iter().chain(LINES.places.values().flatten()).chain(LINES.hours.values().flatten());
-    let story = openings.find(|s| s[0] == first["s"]).unwrap();
-    for k in 1..story.len() {
-        r.say(if k % 2 == 1 { b } else { a }, talk.clone());
-        r.steps(64);
+    let (heard, lines) = told(&mut r, &alice, a, i);
+    let openings = LINES.student.iter().chain(LINES.places.values().flatten()).chain(LINES.hours.values().flatten());
+    let friends = LINES.chatter.iter().chain(LINES.between.values().flatten());
+    let story = openings.chain(friends).find(|s| s[0] == heard["s"]).unwrap();
+    assert_eq!(&lines, story, "from the first line to the last");
+    assert_eq!(bob.events("ev", "say").into_iter().filter(|e| *e == heard).count(), 1, "whoever is beside them hears the same");
+    // a line is read in two seconds at least: they are still at it
+    for who in [a, b, a] {
+        r.seconds(0.4);
+        r.say(who, json!({ "t": "talk", "n": id }));
     }
-    let lines = spoken(&alice, id);
-    assert_eq!(lines, spoken(&bob, id));
-    assert_eq!(&lines, story);
-    let last = alice.events("ev", "say").into_iter().rev().find(|e| e["n"] == id).unwrap();
-    assert!(last["more"].is_null());
+    r.steps(4);
+    assert_eq!(spoken(&alice, id), [story[0].clone()], "nothing else before the end of it");
 }
 
 #[test]
 fn in_janet_the_audience_talks_about_the_welcome_and_the_stage() {
     let mut r = room("campus");
+    r.campus.as_mut().unwrap().people.curiosity = 0.0;
     let (a, ear) = join(&mut r, "Alice");
-    let i = find(&mut r, |p| p.seated);
-    let p = &mut people(&mut r)[i];
-    (p.x, p.y, p.z) = (-1120.0, 5008.0, 77.0);
-    let id = p.id;
-    place(&mut r, a, -1180.0, 5008.0, 77.0);
     let local = &LINES.places["Amphi Janet"];
-    for _ in 0..8 {
-        r.say(a, json!({ "t": "talk", "n": id }));
-        r.steps(64);
+    let seated: Vec<usize> = (0..people(&mut r).len()).filter(|&i| people(&mut r)[i].seated).take(8).collect();
+    for (k, &i) in seated.iter().enumerate() {
+        let p = &mut people(&mut r)[i];
+        (p.x, p.y, p.z) = (-1120.0, 5008.0 + 12.0 * k as f64, 77.0); // beside one another
     }
-    let lines = spoken(&ear, id);
-    assert_eq!(lines.len(), 8);
-    assert!(lines.iter().all(|line| local.iter().any(|story| story.contains(line))));
-    assert!(lines.iter().any(|s| s.contains("accueil") || s.contains("scène")));
+    let mut all = vec![];
+    for i in seated {
+        let (_, lines) = told(&mut r, &ear, a, i);
+        assert!(local.contains(&lines), "of nothing else: {lines:?}");
+        all.extend(lines);
+    }
+    assert!(all.iter().any(|s| s.contains("accueil") || s.contains("scène")));
 }
 
 #[test]
 fn a_teacher_speaks_as_one_even_in_janet() {
     let mut r = room("campus");
-    let (a, ear) = join(&mut r, "Alice");
     let i = find(&mut r, |p| p.job == Job::Teacher && !p.seated);
-    for _ in 0..8 {
+    for k in 0..8 {
+        let (who, ear) = join(&mut r, &format!("Alice{k}"));
         let p = &mut people(&mut r)[i];
         (p.x, p.y, p.z) = (-1120.0, 5008.0, 77.0);
-        let id = p.id;
-        place(&mut r, a, -1180.0, 5008.0, 77.0);
-        r.say(a, json!({ "t": "talk", "n": id }));
-        r.steps(64);
+        let (_, lines) = told(&mut r, &ear, who, i);
+        assert!(LINES.teacher.contains(&lines), "{lines:?}");
+        finished(&mut r, i);
     }
-    let id = people(&mut r)[i].id;
-    let lines = spoken(&ear, id);
-    assert!(lines.len() >= 6 && lines.iter().all(|line| LINES.teacher.iter().any(|story| story.contains(line))), "{lines:?}");
 }
 
 #[test]
-fn students_take_turns_in_earshot_and_stop_when_addressed() {
+fn nobody_says_a_word_unless_one_goes_to_them() {
     let mut r = room("campus");
-    r.campus.as_mut().unwrap().people.curiosity = 0.0; // what they ask: tests/questions.rs
     let (a, ear) = join(&mut r, "Alice");
-    let i = find(&mut r, |p| p.seated && p.x < -800.0 && p.y < 0.0);
-    let p = &people(&mut r)[i];
-    let (x, y, z, id) = (p.x, p.y, p.z, p.id);
-    place(&mut r, a, x, y + 500.0, z);
-    r.seconds(2.0);
-    assert!(spoken(&ear, id).is_empty());
-    place(&mut r, a, x, y + 60.0, z);
-    // within a second, unless others are talking already: the table waits for its turn
-    let waited = (0..60).position(|_| (r.seconds(1.0), !spoken(&ear, id).is_empty()).1).expect("those who sit there talk");
-    let first = &spoken(&ear, id)[0];
-    let heard = ear.events("ev", "say").into_iter().next().unwrap();
-    assert!(waited == 0 || heard["n"] != id, "nobody else talked, and it took {waited} s");
-    let chat = LINES.chatter.iter().chain(&LINES.between["Cafétéria"]).find(|lines| &lines[0] == first).unwrap();
-    r.seconds(5.0);
-    let other = ear.events("ev", "say").into_iter().find(|e| e["s"] == chat[1]).unwrap();
-    assert_ne!(other["n"], id);
-    r.say(a, json!({ "t": "talk", "n": id }));
-    r.seconds(6.0);
-    let lines = spoken(&ear, id);
-    assert_eq!(lines.len(), 2);
-    assert!(!chat.contains(&lines[1]));
-    r.seconds(5.0);
-    r.say(a, json!({ "t": "talk", "n": id }));
-    r.steps(4);
-    let last = &spoken(&ear, id)[2];
-    assert_ne!(last, &lines[1]);
-    let stories = LINES.student.iter().chain(LINES.places.values().flatten()).chain(LINES.hours.values().flatten());
-    assert!(stories.into_iter().any(|s| &s[0] == last));
+    let spots = [at_a_table(&mut r), find(&mut r, |p| p.job == Job::Manager), find(&mut r, |p| p.name == "La barmaid")];
+    for i in spots {
+        let p = &people(&mut r)[i];
+        let (x, y, z) = (p.x, p.y, p.z);
+        place(&mut r, a, x, y + 60.0, z);
+        r.seconds(80.0);
+        assert_eq!(ear.events("ev", "say"), Vec::<Value>::new());
+    }
+    assert!(ear.events("pev", "scene").is_empty());
 }
 
 #[test]
-fn interrupted_they_go_on_with_what_they_were_saying_once_left_alone() {
+fn two_friends_answer_together_and_take_turns() {
     let mut r = room("campus");
-    let (a, ear) = join(&mut r, "Alice");
-    let i = find(&mut r, |p| p.seated && p.x < -800.0 && p.y < 0.0);
-    let p = &people(&mut r)[i];
-    let (x, y, z, id) = (p.x, p.y, p.z, p.id);
-    place(&mut r, a, x, y + 60.0, z);
-    // two friends who pass by may be talking already: the table waits for them to be gone
-    let begun = |r: &mut Room| (0..60).find_map(|_| (r.seconds(1.0), spoken(&ear, id).first().cloned()).1);
-    let first = begun(&mut r).expect("those who sit there talk");
-    let chat = LINES.chatter.iter().chain(&LINES.between["Cafétéria"]).find(|lines| lines[0] == first).unwrap();
-    r.say(a, json!({ "t": "talk", "n": id }));
-    r.seconds(2.0);
-    let heard = |ear: &Ear| ear.events("ev", "say").iter().map(|e| e["s"].as_str().unwrap().to_owned()).collect::<Vec<_>>();
-    assert!(!heard(&ear).contains(&chat[1]), "not while somebody is there");
-    place(&mut r, a, x, y + 200.0, z); // still within earshot
-    let mut rest = vec![];
-    for _ in 0..60 {
-        r.seconds(1.0);
-        rest = heard(&ear).into_iter().filter(|l| chat[1..].contains(l)).collect();
-        if rest.len() == chat.len() - 1 {
-            break;
+    r.campus.as_mut().unwrap().people.curiosity = 0.0;
+    let i = at_a_table(&mut r);
+    let mut together = 0;
+    for k in 0..12 {
+        let (who, ear) = join(&mut r, &format!("Alice{k}"));
+        let (heard, lines) = told(&mut r, &ear, who, i);
+        if let Some(with) = heard["with"].as_u64() {
+            together += 1;
+            let all = people(&mut r);
+            let (p, q) = (&all[i], &all[with as usize - 1]);
+            assert!(p.is_with(q) && q.job == Job::Student, "the other one is there too");
+            assert!(LINES.chatter.iter().chain(&LINES.between["Cafétéria"]).any(|s| *s == lines), "{lines:?}");
+            // what each of them has just said, one line each in turn
+            let mine: Vec<&String> = lines.iter().step_by(2).collect();
+            let theirs: Vec<&String> = lines.iter().skip(1).step_by(2).collect();
+            assert!(p.said.iter().rev().take(mine.len()).eq(mine.into_iter().rev()));
+            assert!(q.said.iter().rev().take(theirs.len()).eq(theirs.into_iter().rev()));
         }
+        finished(&mut r, i);
     }
-    assert_eq!(rest, chat[1..]);
+    assert!((3..12).contains(&together), "{together} times out of 12");
 }
 
 #[test]
 fn people_speak_of_the_place_they_are_in_and_groups_too() {
     let mut r = room("campus");
-    let (a, ear) = join(&mut r, "Alice");
-    let i = find(&mut r, |p| p.seated && p.x < -800.0 && p.y < 0.0);
-    let p = &people(&mut r)[i];
-    let (x, y, z) = (p.x, p.y, p.z);
-    place(&mut r, a, x, y + 60.0, z);
-    r.seconds(240.0);
-    let lines: Vec<_> = ear.events("ev", "say").iter().map(|e| e["s"].as_str().unwrap().to_owned()).collect();
-    let began = |stories: &[Vec<String>]| stories.iter().filter(|s| lines.contains(&s[0])).count();
-    assert!(began(&LINES.between["Cafétéria"]) > 0);
-    let elsewhere = LINES
-        .between
-        .iter()
-        .filter(|(name, _)| *name != "Cafétéria" && !["Hall bleu", "Self du RU", "Restaurant U"].contains(&name.as_str()));
-    assert_eq!(elsewhere.map(|(_, stories)| began(stories)).sum::<usize>(), 0, "{lines:?}");
+    r.campus.as_mut().unwrap().people.curiosity = 0.0;
+    let i = at_a_table(&mut r);
+    let mut all = vec![];
+    for k in 0..16 {
+        let (who, ear) = join(&mut r, &format!("Alice{k}"));
+        all.push(told(&mut r, &ear, who, i).1);
+        finished(&mut r, i);
+    }
+    for stories in [&LINES.between, &LINES.places] {
+        let of = |here: bool| stories.iter().filter(move |(name, _)| (*name == "Cafétéria") == here).flat_map(|(_, s)| s);
+        assert!(of(true).any(|s| all.contains(s)), "of where they are");
+        assert_eq!(of(false).find(|s| all.contains(s)), None, "of no other place");
+    }
 }
 
 #[test]
@@ -332,97 +338,87 @@ fn whoever_joins_somebody_finds_them_there_for_a_while() {
 }
 
 #[test]
-fn nobody_hears_two_conversations_at_once() {
+fn whoever_speaks_to_somebody_else_has_only_that_conversation() {
     let mut r = room("campus");
-    let (a, ear) = join(&mut r, "Alice");
-    let i = find(&mut r, |p| p.seated && p.x < -800.0 && p.y < 0.0);
-    let p = &people(&mut r)[i];
+    r.campus.as_mut().unwrap().people.curiosity = 0.0;
+    let (a, alice) = join(&mut r, "Alice");
+    let (b, bob) = join(&mut r, "Bob");
+    let i = at_a_table(&mut r);
+    let j = find(&mut r, |p| p.seated && p.y > 0.0);
+    let (first, _) = told(&mut r, &alice, a, i);
+    let (other, _) = told(&mut r, &bob, b, j);
+    // at once, and not once the first one has finished
+    let john = find(&mut r, |p| p.name == "John");
+    let p = &people(&mut r)[john];
     let (x, y, z) = (p.x, p.y, p.z);
-    place(&mut r, a, x, y + 60.0, z);
-    r.seconds(240.0);
-    let stories: Vec<_> = LINES.chatter.iter().chain(LINES.between.values().flatten()).collect();
-    // without what those who run past throw at them
-    let mut lines: Vec<_> = ear.events("ev", "say").iter().map(|e| e["s"].as_str().unwrap().to_owned()).collect();
-    lines.retain(|l| stories.iter().any(|s| s.contains(l)));
-    let mut told = 0;
-    for (k, line) in lines.iter().enumerate() {
-        let Some(story) = stories.iter().find(|s| s[0] == *line) else { continue };
-        // the one that comes last may not be over, and they may have been called away
-        let n = lines[k..].iter().zip(story.iter()).take_while(|(l, s)| l == s).count();
-        let mixed = lines[k + n..].iter().take(4).any(|l| story[n..].contains(l));
-        assert!(!mixed, "{story:?} is cut by {:?}", &lines[k..(k + 8).min(lines.len())]);
-        told += usize::from(n == story.len());
-    }
-    assert!(told >= 5, "{told} conversations followed to their end");
+    place(&mut r, a, x - 45.0, y, z);
+    scene(&mut r, &alice, a, john);
+    // the one she left is free again: he answers whoever comes, in the middle of what would have been his story
+    let (to_bob, _) = told(&mut r, &bob, b, i);
+    assert_eq!([&first["to"], &other["to"], &to_bob["to"]], [&json!(a), &json!(b), &json!(b)], "the page knows whose each is");
+    assert_ne!(first["s"], to_bob["s"]);
+    // back to John: it is the same conversation, and nobody else says anything to her
+    r.say(a, json!({ "t": "bye" }));
+    r.seconds(30.0);
+    let to_alice = alice.events("ev", "say").into_iter().filter(|e| e["to"] == a).count();
+    assert_eq!(to_alice, 1);
 }
 
 #[test]
-fn somebody_one_comes_back_to_remembers_it() {
+fn somebody_asked_for_more_at_once_says_so_and_has_something_new_later() {
     let mut r = room("campus");
     r.campus.as_mut().unwrap().people.curiosity = 0.0; // what they ask: tests/questions.rs
     let (a, ear) = join(&mut r, "Alice");
-    let (b, _) = join(&mut r, "Bob");
-    let i = find(&mut r, |p| p.seated && p.x < -800.0 && p.y < 0.0);
-    let p = &people(&mut r)[i];
-    let (x, y, z, id) = (p.x, p.y, p.z, p.id);
-    let ask = |r: &mut Room, who: u32| {
-        place(r, who, x, y + 60.0, z);
-        r.say(who, json!({ "t": "talk", "n": id }));
-        r.steps(4);
-        let last = spoken(&ear, id).last().unwrap().clone();
-        r.seconds(1.0);
-        last
-    };
-    r.seconds(1.0);
-    let first = ask(&mut r, a);
-    assert!(!LINES.again.contains(&first), "they have never met");
-    assert!(!LINES.again.contains(&ask(&mut r, a)), "and they are still speaking");
+    let (b, other) = join(&mut r, "Bob");
+    let i = at_a_table(&mut r);
+    let again = |lines: &[String]| LINES.again.contains(&lines[0]);
+    let first = told(&mut r, &ear, a, i).1;
+    assert!(!again(&first), "they have never met");
+    finished(&mut r, i);
+    assert!(again(&told(&mut r, &ear, a, i).1), "they have just told her something");
+    assert!(!again(&told(&mut r, &other, b, i).1), "somebody else has never met them");
     r.seconds(60.0);
-    assert!(LINES.again.contains(&ask(&mut r, a)));
-    let story = ask(&mut r, a);
-    let stories = LINES.student.iter().chain(LINES.places.values().flatten()).chain(LINES.hours.values().flatten());
-    assert!(stories.into_iter().any(|s| s[0] == story), "then they tell something: {story}");
-    r.seconds(60.0);
-    assert!(!LINES.again.contains(&ask(&mut r, b)), "somebody else has never met them");
+    let later = told(&mut r, &ear, a, i).1;
+    assert!(!again(&later) && later != first, "{later:?}");
 }
 
 #[test]
-fn a_character_tells_their_story_from_the_first_page_to_each_player() {
+fn a_character_begins_with_the_same_words_for_each_player() {
     let mut r = room("campus");
-    let (a, ear) = join(&mut r, "Alice");
-    let (b, _) = join(&mut r, "Bob");
     let i = find(&mut r, |p| p.name == "Dan l’éclair");
     let p = &people(&mut r)[i];
-    let (x, y, z, id) = (p.x, p.y, p.z, p.id);
-    let stories = &LINES.characters[p.name];
-    for who in [a, b] {
-        let before = spoken(&ear, id).len();
-        for _ in stories.iter().flatten() {
-            place(&mut r, who, x + 50.0, y, z);
-            r.say(who, json!({ "t": "talk", "n": id }));
-            r.seconds(1.0);
-        }
-        assert_eq!(spoken(&ear, id)[before..], stories.concat());
-        r.seconds(15.0);
-    }
+    let (x, y, z) = (p.x, p.y, p.z);
+    let words = ["Alice", "Bob"].map(|name| {
+        let (who, ear) = join(&mut r, name);
+        place(&mut r, who, x + 50.0, y, z);
+        let first = scene(&mut r, &ear, who, i);
+        r.say(who, json!({ "t": "reply", "n": i + 1, "a": 0 }));
+        r.steps(2);
+        assert_eq!(ear.events("pev", "scene").len(), 2, "one's answer has what follows");
+        assert!(ear.events("ev", "say").is_empty(), "and the others do not hear it");
+        [first["s"].clone(), first["a"].clone()]
+    });
+    assert_eq!(words[0], words[1]);
 }
 
 #[test]
 fn no_line_comes_back_before_five_others() {
     for job in [Job::Student, Job::Teacher, Job::Cook] {
         let mut r = room("campus");
-        let (a, ear) = join(&mut r, "Alice");
-        let i = find(&mut r, |p| p.job == job);
-        for k in 0..80 {
-            let p = &people(&mut r)[i];
-            let (x, y, z, id) = (p.x, p.y, p.z, p.id);
-            place(&mut r, a, x + 50.0, y, z);
-            r.say(a, json!({ "t": "talk", "n": id }));
-            r.seconds(if k % 20 == 19 { 60.0 } else { 1.0 });
+        r.campus.as_mut().unwrap().people.curiosity = 0.0; // what they ask, once to each visitor: tests/questions.rs
+        let (i, john) = (find(&mut r, |p| p.job == job), find(&mut r, |p| p.name == "John"));
+        let mut lines = vec![];
+        for _ in 0..80 {
+            // each time a visitor they have never met, who leaves them for somebody else at once
+            let (who, ear) = join(&mut r, "Alice");
+            lines.extend(told(&mut r, &ear, who, i).1);
+            let p = &people(&mut r)[john];
+            let (x, y, z) = (p.x, p.y, p.z);
+            place(&mut r, who, x - 45.0, y, z);
+            scene(&mut r, &ear, who, john);
+            r.remove_player(who, "left");
         }
-        let id = people(&mut r)[i].id;
-        let lines = spoken(&ear, id);
-        assert!(lines.len() >= 60, "{job:?}: {}", lines.len());
+        assert!(lines.len() >= 80, "{job:?}: {}", lines.len());
         for (k, line) in lines.iter().enumerate() {
             assert!(!lines[k.saturating_sub(5)..k].contains(line), "{job:?}: {line}");
         }
@@ -617,7 +613,7 @@ fn the_old_computer_is_within_reach_of_the_place_where_one_comes_back_from_a_gam
 }
 
 #[test]
-fn the_manager_of_the_halls_of_residence_stays_in_his_office_and_lectures_those_who_come_in() {
+fn the_manager_of_the_halls_of_residence_stays_in_his_office_and_looks_at_those_who_come_in() {
     let mut r = room("campus");
     let (a, ear) = join(&mut r, "Alice");
     let i = find(&mut r, |p| p.job == Job::Manager);
@@ -627,15 +623,14 @@ fn the_manager_of_the_halls_of_residence_stays_in_his_office_and_lectures_those_
     };
     let t = r.world.player_trace([x, y, z + 40.0], [x, y, z + 30.0], 0, &[]);
     assert!(!t.startsolid && t.fraction < 1.0, "he stands on the floor");
-    r.steps(64);
-    assert!(spoken(&ear, id).is_empty(), "silent when alone");
     place(&mut r, a, x - 90.0, y - 60.0, z);
-    r.steps(64);
-    assert!(LINES.welcome.contains(&spoken(&ear, id)[0]));
+    r.seconds(2.0);
     let facing = (people(&mut r)[i].yaw - f64::atan2(-60.0, -90.0).to_degrees()).to_radians().cos();
     assert!(facing > 0.95, "he faces the visitor");
     r.seconds(13.0);
-    assert!(LINES.manager.contains(&spoken(&ear, id)[1]));
+    assert!(spoken(&ear, id).is_empty(), "and waits for them to ask");
+    place(&mut r, a, x - 60.0, y - 40.0, z);
+    assert!(scene(&mut r, &ear, a, i)["a"].as_array().unwrap().len() >= 2);
     assert_eq!([people(&mut r)[i].x, people(&mut r)[i].y], [x, y]);
 }
 
@@ -648,7 +643,8 @@ fn each_regular_has_one_place_a_role_and_their_own_conversations() {
     assert_eq!(cast.len(), 15);
     let names = cast.iter().map(|row| row[2].as_str().unwrap()).collect::<HashSet<_>>();
     assert_eq!(names.len(), cast.len());
-    assert_eq!(names, LINES.characters.keys().map(String::as_str).collect());
+    assert_eq!(names, GIF.scenes.people.keys().map(String::as_str).collect());
+    let mut openings = vec![];
     for row in cast {
         let name = row[2].as_str().unwrap();
         assert!(!row[3].as_str().unwrap().is_empty());
@@ -673,15 +669,9 @@ fn each_regular_has_one_place_a_role_and_their_own_conversations() {
         let t = r.world.player_trace([x, y, z + 40.0], [x, y, z + 30.0], 0, &[]);
         assert!(!t.startsolid && t.fraction < 1.0, "{name} stands on the floor");
         place(&mut r, a, x, y, z);
-        let talk = json!({ "t": "talk", "n": id });
-        r.say(a, talk.clone());
-        r.steps(64);
-        let first = &spoken(&ear, id)[0];
-        let story = LINES.characters[name].iter().find(|s| &s[0] == first).unwrap();
-        r.say(a, talk);
-        r.steps(64);
-        let lines = spoken(&ear, id);
-        assert_eq!(lines, story[..2], "{name}");
+        let said = scene(&mut r, &ear, a, id - 1);
+        assert!(!said["s"].as_array().unwrap().is_empty() && !openings.contains(&said["s"]), "{name}");
+        openings.push(said["s"].clone());
     }
 }
 
@@ -701,11 +691,7 @@ fn one_orders_across_the_counter_from_those_who_serve() {
         assert!(across.fraction < 1.0, "{name}: the counter is between them");
         assert!((f64::atan2(cy - y, cx - x) - yaw.to_radians()).cos() > 0.95, "{name} looks at the customers");
         place(&mut r, a, cx, cy, z);
-        r.say(a, json!({ "t": "talk", "n": i + 1 }));
-        r.seconds(1.0);
-        let lines = spoken(&ear, i + 1);
-        assert_eq!(lines.len(), 1, "{name} is within reach");
-        assert_eq!(lines[0], LINES.characters[name][0][0]);
+        scene(&mut r, &ear, a, i); // within reach
     }
     // the two at the bar of the coopé are on the side of the customers, and hear her
     let barmaid = find(&mut r, |p| p.name == "La barmaid");
@@ -723,21 +709,16 @@ fn one_orders_across_the_counter_from_those_who_serve() {
 fn the_knight_of_the_reserve_stands_on_his_own_and_speaks_when_asked() {
     let mut r = room("campus");
     let (a, ear) = join(&mut r, "Alice");
-    assert!(LINES.pairs.is_empty(), "nobody has a partner any more");
     let john = find(&mut r, |p| p.name == "John");
     let p = &people(&mut r)[john];
-    let (x, y, z, name) = (p.x, p.y, p.z, p.name);
+    let (x, y, z) = (p.x, p.y, p.z);
     assert_eq!(sim::campus::place_at(x, y, z), Some("La coopé"));
     place(&mut r, a, x - 45.0, y + 4.0, z);
     r.seconds(20.0);
     assert!(spoken(&ear, john + 1).is_empty(), "he does not talk to himself");
     let p = &people(&mut r)[john];
     assert_eq!([p.x, p.y], [x, y]);
-    r.say(a, json!({ "t": "talk", "n": john + 1 }));
-    r.seconds(1.0);
-    let lines = spoken(&ear, john + 1);
-    assert_eq!(lines.len(), 1);
-    assert!(LINES.characters[name].iter().any(|s| s[0] == lines[0]));
+    scene(&mut r, &ear, a, john);
 }
 
 #[test]
@@ -757,10 +738,10 @@ fn what_is_said_fits_in_a_bubble_and_is_said_in_places_that_exist() {
     assert!([&LINES.places, &LINES.hours, &LINES.between, &LINES.characters].iter().all(|all| all.values().all(|s| !s.is_empty())));
 }
 fn lists(l: &Lines) -> impl Iterator<Item = &String> {
-    [&l.cook, &l.welcome, &l.manager, &l.bump, &l.flee, &l.late, &l.again].into_iter().flatten()
+    [&l.cook, &l.bump, &l.flee, &l.again].into_iter().flatten()
 }
 fn stories(l: &Lines) -> impl Iterator<Item = &Vec<String>> {
-    let by_name = [&l.places, &l.hours, &l.between, &l.characters, &l.pairs].into_iter().flat_map(|all| all.values());
+    let by_name = [&l.places, &l.hours, &l.between, &l.characters].into_iter().flat_map(|all| all.values());
     [&l.student, &l.teacher, &l.chatter].into_iter().chain(by_name).flatten()
 }
 

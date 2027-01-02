@@ -1,0 +1,42 @@
+---
+title: Talking is something one chooses, and some conversations are worth it
+status: ready
+priority: P1
+domain: story
+gpu: no
+assignee: none
+files: client/talk.js, client/people.js, client/quests.js, client/controls.js, client/style.css, crates/server/src/scenes.rs, crates/server/src/people.rs, crates/server/src/town.rs, places/gif/scenes.json, places/gif/lines.json, places/gif/characters.json, places/README.md, tools/check/scenarios.mjs
+after: campus-regulars
+---
+
+**Asked by a collaborator, a former student:** bubbles popped up above people while one was only walking by; what they said was a row of anecdotes without a link; a joke was sometimes cut in the middle.
+
+## What the player will see
+
+A campus where nobody writes on the screen before one goes to them. An ordinary student says one thing, whole, in one press. With a character the picture comes close, they wait, and what one answers changes what comes next, with them or with somebody else.
+
+![The forecourt with nobody speaking, two friends who answer together, an answer to give face to face, and the stories begun in Missions](img/dialogues.webp)
+
+## Done when
+
+- Walking through the campus shows no line that one did not ask for. Only the guide of a newcomer speaks first.
+- One press gives all that somebody has to say. Nothing cuts it but walking away or speaking to somebody else.
+- One conversation at a time: to begin another one ends the first.
+- Each of the fifteen characters has a conversation of their own, in which answers matter. One leaves at any time and finds the same question on coming back.
+- Small stories go from one character to another. Those that one has begun are in **Missions** with what is left to do, and are kept from one visit to the next.
+- To write a conversation, or a place with its own characters, no line of code is needed: a file of the place, its guide in `places/README.md`, and a server that says what is wrong in it.
+- It works on the smallest phone in landscape, and one runs and jumps as before once it is over.
+
+## Where it stands
+
+Everything above is written. The texts were read and accepted by the collaborator who had asked for it.
+
+- **Ordinary people** (`client/people.js`): the bubble grows line after line, as fast as one reads. **Suite** only hurries it. They are not offered again for 45 seconds, except the guide of a newcomer. Two friends answer in the same bubble, each with a dash. What used to begin by itself is gone, with the lines that only served there.
+- **Face to face** (`client/talk.js`, `crates/server/src/scenes.rs`): the camera looks for a side from where neither a wall nor furniture hides the face. While one thinks, they wait; one sees oneself answer.
+- **Six stories** in `places/gif/scenes.json`: the chips of John, the key with the red tape, thirty cents, in two lecture theatres at once, two teachers who wait for each other, the lighter.
+- **Memory**: the browser keeps what one has done (`desupelec.memory`), and tells the server at each arrival. It changes words only. To find it on another device, it needs the accounts and the database: another task.
+- Two pairs of characters had the same face: each has their own now.
+
+Ideas that were left out: lips that move in close-up, a die that one sees roll.
+
+Not explained: once, while trying a first version, running and jumping no longer worked. It could not be reproduced. The scenario `face` runs and jumps after a conversation.

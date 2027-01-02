@@ -535,6 +535,11 @@ html.touch #talk kbd { display: none; }
 #talk .bye { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 12px); right: max(14px, env(safe-area-inset-right, 0px)); min-height: 44px; padding: 8px 18px; border: 0; border-radius: 999px; background: rgba(15, 13, 9, .6); color: #fff; font-size: 15px; font-weight: 600; }
 #talk .note { position: absolute; top: calc(env(safe-area-inset-top, 0px) + 14px); left: 50%; transform: translate(-50%, -12px); margin: 0; padding: 9px 20px; border-radius: 999px; background: rgba(15, 13, 9, .72); color: #ffd68a; font-size: 15px; font-weight: 650; white-space: nowrap; opacity: 0; transition: opacity .35s, transform .35s; }
 #talk .note.on { opacity: 1; transform: translate(-50%, 0); }
+@media (max-height: 340px) { /* the smallest phones */
+  #talk .says { left: 20px; width: 52vw; }
+  #talk .replies { width: 38vw; bottom: 12px; gap: 6px; }
+  #talk .replies button { min-height: 44px; padding: 5px 12px; font-size: 15px; }
+}
 html.facing #hud, html.facing #touchZones, html.facing #touchPad, html.facing #labels, html.facing #clickToPlay, html.facing #gameNotice, html.facing #answers, html.facing #guideHint { display: none !important; }
 
 /* ------------------------------------------------ what one answers (answers.js) */

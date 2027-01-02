@@ -233,3 +233,10 @@ test('what is told again after a cut counts once, and one knows how long ago it 
   assert.deepEqual(newsOf({ tk: 228, pev: [kill, won, spawn] }, 90), [{ ev: won, late: 1000 }, { ev: spawn, late: 0 }]);
   assert.deepEqual(newsOf({ tk: 228 }, 90), []);
 });
+
+test('what a message says is never lost to its number', () => {
+  const link = new Link();
+  assert.throws(() => link.keep({ t: 'remind', k: ['a'] }), /remind/);
+  assert.ok(link.keep({ t: 'remind', facts: ['a'] }));
+  assert.deepEqual(link.kept[0].m, { t: 'remind', facts: ['a'], k: 1 });
+});

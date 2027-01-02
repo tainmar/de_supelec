@@ -524,5 +524,5 @@ $('campusBtn').dataset.there = '';
 if ('asked' in $('campusBtn').dataset && !$('lobby').classList.contains('hidden')) $('campusBtn').click();
 
 // Debug hook for testing (state is client-side only; the server stays authoritative).
-if (params.get('debug') === '1') window.__S = Object.assign(S, { leaveOut, people, guide, offer, answers, quests, effects, renderer, composer, camera, setCameraFrom, settings, quality, sharpness });
+if (params.get('debug') === '1') window.__S = Object.assign(S, { leaveOut, people, guide, offer, answers, facing, quests, effects, renderer, composer, camera, setCameraFrom, settings, quality, sharpness });
 if (window.__S) Object.defineProperty(window.__S, 'foot', { get: () => S.games.get('football') }); // what the checks look at

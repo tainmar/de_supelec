@@ -943,13 +943,13 @@ export const SCENARIOS = {
     assert.deepEqual(heard.filter((l) => !/^(Aïe|Hé|Eh|Oh|Pardon|Attention|Doucement)/.test(l)), [], 'nobody speaks unless one goes to them');
 
     // beside them, looking at them, from where the button offers it
-    const go = async (name) => {
+    const go = async (name, before = null) => {
       const p = (await phone.ask()).people.find((p) => p.name === name);
       for (let a = 0; a < 360; a += 45) {
         const [x, y] = [Math.cos(a * Math.PI / 180), Math.sin(a * Math.PI / 180)];
         await phone.stand([p.at[0] + x * 62, p.at[1] + y * 62, p.at[2] + 1], a + 180).catch(() => {});
         await phone.frames(20);
-        if (await phone.visible('.t-action') && (await text(phone, '.t-action')).includes(name)) { await phone.tap('.t-action'); await phone.until(() => document.getElementById('talk').checkVisibility(), { seconds: 3 }); return; }
+        if (await phone.visible('.t-action') && (await text(phone, '.t-action')).includes(name)) { await before?.(); await phone.tap('.t-action'); await phone.until(() => document.getElementById('talk').checkVisibility(), { seconds: 3 }); return; }
       }
       throw new Error(`${name} is not offered`);
     };
@@ -1007,15 +1007,31 @@ export const SCENARIOS = {
     await phone.seconds(1.5);
     assert.equal(await read(), 'over');
 
-    // free again: one runs, and one jumps
-    await phone.stand([30, -1700, 238], 90);
-    await phone.seconds(0.5);
+    // free again: one runs, and one jumps. First with a thumb that never left the stick, then with keys pressed at once
+    const fast = () => phone.page.evaluate(() => Math.hypot(...window.__S.pred.velocity.slice(0, 2))), open = [30, -1700, 238], twice = async (selector) => { const at = await phone.middle(selector); for (let i = 0; i < 2; i++) { await phone.down(9, ...at); await phone.frames(3); await phone.up(9); await phone.frames(4); } };
+    await go('Celle qui court', () => phone.down(1, phone.width * 0.2, phone.height * 0.65));
     await phone.stick(0, 1);
+    await phone.seconds(0.5);
+    await twice('#talk .bye');
+    assert.ok(!await phone.visible('#talk') && !await phone.visible('#plan'), '« Partir » answers, and a second tap does not open the plan under it');
+    await phone.stand(open, 90);
+    await phone.seconds(0.5);
+    const walk = await fast();
     await phone.tap('.t-sprint');
     await phone.seconds(1);
-    const speed = await phone.page.evaluate(() => Math.hypot(...window.__S.pred.velocity.slice(0, 2)));
-    assert.ok(speed > 300, `${speed.toFixed(0)} units per second in a sprint`);
+    const speed = await fast();
+    assert.ok(walk > 150 && walk < 250 && speed > 300, `${walk.toFixed(0)} units per second, ${speed.toFixed(0)} in a sprint`);
     await phone.stick();
+    await go('Celle qui court');
+    await phone.seconds(0.5);
+    await phone.page.keyboard.press('Escape');
+    await phone.stand(open, 90);
+    for (const k of ['ShiftLeft', 'KeyW']) { await phone.page.keyboard.down(k); await phone.frames(2); }
+    await phone.seconds(1);
+    const keyed = await fast();
+    for (const k of ['ShiftLeft', 'KeyW']) await phone.page.keyboard.up(k);
+    assert.ok(keyed > 300, `${keyed.toFixed(0)} units per second with the keys`);
+    await phone.seconds(0.5);
     const floor = (await phone.at())[2];
     const [x, y] = await phone.middle('.t-jump');
     await phone.down(3, x, y); await phone.frames(12);

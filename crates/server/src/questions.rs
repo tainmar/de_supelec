@@ -89,6 +89,8 @@ pub struct Visit {
     /// what they said or did that somebody may speak of: scenes.rs
     pub(crate) facts: BTreeSet<&'static str>,
     pub(crate) talk: Option<Talk>,
+    /// the last conversation they went to: with whom, how it began and when
+    pub(crate) began: Option<(usize, &'static str, f64)>,
     /// how each conversation last began
     pub(crate) heard: BTreeMap<usize, &'static str>,
     /// the conversations they walked away from

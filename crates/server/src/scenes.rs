@@ -9,6 +9,8 @@ use std::collections::{BTreeMap, BTreeSet};
 
 /// The most that one may answer: under one thumb, on a phone held sideways.
 const MOST: usize = 3;
+/// Somebody asked twice within this was asked once: a finger taps twice, and the network keeps both.
+const TWICE: f64 = 1500.0;
 /// How long they stay turned to whoever thinks about an answer.
 const PATIENT: f64 = 120_000.0;
 
@@ -203,9 +205,16 @@ impl People {
     pub(crate) fn open_scene(&mut self, player: u32, i: usize) {
         let Some(scene) = self.town.scenes.people.get(self.all[i].name) else { return };
         let visit = self.visits.entry(player).or_default();
-        let at = visit.left.remove(&i).or_else(|| scene.start(&visit.facts));
+        // what they have just been told may have changed how it starts
+        let again = visit.began.filter(|(person, _, when)| *person == i && self.time - when < TWICE).map(|(_, at, _)| at);
+        if let Some(Talk { person, at }) = visit.talk.take() {
+            visit.left.insert(person, at);
+        }
+        let waits = visit.left.remove(&i);
+        let at = again.or(waits).or_else(|| scene.start(&visit.facts));
         if let Some(at) = at {
             visit.heard.insert(i, at);
+            visit.began = Some((i, at, self.time));
             self.only_with(player, &[i]);
             self.play(player, i, at);
         }
@@ -265,6 +274,7 @@ impl People {
         let Some(step) = self.town.scenes.people.get(self.all[i].name).and_then(|s| s.steps.get(talk.at)) else { return false };
         match step.answers.iter().filter(|a| a.when.is_met(&visit.facts)).take(MOST).nth(choice) {
             Some(answer) => {
+                visit.began = None;
                 let k = random::whole(&self.chance, answer.to.len());
                 self.play(player, i, &answer.to[k]);
             }
@@ -276,6 +286,7 @@ impl People {
     /// They walk away: the conversation waits for them there.
     pub fn leave_scene(&mut self, player: u32) {
         let Some(visit) = self.visits.get_mut(&player) else { return };
+        visit.began = None;
         if let Some(Talk { person, at }) = visit.talk.take() {
             visit.left.insert(person, at);
             self.all[person].answer = self.time;

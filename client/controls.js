@@ -6,7 +6,7 @@ import { BTN, PLAYER_MINS, RULES, TICK_DT, VIEW_DUCK, WEAPONS } from '/shared/co
 import { hasShield } from '/shared/sim.js';
 import { assistStep, assistTarget, AutoFire, lookGain, nextShot, repeatTrigger, targetOnRay } from '/shared/touch-assist.js';
 import { BUY_LIST, renderScoreboard } from './hud.js';
-import { noDefault, TouchControls } from './touch.js';
+import { clickAlways, noDefault, TouchControls } from './touch.js';
 import { LISTS, listsOf, watchable, YEARS } from '/shared/lists.js';
 import { drawSafetySlide } from './render/safety.js';
 import { Offer } from './press.js';
@@ -74,7 +74,7 @@ export function unlockPointer() {
   clearTimeout(S.lockTimer);
   S.lockPending = S.lockWanted = false;
   held.tap = false;
-  touch.reset();
+  touch.rest();
   if (document.pointerLockElement) document.exitPointerLock();
   updateClickToPlay();
 }
@@ -89,6 +89,12 @@ export function pauseGame() {
     $('leaveBtn').textContent = S.stroll ? 'Quitter le campus' : 'Quitter la partie et revenir sur le campus';
     showScreen('pauseMenu');
   }
+}
+
+function press(e) {
+  if (!GAME_KEYS.has(e.code)) return;
+  keys.add(e.code);
+  if (e.code.startsWith('Control') || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
 }
 
 function cycleWeapon(dir) {
@@ -144,7 +150,15 @@ export const offer = new Offer(); // what the button of the moment says on the c
 export const facing = new FaceToFace($('talk'), {
   send: sendSurely, world: () => S.world, solids: (at, reach) => solidsAround(S.map.entities, at, reach), tick: () => audio.ui(),
   me: () => (S.pred ? { pos: S.renderOrigin ?? S.pred.origin, body: S.self } : null),
-  enter() { hud.forget(); keys.clear(); held.buttons = held.clicks = 0; held.tap = false; answers.close(); unlockPointer(); S.faceTo = { pos: facing.who.pos, until: Infinity }; },
+  enter() {
+    hud.forget(); answers.close();
+    if (S.chatOpen) closeChat(false); // opened while the first word was on its way
+    if (anyMenuOpen()) showScreen(null);
+    keys.delete('KeyE'); keys.delete('Space'); // they read on. The others are still held once it is over
+    held.buttons = held.clicks = 0;
+    unlockPointer();
+    S.faceTo = { pos: facing.who.pos, until: Infinity };
+  },
   left() { S.faceTo = null; if (S.connected && !anyMenuOpen()) lockPointer(); },
 });
 export const answers = new Answers($('answers'), (n, a) => { audio.ui(); sendSurely({ t: 'reply', n, a }); }); // to a student who asks something
@@ -152,7 +166,7 @@ let pressed = null; // { action, mate }: what the thumb that is on it came for
 
 // What a press of that button means now, or null.
 function meant() {
-  if (!S.pred || anyMenuOpen()) return null;
+  if (!S.pred || anyMenuOpen() || facing.justOver()) return null;
   return S.stroll ? offer.pressed(performance.now()) : availableAction(S.pred);
 }
 
@@ -326,6 +340,7 @@ function useCampus(action) {
   else if (action === 'pizza') sendSurely({ t: 'pizza' });
   else if (action === 'talk') {
     if (people.tells(S.person)) { people.hurry(S.person); return true; }
+    facing.wants = S.person.id;
     sendSurely({ t: 'talk', n: S.person.id });
     S.faceTo = { pos: S.person.pos, until: performance.now() + 1500 };
   } else return false;
@@ -532,7 +547,7 @@ export function startControls() {
 
   document.addEventListener('keydown', (e) => {
     if (!S.connected || S.games.taken || facing.key(e)) return;
-    if (facing.on) return;
+    if (facing.on) { if (e.code !== 'KeyE' && e.code !== 'Space') press(e); return; }
     if (S.chatOpen) {
       if (e.code === 'Escape') { $('chatInput').value = ''; closeChat(false); e.preventDefault(); }
       return;
@@ -574,10 +589,7 @@ export function startControls() {
     }
     if (anyMenuOpen() && !S.buyOpen) return;
     if (e.code === 'Escape' && S.playingFree) { e.preventDefault(); pauseGame(); return; }
-    if (GAME_KEYS.has(e.code)) {
-      keys.add(e.code);
-      if (e.code.startsWith('Control') || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
-    }
+    press(e);
     if (e.repeat) return;
     if (e.code === LAYOUTS[layout].team && !S.stroll) { openTeamMenu(); return; }
     const choice = /^(?:Digit|Numpad)([1-3])$/.exec(e.code);
@@ -623,10 +635,12 @@ export function startControls() {
   window.addEventListener('pointerdown', (e) => {
     if (!params.has('touch')) setTouchMode(e.pointerType !== 'mouse');
     if (!S.touch) return;
+    if (facing.justOver() && e.target.closest('[data-t="map"]')) e.stopPropagation(); // it lies under « Partir »
     if (S.chatOpen && !e.target.closest('#chatLine')) closeChat(false);
     if (!e.target.closest('[data-t="score"]')) $('scoreboard').classList.add('hidden');
   }, true);
   window.addEventListener('pointerup', () => { if (S.touch && S.connected) audio.init(); }, true); // iOS suspends audio in the background
+  clickAlways();
 
   $('slots').addEventListener('pointerdown', (e) => {
     const el = e.target.closest('[data-slot]');

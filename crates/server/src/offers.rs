@@ -119,6 +119,9 @@ impl Room {
     pub fn drop_offers(&mut self, id: u32, why: &str) {
         let Some(p) = self.players.get_mut(&id) else { return };
         let (name, mine) = (p.name.clone(), p.offer.take());
+        if mine.is_some() {
+            became(p, "", "over"); // their own doing: the page only stops waiting
+        }
         if let Some(other) = mine.and_then(|o| self.players.get_mut(&o.to)) {
             other.tell(json!({ "e": "unoffer", "p": id }));
         }

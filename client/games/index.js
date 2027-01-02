@@ -122,15 +122,15 @@ export class Games {
     const g = this.all.get(name);
     if (this.lent.has(name) && (g.playing || g.opening)) return; // whatever a game that has failed still says of itself
     if (g && !this.out.has(name)) {
-      this.leave('other');
+      this.stop();
       this.init();
       if (this.lent.has(name)) { g.play(code ?? undefined); return; }
     }
     this.host.toast('Impossible de jouer pour le moment.'); // it could not be downloaded, or it has failed since one came
   }
 
-  // The game one may start from this place of the campus, if any.
-  near(at) { for (const [name, g] of this.all) if (this.lent.has(name) && !g.playing && g.near?.(at)) return name; return null; }
+  // The game one may start from this place of the campus, if any. None while one opens: it would open on top of it.
+  near(at) { if (!this.busy) for (const [name, g] of this.all) if (this.lent.has(name) && !g.playing && g.near?.(at)) return name; return null; }
   label(name) { return this.all.get(name).label(); }
 
   // Somebody starts a game somewhere ({ g, code, n } from the server): what to tell, or null when it is of no use here.

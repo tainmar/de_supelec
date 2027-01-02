@@ -598,6 +598,7 @@ html:not(.campus) #presentHint, html.touch #presentHint { display: none; }
 #presentList .me b { color: #8fd48f; }
 #presentList .games { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 0 4px; }
 html:has(#presentMenu:not(.hidden)) #toast { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 8px); } /* not over its buttons */
+html:has(#presentMenu:not(.hidden)):has(#gameNotice:not(.hidden)) #toast { top: 124px; } /* nor over the offer it speaks of */
 #presentMenu .row { flex-wrap: wrap; }
 .exampanel { width: min(720px, 100%); }
 #examBody { display: flex; flex-direction: column; gap: 14px; }

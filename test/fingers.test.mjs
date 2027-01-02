@@ -4,7 +4,7 @@ import { registerHooks } from 'node:module';
 import { test } from 'node:test';
 
 registerHooks({ resolve: (name, context, next) => next(/^\/shared\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) });
-const { TouchControls } = await import('../client/touch.js'), { BTN } = await import('../shared/constants.js');
+const { TouchControls, clickAlways } = await import('../client/touch.js'), { BTN } = await import('../shared/constants.js');
 
 function phone(watching = () => false) {
   const listeners = {}, listen = (type, f) => { (listeners[type] ??= []).push(f); };
@@ -75,4 +75,53 @@ test('nobody walks alone: neither after the background, nor when the phone forgo
   p.down(1, 'move', 100, 300, 0); p.move(1, 100, 250, 20);
   p.touch.rest(); p.touched({}, {}); // the other thumb, on the way out
   assert.ok(p.touch.take() & BTN.FORWARD);
+});
+
+// A page with two buttons and the stick, and what a browser says of fingers. Each one: [name, where].
+function page() {
+  const listeners = {}, clicks = [];
+  const thing = (name) => { const el = { name, closest: () => (name === 'stick' ? null : el), contains: (o) => o === el, dispatchEvent: (e) => clicks.push([name, e.clientX, e.clientY]) }; return el; };
+  const things = { stick: thing('stick'), bye: thing('bye'), other: thing('other') }, on = new Map();
+  globalThis.window = null;
+  globalThis.MouseEvent = class { constructor(type, init) { Object.assign(this, init, { type }); } };
+  globalThis.document = { addEventListener: (type, f) => { (listeners[type] ??= []).push(f); }, elementFromPoint: (x) => (x < 300 ? things.stick : x < 600 ? things.bye : things.other) };
+  clickAlways();
+  const send = (type, touches, more = {}) => {
+    const e = { type, target: touches[0].target, touches: [...on.values()], changedTouches: touches, cancelable: true, defaultPrevented: false, preventDefault() { e.defaultPrevented = true; }, ...more };
+    listeners[type].forEach((f) => f(e));
+    return e.defaultPrevented;
+  };
+  return {
+    clicks,
+    down(id, name, x, more) { const t = { identifier: id, target: things[name], clientX: x, clientY: 50 }; on.set(id, t); send('touchstart', [t], more); },
+    // named: every finger that leaves is named in each event, as some browsers do
+    up(ids, { named = false, to } = {}) {
+      const gone = ids.map((id) => { const t = on.get(id); on.delete(id); return { ...t, clientX: to ?? t.clientX }; });
+      return gone.map((t) => send('touchend', named ? [t, ...gone.filter((o) => o !== t)] : [t]));
+    },
+  };
+}
+
+test('a button answers once with a thumb on the stick, whichever finger leaves first, and says where it was touched', () => {
+  const ways = [[[2], [1]], [[1], [2]], [[1, 2]], [[2, 1]]];
+  for (const way of ways) for (const named of [false, true]) {
+    const p = page();
+    p.down(1, 'stick', 100); p.down(2, 'bye', 400);
+    for (const ids of way) p.up(ids, { named });
+    assert.deepEqual(p.clicks, [['bye', 400, 50]], `lifted ${JSON.stringify(way)}`);
+  }
+});
+
+test('a finger alone, one that slides off and a button that answers by itself are left to the browser', () => {
+  const p = page();
+  p.down(1, 'bye', 400);
+  assert.deepEqual(p.up([1]), [false], 'the browser makes its own click');
+  p.down(1, 'stick', 100); p.down(2, 'bye', 400);
+  p.up([2], { to: 700 });
+  p.down(2, 'other', 700, { defaultPrevented: true }); // football: it clicks when the finger leaves
+  p.up([2]); p.up([1]);
+  assert.deepEqual(p.clicks, []);
+  p.down(1, 'bye', 400);
+  assert.deepEqual(p.up([1]), [false], 'alone again');
+  assert.deepEqual(p.clicks, []);
 });

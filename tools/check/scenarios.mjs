@@ -943,13 +943,13 @@ export const SCENARIOS = {
     assert.deepEqual(heard.filter((l) => !/^(Aïe|Hé|Eh|Oh|Pardon|Attention|Doucement)/.test(l)), [], 'nobody speaks unless one goes to them');
 
     // beside them, looking at them, from where the button offers it
-    const go = async (name, before = null) => {
+    const go = async (name, before = null, press = () => phone.tap('.t-action')) => {
       const p = (await phone.ask()).people.find((p) => p.name === name);
       for (let a = 0; a < 360; a += 45) {
         const [x, y] = [Math.cos(a * Math.PI / 180), Math.sin(a * Math.PI / 180)];
         await phone.stand([p.at[0] + x * 62, p.at[1] + y * 62, p.at[2] + 1], a + 180).catch(() => {});
         await phone.frames(20);
-        if (await phone.visible('.t-action') && (await text(phone, '.t-action')).includes(name)) { await before?.(); await phone.tap('.t-action'); await phone.until(() => document.getElementById('talk').checkVisibility(), { seconds: 3 }); return; }
+        if (await phone.visible('.t-action') && (await text(phone, '.t-action')).includes(name)) { await before?.(); await press(); await phone.until(() => document.getElementById('talk').checkVisibility(), { seconds: 3 }); return; }
       }
       throw new Error(`${name} is not offered`);
     };
@@ -1022,9 +1022,19 @@ export const SCENARIOS = {
     const speed = await fast();
     assert.ok(walk > 150 && walk < 250 && speed > 300, `${walk.toFixed(0)} units per second, ${speed.toFixed(0)} in a sprint`);
     await phone.stick();
-    await go('Celle qui court');
+    // the thumb of the stick may leave first, and one may have opened the plan while the first word was on its way
+    await go('Celle qui court', () => phone.down(1, phone.width * 0.2, phone.height * 0.65));
+    await phone.seconds(0.5);
+    await phone.down(9, ...await phone.middle('#talk .bye')); await phone.frames(3);
+    await phone.up(1); await phone.frames(3); await phone.up(9); await phone.frames(3);
+    assert.ok(!await phone.visible('#talk'), '« Partir » does not answer when the other thumb leaves first');
+    assert.ok(!await phone.visible('.t-action'), 'a button that does not answer yet is not shown');
+    await phone.seconds(0.6); await sleep(350); await phone.frames(3);
+    assert.ok((await text(phone, '.t-action')).includes('Celle qui court'));
+    await go('Celle qui court', () => phone.page.keyboard.press('KeyN'), () => phone.page.keyboard.press('KeyE'));
     await phone.seconds(0.5);
     await phone.page.keyboard.press('Escape');
+    assert.ok(!await phone.visible('#plan'), 'the plan is back over the walk');
     await phone.stand(open, 90);
     for (const k of ['ShiftLeft', 'KeyW']) { await phone.page.keyboard.down(k); await phone.frames(2); }
     await phone.seconds(1);
@@ -1238,10 +1248,15 @@ export const SCENARIOS = {
       assert.ok(!await phone.visible('#examMenu'));
 
       await phone.stand(pc.at, pc.yaw); await phone.seconds(0.5);
-      await twice(pause);
-      assert.ok(await phone.visible('#pcMenu') && await phone.page.evaluate(() => window.__S.stroll && window.__S.connected), `two taps ${pause} s apart start a match`);
-      await phone.tap('#pcClose');
-      await phone.frames(5);
+      for (const thumb of [false, true]) { // or with the other thumb on the stick
+        if (thumb) await phone.down(1, phone.width * 0.2, phone.height * 0.65);
+        await twice(pause);
+        assert.ok(await phone.visible('#pcMenu') && await phone.page.evaluate(() => window.__S.stroll && window.__S.connected && !document.getElementById('createBtn').disabled), `two taps ${pause} s apart start a match${thumb ? ', with a thumb on the stick' : ''}`);
+        await phone.tap('#pcClose');
+        await phone.frames(5);
+        assert.ok(!await phone.visible('#pcMenu'), 'the way out does not answer');
+        if (thumb) await phone.up(1);
+      }
     }
   },
 

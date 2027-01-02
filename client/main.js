@@ -363,7 +363,7 @@ S.games = new Games({
     held.buttons = held.clicks = 0;
     showScreen(null);
     unlockPointer();
-    $('plan').classList.add('hidden');
+    radar.close();
     $('scoreboard').classList.add('hidden');
   },
   left(message) {

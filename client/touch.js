@@ -15,19 +15,34 @@ export function noDefault(e) { if (e.cancelable) e.preventDefault(); }
 export function onTap(button, f) {
   button.addEventListener('touchend', (e) => {
     noDefault(e); // or the click would come too, when there is one
-    const { clientX, clientY } = e.changedTouches[0];
+    const { clientX, clientY } = [...e.changedTouches].find((t) => button.contains(t.target)); // another one may leave at the same time
     if (button.contains(document.elementFromPoint(clientX, clientY))) f();
   }, { passive: false });
   button.addEventListener('click', f);
 }
 
-// The same for every other button of the page: what comes up while one walks finds a thumb on the stick, and its way out must answer.
+// The same for every other button of the page: what comes up while one walks finds a thumb on the stick, and its way out must answer,
+// whichever of the two leaves first. The click says where the finger is, as one of the browser: a menu that has just come up does not
+// take the second tap of a finger that is still there (lobby.js).
 export function clickAlways() {
+  const ours = new Map(); // finger -> the button it came down on
+  let several = false; // since the first finger of those on the screen: the browser makes no click for any of them
+  document.addEventListener('touchstart', (e) => {
+    several = e.touches.length > 1;
+    if (!several) ours.clear();
+    const button = e.target.closest?.('button');
+    if (button && !e.defaultPrevented) for (const t of e.changedTouches) if (button.contains(t.target)) ours.set(t.identifier, button); // the others answer by themselves
+  }, { passive: true });
+  document.addEventListener('touchcancel', (e) => { for (const t of e.changedTouches) ours.delete(t.identifier); });
   document.addEventListener('touchend', (e) => {
-    const button = e.target.closest?.('button:not([data-t])'), { clientX, clientY } = e.changedTouches[0];
-    if (!button || !e.touches.length || !e.cancelable || e.defaultPrevented || !button.contains(document.elementFromPoint(clientX, clientY))) return;
-    e.preventDefault();
-    button.click();
+    for (const { identifier, target, clientX, clientY } of e.changedTouches) {
+      if (!e.target.contains(target)) continue; // two that leave at once: each has its own event, some browsers name both in each
+      const button = ours.get(identifier);
+      ours.delete(identifier);
+      if (!button || !several || button.disabled || !e.cancelable || e.defaultPrevented || !button.contains(document.elementFromPoint(clientX, clientY))) continue;
+      e.preventDefault();
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, view: window, detail: 1, clientX, clientY }));
+    }
   }, { passive: false });
 }
 

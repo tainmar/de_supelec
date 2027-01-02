@@ -148,21 +148,27 @@ export class Radar {
     this.view.reset();
   }
 
+  // Something else takes the screen. A finger that was opening it does not any more.
+  close() {
+    if (!this.large.classList.contains('hidden')) this.toggle();
+    this.tap = null;
+  }
+
   // button: the element that takes the fingers, laid over the plan while it is open. Only a tap opens it: a thumb that
   // comes down there to walk slides away, and the controls (touch.js) take it over.
   touch(button) {
     const down = new Map(), at = (e) => { const r = this.large.getBoundingClientRect(); return [(e.clientX - r.left) / r.width, (e.clientY - r.top) / r.height]; };
     window.addEventListener('resize', () => { this.measured = null; });
-    let tap = null; // { x, y, t } of a finger that may still be a tap
+    this.tap = null; // { x, y, t } of a finger that may still be a tap
     button.addEventListener('pointerdown', (e) => {
       if (!this.large.classList.contains('hidden')) { e.stopPropagation(); e.preventDefault(); } // the fingers on the large plan are its own
-      tap = down.size ? null : { x: e.clientX, y: e.clientY, t: e.timeStamp };
+      this.tap = down.size ? null : { x: e.clientX, y: e.clientY, t: e.timeStamp };
       down.set(e.pointerId, at(e));
     });
     document.addEventListener('pointermove', (e) => {
       if (!down.has(e.pointerId)) return;
-      if (tap && Math.hypot(e.clientX - tap.x, e.clientY - tap.y) < 10) return; // a finger always rolls a little
-      tap = null;
+      if (this.tap && Math.hypot(e.clientX - this.tap.x, e.clientY - this.tap.y) < 10) return; // a finger always rolls a little
+      this.tap = null;
       if (this.large.classList.contains('hidden')) return;
       const from = [...down.values()].slice(0, 2);
       down.set(e.pointerId, at(e));
@@ -171,8 +177,8 @@ export class Radar {
     for (const end of ['pointerup', 'pointercancel']) {
       document.addEventListener(end, (e) => {
         if (!down.delete(e.pointerId)) return;
-        if (end === 'pointerup' && tap && e.timeStamp - tap.t < 400) this.toggle();
-        tap = null;
+        if (end === 'pointerup' && this.tap && e.timeStamp - this.tap.t < 400) this.toggle();
+        this.tap = null;
       });
     }
   }

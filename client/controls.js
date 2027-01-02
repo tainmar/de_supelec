@@ -154,6 +154,8 @@ export const facing = new FaceToFace($('talk'), {
     hud.forget(); answers.close();
     if (S.chatOpen) closeChat(false); // opened while the first word was on its way
     if (anyMenuOpen()) showScreen(null);
+    radar.close();
+    $('scoreboard').classList.add('hidden');
     keys.delete('KeyE'); keys.delete('Space'); // they read on. The others are still held once it is over
     held.buttons = held.clicks = 0;
     unlockPointer();
@@ -353,7 +355,7 @@ function serviceAction(st) { return S.cafe.action(st, S, serverNow()) ?? S.doors
 // What the contextual button does here, if anything.
 export function availableAction(st) {
   const g = S.game;
-  if (!g || (g.ph !== 'live' && g.ph !== 'warmup')) return null;
+  if (!g || (g.ph !== 'live' && g.ph !== 'warmup') || facing.justOver()) return null; // no button before it answers
   if (g.ph === 'warmup' || st.onground === -1) return serviceAction(st) ?? campusAction(st);
   if (S.team === T && st.slots[5] && S.world.inBombTarget(st.origin)) return 'plant';
   if (S.team === CT && g.b.s === 'planted') {

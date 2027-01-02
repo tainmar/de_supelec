@@ -164,6 +164,7 @@ impl Room {
             let Some(p) = self.players.get_mut(&id).filter(|p| p.alive) else { continue };
             if g.kind == FLASHBANG {
                 if let Some(blind) = exposure(&self.world, pos, p) {
+                    p.blind_until = self.time + blind["hold"].as_f64().unwrap_or(0.0) * 1000.0 + blind["fade"].as_f64().unwrap_or(0.0) * 500.0;
                     p.tell(blind);
                 }
                 continue;

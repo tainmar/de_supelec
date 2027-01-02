@@ -70,7 +70,7 @@ export function launch({ gpu = false, place = 0 } = {}) {
 
 export class Phone {
   // query: as in the address of the page. sharp: pixels drawn per point of the screen. newcomer: nobody has shown them around yet.
-  static async open(browser, server, { query = '', width = 844, height = 390, sharp = 1, quality = 'medium', touch = true, newcomer = false } = {}) {
+  static async open(browser, server, { query = '', width = 844, height = 390, sharp = 1, quality = 'medium', touch = true, newcomer = false, bots = 'none' } = {}) {
     const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: sharp, isMobile: touch, hasTouch: touch, locale: 'fr-FR' });
     const page = await context.newPage(), phone = new Phone();
     Object.assign(phone, { context, page, server, width, height, fingers: new Map(), problems: [], bytes: 0, requests: 0, coming: new Set() });
@@ -89,6 +89,7 @@ export class Phone {
     await page.addInitScript(inject, { seed: server.seed });
     await page.addInitScript((q) => { if (!q || sessionStorage.checked) return; sessionStorage.checked = 1; localStorage.setItem('desupelec.graphics', q); localStorage.setItem('desupelec.settings', JSON.stringify({ quality: q === 'high' ? 'high' : 'low' })); }, quality);
     await page.addInitScript(() => localStorage.setItem('umami.disabled', '1')); // a test is not a visitor
+    await page.addInitScript((b) => { localStorage.setItem('desupelec.bots', b); }, bots); // nobody else in a match, unless asked for
     if (!newcomer) await page.addInitScript(() => localStorage.setItem('desupelec.guide', 'over'));
     await page.goto(`${server.url}/?debug=1${query && '&' + query}`);
     return phone;

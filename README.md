@@ -46,7 +46,7 @@ Janet hosts welcomes, performances and one lecture on electrical safety. Press *
 
 ### Quests
 
-- **Gagner un match de Counter-Supélec**: be in the team that wins a match (16 rounds) at the old computer, after at least 8 rounds in that team against someone who was not away.
+- **Gagner un match de Counter-Supélec**: be in the team that wins a match (16 rounds) at the old computer, after at least 8 rounds in that team against somebody, not the computer, who was not away.
 - **Gagner un match de foot**: be in the team that wins a football match in the Cratère, after playing at least the length of a half (2 minutes) of it. Beating the computer counts.
 - **Gagner le Trophée Ricard**: be in the team that wins a [relay](#trophée-ricard), after at least six sips of one's own. Beating the computer counts.
 - **Valider le tronc commun**: get more than 10/20 in each of the 8 exams. Press **E** in Mesny, Ferrié, Blondel or Boucherot to sit one. Each exam has 10 multiple-choice questions out of 15, 2 points each, nothing taken off for a mistake, as many attempts as needed. The correction comes with the grade.
@@ -125,9 +125,11 @@ On the campus and in a match, someone who touches nothing (keyboard, mouse, scre
 
 The match game is not in the menu: it is on the old computer in the BDE (student union) room. Sit down in front of it with **E**. When you leave the match, you are back in front of the computer. An invite link still opens the match directly, and so does `/?cs`.
 
-1. On the computer, choose a map under **Carte** (École or Résidences, see [Editing the map](#editing-the-map)), then **Créer une partie** (create a game).
+1. On the computer, choose a map under **Carte** (École or Résidences, see [Editing the map](#editing-the-map)) and who takes the free places under **Places libres**, then **Créer une partie** (create a game).
 2. Copy the invite link (`/?r=CODE`) and send it. The others can also type the code, or pick the game under **Parties en cours** (games in progress) on the computer. Every game is listed there for all visitors, except those created with the **Partie privée** (private game) box. Everyone on the campus or in another match is also told when a game is created, private ones aside.
 3. Choose a team: up to 6 players a side, 12 in a game. The match starts as soon as there is at least one player on each side (until then it is the warmup: players respawn and have $16,000).
+
+The computer fills the free places, up to five a side, so that one can play alone. Three levels (*Ordinateur, tranquille*, *sérieux* or *sans pitié*), or nobody (*Vides, entre amis*). Whoever joins takes the place of one of them. They are called Ampère, Fourier or Thévenin, and the scores say **Ordi** where the others have their ping. They go by ways computed ahead, buy, attack and defend the two sites, plant, defuse and miss. They only know what a player would see or hear (`crates/server/src/bots.rs`).
 
 | Key | Action |
 |---|---|
@@ -195,7 +197,7 @@ DATABASE_URL=postgres://user:password@localhost/game cargo run -p server
 TEST_DATABASE_URL=postgres://user:password@localhost/game cargo test   # otherwise the tests of accounts do nothing
 ```
 
-What someone signed in achieves is kept there too: their quests follow them to another device, and **Classements** ranks the 20 best at Counter-Supélec (wins, then kills), football (wins, then goals, matches against the computer included) and exams (average over the 8 subjects). A match counts for those who played enough of it to deserve the quest, winners or not. What was achieved before reserving a nickname stays in the browser: the server has no proof of it.
+What someone signed in achieves is kept there too: their quests follow them to another device, and **Classements** ranks the 20 best at Counter-Supélec (wins, then kills), football (wins, then goals, matches against the computer included) and exams (average over the 8 subjects). A match counts for those who played enough of it to deserve the quest, winners or not; one against the computer alone does not. What was achieved before reserving a nickname stays in the browser: the server has no proof of it.
 
 The database never holds an address, only a hash of it made with `ACCOUNTS_KEY`. Losing that key means that nobody can sign in on a new device.
 
@@ -234,7 +236,7 @@ For a local preview, omit `--public`, start the server and open [the AK-47 in fi
 - `places/` says what each place is, in one file that the page and the server both read: its maps and their zones, the names of its rooms, its gates, what the picture needs to know of it. The rest is the engine, which should run in any place. [`places/README.md`](places/README.md) says where to add something, and what of this school is still written in the engine.
 - `crates/`, in Rust, is the server. It decides everything:
   - `sim/`: the rules both sides must agree on: map, collisions, movement, weapons, doors. It is the twin of `shared/`, which the browser runs to predict its own player without waiting for the network. `crates/sim/tests/parity.rs` runs both on the same random inputs and compares every result, constants included: change them together.
-  - `server/`: 64 ticks/s, rooms by code, snapshots at 32 Hz, **lag compensation** (rewinds up to 400 ms), anti-speedhack (command credit), round, bomb and economy rules. `web.rs` answers requests and `files.rs` serves the files, `hub.rs` holds the rooms and `connection.rs` a player's WebSocket, `room.rs` runs a match, `grenades.rs` the grenades and the shield, `quests.rs` the exams.
+  - `server/`: 64 ticks/s, rooms by code, snapshots at 32 Hz, **lag compensation** (rewinds up to 400 ms), anti-speedhack (command credit), round, bomb and economy rules. `web.rs` answers requests and `files.rs` serves the files, `hub.rs` holds the rooms and `connection.rs` a player's WebSocket, `room.rs` runs a match, `bots.rs` the players of the computer in it, on the ways of `ground.rs`, `grenades.rs` the grenades and the shield, `quests.rs` the exams.
   - `football/` is the match in the Cratère: ball, players, goalkeepers, bots, rules. No dependency and no clock, so the browser runs the very same code to be ahead of the network: `npm run football` compiles it to `client/football/match.wasm`, which is committed. **Run it after any change to `crates/football/`**; the tests on GitHub check it.
   - `play-server/`: what every mini-game with its own rooms has in common: codes, places, who comes back after a cut, and the WebSocket. Its first lines describe what travels. A game is a `Game` (`room.rs`), which knows nothing of all that. `pace.rs` tells how far a browser has read, for football and for the rooms: a phone on a slow network gets fewer positions, but recent ones. `crates/server/tests/slow.rs` plays such a phone.
   - `football-server/`: the matches as such a game, 60 ticks/s, at `/foot`.
@@ -273,6 +275,7 @@ To add a zone, add a file and list it in `places/gif/place.js`. Where two brushe
 npm run map                          # recompiles the four maps, lighting included
 node tools/map/compile.mjs ecole     # a single map; --fast: without indirect lighting
 node tools/map/paths.mjs             # the ways of the students and teachers, after compiling campus; those that still hold stay as they are; with `rennes`, those of Rennes
+node tools/map/ways.mjs              # the ways of the computer's players in a match, after compiling ecole or residences; a test says when it was forgotten
 npm run sight                        # what can be seen from where on the campus, so that phones draw nothing else; `MAP=rennes npm run sight` for Rennes
 ```
 

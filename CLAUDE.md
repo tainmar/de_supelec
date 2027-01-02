@@ -32,7 +32,7 @@ node tools/progress.mjs                 # what to do next; --gpu on the machine 
 
 The report of a check, with its pictures, is `target/check/index.html`. Look at the pictures.
 
-After a change: to the map, `npm run map`, `npm run sight`, `npm run light`; to furniture, lamps or materials, `npm run light`; to a photo, `npm run pictures`; to `crates/football/`, `npm run football`. `npm run light` needs Blender and a good graphics card: without one, say in the pull request that it is left to do.
+After a change: to the map, `npm run map`, `npm run sight`, `npm run light`, and `node tools/map/ways.mjs` for the map of a match; to furniture, lamps or materials, `npm run light`; to a photo, `npm run pictures`; to `crates/football/`, `npm run football`. `npm run light` needs Blender and a good graphics card: without one, say in the pull request that it is left to do.
 
 To play one thing at once: `/?cs` the match, `/?foot` football, `/?game=<name>` any mini-game, `/?bench=medium` the measure on a phone.
 

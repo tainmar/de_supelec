@@ -46,7 +46,7 @@ export function armBodies(w) { weapons = w; }
 
 const LOOPS = { idle: 1, walk: 140, run: 307, crouch: 1, crouchwalk: 95, jump: 1, brisk: 200, sprint: 584 }; // speed of the clip, cm/s
 
-const V = '?v=7'; // to change with the files: browsers keep them for an hour
+const V = '?v=8'; // to change with the files: browsers keep them for an hour
 
 // Strides one goes through when speeding up on the campus: clip, its speed (cm/s), and when its left foot is in front (0 to 1)
 const STRIDES = [['walk', 140, 0.2], ['brisk', 200, 0.22], ['run', 307, 0.25], ['sprint', 584, 0.72]];
@@ -256,6 +256,7 @@ export function footShadow() {
   return shadowMesh.clone();
 }
 
+const toMesh = new THREE.Matrix4();
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
 const q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), q3 = new THREE.Quaternion(), aimQ = new THREE.Quaternion();
 const v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
@@ -278,6 +279,13 @@ const HAND = {
 
 // The bones of a body, and how an arm reaches a place.
 class Bones {
+  // 0: the whole body. 1: only the head is whole. 2 and 3: with fewer triangles.
+  detail(level) {
+    const { levels } = this;
+    this.mesh.geometry = levels[Math.min(level, levels.length - 1)];
+    this.fromAfar?.(level >= 2); // the costume: objects/accessories.js
+  }
+
   // Directions and lengths of the pose at rest, in the space of the model.
   measure() {
     this.root.updateMatrixWorld(true);
@@ -386,13 +394,6 @@ export class Person extends Bones {
     this.mesh.material = otherColours(this.mesh.material, { sheet, cell: [(at % columns) / columns, Math.floor(at / columns) / rows, 1 / columns, 1 / rows], was, now: outfit(this.id, this.wears, was, this.copy), places: PLACES[this.wears] });
   }
 
-  // 0: the whole body. 1: only the head is whole. 2 and 3: with fewer triangles.
-  detail(level) {
-    const { levels } = this;
-    this.mesh.geometry = levels[Math.min(level, levels.length - 1)];
-    this.fromAfar?.(level >= 2); // the costume: objects/accessories.js
-  }
-
   // fade: seconds to go from what they were doing to this
   do(name, speed, fade = 0.3) {
     if (name === 'run' && speed > 150 && cast.clips.has('sprint')) name = 'sprint';
@@ -486,6 +487,12 @@ export class CharacterModel extends Bones {
     this.inner.rotation.y = Math.PI; // the library faces +z
     this.root.add(this.inner);
     dressBody(this.root);
+    this.mesh = this.inner.getObjectByProperty('isSkinnedMesh', true);
+    this.levels = cast.levels.get(name);
+    this.level = 0;
+    // Out of the picture, not drawn. The ball is wide enough for a body that jumps or falls: three.js measures it once, at rest.
+    this.mesh.frustumCulled = true;
+    this.mesh.boundingSphere = new THREE.Sphere();
     this.bones = bonesOf(this.inner);
     this.measure();
 
@@ -500,6 +507,7 @@ export class CharacterModel extends Bones {
 
     this.gun = new THREE.Group();
     this.root.add(this.gun);
+    this.reach();
     this.weapon = null;
     this.weaponKey = undefined;
     this.dead = false;
@@ -515,6 +523,13 @@ export class CharacterModel extends Bones {
     };
     this.bombPack = pack(PACK, packMat, 'Spine2', [0, 50, 7.5]);
     this.kitPack = pack(KIT, kitMat, 'Pelvis', [6.5, 37, 4]);
+  }
+
+  // The ball around them, in the space of their mesh, from the one in the game: 110 units around the waist.
+  reach() {
+    this.root.updateMatrixWorld(true);
+    const { mesh: { boundingSphere, matrixWorld } } = this;
+    boundingSphere.set(v1.set(0, 36, 0), 110).applyMatrix4(toMesh.copy(matrixWorld).invert());
   }
 
   play(name, fade = 0.18) {

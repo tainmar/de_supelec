@@ -1,4 +1,5 @@
 //! All the rooms, how one enters them, and the clock that runs them.
+use crate::bots::Level;
 use crate::link::Link;
 use crate::offers::Agreed;
 use crate::random::{self, Random, whole};
@@ -142,14 +143,18 @@ impl Hub {
         let room = match text("t") {
             Some("create") => {
                 let map = text("map").and_then(map_named).unwrap_or(0);
-                self.open(&mut rooms, map, msg["private"] == true, MAX_ROOMS).ok_or("full")?
+                let room = self.open(&mut rooms, map, msg["private"] == true, MAX_ROOMS).ok_or("full")?;
+                if let Some(level) = text("bots").and_then(Level::named) {
+                    lock(&room).invite_bots(level);
+                }
+                room
             }
             // the open world: the same for everyone, another one when it is full. map: Gif unless another campus is asked for
             Some("campus") => {
                 let map = text("map").and_then(map_named).filter(|m| MAPS[*m].stroll).unwrap_or(*CAMPUS);
                 let space = |r: &&SharedRoom| {
                     let r = lock(r);
-                    r.map_id == MAPS[map].id && !r.hidden && r.players.len() < r.max_players
+                    r.map_id == MAPS[map].id && !r.hidden && r.humans().count() < r.max_players
                 };
                 let found = rooms.all.iter().find(space).cloned();
                 found.or_else(|| self.open(&mut rooms, map, false, MAX_ROOMS + MAX_CAMPUSES)).ok_or("full")?
@@ -163,7 +168,7 @@ impl Hub {
         if let Some(p) = r.players.get_mut(&id) {
             p.account = account;
         }
-        let players = r.players.len();
+        let players = r.humans().count();
         let welcome = r.welcome(id).to_string();
         let p = &r.players[&id];
         p.link.send(welcome);
@@ -186,7 +191,7 @@ impl Hub {
             let id = r.come_back(key, wish, &mut link)?;
             let p = &r.players[&id];
             p.link.send(r.welcome(id).to_string());
-            Some(Seat { room: room.clone(), id, visit: p.visit, players: r.players.len() })
+            Some(Seat { room: room.clone(), id, visit: p.visit, players: r.humans().count() })
         })
     }
 
@@ -260,7 +265,7 @@ impl Hub {
         let rooms = lock(&self.rooms);
         let open = rooms.all.iter().filter_map(|r| {
             let r = lock(r);
-            (!r.players.is_empty() && !r.hidden && r.campus.is_none()).then(|| r.summary())
+            (r.humans().next().is_some() && !r.hidden && r.campus.is_none()).then(|| r.summary())
         });
         open.take(MAX_LISTED).collect()
     }
@@ -272,8 +277,9 @@ impl Hub {
         let (mut players, mut matches) = (0, apart);
         for r in &rooms.all {
             let r = lock(r);
-            players += r.players.len();
-            matches += usize::from(!r.players.is_empty() && r.campus.is_none());
+            let here = r.humans().count();
+            players += here;
+            matches += usize::from(here > 0 && r.campus.is_none());
         }
         json!({ "ok": true, "rooms": rooms.all.len(), "players": players, "matches": matches })
     }

@@ -7,9 +7,9 @@ import { q2t } from './render/world.js';
 import { playersReady, visitorReady, dressed, footShadow, CharacterModel } from './render/players.js';
 import { meal } from './render/pizza.js';
 import { layShadow } from './render/evening.js';
-import { stepped } from './people.js';
-import { DEG, S, SPEC, T, playerName, playerTeam, renderTime, serverNow } from './state.js';
-import { arms, audio, camera, chase, labels, people, scene, viewCamera, viewModel } from './stage.js';
+import { levelAt, stepped } from './people.js';
+import { DEG, HANDHELD, S, SPEC, T, playerName, playerTeam, renderTime, serverNow, settings } from './state.js';
+import { arms, audio, camera, chase, labels, people, scene, verticalFov, viewCamera, viewModel } from './stage.js';
 
 export function interpolatedBodies(rt) {
   const snaps = S.snaps;
@@ -100,6 +100,14 @@ export function updateSelf(o, dt) {
   if (eaten(S.self, S.myId)) audio.bite(null);
 }
 
+// On a phone, a match has ten bodies and no crowd to thin out: from afar, those with fewer triangles do. A scope brings them nearer.
+function lighten(model, { x, y, z }) {
+  if (!HANDHELD || !model.levels) return;
+  const { position: eye, fov } = camera, d = Math.hypot(x - eye.x, y - eye.y, z - eye.z) * Math.min(1, Math.tan(fov * DEG / 2) / Math.tan(verticalFov(settings.fov) * DEG / 2));
+  const level = levelAt(d, model.level, true);
+  if (level !== model.level) model.detail(model.level = level);
+}
+
 export function updateBodies(dt) {
   const rt = renderTime();
   const interp = interpolatedBodies(rt);
@@ -156,6 +164,7 @@ export function updateBodies(dt) {
     b.model.kitPack.visible = (st.flags & 256) !== 0;
     b.guarding = !!(st.flags & EQUIPMENT_FLAGS.GUARD);
     arms.poseEquipment(b.model, st.flags, dt, duck);
+    lighten(b.model, b.model.root.position);
     b.model.pose(b.ducked ? 1 : duck, speed, dt, st.pitch, (st.flags & 2) !== 0, st.flags, Math.atan2(st.vel[1], st.vel[0]) - st.yaw * DEG);
     }
     // footsteps of others
@@ -231,6 +240,7 @@ export function spawnCorpse(id) {
 
 export function updateCorpses(dt) {
   for (const c of S.corpses) {
+    lighten(c.model, c.root.position);
     if (c.soldier) {
       if (c.t < 3) { c.t += dt; c.model.update(dt); }
       continue;

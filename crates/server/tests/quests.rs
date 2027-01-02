@@ -179,6 +179,22 @@ fn rounds_against_nobody_but_absent_players_do_not_count() {
 }
 
 #[test]
+fn a_match_against_the_computer_counts_for_nothing() {
+    let mut room = room("ecole");
+    room.invite_bots(server::bots::Level::Easy);
+    let (diary, mut feats) = Diary::new();
+    room.diary = diary;
+    let (alice, ear) = join(&mut room, "Alice");
+    room.p(alice).account = Some(7);
+    room.set_team(alice, Some("T"));
+    rounds(&mut room, rules::WIN_ROUNDS, T);
+    room.steps(4);
+    assert_eq!((room.phase, room.score[T]), (Phase::MatchOver, rules::WIN_ROUNDS));
+    assert!(!won(&ear));
+    assert!(feats.try_recv().is_err());
+}
+
+#[test]
 fn matches_and_exams_are_written_down_for_those_who_are_signed_in() {
     let (mut room, p) = match_of(&[("Alice", "T"), ("Bob", "CT"), ("Carl", "T"), ("Dan", "CT")]);
     let (diary, mut feats) = Diary::new();

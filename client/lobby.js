@@ -67,7 +67,7 @@ function inviteUrl() {
 }
 
 export function lobbyBusy(busy) {
-  for (const id of ['campusBtn', 'createBtn', 'joinBtn', 'mapInput', 'botsInput', 'privateInput', 'pcClose']) $(id).disabled = busy;
+  for (const id of ['campusBtn', 'createBtn', 'joinBtn', 'mapInput', 'botsInput', 'roundsInput', 'privateInput', 'pcClose']) $(id).disabled = busy;
   $('looks').disabled = busy;
   for (const input of qualityInputs) input.disabled = busy;
   for (const b of $('roomList').children) b.disabled = busy || 'full' in b.dataset;
@@ -77,7 +77,7 @@ export function lobbyBusy(busy) {
 // the list is only refreshed while the page is visible and was used in the last few minutes.
 const ROOMS_EVERY = 5000, ROOMS_IDLE = 3 * 60 * 1000;
 let lobbyUsed = performance.now(), roomsShown = '';
-const roomState = (r) => (r.phase === 'warmup' ? 'Échauffement' : r.phase === 'matchover' ? 'Fin du match' : `Manche ${r.round} · ${r.score[0]}-${r.score[1]}`);
+const roomState = (r) => (r.phase === 'warmup' ? 'Échauffement' : r.phase === 'matchover' ? 'Fin du match' : `Manche ${r.round} · ${r.score[0]}-${r.score[1]}`) + (r.rounds === RULES.shortMatch ? ' · court' : '');
 
 export async function refreshRooms() {
   const lobbyOpen = () => !document.hidden && !$('pcMenu').classList.contains('hidden') && !$('createBtn').disabled;
@@ -309,7 +309,7 @@ export async function connect(mode, button = $(mode + 'Btn'), at = undefined) {
   } finally {
     button.textContent = label;
   }
-  const hello = mode === 'campus' ? { t: 'campus', name, at, look: S.look, map: campus } : mode === 'create' ? { t: 'create', name, map: S.mapId, bots: $('botsInput').value, private: $('privateInput').checked } : { t: 'join', code, name };
+  const hello = mode === 'campus' ? { t: 'campus', name, at, look: S.look, map: campus } : mode === 'create' ? { t: 'create', name, map: S.mapId, bots: $('botsInput').value, rounds: Number($('roundsInput').value), private: $('privateInput').checked } : { t: 'join', code, name };
   const link = S.link = new Link('/ws', { ...hello, was: lastVisit() }, { message: onMessage, lost: onLost, over });
   function over(ended) {
     const wasConnected = S.connected, { stroll, code: lost } = S;
@@ -573,7 +573,7 @@ export const deeds = new Deeds((d) => { if (S.connected && S.stroll) S.link?.kee
 // The first minute of a newcomer, see guide.js.
 export const guide = new Guide({ store, send: (m) => S.link?.keep(m), people, labels, keys: () => LAYOUTS[layout].move, touch: () => S.touch, scene, floor: (x, y, z) => S.world.traceLine([x, y, z + 20], [x, y, z - 20]).endpos[2] });
 
-const BOTS = 'desupelec.bots'; // who takes the empty places of a match: the last choice
+const CHOICES = { botsInput: 'desupelec.bots', roundsInput: 'desupelec.rounds' }; // who takes the empty places of a match, and how long it is: the last choices
 
 // load(id, show): loads a map, see main.js.
 export function startLobby(load) {
@@ -582,9 +582,12 @@ export function startLobby(load) {
   $('mapInput').value = DEFAULT_MAP;
   $('mapInput').addEventListener('change', aboutMap);
   aboutMap();
-  try { const last = localStorage.getItem(BOTS); if (last) $('botsInput').value = last; } catch { /* ignore */ }
-  $('botsInput').value ||= 'normal';
-  $('botsInput').addEventListener('change', () => { try { localStorage.setItem(BOTS, $('botsInput').value); } catch { /* ignore */ } });
+  for (const [id, key] of Object.entries(CHOICES)) {
+    const input = $(id), usual = input.value;
+    try { input.value = localStorage.getItem(key) ?? usual; } catch { /* ignore */ }
+    input.value ||= usual; // one that no longer exists
+    input.addEventListener('change', () => { try { localStorage.setItem(key, input.value); } catch { /* ignore */ } });
+  }
   try { savedName = localStorage.getItem('desupelec.name') || ''; } catch { /* ignore */ }
   $('nameInput').value ||= savedName || 'Joueur' + Math.floor(100 + Math.random() * 900); // or what was typed before this file came
   try { S.look = localStorage.getItem('desupelec.look'); } catch { /* ignore */ }

@@ -39,11 +39,13 @@ The players of the computer:
 The first review, by a collaborator who played it, found four faults, repaired with a test each:
 
 - the match did not begin again when a whole team of friends left at once;
-- at Résidences most rounds ended for lack of time: whoever had somebody in sight stood still, even 90 metres away. An attack now goes on, and the one who has the bomb stops for nobody in the last 35 seconds. One of about 290 rounds ended so afterwards, with somebody who never moves in the other team;
+- at Résidences most rounds ended for lack of time: whoever had somebody in sight stood still, even 90 metres away. An attack now goes on, and the one who has the bomb stops for nobody in the last 35 seconds. With somebody who never moves in the other team, one of 74 rounds ended so afterwards in « tranquille »;
 - kills of the computer counted in the leaderboards;
 - a friend who arrived could take the place of the one who had the bomb, which fell there.
 
 Nobody of the computer has the name of a player, and in « tranquille » the terrorists leave one after the other: five together against two who miss took the site nearly every time.
+
+The short match is won with five rounds. It lasts five to ten minutes. The quest and the leaderboards count it as another one, for whoever played three rounds of it in the team: half, as the eight of sixteen.
 
 Who wins between them, in four times 15 minutes, terrorists first:
 

@@ -107,7 +107,7 @@ fn constants() -> Value {
         "idleWarning": rules::IDLE_WARNING, "comeBack": rules::COME_BACK, "startMoney": rules::START_MONEY, "maxMoney": rules::MAX_MONEY, "warmupMoney": rules::WARMUP_MONEY,
         "freezeTime": rules::FREEZE_TIME, "roundTime": rules::ROUND_TIME, "buyTime": rules::BUY_TIME, "roundEndTime": rules::ROUND_END_TIME,
         "bombTimer": rules::BOMB_TIMER, "plantTime": rules::PLANT_TIME, "defuseTime": rules::DEFUSE_TIME, "defuseTimeKit": rules::DEFUSE_TIME_KIT,
-        "winRounds": rules::WIN_ROUNDS, "killReward": rules::KILL_REWARD, "winElim": rules::WIN_ELIM, "winBomb": rules::WIN_BOMB, "winTime": rules::WIN_TIME,
+        "winRounds": rules::WIN_ROUNDS, "shortMatch": rules::SHORT_MATCH, "killReward": rules::KILL_REWARD, "winElim": rules::WIN_ELIM, "winBomb": rules::WIN_BOMB, "winTime": rules::WIN_TIME,
         "lossBase": rules::LOSS_BASE, "lossStep": rules::LOSS_STEP, "lossMax": rules::LOSS_MAX, "plantBonus": rules::PLANT_BONUS,
         "buyZoneRadius": rules::BUY_ZONE_RADIUS, "defuseRange": rules::DEFUSE_RANGE, "bombRadius": rules::BOMB_RADIUS, "bombDamage": rules::BOMB_DAMAGE,
         "warmupRespawn": rules::WARMUP_RESPAWN,

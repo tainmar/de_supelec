@@ -64,7 +64,7 @@ html:not(.touch) .touch-only, html.touch .mouse-only { display: none !important;
 .row > input { flex: 1; min-width: 0; text-transform: uppercase; letter-spacing: 3px; font-weight: 700; }
 .row.center { justify-content: center; }
 .row.choices { flex-wrap: wrap; }
-.row.choices label { flex: 1 1 190px; min-width: 0; }
+.row.choices label { flex: 1 1 150px; min-width: 0; }
 #mapAbout { color: var(--muted); font-size: 13px; }
 .row button.primary { flex: 1; padding: 12px; font-size: 16px; }
 .or { text-align: center; color: var(--muted); font-size: 13px; }

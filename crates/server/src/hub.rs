@@ -7,7 +7,7 @@ use crate::results::Diary;
 use crate::room::Room;
 use serde_json::{Value, json};
 use sim::collision::Map;
-use sim::constants::TICK_MS;
+use sim::constants::{TICK_MS, rules};
 use sim::mapdata::parse_map;
 use sim::maps::{CAMPUS, MAPS, map_named};
 use std::panic::{AssertUnwindSafe, catch_unwind};
@@ -146,6 +146,9 @@ impl Hub {
                 let room = self.open(&mut rooms, map, msg["private"] == true, MAX_ROOMS).ok_or("full")?;
                 if let Some(level) = text("bots").and_then(Level::named) {
                     lock(&room).invite_bots(level);
+                }
+                if msg["rounds"] == rules::SHORT_MATCH {
+                    lock(&room).win_rounds = rules::SHORT_MATCH;
                 }
                 room
             }

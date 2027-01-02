@@ -195,6 +195,22 @@ fn a_match_against_the_computer_counts_for_nothing() {
 }
 
 #[test]
+fn a_short_match_is_won_with_five_rounds_and_counts_for_whoever_played_three() {
+    let (mut room, p) = match_of(&[("Alice", "T"), ("Bob", "CT"), ("Carl", "CT")]);
+    room.win_rounds = rules::SHORT_MATCH;
+    assert_eq!((room.summary()["rounds"].clone(), room.welcome(p[0].0)["rounds"].clone()), (json!(5), json!(5)));
+    rounds(&mut room, 2, T);
+    room.set_team(p[2].0, Some("T"));
+    rounds(&mut room, 2, T);
+    assert_eq!(room.phase, Phase::Over, "four rounds are not enough");
+    rounds(&mut room, 1, T);
+    assert_eq!(room.phase, Phase::MatchOver);
+    room.steps(4);
+    assert_eq!([won(&p[0].1), won(&p[1].1)], [true, false]);
+    assert!(won(&p[2].1), "three of the five in that team");
+}
+
+#[test]
 fn players_of_the_computer_are_worth_no_kill_in_the_leaderboards() {
     let mut room = room("ecole");
     room.invite_bots(server::bots::Level::Easy);

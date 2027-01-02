@@ -73,6 +73,7 @@ pub mod rules {
     pub const DEFUSE_TIME: f64 = 10.0;
     pub const DEFUSE_TIME_KIT: f64 = 5.0;
     pub const WIN_ROUNDS: u32 = 16;
+    pub const SHORT_MATCH: u32 = 5; // the same, for a match chosen short
     pub const KILL_REWARD: i32 = 300;
     pub const WIN_ELIM: i32 = 3250;
     pub const WIN_BOMB: i32 = 3500;

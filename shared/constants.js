@@ -61,6 +61,7 @@ export const RULES = {
   defuseTime: 10,
   defuseTimeKit: 5,
   winRounds: 16,
+  shortMatch: 5, // the same, for a match chosen short
   killReward: 300,
   winElim: 3250,
   winBomb: 3500,

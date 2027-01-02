@@ -296,6 +296,8 @@ pub struct Room {
     pub time: f64,
     pub phase: Phase,
     pub phase_end: f64,
+    /// how many rounds win the match
+    pub win_rounds: u32,
     pub round: u32,
     /// by team
     pub score: [u32; 3],
@@ -400,6 +402,7 @@ impl Room {
             time: 0.0,
             phase: Phase::Warmup,
             phase_end: 0.0,
+            win_rounds: rules::WIN_ROUNDS,
             round: 0,
             score: [0; 3],
             loss_streak: [0; 3],
@@ -441,7 +444,7 @@ impl Room {
         json!({
             "code": self.code, "map": self.map_id, "host": self.humans().next().map_or("", |p| &p.name),
             "players": self.humans().count(), "max": self.max_players, "phase": self.phase.name(), "round": self.round,
-            "score": [self.score[CT], self.score[T]],
+            "score": [self.score[CT], self.score[T]], "rounds": self.win_rounds,
         })
     }
 
@@ -967,7 +970,7 @@ impl Room {
         self.tell_all(json!({ "e": "msg", "k": reason, "w": winner }));
         self.roster_dirty = true;
         self.count_round();
-        if self.score[winner] >= rules::WIN_ROUNDS {
+        if self.score[winner] >= self.win_rounds {
             self.phase = Phase::MatchOver;
             self.phase_end = self.time + 10000.0;
             self.tell_all(json!({ "e": "msg", "k": "matchwin", "w": winner }));
@@ -1959,7 +1962,7 @@ impl Room {
         let mut out = json!({
             "t": "welcome", "id": id, "code": self.code, "seed": p.seed, "tm": num(self.time), "tk": self.tick,
             "name": p.name, "map": self.map_id, "stroll": i32::from(self.campus.is_some()), "key": p.key, "back": i32::from(p.visit > 0),
-            "heard": p.heard, "c": self.said,
+            "heard": p.heard, "c": self.said, "rounds": self.win_rounds,
         });
         if let Some(campus) = &self.campus {
             out["people"] = campus.people.roster();

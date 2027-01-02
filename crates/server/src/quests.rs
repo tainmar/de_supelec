@@ -19,7 +19,7 @@ const PASS_ABOVE: usize = 10;
 // A sheet is a hundred times longer than the message asking for it.
 pub const EXAM_BURST: f64 = 20.0;
 const EXAM_EVERY: f64 = 2.0; // s
-pub const ROUNDS_TO_WIN: u32 = 8; // rounds to have played in the winning team
+pub const ROUNDS_TO_WIN: u32 = 8; // rounds to have played in the winning team: half of those that win the match, in a short one too
 
 /// What a player has to answer, with the answers.
 pub struct Sheet {
@@ -98,7 +98,8 @@ impl Room {
     pub fn reward_winners(&mut self, winner: Team) {
         let count = |team: Team| self.humans().filter(|p| p.team == team).count();
         let sides = [T, CT].map(|team| (team, count(if team == T { CT } else { T })));
-        for p in self.players.values_mut().filter(|p| p.rounds >= ROUNDS_TO_WIN) {
+        let least = ROUNDS_TO_WIN.min(self.win_rounds.div_ceil(2));
+        for p in self.players.values_mut().filter(|p| p.rounds >= least) {
             let Some((_, against)) = sides.into_iter().find(|(team, _)| *team == p.team) else { continue };
             let (won, points) = (p.team == winner, (p.kills - p.easy_kills).max(0) as u32);
             self.diary.write(p.account, Feat::Match { game: "cs", won, points, against });

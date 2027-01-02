@@ -29,6 +29,7 @@ import { sendSurely } from './network.js';
 // ------------------------------------------------------------------ pointer lock & input
 
 export function showScores() {
+  if (!S.stroll) $('scoreboardTitle').textContent = `de_supelec · match en ${S.winRounds} manches gagnantes`;
   renderScoreboard(S.roster, S.myId, S.game ? S.game.sc : null);
 }
 

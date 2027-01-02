@@ -1196,7 +1196,11 @@ export const SCENARIOS = {
       await phone.until(() => document.getElementById('gameNotice').checkVisibility(), { seconds: 5 });
       assert.equal(await text(phone, '#gameNotice'), 'Bob te propose un Trophée Ricard\nAccepter\n✕');
       await phone.frames(2, 16, { drawn: true }); await shot('an offer');
+      await phone.tap('.t-chat'); // one is writing: the notice stands lower, and stays under the finger that says yes
+      await phone.page.fill('#chatInput', 'J’arrive');
+      await phone.frames(2, 16, { drawn: true }); await shot('an offer while writing');
       await phone.tap('#noticeJoin');
+      assert.ok(!await phone.visible('#gameNotice'), 'one tap is enough');
       const { code, n } = await learns('match');
       assert.equal(n, 'Alice');
       assert.match(await word(), /^C’est parti avec Bob/);

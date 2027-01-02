@@ -13,6 +13,7 @@ import { World } from '../../shared/collision.js';
 import { OUTLINES, placeAt, placeOf, placesOf } from '../../shared/places.js';
 import { mulberry32 as rng } from '../../shared/sim.js';
 import { G, walkable } from './walkable.mjs';
+import { amid, lawn } from './lawn.mjs';
 
 const FEET = 36, gif = process.argv[2] !== 'rennes', id = gif ? 'campus' : 'rennes';
 const inPlaces = (name) => JSON.parse(fs.readFileSync(new URL(`../../places/${name}`, import.meta.url)));
@@ -48,6 +49,8 @@ const byDoorway = (here) => [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]].some(([i,
   const t = world.playerTrace(here, [here[0] + i * 36, here[1] + j * 36, here[2]], 0);
   return narrow(t.endpos);
 });
+// On a lawn one stops on the grass: not on the path that crosses it, nor on the road beside it.
+const grass = lawn(map);
 const r = rng(4), places = [];
 for (const place of PLACED) {
   const [name, x0, y0, x1, y1, low = -1e9, high = 1e9] = place;
@@ -59,7 +62,9 @@ for (const place of PLACED) {
   const floors = new Map();
   for (const n of all) { const k = Math.round(Z[n] / 60); floors.set(k, (floors.get(k) || 0) + 1); }
   const [floor] = [...floors].sort((a, b) => b[1] - a[1])[0] ?? [];
-  const inside = all.filter((n) => Math.round(Z[n] / 60) === floor);
+  let inside = all.filter((n) => Math.round(Z[n] / 60) === floor);
+  const on = (n) => [X[n], Y[n], Z[n] - FEET], isLawn = unnamed.includes(place) && inside.filter((n) => grass(...on(n))).length > inside.length / 2;
+  if (isLawn) inside = inside.filter((n) => amid(grass, on(n)));
   if (inside.length < 12) { console.log('  out of reach:', name); continue; }
   const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, score = (n) => Math.min(space[n], 4) * 60 - Math.hypot(X[n] - cx, Y[n] - cy) * 0.35;
   const hub = inside.reduce((a, b) => (score(b) > score(a) ? b : a)), spots = [];
@@ -70,7 +75,7 @@ for (const place of PLACED) {
     if (!gif && byDoorway([X[n], Y[n], Z[n]])) continue;
     if (spots.every((m) => Math.hypot(X[n] - X[m], Y[n] - Y[m]) > 110)) spots.push(n);
   }
-  places.push({ name, hub, spots, inside: new Set(inside) });
+  places.push({ name, hub, spots, isLawn, inside: new Set(inside) });
 }
 
 // ---- ways: the shortest, a little longer to stay away from the walls
@@ -302,7 +307,7 @@ for (const p of places) {
   // not those one has to leave the place to reach
   p.spots = p.spots.filter((n) => w.cost[n] < 120 + (Math.hypot(X[n] - X[p.hub], Y[n] - Y[p.hub]) / G) * 5);
   p.out = p.spots.map((n) => line(w.back, n)); // from the middle to the spot
-  const own = (before.places[drawn(p.name)]?.spots ?? []).filter((way) => gif || !byDoorway([way.at(-1)[0], way.at(-1)[1], way.at(-1)[2] + FEET]));
+  const own = (before.places[drawn(p.name)]?.spots ?? []).filter((way) => gif || !byDoorway([way.at(-1)[0], way.at(-1)[1], way.at(-1)[2] + FEET])).filter((way) => !p.isLawn || amid(grass, way.at(-1)));
   if (own.length >= p.out.length && own.every((way) => same(way[0], p.out[0][0]) && holds(way))) p.out = own;
   ok.forEach((q, i) => {
     const [a, b] = [drawn(q.name), drawn(p.name)], was = before.routes[`${a}-${b}`] ?? before.routes[`${b}-${a}`]?.toReversed();

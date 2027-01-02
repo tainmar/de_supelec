@@ -5,7 +5,7 @@ priority: P2
 domain: gameplay
 gpu: no
 assignee: none
-files: places/gif/people.json, places/gif/lines.json, places/README.md, maps/campus.paths.json, tools/map/paths.mjs, crates/server/src/people.rs, crates/server/src/town.rs, crates/server/tests/day.rs, crates/server/tests/town.rs
+files: places/gif/people.json, places/gif/lines.json, places/README.md, maps/campus.paths.json, tools/map/paths.mjs, tools/map/lawn.mjs, test/people.test.mjs, crates/server/src/people.rs, crates/server/src/town.rs, crates/server/tests/day.rs, crates/server/tests/town.rs
 after: dialogues
 ---
 
@@ -37,7 +37,7 @@ Students on the lawns, before the halls of residence, by the courts and on the c
 Everybody had the same tastes, and a place where few people go was nearly always empty.
 
 - **36 more students**, a group with tastes of its own: the lawns, the courts, the car park, the residences; the cafeteria at the break, the clubs at their hour.
-- **Seven lawns** where people stop. The plan does not name them, so the visitor sees no new name.
+- **Seven lawns** where people stop. The plan does not name them, so the visitor sees no new name. They stop on the grass only: a first version had some of them standing on the road of the car park (`on a lawn one stops on the grass` in `test/people.test.mjs`).
 - The same test of six pairs of friends met on their way asked the same pair twice, who then only said so. It now takes six different ones, and asks for more: 22 answers by both out of 48, where it was 12.
 
 Left for later: nobody sits on the grass yet. The library of movements has no such pose, it has to be made.

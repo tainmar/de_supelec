@@ -8,6 +8,7 @@ import { ACTS, LOOKS } from '../shared/campus.js';
 import { readClips } from '../tools/characters/fold.mjs';
 import { World } from '../shared/collision.js';
 import { parseMap } from '../shared/mapdata.js';
+import { amid, lawn } from '../tools/map/lawn.mjs';
 
 const assets = new URL('../client/assets/', import.meta.url);
 
@@ -86,5 +87,16 @@ test('on every staircase, those who walk have their feet on the steps', async ()
     assert.ok(looked > 500, `${map}: ${looked}`);
     // in Rennes, one way leaves three steps by their side; it was one point out of three everywhere
     assert.ok(high.length <= looked * (map === 'rennes' ? 0.02 : 0), `${map}: ${high.length} of ${looked}, such as ${high.slice(0, 3).join(' / ')}`);
+  }
+});
+
+test('on a lawn one stops on the grass, not on the path nor on the road', () => {
+  const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url)), grass = lawn(parseMap(read('maps/campus.dsm')));
+  const lawns = JSON.parse(read('places/gif/people.json')).spots.map(([name]) => name).filter((name) => name.startsWith('Pelouse')), { places } = JSON.parse(read('maps/campus.paths.json'));
+  assert.ok(lawns.length >= 7);
+  for (const name of lawns) {
+    const { spots } = places.find((p) => p.name === name);
+    assert.ok(spots.length >= 3, `${name}: ${spots.length} spots`);
+    assert.deepEqual([spots[0][0], ...spots.map((way) => way.at(-1))].filter((at) => !amid(grass, at)).map((at) => at.slice(0, 2).join()), [], name);
   }
 });

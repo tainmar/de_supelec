@@ -20,4 +20,4 @@ Nothing directly: a room or a lawn that comes out black no longer reaches them b
 
 ## Where it stands
 
-On 2 January 2027, the « before » picture of `terrains` was black, with 0 draws, and the step passed: the difference was only one more line to look at. Find out also why it was black.
+On 2 January 2027, the « before » picture of `terrains` was black, with 0 draws, and the step passed: the difference was only one more line to look at. Cause: `--against` serves the page of the other commit with the server of this one. This server said that people sit on the ground, which that page had never heard of: it stopped at the first one it had to draw, and nobody looked at its errors. So the errors of the page count too (`before.problems` in `against`, `tools/check/index.mjs`), and the other commit had better run its own server.

@@ -17,7 +17,8 @@ const DOWN = [0, -1, 0];
 
 // base: the clip of the library to start from (only its pose at the time still, when given), seconds: the length. at(t): what is changed at that time. lean, side, twist: of the
 // back, in degrees, forward, to their left, and turned to their left; head: [down, turned to the left, tilted to the left];
-// L, R: [place of the wrist, fingers, palm, elbow]; curl: how closed the fingers are, 0 to 1.
+// L, R: [place of the wrist, fingers, palm, elbow]; curl: how closed the fingers are, 0 to 1. On the ground, the legs too:
+// hips: how high they are; tip: how far they are tipped forward, in degrees; LL, RL: [place of the ankle, knee, toes, sole].
 export const SEATED = {
   write: { base: 'm_sit_table_idle_neutral_01', seconds: 15, curl: { R: 0.55, L: 0.12 }, at: (t) => {
     const up = during(t, 9.2, 11.6), line = (t % 3.4) / 3.4, x = line < 0.88 ? line / 0.88 : 1 - (line - 0.88) / 0.12, pen = 1 - up;
@@ -66,6 +67,43 @@ export const SEATED = {
   } },
 };
 
+// On the grass: the hips lie on it. The floor is at 0.
+const HIPS = 11.5;
+const TAILOR = { LL: [[-3, 8, 33], [1, 0.3, 0.25], [-0.85, -0.12, 0.5], [-0.35, -0.55, -0.75]], RL: [[3, 7.5, 22], [-1, 0.3, 0.25], [0.9, -0.12, 0.4], [0.3, -0.6, -0.75]] };
+export const GROUND = {
+  // cross-legged, the hands on the shins
+  ground: { base: 'm_sit_chair_idle_neutral_01', seconds: 14, curl: { R: 0.3, L: 0.3 }, at: (t) => ({
+    hips: HIPS, tip: -6, lean: 20 + wave(t, 4.7) * 0.6, side: 1.5 * wave(t, 14), head: [4 + during(t, 8, 10.5) * 14, 12 * wave(t, 14, 0.1), 2], ...TAILOR,
+    L: [[13, 21, 33], [-0.5, -0.5, 0.7], [-0.1, -0.9, -0.3]], R: [[-14, 20, 30], [0.5, -0.5, 0.7], [0.1, -0.9, -0.3]] }) },
+  // the same, telling something with a hand
+  tells: { base: 'm_sit_chair_idle_neutral_01', seconds: 12, curl: { R: 0.22, L: 0.3 }, at: (t) => {
+    const up = Math.max(during(t, 1.2, 4.2, 0.5), during(t, 6.2, 9.6, 0.5)), beat = wave(t, 0.9) * 2.5 * up;
+    return { hips: HIPS, tip: -6, lean: 17 + up * 3, twist: 4 * wave(t, 12), head: [1 + Math.abs(wave(t, 1.8)) * 4 * up, 9 * wave(t, 12, 0.2), 3 * wave(t, 6)], ...TAILOR,
+      L: [[14, 21, 32], [-0.5, -0.5, 0.7], [-0.1, -0.9, -0.3]],
+      R: [mix([-14, 20, 30], [-15, 42 + beat, 36], up), mix([0.5, -0.5, 0.7], [0.35, 0.35, 0.9], up), mix([0.1, -0.9, -0.3], [0.75, 0.65, -0.1], up)] };
+  } },
+  // the legs ahead, leaning back on the hands
+  hands: { base: 'm_sit_chair_idle_neutral_01', seconds: 15, curl: { R: 0.06, L: 0.06 }, at: (t) => ({
+    hips: HIPS, tip: -16, lean: -17 + wave(t, 5) * 0.5, head: [10 - during(t, 6, 11, 1.5) * 16, 14 * wave(t, 15), 3],
+    LL: [[9, 9, 74], [0.15, 1, 0], [0.25, 1, 0.2], [0.1, -0.2, 1]], RL: [[-3, 17, 73 + wave(t, 2.2) * 0.3], [-0.1, 1, 0], [-0.1 + during(t, 2, 5) * wave(t, 1.5) * 0.12, 1, 0.3], [0, -0.3, 1]],
+    L: [[27, 5, -35], [0.55, -0.1, -1], DOWN, [0.5, 0, -1]], R: [[-27, 5, -35], [-0.55, -0.1, -1], DOWN, [-0.5, 0, -1]] }) },
+  // the arms round the knees
+  round: { base: 'm_sit_chair_idle_neutral_01', seconds: 13, curl: { R: 0.35, L: 0.35 }, at: (t) => ({
+    hips: HIPS, tip: -10, lean: 30 + wave(t, 4.4) * 0.7, side: 1.5 * wave(t, 13), head: [-2, 16 * wave(t, 13, 0.3), 3],
+    LL: [[8, 10, 38], [0.12, 1, 0.2], [0.18, 0, 1], DOWN], RL: [[-8, 10, 38], [-0.12, 1, 0.2], [-0.18, 0, 1], DOWN],
+    L: [[6, 34, 43], [-1, -0.1, 0.05], [0, -0.1, -1], [0.9, -0.5, 0]], R: [[-7, 30, 43], [1, 0.1, 0.05], [0, -0.1, -1], [-0.9, -0.5, 0]] }) },
+  // on their back, the hands under the head
+  lies: { base: 'm_sit_chair_idle_neutral_01', still: 3, seconds: 11, curl: { R: 0.2, L: 0.2 }, at: (t) => ({
+    hips: 10.5, tip: -84, lean: 3 + wave(t, 4.1) * 0.5, head: [20, 10 * wave(t, 11), 0],
+    LL: [[9, 9.5, 44], [0.15, 1, 0], [0.15, 0, 1], DOWN], RL: [[2, 46, 46 + wave(t, 2.6) * 0.8], [-0.35, 1, 0], [-0.35, 0.25, 1], [-0.1, -1, 0.25]],
+    L: [[10, 7, -77], [-1, 0, 0.1], [0, 1, 0], [1, 0.1, -0.5]], R: [[-10, 7, -77], [1, 0, 0.1], [0, 1, 0], [-1, 0.1, -0.5]] }) },
+  // on the way down and on the way up: the weight over the feet, the hands on the knees
+  squat: { base: 'm_sit_chair_idle_neutral_01', seconds: 1, curl: { R: 0.25, L: 0.25 }, at: () => ({
+    hips: 40, tip: 22, lean: 34, head: [-26, 0, 0],
+    LL: [[10, 9.5, 14], [0.22, 0.2, 1], [0.2, 0, 1], DOWN], RL: [[-10, 9.5, 6], [-0.22, 0.2, 1], [-0.2, 0, 1], DOWN],
+    L: [[15, 52, 46], [0.7, -0.2, -0.4], [0, -0.45, 1], [-0.1, -0.9, -0.4]], R: [[-15, 50, 40], [-0.7, -0.2, -0.4], [0, -0.45, 1], [0.1, -0.9, -0.4]] }) },
+};
+
 // clip: of the library, already sampled. scene: the bare skeleton, at rest.
 export function seated(name, { seconds, still, curl, at }, clip, scene) {
   const bones = {}, resting = new Map();
@@ -78,18 +116,30 @@ export function seated(name, { seconds, still, curl, at }, clip, scene) {
   const euler = (x, y, z) => q().setFromEuler(new THREE.Euler(x * DEG, y * DEG, z * DEG, 'YXZ'));
   const axes = (fingers, palm) => { const f = fingers.clone().normalize(), p = palm.clone().addScaledVector(f, -palm.dot(f)).normalize(); return q().setFromRotationMatrix(new THREE.Matrix4().makeBasis(f, p, v().crossVectors(f, p))); };
 
-  const reach = (s, [to, fingers, palm, elbow]) => {
-    const [upper, fore, hand] = ['UpperArm', 'Forearm', 'Hand'].map((n) => bones[`${s}_${n}`]), out = s === 'L' ? 1 : -1;
-    const a = place(upper), b = place(fore), c = place(hand), l1 = a.distanceTo(b), l2 = b.distanceTo(c);
+  // Brings the end of a limb there, its middle bent towards pole. Returns the way the second half then goes.
+  const bring = (upper, fore, last, to, pole) => {
+    const a = place(upper), b = place(fore), c = place(last), l1 = a.distanceTo(b), l2 = b.distanceTo(c);
     const way = v(...to).sub(a), d = Math.min(l1 + l2 - 0.3, way.length());
     way.normalize();
-    const pole = elbow ? v(...elbow) : v(out * 0.55, -1, -0.25);
     pole.addScaledVector(way, -pole.dot(way)).normalize();
     const cos = Math.max(-1, Math.min(1, (l1 * l1 + d * d - l2 * l2) / (2 * l1 * d)));
     const bend = a.clone().addScaledVector(way, l1 * cos).addScaledVector(pole, l1 * Math.sqrt(1 - cos * cos)), end = a.clone().addScaledVector(way, d);
     turn(upper, q().setFromUnitVectors(b.sub(a).normalize(), bend.clone().sub(a).normalize()));
     const along = end.clone().sub(bend).normalize();
-    turn(fore, q().setFromUnitVectors(place(hand).sub(place(fore)).normalize(), along));
+    turn(fore, q().setFromUnitVectors(place(last).sub(place(fore)).normalize(), along));
+    return along;
+  };
+  // the feet as they stand: flat, turned a little outwards
+  scene.updateMatrixWorld(true);
+  const flat = Object.fromEntries(['L', 'R'].map((s) => { const foot = bones[`${s}_Foot`], toes = place(bones[`${s}_Toe0`]).sub(place(foot)).setY(0); return [s, axes(toes, v(0, -1, 0)).invert().multiply(turnOf(foot))]; }));
+  const step = (s, [to, knee, toes, sole]) => {
+    const [thigh, calf, foot] = ['Thigh', 'Calf', 'Foot'].map((n) => bones[`${s}_${n}`]);
+    bring(thigh, calf, foot, to, v(...knee));
+    setTurn(foot, axes(v(...toes), v(...sole)).multiply(flat[s]));
+  };
+  const reach = (s, [to, fingers, palm, elbow]) => {
+    const [upper, fore, hand] = ['UpperArm', 'Forearm', 'Hand'].map((n) => bones[`${s}_${n}`]), out = s === 'L' ? 1 : -1;
+    const along = bring(upper, fore, hand, to, elbow ? v(...elbow) : v(out * 0.55, -1, -0.25));
     const now = () => { const w = place(hand), f = place(bones[`${s}_Finger2`]).sub(w), thumb = place(bones[`${s}_Finger0`]).sub(w); return axes(f, v().crossVectors(f, thumb).multiplyScalar(out)); };
     const want = axes(v(...fingers), v(...palm)), by = want.clone().multiply(now().invert());
     let twist = 2 * Math.atan2(v(by.x, by.y, by.z).dot(along), by.w); // half of it for the forearm
@@ -103,10 +153,18 @@ export function seated(name, { seconds, still, curl, at }, clip, scene) {
     const t = i / RATE;
     for (const [b, [p, r]] of resting) { b.position.copy(p); b.quaternion.copy(r); }
     mixer.setTime(still === undefined ? t : still + t * 0.01); scene.updateMatrixWorld(true);
-    const { lean = 0, side = 0, twist = 0, head = [0, 0, 0], bend = [0.3, 0.35, 0.35], L, R } = at(t);
+    const { lean = 0, side = 0, twist = 0, head = [0, 0, 0], bend = [0.3, 0.35, 0.35], L, R, hips: high, tip = 0, LL, RL } = at(t);
+    if (high !== undefined) {
+      bones.Bip01.position.set(0, high, 0);
+      turn(bones.Bip01, euler(tip, 0, 0));
+      // but for somebody on their back, the back and the head are straight again above the hips
+      if (tip > -45) turn(bones.Spine, euler(-tip, 0, 0));
+    }
     ['Spine', 'Spine1', 'Spine2'].forEach((b, k) => turn(bones[b], euler(lean * bend[k], twist * bend[k], -side * bend[k])));
     // the head keeps looking where it did, whatever the back does, but for what is asked
     for (const [b, k] of [['Neck', 0.45], ['Head', 0.55]]) turn(bones[b], euler((head[0] - lean * 0.45) * k, (head[1] - twist * 0.4) * k, -head[2] * k));
+    if (LL) step('L', LL);
+    if (RL) step('R', RL);
     if (L) reach('L', L);
     if (R) reach('R', R);
     times.push(t);

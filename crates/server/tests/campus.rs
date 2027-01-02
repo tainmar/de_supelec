@@ -5,7 +5,7 @@ use serde_json::{Value, json};
 use server::people::{Job, Person};
 use server::room::Room;
 use server::town::Lines;
-use server::ways::Paths;
+use server::ways::{Paths, PlacePaths};
 use sim::campus::{EAT_MS, LOOKS, PLACES, find_pc, find_pizza};
 use sim::collision::PART;
 use sim::constants::btn;
@@ -724,7 +724,9 @@ fn the_knight_of_the_reserve_stands_on_his_own_and_speaks_when_asked() {
 #[test]
 fn what_is_said_fits_in_a_bubble_and_is_said_in_places_that_exist() {
     for name in LINES.places.keys().chain(LINES.between.keys()) {
-        assert!(PLACES.iter().any(|p| p.name == name), "{name}");
+        // or several that begin so, shown to nobody: the lawns
+        let begins = |p: &PlacePaths| name.strip_suffix('*').is_some_and(|start| p.name.starts_with(start));
+        assert!(PLACES.iter().any(|p| p.name == name) || PATHS.places.iter().any(begins), "{name}");
     }
     for town in [&GIF, &RENNES] {
         let l = &town.lines;

@@ -2,6 +2,7 @@
 import { angleVectors } from '/shared/pmove.js';
 
 const BACK = 104, SIDE = 15, UP = 9, SKIN = 5;
+const CLOSE = 58, ASIDE_OF = 48, DOWN = 8; // units and degrees, when one speaks to somebody who sits: beside the player, not behind
 const PANE = [[0, 0], [3.4, 1.7], [-3.4, 1.7], [3.4, -1.7], [-3.4, -1.7]]; // what the camera looks through is as wide as this, two units ahead of it: a corner behind a pillar or under a ceiling would show the inside of the wall
 
 // Goes from a point in a direction, as far as l, and stops short of a wall.
@@ -17,15 +18,28 @@ function roomBehind(world, b, forward, right, l) {
 
 export class ChaseCamera {
   constructor() { this.reset(); }
-  reset() { this.far = BACK; }
+  reset() { this.far = BACK; this.low = this.tilt = 0; this.near = false; this.hand = this.shoulder = 1; }
 
-  // eye: of the player, in game units. Returns where the camera is; this.far tells how far behind.
-  place(world, eye, pitch, yaw, dt, rush = 0) {
+  // eye: of the player, in game units. to: where somebody is who sits, and to whom they speak. Returns where the camera is;
+  // this.far tells how far behind, this.tilt how much more it looks down.
+  place(world, eye, pitch, yaw, dt, rush = 0, to = null) {
     const { forward, right } = angleVectors(pitch, yaw);
     // the shoulder first, or the camera could start on the other side of a wall
     const up = go(world, eye, [0, 0, 1], UP), a = [eye[0], eye[1], eye[2] + up];
-    const side = go(world, a, right, SIDE), b = a.map((v, i) => v + right[i] * side);
-    const free = roomBehind(world, b, forward, right, BACK + 26 * rush);
+    const [x, y] = to ? [to[0] - eye[0], to[1] - eye[1]] : [0, 0], d = Math.hypot(x, y) || 1, aside = (x * right[0] + y * right[1]) / d, ahead = (y * right[0] - x * right[1]) / d;
+    // Only while one looks towards them. This goes by the player, never by what the camera sees: it would come closer, lose sight of
+    // them, step back, see them, and tremble.
+    this.near = !!to && ahead > (this.near ? 0 : 0.3);
+    // over the shoulder on their side, and over the other one for whoever goes round them
+    const gone = this.low < 0.001; // from that far, changing shoulder moves nothing
+    if (gone) this.hand = this.shoulder = 1;
+    if (this.near && aside * this.shoulder < -0.25) { this.shoulder = -this.shoulder; if (gone) this.hand = this.shoulder; }
+    this.hand += (this.shoulder - this.hand) * (1 - Math.exp(-dt * 4));
+    this.low += ((this.near ? 1 : 0) - this.low) * (1 - Math.exp(-dt * 4));
+    this.tilt = DOWN * this.low;
+    const wide = SIDE + (ASIDE_OF * this.hand - SIDE) * this.low, across = right.map((v) => v * Math.sign(wide));
+    const side = go(world, a, across, Math.abs(wide)), b = a.map((v, i) => v + across[i] * side);
+    const free = roomBehind(world, b, forward, right, BACK + 26 * rush + (CLOSE - BACK) * this.low);
     // at once towards the player, slowly away from them
     this.far = free < this.far ? free : this.far + (free - this.far) * (1 - Math.exp(-dt * 5));
     return b.map((v, i) => v - forward[i] * this.far);

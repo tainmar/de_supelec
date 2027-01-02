@@ -5,7 +5,7 @@ import { registerHooks } from 'node:module';
 import { openMap } from './map-tools.mjs';
 
 registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) });
-const { flatShadow, lay, castShadow, layShadow, liftShadow } = await import('../client/render/evening.js');
+const { flatShadow, JOINTS, lay, castShadow, layShadow, liftShadow, poseShadow } = await import('../client/render/evening.js');
 
 const LONG = 200, away = [1, 0];
 // ground: the height of the floor at a place of the map, null where there is none
@@ -119,4 +119,25 @@ test('on steps that go down, the front of a step is not drawn through the step f
     if (n[1] / size > 0.5) treads++; else { fronts++; assert.ok(n[0] / size > 0.9, `a front that faces ${n.map((x) => (x / size).toFixed(1))}`); }
   }
   assert.ok(treads > 20 && fronts > 10, `${treads} on steps, ${fronts} in front of them`);
+});
+
+test('whoever sits on the grass has the shadow of somebody who sits, and lies, of somebody who lies', () => {
+  const { world } = openMap('campus'), mesh = castShadow(), { posed, bones, box, tilt } = mesh.onGround, sun = mesh.material.uniforms.sunDir.value, was = sun.clone(), feet = [-4598, -2765, 60];
+  sun.set(0.8, 0.36, 0.48).normalize(); // the shadow goes to -x and -z
+  const throws = 70 * Math.hypot(0.8, 0.48) / 0.36, limbs = (head, neck, pelvis, ...rest) => [pelvis, neck, head, ...rest];
+  const sits = limbs([0, 33, 0], [0, 28, 0], [0, 5, 0], [6, 20, 10], [-6, 20, 10], [6, 3, 20], [-6, 3, 20], [4, 14, 16], [-4, 14, 16]);
+  assert.equal(sits.length, JOINTS.length);
+  poseShadow(mesh, sits, world, feet);
+  assert.equal(posed.value, 1);
+  assert.deepEqual(bones.value[2].toArray().map(Math.round), [0, 33], 'the head is right over them: its shadow is as far as it is high');
+  assert.ok(box.value.w < throws * 0.7 && box.value.w > throws * 0.45, `it ends ${box.value.w.toFixed(0)} units away, and that of somebody who stands ${throws.toFixed(0)}`);
+  assert.ok(box.value.z < -10, 'the feet are on the side of the sun');
+  assert.ok(Math.hypot(...tilt.value.toArray()) < 0.1, 'the lawn is nearly level');
+  // head to the left of the light, feet to its right
+  const [ax, az] = [-0.8, -0.48].map((v) => v / Math.hypot(0.8, 0.48)), along = (d, up) => [-az * d, up, ax * d];
+  poseShadow(mesh, limbs(along(30, 5), along(24, 5), along(0, 5), along(-16, 12), along(-16, 12), along(-28, 2), along(-28, 2), along(32, 3), along(32, 3)), world, feet);
+  assert.ok(box.value.y - box.value.x > 75 && box.value.w < throws * 0.4, `${box.value.toArray().map(Math.round)}: as long as they are, and short`);
+  poseShadow(mesh, null, world, feet);
+  assert.equal(posed.value, 0, 'on their feet again');
+  sun.copy(was);
 });

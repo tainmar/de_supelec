@@ -15,7 +15,7 @@ import { outfit, build, PLACES, COOK } from './looks.js';
 import { maxSize } from './materials.js';
 import { unfold, unfoldClips } from './folded.js';
 import { Slice, biteOf, meal } from './pizza.js';
-import { SEATED, ONCE } from '../seated.js';
+import { GROUND, SEATED, ONCE } from '../seated.js';
 
 const CAST = {
   1: ['etudiant1', 'prof1', 'etudiante', 'prof2', 'etudiant2', 'prof3'],
@@ -219,7 +219,7 @@ export function personReady(name, patient = false, soon = true, id = undefined, 
   return !(coming && worn?.get(body) >= ALIKE) && dressed(body) && body;
 }
 
-const ONCE_BACK = new Set(['talk', 'talk2', 'talk3', 'listen', 'laugh', 'phone', 'text', 'wait', ...SEATED]); // pieces of clips, played back and forth
+const ONCE_BACK = new Set(['talk', 'talk2', 'talk3', 'listen', 'laugh', 'phone', 'text', 'wait', ...SEATED, ...GROUND]); // pieces of clips, played back and forth
 
 // The clip of somebody who would do the same with the other hand, turned to the other side: 'write~' for 'write'. Across the body
 // is the second axis of the root of the skeleton, and the third of every other bone.
@@ -419,6 +419,12 @@ export class Person extends Bones {
 
   // On a chair they are nearly all as tall, or their hands would be in the table or above it. k: 0 standing, 1 seated.
   settle(k) { this.inner.scale.y = SCALE * (1 + (this.tall - 1) * (1 - 0.8 * k)); }
+
+  // Where these bones are, from the feet, turned as the body is.
+  joints(names) {
+    this.bones ??= bonesOf(this.inner);
+    return names.map((name) => this.placeOf(this.bones[name], v1).applyQuaternion(this.root.quaternion).toArray());
+  }
 
   // Seconds that a clip lasts.
   lasts(name) { return clipOf(name).duration; }

@@ -33,6 +33,21 @@
     "Attention, c’est chaud. Enfin, ça l’était."
   ],
   "places": {
+    "Pelouse*": [
+      ["On révise dehors, c’est plus agréable.", "On est à la page trois depuis midi. Mais c’est très agréable."],
+      ["On avait un frisbee. Il est sur le toit.", "On attend le vent."],
+      ["T’as l’heure ? Non, attends, me la dis pas.", "Tant que je sais pas, je suis pas en retard."],
+      ["On avait dit barbecue. Tout le monde a apporté les chips.", "Douze paquets. On cherche quelqu’un avec un barbecue."],
+      ["Je suis sorti dix minutes, pour pouvoir dire que je suis sorti.", "Il m’en reste quatre."],
+      ["On compte ceux qui courent parce qu’ils sont en retard en cours.", "Onze. Et un qui a fait demi-tour."],
+      ["J’ai essayé de bosser dans ma piaule.", "Mais y avait le lit."],
+      ["Il fait trop beau pour aller en amphi.", "Hier, il pleuvait trop. C’est une question de principe."]
+    ],
+    "Parking": [
+      ["Je cherche ma voiture. Elle est blanche.", "Oui, je sais. Celles-là aussi."],
+      ["Il reste une place dans la voiture pour Paris.", "Enfin, une place. Faut tenir le vélo."],
+      ["Elle démarre très bien en descente.", "Ici, c’est plat. T’es pressé, ou tu peux pousser ?"]
+    ],
     "BDE": [
       ["Le PC du fond ? Assieds-toi, il y a sûrement une partie en cours.", "On devait juste en faire une en attendant les autres. Ils jouent aussi, maintenant."]
     ],
@@ -232,6 +247,11 @@
     ["Tu viens jeudi ou t’as encore une mission pour la JE ?", "Tu sais, à la JE on sait aussi faire la fête.", "Bon, tu viens ?", "Pas ce jeudi."]
   ],
   "between": {
+    "Pelouse*": [
+      ["On rentre ?", "Encore cinq minutes.", "T’as déjà dit ça à quatorze heures.", "Et j’avais raison, non ? On était bien."],
+      ["Il ressemble à quoi, ce nuage ?", "À un lapin.", "Non, je veux dire : il va pleuvoir ?", "Ah. Alors c’est un lapin qui va pleuvoir."],
+      ["T’as pris le cours ?", "Oui.", "Et ça donne quoi ?", "Un très bon oreiller."]
+    ],
     "Cafétéria": [
       ["Tu me dois un café depuis la rentrée.", "Je t’en ai payé un hier !", "Hier, c’était pour celui de lundi.", "Faudrait qu’on le note quelque part.", "C’était noté. T’as renversé ton café dessus."],
       ["Donc, le sucre, c’est l’électron.", "Et la cuillère ?", "C’est le champ. Tu pousses, il avance.", "Là, ton électron, il est tombé dans le café.", "Voilà. En amphi aussi, c’est là que je l’ai perdu."],

@@ -292,16 +292,55 @@ const shadowShape = () => {
 };
 let shape = null;
 
+const TALL = 70; // of somebody who stands, as the shader draws them
+// Who sits, or lies, has the shadow of their own pose: these joints, and the limbs between them, [from, to, thick].
+export const JOINTS = ['Pelvis', 'Neck', 'Head', 'L_Calf', 'R_Calf', 'L_Foot', 'R_Foot', 'L_Hand', 'R_Hand'];
+const LIMBS = [[0, 1, 7], [1, 2, 4.4], [0, 3, 3.8], [0, 4, 3.8], [3, 5, 2.8], [4, 6, 2.8], [1, 7, 2.2], [1, 8, 2.2]];
+
+// Where the shadow of each joint falls, in the picture of the shader: across the light, and along it as if it stood up. joints:
+// [x, y, z] from the feet, as three.js has them. Gives the part of the ground that it covers too: [left, right, from, to].
+export function project(out, joints, { x, y, z }) {
+  const flat = Math.hypot(x, z) || 1, [ax, az] = [-x / flat, -z / flat], rise = TALL / reachOf(flat, y), box = [1e9, -1e9, 1e9, -1e9];
+  joints.forEach(([jx, jy, jz], i) => {
+    const across = jz * ax - jx * az, up = jy + (jx * ax + jz * az) * rise;
+    out[i].set(across, up);
+    box[0] = Math.min(box[0], across - 10); box[1] = Math.max(box[1], across + 10);
+    box[2] = Math.min(box[2], (up - 10) / rise); box[3] = Math.max(box[3], (up + 10) / rise);
+  });
+  return box;
+}
+// How far the head of somebody who stands throws its shadow.
+const reachOf = (flat, up) => Math.min((TALL * flat) / Math.max(up, 0.05), 330);
+
+// joints: as above, or null for somebody who stands. world: the ground may lean.
+export function poseShadow(mesh, joints, world, feet) {
+  const mine = mesh?.onGround;
+  if (!mine) return;
+  mine.posed.value = joints ? 1 : 0;
+  if (!joints) return;
+  const sun = SUN.sunDir.value, flat = Math.hypot(sun.x, sun.z) || 1, [ax, ay] = [-sun.x / flat, sun.z / flat];
+  mine.box.value.fromArray(project(mine.bones.value, joints, sun));
+  if (mine.leans === feet.join()) return;
+  const ground = groundOf(world), under = (across, along) => ground(feet[0] + ax * along + ay * across, feet[1] + ay * along - ax * across, feet[2] + STEP, feet[2] - STEP) ?? feet[2];
+  const lean = (a, b) => (Math.abs(a - b) < 12 ? (a - b) / 40 : 0); // more than that is an edge
+  mine.tilt.value.set(lean(under(20, 0), under(-20, 0)), lean(under(0, 20), under(0, -20)));
+  mine.leans = feet.join();
+}
+
 export function castShadow() {
   const spots = { value: FLAT }, high = { value: 0 }, laid = { value: new THREE.Vector4(0, 0, 0, 0) }; // under them, flat, as long as nobody lays it
+  const posed = { value: 0 }, bones = { value: JOINTS.map(() => new THREE.Vector2()) }, box = { value: new THREE.Vector4() }, tilt = { value: new THREE.Vector2() };
   const m = new THREE.ShaderMaterial({
-    uniforms: { ...SUN, get sunOn() { return SUN.sunOn; }, spots, high, laid }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4,
+    uniforms: { ...SUN, get sunOn() { return SUN.sunOn; }, spots, high, laid, posed, bones, box, tilt }, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -4,
     side: THREE.FrontSide, // the front of a step, seen from behind it, would come through the step
     blending: THREE.MultiplyBlending,
     vertexShader: /* glsl */`
       uniform vec3 sunDir;
       uniform vec3 spots[${POINTS}];
       uniform vec4 laid; // where they stood when it was, and 1 where it must stay: only its picture goes along with them over the steps
+      uniform float posed; // 1 for who sits: see project
+      uniform vec4 box;
+      uniform vec2 tilt;
       varying vec2 vAt; // across, and along the shadow: 0 at the feet, 1 at the head
       varying float vFeet; // 1 on the disc, 0 on the strip
       varying vec3 vPlace;
@@ -315,6 +354,10 @@ export function castShadow() {
         vPlace = from + vec3(away.x * at.y - away.y * at.x, spot.y + 0.4, away.y * at.y + away.x * at.x);
         vec2 moved = from.xz - feet.xz;
         at += vec2(dot(moved, vec2(-away.y, away.x)), dot(moved, away));
+        if (posed > 0.5) {
+          at = vFeet > 0.5 ? spot.xz : vec2(mix(box.x, box.y, spot.x / ${(2 * BESIDE).toFixed(1)} + 0.5), mix(box.z, box.w, spot.z));
+          vPlace = feet + vec3(away.x * at.y - away.y * at.x, dot(tilt, at) + 0.4, away.y * at.y + away.x * at.x);
+        }
         vAt = vec2(at.x, at.y / len);
         gl_Position = projectionMatrix * viewMatrix * vec4(vPlace, 1.0);
       }`,
@@ -323,6 +366,8 @@ export function castShadow() {
       varying float vFeet;
       varying vec3 vPlace;
       uniform float high; // of the feet over the ground
+      uniform float posed;
+      uniform vec2 bones[${JOINTS.length}];
       float limb(vec2 p, vec2 a, vec2 b, float r, float soft) {
         vec2 d = b - a; float t = clamp(dot(p - a, d) / dot(d, d), 0.0, 1.0);
         return smoothstep(r + soft, r - soft, length((p - a - d * t)));
@@ -335,7 +380,9 @@ export function castShadow() {
         if (vFeet > 0.5) { gl_FragColor = vec4(k, 1.0); return; }
         vec2 p = vec2(vAt.x, vAt.y * 70.0 - high); // as if it stood up
         float s = mix(1.2, 3.6, clamp(vAt.y, 0.0, 1.0));
-        float body = max(max(limb(p, vec2(-4.0, 0.0), vec2(-3.2, 32.0), 3.2, s), limb(p, vec2(4.0, 0.0), vec2(3.2, 32.0), 3.2, s)), max(limb(p, vec2(0.0, 36.0), vec2(0.0, 52.0), 8.2, s), limb(p, vec2(0.0, 63.0), vec2(0.0, 65.0), 4.2, s)));
+        float body = 0.0;
+        if (posed > 0.5) { s = 1.6; ${LIMBS.map(([a, b, r]) => `body = max(body, limb(p, bones[${a}], bones[${b}], ${r.toFixed(1)}, s));`).join(' ')} }
+        else body = max(max(limb(p, vec2(-4.0, 0.0), vec2(-3.2, 32.0), 3.2, s), limb(p, vec2(4.0, 0.0), vec2(3.2, 32.0), 3.2, s)), max(limb(p, vec2(0.0, 36.0), vec2(0.0, 52.0), 8.2, s), limb(p, vec2(0.0, 63.0), vec2(0.0, 65.0), 4.2, s)));
         body *= sunAt(vPlace + vec3(0.0, 4.0, 0.0) + sunDir * 6.0) * sunOn;
         // the front of a step that goes down has its back to the sun: there is nothing to take from it
         vec3 facing = cross(dFdx(vPlace), dFdy(vPlace));
@@ -349,7 +396,7 @@ export function castShadow() {
   const mesh = new THREE.Mesh(shape ??= shadowShape(), m);
   mesh.frustumCulled = false;
   mesh.renderOrder = 1;
-  mesh.onGround = { spots, high, laid, at: null, own: null };
+  mesh.onGround = { spots, high, laid, posed, bones, box, tilt, at: null, own: null };
   return mesh;
 }
 

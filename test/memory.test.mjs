@@ -1,12 +1,14 @@
 // The first drawing of everything, in a corner that nobody sees.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { registerHooks } from 'node:module';
 
 registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) }); // the addresses of the page
 const THREE = await import('../vendor/three.module.js');
-const { drawOnce, repeats } = await import('../client/render/memory.js');
+const { drawOnce, handOf, repeats, tangents } = await import('../client/render/memory.js');
 const { Occlusion } = await import('../client/render/occlusion.js');
+const { FACE_FLOATS, parseMap } = await import('../shared/mapdata.js'), { MAPS } = await import('../shared/maps.js');
 
 const seen = (x, y, z) => { const camera = new THREE.PerspectiveCamera(); camera.position.set(x, y, z); return camera; };
 const showing = (there) => ({ planes: [], intersectsBox: () => there }); // a picture that sees everything whole, or nothing
@@ -195,4 +197,20 @@ test('the chalk of the lines is drawn on paper: the browser may empty any other 
   globalThis.document = { createElement: () => ({ getContext: (...how) => { asked.push(how); return context; } }) };
   try { chalk(); } finally { delete globalThis.document; }
   assert.deepEqual(asked, [['2d', { willReadFrequently: true }]]);
+});
+
+// A phone keeps one direction per point and the card works out the other: the texture and its relief must not turn over.
+test('the top of a texture is where the map puts it, without being sent', () => {
+  for (const { file } of Object.values(MAPS)) {
+    const F = parseMap(fs.readFileSync(new URL(`../maps/${file}.dsm`, import.meta.url))).faceFloats;
+    for (let o = 0; o < F.length; o += FACE_FLOATS) {
+      const [n, s, t] = [0, 3, 7].map((k) => [...F.subarray(o + k, o + k + 3)]), size = Math.hypot(...t), hand = handOf(n, s, t);
+      const top = [n[1] * s[2] - n[2] * s[1], n[2] * s[0] - n[0] * s[2], n[0] * s[1] - n[1] * s[0]].map((v) => v * hand), l = Math.hypot(...top);
+      const same = -(top[0] * t[0] + top[1] * t[1] + top[2] * t[2]) / l / size;
+      // on a slope, the map lays the texture upright and the card lays it along the slope
+      assert.ok(same > (Math.max(...n.map(Math.abs)) > 0.9999 ? 0.9999 : 0.35), `${file}, face ${o / FACE_FLOATS}: ${same}`);
+    }
+  }
+  const { array, itemSize } = tangents([1, 0, 0, -1, 0, -1, 0, 1]);
+  assert.deepEqual([[...array], itemSize], [[127, 0, 0, -127, 0, -127, 0, 127], 4]);
 });

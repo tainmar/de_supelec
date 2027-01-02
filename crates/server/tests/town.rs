@@ -106,6 +106,29 @@ fn a_house_of_its_own_lives_its_day() {
     assert_eq!(where_at(230_000.0, 350_000.0), [0; 4], "and again the next day");
 }
 
+// Two more, who spend all day in the garden: the plan does not name it.
+fn garden(f: &mut Value) {
+    f["spots"] = json!([["Jardin", 810, -90, 990, 90, 0, 90]]);
+    f["groups"] = json!([{ "students": 2, "tastes": { "always": { "Jardin": 1 } } }]);
+}
+
+#[test]
+fn a_group_spends_the_day_where_it_likes_and_the_others_do_not_change() {
+    let ways = |f: &mut Value| {
+        f["places"].as_array_mut().unwrap().push(json!({ "name": "Jardin", "spots": [[[900, 0, 0, 30], [900, 60, 0, 30]]] }));
+        for k in 0..3 {
+            f["routes"][format!("{k}-3")] = json!([[300 * k, 0, 0, 30], [900, 0, 0, 30]]);
+        }
+    };
+    let town = house(&[("maison/people.json", garden), ("maps/maison.paths.json", ways)]).unwrap();
+    let mut people = People::new(town, &[], random::seeded(1));
+    for tick in 0..240 * 64 {
+        people.step(&[], tick as f64 / 0.064);
+        let places: Vec<_> = people.all.iter().filter(|p| p.posted.is_none()).map(|p| p.place).collect();
+        assert!(places.len() == 6 && places[..4].iter().all(|p| *p < 2) && places[4..] == [3, 3], "{tick}: {places:?}");
+    }
+}
+
 #[test]
 fn the_rule_closest_to_the_name_wins_and_the_rest_stays() {
     let town = house(&[]).unwrap();
@@ -114,7 +137,7 @@ fn the_rule_closest_to_the_name_wins_and_the_rest_stays() {
     assert_eq!((green.sits(Job::Student), green.stays), (0.9, Some([10.0, 20.0])));
     assert_eq!((blue.sits(Job::Student), blue.stays), (0.2, Some([10.0, 20.0])));
     let nap = &town.day[1];
-    assert_eq!([0, 1, 2].map(|i| town.taste(Job::Student, i, nap)), [0.0, 1.0, 0.0]);
+    assert_eq!([0, 1, 2].map(|i| town.taste(0, i, nap)), [0.0, 1.0, 0.0]);
     assert_eq!(town.lines.student.len(), 2, "the lines of both files");
 }
 
@@ -129,7 +152,7 @@ fn a_mistake_in_the_files_is_told_in_plain_words() {
     fn steps(f: &mut Value) -> &mut Value {
         &mut f["people"]["Papi"]["steps"]
     }
-    let wrong: [(Change, &str); 51] = [
+    let wrong: [(Change, &str); 55] = [
         // a conversation that would go nowhere
         ((FOLK, |f| f["scenes"] = Value::Null), "none of its lines are for « Papi »"),
         ((TALKS, |f| f["people"]["Tonton"] = f["people"]["Papi"].clone()), "no character is called « Tonton »"),
@@ -159,6 +182,10 @@ fn a_mistake_in_the_files_is_told_in_plain_words() {
         ((FOLK, |f| f["habits"] = json!({ "Salon*": {} })), "no place of place.js is called « Salon* »"),
         ((FOLK, |f| f["habits"] = json!({ "Cuisine": { "sit": 1 } })), "habits of « Cuisine »: unknown field `sit`"),
         ((FOLK, |f| f["tastes"]["student"]["diner"] = json!({})), "no hour of the day is called « diner »"),
+        ((FOLK, |f| f["groups"] = json!([{ "students": 1, "tastes": { "nap": { "Jardin": 1 } } }])), "is called « Jardin »"),
+        ((FOLK, |f| f["groups"] = json!([{ "students": 1, "tastes": { "diner": {} } }])), "no hour of the day is called « diner »"),
+        ((FOLK, |f| f["spots"] = json!([["Cuisine", 0, 0, 9, 9, 0, 9]])), "there are two places called « Cuisine »"),
+        ((FOLK, |f| garden(f)), "no way leads to « Jardin » yet"),
         ((FOLK, |f| f["day"] = json!([])), "a day has hours"),
         ((FOLK, |f| f["peoples"] = json!(4)), "maison/people.json: unknown field `peoples`"),
         ((FOLK, |f| f["cooks"] = json!(1)), "none of its lines are for « cook »"),

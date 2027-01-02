@@ -10,6 +10,15 @@ use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
 const SOUTH: [&str; 2] = ["Parvis", "Entrée sud"];
+/// Where one walks outdoors: the eyes of a visitor there.
+const OUTDOORS: [(&str, [f64; 3]); 6] = [
+    ("between the residences A and B", [-5350.0, 0.0, 124.0]),
+    ("west of the residence A", [-6500.0, -1000.0, 124.0]),
+    ("before the poly", [-5400.0, 1900.0, 124.0]),
+    ("behind the residence C", [-5300.0, -2200.0, 124.0]),
+    ("the road to the school", [-4050.0, -1600.0, 124.0]),
+    ("the lawn of the south forecourt", [-1100.0, -3280.0, 134.0]),
+];
 
 /// One day of a campus, watched once a second by somebody who has just arrived and does not move.
 struct Day {
@@ -18,6 +27,8 @@ struct Day {
     places: Vec<(&'static Hour, f64, HashMap<&'static str, usize>)>,
     /// how many can be seen from where one arrives
     south: Vec<usize>,
+    /// from each place of OUTDOORS
+    outdoors: Vec<[usize; OUTDOORS.len()]>,
     /// how long each of the queue has waited in it, once served (s)
     waited: Vec<usize>,
     /// what should never happen, with the second and who
@@ -47,6 +58,7 @@ fn live(seed: u64) -> Day {
     let mut day = Day {
         places: vec![],
         south: vec![],
+        outdoors: vec![],
         waited: vec![],
         wrong: vec![],
         inside: vec![],
@@ -125,10 +137,14 @@ fn live(seed: u64) -> Day {
             *places.entry(PATHS.places[p.place].name.as_str()).or_default() += 1;
         }
         day.places.push((now.hour, now.hour_ends - now.time, places));
-        let seen = |p: &&Person| {
-            hypot(&[p.x - eye[0], p.y - eye[1]]) < 1300.0 && r.world.trace_line(eye, [p.x, p.y, p.z + 60.0]).fraction > 0.99
+        let seen = |eye: [f64; 3], far: f64| {
+            let sees = |p: &&Person| {
+                hypot(&[p.x - eye[0], p.y - eye[1]]) < far && r.world.trace_line(eye, [p.x, p.y, p.z + 60.0]).fraction > 0.99
+            };
+            now.all.iter().filter(sees).count()
         };
-        day.south.push(now.all.iter().filter(seen).count());
+        day.south.push(seen(eye, 1300.0));
+        day.outdoors.push(OUTDOORS.map(|(_, eye)| seen(eye, 1800.0)));
     }
     day
 }
@@ -200,6 +216,22 @@ fn there_is_always_somebody_where_one_arrives() {
         let few = day.south.iter().filter(|n| **n < 6).count() as f64 / day.south.len() as f64;
         assert!(few < 0.01, "day {n}: fewer than six for {:.1} % of the day", few * 100.0);
         assert!(day.places.iter().any(|(_, _, p)| SOUTH.iter().any(|s| p.contains_key(s))));
+    }
+}
+
+/// The lawns and the residences were empty all day long but in the morning.
+#[test]
+fn there_is_life_outdoors_at_every_hour() {
+    for (k, (place, _)) in OUTDOORS.iter().enumerate() {
+        for hour in &GIF.day {
+            let here = |day: &Day| -> Vec<usize> {
+                let all = day.places.iter().zip(&day.outdoors).filter(|((h, ..), _)| **h == *hour);
+                all.map(|(_, seen)| seen[k]).collect()
+            };
+            let all: Vec<usize> = DAYS.iter().flat_map(here).collect();
+            let nobody = all.iter().filter(|n| **n == 0).count() as f64 / all.len() as f64;
+            assert!(nobody < 0.2, "{place}, {}: nobody in sight {:.0} % of the time", hour.name, nobody * 100.0);
+        }
     }
 }
 
@@ -303,25 +335,28 @@ fn friends_walk_together_and_stay_together_where_they_arrive() {
 fn friends_answer_together_on_their_way_too() {
     let days: Vec<_> = (1..=8).map(|seed| std::thread::spawn(move || pairs_heard(seed))).collect();
     let heard: Vec<usize> = days.into_iter().map(|d| d.join().unwrap()).collect();
-    assert!(heard.iter().sum::<usize>() >= 12, "{heard:?} pairs of 6 answer together");
+    assert!(heard.iter().sum::<usize>() >= 22, "{heard:?} pairs of 6 answer together");
 }
 fn pairs_heard(seed: u64) -> usize {
     let mut r = seeded_room("campus", seed);
     r.campus.as_mut().unwrap().people.curiosity = 0.0; // what they ask: tests/questions.rs
     let (a, ear) = join(&mut r, "Alice");
     let mut heard = 0;
+    let mut met: HashSet<usize> = HashSet::new(); // whoever has just answered only says so
     for _ in 0..6 {
         // two who have just set off for somewhere far
         let two = |r: &Room| {
             let all = &people(r).all;
             let sets_off = |p: &Person| p.job == Job::Student && !p.is_telling(r.time) && p.length() - p.s > 2500.0;
-            all.iter().enumerate().find_map(|(i, p)| p.friend().filter(|_| sets_off(p)).map(|f| [i, f]))
+            let new = |f: &usize, i| !met.contains(f) && !met.contains(&i);
+            all.iter().enumerate().find_map(|(i, p)| p.friend().filter(|f| sets_off(p) && new(f, i)).map(|f| [i, f]))
         };
         let pair = (0..600).find_map(|_| {
             r.steps(64);
             two(&r)
         });
         let pair = pair.expect("somebody sets off with a friend");
+        met.extend(pair);
         ear.forget();
         // once they are side by side
         for _ in 0..25 {
@@ -341,12 +376,97 @@ fn pairs_heard(seed: u64) -> usize {
         let both = ear.events("ev", "say").iter().any(|e| e["n"] == ids[0] && e["with"] == ids[1]);
         heard += usize::from(both);
         if both {
-            // they stop for it, and then go on together
-            let before = pair.map(|i| [people(&r).all[i].x, people(&r).all[i].y]);
+            // they stop for it, in a second even when one was running after the other
             r.steps(64);
-            let after = pair.map(|i| [people(&r).all[i].x, people(&r).all[i].y]);
-            assert!((0..2).all(|k| hypot(&[after[k][0] - before[k][0], after[k][1] - before[k][1]]) < 30.0), "they stay to answer");
+            let pace = pair.map(|i| people(&r).all[i].pace_now());
+            assert!(pace.iter().all(|p| *p < 8.0), "they stay to answer: {pace:?}");
         }
     }
     heard
+}
+
+/// On the lawns most sit in the grass: in a ring, with room for their legs, and nobody gets up to answer.
+#[test]
+fn on_the_lawns_one_sits_in_the_grass() {
+    let mut r = seeded_room("campus", 5);
+    r.campus.as_mut().unwrap().people.curiosity = 0.0;
+    let (a, ear) = join(&mut r, "Alice");
+    let on_lawn = |p: &Person| !p.walking() && GIF.paths.places[p.place].name.starts_with("Pelouse");
+    let (mut lawn, mut seated, mut told) = (0, 0, 0);
+    for minute in 0..12 {
+        r.steps(64 * 60);
+        let all: Vec<&Person> = people(&r).all.iter().filter(|p| on_lawn(p)).collect();
+        lawn += all.len();
+        for p in all.iter().filter(|p| p.on_ground()) {
+            seated += 1;
+            let does = if p.holds(r.time) { ["idle", "idle"] } else { ["ground", "tells"] };
+            assert!(does.contains(&p.act), "minute {minute}: {} does « {} » in the grass", p.name, p.act);
+            for q in all.iter().filter(|q| q.id != p.id && p.is_with(q)) {
+                assert!(
+                    q.on_ground() && apart(p, q) > 45.0,
+                    "minute {minute}: {} and {}, {:.0} apart",
+                    p.name,
+                    q.name,
+                    apart(p, q)
+                );
+            }
+        }
+        // one goes to one of them, from behind
+        let Some((n, yaw, at)) = all
+            .iter()
+            .find(|p| p.on_ground() && p.until - r.time > 20_000.0)
+            .map(|p| (p.id, p.yaw, [p.x - cos(p.yaw.to_radians()) * 60.0, p.y - sin(p.yaw.to_radians()) * 60.0, p.z + 36.0]))
+        else {
+            continue;
+        };
+        ear.forget();
+        r.put(a, at);
+        r.say(a, json!({ "t": "talk", "n": n }));
+        r.steps(32);
+        let p = people(&r).all.iter().find(|p| p.id == n).unwrap();
+        if ear.events("ev", "say").iter().any(|e| e["n"] == n) {
+            told += 1;
+            assert_eq!((p.yaw, p.act), (yaw, "tells"), "{} gets up to answer", p.name);
+        }
+    }
+    assert!(seated * 2 > lawn && seated > 20 && told > 4, "{seated} of {lawn} sit, {told} answer");
+}
+
+/// Nobody slides while they are still half on the ground: they turn, sit down, and only walk once they stand.
+#[test]
+fn one_gets_up_from_the_grass_before_one_walks() {
+    let mut r = seeded_room("campus", 6);
+    join(&mut r, "Alice");
+    r.steps(64);
+    type Was = (&'static str, [f64; 2], f64, f64); // what they did, where, towards where, and since when
+    let mut was: Vec<Was> = people(&r).all.iter().map(|p| (p.act, [p.x, p.y], p.yaw, 0.0)).collect();
+    let (mut up, mut down) = (0, 0);
+    for _ in 0..64 * 60 * 12 / 4 {
+        r.steps(4);
+        for (p, was) in people(&r).all.iter().zip(&mut was) {
+            let [low, before] = [p.act, was.0].map(|act| ["ground", "tells"].contains(&act));
+            let moved = (p.x - was.1[0]).hypot(p.y - was.1[1]);
+            if low && !before {
+                down += 1;
+                assert!(
+                    was.0 == "idle" && (p.yaw - was.2).abs() < 1e-6 && r.time - was.3 > 400.0,
+                    "{} sits down while « {} » for {:.0} ms, {} {} at {}",
+                    p.name,
+                    was.0,
+                    r.time - was.3,
+                    p.yaw,
+                    was.2,
+                    r.time
+                );
+            }
+            if before && !low {
+                up += 1;
+                assert!(p.act == "idle" && p.holds(r.time + 1500.0), "{} leaves the grass with « {} »", p.name, p.act);
+            }
+            assert!(!(p.walking() && p.holds(r.time)) || moved < 1.0, "{} slides by {moved:.1} while getting up", p.name);
+            let since = if p.act == was.0 { was.3 } else { r.time };
+            *was = (p.act, [p.x, p.y], p.yaw, since);
+        }
+    }
+    assert!(up > 20 && down > 20, "{down} sit down, {up} get up");
 }

@@ -4,7 +4,7 @@
 use crate::guide::{Stage, Tour};
 use crate::questions::Visit;
 use crate::random::{self, Random};
-use crate::town::{Character, Gathering, Hour, Town, Year};
+use crate::town::{Character, GROUPS, Gathering, Hour, Town, Year, said_in};
 use crate::ways::{ASIDE, Near, Paths, PlacePaths, Point, length, nearest};
 use serde_json::{Value, json};
 use sim::campus::{ACTS, TALK_REACH, place_at};
@@ -81,11 +81,14 @@ const WOMEN: [&str; 10] =
 const HER: &str = "Camille Julie Marion Pauline Claire Mathilde Laura Chloé Sarah Lucie Émilie Manon Élodie Charlotte Anaïs \
     Caroline Margaux Céline Alice Aurélie Justine Hélène Sophie Juliette Morgane Audrey Amandine Clémence Laure \
     Mélanie Léa Fanny Solène Marine Agathe Noémie Virginie Estelle Lise Inès Delphine Perrine Adèle Flore Capucine \
-    Ophélie";
+    Ophélie Amélie Cécile Lucile Louise Elsa Anne Sonia Nadia Leïla Myriam Laetitia Ludivine Maud Axelle Héloïse Constance \
+    Alix Charlène Stéphanie Jessica";
 const HIS: &str = "Thomas Nicolas Julien Alexandre Maxime Antoine Pierre Guillaume Clément Romain Kévin Quentin Florian Benjamin \
     Vincent Hugo Paul Simon Adrien Gaël Jérémy Arnaud Baptiste Rémi Damien Sylvain Valentin Alexis Loïc Bastien \
     Fabien Xavier Étienne Cédric Victor Grégoire Olivier Aurélien Samuel Yann François Charles Gautier Arthur \
-    Mehdi Karim Yassine Tristan Corentin Erwan Matthias Raphaël Denis Sébastien";
+    Mehdi Karim Yassine Tristan Corentin Erwan Matthias Raphaël Denis Sébastien Thibault Anthony Jonathan Michaël Ludovic \
+    David Jérôme Cyril Marc Gabriel Louis Théo Lucas Benoît Augustin Axel Malik Sofiane Timothée Ronan Édouard Frédéric Laurent \
+    Stéphane";
 /// The further it is, the fewer go there: about a third of them at that distance.
 const FAR: f64 = 4000.0;
 /// The queue: units from one to the next, how many at most, ms for each at the cash desk.
@@ -127,6 +130,9 @@ const NEXT_TO: f64 = 130.0;
 const DONE: f64 = 15_000.0;
 /// The first one slows down when somebody who came along is that far behind.
 const LOST: f64 = 90.0;
+/// ms to turn round before one sits down in the grass, and to get up from it
+const TURNS: f64 = 700.0;
+const GETS_UP: f64 = 1900.0;
 
 /// How long a line takes to read, in ms. The page counts as the server does: see `reading` in client/people.js.
 fn to_read(line: &str) -> f64 {
@@ -182,6 +188,8 @@ pub struct Person {
     paths: &'static Paths,
     pub id: usize,
     pub job: Job,
+    /// where they like to be: which of the tables of the town (Town::taste)
+    pub likes: usize,
     pub model: &'static str,
     pub name: &'static str,
     character: Option<&'static Character>,
@@ -231,6 +239,8 @@ pub struct Person {
     to: Option<u32>,
     face: f64,
     next: f64,
+    /// until when they stand where they are: turned the right way before they sit down in the grass, or getting up from it
+    still: f64,
     solo: Option<&'static str>,
     pub said: Vec<String>,
     /// for their lunch
@@ -256,6 +266,14 @@ impl Person {
     }
     pub fn sits(&self) -> bool {
         self.seated || !self.walking() && self.paths.places[self.place].is_seat(self.spot)
+    }
+    /// Do they sit on the ground, in the grass?
+    pub fn on_ground(&self) -> bool {
+        !self.seated && !self.walking() && self.paths.places[self.place].is_ground(self.spot)
+    }
+    /// Do they stand where they are, for a moment: about to sit down in the grass, or getting up?
+    pub fn holds(&self, time: f64) -> bool {
+        time < self.still
     }
     /// What is left of the way.
     fn left_to_walk(&self) -> f64 {
@@ -607,16 +625,16 @@ impl People {
             this.post(c, Job::Manager);
         }
         this.reserved.extend(town.characters.iter().map(|Character { at: [x, y, z, _], .. }| [*x, *y, *z, 44.0]));
-        for i in this.all.len()..town.people {
-            let job = if i >= town.people - town.cooks {
-                Job::Cook
-            } else if i % 8 == 4 && !town.teachers.is_empty() {
-                Job::Teacher
-            } else {
-                Job::Student
-            };
-            let place = this.choose(job, None);
+        let others = town.groups.iter().zip(GROUPS..).flat_map(|(n, likes)| std::iter::repeat_n(likes, *n));
+        let all = (this.all.len()..town.people).map(|i| match i {
+            i if i >= town.people - town.cooks => (Job::Cook, 2),
+            i if i % 8 == 4 && !town.teachers.is_empty() => (Job::Teacher, 1),
+            _ => (Job::Student, 0),
+        });
+        for (i, (job, likes)) in (this.all.len()..).zip(all.chain(others.map(|likes| (Job::Student, likes)))) {
+            let place = this.choose(job, likes, None);
             let p = this.add(job, place, None);
+            this.all[p].likes = likes;
             this.settle(p);
             let [x, y, z, _] = this.slot(p);
             (this.all[p].x, this.all[p].y, this.all[p].z) = (x, y, z);
@@ -671,6 +689,7 @@ impl People {
             paths: &self.town.paths,
             id: self.all.len() + 1,
             job,
+            likes: 0,
             model,
             name,
             character,
@@ -709,6 +728,7 @@ impl People {
             to: None,
             face: 0.0,
             next: 0.0,
+            still: 0.0,
             solo: None,
             said: vec![],
             queueing: false,
@@ -729,7 +749,7 @@ impl People {
 
     // ---- where to go
 
-    fn choose(&mut self, job: Job, not: Option<usize>) -> usize {
+    fn choose(&mut self, job: Job, likes: usize, not: Option<usize>) -> usize {
         let town = self.town;
         // no chair left where one comes to sit, too many who wait, or nowhere to stand either
         let taken = self.taken();
@@ -740,7 +760,7 @@ impl People {
             let mut open = (0..p.spots.len() + p.seats.len()).filter(|k| !to_sit || p.is_seat(*k));
             habit.queue && waiting() || !open.any(|k| (0..p.room(k)).any(|seat| is_clear(&taken, p.slot(k, seat), p.is_seat(k))))
         };
-        if job == Job::Student {
+        if job == Job::Student && likes == 0 {
             // which of its places have room, when too few are there. Those who never leave are not counted: they are there whatever
             // the hour, and a place is not livelier for it
             let missing = |g: &Gathering| -> Vec<usize> {
@@ -767,7 +787,7 @@ impl People {
                 if stay(i) || full(i) {
                     0.0
                 } else {
-                    town.taste(job, i, self.hour) * not.map_or(1.0, |from| exp(-town.apart[from][i] / far))
+                    town.taste(likes, i, self.hour) * not.map_or(1.0, |from| exp(-town.apart[from][i] / far))
                 }
             })
             .collect();
@@ -781,8 +801,8 @@ impl People {
             }
         }
         // nowhere else, as in a small house: they stay where they like to be
-        let likes = |i: &usize| town.taste(job, *i, self.hour) > 0.0;
-        not.filter(likes).or_else(|| (0..town.paths.places.len()).find(likes)).unwrap_or(0)
+        let liked = |i: &usize| town.taste(likes, *i, self.hour) > 0.0;
+        not.filter(liked).or_else(|| (0..town.paths.places.len()).find(liked)).unwrap_or(0)
     }
 
     // Where there must be so many at this moment.
@@ -977,11 +997,11 @@ impl People {
     }
 
     fn leave_with(&mut self, i: usize, friends: usize) {
-        let (from, job) = (self.all[i].place, self.all[i].job);
+        let (from, job, likes) = (self.all[i].place, self.all[i].job, self.all[i].likes);
         let mut way = self.last_steps(i);
         way.reverse();
         self.unsettle(i);
-        let to = self.choose(job, Some(from));
+        let to = self.choose(job, likes, Some(from));
         self.all[i].place = to;
         self.settle_with(i, friends); // its place there is kept
         self.set_off(i, from, way);
@@ -1093,7 +1113,7 @@ impl People {
                 && !p.seated
                 && !p.guide
                 && p.posted.is_none()
-                && self.town.taste(p.job, p.place, self.hour) < self.town.taste(p.job, p.place, before)
+                && self.town.taste(p.likes, p.place, self.hour) < self.town.taste(p.likes, p.place, before)
             {
                 let soon = self.time + self.between(0.0, 40.0) * 1000.0;
                 self.all[i].until = self.all[i].until.min(soon);
@@ -1114,7 +1134,11 @@ impl People {
         let p = &mut self.all[i];
         p.length = at[at.len() - 1];
         p.way = Some(Way { points: way, at });
-        (p.s, p.leg, p.act) = (0.0, 0, "walk");
+        let low = matches!(p.act, "ground" | "tells");
+        if low {
+            p.still = self.time + GETS_UP;
+        }
+        (p.s, p.leg, p.act) = (0.0, 0, if low { "idle" } else { "walk" });
         (p.along, p.leads, p.joins) = (None, false, 0.0);
     }
 
@@ -1233,6 +1257,10 @@ impl People {
         p.push[1] += (wy * most - p.push[1]) * 0.3;
 
         let answering = time < p.answer;
+        if p.way.is_some() && p.holds(time) {
+            (p.act, p.speed) = ("idle", Some(0.0));
+            return;
+        }
         if p.way.is_some() {
             let scared = time < p.fear;
             let want = if answering {
@@ -1271,7 +1299,7 @@ impl People {
             }
             if p.s >= p.length && !p.queueing {
                 (p.way, p.hurry) = (None, false);
-                p.next = 0.0;
+                (p.next, p.still) = (0.0, time + TURNS);
                 self.all[i].until = self.stay(i);
                 self.greet(i);
                 self.all[i].solo = Some(*self.pick(&["phone", "text", "wait", "idle", "text"]));
@@ -1289,25 +1317,37 @@ impl People {
             }
             return;
         }
-        p.x += (x + p.push[0] * 0.5 - p.x) * 0.25;
-        p.y += (y + p.push[1] * 0.5 - p.y) * 0.25;
+        // from the ground, one only turns the head to whom one answers
+        let ground = p.on_ground();
+        let push = if ground { [0.0; 2] } else { p.push };
+        p.x += (x + push[0] * 0.5 - p.x) * 0.25;
+        p.y += (y + push[1] * 0.5 - p.y) * 0.25;
         p.z = z;
-        p.yaw = if answering { p.face } else { yaw };
-        if answering {
-            p.act = "talk";
+        p.yaw = if answering && !ground { p.face } else { yaw };
+        if ground && p.holds(time) {
+            p.act = "idle";
             return;
         }
+        if answering {
+            p.act = if ground { "tells" } else { "talk" };
+            return;
+        }
+        if ground && p.act != "tells" {
+            p.act = "ground";
+        }
         let at = (p.place, p.spot);
-        let there = |q: &Person| (q.place, q.spot) == at && !q.walking();
+        let there = |q: &Person| (q.place, q.spot) == at && !q.walking() && !(ground && q.holds(time)); // who is still on their feet neither speaks nor listens
         let here: Vec<usize> = self.settled.iter().copied().filter(|q| there(&self.all[*q])).collect();
         if here.len() < 2 {
-            self.all[i].act = self.all[i].solo.unwrap_or("wait");
+            self.all[i].act = if ground { "ground" } else { self.all[i].solo.unwrap_or("wait") };
         } else if here[0] == i && time > self.all[i].next {
             // the first to arrive says whose turn it is
             self.all[i].next = time + (4.0 + (self.chance)() * 5.0) * 1000.0;
             let speaker = here[random::whole(&self.chance, here.len())];
             for q in here {
-                self.all[q].act = if q == speaker {
+                self.all[q].act = if ground {
+                    if q == speaker { "tells" } else { "ground" }
+                } else if q == speaker {
                     ["talk", "talk2", "talk3"][random::whole(&self.chance, 3)]
                 } else if (self.chance)() < 0.2 {
                     "laugh"
@@ -1573,7 +1613,7 @@ impl People {
         let p = &self.all[i];
         let free = |q: &Person| q.job == Job::Student && !q.guide && !q.queueing && self.time >= q.answer.max(q.fear);
         let j = (0..self.all.len()).find(|&j| j != i && free(&self.all[j]) && p.is_with(&self.all[j]))?;
-        let local = place.filter(|_| !p.walking()).and_then(|name| self.town.lines.between.get(name));
+        let local = place.filter(|_| !p.walking()).and_then(|name| said_in(&self.town.lines.between, name));
         let anywhere = (!place.is_some_and(|p| self.town.speaks_only_of(p))).then_some(&self.town.lines.chatter);
         let new = [local, anywhere].into_iter().flatten().find(|all| all.iter().any(|s| !self.lately(&s[0])))?;
         ((self.chance)() < 0.7).then(|| (j, self.story(new)))
@@ -1599,7 +1639,7 @@ impl People {
 
     // What a student talks about: where they are above all, then the moment, then the rest. In some places, of nothing else.
     fn subject(&self, place: Option<&'static str>) -> &'static [Vec<String>] {
-        let local = place.and_then(|name| self.town.lines.places.get(name));
+        let local = place.and_then(|name| said_in(&self.town.lines.places, name));
         if let Some(stories) = local.filter(|_| place.is_some_and(|p| self.town.speaks_only_of(p))) {
             return stories;
         }

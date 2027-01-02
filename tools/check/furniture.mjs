@@ -51,6 +51,10 @@ async function sprint(phone, { note, shot, tell }, firstPerson) {
     const name = firstPerson ? place : place + ' over the shoulder';
     await phone.stand(at, yaw, pitch);
     await phone.hide();
+    // Nobody arrives there by magic in the game: the bodies of the people around have come while one walked, one every two seconds
+    // (askBody in players.js). Here somebody who is still being downloaded would count as a missing piece of furniture.
+    const missing = () => phone.page.evaluate(() => [...window.__S.people.all.values()].filter((p) => p.seen && p.d < 700 && !p.body && !p.ready).length);
+    for (let i = 0; i < 40 && (!i || await missing()); i++) { await phone.seconds(0.5); await new Promise((r) => setTimeout(r, 100)); }
     await phone.stick(0.9, 0.35);
     await phone.tap('.t-sprint');
     await phone.page.evaluate(() => window.__check.count());

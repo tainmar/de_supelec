@@ -24,6 +24,7 @@ The engine knows how: walk, draw, open doors, talk, play. A place says what: a c
 | A line | in `lines.json`: the README of the project says who says what |
 | A question with two or three answers | in `questions.json` |
 | Another hour, or another use of a place | `day`, `tastes` and `habits` of `people.json` |
+| People where nobody goes | a place in `spots` if it has no name, and a `group` who likes it |
 
 Then `npm test`, and restart the server. After a change of zones, `npm run map` too. After a change of places, `node tools/map/paths.mjs`.
 
@@ -79,13 +80,15 @@ And in `area`:
 | `characters`, `questions`, `scenes` | a file each, only if there are some. A character without a conversation in `scenes` needs lines under the same name in `characters` of a file of `lines`, one story per visit |
 | `day` | the hours, in their order; then it starts again. `minutes`; `class`, the places where there is a lecture; `home`, one goes home however far it is, and stays there. Several hours may have the same `name` |
 | `tastes` | by job (`student`, `teacher`, `cook`), then by name of the hour: how much they like each place then. `always` is added to it, whatever the hour. The place called `class` stands for those of the lecture. Nobody goes where it is 0 |
+| `groups` | students who do not spend their day as the others do, over and above `people`. `students`: how many; `tastes`: theirs, as above. Those of Gif live outdoors: without them, the lawns and the residences were empty but in the morning |
+| `spots` | `[name, x0, y0, x1, y1, lowest feet, highest feet]`, as the `places` of `place.js`: where people stop too, and that the plan does not name, like a lawn. When most of its floor is grass, they stop on the grass, not on the path that crosses it. After a change, `node tools/map/paths.mjs` |
 | `arrival` | where visitors arrive: at least `least` people, whatever the hour, and the `last` ones wait for somebody else before they leave |
 | `gatherings` | the same elsewhere, at some hours only. `when`: by name of the hour, from and until how many seconds after its beginning |
-| `habits` | by place, what one does there. `sits`: how often one takes a chair; with 1, nobody comes when none is left. `teachers_sit`: the same for them. `lesson`: one stays until the end of the hour when there is a class. `stays`: for how many seconds. `night`: whoever comes at the hour when one goes home, or just before, stays until so many seconds after it. `queue`: one waits for their turn first. `only`: there they speak of nothing but the place |
+| `habits` | by place, what one does there. `sits`: how often one takes a chair; with 1, nobody comes when none is left. `teachers_sit`: the same for them. `ground`: of the places where one stops, how many (0 to 1) are for those who sit on the ground, where there is room. `lesson`: one stays until the end of the hour when there is a class. `stays`: for how many seconds. `night`: whoever comes at the hour when one goes home, or just before, stays until so many seconds after it. `queue`: one waits for their turn first. `only`: there they speak of nothing but the place |
 | `seated` | the chairs of the map in that `box` (two corners) taken by `students` who never leave |
 | `guide` | the one who shows a newcomer around. `from`: where they come from, the first place where nobody sees them appear; `meet`, `by`, `to`: the way; `remarks`: where they say something, in the order of the lines |
 
-In `tastes` and `habits`, `Amphi*` stands for every place whose name begins with it. The closest to the name wins, and the rest stays: a place can have the `stays` of `Amphi*` and its own `sits`.
+In `tastes` and `habits`, `Amphi*` stands for every place whose name begins with it. The closest to the name wins, and the rest stays: a place can have the `stays` of `Amphi*` and its own `sits`. In the files of lines, `Pelouse*` is what is said in all those that have no lines of their own.
 
 The ways between the places are computed from the map: `node tools/map/paths.mjs`. It knows Gif and Rennes only until now.
 

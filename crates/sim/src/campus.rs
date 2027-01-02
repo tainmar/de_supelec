@@ -34,8 +34,8 @@ pub const LOOKS: [&str; 15] = [
     "prof5",
     "prof4",
 ];
-pub const ACTS: [&str; 13] =
-    ["idle", "walk", "run", "talk", "talk2", "talk3", "listen", "laugh", "phone", "text", "wait", "sit", "wave"];
+pub const ACTS: [&str; 15] =
+    ["idle", "walk", "run", "talk", "talk2", "talk3", "listen", "laugh", "phone", "text", "wait", "sit", "wave", "ground", "tells"];
 
 /// Where the pizzas are sold by the slice, at the stand of the cafeteria: the middle of the boards on the counter.
 pub fn find_pizza(entities: &[Entity]) -> Option<V3> {

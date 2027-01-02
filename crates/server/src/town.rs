@@ -48,8 +48,8 @@ impl Lines {
             let wrong = names.keys().find(|name| !has(name));
             assert!(wrong.is_none(), "{file}: no {what} is called « {} »", wrong.unwrap());
         };
-        none(&self.places, "place of place.js", &|name| places.contains(&name));
-        none(&self.between, "place of place.js", &|name| places.contains(&name));
+        none(&self.places, "place of place.js", &|name| is_known(name, places));
+        none(&self.between, "place of place.js", &|name| is_known(name, places));
         none(&self.hours, "hour of the day", &|name| day.iter().any(|h| h.name == name));
         none(&self.characters, "character", &|name| characters.iter().any(|c| c.name == name));
     }
@@ -124,6 +124,8 @@ pub struct Habit {
     /// how often one sits when there is a chair: with 1, nobody comes when there is none left
     sits: Option<f64>,
     teachers_sit: Option<f64>,
+    /// how many of the spots are for those who sit on the ground, where there is room
+    ground: f64,
     /// one stays until the bell when there is a class at that hour
     pub lesson: bool,
     /// for how long, in seconds
@@ -174,6 +176,8 @@ pub struct Town {
     /// how many they are, without the characters, and how many of those are cooks
     pub people: usize,
     pub cooks: usize,
+    /// how many students there are besides, in each of the groups that have tastes of their own
+    pub groups: Vec<usize>,
     /// of each student, one after the other: body, and name with their year
     pub students: Vec<(&'static str, String)>,
     /// what the teachers teach: nobody does when it is empty
@@ -191,8 +195,8 @@ pub struct Town {
     pub habits: Vec<Habit>,
     pub seated: Vec<Seated>,
     pub guide: Option<Guide>,
-    /// how much a job likes each place at each hour: job, hour, place
-    tastes: [Vec<Vec<f64>>; 3],
+    /// how much they like each place at each hour: the students, the teachers, the cooks, then each group; hour; place
+    tastes: Vec<Vec<Vec<f64>>>,
     /// where one speaks of nothing else
     only: Vec<String>,
     /// how long the way is from each place to each other one
@@ -217,8 +221,13 @@ struct Folk {
     characters: Option<String>,
     questions: Option<String>,
     scenes: Option<String>,
+    /// where people stop besides the places of place.js, and that the visitor knows by no name
+    #[serde(default)]
+    spots: Vec<(String, f64, f64, f64, f64, f64, f64)>,
     day: Vec<FolkHour>,
     tastes: Tastes,
+    #[serde(default)]
+    groups: Vec<Group>,
     arrival: Option<FolkGathering>,
     #[serde(default)]
     gatherings: Vec<FolkGathering>,
@@ -272,6 +281,20 @@ struct Tastes {
     teacher: Hours,
     #[serde(default)]
     cook: Hours,
+}
+
+/// Students who do not spend their day as the others do.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Group {
+    students: usize,
+    tastes: Hours,
+}
+impl Folk {
+    fn tastes(&self) -> impl Iterator<Item = &Hours> {
+        let Tastes { student, teacher, cook } = &self.tastes;
+        [student, teacher, cook].into_iter().chain(self.groups.iter().map(|g| &g.tastes))
+    }
 }
 
 #[derive(Deserialize)]
@@ -395,7 +418,20 @@ fn about<'a, V>(table: &'a BTreeMap<String, V>, place: &str) -> Vec<&'a V> {
     all.into_iter().map(|(_, value)| value).collect()
 }
 
+// The name of a place, or `Amphi*` for all those that begin with it.
+fn is_known(name: &str, places: &[&str]) -> bool {
+    name.strip_suffix('*').map_or(places.contains(&name), |start| places.iter().any(|p| p.starts_with(start)))
+}
+
+/// What is said in a place: in its own name, or else in that of all those that begin like it.
+pub fn said_in<'a>(lines: &'a HashMap<String, Vec<Story>>, place: &str) -> Option<&'a Vec<Story>> {
+    let fits = |key: &&String| key.strip_suffix('*').is_some_and(|start| place.starts_with(start));
+    lines.get(place).or_else(|| lines.get(lines.keys().filter(fits).max_by_key(|key| key.len())?))
+}
+
 const MINUTE: f64 = 60_000.0;
+/// The first of the tastes that are those of a group: see Town::taste.
+pub const GROUPS: usize = 3;
 
 impl Town {
     /// Where nobody lives.
@@ -416,7 +452,8 @@ impl Town {
             habits: vec![],
             seated: vec![],
             guide: None,
-            tastes: [vec![], vec![], vec![]],
+            tastes: vec![],
+            groups: vec![],
             only: vec![],
             apart: vec![],
             queue_long: 0.0,
@@ -431,8 +468,11 @@ impl Town {
             return Self::empty();
         }
         let map = list(place, "maps").find(|m| m["stroll"] == true).map_or(id, |m| text(&m["file"]));
-        let (folk, paths): (Folk, Paths) = (parsed(files, &file), parsed(files, &format!("maps/{map}.paths.json")));
-        let named: Vec<&str> = list(place, "places").map(|p| text(&p[0])).collect();
+        let (folk, mut paths): (Folk, Paths) = (parsed(files, &file), parsed(files, &format!("maps/{map}.paths.json")));
+        let shown: Vec<&str> = list(place, "places").map(|p| text(&p[0])).collect();
+        let twice = folk.spots.iter().zip(1..).find(|(s, k)| shown.contains(&&*s.0) || folk.spots[*k..].iter().any(|o| o.0 == s.0));
+        assert!(twice.is_none(), "{file}: there are two places called « {} »", twice.unwrap().0.0);
+        let named: Vec<&str> = shown.into_iter().chain(folk.spots.iter().map(|s| &*s.0)).collect();
         folk.check(&file, &named);
         let characters: Vec<Character> = folk.characters.as_deref().map_or(vec![], |name| parsed(files, name));
         let who = folk.characters.as_deref().unwrap_or(&file);
@@ -440,6 +480,23 @@ impl Town {
             let wrong = c.place.as_ref().filter(|at| !named.contains(&at.as_str()));
             assert!(wrong.is_none(), "{who}: {} is where no place is called « {} »", c.name, wrong.unwrap());
         }
+
+        let habit = |name: &str| -> Habit {
+            let whole: Map<String, Value> =
+                about(&folk.habits, name).into_iter().flatten().map(|(k, v)| (k.clone(), v.clone())).collect();
+            let habit: Habit = serde_json::from_value(whole.into()).unwrap_or_else(|e| panic!("{file}, habits of « {name} »: {e}"));
+            let often = [habit.sits, habit.teachers_sit, Some(habit.ground)];
+            assert!(
+                often.iter().flatten().all(|sits| (0.0..=1.0).contains(sits)),
+                "{file}, habits of « {name} »: one sits from 0 to 1"
+            );
+            // of a night, it is from the end of the hour
+            let long = habit.stays.iter().all(|[a, b]| 0.0 <= *a && a <= b) && habit.night.iter().all(|[a, b]| a <= b);
+            assert!(long, "{file}, habits of « {name} »: one stays from so many seconds to more");
+            habit
+        };
+        let habits: Vec<Habit> = paths.places.iter().map(|p| habit(&p.name)).collect();
+        paths.places.iter_mut().zip(&habits).for_each(|(p, habit)| p.sit_down(habit.ground));
 
         let index = |name: &String| {
             let found = paths.places.iter().position(|p| p.name == *name);
@@ -465,22 +522,10 @@ impl Town {
             like("always", name) + like(&hour.name, if hour.class.contains(&i) { "class" } else { name })
         };
         let all = 0..paths.places.len();
-        let tastes = [&folk.tastes.student, &folk.tastes.teacher, &folk.tastes.cook]
-            .map(|hours| day.iter().map(|hour| all.clone().map(|i| taste(hours, hour, i)).collect()).collect());
-        let habit = |name: &str| -> Habit {
-            let whole: Map<String, Value> =
-                about(&folk.habits, name).into_iter().flatten().map(|(k, v)| (k.clone(), v.clone())).collect();
-            let habit: Habit = serde_json::from_value(whole.into()).unwrap_or_else(|e| panic!("{file}, habits of « {name} »: {e}"));
-            let often = [habit.sits, habit.teachers_sit];
-            assert!(
-                often.iter().flatten().all(|sits| (0.0..=1.0).contains(sits)),
-                "{file}, habits of « {name} »: one sits from 0 to 1"
-            );
-            // of a night, it is from the end of the hour
-            let long = habit.stays.iter().all(|[a, b]| 0.0 <= *a && a <= b) && habit.night.iter().all(|[a, b]| a <= b);
-            assert!(long, "{file}, habits of « {name} »: one stays from so many seconds to more");
-            habit
-        };
+        let tastes = folk
+            .tastes()
+            .map(|hours| day.iter().map(|hour| all.clone().map(|i| taste(hours, hour, i)).collect()).collect())
+            .collect();
         let gathering = |g: &FolkGathering| Gathering {
             places: indices(&g.places),
             least: g.least,
@@ -503,7 +548,7 @@ impl Town {
         }
         let lines: Lines = serde_json::from_value(lines).expect("each of them was read");
         characters.iter().filter_map(|c| c.place.as_ref()).for_each(|name| _ = index(name));
-        for hours in [&folk.tastes.student, &folk.tastes.teacher, &folk.tastes.cook] {
+        for hours in folk.tastes() {
             hours
                 .values()
                 .flat_map(BTreeMap::keys)
@@ -522,10 +567,11 @@ impl Town {
             characters,
             people: folk.people,
             cooks: folk.cooks,
-            students: students(folk.people, &folk.years),
+            students: students(folk.people + folk.groups.iter().map(|g| g.students).sum::<usize>(), &folk.years),
+            groups: folk.groups.iter().map(|g| g.students).collect(),
             arrival: folk.arrival.as_ref().map(gathering),
             gatherings: folk.gatherings.iter().map(gathering).collect(),
-            habits: paths.places.iter().map(|p| habit(&p.name)).collect(),
+            habits,
             guide,
             tastes,
             only: named.iter().filter(|name| habit(name).only).map(|name| (*name).to_owned()).collect(),
@@ -592,14 +638,9 @@ impl Town {
     }
 
     /// How much they like to be there at that hour. Nobody goes where it is 0.
-    pub fn taste(&self, job: Job, place: usize, hour: &Hour) -> f64 {
-        let hours = match job {
-            Job::Student => &self.tastes[0],
-            Job::Teacher => &self.tastes[1],
-            Job::Cook => &self.tastes[2],
-            Job::Manager | Job::Regular => return 0.0, // they stay at their post
-        };
-        hours[hour.rank][place]
+    /// likes: 0 for the students, 1 for the teachers, 2 for the cooks, then GROUPS and after for those who have their own.
+    pub fn taste(&self, likes: usize, place: usize, hour: &Hour) -> f64 {
+        self.tastes[likes][hour.rank][place]
     }
 
     /// Where there must be so many, that long after the beginning of an hour (ms).
@@ -619,16 +660,10 @@ impl Folk {
     fn check(&self, file: &str, places: &[&str]) {
         assert!(!self.day.is_empty() && self.day.iter().all(|h| h.minutes > 0.0), "{file}: a day has hours, and they last");
         let hours: Vec<&str> = self.day.iter().map(|h| h.name.as_str()).collect();
-        let known = |name: &str| {
-            let found = match name.strip_suffix('*') {
-                Some(start) => places.iter().any(|p| p.starts_with(start)),
-                None => places.contains(&name),
-            };
-            assert!(found, "{file}: no place of place.js is called « {name} »");
-        };
+        let known = |name: &str| assert!(is_known(name, places), "{file}: no place of place.js is called « {name} »");
         let one = |name: &str| assert!(places.contains(&name), "{file}: no place of place.js is called « {name} »");
         let an_hour = |name: &str| assert!(hours.contains(&name), "{file}: no hour of the day is called « {name} »");
-        for jobs in [&self.tastes.student, &self.tastes.teacher, &self.tastes.cook] {
+        for jobs in self.tastes() {
             for (hour, table) in jobs {
                 if hour != "always" {
                     an_hour(hour);

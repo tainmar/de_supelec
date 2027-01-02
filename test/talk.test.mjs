@@ -230,6 +230,16 @@ test('whoever has just told something is not offered again at once', () => {
   assert.equal(near(), 1);
 });
 
+test('whoever reads on with a thumb on « Parler » does not start the same conversation again', () => {
+  const { v } = around([[60, 0], [70, 30]]), near = () => v.nearest([0, 0, 36], 0, 0)?.id, t = facing(), them = v.all.get(1);
+  assert.equal(near(), 1);
+  t.play({ n: 1, s: [['Salut.', 'talk']] }, them);
+  t.face.leave();
+  assert.equal(near(), 2, 'somebody else may be spoken to');
+  them.rest -= 1000;
+  assert.equal(near(), 1);
+});
+
 test('the page remembers from one visit to the next, and lives without storage', () => {
   const kept = {}, store = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } }, told = [];
   const first = new Memory(store, (facts) => told.push(facts));

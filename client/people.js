@@ -291,6 +291,7 @@ export class PeopleView {
       const dx = p.pos[0] - origin[0], dy = p.pos[1] - origin[1], d = Math.hypot(dx, dy);
       const ahead = (x * dx + y * dy) / (d || 1);
       if (d >= TALK_REACH || (ahead < (beside && ACTS[p.act] === 'sit' ? -0.35 : 0.35) && d > 45)) continue;
+      if (performance.now() < p.rest) continue; // one has just left them: talk.js
       // Favour a speaker we're facing over someone brushing past us in a group, and who came for us over somebody else's guide.
       const tells = this.tells(p);
       if (!tells && p.id !== this.expected && performance.now() - p.said < SAID) continue; // but whoever shows one around

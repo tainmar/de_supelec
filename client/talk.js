@@ -6,6 +6,7 @@ import { typeset } from './people.js';
 
 const LETTERS = 48;    // per second
 const HELD = 350;      // ms: an answer does not take the tap that was meant for the words before it
+const REST = 1000;     // ms before the same person is offered again: whoever reads on with their thumb on « Parler » is not caught again
 const REPLY = 1150;    // ms that one sees oneself answer, at least
 const SILENCE = 12_000; // ms: nobody will say what comes after that answer, the server has forgotten the conversation
 const IN = 0.55, OUT = 0.4; // s: how long the picture takes to come and to go
@@ -106,7 +107,7 @@ export class FaceToFace {
     Object.assign(this, { on: false, wants: null, over: performance.now() });
     this.el.classList.add('hidden');
     document.documentElement.classList.remove('facing');
-    this.who.plays = null;
+    Object.assign(this.who, { plays: null, rest: this.over + REST });
     this.host.left();
   }
 

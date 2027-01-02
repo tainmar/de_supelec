@@ -67,6 +67,15 @@ function view(people, room, phone = true, act = 'stand', model = () => 'eleve1')
   };
 }
 
+test('whoever comes into sight has a pose in the first picture, however far they are', () => {
+  const v = view([[200, 0], [700, 40], [900, -80], [1200, 30], [1500, 60], [1900, -90]], new Room(9, 24));
+  v.picture();
+  assert.deepEqual([...v.all.values()].filter((p) => p.shown && !p.body.moved).map((p) => p.id), [], 'seen with their arms out');
+  const before = [...v.all.values()].map((p) => p.body.moved);
+  for (let i = 0; i < 12; i++) v.picture();
+  assert.ok(v.all.get(5).body.moved - before[5] <= 4, 'then the far ones move in one picture out of four, as before');
+});
+
 test('those behind take nobody’s place, and whoever is in sight stays there when nearer ones arrive', () => {
   const people = [[600, 0], [700, 60], [800, 90], [-100, 0], [-120, 30]], v = view(people, new Room(2, 2)), later = (yaw) => { for (let i = 0; i < 30; i++) v.picture(yaw); return v.shown(); };
   assert.deepEqual(later(), [0, 1], 'the nearest ones, not counting the two behind');

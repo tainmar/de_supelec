@@ -399,7 +399,7 @@ export class PeopleView {
       if (level !== p.level) p.body.detail(p.level = level);
       p.late = (p.late || 0) + dt;
       const every = rank >= this.room.now ? 4 : [1, 1, 2, 4][level];
-      if ((this.frame + p.id) % every === 0) { p.body.update(p.late); p.late = 0; }
+      if (!p.body.posed || (this.frame + p.id) % every === 0) { p.body.update(p.late); p.late = 0; p.body.posed = true; } // at once the first time, or one saw them with their arms out
     }
     // the nearest of those behind the player, one at a time too: on turning round, they are there at once
     const next = !built && near.slice(0, this.room.now).find((p) => !p.body && p.ready && p.seen);

@@ -9,7 +9,7 @@ import { MAPS } from '../shared/maps.js';
 registerHooks({ resolve: (name, context, next) => next(name.startsWith('/vendor/') || name.startsWith('/shared/') ? new URL('..' + name, import.meta.url).href : name, context) }); // the addresses of the page
 globalThis.Path2D ??= class {};
 globalThis.ImageData ??= class {};
-const THREE = await import('../vendor/three.module.js'), { loadWoods, WOODS } = await import('../client/render/materials.js');
+const THREE = await import('../vendor/three.module.js'), { loadWoods, heightOn } = await import('../client/render/materials.js');
 
 test('the foot of the woods does not come back above their tops', async () => {
   const { fetch, console: { warn } } = globalThis;
@@ -33,7 +33,7 @@ test('on every panel of the woods, the whole picture is used, and nothing past i
       const pts = Array.from({ length: I[o + 1] }, (_, k) => verts.subarray((I[o] + k) * 3, (I[o] + k) * 3 + 3)), wide = Math.max(...pts.map((p) => Math.hypot(p[0] - pts[0][0], p[1] - pts[0][1])));
       if (wide < 8) continue; // the thickness of a panel
       panels++;
-      for (const p of pts) { const v = WOODS.shift - (p[0] * t[0] + p[1] * t[1] + p[2] * t[2] + t[3]) / height; assert.ok(v > -0.01 && v < 1.01, `${id}: ${[...p]} falls at ${v.toFixed(2)}`); }
+      for (const p of pts) { const v = heightOn(name, (p[0] * t[0] + p[1] * t[1] + p[2] * t[2] + t[3]) / height); assert.ok(v > -0.01 && v < 1.01, `${id}: ${[...p]} falls at ${v.toFixed(2)}`); }
     }
     assert.ok(panels || !MAPS[id].stroll, `${id}: no woods`);
   }

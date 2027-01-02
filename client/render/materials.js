@@ -261,11 +261,13 @@ export function loadPhoto(url, srgb, maxAniso, standIn, most = maxSize) {
 }
 
 // The woods all around, a picture as high as their panels. It goes on sideways only: repeated upwards too, the foot of the
-// trees came back as a row of dots in the sky. On a panel v runs from -1 to 0, and shift brings it within the picture.
-export const WOODS = { shift: 1 };
+// trees came back as a row of dots in the sky.
 export function loadWoods(maxAniso) { // nothing until it has come, rather than a wall
   return Object.assign(loadPhoto('/client/assets/tex/treeline_color.webp', true, maxAniso, [0, 0, 0, 0], Infinity), { wrapT: THREE.ClampToEdgeWrapping });
 }
+
+// How high a point falls on the picture of its face, from how far down the map puts it. What repeats may start anywhere, the woods may not.
+export const heightOn = (name, down) => (name === '{treeline' ? 1 : 0) - down;
 
 // A square picture n wide, at half its size.
 function half(data, n) {

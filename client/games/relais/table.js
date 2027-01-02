@@ -38,7 +38,7 @@ const TILTS = Array.from({ length: 33 }, (_, i) => {
 });
 export function tiltFor(left) { const k = Math.min(31.999, Math.max(0, left * 32)), i = Math.floor(k); return TILTS[i] + (TILTS[i + 1] - TILTS[i]) * (k - i); }
 
-const SIDES = 16, COUNT = 12, SPARE = 4; // spare glasses: in the hands of those who watch with a drink
+const SIDES = 24, COUNT = 12, SPARE = 4; // spare glasses: in the hands of those who watch with a drink
 
 // The two glasses of each, in front of them: to the right (their right hand), towards the table. Full, then once empty.
 export const FULL = [[5.5, -13], [0, -13]], EMPTY = [[9, -15.5], [3.5, -15.5]];
@@ -122,28 +122,61 @@ function furniture() {
   return mergeGeometries(parts.map((g) => { const flat = g.index ? g.toNonIndexed() : g; for (const k of Object.keys(flat.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) flat.deleteAttribute(k); return flat; }));
 }
 
-// Clear glass is seen by its rim, its thick foot and the streaks of light on its side.
+// A clear cup: its wall, its rim that catches the light, its thick foot. light: [what is white in it, how much of what is around it reflects]
+const ROUND = 28;
 function cup() {
-  const { high, wide, narrow, thick } = GLASS, pos = [], color = [];
-  const at = (k, r, y) => { const a = (k / SIDES) * 2 * Math.PI; return [Math.sin(a) * r, y, Math.cos(a) * r]; };
-  const quad = (k, a, b, light) => { // a, b: [radius, height]
-    const [p, q1, r, s] = [at(k, ...a), at(k + 1, ...a), at(k + 1, ...b), at(k, ...b)];
-    pos.push(...p, ...q1, ...r, ...p, ...r, ...s);
-    for (const l of [light[0], light[0], light[1], light[0], light[1], light[1]]) color.push(1, 1, 1, l);
+  const { high, wide, narrow, thick } = GLASS, pos = [], normal = [], light = [], lean = (wide - narrow) / high, y1 = high - 0.2;
+  const turn = (k) => { const a = (k / ROUND) * 2 * Math.PI; return [Math.sin(a), Math.cos(a)]; };
+  const band = (k, a, b, [na, nb], [la, lb]) => { // a, b: [radius, height]; n: [out, up]
+    const put = ([r, y], [o, u], [white, shine], [x, z]) => { const l = Math.hypot(o, u); pos.push(x * r, y, z * r); normal.push(x * o / l, u / l, z * o / l); light.push(white, shine); };
+    const p = turn(k), q = turn(k + 1);
+    put(a, na, la, p); put(a, na, la, q); put(b, nb, lb, q); put(a, na, la, p); put(b, nb, lb, q); put(b, nb, lb, p);
   };
-  const STREAKS = [0.1, 0.16, 0.52, 0.3, 0.12, 0.09, 0.09, 0.1, 0.12, 0.2, 0.34, 0.14, 0.09, 0.08, 0.08, 0.09]; // a window on one side, a lamp on the other
-  for (let k = 0; k < SIDES; k++) {
-    const streak = STREAKS[k % STREAKS.length], mid = narrow + (wide - narrow) * 0.55;
-    quad(k, [narrow, 0], [narrow + 0.04, thick], [0.7, 0.38]);
-    quad(k, [narrow + 0.04, thick], [mid, high * 0.55], [streak * 0.8, streak]);
-    quad(k, [mid, high * 0.55], [wide, high - 0.22], [streak, streak * 1.15]);
-    quad(k, [wide, high - 0.22], [wide + 0.05, high], [0.85, 0.98]);
-    quad(k, [0, thick * 0.5], [narrow, thick * 0.5], [0.34, 0.2]); // the foot, seen from above
+  const side = [1, -lean], flat = [side, side], rim = wide + 0.07;
+  for (let k = 0; k < ROUND; k++) {
+    band(k, [narrow - 0.05, 0], [narrow, 0.1], [[0.5, -1], side], [[0.55, 1], [0.4, 1]]);
+    band(k, [narrow, 0.1], [narrow + 0.03, thick], flat, [[0.4, 1], [0.16, 1]]);
+    band(k, [narrow + 0.03, thick], [narrow + 0.06, thick + 0.18], flat, [[0.34, 1], [0.04, 1]]);
+    band(k, [narrow + 0.06, thick + 0.18], [wide - 0.02, y1], flat, [[0.04, 1], [0.05, 1]]);
+    band(k, [wide - 0.02, y1], [rim, y1 + 0.07], [side, [1, -0.6]], [[0.3, 1], [0.6, 1]]); // the rolled edge
+    band(k, [rim, y1 + 0.07], [rim - 0.03, high - 0.02], [[1, 0], [0.7, 1]], [[0.5, 1], [0.72, 1]]);
+    band(k, [rim - 0.03, high - 0.02], [wide - 0.1, high - 0.04], [[0.3, 1], [-0.7, 1]], [[0.8, 1], [0.6, 1]]);
+    band(k, [narrow - 0.05, thick * 0.6], [0, thick * 0.6], [[0, 1], [0, 1]], [[0.3, 0.6], [0.16, 0.6]]); // the foot, seen from above
   }
   const geo = new THREE.BufferGeometry();
-  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  geo.setAttribute('color', new THREE.Float32BufferAttribute(color, 4));
+  for (const [name, all, n] of [['position', pos, 3], ['normal', normal, 3], ['light', light, 2]]) geo.setAttribute(name, new THREE.Float32BufferAttribute(all, n));
   return geo;
+}
+
+// Clear plastic shows by what it reflects, and the more so the more one looks along it. What is around is made up: the lamps of the
+// ceiling, a window on one side, the bulbs of the bar on the other.
+function clear(settings = {}) {
+  const m = new THREE.MeshBasicMaterial({ transparent: true, side: THREE.DoubleSide, depthWrite: false, ...settings });
+  m.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 light; varying vec2 vLight; varying vec3 vFacing, vSeen;')
+      .replace('#include <project_vertex>', `#include <project_vertex>
+        vLight = light;
+        mat4 stands = modelMatrix * instanceMatrix;
+        vFacing = mat3(stands) * normal; vSeen = (stands * vec4(transformed, 1.0)).xyz - cameraPosition;`);
+    shader.fragmentShader = shader.fragmentShader.replace('#include <common>', `#include <common>
+        varying vec2 vLight; varying vec3 vFacing, vSeen;
+        vec3 around(vec3 d) {
+          float ring = atan(d.x, d.z), up = smoothstep(0.35, 0.95, d.y);
+          float lamp = up * smoothstep(0.1, 0.5, sin(d.x * 9.0) * sin(d.z * 7.0 + 1.0));
+          float window = smoothstep(0.22, 0.1, abs(ring - 1.1)) * smoothstep(-0.5, -0.2, d.y) * (1.0 - smoothstep(0.3, 0.6, d.y));
+          float bulbs = smoothstep(0.09, 0.02, abs(ring + 1.9)) * smoothstep(-0.7, -0.3, d.y);
+          return vec3(0.32, 0.29, 0.3) + lamp * vec3(2.6, 2.4, 2.1) + window * vec3(1.9, 1.9, 2.0) + bulbs * vec3(2.2, 1.7, 1.1);
+        }`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 n = normalize(vFacing), to = normalize(vSeen);
+        float across = abs(dot(n, to)), edge = pow(1.0 - across, 3.0), back = 0.05 + 0.75 * edge;
+        vec3 seen = around(reflect(to, n)) * back * vLight.y;
+        float veil = vLight.x + 0.22 * edge;
+        float a = clamp(veil + max(seen.r, seen.b) * 0.9, 0.0, 0.96);
+        diffuseColor = vec4((vec3(0.96, 0.98, 1.0) * veil + seen) / max(a, 0.02), a);`);
+  };
+  m.customProgramCacheKey = () => 'relais-cup';
+  return m;
 }
 
 // What the glasses leave on the paper, in one picture: the soft shadow under each, the wet ring where a full one stood, the
@@ -167,9 +200,13 @@ export class Glasses {
   constructor() {
     const count = COUNT + SPARE;
     this.all = Array.from({ length: count }, (_, i) => ({ at: new THREE.Vector3(), turn: new THREE.Quaternion(), left: 1, shown: i < COUNT }));
-    this.cups = new THREE.InstancedMesh(cup(), new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, side: THREE.DoubleSide, depthWrite: false }), count);
-    this.cups.frustumCulled = false;
+    this.cups = new THREE.InstancedMesh(cup(), clear(), count);
     this.cups.renderOrder = 3;
+    // then how far they are, without a colour: the room behind them gets dark with the distance (evening.js), and they do not
+    this.near = new THREE.InstancedMesh(this.cups.geometry, clear({ colorWrite: false, depthWrite: true, forceSinglePass: true }), count);
+    this.near.instanceMatrix = this.cups.instanceMatrix;
+    this.near.renderOrder = 4;
+    this.cups.frustumCulled = this.near.frustumCulled = false;
     // what is in them: a ring at the bottom, another one at the surface, which stays level whatever the glass does
     const ring = SIDES + 1, geo = new THREE.BufferGeometry(), index = [], color = [], a = new THREE.Color('#e3c96c'), b = new THREE.Color('#f7eec6');
     for (let g = 0; g < count; g++) {
@@ -202,7 +239,7 @@ export class Glasses {
     this.marks.renderOrder = 2;
     this.homes = Array.from({ length: COUNT }, () => [new THREE.Vector3(), new THREE.Vector3()]); // where each stands full, then empty
     this.root = new THREE.Group();
-    this.root.add(this.marks, this.drink, this.cups);
+    this.root.add(this.marks, this.drink, this.cups, this.near);
     dressBody(this.drink);
   }
 
@@ -277,7 +314,7 @@ export class Glasses {
     P.needsUpdate = true;
   }
 
-  dispose() { for (const m of [this.cups, this.drink, this.marks]) { m.geometry.dispose(); m.material.dispose(); } this.picture.dispose(); this.cups.dispose(); }
+  dispose() { for (const m of [this.cups, this.near, this.drink, this.marks]) { m.geometry.dispose(); m.material.dispose(); } this.picture.dispose(); this.cups.dispose(); this.near.dispose(); }
 }
 const none = new THREE.Vector3(0, 0, 0);
 const white1 = new THREE.Vector3(1, 1, 1);

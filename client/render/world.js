@@ -1167,7 +1167,7 @@ export class WorldRenderer {
   get complete() { return this.sun.last && !this.furniture.get(!this.fine.models).work && !(this.fine.surfaces && this.probes.queue.length); }
 
   // eye: from where one sees, when the camera is somewhere that nobody can be: behind a wall, for football
-  update(camera, cafe, now, eye = camera.position) {
+  update(camera, cafe, now, eye = camera.position, alone = true) {
     const { fine } = this;
     letGoOfIndexes();
     if (this.mirror) this.mirror.visible = false; // not in the reflections and shadows drawn below
@@ -1196,7 +1196,7 @@ export class WorldRenderer {
       this.mirror.visible = fine.mirror && this.seesMirror(camera);
       this.gymInMirror = this.seesGym(camera);
     }
-    if (this.sun.on && !(fine.surfaces && this.probes.queue.length)) this.look(eye, camera.position);
+    if (this.sun.on && !(fine.surfaces && this.probes.queue.length)) this.look(eye, alone ? camera.position : null);
     this.time.value = performance.now() / 1000 % 3600;
     if (fine.grass && !this.light && !this.grass && photosLoaded()) {
       this.grass = new Grass(this.map, this.atlas, this.soil, this.sun, this.sunDir, this.time);
@@ -1204,15 +1204,22 @@ export class WorldRenderer {
     }
     if (fine.models && this.sun.on) this.trees.update(camera);
     this.grass?.update(camera, fine.grass);
+    this.seen(camera);
+    this.runOven(performance.now() / 1000, camera);
+  }
+
+  // What is drawn from there. apart: one of several cameras of the same picture. What the walls hide from one of them, another one
+  // may see: nothing is tested then.
+  seen(camera, apart = false) {
+    const { fine } = this;
     if (!fine.models) {
       camera.updateWorldMatrix(true, false);
       frustum.setFromProjectionMatrix(toClip.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
-      this.occlusion.update(camera, frustum);
+      if (apart) this.occlusion.reset(); else this.occlusion.update(camera, frustum);
       this.trees.placeSeen(frustum, this.occlusion, camera.position);
     }
     this.showSeen(camera, fine.models ? null : frustum);
     this.lists?.(camera.position);
-    this.runOven(performance.now() / 1000, camera);
   }
 
   // Draws what is seen from there, or everything. camera: where the camera is, see update()

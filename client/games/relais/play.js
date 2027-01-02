@@ -253,6 +253,7 @@ export class Play {
     if (this.wish && this.ending?.shown) screen.wished(`${this.wish.name} veut sa revanche : départ dans ${Math.max(0, Math.ceil((this.wish.until - now) / 1000))} s`);
     this.words(race, team, tick, begin);
     screen.score(rules, [team, teams[1 - side]], !race.lesson);
+    screen.box.classList.toggle('duel', !!stage.halves);
     screen.track(rules, team, tick, now, dt, { turn: race.myTurn, tag: (glass) => this.whose(glass), drinks: (glass) => !race.lesson && this.holder(glass) === race.slot, over: over || screen.veil.classList.contains('on') || (!race.lesson && this.waiting), show: !!race.lesson });
   }
 

@@ -88,6 +88,7 @@ export default class Relais {
   }
 
   film(camera, dt) { this.visit?.film(camera, dt); }
+  get halves() { return this.visit?.stage?.halves ?? null; } // the picture is in two: the camera of each
   get eye() { return this.table.root.localToWorld(this.table.root.position.clone().set(0, 55, 0)); }
 
   hides(room, id) { return this.visit?.hides(room, id) ?? false; }

@@ -257,11 +257,12 @@ export class Stage {
   // Over the shoulders of the other team, from the side, so that whoever drinks and their glasses show between two backs. It goes
   // along with the glass: whoever drinks is always at the same place of the screen.
   look(camera, dt) {
-    // from the end of the table; and when both teams are at their last glass, a cut to the two who drink it, face to face
+    // From the end of the table; and when both teams are at their last glass, the two who drink it, side by side.
     const last = this.rules.drinkers.length - 1, duel = last === 5 && !this.over && !!this.lines?.every((line) => line.team.glass === last);
-    const asked = window.__relaisView ?? PICKED, framing = FRAMINGS[asked ?? (duel ? 3 : 1)];
-    this.duel = !asked && duel;
-    if (framing) return this.frame(camera, dt, framing);
+    const asked = window.__relaisView ?? PICKED, framing = FRAMINGS[asked ?? 1];
+    this.duel = (asked ? asked === '3' : duel) && camera.aspect > 1;
+    this.halves = this.duel ? this.faces(camera, dt) : null;
+    if (framing || this.duel) return this.frame(camera, dt, framing ?? FRAMINGS[1]);
     nightfall();
     const wide = camera.aspect > 1, seat = this.rules.drinkers[Math.min(this.lines?.[this.side].team.glass ?? 0, 5)], calm = this.over ? 1 : 0;
     const want = { x: SEATS[seat], calm }, e = this.eye ??= { ...want }, k = 1 - Math.exp(-dt * (calm ? 1.6 : 4));
@@ -276,6 +277,30 @@ export class Stage {
     camera.fov = 2 * Math.atan(across / 2 / far / camera.aspect) * 180 / Math.PI * (1 - 0.02 * this.jolt);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
+  }
+
+  // Who drinks for us, and who drinks for them, each in their half of the picture. The longer it lasts, the closer one gets.
+  faces(camera, dt) {
+    const { drinkers } = this.rules, seat = drinkers[drinkers.length - 1];
+    this.close = this.duel && this.halves ? this.close + (1 - this.close) * (1 - Math.exp(-dt * 0.22)) : 0;
+    this.pair ??= [0, 1].map(() => ({ half: new THREE.PerspectiveCamera(30, 1, camera.near, camera.far), mouth: null }));
+    return this.pair.map((one, n) => {
+      const side = n ? 1 - this.side : this.side, b = this.seats[side * 3 + seat], { half } = one, { mouth } = b.head, sway = this.close * 9 + n * 2;
+      if (!this.halves) one.mouth = null;
+      (one.mouth ??= mouth.clone()).lerp(mouth, 1 - Math.exp(-dt * 2.5)); // it follows the head, late
+      // around the face as it drinks, from the front left: the right hand and the glass hide nothing
+      const yaw = (b.root.position.z > 0 ? -OPEN : OPEN) * 0.35 + FACE.aside, far = mix(FACE.far, FACE.near, this.close);
+      v0.set(-Math.sin(yaw) * far, FACE.above + 0.25 * Math.sin(sway), -Math.cos(yaw) * far).add(one.mouth);
+      v1.set(FACE.glass, FACE.under, 0).applyAxisAngle(v2.set(0, 1, 0), yaw).add(one.mouth);
+      half.position.copy(b.root.localToWorld(v0));
+      half.lookAt(b.root.localToWorld(v1));
+      half.rotateZ(Math.sin(performance.now() / 24 + n) * 0.006 * this.jolt);
+      half.aspect = camera.aspect / 2;
+      half.fov = FACE.fov;
+      half.updateProjectionMatrix();
+      half.updateMatrixWorld();
+      return half;
+    });
   }
 
   // at(x): where the camera is and what it looks at, for somebody who drinks at x along the table.
@@ -293,7 +318,7 @@ export class Stage {
     camera.fov = 2 * Math.atan(f.across / 2 / far / camera.aspect) * 180 / Math.PI * (1 - 0.02 * this.jolt);
     camera.updateProjectionMatrix();
     camera.updateMatrixWorld();
-    nightfall(far + f.near, far + f.dark, 1);
+    if (this.duel) nightfall(FACE.far + FACE.clear, FACE.far + FACE.dark, 1); else nightfall(far + f.near, far + f.dark, 1);
   }
 
   // The six who drink are whole, hands and faces: while one plays there is little else to draw. Those who watch choose for
@@ -320,7 +345,8 @@ function clapping(line, tick) {
 const PICKED = new URLSearchParams(globalThis.location?.search ?? '').get('view');
 const FRAMINGS = {
   // from the end of the table: both teams, the table and its glasses between them
-  1: { at: (x) => [[-122 + x * 0.12, 100, 8], [x * 0.3 - 6, 56, -2]], across: 130, near: 130, dark: 320 },
-  // the duel: the last two who drink stand at that end, face to face; one sees nothing else
-  3: { at: () => [[-112, 68, 0], [-24, 54, 0]], across: 88, near: 90, dark: 260 },
+  1: { at: (x) => [[-114 + x * 0.42, 99, 8], [x * 0.5 - 4, 55, -2]], across: 130, near: 130, dark: 320 },
 };
+// The duel, around the mouth of whoever drinks. aside: from where, off the way they look (rad); far, near: how far, at first and in
+// the end; above: how high; glass, under: what is in the middle of the half, towards the glass and below the mouth.
+const FACE = { aside: 0.62, far: 35, near: 29, above: 2, glass: 2, under: -2.6, fov: 44, clear: 40, dark: 190 };

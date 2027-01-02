@@ -95,3 +95,16 @@
   .relais .strip .row { gap: 1px; }
   .relais .board { padding: 5px; }
 }
+
+/* The duel: one half of the picture each, and over the seam what is left in both glasses, nothing else. */
+.relais::before { content: ''; position: absolute; top: 0; bottom: 0; left: calc(50% - 2px); width: 4px; background: linear-gradient(90deg, #7d6526, #f6dfa0 45%, #d8b04a); box-shadow: 0 0 16px rgba(0, 0, 0, .7); transform: scaleY(0); pointer-events: none; }
+.relais.duel::before { transform: none; transition: transform .22s cubic-bezier(.2, .9, .3, 1); }
+.relais.duel .board { top: var(--top); bottom: auto; left: 50%; transform: translateX(-50%); grid-template-columns: 52px 52px; justify-items: center; gap: 0 10px; padding: 8px 10px 7px; background: rgba(13, 15, 18, .78); animation: relais-up .4s cubic-bezier(.2, 1.4, .4, 1); }
+.relais.duel .board::after { content: 'DERNIER VERRE'; grid-column: 1 / -1; margin-top: 6px; font-size: 10px; line-height: 1; font-weight: 800; letter-spacing: .08em; color: var(--accent); }
+.relais.duel .strip { grid-template-columns: auto; justify-items: center; gap: 6px; opacity: 1; }
+.relais.duel .strip i { display: none; }
+.relais.duel .strip i.now, .relais.duel .strip.theirs i.now { display: block; width: 34px; height: 46px; border-width: 2px; border-radius: 0 0 7px 7px; box-shadow: none; }
+.relais.duel .strip.theirs i.now { border-color: rgba(255, 255, 255, .75); }
+.relais.duel .name { display: block; max-width: 52px; }
+.relais.duel .name::before { font-size: 10px; }
+.relais.duel .pace { display: none; }

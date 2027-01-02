@@ -30,7 +30,7 @@ import {
 } from './state.js';
 import {
   airPass, applyQuality, arm, arms, audio, bodyNormals, camera, chase, composer, composerTarget, contactPass,
-  drawAtLevel, drawPart, effects, fallen, hud, labels, offline, outputPass, people, radar, renderer, resolution, rim,
+  drawAtLevel, drawPart, effects, fallen, halves, hud, labels, offline, outputPass, people, radar, renderer, resolution, rim,
   scene, sharpness, surroundings, utility, verticalFov, viewCamera, viewFill, viewModel, viewPass, viewScene, vsun,
   zoomFov,
 } from './stage.js';
@@ -469,7 +469,8 @@ function frame(now) {
     labels.update(camera, now, [hud.hintBox, radar.corner, answers.box, ...banners, ...(S.touch ? touch.boxes(now) : [])].filter(Boolean));
     utility?.update(serverNow(), camera, S.world);
     effects.update(dt);
-    S.worldRenderer.update(camera, S.cafe, serverNow(), filmed?.eye);
+    halves.cameras = filmed?.halves ?? null;
+    S.worldRenderer.update(camera, S.cafe, serverNow(), filmed?.eye, !halves.cameras);
     reflectSelf(dt);
     bench?.step('décor');
     if (S.connected && !S.games.taken) updateHud(now, dt);
@@ -511,6 +512,7 @@ function frame(now) {
   }
   bench?.worked(performance.now() - began);
 }
+halves.before = (half) => S.worldRenderer.seen(half, true);
 requestAnimationFrame(frame);
 // The game is there. Who tapped before (early.js) enters, unless the page opened on the old computer: an invitation to a match, or ?cs.
 $('campusBtn').dataset.there = '';

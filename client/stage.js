@@ -91,7 +91,30 @@ export async function surroundings() {
 // Post-processing: MSAA render target -> world -> view model -> bloom -> ACES tone mapping + sRGB.
 export const composerTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType) });
 export const composer = new EffectComposer(renderer, composerTarget);
-const worldPass = new RenderPass(scene, camera);
+// A game can film two things at once, side by side: two cameras here, and what each sees fills its half of the picture.
+// before(camera): called before a half is drawn.
+export const halves = { cameras: null, before: null };
+class WorldPass extends RenderPass {
+  render(renderer, write, read, ...rest) {
+    const { cameras, before } = halves;
+    if (!cameras) return super.render(renderer, write, read, ...rest);
+    const { viewport, scissor, scissorTest } = read, whole = viewport.clone(), cut = scissor.clone(), middle = Math.round(whole.z / 2), clears = renderer.autoClear;
+    renderer.setRenderTarget(read);
+    renderer.clear();
+    renderer.autoClear = false;
+    read.scissorTest = true;
+    cameras.forEach((camera, i) => {
+      before?.(camera);
+      viewport.set(whole.x + i * middle, whole.y, i ? whole.z - middle : middle, whole.w);
+      scissor.copy(viewport);
+      renderer.setRenderTarget(read);
+      renderer.render(this.scene, camera);
+    });
+    viewport.copy(whole); scissor.copy(cut); read.scissorTest = scissorTest;
+    renderer.autoClear = clears;
+  }
+}
+const worldPass = new WorldPass(scene, camera);
 export const viewPass = new RenderPass(viewScene, viewCamera);
 viewPass.clear = false;
 viewPass.clearDepth = true;

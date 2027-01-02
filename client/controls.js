@@ -88,6 +88,7 @@ export function pauseGame() {
     $('unstuckBtn').classList.toggle('hidden', !S.alive);
     $('leaveBtn').textContent = S.stroll ? 'Quitter le campus' : 'Quitter la partie et revenir sur le campus';
     showScreen('pauseMenu');
+    $('pauseMenu').querySelector('.panel').scrollTop = 0; // « Reprendre » is at the top, wherever one had left it
   }
 }
 

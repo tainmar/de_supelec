@@ -1,4 +1,4 @@
-// How the right hand of a body closes on a glass, read on its own skin: no two hands are as thick, and a finger that is posed
+// How the hands of a body touch things, read on its own skin: no two hands are as thick, and a finger that is posed
 // by its bones alone goes through the glass. The space of the glass: origin at its foot, y up.
 import * as THREE from '/vendor/three.module.js';
 
@@ -17,18 +17,14 @@ export function closing(free, most = SHUT, step = STEP) {
 // body: a Person whose bones are at rest. how: { fingers, thumb, elbow } of the hand, palm: where it is in the space of the glass,
 // out: from the axis of the glass to the palm. Gives { palm, bones: Map bone → how it turns }.
 export function holdOf(body, glass, how, palm, out) {
-  const { mesh, root, inner, bones } = body, arm = body.rest.R, name = mesh.geometry.uuid;
+  const { mesh, inner } = body, arm = body.rest.R, name = `${mesh.geometry.uuid} ${inner.scale.x.toFixed(3)}`; // who is tall has larger hands
   if (!known.has(name)) known.set(name, close(body, glass, how, palm, out));
   const { off, turns } = known.get(name);
-  return { palm: palm.clone().addScaledVector(out, off * inner.scale.x), bones: new Map(arm.fingers.map(([bone]) => [bone, turns.get(bone.name)])) };
+  return { palm: palm.clone().addScaledVector(out, off), bones: new Map(arm.fingers.map(([bone]) => [bone, turns.get(bone.name)])) };
 }
 
-function close(body, glass, how, palm, out) {
-  const { mesh, root, inner, bones, gun } = body, arm = body.rest.R, upper = bones[arm.upper], was = [arm.upper, arm.fore, arm.hand].map((n) => [bones[n], bones[n].quaternion.clone()]);
-  const at = gun.position.copy(body.placeOf(upper, v0)).add(v0.set(-4, -6, -9)).clone(); // near enough for the arm to reach it
-  body.palm('R', { ...how, elbow: new THREE.Vector3(1, -1, 0) }, palm.clone(), still);
-  root.updateMatrixWorld(true);
-  // the skin, by the bone that moves it most
+// The points of the skin, by the bone that moves them most.
+function skinOf(mesh) {
   const { position, skinIndex, skinWeight } = mesh.geometry.attributes, skin = new Map();
   for (let i = 0; i < position.count; i++) {
     let m = 0;
@@ -36,6 +32,33 @@ function close(body, glass, how, palm, out) {
     const bone = mesh.skeleton.bones[skinIndex.getComponent(i, m)];
     if (skin.has(bone)) skin.get(bone).push(i); else skin.set(bone, [i]);
   }
+  return skin;
+}
+
+// How high the left palm is over what the hand lies flat on, for its skin to touch it. how: as above, shut: how far the fingers are closed.
+export function flatOf(body, how, shut) {
+  const { mesh, root, inner, bones, gun } = body, arm = body.rest.L, name = `flat ${mesh.geometry.uuid} ${inner.scale.x.toFixed(3)}`;
+  if (known.has(name)) return known.get(name);
+  const moved = [arm.upper, arm.fore, arm.hand].map((n) => bones[n]).concat(arm.fingers.map(([bone]) => bone)), was = moved.map((bone) => bone.quaternion.clone());
+  const at = body.placeOf(bones[arm.upper], new THREE.Vector3()).add(v0.set(-2, -12, -8));
+  gun.position.set(0, 0, 0);
+  for (const [bone, closed, open] of arm.fingers) bone.quaternion.copy(open).slerp(closed, shut);
+  body.hand('L', how, at.clone(), still);
+  root.updateMatrixWorld(true);
+  const { position } = mesh.geometry.attributes, skin = skinOf(mesh);
+  let low = Infinity;
+  for (const bone of [bones[arm.hand], ...arm.fingers.map(([b]) => b)]) for (const i of skin.get(bone) ?? []) low = Math.min(low, root.worldToLocal(mesh.localToWorld(mesh.applyBoneTransform(i, v0.fromBufferAttribute(position, i)))).y);
+  moved.forEach((bone, k) => bone.quaternion.copy(was[k]));
+  known.set(name, at.y - low - FLESH);
+  return known.get(name);
+}
+
+function close(body, glass, how, palm, out) {
+  const { mesh, root, bones, gun } = body, arm = body.rest.R, upper = bones[arm.upper], was = [arm.upper, arm.fore, arm.hand].map((n) => [bones[n], bones[n].quaternion.clone()]);
+  const at = gun.position.copy(body.placeOf(upper, v0)).add(v0.set(-4, -6, -9)).clone(); // near enough for the arm to reach it
+  body.hand('R', { ...how, elbow: new THREE.Vector3(1, -1, 0) }, palm.clone(), still);
+  root.updateMatrixWorld(true);
+  const { position } = mesh.geometry.attributes, skin = skinOf(mesh);
   // how far the skin of these bones is from the glass; less than 0 in it
   const off = (...of) => {
     let least = 9;
@@ -70,5 +93,5 @@ function close(body, glass, how, palm, out) {
   }
   for (const [bone, q] of was) bone.quaternion.copy(q);
   gun.position.set(0, 0, 0);
-  return { off: moved / inner.scale.x, turns };
+  return { off: moved, turns };
 }

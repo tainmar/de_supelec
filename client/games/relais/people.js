@@ -2,9 +2,10 @@
 // posed here, exact on the beat. The space of a body: origin at the feet, facing -z, y up, its right hand towards +x.
 import * as THREE from '/vendor/three.module.js';
 import { Person } from '../../render/players.js';
-import { EMPTY, FULL, GLASS, TABLE } from './table.js';
+import { GLASS } from './level.js';
+import { EMPTY, FULL, TABLE } from './table.js';
 import { faceOf } from './face.js';
-import { holdOf } from './hold.js';
+import { flatOf, holdOf } from './hold.js';
 
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
 const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), still = new THREE.Quaternion();
@@ -23,8 +24,8 @@ const CLAP = {
   R: { fingers: vec(-0.12, 0.75, -0.7), thumb: vec(-0.2, 0.5, 0.8), elbow: vec(0.8, -1, 0.1) },
   L: { fingers: vec(0.12, 0.6, -0.8), thumb: vec(0.2, 0.6, 0.7), elbow: vec(-0.8, -1, 0.1) },
 };
-const FLAT = { fingers: vec(0.25, -0.05, -1), thumb: vec(1, 0.1, -0.3), elbow: vec(-1, 0.1, 0.6) };           // the left hand on the table
-export const LEFT = vec(-8.5, TABLE.high + 1, -11);                                                                   // where it lies
+const FLAT = { fingers: vec(0.25, 0.1, -1), thumb: vec(1, 0.02, -0.3), elbow: vec(-1, 0.1, 0.6), shut: 0.05 }; // the left hand on the table
+export const LEFT = vec(-8.5, TABLE.high, -11);                                                                   // where it lies
 // What the left hand does of who drinks: it hangs, or it is on the hip.
 const HANG = { fingers: vec(0.1, -1, -0.2), thumb: vec(0.35, -0.1, -1), elbow: vec(-0.5, 0, 1) }, HIP = { fingers: vec(0.12, -0.62, -0.78), thumb: vec(0, 0.7, -0.4), elbow: vec(-1, 0.05, 0.9) };
 // A phone held up, in its space: its screen faces whoever holds it, the fingers are behind it and the thumb on its edge.
@@ -41,11 +42,13 @@ export class Body extends Person {
     super(look, id);
     this.look = look;
     if (own) this.inner.scale.setScalar(1 / 2.54); else super.colour();
+    this.inner.scale.setScalar(this.inner.scale.y); // as broad as they are tall: stretched one way only, a hand changes with where it points, and goes through what it holds
     this.ease = { reach: 0, clap: 0, lean: 0, stoop: 0, table: 0, free: 0, up: 0, wipe: 0, droop: 0, yaw: 0, hop: 0 }; // from one pose to the next, never at once
     this.carry(new THREE.Group()); // measures the bones; what the right hand holds
     this.face = faceOf(this); // and where the lips are
     this.head = { mouth: new THREE.Vector3(), top: new THREE.Vector3(), turn: new THREE.Quaternion() };
     this.held = holdOf(this, GLASS, GRIP, PALM, OUT); // and how the right hand closes on a glass
+    this.flat = flatOf(this, FLAT, FLAT.shut); // how high the left palm is over the table
     this.headHigh = this.placeOf(this.bones.Head, v0).y; // standing straight; `tall` is a share, of Person
     this.bow = this.reaching();
     const arms = ['L', 'R'].flatMap((s) => [`${s}_UpperArm`, `${s}_Forearm`, `${s}_Hand`]);
@@ -59,6 +62,13 @@ export class Body extends Person {
   // Called by Person.carry, which measures: the rest is done by `pose`.
   update() {}
 
+  // A turn that is not quite of length 1 makes what it turns larger, and twice as much at each bone of the arm: the hand grew
+  // by 5 % and went into the glass.
+  setTurn(bone, q) {
+    super.setTurn(bone, q);
+    bone.quaternion.normalize();
+  }
+
   // Turns a bone, in the space of the body.
   bend(name, axis, angle) {
     const bone = this.bones[name];
@@ -69,7 +79,7 @@ export class Body extends Person {
   // and those with short arms more than the others.
   reaching() {
     const at = (n) => this.placeOf(this.bones[n], new THREE.Vector3()), { R, L } = this.rest, hips = at('Pelvis'), waist = at('Spine1').sub(hips);
-    const far = [[R, wristAt(this.held.palm, FULL[1])], [R, wristAt(this.held.palm, EMPTY[0])], [L, v1.copy(LEFT).addScaledVector(v2.copy(FLAT.fingers).normalize(), -WRIST).clone()]].map(([arm, to]) => [at(arm.upper).sub(hips).sub(waist), to, (arm.l1 + arm.l2) * 0.95]);
+    const far = [[R, wristAt(this.held.palm, FULL[1])], [R, wristAt(this.held.palm, EMPTY[0])], [L, v1.copy(LEFT).setY(LEFT.y + this.flat).addScaledVector(v2.copy(FLAT.fingers).normalize(), -WRIST).clone()]].map(([arm, to]) => [at(arm.upper).sub(hips).sub(waist), to, (arm.l1 + arm.l2) * 0.95]);
     let bow = 0.2;
     for (const [shoulder, to, arm] of far) for (; bow < 0.9; bow += 0.02) {
       const back = v0.copy(shoulder).applyAxisAngle(X, -LEAN).add(waist).applyAxisAngle(X, -bow).add(hips).add(sag(bow));
@@ -87,16 +97,14 @@ export class Body extends Person {
     top.position.copy(to.applyMatrix4(m4.invert()));
     this.bend('Pelvis', X, -bow);
     for (const leg of legs) {
-      for (let n = 0; n < 2; n++) { // again, for the legs of who is broad or tall, whose length changes with where they point
-        const hip = this.placeOf(leg.thigh, v0).clone(), knee = this.placeOf(leg.calf, v1).clone(), foot = this.placeOf(leg.foot, v2).clone(), l1 = hip.distanceTo(knee), l2 = knee.distanceTo(foot);
-        const way = leg.at.clone().sub(hip), d = Math.min(l1 + l2 - 0.02, way.length()), cos = clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1);
-        way.normalize();
-        const pole = leg.knee.clone().setZ(leg.knee.z - 3).addScaledVector(way, -leg.knee.dot(way) + 3 * way.z).normalize(); // the knee stays on its side, and goes forward
-        const want = way.multiplyScalar(cos).addScaledVector(pole, Math.sqrt(1 - cos * cos));
-        this.setTurn(leg.thigh, q0.setFromUnitVectors(v1.copy(knee).sub(hip).normalize(), want).multiply(this.turnOf(leg.thigh, q1)).clone());
-        const bent = this.placeOf(leg.calf, v1), now = this.placeOf(leg.foot, v2).sub(bent).normalize();
-        this.setTurn(leg.calf, q0.setFromUnitVectors(now, v4.copy(leg.at).sub(bent).normalize()).multiply(this.turnOf(leg.calf, q1)).clone());
-      }
+      const hip = this.placeOf(leg.thigh, v0).clone(), knee = this.placeOf(leg.calf, v1).clone(), foot = this.placeOf(leg.foot, v2).clone(), l1 = hip.distanceTo(knee), l2 = knee.distanceTo(foot);
+      const way = leg.at.clone().sub(hip), d = Math.min(l1 + l2 - 0.02, way.length()), cos = clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1);
+      way.normalize();
+      const pole = leg.knee.clone().setZ(leg.knee.z - 3).addScaledVector(way, -leg.knee.dot(way) + 3 * way.z).normalize(); // the knee stays on its side, and goes forward
+      const want = way.multiplyScalar(cos).addScaledVector(pole, Math.sqrt(1 - cos * cos));
+      this.setTurn(leg.thigh, q0.setFromUnitVectors(v1.copy(knee).sub(hip).normalize(), want).multiply(this.turnOf(leg.thigh, q1)).clone());
+      const bent = this.placeOf(leg.calf, v1), now = this.placeOf(leg.foot, v2).sub(bent).normalize();
+      this.setTurn(leg.calf, q0.setFromUnitVectors(now, v4.copy(leg.at).sub(bent).normalize()).multiply(this.turnOf(leg.calf, q1)).clone());
       this.setTurn(leg.foot, leg.turn);
     }
   }
@@ -106,21 +114,12 @@ export class Body extends Person {
     if (w < 0.001) return;
     for (const [bone, closed, open] of this.rest[s].fingers) bone.quaternion.slerp(shut.get?.(bone) ?? q2.copy(open).slerp(closed, shut.get ? 0.5 : shut), w);
     const arm = this.rest[s], bones = [arm.upper, arm.fore, arm.hand].map((n) => this.bones[n]), was = bones.map((b) => b.quaternion.clone());
-    this.palm(s, how, point, turn);
+    // The clips make some arms a little longer or shorter than at rest: what the first try misses by, the second one corrects.
+    const to = point.clone(), wrist = point.clone().applyQuaternion(turn).add(this.gun.position).addScaledVector(v3.copy(how.fingers).normalize().applyQuaternion(turn), -WRIST);
+    this.hand(s, how, to, turn);
+    this.gun.position.add(wrist.sub(this.placeOf(bones[2], v3)));
+    this.hand(s, how, to, turn);
     bones.forEach((b, i) => { q2.copy(b.quaternion); b.quaternion.copy(was[i]).slerp(q2, w); });
-  }
-
-  // The palm exactly there. Somebody broad or tall has arms whose length changes with where they point: the first try misses by
-  // up to an inch, and the second one corrects it.
-  palm(s, how, point, turn) {
-    const hand = this.bones[this.rest[s].hand], { position } = this.gun, was = position.clone();
-    const wrist = point.clone().applyQuaternion(turn).add(was).addScaledVector(v3.copy(how.fingers).normalize().applyQuaternion(turn), -WRIST);
-    for (let n = 0; n < 3; n++) {
-      this.hand(s, how, point, turn);
-      if (v3.copy(wrist).sub(this.placeOf(hand, v4)).lengthSq() < 0.001) break;
-      position.add(v3);
-    }
-    position.copy(was);
   }
 
   // What they do, for one picture. All shares go from 0 to 1.
@@ -169,7 +168,7 @@ export class Body extends Person {
     }
     this.clapping('L', clap);
     if (e.free > 0.01) this.waiting(e.free);
-    if (e.table > 0.01) { hold.set(0, 0, 0); this.arm('L', e.table, FLAT, v1.copy(rest ?? LEFT), still, 0.12); }
+    if (e.table > 0.01) { hold.set(0, 0, 0); this.arm('L', e.table, FLAT, v1.copy(rest ?? LEFT).add(v2.set(0, this.flat, 0)), still, FLAT.shut); }
     this.gun.position.set(0, 0, 0);
   }
 

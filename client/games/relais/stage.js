@@ -5,7 +5,8 @@ import { personReady } from '../../render/players.js';
 import { quality } from '../../state.js';
 import { nightfall } from '../../render/evening.js';
 import { CHOKED, held } from './rules.js';
-import { EMPTY, FULL, GLASS, SEATS, STAND, spot, tiltFor } from './table.js';
+import { GLASS, tiltFor } from './level.js';
+import { EMPTY, FULL, SEATS, STAND, spot } from './table.js';
 import { Body, LEFT, RIM, atMouth, clamp, smooth } from './people.js';
 import { Crowd } from './crowd.js';
 

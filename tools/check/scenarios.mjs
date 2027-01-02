@@ -162,6 +162,43 @@ async function sip(phone, hold = 0, wait = null, mid = null) {
   await phone.up(3);
 }
 // The table as this page has it.
+// Each of the six at the table with their hand on a glass (ready), with it at the lips (half full), and as the last drop falls
+// (empty): what their skin does, in the space of their glass. touch: how far the hand is from it, less than 0 in it, for the
+// palm and for the worst finger; lips: from the edge of the glass to the nearest skin of the face; face: how deep the face is
+// in the glass, under its edge; table: how many points of the body are in the top of the table; feet: how far they slid.
+const drinking = () => {
+  const { stage, table: { glasses }, race: { rules } } = window.__S.games.get('relais').visit, T = 1e5, out = [], { inner } = stage.seats[0], v = inner.position.clone(), { high, wide, narrow } = glasses.shape;
+  for (const [seat, b] of stage.seats.entries()) {
+    const side = Math.floor(seat / 3), n = seat % 3, glass = glasses.all[(side === stage.side ? 0 : 6) + n], feet = {};
+    for (const state of ['ready', 'half', 'empty']) {
+      const other = { glass: 0, left: rules.glass, pace: 0, choked: false, beat: T - 138, perfect: 0, kept: 0, drinker: 0, told: null }, team = { ...other, glass: n, left: { ready: 1, half: 0.5, empty: 0.06 }[state] * rules.glass };
+      stage.over = null;
+      stage.start([0, 1].map((s) => (s === side ? { ...team, left: rules.glass } : other)));
+      const line = stage.lines[side], g = line.glasses[n];
+      g.from = state === 'ready' ? T + 50 : T - 200;
+      if (state === 'half') { team.told = line.told = { tick: T - 3, verdict: 0, passed: null, held: false }; g.sips.push({ tick: T - 60, was: rules.glass, left: 0.6 * rules.glass }, { tick: T - 3, was: 0.6 * rules.glass, left: 0.5 * rules.glass }); }
+      if (state === 'empty') { team.told = line.told = { tick: T - 30, verdict: 0, passed: null, held: true }; g.sips.push({ tick: T - 30, was: team.left, left: 0, over: 30, until: Infinity }); }
+      for (let i = 0; i < 60; i++) stage.draw([0, 1].map((s) => (s === side ? team : other)), T, 1 / 60, () => {});
+      b.root.updateMatrixWorld(true);
+      const { position, skinIndex, skinWeight } = b.mesh.geometry.attributes, names = b.mesh.skeleton.bones.map((x) => x.name.replace('Bip01_', '')), inv = glass.turn.clone().invert(), here = { palm: 9, finger: 9, lips: state === 'ready' ? 0 : 9, face: 0, table: 0 }, edge = v.clone().set(0, high - 0.12, wide - 0.05);
+      for (let i = 0; i < position.count; i++) {
+        let m = 0; for (let k = 1; k < 4; k++) if (skinWeight.getComponent(i, k) > skinWeight.getComponent(i, m)) m = k;
+        const name = names[skinIndex.getComponent(i, m)];
+        glasses.root.worldToLocal(b.mesh.localToWorld(b.mesh.applyBoneTransform(i, v.fromBufferAttribute(position, i))));
+        if (Math.abs(v.x) < 51 && Math.abs(v.z) < 17.5 && v.y > 27.5 && v.y < 29) here.table++;
+        v.sub(glass.at).applyQuaternion(inv);
+        const r = Math.hypot(v.x, v.z), off = r - narrow - (wide - narrow) * v.y / high, along = v.y > 0 && v.y < high;
+        if (along && name === 'R_Hand') here.palm = Math.min(here.palm, off);
+        if (along && name.startsWith('R_Finger')) here.finger = Math.min(here.finger, off);
+        if (name === 'Head' && state !== 'ready') { here.lips = Math.min(here.lips, v.distanceTo(edge)); if (along && off < 0) here.face = Math.max(here.face, high - v.y); }
+      }
+      for (const k of ['L_Foot', 'R_Foot']) { b.placeOf(b.bones[k], v); feet[k] ??= v.clone(); here.feet = Math.max(here.feet ?? 0, feet[k].distanceTo(v)); }
+      out.push({ look: b.look, state, ...Object.fromEntries(Object.entries(here).map(([k, x]) => [k, +x.toFixed(2)])) });
+    }
+  }
+  return out;
+};
+
 const table = (phone) => phone.page.evaluate(() => { const { race } = window.__S.games.get('relais').visit; return { side: race.side, code: race.code, teams: race.teams.map(({ glass, left, perfect, kept }) => [glass, left, perfect, kept]) }; });
 
 // A server whose time passes as the clock does, or faster: a minute goes by while the phone waits a few seconds.
@@ -1493,6 +1530,30 @@ export const SCENARIOS = {
     await phone.settle(); await phone.frames(30, step);
     const back = await phone.page.evaluate(() => { const S = window.__S; return { people: [...S.people.all.values()].filter((p) => p.body).length, stage: !!S.games.get('relais').visit?.stage }; });
     assert.ok(back.people > 0, 'the people of the campus come back when one leaves the table');
+  },
+
+  // How one drinks: every body of the campus takes a glass from the table and empties it. The glass is between the lips and not in
+  // the face, the hand is around it and not in it.
+  async drink(phone, { note, shot }) {
+    await phone.page.evaluate(() => localStorage.setItem('relais.learnt', '1'));
+    await phone.enter('Soif');
+    await phone.until(() => { const v = window.__S.games.get('relais').visit; return v?.race?.ready && v.stage?.seats.every(Boolean); }, { seconds: 60 });
+    const looks = await phone.page.evaluate(async () => (await import('/shared/campus.js')).LOOKS.map(([l]) => l)), all = [];
+    for (let i = 0; i < looks.length; i += 6) {
+      const six = Array.from({ length: 6 }, (_, k) => looks[(i + k) % looks.length]);
+      await phone.page.evaluate((six) => window.__S.games.get('relais').visit.stage.dress(six, []), six);
+      await phone.until(() => { const { stage } = window.__S.games.get('relais').visit; stage.gather(); return stage.seats.every((b, k) => b?.look === stage.looks[k]); }, { seconds: 60 });
+      all.push(...await phone.page.evaluate(drinking));
+    }
+    const worst = (k, pick) => all.reduce((a, b) => (pick(a[k], b[k]) === a[k] ? a : b)), say = (o) => JSON.stringify(o);
+    note(`${new Set(all.map((o) => o.look)).size} bodies drink: fingers ${worst('finger', Math.min).finger} in the glass at worst, lips ${worst('lips', Math.max).lips} from its edge, the face ${worst('face', Math.max).face} over it`);
+    for (const o of all) {
+      assert.ok(o.palm > -0.18 && o.finger > -0.18, `the hand is in the glass: ${say(o)}`);
+      assert.ok(o.palm < 0.3 && o.finger < 0.15, `the hand does not hold the glass: ${say(o)}`);
+      if (o.state !== 'ready') assert.ok(o.lips < 0.45 && o.face < 1.9, `the glass is not at the lips: ${say(o)}`);
+      assert.ok(o.table === 0, `part of them is in the table: ${say(o)}`);
+      assert.ok(o.feet < 1.6, `their feet slide: ${say(o)}`); // the clip they stand in moves them by an inch
+    }
   },
 
   async games(phone, { note }) {
@@ -2948,4 +3009,4 @@ export const SCENARIOS = {
     assert.deepEqual(bad, []);
   },
 };
-export const OPTIONS = { mouse: { query: 'touch=0', touch: false, quality: 'low' }, football: { query: 'foot' }, upright: { query: 'foot' }, games: { query: 'game=football' }, room: { query: 'game=relais' }, match: { query: 'cs' }, bench: { query: 'bench', sharp: 2 }, quality: { quality: '', sharp: 3 }, objects: { touch: false }, newcomer: { newcomer: true }, company: { newcomer: true }, invitation: { newcomer: true } };
+export const OPTIONS = { mouse: { query: 'touch=0', touch: false, quality: 'low' }, football: { query: 'foot' }, upright: { query: 'foot' }, games: { query: 'game=football' }, room: { query: 'game=relais' }, drink: { query: 'game=relais' }, match: { query: 'cs' }, bench: { query: 'bench', sharp: 2 }, quality: { quality: '', sharp: 3 }, objects: { touch: false }, newcomer: { newcomer: true }, company: { newcomer: true }, invitation: { newcomer: true } };

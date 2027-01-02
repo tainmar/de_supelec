@@ -37,6 +37,8 @@ export class Games {
   get current() { for (const [name, g] of this.all) if (this.lent.has(name) && g.playing) return g; return null; }
   get playing() { return !!this.current; }
   get busy() { return this.playing || [...this.all.values()].some((g) => g.opening); }
+  // Its name, as soon as it opens: on a phone that takes seconds.
+  get doing() { for (const [name, g] of this.all) if (this.lent.has(name) && (g.playing || g.opening)) return name; return null; }
   // The game has the screen and the hands: the campus shows nothing of its own, and hears no key. Not so for a game
   // that is played while walking (walks).
   get taken() { const g = this.current; return !!g && !g.walks; }
@@ -54,7 +56,7 @@ export class Games {
       this.guard(name, () => g.init({
         ...this.host, name, root, scene,
         on(target, type, heed, options) { target.addEventListener(type, heed, options); heard.push([target, type, heed, options]); },
-        enter: () => { if (!g.walks) document.documentElement.classList.add('minigame'); this.host.enter(g, name); },
+        enter: () => { if (!g.walks) document.documentElement.classList.add('minigame'); this.host.enter(g); },
         left: (message) => { document.documentElement.classList.remove('minigame'); this.host.left(message); },
       }));
     }
@@ -78,6 +80,12 @@ export class Games {
 
   // The same, back to the campus.
   leave(reason = 'leave') { if (this.end(reason)) this.host.left(); }
+
+  // Out of everything, and of what was still opening: one is expected elsewhere.
+  stop() {
+    this.leave('other');
+    for (const g of this.set()) if (g.opening) g.end('other');
+  }
 
   // Away from the campus: nothing of any game stays.
   dispose() {

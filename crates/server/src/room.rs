@@ -201,7 +201,9 @@ pub struct Player {
     pub offer: Option<Offer>,
     /// whom they have asked lately and when
     pub asked: Vec<(u32, f64)>,
-    /// the mini-game they are in
+    /// when they last agreed on a game with somebody
+    pub agreed_at: f64,
+    /// the mini-game they are in, or "exam"
     pub doing: Option<String>,
     /// none for someone who is not signed in
     pub account: Option<i64>,
@@ -490,6 +492,7 @@ impl Room {
             sheets: 0,
             offer: None,
             asked: vec![],
+            agreed_at: f64::NEG_INFINITY,
             doing: None,
             account: None,
             full_until: 0.0,

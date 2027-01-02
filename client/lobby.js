@@ -108,17 +108,19 @@ export const useLobby = () => {
 
 
 // Someone starts a game: offers everyone else to join it. With the mouse captured, by pressing J.
-export let notice = null, noticeTimer = 0; // { code, sure }, with game for a mini-game; { from }: somebody proposes one to this player alone
+export let notice = null, noticeTimer = 0; // { code, sure }, with game for a mini-game, and agreed when somebody waits there; { from }: somebody proposes one to this player alone
+
+const personal = () => !!(notice?.from || notice?.agreed); // for this player alone: what is told to everybody does not take its place
 
 export function onNewGame(m) {
-  if (!Object.hasOwn(MAPS, m.map) || notice?.from) return;
+  if (!Object.hasOwn(MAPS, m.map) || personal()) return;
   notice = { code: m.code, sure: false };
   $('noticeName').textContent = m.n;
   showNotice(`lance une partie de Counter-Supélec (${MAPS[m.map].name})`);
 }
 export function onNewPlay(m) {
   const what = S.games.news?.(m);
-  if (!what || notice?.from) return;
+  if (!what || personal()) return;
   notice = { game: m.g, code: m.code, sure: false };
   $('noticeName').textContent = m.n;
   showNotice(what);
@@ -178,29 +180,44 @@ function goPlay(game, code) {
 }
 
 // Who is there, and the games they propose to one another: crates/server/src/offers.rs.
-let waiting = null; // whom this player has asked
+let waiting = null, waitingTimer = 0; // whom this player has asked
+function waitFor(id) {
+  waiting = id;
+  clearTimeout(waitingTimer);
+  if (id !== null) waitingTimer = setTimeout(() => { waitFor(null); refreshPresent(); }, 40000); // the server answers before: it is that nothing came
+}
 const gamesToOffer = () => [['cs', 'un Counter'], ...[...S.games.all].filter(([, g]) => g.offer).map(([name, g]) => [name, g.offer])];
 const offerOf = (game) => gamesToOffer().find(([name]) => name === game)?.[1];
 
-export function refreshPresent() {
+// What one is doing, for the list of the others: a mini-game from the moment it opens, or an exam. Nobody is asked meanwhile.
+let told = null;
+export const startDoing = () => { told = null; };
+export function tellDoing() {
+  const doing = quests.writing ? 'exam' : S.games.doing;
+  if (doing === told) return;
+  told = doing;
+  S.link?.keep({ t: 'doing', g: doing });
+}
+
+export function refreshPresent(fresh = false) {
   const others = S.roster.size - 1;
   $('presentBadge').textContent = others > 0 ? others : '';
   $('presentCount').textContent = others > 0 ? `${others} autre${others > 1 ? 's' : ''} personne${others > 1 ? 's' : ''} ici` : 'Personne d’autre ici';
   if ($('presentMenu').classList.contains('hidden')) return;
   const people = [...S.roster.values()].map(({ id, name, look, away, doing }) => {
     const me = id === S.myId;
-    return { id, name, look, me, free: !away && !doing, note: me ? 'c’est toi' : doing ? S.games.get(doing)?.doing ?? 'est en train de jouer' : away ? 'absent pour le moment' : 'se promène' };
+    return { id, name, look, me, free: !away && !doing, note: me ? 'c’est toi' : doing === 'exam' ? 'passe un examen' : doing ? S.games.get(doing)?.doing ?? 'est en train de jouer' : away ? 'n’est pas devant son écran' : 'se promène' };
   }).sort((a, b) => a.me - b.me || b.free - a.free || a.name.localeCompare(b.name));
-  import('./present.js').then(({ drawPresent }) => drawPresent({ people, games: gamesToOffer(), waiting, propose }), () => { $('presentAbout').textContent = 'La liste ne répond pas pour le moment.'; });
+  import('./present.js').then(({ drawPresent }) => drawPresent({ people, games: gamesToOffer(), waiting, propose, fresh }), () => { $('presentAbout').textContent = 'La liste ne répond pas pour le moment.'; });
 }
 export function openPresent() {
   unlockPointer();
   keys.clear();
   showScreen('presentMenu');
-  refreshPresent();
+  refreshPresent(true);
 }
 function propose(id, game) {
-  waiting = id;
+  waitFor(id);
   sendSurely({ t: 'offer', p: id, g: game });
   refreshPresent();
 }
@@ -208,31 +225,33 @@ function propose(id, game) {
 export function onOffer(ev) {
   const what = offerOf(ev.g), left = ev.until - serverNow();
   if (!what || left < 1000) return;
+  if (notice?.agreed) { sendSurely({ t: 'answer', p: ev.p }); return; } // somebody waits already
   notice = { from: ev.p, sure: false };
   $('noticeName').textContent = ev.n;
   showNotice(`te propose ${what}`, left);
 }
 export function onUnoffer(ev) { if (notice?.from === ev.p) hideNotice(); }
 const BECAME = {
-  sent: (n) => `C’est proposé à ${n}`, no: (n) => `${n} ne peut pas pour le moment`, late: (n) => `${n} n’a pas répondu`, busy: (n) => `${n} est déjà pris ailleurs`,
-  gone: (n) => `${n} n’est plus sur le campus`, away: (n) => `${n} est absent pour le moment`, soon: (n) => `Tu viens de demander à ${n} : laisse-lui une minute`, full: () => 'Plus de place pour une nouvelle partie. Réessaie dans un instant',
+  sent: (n) => `C’est proposé à ${n}`, no: (n) => `${n} ne peut pas pour le moment`, late: (n) => `${n} n’a pas répondu`, busy: (n) => `${n} est déjà en pleine partie`,
+  gone: (n) => `${n || 'Cette personne'} n’est plus sur le campus`, away: (n) => `${n} n’est pas devant son écran`, crossed: (n) => `${n} vient de te proposer un jeu : à toi de répondre`, soon: (n) => `Tu viens de demander à ${n} : laisse-lui une minute`, full: () => 'Plus de place pour une nouvelle partie. Réessaie dans un instant',
 };
 export function onOffered(ev) {
-  if (ev.k !== 'sent') waiting = null;
+  if (ev.k !== 'sent') waitFor(null);
   if (Object.hasOwn(BECAME, ev.k)) toast(BECAME[ev.k](ev.n), 3500);
   refreshPresent();
 }
-// Both have said yes. Whoever does something else meanwhile is not taken away from it.
+// Both have said yes. One leaves the mini-game one has just started for the one that was agreed on, but not the sheet of an exam.
 export function onMatch(ev) {
   const game = ev.g === 'cs' ? undefined : ev.g;
-  waiting = null;
-  if (S.games.playing || quests.writing) {
-    notice = { game, code: ev.code, sure: false };
+  waitFor(null);
+  if (quests.writing) {
+    notice = { game, code: ev.code, sure: false, agreed: true };
     $('noticeName').textContent = ev.n;
     showNotice(`t’attend pour ${offerOf(ev.g)}`, 45000);
     return;
   }
   toast(`C’est parti avec ${ev.n} !`, 3500);
+  S.games.stop();
   if (anyMenuOpen()) closeMenus();
   goPlay(game, ev.code);
 }
@@ -392,7 +411,7 @@ function resetGameState() {
   if (S.bombMesh) { scene.remove(S.bombMesh); S.bombMesh = null; }
   if (S.self) { scene.remove(S.self.root); S.self = null; }
   if (S.ownBody) { scene.remove(S.ownBody.root); S.ownBody = null; }
-  waiting = null;
+  waitFor(null);
   guide.leave(); answers.close(); people.clear(); labels.clear(); S.person = null; S.stroll = false; S.meals.clear(); S.slice?.update(camera, null);
   document.documentElement.classList.remove('campus', 'eyes');
   S.pred = null; S.pending = []; S.snaps = []; S.roster.clear(); S.game = null;

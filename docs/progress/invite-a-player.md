@@ -20,13 +20,15 @@ Asked for by a collaborator (2 January 2027).
 
 - On a phone as with a keyboard, the list opens in one gesture and says how many are there without opening it.
 - An offer reaches one person only, lasts 30 seconds, and its author always learns what became of it.
-- Whoever plays or is absent is not disturbed, and nobody is asked twice in a minute by somebody they did not say yes to.
+- Whoever plays, sits an exam or is absent is not disturbed, and nobody is asked twice in a minute by somebody they did not say yes to.
 - Both arrive in the same room, on opposite sides in the mini-games.
 - No more files nor weight on arrival.
 
 ## Where it stands
 
 - **The offers** are in the room of the campus (`crates/server/src/offers.rs`): `offer`, `answer` and `doing` from the page; `offer`, `unoffer`, `offered` and `match` to it. Once two people agree, the hub opens the match, or asks the server of the mini-game for a room (`Hub::reserve_with`, `Rooms::reserve`). That room waits a minute for the first of them, as a phone has the files of the game to fetch, and nobody else is sent to it before.
+- **Found by the first QA, and repaired with a test each:** a person who left at the very moment when one asked them left all the buttons dead; a game one started while the other answered split them; a passer-by took the place opposite; two who asked each other at once read that the other was taken; on a small screen the games unfolded out of sight; an exam was disturbed; two sockets could open all the rooms of a mini-game.
+- **The room that is kept** is announced, and open to whoever passes by, once both are there or after a minute. Two people who agreed are not asked again for 10 seconds.
 - **A mini-game is in the list of what one may propose** when it has an `offer` (`client/games/README.md`). The serves of the tennis court have none: one plays them alone.
 - On the campus, Tab opens the list and closes it, as it has buttons now; in a match it still shows the scores while it is held.
 - Left aside: those who are in a match of the old computer have left the campus, and are not in the list. Asking somebody who is on another campus is not possible either.

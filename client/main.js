@@ -358,6 +358,7 @@ S.games = new Games({
     answers.close();
     if (game.walks) return; // the campus keeps the screen and the hands
     if (S.chatOpen) closeChat(false); // opened while the game was loading: what was written waits there
+    facing.leave(); facing.drop(); // begun meanwhile, too
     hud.forget();
     keys.clear();
     held.buttons = held.clicks = 0;

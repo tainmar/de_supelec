@@ -41,4 +41,6 @@ Ideas that were left out: lips that move in close-up, a die that one sees roll.
 
 A first version lost the legs of the player: the keys pressed during the 0.4 s in which the picture comes back were ignored for as long as they were held, and on a phone a thumb that had stayed on the stick was forgotten. The scenario `face` leaves with a thumb on the stick, then with the keyboard, and runs and jumps each time. Phones make no click while another finger is down: `clickAlways` in `client/touch.js` now makes it for every button that comes up over the walk, whichever finger leaves first. That click says where the finger is: without it, two taps at the old computer with a thumb on the stick started a match.
 
+Whoever reads on with a thumb where **Parler** was does not start the same conversation again: that person is not offered for a second. And a mini-game that ends its download during a conversation closes it (scenario `talk-then-play`).
+
 Left as it is: whoever leaves in the middle of a text that asks nothing does not hear the rest of it. Missions says what is left to do.

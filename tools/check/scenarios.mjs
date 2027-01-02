@@ -1029,7 +1029,7 @@ export const SCENARIOS = {
     await phone.up(1); await phone.frames(3); await phone.up(9); await phone.frames(3);
     assert.ok(!await phone.visible('#talk'), '« Partir » does not answer when the other thumb leaves first');
     assert.ok(!await phone.visible('.t-action'), 'a button that does not answer yet is not shown');
-    await phone.seconds(0.6); await sleep(350); await phone.frames(3);
+    await phone.seconds(0.9); await sleep(1000); await phone.frames(3); // not them again at once: one may still be tapping to read on
     assert.ok((await text(phone, '.t-action')).includes('Celle qui court'));
     await go('Celle qui court', () => phone.page.keyboard.press('KeyN'), () => phone.page.keyboard.press('KeyE'));
     await phone.seconds(0.5);
@@ -1064,6 +1064,33 @@ export const SCENARIOS = {
     assert.equal(await read(), 'asks');
     await answer('T’as pas le briquet');
     note(`${heard.length} words on the way, the picture ${close.toFixed(0)} units from the face`);
+  },
+
+  // One goes on walking and talking while a mini-game is being downloaded: it takes the screen and the hands, and gives them back.
+  async 'talk-then-play'(phone) {
+    let come;
+    const held = new Promise((r) => { come = r; });
+    await phone.enter('Camille');
+    await phone.settle();
+    await phone.page.route(/\/games\/relais\/(?!index)[\w-]+\.js$/, async (route) => { await held; await route.continue(); });
+    await phone.page.evaluate(() => { window.__S.games.play('relais'); });
+    const p = (await phone.ask()).people.find((p) => p.name === 'Le rouleur');
+    for (let a = 0; a < 360 && !(await text(phone, '.t-action')).includes(p.name); a += 45) {
+      await phone.stand([p.at[0] + Math.cos(a * Math.PI / 180) * 62, p.at[1] + Math.sin(a * Math.PI / 180) * 62, p.at[2] + 1], a + 180).catch(() => {});
+      await phone.frames(20);
+    }
+    await phone.tap('.t-action');
+    await phone.until(() => document.getElementById('talk').checkVisibility(), { seconds: 3 });
+    assert.ok(!await phone.page.evaluate(() => window.__S.games.taken), 'the game is not there yet');
+    come();
+    await phone.until(() => window.__S.games.taken, { seconds: 20 });
+    await phone.frames(5);
+    assert.ok(!await phone.visible('#talk') && !await phone.page.evaluate(() => window.__S.facing.on || window.__S.facing.blend), 'the conversation is over');
+    await phone.page.evaluate(() => window.__S.games.leave());
+    await phone.seconds(1);
+    const from = await phone.at();
+    await phone.stick(0, 1); await phone.seconds(1); await phone.stick();
+    assert.ok(Math.hypot(...(await phone.at()).map((v, i) => v - from[i])) > 30, 'one walks again');
   },
 
   // Somebody starts a match at the very moment when the student who came for the newcomer speaks: one can read both.

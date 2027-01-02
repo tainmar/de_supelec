@@ -27,7 +27,7 @@ import { FRONT, PAINTED } from './fronts.js';
 import { Walls, Pieces, Lists, MOVE, seenFrom } from './walls.js';
 import { sees, both } from './sight.js';
 import { PLACES } from '/shared/places.js';
-import { PHOTO, inLight, MATTE, GRAIN, LIT, FURNITURE, contactShadow, photoMaterial, photosLoaded, showNextPhoto, loadPhoto } from './materials.js';
+import { PHOTO, inLight, MATTE, GRAIN, LIT, FURNITURE, contactShadow, photoMaterial, photosLoaded, showNextPhoto, loadPhoto, loadWoods, WOODS } from './materials.js';
 import { VERT, FRAG, SKY_VERT, SKY_FRAG, grainTexture } from './surface.js';
 import { ProbeField, SHINE_TILE } from './probes.js';
 import { SunMap } from './sun.js';
@@ -279,7 +279,7 @@ export class WorldRenderer {
     if (photo) {
       const pm = photoMaterial(photo.id, Math.min(8, this.maxAniso));
       t.tex = pm.color; t.relief = pm.relief;
-    } else if (mt.name === '{treeline') t.tex = loadPhoto('/client/assets/tex/treeline_color.webp', true, Math.min(8, this.maxAniso), [0, 0, 0, 0], Infinity); // nothing until it has come, rather than a wall
+    } else if (mt.name === '{treeline') t.tex = loadWoods(Math.min(8, this.maxAniso));
     else {
       const tex = t.tex = new THREE.CanvasTexture(generateTexture(this.trimmed && baseTextureName(mt.name) === 'facade' ? 'facade_bare' : mt.name, mt.width, mt.height));
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
@@ -496,11 +496,12 @@ export class WorldRenderer {
       const sl = Math.hypot(s[0], s[1], s[2]) || 1, tl = Math.hypot(t[0], t[1], t[2]) || 1;
       // Photo materials tile by real-world size, so undo the mapper's per-face texture scale for them.
       const su = photo ? 1 / sl : 1, tu = photo ? 1 / tl : 1;
+      const shift = mt.name === '{treeline' ? WOODS.shift : 0;
       // at: where the point is drawn, when an edge is rounded; p: where it falls on the texture and the lightmap
       // within: the point may be a little out of its face, and takes the light of its edge
       const add = (p, at = p, nm = n, within = (v) => v) => {
         batch.pos.push(at[0] + offset[0], at[2] + offset[2], -(at[1] + offset[1]));
-        batch.uv.push((on(s, p) * su) / textures[batch.mi].width, (-on(t, p) * tu) / textures[batch.mi].height);
+        batch.uv.push((on(s, p) * su) / textures[batch.mi].width, (-on(t, p) * tu) / textures[batch.mi].height + shift);
         batch.nrm.push(nm[0], nm[2], -nm[1]);
         batch.ts.push(s[0] / sl, s[2] / sl, -s[1] / sl);
         batch.tt.push(-t[0] / tl, -t[2] / tl, t[1] / tl);

@@ -260,6 +260,13 @@ export function loadPhoto(url, srgb, maxAniso, standIn, most = maxSize) {
   return t;
 }
 
+// The woods all around, a picture as high as their panels. It goes on sideways only: repeated upwards too, the foot of the
+// trees came back as a row of dots in the sky. On a panel v runs from -1 to 0, and shift brings it within the picture.
+export const WOODS = { shift: 1 };
+export function loadWoods(maxAniso) { // nothing until it has come, rather than a wall
+  return Object.assign(loadPhoto('/client/assets/tex/treeline_color.webp', true, maxAniso, [0, 0, 0, 0], Infinity), { wrapT: THREE.ClampToEdgeWrapping });
+}
+
 // A square picture n wide, at half its size.
 function half(data, n) {
   const out = new Uint8ClampedArray(data.length / 4), w = n * 4;

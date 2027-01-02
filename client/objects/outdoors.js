@@ -16,7 +16,7 @@ function globeLamp(m) {
 
 // Round sign on a white post. Its front is towards -y.
 function roadSign(m, r, look) {
-  m.use(WHITE); m.tube([[0, 0.9, 0], [0, 0.9, 58]], 1.2, 8);
+  m.use(WHITE); m.tube([[0, 0.9, 0], [0, 0.9, 38]], 1.2, 8);
   m.use(STEEL); m.turn([0, -1.6, 50], [[12.5, 0], [12.5, 1.6], [0, 1.6]], 48, 1);
   // flat, seen from the front only: corners [x, z] around the middle, counterclockwise. Far enough from one another not to flicker from the street
   const plate = (y, corners) => {

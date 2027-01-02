@@ -71,12 +71,13 @@ test('the question stays over their head as long as one may answer; if they say 
   const { answers } = asked();
   assert.equal(answers.says(8, 'Bonjour.', 2000), null);
   assert.equal(answers.says(7, ASK.s, 2000), 13000);
-  assert.ok(answers.on);
+  assert.equal(answers.says(7, 'J’ai un TP à rendre.', 2500, false), null);
+  assert.ok(answers.on, 'they say that to a friend, and still wait for me');
   assert.equal(answers.says(7, 'Bon. Je note « sans opinion ».', 3000), null);
   assert.ok(!answers.on);
 });
 
-test('when somebody else speaks to them, even to be asked the same thing, there is nothing left to press', () => {
+test('when they no longer wait, even if a friend is then asked the same thing, there is nothing left to press', () => {
   const { el, sent, answers } = asked();
   answers.letGo(8);
   assert.ok(answers.on, 'that was about somebody else');

@@ -196,7 +196,7 @@ pub fn check(scenes: &Scenes, file: &str, characters: &[&str]) {
 
 /// Where a player is in a conversation.
 pub struct Talk {
-    person: usize,
+    pub(crate) person: usize,
     at: &'static str,
 }
 
@@ -264,7 +264,7 @@ impl People {
         }
         let p = &mut self.all[i];
         p.spoke = self.time;
-        p.answer = self.time + if over { 8000.0 } else { PATIENT };
+        p.stay_for(player, 0.0, self.time + if over { 8000.0 } else { PATIENT });
     }
 
     /// The answer of a player. Returns whether they were in a conversation with that person.
@@ -289,7 +289,7 @@ impl People {
         visit.began = None;
         if let Some(Talk { person, at }) = visit.talk.take() {
             visit.left.insert(person, at);
-            self.all[person].answer = self.time;
+            self.all[person].leave_be(player);
             self.tell_who_has_news(player);
         }
     }

@@ -245,19 +245,52 @@ fn they_remember_the_answer_when_one_comes_back() {
 }
 
 #[test]
-fn a_question_is_dropped_when_somebody_else_speaks_to_them_or_one_to_somebody_else() {
+fn two_friends_speak_to_the_same_student_and_each_has_their_own_conversation() {
     let mut t = Table::new();
-    let (bob, _) = join(&mut t.r, "Bob");
+    let (bob, his) = join(&mut t.r, "Bob");
     t.beside(bob, t.n, 50.0);
     t.talk(t.alice);
     t.r.seconds(1.0);
     t.talk(bob);
-    assert_eq!(t.said().len(), 2);
-    let let_go = |t: &Table| t.ear.events("pev", "letgo").iter().map(|e| e["n"].as_u64().unwrap()).collect::<Vec<_>>();
-    assert_eq!(let_go(&t), [t.n as u64], "her page takes the answers away: he may be asked the very same thing");
-    t.answer(t.alice, &json!(t.n), &json!(0));
-    assert_eq!(t.said().len(), 2, "they are answering him now");
+    let asked = [t.asked()[0].clone(), his.events("pev", "ask")[0].clone()];
+    assert!(t.ear.events("pev", "letgo").is_empty() && t.waits(), "her question waits for her");
+    // each answers in turn, the one who was asked last first: both have all of the reply, and they alone
+    let reply = |ear: &Ear, who: u32| {
+        let to = ear.events("ev", "say").into_iter().filter(|e| e["to"] == who).skip(1);
+        to.flat_map(|e| std::iter::once(e["s"].clone()).chain(e["then"].as_array().cloned().unwrap_or_default()))
+            .collect::<Vec<_>>()
+    };
+    t.answer(bob, &asked[1]["n"], &json!(0));
+    assert_eq!(reply(&his, bob), *replies(&asked[1])[0]);
+    assert!(t.waits());
+    t.answer(t.alice, &asked[0]["n"], &json!(1));
+    assert_eq!(reply(&t.ear, t.alice), *replies(&asked[0])[1]);
+    assert_eq!(reply(&his, bob), *replies(&asked[1])[0]);
+}
 
+#[test]
+fn whoever_walks_away_does_not_take_them_away_from_a_friend() {
+    let mut t = Table::new();
+    let (bob, _) = join(&mut t.r, "Bob");
+    t.beside(bob, t.n, 50.0);
+    t.talk(bob);
+    t.talk(t.alice);
+    let stays = |t: &mut Table| {
+        let now = t.r.time;
+        t.r.campus.as_ref().unwrap().people.all[t.n - 1].stays(now)
+    };
+    let far = t.r.campus.as_ref().unwrap().people.all[t.n - 1].x + 900.0;
+    t.r.put(bob, [far, 0.0, 273.0]);
+    t.r.seconds(6.0);
+    assert!(stays(&mut t) && t.waits(), "she has not answered yet");
+    t.r.put(t.alice, [far, 0.0, 273.0]);
+    t.r.seconds(1.0);
+    assert!(!stays(&mut t) && !t.waits(), "nobody is there any more");
+}
+
+#[test]
+fn a_question_is_dropped_when_one_speaks_to_somebody_else() {
+    let let_go = |t: &Table| t.ear.events("pev", "letgo").iter().map(|e| e["n"].as_u64().unwrap()).collect::<Vec<_>>();
     let mut t = Table::new();
     t.talk(t.alice);
     let first = t.n;

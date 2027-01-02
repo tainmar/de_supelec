@@ -2,9 +2,9 @@
 import fs from 'node:fs';
 import * as C from '../../../shared/constants.js';
 import { MAPS, DEFAULT_MAP } from '../../../shared/maps.js';
-import { ACTS, CAMPUS, EAT_MS, GATES, LOOKS, PIZZA_REACH, TALK_REACH } from '../../../shared/campus.js';
+import { ACTS, CAMPUS, EAT_MS, GATES, LOOKS, PIZZA_REACH, TALK_REACH, findBenches } from '../../../shared/campus.js';
 import { OUTLINES, PLACES } from '../../../shared/places.js';
-import { LIFT, findBenches, newSet, stepSet } from '../../../shared/benchpress.js';
+import { LIFT, newSet, stepSet } from '../../../shared/benchpress.js';
 import { POUR_MS } from '../../../shared/cafeteria.js';
 import { DIST_EPSILON, World } from '../../../shared/collision.js';
 import { Doors } from '../../../shared/doors.js';

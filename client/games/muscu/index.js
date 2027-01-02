@@ -2,7 +2,7 @@
 // The set is played here at once; the server gets the moments of each push and has the last word on the count.
 // It is a mini-game like the others (../README.md), played in the room of the campus: everybody sees who lies there.
 import * as THREE from '/vendor/three.module.js';
-import { LIFT, findBenches, newSet, stepSet } from '/shared/benchpress.js';
+import { findBenches } from '/shared/campus.js';
 
 const KEY = 'desupelec.benchpress'; // the best set of this browser
 const REACH = 95;                   // from the middle of the bench, on the plan
@@ -54,7 +54,8 @@ export default class Muscu {
     const at = this.game.at(), i = at ? this.ahead(at) : -1, bench = i >= 0 ? i : this.benches.findIndex((_, k) => this.free(k));
     if (bench < 0) { this.game.toast('Les bancs sont déjà pris.'); return; }
     const asked = this.asked = performance.now();
-    try { this.Screen ??= (await import('./screen.js')).Screen; } catch (e) { console.error(e); this.asked = 0; this.game?.toast('Le banc ne répond pas. Réessaie.'); return; }
+    try { [this.rules, { Screen: this.Screen }] = await Promise.all([import('/shared/benchpress.js'), import('./screen.js')]); } // not before: most visitors never lie down
+    catch (e) { console.error(e); this.asked = 0; this.game?.toast('Le banc ne répond pas. Réessaie.'); return; }
     if (this.asked === asked) this.game.send({ b: bench }); // they may have left meanwhile
   }
 
@@ -66,7 +67,7 @@ export default class Muscu {
       if (!wanted) return; // see() gets them up
       if (!ev.ok) { this.game.toast('Ce banc est déjà pris.'); return; }
       const was = this.playing;
-      this.mine = { bench: ev.b, set: newSet(), start: performance.now(), ended: 0, asked: false, record: false };
+      this.mine = { bench: ev.b, set: this.rules.newSet(), start: performance.now(), ended: 0, asked: false, record: false };
       if (was) return;
       this.screen = new this.Screen(this.game, { push: (on) => this.push(on), leave: () => this.getUp() });
       this.game.enter();
@@ -112,7 +113,7 @@ export default class Muscu {
   step(now) {
     const { set, start } = this.mine, to = Math.floor((now - start) * 64 / 1000);
     while (set.ticks < to && !set.over) {
-      const what = stepSet(set);
+      const what = this.rules.stepSet(set);
       if (what === 'over') this.finish();
       else if (what) this.sound(what, null);
     }

@@ -2,13 +2,13 @@
 // posed here, exact on the beat. The space of a body: origin at the feet, facing -z, y up, its right hand towards +x.
 import * as THREE from '/vendor/three.module.js';
 import { Person } from '../../render/players.js';
-import { GLASS } from './table.js';
+import { EMPTY, FULL, GLASS, TABLE } from './table.js';
 import { faceOf } from './face.js';
 import { holdOf } from './hold.js';
 
 const X = new THREE.Vector3(1, 0, 0), Y = new THREE.Vector3(0, 1, 0);
 const q0 = new THREE.Quaternion(), q1 = new THREE.Quaternion(), q2 = new THREE.Quaternion(), still = new THREE.Quaternion();
-const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
+const m4 = new THREE.Matrix4(), v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), v3 = new THREE.Vector3(), v4 = new THREE.Vector3();
 
 // How a hand is held: where the fingers and the thumb point, and where the elbow goes.
 const vec = (...a) => new THREE.Vector3(...a);
@@ -17,11 +17,16 @@ const AROUND = 0.75, HOLD = GLASS.high * 0.4, THICK = 0.9;                      
 const OUT = vec(Math.cos(AROUND), 0, -Math.sin(AROUND)), GRIP = { fingers: vec(-Math.sin(AROUND), 0, -Math.cos(AROUND)), thumb: vec(0, 1, 0), elbow: vec() };
 // Where a wrist is at ease: the forearm comes a little from the back of the hand, and from below.
 const EASE = { back: 0.3, below: 0.55, heavy: 3 }; // heavy: how much lower than that the elbow hangs, in units
+const LEAN = 0.3;                                  // rad: what the chest adds to the hips over the table
+const LEGS = ['L', 'R'].map((s) => [`${s}_Thigh`, `${s}_Calf`, `${s}_Foot`]);
 const CLAP = {
   R: { fingers: vec(-0.12, 0.75, -0.7), thumb: vec(-0.2, 0.5, 0.8), elbow: vec(0.8, -1, 0.1) },
   L: { fingers: vec(0.12, 0.6, -0.8), thumb: vec(0.2, 0.6, 0.7), elbow: vec(-0.8, -1, 0.1) },
 };
 const FLAT = { fingers: vec(0.25, -0.05, -1), thumb: vec(1, 0.1, -0.3), elbow: vec(-1, 0.1, 0.6) };           // the left hand on the table
+export const LEFT = vec(-8.5, TABLE.high + 1, -11);                                                                   // where it lies
+// What the left hand does of who drinks: it hangs, or it is on the hip.
+const HANG = { fingers: vec(0.1, -1, -0.2), thumb: vec(0.35, -0.1, -1), elbow: vec(-0.5, 0, 1) }, HIP = { fingers: vec(0.12, -0.62, -0.78), thumb: vec(0, 0.7, -0.4), elbow: vec(-1, 0.05, 0.9) };
 const WIPE = { fingers: vec(-1, 0.15, -0.2), thumb: vec(0.1, 1, 0.1), elbow: vec(1, -0.1, -0.2) };            // the back of the hand on the mouth
 const HIGH = { R: { fingers: vec(-0.1, 1, -0.1), thumb: vec(-0.6, 0.2, 0.6), elbow: vec(1, -0.1, -0.1) }, L: { fingers: vec(0.1, 1, -0.1), thumb: vec(0.6, 0.2, 0.6), elbow: vec(-1, -0.1, -0.1) } };
 
@@ -34,14 +39,16 @@ export class Body extends Person {
     super(look, id);
     this.look = look;
     if (own) this.inner.scale.setScalar(1 / 2.54); else super.colour();
-    this.ease = { reach: 0, clap: 0, lean: 0, table: 0, up: 0, wipe: 0, droop: 0, yaw: 0, hop: 0 }; // from one pose to the next, never at once
+    this.ease = { reach: 0, clap: 0, lean: 0, stoop: 0, table: 0, free: 0, up: 0, wipe: 0, droop: 0, yaw: 0, hop: 0 }; // from one pose to the next, never at once
     this.carry(new THREE.Group()); // measures the bones; what the right hand holds
     this.face = faceOf(this); // and where the lips are
     this.head = { mouth: new THREE.Vector3(), top: new THREE.Vector3(), turn: new THREE.Quaternion() };
     this.held = holdOf(this, GLASS, GRIP, PALM, OUT); // and how the right hand closes on a glass
     this.headHigh = this.placeOf(this.bones.Head, v0).y; // standing straight; `tall` is a share, of Person
+    this.bow = this.reaching();
     const arms = ['L', 'R'].flatMap((s) => [`${s}_UpperArm`, `${s}_Forearm`, `${s}_Hand`]);
-    this.kept = ['Spine1', 'Spine2', 'Neck', 'Head', ...arms].map((n) => [this.bones[n], this.bones[n].quaternion.clone()]);
+    this.kept = ['Pelvis', 'Spine1', 'Spine2', 'Neck', 'Head', ...arms, ...LEGS.flat()].map((n) => [this.bones[n], this.bones[n].quaternion.clone()]);
+    this.hips = this.bones.Bip01.position.clone();
     this.do('idle', 0);
   }
 
@@ -56,13 +63,46 @@ export class Body extends Person {
     this.setTurn(bone, q0.setFromAxisAngle(axis, angle).multiply(this.turnOf(bone, q1)).clone());
   }
 
+  // How far they have to bend at the hips for both hands to be on the table, with arms that are not quite straight: the tall ones
+  // and those with short arms more than the others.
+  reaching() {
+    const at = (n) => this.placeOf(this.bones[n], new THREE.Vector3()), { R, L } = this.rest, hips = at('Pelvis'), waist = at('Spine1').sub(hips);
+    const far = [[R, wristAt(this.held.palm, FULL[1])], [R, wristAt(this.held.palm, EMPTY[0])], [L, v1.copy(LEFT).addScaledVector(v2.copy(FLAT.fingers).normalize(), -WRIST).clone()]].map(([arm, to]) => [at(arm.upper).sub(hips).sub(waist), to, (arm.l1 + arm.l2) * 0.95]);
+    let bow = 0.2;
+    for (const [shoulder, to, arm] of far) for (; bow < 0.9; bow += 0.02) {
+      const back = v0.copy(shoulder).applyAxisAngle(X, -LEAN).add(waist).applyAxisAngle(X, -bow).add(hips).add(sag(bow));
+      if (back.distanceTo(to) < arm) break;
+    }
+    return bow;
+  }
+
+  // Bends at the hips, as one does over a table: the bottom goes back, the knees give, the feet stay where they are.
+  stoop(k) {
+    const { bones } = this, top = bones.Bip01, bow = k * this.bow, legs = LEGS.map(([thigh, calf, foot]) => ({ thigh: bones[thigh], calf: bones[calf], foot: bones[foot], at: this.placeOf(bones[foot], new THREE.Vector3()), turn: this.turnOf(bones[foot], new THREE.Quaternion()), knee: this.placeOf(bones[calf], new THREE.Vector3()).sub(this.placeOf(bones[thigh], v0)) }));
+    const to = this.placeOf(top, v0).add(sag(bow));
+    m4.identity();
+    for (let p = top.parent; p && p !== this.root; p = p.parent) { p.updateMatrix(); m4.premultiply(p.matrix); }
+    top.position.copy(to.applyMatrix4(m4.invert()));
+    this.bend('Pelvis', X, -bow);
+    for (const leg of legs) {
+      for (let n = 0; n < 2; n++) { // again, for the legs of who is broad or tall, whose length changes with where they point
+        const hip = this.placeOf(leg.thigh, v0).clone(), knee = this.placeOf(leg.calf, v1).clone(), foot = this.placeOf(leg.foot, v2).clone(), l1 = hip.distanceTo(knee), l2 = knee.distanceTo(foot);
+        const way = leg.at.clone().sub(hip), d = Math.min(l1 + l2 - 0.02, way.length()), cos = clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1);
+        way.normalize();
+        const pole = leg.knee.clone().setZ(leg.knee.z - 3).addScaledVector(way, -leg.knee.dot(way) + 3 * way.z).normalize(); // the knee stays on its side, and goes forward
+        const want = way.multiplyScalar(cos).addScaledVector(pole, Math.sqrt(1 - cos * cos));
+        this.setTurn(leg.thigh, q0.setFromUnitVectors(v1.copy(knee).sub(hip).normalize(), want).multiply(this.turnOf(leg.thigh, q1)).clone());
+        const bent = this.placeOf(leg.calf, v1), now = this.placeOf(leg.foot, v2).sub(bent).normalize();
+        this.setTurn(leg.calf, q0.setFromUnitVectors(now, v4.copy(leg.at).sub(bent).normalize()).multiply(this.turnOf(leg.calf, q1)).clone());
+      }
+      this.setTurn(leg.foot, leg.turn);
+    }
+  }
+
   // Takes an arm from the clip to a place, w of the way. shut: how far the fingers are closed, or how each of their bones turns.
   arm(s, w, how, point, turn, shut) {
-    for (const [bone, closed, open] of this.rest[s].fingers) {
-      if (shut.get?.(bone)) bone.quaternion.copy(open).slerp(closed, 0.22).slerp(shut.get(bone), w);
-      else bone.quaternion.copy(open).slerp(closed, 0.22 + ((shut.get ? 0.5 : shut) - 0.22) * w);
-    }
     if (w < 0.001) return;
+    for (const [bone, closed, open] of this.rest[s].fingers) bone.quaternion.slerp(shut.get?.(bone) ?? q2.copy(open).slerp(closed, shut.get ? 0.5 : shut), w);
     const arm = this.rest[s], bones = [arm.upper, arm.fore, arm.hand].map((n) => this.bones[n]), was = bones.map((b) => b.quaternion.clone());
     this.palm(s, how, point, turn);
     bones.forEach((b, i) => { q2.copy(b.quaternion); b.quaternion.copy(was[i]).slerp(q2, w); });
@@ -84,24 +124,28 @@ export class Body extends Person {
   // What they do, for one picture. All shares go from 0 to 1.
   //   clip: of the legs and the rest; clap: how far apart the hands are, null when they do not clap; look: where the head turns (rad)
   //   reach: the right hand is on the glass; glass: { at, turn } in the space of the body, or a function that places it once the head is
-  //   back: the head thrown back (rad); lean: over the table (rad); nod: of the head, on the beat (rad)
-  //   table: the left hand is on it; up: arms in the air; wipe: the mouth, from 0 to 1 along it; droop: beaten
+  //   stoop: bent at the hips over the table; back: the head thrown back (rad); lean: of the chest, forward (rad); nod: of the head, on the beat (rad)
+  //   table: the left hand is on it; free: it waits for the end of the glass; up: arms in the air; wipe: the mouth, from 0 to 1 along it; droop: beaten
   //   speed: of the clip, for who walks; style: { wide, high } of their claps; only: the one arm that goes up, 'L' or 'R';
   //   rest: where the left hand lies when it is not on the table of the race; high: how much higher the arms go up
-  pose(dt, { clip = 'idle', clap = null, look = 0, reach = 0, glass = null, back = 0, lean = 0, nod = 0, table = 0, up = 0, wipe = null, droop = 0, hop = 0, at = 0, quick = 9, speed = 0, style = null, only = null, rest = null, high = 0 }) {
+  pose(dt, { clip = 'idle', clap = null, look = 0, reach = 0, glass = null, back = 0, lean = 0, stoop = 0, nod = 0, table = 0, free = 0, up = 0, wipe = null, droop = 0, hop = 0, at = 0, quick = 9, speed = 0, style = null, only = null, rest = null, high = 0 }) {
     const e = this.ease, to = (k, want, speed) => (e[k] += (want - e[k]) * (1 - Math.exp(-dt * speed)));
-    to('reach', reach, 16); to('clap', clap === null ? 0 : 1, 7); to('lean', lean, quick); to('table', table, 7); to('up', up, 9); to('wipe', wipe === null ? 0 : 1, 12);
+    to('reach', reach, reach ? 16 : 8); to('clap', clap === null ? 0 : 1, 7); to('lean', lean + stoop * LEAN, quick); to('stoop', stoop, quick); to('table', table, table ? 9 : 14); to('free', free, 9); to('up', up, 9); to('wipe', wipe === null ? 0 : 1, 12);
     to('droop', droop, 4); to('yaw', look, 6); to('hop', hop, 8);
     Object.assign(this, { style, only, high, wave: at });
     this.do(clip, speed);
+    const { hips, bones: { Bip01 } } = this;
     for (const [bone, was] of this.kept) bone.quaternion.copy(was); // the clip only writes what it changes
+    Bip01.position.copy(hips);
     this.mixer.update(dt);
     for (const [bone, was] of this.kept) was.copy(bone.quaternion);
+    hips.copy(Bip01.position);
+    if (e.stoop > 0.003) this.stoop(e.stoop);
     this.root.position.y = 6 * e.hop * Math.abs(Math.sin(at));
 
     const down = -(e.lean + e.droop * 0.16), turn = clamp(e.yaw, -0.3, 0.3) * 0.5;
     for (const [bone, k] of [['Spine1', 0.5], ['Spine2', 0.5]]) { this.bend(bone, X, (down + back * 0.25) * k); if (turn) this.bend(bone, Y, turn); }
-    for (const [bone, k] of [['Neck', 0.45], ['Head', 0.55]]) { this.bend(bone, Y, (clamp(e.yaw, -1.1, 1.1) - turn * 2) * k); this.bend(bone, X, (back * 0.75 - down * 0.5 - nod - e.droop * 0.75) * k); }
+    for (const [bone, k] of [['Neck', 0.45], ['Head', 0.55]]) { this.bend(bone, Y, (clamp(e.yaw, -1.1, 1.1) - turn * 2) * k); this.bend(bone, X, (back * 0.75 - down * 0.5 + e.stoop * this.bow * 0.7 - nod - e.droop * 0.75) * k); }
 
     // where the mouth and the top of the head are now
     const head = this.placeOf(this.bones.Head, v0), way = this.turnOf(this.bones.Head, q1).multiply(q2.copy(this.rest.Head).invert());
@@ -109,15 +153,21 @@ export class Body extends Person {
     this.head.mouth.copy(this.face.lips).applyQuaternion(way).add(head);
     this.head.top.copy(TOP).applyQuaternion(way).add(head);
 
+    // the right arm, then the left one: one gesture over the other, so that they go from one to the next
     const placed = typeof glass === 'function' ? glass(this.head) : glass, hold = this.gun.position;
+    for (const arm of ['L', 'R']) for (const [bone, closed, open] of this.rest[arm].fingers) bone.quaternion.copy(open).slerp(closed, 0.22);
+    this.clapping('R', clap);
     if (e.wipe > 0.01 && !(e.reach > 0.5 && reach)) {
       hold.set(0, 0, 0);
       this.arm('R', e.wipe, WIPE, v1.copy(this.head.mouth).add(v2.set(6 - 5.5 * (wipe ?? 1), -0.2, -2.1)), still, 0.45);
-    } else if (placed && e.reach > 0.001) {
+    }
+    if (placed && e.reach > 0.001) {
       hold.copy(placed.at);
       this.grasp(e.reach, placed);
-    } else this.clapping('R', clap);
-    if (e.table > 0.02) { hold.set(0, 0, 0); this.arm('L', e.table, FLAT, rest ? v1.copy(rest) : v1.set(-8.5, 30.4, -10), still, 0.12); } else this.clapping('L', clap);
+    }
+    this.clapping('L', clap);
+    if (e.free > 0.01) this.waiting(e.free);
+    if (e.table > 0.01) { hold.set(0, 0, 0); this.arm('L', e.table, FLAT, v1.copy(rest ?? LEFT), still, 0.12); }
     this.gun.position.set(0, 0, 0);
   }
 
@@ -127,6 +177,14 @@ export class Body extends Person {
     const fore = v1.copy(GRIP.fingers).addScaledVector(OUT, -EASE.back).addScaledVector(Y, EASE.below).normalize().applyQuaternion(turn);
     GRIP.elbow.copy(wrist).addScaledVector(fore, -l2).sub(this.placeOf(this.bones[upper], v2)).y -= EASE.heavy;
     this.arm('R', w, GRIP, v1.copy(this.held.palm), turn, this.held.bones);
+  }
+
+  // The left arm of who drinks. The chest that tips back does not take it along.
+  waiting(w) {
+    const { upper, l1, l2 } = this.rest.L, hip = this.place % 3 === 1;
+    this.gun.position.set(0, 0, 0);
+    if (hip) this.arm('L', w, HIP, this.placeOf(this.bones.Pelvis, v1).add(v2.set(-7.4, 4.6, 0.4)), still, 0.5);
+    else this.arm('L', w, HANG, this.placeOf(this.bones[upper], v1).add(v2.set(-2.6, -(l1 + l2) * 0.96 - WRIST, 1.2)), still, 0.45);
   }
 
   clapping(s, apart) {
@@ -147,6 +205,9 @@ export class Body extends Person {
   }
 }
 
+// Where the wrist is when the hand is around the glass that stands there on the table.
+const wristAt = (palm, [x, z]) => palm.clone().addScaledVector(GRIP.fingers, -WRIST).add(v0.set(x, TABLE.high + 0.1, z));
+const sag = (bow) => v3.set(0, -3.2 * bow, 6 * bow); // where the hips go when one bends that much
 const TOP = vec(0, 7.2, -0.6); // from the bone of the head, at rest
 const WRIST = 3.1;           // from the wrist to the palm (players.js)
 const PALM = vec(0, HOLD, 0).addScaledVector(OUT, GLASS.narrow + THICK).addScaledVector(GRIP.fingers, 0.3); // from the foot of the glass

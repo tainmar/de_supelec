@@ -41,7 +41,7 @@ export function tiltFor(left) { const k = Math.min(31.999, Math.max(0, left * 32
 const SIDES = 16, COUNT = 12, SPARE = 4; // spare glasses: in the hands of those who watch with a drink
 
 // The two glasses of each, in front of them: to the right (their right hand), towards the table. Full, then once empty.
-export const FULL = [[5.5, -13.5], [-0.5, -13.5]], EMPTY = [[10.5, -17.5], [4.5, -18]];
+export const FULL = [[5.5, -13], [0, -13]], EMPTY = [[9, -15.5], [3.5, -15.5]];
 
 const white = new THREE.Color(), m4 = new THREE.Matrix4(), v = new THREE.Vector3(), up = new THREE.Vector3(), q = new THREE.Quaternion();
 

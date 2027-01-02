@@ -6,7 +6,7 @@ import { quality } from '../../state.js';
 import { nightfall } from '../../render/evening.js';
 import { CHOKED, held } from './rules.js';
 import { EMPTY, FULL, GLASS, SEATS, STAND, spot, tiltFor } from './table.js';
-import { Body, RIM, atMouth, clamp, smooth } from './people.js';
+import { Body, LEFT, RIM, atMouth, clamp, smooth } from './people.js';
 import { Crowd } from './crowd.js';
 
 const SIP = 5, SLAM = 12;                 // ticks: how long the glass stays tilted for the last sip, and until it hits the table
@@ -185,8 +185,8 @@ export class Stage {
       const pouring = tiltFor(level), gulp = smooth(k / 4) * (sip?.over ? 1 : 1 - smooth((k - 13) / 11)); // a long gulp does not stop
       const done = g.to === null ? -1 : tick - g.to;
       if (done < 0 && since < 0) { // the hand is on it: ready
-        act.lean = 0.27; act.table = 1; act.look = open + (act.look - open) * 0.8;
-        act.rest = world({ at: new THREE.Vector3(b.root.position.x - 8.5 * back, 30.4, b.root.position.z - 10 * back) }).at;
+        act.stoop = 1; act.table = 1; act.look = open + (act.look - open) * 0.8;
+        act.rest = world({ at: new THREE.Vector3(b.root.position.x + LEFT.x * back, LEFT.y, b.root.position.z + LEFT.z * back) }).at;
         act.glass = put;
         if (since > -AGAIN && drinkers[i - 1] === seat) act.quick = 20;
       } else if (done < 0) {
@@ -194,7 +194,7 @@ export class Stage {
         // further back as it empties. The arm only comes down to slam it.
         const lift = clamp(i === team.glass ? team.beat - this.rules.windows[2] - g.from : LIFT, 4, LIFT), up = smooth(since / lift); // at the lips for the first gulp, even an early one
         g.lift = lift;
-        act.lean = 0.27 * (1 - up);
+        act.stoop = 1 - up; act.free = up;
         const tilt = mix(Math.max(0.2, pouring - 0.14), pouring + 0.04, gulp);
         act.back = up * thrown(tilt);
         act.look = open * (1 - 0.65 * up); // a glass is drunk straight ahead
@@ -209,7 +209,7 @@ export class Stage {
         const drained = mix(tiltFor(0) + 0.04, DRAINED, smooth(done / 3)), down = i === last ? smooth((done - SIP) / 17) : clamp((done - SIP) / (SLAM - SIP)) ** 1.7;
         act.back = thrown(drained) * (1 - down) + (i === last ? 0.04 * down : 0);
         act.look = open * (0.35 + 0.65 * down);
-        act.lean = i === last ? 0 : 0.3 * down;
+        act.stoop = i === last ? 0 : 1.1 * down; act.free = i === last ? 0 : 1 - down; act.table = i === last ? 0 : down;
         act.quick = 24;
         act.glass = (head) => {
           const { top } = head, o = atMouth(head, drained, { at: new THREE.Vector3(), turn: new THREE.Quaternion() });
@@ -220,7 +220,7 @@ export class Stage {
           } else { o.at.lerpVectors(o.at, put.at, down); o.at.z -= 2.5 * Math.sin(down * Math.PI); o.turn.slerp(put.turn, Math.min(1, down * 1.3)); }
           return o;
         };
-        if (i !== last && done > SLAM) act.reach = 0;
+        if (i !== last && done > SLAM) { act.reach = act.stoop = act.table = 0; act.quick = 15; } // they stand up before the hand comes down: it would go through the table
         if (i === last) act.up = down;
       }
       const place = act.glass;
@@ -243,9 +243,9 @@ export class Stage {
       if (lost) { act.wipe = smooth((tick - lost.to - 26) / 34); act.look = open; } // the hand does not go through a cheek
       else if (!over) act.clap = clapping(line, tick);
     }
-    if (line.choked !== undefined && drinker === seat && tick - line.choked < 45) { const k = (tick - line.choked) / 45; act.nod = 0.35 * Math.abs(Math.sin(k * 9)) * (1 - k); act.back = 0; act.lean = (act.lean ?? 0) + 0.12 * (1 - k); }
+    if (line.choked !== undefined && drinker === seat && tick - line.choked < 45) { const k = (tick - line.choked) / 45; act.nod = 0.35 * Math.abs(Math.sin(k * 9)) * (1 - k); act.back = 0; act.lean = 0.12 * (1 - k); }
     const holds = active && (g.to === null ? home < 1 : won);
-    if (home) { act.lean = mix(act.lean ?? 0, 0.27, home); act.back = mix(act.back ?? 0, 0, home); }
+    if (home) { act.stoop = mix(act.stoop ?? 0, 1, home); act.back = mix(act.back ?? 0, 0, home); }
     if (over && !holds) act.reach = 0;
     if (won) { act.hop = holds && g.to === null ? 0 : 1; if (!holds) act.up = 1; act.look = open * 0.4; }
     else if (over) { act.droop = holds || active && i === last ? 0.3 : 1; act.clap = null; act.up = 0; }

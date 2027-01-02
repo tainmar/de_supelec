@@ -20,7 +20,7 @@ import { audio, hud, people, radar, renderer, utility, zoomFov } from './stage.j
 import { cycleSpectate, interpolatedBodies, mealOf } from './others.js';
 import {
   anyMenuOpen, buy, closeMenus, closeRanks, deeds, drawingLost, guide, joinNotice, layout, LAYOUTS, listsMenu,
-  lobbyMsg, notice, openBuyMenu, openPresent, openQuests, openTeamMenu, quests, refreshRooms, showScreen, syncSettingsLabels,
+  lobbyMsg, notice, openBuyMenu, openPresent, openQuests, openTeamMenu, personal, quests, refreshRooms, showScreen, syncSettingsLabels,
   travel, updateClickToPlay, useLobby,
 } from './lobby.js';
 import { sendSurely } from './network.js';
@@ -549,7 +549,7 @@ export function startControls() {
 
   document.addEventListener('keydown', (e) => {
     if (!S.connected || S.games.taken || facing.key(e)) return;
-    if (facing.on) { if (e.code !== 'KeyE' && e.code !== 'Space') press(e); return; }
+    if (facing.on && !(e.code === 'KeyJ' && personal())) { if (e.code !== 'KeyE' && e.code !== 'Space') press(e); return; }
     if (S.chatOpen) {
       if (e.code === 'Escape') { $('chatInput').value = ''; closeChat(false); e.preventDefault(); }
       return;

@@ -1067,20 +1067,23 @@ export const SCENARIOS = {
   },
 
   // One goes on walking and talking while a mini-game is being downloaded: it takes the screen and the hands, and gives them back.
-  async 'talk-then-play'(phone) {
+  async 'talk-then-play'(phone, { shot }) {
     let come;
     const held = new Promise((r) => { come = r; });
     await phone.enter('Camille');
     await phone.settle();
     await phone.page.route(/\/games\/relais\/(?!index)[\w-]+\.js$/, async (route) => { await held; await route.continue(); });
     await phone.page.evaluate(() => { window.__S.games.play('relais'); });
-    const p = (await phone.ask()).people.find((p) => p.name === 'Le rouleur');
-    for (let a = 0; a < 360 && !(await text(phone, '.t-action')).includes(p.name); a += 45) {
-      await phone.stand([p.at[0] + Math.cos(a * Math.PI / 180) * 62, p.at[1] + Math.sin(a * Math.PI / 180) * 62, p.at[2] + 1], a + 180).catch(() => {});
-      await phone.frames(20);
-    }
-    await phone.tap('.t-action');
-    await phone.until(() => document.getElementById('talk').checkVisibility(), { seconds: 3 });
+    const talk = async (name) => {
+      const p = (await phone.ask()).people.find((p) => p.name === name);
+      for (let a = 0; a < 360 && !(await text(phone, '.t-action')).includes(name); a += 45) {
+        await phone.stand([p.at[0] + Math.cos(a * Math.PI / 180) * 62, p.at[1] + Math.sin(a * Math.PI / 180) * 62, p.at[2] + 1], a + 180).catch(() => {});
+        await phone.frames(20);
+      }
+      await phone.tap('.t-action');
+      await phone.until(() => document.getElementById('talk').checkVisibility(), { seconds: 3 });
+    };
+    await talk('Le rouleur');
     assert.ok(!await phone.page.evaluate(() => window.__S.games.taken), 'the game is not there yet');
     come();
     await phone.until(() => window.__S.games.taken, { seconds: 20 });
@@ -1091,6 +1094,26 @@ export const SCENARIOS = {
     const from = await phone.at();
     await phone.stick(0, 1); await phone.seconds(1); await phone.stick();
     assert.ok(Math.hypot(...(await phone.at()).map((v, i) => v - from[i])) > 30, 'one walks again');
+
+    // somebody proposes a game while one is talking: one reads it, off the face, and may say yes
+    const bob = new WebSocket(phone.server.url.replace('http', 'ws') + '/ws');
+    try {
+      await new Promise((ok) => { bob.on('open', ok); });
+      bob.send(JSON.stringify({ t: 'campus', name: 'Bob', look: 'etudiant1' }));
+      await phone.until(() => document.getElementById('presentBadge').textContent === '1', { seconds: 10 });
+      await talk('Celle qui court');
+      await phone.seconds(0.7);
+      bob.send(JSON.stringify({ t: 'offer', p: await phone.page.evaluate(() => window.__S.myId), g: 'relais' }));
+      await phone.until(() => document.getElementById('gameNotice').checkVisibility(), { seconds: 5 });
+      for (const [width, height] of [[568, 320], [844, 390]]) {
+        await phone.page.setViewportSize({ width, height }); await sleep(200); await phone.frames(3);
+        const [notice, bye] = await phone.page.evaluate(() => ['#gameNotice', '#talk .bye'].map((s) => { const r = document.querySelector(s).getBoundingClientRect(); return { left: r.left, right: r.right, bottom: r.bottom }; }));
+        assert.ok(notice.left >= 0 && notice.right < bye.left && notice.bottom < height * 0.3, `over « Partir » or the face at ${width}x${height}: ${JSON.stringify([notice, bye])}`);
+      }
+      await phone.frames(2, 16, { drawn: true }); await shot('an offer while talking');
+      await phone.tap('#noticeJoin');
+      await phone.until(() => !document.getElementById('talk').checkVisibility() && window.__S.games.get('relais').visit?.race?.code, { seconds: 60 });
+    } finally { bob.close(); }
   },
 
   // Somebody starts a match at the very moment when the student who came for the newcomer speaks: one can read both.

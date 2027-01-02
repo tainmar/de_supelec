@@ -178,8 +178,7 @@ function* skin(fine) {
 }
 
 const BLACK = 0.026; // the bodies of the campus are never quite black, see render/evening.js: taken off what must be
-const plain = (geo, color, less = 0) => { // of one colour, or as painted
-  const g = geo.index ? geo.toNonIndexed() : geo;
+const plain = (g, color, less = 0) => { // of one colour, or as painted
   g.deleteAttribute('uv');
   if (color) { const c = new THREE.Color(color), a = []; for (let i = 0; i < g.attributes.position.count; i++) a.push(c.r - less, c.g - less, c.b - less); g.setAttribute('color', new THREE.Float32BufferAttribute(a, 3)); }
   return g;

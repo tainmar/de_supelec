@@ -11,6 +11,7 @@ import { LISTS, listsOf, watchable, YEARS } from '/shared/lists.js';
 import { drawSafetySlide } from './render/safety.js';
 import { Offer } from './press.js';
 import { Answers } from './answers.js';
+import { FaceToFace } from './talk.js';
 import {
   $, CT, DEG, HANDHELD, params, playerName, playerTeam, renderTime, S, saveSettings, serverNow, settings, SPEC, T,
 } from './state.js';
@@ -81,7 +82,7 @@ export function pauseGame() {
   unlockPointer();
   held.buttons = 0;
   held.clicks = 0;
-  if (S.connected && !anyMenuOpen() && !S.chatOpen && !S.games.taken) {
+  if (S.connected && !anyMenuOpen() && !S.chatOpen && !S.games.taken && !facing.on) {
     $('pauseCode').textContent = S.code;
     $('unstuckBtn').classList.toggle('hidden', !S.alive);
     $('leaveBtn').textContent = S.stroll ? 'Quitter le campus' : 'Quitter la partie et revenir sur le campus';
@@ -138,6 +139,13 @@ export const touch = new TouchControls({
 });
 export const autoFire = new AutoFire();
 export const offer = new Offer(); // what the button of the moment says on the campus
+// face to face with a character: talk.js
+export const facing = new FaceToFace($('talk'), {
+  send: sendSurely, world: () => S.world, tick: () => audio.ui(),
+  me: () => (S.pred ? { pos: S.renderOrigin ?? S.pred.origin, body: S.self } : null),
+  enter() { hud.forget(); keys.clear(); held.buttons = held.clicks = 0; held.tap = false; answers.close(); unlockPointer(); S.faceTo = { pos: facing.who.pos, until: Infinity }; },
+  left() { S.faceTo = null; if (S.connected && !anyMenuOpen()) lockPointer(); },
+});
 export const answers = new Answers($('answers'), (n, a) => { audio.ui(); sendSurely({ t: 'reply', n, a }); }); // to a student who asks something
 let pressed = null; // { action, mate }: what the thumb that is on it came for
 
@@ -274,7 +282,7 @@ function writeTo(mate) {
   openChat(false);
 }
 export function actionLabel(action) {
-  if (action === 'talk') return (S.person.more > serverNow() ? 'Continuer · ' : 'Parler · ') + S.person.name;
+  if (action === 'talk') return (people.tells(S.person) ? 'Suite · ' : 'Parler · ') + S.person.name;
   return action === 'game' ? S.games.label(S.mini) : action === 'write' ? 'Écrire à ' + playerName(S.mate) : action === 'lists' ? listsLabel(S.watch.year) : action === 'gate' ? WORDS[S.gate.to].go : useLabels[action];
 }
 function listsLabel(year) { return `Listes ${year} : ${listsOf(YEARS.find((y) => y.year === year)).map((id) => LISTS[id].name).join(' et ')}`; }
@@ -316,7 +324,9 @@ function useCampus(action) {
   } else if (action === 'write') writeTo(S.mate);
   else if (action === 'pizza') sendSurely({ t: 'pizza' });
   else if (action === 'talk') {
+    if (people.tells(S.person)) { people.hurry(S.person); return true; }
     sendSurely({ t: 'talk', n: S.person.id });
+    S.spokenTo = S.person.id;
     S.faceTo = { pos: S.person.pos, until: performance.now() + 1500 };
   } else return false;
   return true;
@@ -451,7 +461,7 @@ export function closeChat(sendIt) {
 export function currentButtons() {
   const tapped = held.tap;
   held.tap = false;
-  if (S.chatOpen || S.games.taken || (anyMenuOpen() && !S.buyOpen)) return 0;
+  if (S.chatOpen || S.games.taken || facing.on || (anyMenuOpen() && !S.buyOpen)) return 0;
   let b = 0;
   if (keys.has('KeyW')) b |= BTN.FORWARD;
   if (keys.has('KeyS')) b |= BTN.BACK;
@@ -521,7 +531,8 @@ export function startControls() {
   }, { passive: true });
 
   document.addEventListener('keydown', (e) => {
-    if (!S.connected || S.games.taken) return;
+    if (!S.connected || S.games.taken || facing.key(e)) return;
+    if (facing.on) return;
     if (S.chatOpen) {
       if (e.code === 'Escape') { $('chatInput').value = ''; closeChat(false); e.preventDefault(); }
       return;

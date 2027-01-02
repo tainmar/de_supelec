@@ -42,7 +42,7 @@ import {
   showScreen, startLobby, toast,
 } from './lobby.js';
 import {
-  actionLabel, answers, availableAction, closeChat, held, inGame, keys, lockPointer, offer, startControls, touch,
+  actionLabel, answers, availableAction, facing, closeChat, held, inGame, keys, lockPointer, offer, startControls, touch,
   unlockPointer, updateAimAssist, updateTouchHud,
 } from './controls.js';
 import { landing, reportInput, send, stairs, startNetwork, tick } from './network.js';
@@ -423,7 +423,7 @@ function frame(now) {
     }
   }
 
-  if (S.connected && !S.chatOpen && !S.games.taken && !(anyMenuOpen() && !S.buyOpen)) {
+  if (S.connected && !S.chatOpen && !S.games.taken && !facing.on && !(anyMenuOpen() && !S.buyOpen)) {
     // keyboard look (CS +left/+right/+lookup/+lookdown)
     const yawSpeed = 210 * (keys.has('ShiftLeft') ? 0.5 : 1), pitchSpeed = 150;
     if (keys.has('ArrowLeft')) S.yaw = (S.yaw + yawSpeed * dt) % 360;
@@ -458,6 +458,8 @@ function frame(now) {
       camera.getWorldDirection(tmpF);
       audio.setListener(filmed.ear ?? camera.position, tmpF, camera.up);
     } else updateCamera(now, alpha, dt);
+    facing.update(now);
+    if (!filmed) facing.film(camera, dt);
     if (bench) {
       bench.step('joueurs', began);
       const { eye, pitch, yaw } = bench.frame(now);
@@ -465,6 +467,7 @@ function frame(now) {
     }
     people.building = !S.worldRenderer.complete;
     if (S.stroll) people.update(renderTime(), dt, camera, S.world, S.worldRenderer.mirror?.visible ? S.worldRenderer : null, S.pred?.origin);
+    facing.clear(camera, [...people.all.values()].filter((p) => p.body && p !== facing.who).map((p) => ({ root: p.body.root, pos: p.pos })).concat([...S.bodies.values()].filter((b) => b.model && b.pos).map((b) => ({ root: b.model.root, pos: b.pos }))));
     bench?.step('gens');
     openEye(outputPass, S.worldRenderer.fineLight, filmed?.eye ?? camera.position, dt, now); // the camera of a match is behind a wall
     labels.update(camera, now, [hud.hintBox, radar.corner, answers.box, ...banners, ...(S.touch ? touch.boxes(now) : [])].filter(Boolean));

@@ -1,0 +1,325 @@
+{
+  "John": {
+    "starts": [
+      { "if": "john-chevalier", "at": "confrere" },
+      { "if": "john-gagne", "at": "nouvelle" },
+      { "if": "john-compte", "at": "alors" },
+      { "at": "chut" }
+    ],
+    "steps": {
+      "chut": {
+        "say": ["Chut. Baisse-toi.", "Ils me cherchent."],
+        "answers": [
+          { "say": "Qui ça ?", "to": "qui" },
+          { "say": "Depuis quand ?", "to": "depuis" },
+          { "say": "Pourquoi t’es en chevalier ?", "to": "armure" }
+        ]
+      },
+      "qui": {
+        "say": ["Tout le bar.", "Enfin, au début. Là, ça fait un moment que j’entends plus personne compter."],
+        "answers": [
+          { "say": "C’est un cache-cache ?", "to": "cache" },
+          { "say": "Un moment, c’est combien ?", "to": "depuis" }
+        ]
+      },
+      "armure": {
+        "say": ["Le thème de la soirée, c’était « chevaliers ».", "J’ai été le seul à lire l’affiche."],
+        "as": "talk2",
+        "answers": [
+          { "say": "Et du coup, tu te caches ?", "to": "cache" },
+          { "say": "C’était quand, la soirée ?", "to": "depuis" }
+        ]
+      },
+      "depuis": {
+        "say": ["Jeudi soir.", "On est quel jour ?"],
+        "as": "talk3",
+        "answers": [
+          { "say": "Jeudi.", "to": "jeudi" },
+          { "say": "Mercredi.", "to": "mercredi" }
+        ]
+      },
+      "jeudi": { "say": ["Ah, ça va, alors.", "Attends. Le même ?"], "then": "cache" },
+      "mercredi": { "say": ["Donc demain, c’est jeudi.", "Je vais pas sortir maintenant, ils vont revenir."], "then": "cache" },
+      "cache": {
+        "say": ["C’est le plus beau cache-cache de l’histoire de la coopé.", "Je suis tellement bien caché que personne est venu."],
+        "as": "talk2",
+        "answers": [
+          { "say": "John, ils t’ont oublié.", "to": "oublie" },
+          { "say": "Bouge pas. Je vais leur demander.", "to": "compte" },
+          { "say": "Je te remplace, va boire un coup.", "to": "remplace" }
+        ]
+      },
+      "oublie": {
+        "say": ["On n’oublie pas un chevalier.", "On le met en réserve."],
+        "then": "compte"
+      },
+      "remplace": {
+        "say": ["Toi ? Ils te trouveraient en deux minutes.", "T’as pas le mental. Et puis tu respires fort."],
+        "as": "talk3",
+        "then": "compte"
+      },
+      "compte": {
+        "say": ["Écoute. Va voir la barmaid, l’air de rien. Demande-lui s’ils cherchent encore.", "Et si elle te demande où je suis, tu m’as pas vu."],
+        "keep": "john-compte",
+        "note": "John compte sur toi."
+      },
+      "alors": {
+        "say": ["Alors ? Ils sont où ?"],
+        "answers": [
+          { "say": "J’ai pas encore demandé.", "to": "pas-encore" },
+          { "say": "Demander à qui, déjà ?", "to": "rappel" }
+        ]
+      },
+      "pas-encore": { "say": ["Prends ton temps.", "Moi, je bouge pas."] },
+      "rappel": {
+        "say": ["La barmaid. Juste derrière la porte.", "Je l’entends rire. Ça fait trois soirées que je me demande si c’est de moi."]
+      },
+      "nouvelle": {
+        "say": ["T’as une tête de messager.", "Vas-y. Je suis prêt."],
+        "answers": [
+          { "say": "T’as gagné, John.", "to": "gagne" },
+          { "say": "La partie est finie.", "to": "finie" }
+        ]
+      },
+      "finie": { "say": ["Finie ?", "Et c’est moi qui suis encore là. Donc…"], "then": "gagne" },
+      "gagne": {
+        "say": ["J’ai gagné.", "Ils m’ont cherché longtemps ?"],
+        "answers": [
+          { "say": "Toute la nuit.", "to": "nuit" },
+          { "say": "Dix minutes.", "to": "minutes" }
+        ]
+      },
+      "nuit": { "say": ["Toute la nuit…", "Je savais que c’étaient des vrais."], "as": "talk2", "keep": "john-nuit", "then": "genoux" },
+      "minutes": {
+        "say": ["Dix minutes ?", "L’an dernier, ils avaient même pas compté jusqu’à cent. Je progresse."],
+        "as": "laugh",
+        "keep": "john-minutes",
+        "then": "genoux"
+      },
+      "genoux": {
+        "say": ["Approche. Ça mérite une cérémonie.", "À genoux. Et tiens-moi ma pinte, bien droite."],
+        "answers": [
+          { "say": "À genoux, alors.", "to": "chevalier" },
+          { "say": "Pas avec mes genoux.", "to": "debout" }
+        ]
+      },
+      "debout": { "say": ["Debout, alors. Un chevalier s’adapte."], "then": "chevalier" },
+      "chevalier": {
+        "say": ["Au nom du fût de gauche, et de celui de droite, qui est vide…", "Je te fais chevalier de la réserve."],
+        "as": "talk3",
+        "keep": "john-chevalier",
+        "note": "Tu es chevalier de la réserve."
+      },
+      "confrere": {
+        "say": ["Chevalier.", "Rien à signaler. Et de ton côté ?"],
+        "answers": [
+          { "say": "Rien à signaler.", "to": "rien" },
+          { "say": "Tu peux sortir, maintenant.", "to": "sortir" }
+        ]
+      },
+      "rien": { "say": ["C’est bien.", "C’est même un peu inquiétant."] },
+      "sortir": { "say": ["Pour quoi faire ?", "Il fait frais, c’est calme, et je suis à deux mètres des fûts. J’ai jamais été aussi bien logé."], "as": "talk2" }
+    }
+  },
+
+  "La barmaid": {
+    "starts": [
+      { "if": "barmaid-eau", "at": "encore-eau" },
+      { "if": "barmaid-pinte", "at": "encore-pinte" },
+      { "if": "barmaid-habitude", "at": "encore-habitude" },
+      { "at": "premiere" }
+    ],
+    "steps": {
+      "premiere": {
+        "say": ["Toi, je te connais pas encore.", "Je te sers quoi ?"],
+        "answers": [
+          { "say": "Une pinte.", "to": "pinte" },
+          { "say": "Un verre d’eau.", "to": "eau" },
+          { "say": "Comme d’habitude.", "to": "habitude" }
+        ]
+      },
+      "pinte": {
+        "say": ["Ton compte est crédité ?"],
+        "keep": "barmaid-pinte",
+        "answers": [
+          { "say": "Normalement, oui.", "to": "normalement" },
+          { "say": "Non.", "to": "non" }
+        ]
+      },
+      "normalement": {
+        "say": ["« Normalement. »", "Le soir où quelqu’un me répond juste « oui », je ferme le bar et je rentre."],
+        "as": "talk2",
+        "then": "autre-chose"
+      },
+      "non": { "say": ["Enfin quelqu’un d’honnête.", "Ça s’arrose. Dès que t’as de quoi."], "as": "laugh", "then": "autre-chose" },
+      "eau": {
+        "say": ["Enfin quelqu’un qui sait ce qu’il veut.", "C’est gratuit, et c’est la seule boisson dont personne s’est jamais plaint."],
+        "as": "talk2",
+        "keep": "barmaid-eau",
+        "then": "autre-chose"
+      },
+      "habitude": {
+        "say": ["C’est la première fois que je te vois.", "Donc, d’habitude, tu bluffes. Je note."],
+        "as": "talk3",
+        "keep": "barmaid-habitude",
+        "then": "autre-chose"
+      },
+      "autre-chose": {
+        "say": ["Autre chose ?"],
+        "answers": [
+          { "say": "Vous cherchez encore John ?", "to": "john", "if": "john-compte", "unless": "john-gagne" },
+          { "say": "Il se passe quoi, ce soir ?", "to": "ce-soir" },
+          { "say": "Non, c’est bon.", "to": "salut" }
+        ]
+      },
+      "ce-soir": {
+        "say": ["Un qui roule pour tout le monde, un qui en est à sa dernière depuis deux heures, et un ancien qui me dit que c’était mieux avant.", "Un soir normal."],
+        "as": "talk2"
+      },
+      "salut": { "say": ["Alors pousse-toi un peu. Y a du monde derrière."] },
+      "john": {
+        "say": ["John ?", "On a arrêté de le chercher au bout de dix minutes. On avait soif."],
+        "answers": [
+          { "say": "Il est toujours caché.", "to": "toujours" },
+          { "say": "Moi, je l’ai pas vu.", "to": "pas-vu" }
+        ]
+      },
+      "toujours": { "say": ["Depuis jeudi ?", "On s’était dit qu’il avait un truc. Le truc, c’était nous."], "as": "talk3", "then": "dis-lui" },
+      "pas-vu": { "say": ["Bien sûr. Et il t’a dit de me répondre ça.", "Il est dans la réserve, derrière moi. Je vois son pied."], "as": "laugh", "then": "dis-lui" },
+      "dis-lui": {
+        "say": ["Va lui dire qu’il a gagné.", "Et s’il demande combien de temps on a cherché… t’inventes."],
+        "keep": "john-gagne",
+        "note": "Tu as une nouvelle pour John."
+      },
+      "encore-eau": {
+        "say": ["Un verre d’eau. Comme d’habitude ?"],
+        "answers": [
+          { "say": "Comme d’habitude.", "to": "servi" },
+          { "say": "Vous cherchez encore John ?", "to": "john", "if": "john-compte", "unless": "john-gagne" },
+          { "say": "Il se passe quoi, ce soir ?", "to": "ce-soir" }
+        ]
+      },
+      "encore-pinte": {
+        "say": ["Une pinte. Et ton compte, « normalement », il va bien ?"],
+        "answers": [
+          { "say": "Oui.", "to": "oui" },
+          { "say": "Vous cherchez encore John ?", "to": "john", "if": "john-compte", "unless": "john-gagne" },
+          { "say": "Il se passe quoi, ce soir ?", "to": "ce-soir" }
+        ]
+      },
+      "encore-habitude": {
+        "say": ["Tiens. « Comme d’habitude. »", "La deuxième fois, ça commence à être vrai."],
+        "answers": [
+          { "say": "Comme d’habitude, alors.", "to": "servi" },
+          { "say": "Vous cherchez encore John ?", "to": "john", "if": "john-compte", "unless": "john-gagne" },
+          { "say": "Il se passe quoi, ce soir ?", "to": "ce-soir" }
+        ]
+      },
+      "servi": { "say": ["Tu vois. Encore deux fois, et t’as ton nom sur le mur."] },
+      "oui": { "say": ["Juste « oui » ?", "Bon. Je range les verres et je rentre."], "as": "laugh" }
+    }
+  },
+
+  "Hergé le Vil": {
+    "starts": [
+      { "if": "serviette-rendue", "at": "basses" },
+      { "if": "serviette-gardee", "at": "courant" },
+      { "if": "serviette-niee", "at": "avocat-encore" },
+      { "at": "serviette" }
+    ],
+    "steps": {
+      "serviette": {
+        "say": ["Entrez, entrez.", "Vous reconnaissez cette serviette ?"],
+        "answers": [
+          { "say": "Jamais vue.", "to": "jamais" },
+          { "say": "C’est la mienne.", "to": "mienne" },
+          { "say": "Vous en trouvez beaucoup ?", "to": "beaucoup" }
+        ]
+      },
+      "jamais": {
+        "say": ["C’est curieux.", "Il y a votre nom cousu dessus. L’œuvre de votre mère, je présume."],
+        "as": "talk2",
+        "answers": [
+          { "say": "C’est un nom très courant.", "to": "courant-nom" },
+          { "say": "Bon. C’est la mienne.", "to": "mienne" }
+        ]
+      },
+      "courant-nom": {
+        "say": ["En effet, vous êtes trois dans le bâtiment.", "Les deux autres m’ont dit que c’était vous."],
+        "as": "talk3",
+        "answers": [
+          { "say": "Je veux voir un avocat.", "to": "avocat" },
+          { "say": "Bon. C’est la mienne.", "to": "mienne" }
+        ]
+      },
+      "avocat": {
+        "say": ["J’en ai un au bout du couloir, il fait du droit le soir.", "Je lui ai rendu sa serviette ce matin. Il a avoué tout de suite."],
+        "keep": "serviette-niee",
+        "note": "Hergé le Vil s’en souviendra."
+      },
+      "beaucoup": {
+        "say": ["Quatorze, cette semaine.", "J’envisage d’ouvrir un hammam."],
+        "as": "talk2",
+        "answers": [
+          { "say": "Ça fera quinze avec la mienne.", "to": "mienne" },
+          { "say": "Excellente idée.", "to": "hammam" }
+        ]
+      },
+      "hammam": {
+        "say": ["N’est-ce pas ?", "Vous viendrez à l’inauguration. Il vous suffira d’apporter votre serviette."],
+        "answers": [
+          { "say": "C’est-à-dire que vous l’avez.", "to": "mienne" },
+          { "say": "J’en ai une autre.", "to": "autre" }
+        ]
+      },
+      "autre": {
+        "say": ["Je sais.", "Elle est sous la porte de votre voisin."],
+        "as": "laugh",
+        "keep": "serviette-niee",
+        "note": "Hergé le Vil s’en souviendra."
+      },
+      "mienne": {
+        "say": ["Voilà qui est simple.", "Elle bouchait le bas de votre porte. Pour qu’on n’entende pas la musique, je présume."],
+        "answers": [
+          { "say": "On l’entendait ?", "to": "entendait" },
+          { "say": "Non, c’était pour les courants d’air.", "to": "courants" }
+        ]
+      },
+      "entendait": {
+        "say": ["Non. C’est ce qui m’a inquiété.", "Un jeudi soir sans un bruit : j’ai cru que vous révisiez.", "Tenez, reprenez-la. Et laissez dépasser un peu de basses. Que je sache que tout va bien."],
+        "as": "talk3",
+        "keep": "serviette-rendue",
+        "note": "Hergé le Vil t’a rendu ta serviette."
+      },
+      "courants": {
+        "say": ["Les courants d’air.", "Il faisait trente et un degrés."],
+        "answers": [
+          { "say": "Un courant d’air chaud.", "to": "chaud" },
+          { "say": "Bon. On entendait la musique ?", "to": "entendait" }
+        ]
+      },
+      "chaud": {
+        "say": ["Je vois.", "Alors je la garde jusqu’à l’hiver. Par prudence."],
+        "keep": "serviette-gardee",
+        "note": "Hergé le Vil garde ta serviette."
+      },
+      "basses": { "say": ["J’ai entendu un peu de basses, hier soir.", "J’ai très bien dormi."], "as": "talk2" },
+      "courant": {
+        "say": ["Et ce courant d’air ? Toujours chaud ?"],
+        "answers": [
+          { "say": "C’était la musique.", "to": "entendait" },
+          { "say": "Brûlant.", "to": "brulant" }
+        ]
+      },
+      "brulant": { "say": ["Je préviens le chauffagiste.", "Il adore la musique, lui aussi."] },
+      "avocat-encore": {
+        "say": ["Votre avocat vous salue.", "Il m’a conseillé de vous reposer la question : cette serviette ?"],
+        "answers": [
+          { "say": "Bon. C’est la mienne.", "to": "mienne" },
+          { "say": "Jamais vue.", "to": "obstine" }
+        ]
+      },
+      "obstine": { "say": ["C’est noté. Quinze fois.", "J’ai un cahier pour vous."] }
+    }
+  }
+}

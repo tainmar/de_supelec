@@ -4,6 +4,7 @@
 //! A day starts with its first hour; every room has its own, from the moment it opens.
 use crate::people::{Job, students};
 use crate::questions::Book;
+use crate::scenes::{self, Scenes};
 use crate::ways::{Paths, Queue, length};
 use serde::de::{DeserializeOwned, Error, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer};
@@ -185,6 +186,8 @@ pub struct Town {
     pub teachers: Vec<String>,
     /// what students ask, and say of what one has done: see questions.rs
     pub book: Book,
+    /// the conversations face to face, by the name of the character: see scenes.rs
+    pub scenes: Scenes,
     pub day: Vec<Hour>,
     /// where visitors arrive: never empty, whatever the hour
     pub arrival: Option<Gathering>,
@@ -219,6 +222,7 @@ struct Folk {
     lines: Vec<String>,
     characters: Option<String>,
     questions: Option<String>,
+    scenes: Option<String>,
     day: Vec<FolkHour>,
     tastes: Tastes,
     arrival: Option<FolkGathering>,
@@ -411,6 +415,7 @@ impl Town {
             students: vec![],
             teachers: vec![],
             book: Book::default(),
+            scenes: Scenes::new(),
             day: vec![Hour { name: "day".into(), lasts: 60.0 * MINUTE, class: vec![], home: false, rank: 0 }],
             arrival: None,
             gatherings: vec![],
@@ -511,6 +516,11 @@ impl Town {
                 .filter(|name| *name != "class" && !name.ends_with('*'))
                 .for_each(|name| _ = index(name));
         }
+        let talks = folk.scenes.as_deref().map_or_else(Scenes::new, |name| {
+            let all = parsed(files, name);
+            scenes::check(&all, name, &characters.iter().map(|c| c.name.as_str()).collect::<Vec<_>>());
+            all
+        });
         let Queue { line, arrive, .. } = &paths.queue;
         let queue: Vec<_> = arrive.iter().chain(line.iter().rev()).copied().collect();
         let town = Self {
@@ -532,6 +542,7 @@ impl Town {
             teachers: folk.teachers,
             book: folk.questions.as_deref().map_or_else(Book::default, |name| parsed(files, name)),
             seated: folk.seated,
+            scenes: talks,
         };
         town.check(&file, who);
         if let Some(name) = &folk.questions {

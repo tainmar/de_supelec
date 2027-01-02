@@ -4,7 +4,7 @@ import { registerHooks } from 'node:module';
 import { test } from 'node:test';
 
 registerHooks({ resolve: (name, context, next) => next(/^\/shared\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) });
-const { TouchControls } = await import('../client/touch.js');
+const { TouchControls } = await import('../client/touch.js'), { BTN } = await import('../shared/constants.js');
 
 function phone(watching = () => false) {
   const listeners = {}, listen = (type, f) => { (listeners[type] ??= []).push(f); };
@@ -18,7 +18,8 @@ function phone(watching = () => false) {
   const seen = { looks: [], taps: 0 };
   const touch = new TouchControls({ onLook: (dx, dy) => seen.looks.push([dx, dy]), onPress() {}, onRelease() {}, onTap: () => { seen.taps++; }, watching });
   const send = (method, pointerId, clientX, clientY, timeStamp, target) => touch[method]({ pointerId, clientX, clientY, timeStamp, target, cancelable: true, preventDefault() {} });
-  return { seen, down: (id, role, x, y, t) => send('down', id, x, y, t, element(role, role === 'look' || role === 'move')), move: (id, x, y, t) => send('move', id, x, y, t), up: (id, x, y, t) => send('up', id, x, y, t) };
+  const touched = (...fingers) => listeners.touchstart.forEach((f) => f({ touches: fingers, cancelable: false }));
+  return { seen, touch, touched, down: (id, role, x, y, t) => send('down', id, x, y, t, element(role, role === 'look' || role === 'move')), move: (id, x, y, t) => send('move', id, x, y, t), up: (id, x, y, t) => send('up', id, x, y, t) };
 }
 
 test('a thumb that rolls on the fire button does not turn the view because another finger taps', () => {
@@ -42,4 +43,36 @@ test('two fingers at once, while somebody else is followed, are one touch', () =
   p.up(1, 600, 200, 100);
   p.up(2, 200, 200, 120);
   assert.equal(p.seen.taps, 1);
+});
+
+test('a thumb that stays on the stick while somebody speaks, or under a menu, walks on afterwards', () => {
+  const p = phone(), forward = BTN.FORWARD;
+  p.down(1, 'move', 100, 300, 0);
+  p.move(1, 100, 250, 20);
+  p.down(2, 'sprint', 700, 300, 30); p.up(2, 700, 300, 60);
+  assert.ok(p.touch.take() & forward && p.touch.sprint);
+  p.touch.rest();
+  assert.ok(!p.touch.sprint && !p.touch.engaged && !p.touch.fingers.size);
+  p.move(1, 100, 251, 500); // it trembles meanwhile
+  assert.ok(p.touch.take() & forward, 'without having been lifted');
+  p.down(2, 'sprint', 700, 300, 900);
+  assert.ok(p.touch.sprint, 'and the button starts to run, as before');
+  p.up(2, 700, 300, 950); p.up(1, 100, 251, 1000);
+  assert.ok(!(p.touch.take() & forward) && !p.touch.sprint);
+  p.down(1, 'move', 100, 300, 2000); p.move(1, 100, 250, 2020);
+  p.touch.rest(); p.up(1, 100, 250, 2100);
+  assert.ok(!(p.touch.take() & forward), 'lifted meanwhile, it stops');
+});
+
+test('nobody walks alone: neither after the background, nor when the phone forgot to tell that a thumb left', () => {
+  for (const after of [(p) => p.touch.reset(), (p) => { p.touch.rest(); p.touched({}); }]) {
+    const p = phone();
+    p.down(1, 'move', 100, 300, 0); p.move(1, 100, 250, 20);
+    after(p);
+    assert.equal(p.touch.take() & BTN.FORWARD, 0);
+  }
+  const p = phone();
+  p.down(1, 'move', 100, 300, 0); p.move(1, 100, 250, 20);
+  p.touch.rest(); p.touched({}, {}); // the other thumb, on the way out
+  assert.ok(p.touch.take() & BTN.FORWARD);
 });

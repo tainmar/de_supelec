@@ -166,6 +166,35 @@ fn whoever_leaves_finds_the_same_question_when_they_come_back() {
     assert_eq!([&back["s"], &back["a"]], [&question["s"], &question["a"]]);
 }
 
+/// A finger that taps twice on « Parler », on a slow network: both arrive, and the first meeting would be lost.
+#[test]
+fn whoever_asks_twice_at_once_hears_the_beginning_of_the_first_meeting() {
+    let mut r = seeded_room("campus", 1);
+    let alice = Visitor::new(&mut r);
+    for name in GIF.scenes.people.keys() {
+        let first = alice.goes_to(&mut r, name);
+        r.steps(10);
+        let twice = alice.told(&mut r, json!({ "t": "talk", "n": first["n"] })).unwrap();
+        assert_eq!([&first["s"], &first["a"]], [&twice["s"], &twice["a"]], "{name}");
+        r.say(alice.id, json!({ "t": "bye" }));
+        let back = alice.goes_to(&mut r, name);
+        if first["a"].as_array().is_some_and(|a| !a.is_empty()) {
+            assert_eq!(back["a"], first["a"], "{name}: they have left, and it goes on from the question");
+        }
+        r.say(alice.id, json!({ "t": "bye" }));
+    }
+}
+
+#[test]
+fn a_question_waits_for_whoever_went_to_somebody_else_without_a_word() {
+    let mut r = seeded_room("campus", 1);
+    let alice = Visitor::new(&mut r);
+    let question = alice.goes_to(&mut r, "L’ancien");
+    let lends = alice.says(&mut r, &question, "C’était comment");
+    alice.goes_to(&mut r, "Le rouleur");
+    assert_eq!(alice.goes_to(&mut r, "L’ancien")["a"], lends["a"]);
+}
+
 #[test]
 fn only_an_answer_that_was_offered_counts_and_only_from_whoever_was_asked() {
     let mut r = seeded_room("campus", 1);

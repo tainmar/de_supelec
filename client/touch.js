@@ -21,6 +21,16 @@ export function onTap(button, f) {
   button.addEventListener('click', f);
 }
 
+// The same for every other button of the page: what comes up while one walks finds a thumb on the stick, and its way out must answer.
+export function clickAlways() {
+  document.addEventListener('touchend', (e) => {
+    const button = e.target.closest?.('button:not([data-t])'), { clientX, clientY } = e.changedTouches[0];
+    if (!button || !e.touches.length || !e.cancelable || e.defaultPrevented || !button.contains(document.elementFromPoint(clientX, clientY))) return;
+    e.preventDefault();
+    button.click();
+  }, { passive: false });
+}
+
 export class TouchControls {
   // onLook(dx, dy, pxPerMs); onPress(name); onRelease(name, heldMs); onTap(): short touch on the look area
   // watching(): somebody else is followed, there is nothing to walk with: the whole screen looks and taps, however slowly
@@ -33,6 +43,7 @@ export class TouchControls {
     this.el = {};
     for (const b of this.pad.querySelectorAll('[data-t]')) this.el[b.dataset.t] = b;
     this.fingers = new Map(); // pointerId -> { role, el, x, y, ... }
+    this.resting = new Map(); // the same, for a thumb on the stick while something else has the screen: see rest()
     this.ducked = false;
     this.sprint = false; // a tap starts it, letting go of the stick ends it
     this.clicks = 0; // buttons pressed since the last command: a tap shorter than a tick still counts
@@ -49,6 +60,8 @@ export class TouchControls {
     document.addEventListener('pointermove', (e) => this.move(e));
     document.addEventListener('pointerup', (e) => this.up(e));
     document.addEventListener('pointercancel', (e) => this.up(e, true));
+    // the only finger on the screen: if another one was resting, nobody was told that it left
+    document.addEventListener('touchstart', (e) => { if (e.touches.length === 1) this.resting.clear(); }, { capture: true, passive: true });
   }
 
   down(e) {
@@ -78,7 +91,7 @@ export class TouchControls {
   }
 
   move(e) {
-    const f = this.fingers.get(e.pointerId);
+    const f = this.fingers.get(e.pointerId) ?? this.resting.get(e.pointerId);
     if (!f) return;
     // a thumb that comes down on the small map and slides did not want the plan (radar.js): it does what it would do beside it
     if (f.role === 'map' && Math.hypot(e.clientX - f.x0, e.clientY - f.y0) >= TAP_PX) {
@@ -96,7 +109,7 @@ export class TouchControls {
       // the base follows a thumb that slides past the rim, so reversing direction is immediate
       const dx = f.x - f.cx, dy = f.y - f.cy, d = Math.hypot(dx, dy);
       if (d > STICK.radius) { f.cx += dx * (1 - STICK.radius / d); f.cy += dy * (1 - STICK.radius / d); }
-      this.drawStick(f);
+      if (this.fingers.has(e.pointerId)) this.drawStick(f);
       return;
     }
     if (f.role !== 'look' && !LOOK_FROM.has(f.role)) return;
@@ -113,6 +126,7 @@ export class TouchControls {
   }
 
   up(e, cancelled = false) {
+    this.resting.delete(e.pointerId);
     const f = this.fingers.get(e.pointerId);
     if (!f) return;
     this.fingers.delete(e.pointerId);
@@ -171,16 +185,31 @@ export class TouchControls {
 
   // Buttons for the next command.
   take() {
+    for (const [id, f] of this.resting) {
+      this.fingers.set(id, f);
+      this.stick.classList.add('on');
+      this.drawStick(f);
+    }
+    this.resting.clear();
     let b = this.moveBits | this.clicks | (this.ducked ? BTN.DUCK : 0);
     for (const f of this.fingers.values()) b |= HOLD[f.role] || 0;
     this.clicks = 0;
     return b;
   }
 
-  // Lift every finger: a menu opened, the app went to the background...
+  // Something else takes the screen, a menu or somebody who speaks: every button is let go of. A thumb that stays on the stick until
+  // it is over walks on: one has not lifted it, and nothing else would move.
+  rest() {
+    const stay = [...this.resting, ...[...this.fingers].filter(([, f]) => f.role === 'move')];
+    this.reset();
+    this.resting = new Map(stay);
+  }
+
+  // Lift every finger: the app went to the background...
   reset() {
     for (const f of this.fingers.values()) f.el.classList.remove('down');
     this.fingers.clear();
+    this.resting.clear();
     this.clicks = 0;
     this.resetStick();
   }

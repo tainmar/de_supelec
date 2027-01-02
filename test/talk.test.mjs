@@ -32,7 +32,7 @@ function facing(host = {}) {
   const face = new FaceToFace(el, { send: (m) => sent.push(m), enter: () => log.push('enter'), left: () => log.push('left'), me: () => null, world: () => null, solids: () => [], ...host });
   let now = performance.now() + 1000;
   const pass = (ms) => { for (const end = now + ms; now < end;) { now += 16; face.update(now); } };
-  return { el, face, sent, log, pass, text: () => face.text.textContent, tap: () => face.next(now), now: () => now, answers: () => face.replies.children.map((b) => b.children[1]), play: (m) => face.play(m, JOHN, now) };
+  return { el, face, sent, log, pass, text: () => face.text.textContent, tap: () => face.next(now), now: () => now, answers: () => face.replies.children.map((b) => b.children[1]), play: (m, p = JOHN) => { if (!face.on) face.wants = p.id; face.play(m, p, now); } };
 }
 const SCENE = { n: 9, s: [['Halte !', 'talk'], ['Qui va là ?', 'talk2']], a: ['Un ami.', 'Personne.'], note: null };
 
@@ -82,6 +82,62 @@ test('one may leave at any time, by the button or a key, and they are told when 
     leave.length && t.face.leave();
     assert.equal(t.sent.length, 1, 'once');
   }
+});
+
+test('once they have left, the hands are free at once, while the picture comes back', () => {
+  const t = facing(), camera = { position: new THREE.Vector3(), quaternion: new THREE.Quaternion(), fov: 80, aspect: 2, updateProjectionMatrix() {}, updateMatrixWorld() {} };
+  const body = { root: new THREE.Object3D() };
+  t.face.host.me = () => ({ pos: [60, 0, 36], body: null });
+  t.face.host.world = () => ({ traceLine: () => ({ fraction: 1 }) });
+  const film = () => { camera.position.set(200, 80, 0); camera.fov = 80; t.face.film(camera, 0.1); return camera.position.x; };
+  const john = { ...JOHN, body };
+  t.play(SCENE, john); t.pass(1000);
+  for (let i = 0; i < 8; i++) film();
+  assert.ok(film() < 100, 'close to them');
+  t.face.leave();
+  assert.ok(!t.face.on && !t.face.key({ code: 'KeyW', preventDefault() {} }) && !t.face.key({ code: 'Escape', preventDefault() {} }), 'every key is for the walk');
+  const back = [film(), film(), film(), film(), film()];
+  assert.ok(back[0] < 150 && back.at(-1) === 200 && back.every((x, i) => !i || x >= back[i - 1]), `it comes back little by little: ${back.map(Math.round)}`);
+  // spoken to again before it is back: nothing is lost, and it does not start from afar
+  t.play(SCENE, john); t.pass(1000);
+  for (let i = 0; i < 8; i++) film();
+  t.face.leave(); film();
+  t.play(SCENE, john);
+  assert.ok(t.face.on && film() < 150 && john.plays === 'talk');
+  t.pass(1000); film(); film(); film();
+  assert.ok(t.face.on, 'and the end of the other one does not end it');
+  assert.ok(!t.el.set.has('hidden'));
+});
+
+test('a tap too many, just after the end, is not for what is under it', () => {
+  const t = facing(), at = performance.now();
+  assert.ok(!t.face.justOver());
+  t.play(SCENE); t.pass(200); t.face.leave();
+  assert.ok(t.face.justOver() && !t.face.justOver(at + 2000));
+});
+
+test('what comes after one has left, or from somebody one did not go to, opens nothing', () => {
+  const t = facing(), fred = { ...JOHN, id: 12, name: 'Fred' };
+  t.play(SCENE); t.pass(1000); t.tap(); t.pass(2000);
+  t.face.choose(0, t.now());
+  t.face.leave(); // in the middle of one's own answer: what follows is on its way
+  assert.deepEqual(t.sent.at(-1), { t: 'bye' });
+  t.face.play(SCENE, JOHN, t.now());
+  assert.ok(!t.face.on);
+  t.play(SCENE); t.face.play(SCENE, fred, t.now());
+  assert.equal(t.face.who, JOHN);
+  t.face.wants = fred.id; t.face.play(SCENE, fred, t.now()); // one went from one to the other
+  assert.deepEqual([t.face.who, JOHN.plays, fred.plays], [fred, null, 'talk']);
+});
+
+test('nobody stays in front of somebody who will not answer any more', () => {
+  const t = facing();
+  t.play(SCENE); t.pass(1000); t.tap(); t.pass(2000);
+  t.face.choose(0, t.now());
+  t.pass(8000);
+  assert.ok(t.face.on, 'the network may be slow');
+  t.pass(8000);
+  assert.ok(!t.face.on);
 });
 
 test('the keyboard reads and answers too, and nothing else gets these keys', () => {

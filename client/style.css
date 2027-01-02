@@ -614,12 +614,13 @@ html:has(.screen:not(.hidden)):has(#cut:not(.hidden)) #questDone { display: none
 #questList .story { flex-wrap: wrap; gap: 2px 10px; }
 #questList .story small { order: 1; width: 100%; white-space: normal; }
 #questList .story.done small { display: none; }
-#questMenu .primary { position: sticky; bottom: 0; flex: none; }
+#questMenu .primary { position: sticky; bottom: 0; flex: none; box-shadow: 0 5px 0 9px rgb(16, 19, 24); } /* no line shows under it */
 @media (orientation: landscape) and (max-height: 600px) { /* two columns, for all to be seen without scrolling */
   #questMenu .panel { width: min(780px, 100%); padding-top: 12px; padding-bottom: 12px; gap: 8px; }
   #questList { columns: 2; column-gap: 28px; font-size: 14px; }
   #questList li { break-inside: avoid; gap: 2px 8px; padding: 7px 0; }
 }
+@media (max-width: 640px) { #questList { columns: 1; } } /* or the titles are cut */
 #ranksBody { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 8px 28px; }
 #ranksBody h3 { margin: 0 0 4px; font-size: 15px; color: var(--accent); }
 #ranksBody ol { margin: 0; padding-left: 24px; max-height: 46vh; overflow: auto; }

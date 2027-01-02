@@ -7,6 +7,7 @@ import { typeset } from './people.js';
 const LETTERS = 48;    // per second
 const HELD = 350;      // ms: an answer does not take the tap that was meant for the words before it
 const REPLY = 1150;    // ms that one sees oneself answer, at least
+const SILENCE = 12_000; // ms: nobody will say what comes after that answer, the server has forgotten the conversation
 const IN = 0.55, OUT = 0.4; // s: how long the picture takes to come and to go
 
 // How somebody is filmed. far: units from the face; aside: rad off the way they look; over: how far above the chin; fov: degrees;
@@ -25,8 +26,10 @@ const smooth = (k) => { const t = Math.max(0, Math.min(1, k)); return t * t * (3
 
 export class FaceToFace {
   // host: { send(m), enter(), left(), me(): { pos, body } or null, world(), solids([x, y, z], reach): triangles of the furniture there, tick() }
+  // on: from their first word to the last one, when the hands belong to the conversation. The picture comes back after that (blend), and
+  // one walks again meanwhile. wants: whom one went to speak to, and has not left since
   constructor(el, host) {
-    Object.assign(this, { el, host, on: false, who: null, lines: [], k: 0, shown: 0, answers: [], mine: null, blend: 0, from: null, calm: false });
+    Object.assign(this, { el, host, on: false, wants: null, over: -Infinity, who: null, lines: [], k: 0, shown: 0, answers: [], mine: null, blend: 0, from: null, calm: false });
     el.innerHTML = '<div class="says"><b></b><small></small><p aria-live="polite"></p><i aria-hidden="true"></i></div><div class="replies"></div><p class="note" role="status"></p><button class="bye" aria-label="Partir">Partir</button>';
     const [says, replies, note, bye] = el.children;
     Object.assign(this, { says, replies, noteEl: note, text: says.querySelector('p') });
@@ -37,15 +40,17 @@ export class FaceToFace {
 
   // m: { n: who, s: [[line, how]], a: [answers], note }. p: them, as PeopleView knows them
   play(m, p, now) {
-    if (!p) return;
-    if (!this.on) this.enter(p);
+    if (!p || p.id !== this.wants) return; // said to somebody who has gone
+    if (!this.on || this.who !== p) this.enter(p);
     Object.assign(this, { lines: m.s, k: 0, began: now, full: false, answers: m.a ?? [], note: m.note ?? null, waiting: false });
     if (this.mine && now < this.mine.until) { this.pause = this.mine.until; return; } // one is still seen answering
     this.say(now);
   }
 
   enter(p) {
-    Object.assign(this, { on: true, who: p, blend: 0, going: false, mine: null, pause: 0, since: performance.now(), chosen: {} });
+    if (this.who) this.who.plays = null;
+    if (this.who !== p) Object.assign(this, { who: p, blend: 0, since: performance.now(), chosen: {} }); // or the picture was on its way back
+    Object.assign(this, { on: true, mine: null, pause: 0 });
     this.says.children[0].textContent = typeset(p.name);
     this.says.children[1].textContent = typeset(p.role ?? '');
     this.el.classList.remove('hidden');
@@ -69,7 +74,7 @@ export class FaceToFace {
 
   // One has read: the end of the line, or the next one.
   next(now = performance.now()) {
-    if (!this.on || this.going || this.pause || this.mine) return;
+    if (!this.on || this.pause || this.mine) return;
     if (!this.full) { this.began = -Infinity; return; }
     if (this.k + 1 < this.lines.length) { this.k++; this.say(now); return; }
     if (!this.answers.length) this.close();
@@ -91,15 +96,14 @@ export class FaceToFace {
 
   // They go: what was left unsaid waits there.
   leave() {
-    if (!this.on || this.going) return;
+    if (!this.on) return;
     if (this.answers.length || this.mine) this.host.send({ t: 'bye' });
     this.close();
   }
 
   close() {
-    if (!this.on || this.going) return;
-    this.going = true;
-    this.goes = performance.now();
+    if (!this.on) return;
+    Object.assign(this, { on: false, wants: null, over: performance.now() });
     this.el.classList.add('hidden');
     document.documentElement.classList.remove('facing');
     this.who.plays = null;
@@ -107,10 +111,13 @@ export class FaceToFace {
   }
 
   // At once: they have left the campus, or the server is gone.
-  drop() { if (this.on) { this.close(); this.on = false; } }
+  drop() { this.close(); this.blend = 0; }
+
+  // A finger that taps to read on, or taps twice to leave, taps once more when it is over: that one was not for what is under it now.
+  justOver(now = performance.now()) { return now - this.over < HELD; }
 
   key(e) {
-    if (!this.on || this.going) return false;
+    if (!this.on) return false;
     const n = /^(?:Digit|Numpad)([1-3])$/.exec(e.code);
     if (e.code === 'Escape') this.leave();
     else if (n) this.choose(n[1] - 1);
@@ -121,9 +128,10 @@ export class FaceToFace {
   }
 
   update(now) {
-    if (!this.on || this.going) return;
-    if (!this.who.pos) { this.drop(); return; }
+    if (!this.on) return;
+    if (!this.who.pos) { this.leave(); this.blend = 0; return; }
     if (this.pause && now >= this.pause) this.say(now);
+    if (this.mine && now > this.mine.until + SILENCE) { this.leave(); return; }
     if (this.mine || this.pause || this.full) return;
     const n = Math.min(this.line.length, Math.floor((now - this.began) / 1000 * LETTERS));
     if (n !== this.shown || !n) {
@@ -154,10 +162,10 @@ export class FaceToFace {
 
   // After the camera of the campus has been placed: from there to the face, and back.
   film(camera, dt) {
-    if (!this.on) return;
+    if (!this.who) return;
     const now = performance.now();
-    this.blend = this.calm ? (this.going ? 0 : 1) : Math.max(0, Math.min(1, this.blend + (this.going ? -dt / OUT : dt / IN)));
-    if (this.going && !this.blend) { this.on = false; this.who = null; return; }
+    this.blend = this.calm ? Number(this.on) : Math.max(0, Math.min(1, this.blend + (this.on ? dt / IN : -dt / OUT)));
+    if (!this.on && !this.blend) { this.who = null; return; }
     const me = this.host.me(), reply = !!this.mine && me?.body, shot = reply ? SHOTS.me : SHOTS.them, one = reply ? me.body : this.who.body;
     if (!one) return;
     one.root.updateWorldMatrix(true, false);
@@ -219,7 +227,7 @@ export class FaceToFace {
 
   // Nobody passes between the camera and the face. list: bodies, { root, pos }
   clear(camera, list) {
-    if (!this.on || this.going) return;
+    if (!this.on) return;
     const c = [camera.position.x, -camera.position.z];
     for (const { root, pos, self } of list) if (!self && pos && Math.hypot(pos[0] - c[0], pos[1] - c[1]) < 46) root.visible = false;
   }

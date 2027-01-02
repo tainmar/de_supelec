@@ -1,6 +1,7 @@
 // The grenades in flight and the smoke of a match, as the page draws them from what the server sends.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { registerHooks } from 'node:module';
 
 registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) }); // the addresses of the page
@@ -10,6 +11,7 @@ globalThis.Path2D = class { moveTo() {} lineTo() {} closePath() {} rect() {} };
 const THREE = await import('../vendor/three.module.js');
 const { WEAPON_IDS, SMOKE_LIFE } = await import('../shared/constants.js');
 const { UtilityEffects } = await import('../client/render/utility.js');
+const { Effects } = await import('../client/render/effects.js');
 
 const SMOKE = WEAPON_IDS.indexOf('smokegrenade'), FLASH = WEAPON_IDS.indexOf('flashbang');
 const open = { traceLine: (from, to) => ({ fraction: 1, endpos: to }) };
@@ -65,4 +67,17 @@ test('one cannot see out of the smoke', () => {
   camera.position.set(600, 50, 0);
   utility.update(8100, camera, open);
   assert.ok(!utility.veil.visible && utility.active.get(3).cloud.visible, 'from outside again');
+});
+
+test('no sign of the school shows through the smoke, and a shot before it is not behind it', () => {
+  const { scene, utility } = stage(), effects = new Effects(scene);
+  utility.sync([row(3, SMOKE, [0, 0, 1], { smoke: 4000, rest: 1 })], 8000, open);
+  effects.tracer([0, 0, 0], [500, 0, 0]);
+  effects.grenadeBlast([0, 0, 0]);
+  const source = fs.readFileSync(new URL('../client/render/world.js', import.meta.url), 'utf8'), world = [...source.matchAll(/renderOrder(?: =|:) (\d+)/g)].map((m) => Number(m[1]));
+  const floating = [...utility.active.get(3).cloud.children, ...effects.items.map((i) => i.obj)].map((o) => o.renderOrder);
+  assert.ok(world.length >= 4 && floating.length > 30);
+  assert.equal(new Set(floating).size, 1, 'sorted by their distance');
+  assert.ok(floating[0] > Math.max(...world), `${floating[0]}, and the world goes up to ${Math.max(...world)}`);
+  assert.ok(floating[0] < utility.veil.renderOrder);
 });

@@ -67,6 +67,12 @@ export class Room {
 // As in a French book: a « ? » never starts a line alone.
 export const typeset = (text) => String(text ?? '').replace(/ (?=[?!:;»])|(?<=«) /g, '\u00a0');
 
+// ms that it takes to read a line: the server counts the same, to_read in crates/server/src/people.rs
+export const reading = (line) => 900 + 45 * line.length;
+const SAID = 45000;    // ms before one may speak again to somebody who has nothing more to say
+const SIGN = 620;      // units: from where the sign of those who have something to say is seen
+
+const V = new THREE.Vector3();
 const GAP = 9;         // px between a bubble and what it leaves free
 
 // Bubbles and names above heads, drawn by the page over the picture.
@@ -106,19 +112,19 @@ export class Labels {
       if (now > l.until) { this.remove(key); continue; }
       const { v } = this, seen = l.at(v), d = v.distanceTo(camera.position);
       v.project(camera);
-      if (seen && l.kind === 'speech' && d < 45 && v.z > 1) {
+      if (seen && l.kind.startsWith('speech') && d < 45 && v.z > 1) {
         // Looking down at the speaker: project their chest to keep the bubble above it.
         l.at(v); v.y -= 32; v.project(camera); v.y = 1;
       }
       // In first person the anchor above a nearby speaker can be above the screen.
-      const close = l.kind === 'speech' && d < TALK_REACH && v.y > 0;
+      const close = l.kind.startsWith('speech') && d < TALK_REACH && v.y > 0;
       const on = seen && v.z < 1 && Math.abs(v.x) < 1.1 && (Math.abs(v.y) < 1.2 || close);
       if (l.on !== on) l.el.style.display = (l.on = on) ? '' : 'none';
       if (on) shown.push(Object.assign(l, { d, x: ((v.x + 1) / 2) * w, y: ((1 - v.y) / 2) * h, k: Math.max(0.62, Math.min(1, 330 / d)) }));
     }
     for (const l of shown) {
       if (!l.w) { l.w = l.el.offsetWidth; l.h = l.el.offsetHeight; }
-      if (l.kind === 'speech') {
+      if (l.kind.startsWith('speech')) {
         const margin = 6 + l.w * l.k / 2;
         l.x = Math.max(margin, Math.min(w - margin, l.x));
         l.y = Math.max(6 + l.h * l.k, Math.min(h - 10, l.y));
@@ -128,7 +134,7 @@ export class Labels {
     // the first placed: what they answer to is read above.
     shown.sort((a, b) => b.said - a.said);
     const places = [...taken];
-    for (const l of shown) if (l.kind === 'speech') places.push(this.place(l, places, w, h));
+    for (const l of shown) if (l.kind.startsWith('speech')) places.push(this.place(l, places, w, h));
     for (const l of shown) {
       l.el.style.transform = `translate(${l.x}px, ${l.y}px) translate(-50%, -100%) scale(${l.k.toFixed(3)})`;
       l.el.style.zIndex = Math.round(10000 - l.d);
@@ -222,15 +228,47 @@ export class PeopleView {
     else if (p.body) { this.scene.remove(p.body.root); p.body = null; } // empty hands: another body, when they are next seen
   }
 
-  // stays: ms, for a question that waits for its answer
-  say(id, text, more, stays = null) {
+  // What somebody says. then: the rest of it, each line once the one before has been read; the bubble grows, nothing of it goes away
+  // before the end. other: the friend who says every other line, in the same bubble: as a dialogue in a book. stays: ms, for a question that waits for its answer
+  say(id, text, { then = [], other = null, stays = null } = {}) {
     const p = this.all.get(id);
     if (!p?.pos) return;
-    p.more = more;
-    const duration = stays ?? (more ? 10000 : 3200 + text.length * 45);
-    p.speaks = performance.now() + duration;
-    this.labels.set('p' + id, 'speech', p.name, text, (v) => p.shown && p.seen && !!v.set(p.pos[0], p.pos[2] + (ACTS[p.act] === 'sit' ? 58 : 80), -p.pos[1]), p.speaks, p.role);
+    const now = performance.now(), lines = [text, ...then], two = other !== null && this.all.get(other)?.pos ? [id, other] : [id];
+    let at = now;
+    const story = { lines: lines.map((line) => { const due = at; at += reading(line); return { line, due }; }), two, k: 0 };
+    story.until = at + (stays ?? 5000);
+    for (const q of two) { this.labels.remove('p' + q); const one = this.all.get(q); one.story = story; one.speaks = stays === null ? story.until : now + stays; }
+    this.tell(story, now);
   }
+
+  // Shows what it is time to read.
+  tell(story, now) {
+    const k = story.k, all = story.two.map((id) => this.all.get(id)), [p, q] = all;
+    while (story.lines[story.k]?.due <= now) story.k++;
+    if (k === story.k) return;
+    const text = story.lines.slice(0, story.k).map((l) => (q ? '– ' : '') + l.line).join('\n'), names = all.map((one) => one.name.split(',')[0]).join(' et ');
+    const over = (v) => all.some((one) => one.shown && one.seen) && all.every((one) => one.pos) // above the one who speaks, or between the two
+      && !!v.set(0, 0, 0).addScaledVector(V.set(p.pos[0], p.pos[2] + (ACTS[p.act] === 'sit' ? 58 : 80), -p.pos[1]), q ? 0.5 : 1).addScaledVector(q ? V.set(q.pos[0], q.pos[2] + (ACTS[q.act] === 'sit' ? 58 : 80), -q.pos[1]) : V.set(0, 0, 0), q ? 0.5 : 1);
+    this.labels.set('p' + p.id, q ? 'speech two' : 'speech', q ? names : p.name, text, over, Math.max(story.until, p.speaks), q ? '' : p.role);
+  }
+
+  // They no longer wait for an answer: their question goes away.
+  hush(id) { const p = this.all.get(id); if (p) { this.labels.remove('p' + id); p.story = null; p.speaks = 0; } }
+
+  // Whether they have something left to say; and the next line of it at once, for those who read faster.
+  tells(p) { return !!p.story && p.story.k < p.story.lines.length; }
+  hurry(p, now = performance.now()) {
+    const { lines, k } = p.story, early = lines[k].due - now;
+    for (const l of lines.slice(k)) l.due -= early;
+    p.story.until -= early;
+    this.tell(p.story, now);
+  }
+
+  // Who has just spoken to this player has said what they had to: one is not offered to speak to them again at once.
+  heard(id) { const p = this.all.get(id); if (p?.story) for (const q of p.story.two) this.all.get(q).said = performance.now(); }
+
+  // Who has something to say that this player does not know: a sign over their head, until one has spoken to them.
+  haveNews(list) { for (const p of this.all.values()) p.fresh = list.includes(p.id); }
 
   // Who has this number, once there is something to draw them with.
   known(id) { const p = this.all.get(id); return p && (p.body || personReady(p.model, true)) ? p : null; }
@@ -245,7 +283,9 @@ export class PeopleView {
       const ahead = (x * dx + y * dy) / (d || 1);
       if (d >= TALK_REACH || (ahead < (beside && ACTS[p.act] === 'sit' ? -0.35 : 0.35) && d > 45)) continue;
       // Favour a speaker we're facing over someone brushing past us in a group, and who came for us over somebody else's guide.
-      const score = d + (1 - ahead) * 60 - (ahead <= 0.8 ? 0 : p.id === this.expected ? 60 : p.more > time ? 35 : 0);
+      const tells = this.tells(p);
+      if (!tells && performance.now() - p.said < SAID) continue;
+      const score = d + (1 - ahead) * 60 - (ahead <= 0.8 ? 0 : p.id === this.expected ? 60 : tells ? 35 : 0);
       if (score < least && (!this.world || hears(this.world, origin, p))) { least = score; best = p; }
     }
     return best;
@@ -263,11 +303,13 @@ export class PeopleView {
     for (const p of this.all.values()) {
       const { news } = p, last = news.at(-1);
       if (!last || this.latest - last.time > GONE) { p.pos = null; this.hide(p); continue; }
+      if (p.story && p.id === p.story.two[0]) this.tell(p.story, performance.now());
       let i = news.length - 1;
       while (i > 0 && news[i - 1].time > t) i--;
       const b = news[i], a = news[Math.max(0, i - 1)], f = b.time > a.time ? Math.max(0, Math.min(1, (t - a.time) / (b.time - a.time))) : 1;
       p.pos = [a.x + (b.x - a.x) * f, a.y + (b.y - a.y) * f, a.z + (b.z - a.z) * f];
       p.act = cut && /walk|run/.test(ACTS[b.act]) ? ACTS.indexOf('idle') : b.act; p.speed = a.speed + (b.speed - a.speed) * f; p.want = b.yaw;
+      if (p.plays) { p.act = ACTS.indexOf(p.plays); if (me) p.want = Math.atan2(me[1] - p.pos[1], me[0] - p.pos[0]) / DEG; } // face to face
       p.d = Math.hypot(p.pos[0] - eye[0], p.pos[1] - eye[1], p.pos[2] - eye[2]);
       if (p.d < this.far && !this.skip?.(p.pos)) near.push(p); else this.hide(p);
     }
@@ -309,7 +351,8 @@ export class PeopleView {
       // full: those one already sees stay, nobody vanishes under one's eyes, even when the pictures have become slow. The others wait
       if (drawn >= (p.shown ? this.room.most + SPARE : this.room.now)) { this.hide(p); continue; }
       const rank = drawn++;
-      if (p.body?.standIn && !built && dressed(p.model) && (!p.shown || p.d > this.lighter.at(-1))) this.undress(p); // never under one's eyes
+      if (p.fresh && p.d < SIGN && !(p.speaks > performance.now())) this.labels.set('n' + p.id, 'sign', '', '…', (v) => p.fresh && p.shown && p.seen && p.d < SIGN && !p.plays && !!v.set(p.pos[0], p.pos[2] + 78, -p.pos[1]));
+      if (p.body?.standIn && !built && dressed(p.model) && (!p.shown || p.plays || p.d > this.lighter.at(-1))) this.undress(p); // never under one's eyes
       if (!p.body) {
         if (built || !p.ready) continue; // one at a time: a new body takes a few ms
         built = true;

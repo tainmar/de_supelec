@@ -10,7 +10,7 @@ import { Account } from './account.js';
 import { Quests } from './quests.js';
 import { ListsMenu } from './lists.js';
 import { Guide } from './guide.js';
-import { Deeds } from './answers.js';
+import { Deeds, Memory } from './answers.js';
 import { Link } from './link.js';
 import { asked } from './games/index.js';
 import { Back, setAddress, Version } from './page.js';
@@ -19,7 +19,7 @@ import {
   applyQuality, audio, camera, drawAtLevel, hud, labels, people, radar, renderer, resolution, scene, sharpness,
   utility,
 } from './stage.js';
-import { answers, closeChat, held, inGame, keys, lockPointer, pauseGame, setAutoFire, touch, unlockPointer } from './controls.js';
+import { answers, closeChat, facing, held, inGame, keys, lockPointer, pauseGame, setAutoFire, touch, unlockPointer } from './controls.js';
 import { onMessage, reportInput, send, sendSurely } from './network.js';
 
 const version = new Version(visit); // of the server this page came from
@@ -412,7 +412,7 @@ function resetGameState() {
   if (S.self) { scene.remove(S.self.root); S.self = null; }
   if (S.ownBody) { scene.remove(S.ownBody.root); S.ownBody = null; }
   waitFor(null);
-  guide.leave(); answers.close(); people.clear(); labels.clear(); S.person = null; S.stroll = false; S.meals.clear(); S.slice?.update(camera, null);
+  guide.leave(); answers.close(); facing.drop(); people.clear(); labels.clear(); S.person = null; S.stroll = false; S.meals.clear(); S.slice?.update(camera, null);
   document.documentElement.classList.remove('campus', 'eyes');
   S.pred = null; S.pending = []; S.snaps = []; S.roster.clear(); S.game = null;
   // player ids and the clock start again in another game: a death left here would hide a player there
@@ -428,7 +428,8 @@ function resetGameState() {
 export const back = new Back(() => {
   const open = (id) => !$(id).classList.contains('hidden');
   if (!S.connected) return null;
-  if (S.games.taken) document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', cancelable: true })); // the game has the keys
+  if (facing.on) facing.leave();
+  else if (S.games.taken) document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', cancelable: true })); // the game has the keys
   else if (S.chatOpen) closeChat(false);
   else if (open('plan')) radar.toggle();
   else if (open('scoreboard')) $('scoreboard').classList.add('hidden');
@@ -464,7 +465,7 @@ export function anyMenuOpen() {
 }
 
 export function updateClickToPlay() {
-  const show = S.connected && !anyMenuOpen() && !inGame() && !S.chatOpen && !S.games.taken;
+  const show = S.connected && !anyMenuOpen() && !inGame() && !S.chatOpen && !S.games.taken && !facing.on;
   $('clickToPlay').classList.toggle('hidden', !show);
   document.documentElement.classList.toggle('playing', S.connected && inGame());
 }
@@ -560,6 +561,7 @@ export function closeMenus() {
   lockPointer();
 }
 
+export const memory = new Memory(store, (k) => { if (S.connected && S.stroll) S.link?.keep({ t: 'remind', k }); });
 export const deeds = new Deeds((d) => { if (S.connected && S.stroll) S.link?.keep({ t: 'deeds', d }); });
 
 // The first minute of a newcomer, see guide.js.

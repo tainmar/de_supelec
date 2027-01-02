@@ -63,6 +63,14 @@ export class Answers {
   }
 }
 
+// What the characters know of this visitor from one visit to the next: the words of scenes.json, kept by the page. The server only
+// speaks differently for it.
+export class Memory {
+  constructor(store, send) { Object.assign(this, { store, send }); try { this.all = new Set(JSON.parse(store?.getItem('desupelec.memory') ?? '[]')); } catch { this.all = new Set(); } }
+  keep(facts) { if (!facts?.length) return; for (const f of facts) this.all.add(f); try { this.store?.setItem('desupelec.memory', JSON.stringify([...this.all])); } catch { /* storage unavailable */ } }
+  tell() { this.send([...this.all]); }
+}
+
 // What one has achieved since the page was opened, for the students to speak of: each thing once, whatever one does again.
 export class Deeds {
   // send(ids): tells the server all that nobody has spoken of yet

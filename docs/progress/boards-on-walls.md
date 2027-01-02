@@ -1,32 +1,28 @@
 ---
-title: At Rennes, the notice boards hang on walls
+title: The boards, the posters and the extinguishers hang on walls, at Gif, Metz and Rennes
 status: ready
 priority: P2
 domain: bugs
-gpu: no
+gpu: yes
 assignee: none
-files: maps/src/rennes.map, maps/rennes.dsm, test/props.test.mjs
+files: maps/src/rennes.map, maps/src/metz.map, maps/src/poly.map, test/props.test.mjs
 ---
 
 ## What the player will see
 
-In the hall of Rennes, no notice board floats in the air, or over an open door, or in front of the glass of the gym.
+On the three campuses, no board, poster, flyer, extinguisher or shelf of trophies floats in the air, goes into a corner, or covers a door, its frame, a window or another board.
 
 ## Done when
 
-- `the boards, the flyers and the extinguishers hang on a wall`, in `test/props.test.mjs`, also looks at `rennes`, and passes. Today it finds five of them.
-- None of them is lost: each goes to the nearest free wall of the same room.
+- `the boards, the flyers and the extinguishers hang on a wall, and never over a door, in a corner or in the air`, in `test/props.test.mjs`, looks at every corner of each of them and all over the boards, on the three maps, and passes.
+- None of them is lost: each goes to the nearest free place of the same wall, or of the same room.
+- The light of the campus and of Rennes is computed again: a board leaves its shade on the wall, and a dark rectangle would stay where it was.
 
 ## Where it stands
 
-Not started. Waits for `rennes-entrance` (#237), which changes the same map. Found by the test written for Gif and Metz, then looked at in the game:
+Done on `rugby-light`, which computes this light for the [rugby pitch](rugby-pitch.md) too.
 
-| What | Where | What is wrong |
-|---|---|---|
-| board `150x44` | -29528 972 185 | across a passage, from a pillar: nothing behind |
-| board `150x44` | -29700 684 185 | its left end over an open door |
-| board `110x44` | -29928 972 185 | over the top of the stairs: nothing behind |
-| board `172x44` | -29940 -1586 185 | in front of the window over the gym |
-| trophies | -30120 -1586 185 | the same window: a shelf would need a wall, or feet |
-
-`node tools/map/compile.mjs rennes` takes a minute. No light to compute again: no wall moves.
+- **Rennes**: three boards and the trophies hung in front of a passage, of the stairs or of the window over the gym, one board went over an open door, and a row of posters over the edge of its wall.
+- **Metz**: twelve boards, extinguishers and posters covered the frame of a door, overlapped, or went into a wall. Some boards are shorter now, to fit between two doors. The trophies were inside the counter of the cafeteria: they are on the blue wall, above the table football.
+- **The poly**: four groups of flyers and a foam went into the corner of their wall.
+- **Left as they are**: two rows of posters of the BDE, hidden behind its lists. They are in `salles.map`, which the map of the match shares. The test names them.

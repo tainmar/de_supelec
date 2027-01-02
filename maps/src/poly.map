@@ -6466,7 +6466,7 @@
 {
 "classname" "env_prop"
 "kind" "flyers"
-"origin" "-5211 2875 64"
+"origin" "-5211 2877 64"
 "angles" "0 270 0"
 "look" "40x60"
 "height" "36"
@@ -6922,7 +6922,7 @@
 {
 "classname" "env_prop"
 "kind" "flyers"
-"origin" "-5104 3199 64"
+"origin" "-5096.9 3206.1 64"
 "angles" "0 225 0"
 "look" "90x40"
 "height" "46"
@@ -7217,7 +7217,7 @@
 {
 "classname" "env_prop"
 "kind" "flyers"
-"origin" "-5539 2998 200"
+"origin" "-5543.2 3002.2 200"
 "angles" "0 135 0"
 "look" "40x60"
 "height" "40"
@@ -7227,7 +7227,7 @@
 {
 "classname" "env_prop"
 "kind" "flyers"
-"origin" "-5117.5 3205.5 200"
+"origin" "-5131.6 3191.4 200"
 "angles" "0 225 0"
 "look" "60x44"
 "height" "44"
@@ -7393,7 +7393,7 @@
 {
 "classname" "env_prop"
 "kind" "foam"
-"origin" "-5809 3227 200"
+"origin" "-5811.8 3224.2 200"
 "angles" "0 45 0"
 "look" "3x3"
 "height" "34"

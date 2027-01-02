@@ -3,6 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 import { openMap } from './map-tools.mjs';
+import { FACE_INTS, FACE_FLOATS } from '../shared/mapdata.js';
 
 registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL(`..${name}`, import.meta.url).href : name, context) });
 globalThis.Path2D ??= class {}; // drawn textures are described with it
@@ -19,24 +20,50 @@ test('posters, extinguishers and switches hang in rooms, not out in the open air
   assert.ok(outside.length < hung.length / 100, `${outside.length} of ${hung.length}, as at ${outside[0]?.map(Math.round)}`);
 });
 
-// At nine points of each of them, seen from the front, something solid behind. The balloons of the poly are tied to the railing by their strings.
-test('the boards, the flyers and the extinguishers hang on a wall, and never over a door or in the air', () => {
+// Two rows of posters of the BDE, behind the lists and the door of its office: nobody sees them. They come from salles.map, which the map of the match shares.
+const UNDER_THE_LISTS = ['-1168 414.83 237', '-1168 385.05 237'];
+// All over each of them: something solid behind, nothing solid in front, no door nor its casing, no pane, and never one over another.
+// A garland of pennants may cross a flyer. Curtains, bars and balloons are made for panes, or tied to a railing.
+test('the boards, the flyers and the extinguishers hang on a wall, and never over a door, in a corner or in the air', () => {
   for (const [id, many] of [['campus', 30], ['metz', 30], ['rennes', 15]]) {
-    const { map, world } = openMap(id), bad = [];
-    let all = 0;
-    for (const e of map.entities) {
-      if (e.classname !== 'env_prop' || CATALOG[e.kind]?.on !== 'hung' || ['balloons', 'hoop'].includes(e.kind)) continue;
-      const [x, y] = e.origin.split(' ').map(Number), a = (Number(e.angles?.split(' ')[1] ?? 0) + 90) * Math.PI / 180, into = [Math.cos(a), Math.sin(a)], along = [into[1], -into[0]];
-      let [l, r, b, t] = [Infinity, -Infinity, Infinity, -Infinity];
-      for (const { pos } of [...furnish([e], () => [0, 0], false)].filter(Boolean)) for (let i = 0; i < pos.length; i += 3) {
-        const s = (pos[i] - x) * along[0] + (-pos[i + 2] - y) * along[1];
-        l = Math.min(l, s); r = Math.max(r, s); b = Math.min(b, pos[i + 1]); t = Math.max(t, pos[i + 1]);
-      }
-      const at = (s, h, d) => [x + along[0] * s + into[0] * d, y + along[1] * s + into[1] * d, h];
-      if ([l + 1, (l + r) / 2, r - 1].some((s) => [b + 1, (b + t) / 2, t - 1].some((h) => world.traceLine(at(s, h, -3), at(s, h, 6)).fraction === 1))) bad.push(`${e.kind} at ${e.origin}`);
-      all++;
+    const { map, world } = openMap(id), { faceInts: I, faceFloats: F, verts } = map, bad = [], hung = [], openings = [];
+    for (let f = 0; f < I.length / FACE_INTS; f++) {
+      if (!/door|dr1b|firedr|glass|vitre/.test(map.textures[I[f * FACE_INTS + 2]].name) || Math.abs(F[f * FACE_FLOATS + 2]) > 0.1) continue;
+      openings.push({ pane: /glass|vitre/.test(map.textures[I[f * FACE_INTS + 2]].name), n: F.subarray(f * FACE_FLOATS, f * FACE_FLOATS + 3), pts: Array.from({ length: I[f * FACE_INTS + 1] }, (_, k) => [...verts.subarray((I[f * FACE_INTS] + k) * 3, (I[f * FACE_INTS] + k) * 3 + 3)]) });
     }
-    assert.ok(all > many, `${id}: ${all}`);
+    for (const e of map.entities) {
+      if (e.classname !== 'env_prop' || !['notices', 'posters', 'flyers', 'foam', 'fireset', 'trophies', 'pennants'].includes(e.kind)) continue;
+      const [x, y] = e.origin.split(' ').map(Number), a = (Number(e.angles?.split(' ')[1] ?? 0) + 90) * Math.PI / 180, into = [Math.cos(a), Math.sin(a)], along = [into[1], -into[0]];
+      const flat = ([px, py]) => [(px - x) * along[0] + (py - y) * along[1], (px - x) * into[0] + (py - y) * into[1]];
+      let [l, r, b, t] = [Infinity, -Infinity, Infinity, -Infinity];
+      const places = []; // of every corner; and all over a board
+      for (const { pos } of [...furnish([e], () => [0, 0], false)].filter(Boolean)) for (let i = 0; i < pos.length; i += 3) {
+        const [s] = flat([pos[i], -pos[i + 2]]), h = pos[i + 1];
+        l = Math.min(l, s); r = Math.max(r, s); b = Math.min(b, h); t = Math.max(t, h);
+        places.push([s, h]);
+      }
+      const at = (s, h, d) => [x + along[0] * s + into[0] * d, y + along[1] * s + into[1] * d, h], steps = (from, to) => { const n = Math.ceil((to - from - 2) / 8); return Array.from({ length: n + 1 }, (_, i) => from + 1 + (to - from - 2) * i / n); };
+      const wrong = new Set();
+      if (e.kind === 'notices') for (const s of steps(l, r)) for (const h of steps(b, t)) places.push([s, h]);
+      for (const [s, h] of places) {
+        const front = world.traceLine(at(s, h, -3), at(s, h, -1.5)), back = world.traceLine(at(s, h, -1.5), at(s, h, 6));
+        if (front.startsolid || front.fraction < 1) wrong.add('in a wall'); else if (back.fraction === 1) wrong.add('nothing behind');
+      }
+      for (const { n, pts, pane } of openings) { // a pane in front of a board is that of its showcase
+        if (Math.abs(n[0] * into[0] + n[1] * into[1]) < 0.9) continue;
+        const p = pts.map(flat), s = p.map((q) => q[0]), d = p.map((q) => q[1]), h = pts.map((q) => q[2]);
+        const out = pane ? 0 : 3.5;
+        if (Math.min(...d) < 10 && Math.max(...d) > (pane ? -1 : -6) && Math.min(...s) - out < r && Math.max(...s) + out > l && Math.min(...h) < t && Math.max(...h) + out > b) wrong.add('over a door or a pane');
+      }
+      for (const o of hung) if (o.kind !== 'pennants' && e.kind !== 'pennants' && o.into.every((v, i) => Math.abs(v - into[i]) < 0.1)) {
+        const [s, d] = flat([o.x, o.y]);
+        if (Math.abs(d) < 6 && s + o.l < r - 1 && s + o.r > l + 1 && o.b < t - 1 && o.t > b + 1) wrong.add(`over the ${o.kind} at ${o.origin}`);
+      }
+      hung.push({ kind: e.kind, origin: e.origin, x, y, into, l, r, b, t });
+      if (UNDER_THE_LISTS.includes(e.origin)) { assert.ok(wrong.size, `${e.origin} hangs well now: take it off the list`); continue; }
+      if (wrong.size) bad.push(`${e.kind} ${e.look ?? ''} at ${e.origin}: ${[...wrong].join(', ')}`);
+    }
+    assert.ok(hung.length > many, `${id}: ${hung.length}`);
     assert.deepEqual(bad, [], id);
   }
 });

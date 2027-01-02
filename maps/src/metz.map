@@ -33789,7 +33789,7 @@
 // entity 482
 {
 "classname" "env_prop"
-"origin" "-64600 -370 185"
+"origin" "-64590 -370 185"
 "kind" "notices"
 "angles" "0 180 0"
 "look" "110x44 liege"
@@ -33798,7 +33798,7 @@
 // entity 483
 {
 "classname" "env_prop"
-"origin" "-65220 -370 185"
+"origin" "-65208 -370 185"
 "kind" "notices"
 "angles" "0 180 0"
 "look" "172x44 liege"
@@ -34212,7 +34212,7 @@
 // entity 535
 {
 "classname" "env_prop"
-"origin" "-65412 -492 185"
+"origin" "-65414 -772 185"
 "kind" "notices"
 "angles" "0 270 0"
 "look" "110x44 liege"
@@ -34239,19 +34239,19 @@
 // entity 538
 {
 "classname" "env_prop"
-"origin" "-65412 1044 185"
+"origin" "-65412 865 185"
 "kind" "notices"
 "angles" "0 270 0"
-"look" "172x44 liege"
+"look" "110x44 liege"
 "height" "58"
 }
 // entity 539
 {
 "classname" "env_prop"
-"origin" "-65412 1384 185"
+"origin" "-65412 1401 185"
 "kind" "notices"
 "angles" "0 270 0"
-"look" "172x44 liege"
+"look" "150x44 liege"
 "height" "58"
 }
 // entity 540
@@ -34291,7 +34291,7 @@
 // entity 544
 {
 "classname" "env_prop"
-"origin" "-65650 1320 185"
+"origin" "-65650 1300 185"
 "kind" "posters"
 "angles" "0 90 0"
 "height" "54"
@@ -34330,7 +34330,7 @@
 // entity 549
 {
 "classname" "env_prop"
-"origin" "-65412 -604 185"
+"origin" "-65414 -604 185"
 "kind" "fireset"
 "angles" "0 270 0"
 "height" "40"
@@ -34398,19 +34398,19 @@
 // entity 558
 {
 "classname" "env_prop"
-"origin" "-64350 -392 185"
+"origin" "-64522 -432 185"
 "kind" "notices"
-"angles" "0 270 0"
+"angles" "0 90 0"
 "look" "110x44 liege"
 "height" "58"
 }
 // entity 559
 {
 "classname" "env_prop"
-"origin" "-64522 -696 185"
+"origin" "-64522 -684 185"
 "kind" "notices"
 "angles" "0 90 0"
-"look" "172x44 liege"
+"look" "150x44 liege"
 "height" "58"
 }
 // entity 560
@@ -35789,7 +35789,7 @@
 // entity 735
 {
 "classname" "env_prop"
-"origin" "-65838 -1320 185"
+"origin" "-65584 -1638 185"
 "kind" "trophies"
 "angles" "0 270 0"
 "height" "52"
@@ -35812,10 +35812,10 @@
 // entity 738
 {
 "classname" "env_prop"
-"origin" "-65584 -1776 185"
+"origin" "-65584 -1775 185"
 "kind" "notices"
 "angles" "0 270 0"
-"look" "150x44 liege"
+"look" "110x44 liege"
 "height" "58"
 }
 // entity 739
@@ -36932,7 +36932,7 @@
 // entity 879
 {
 "classname" "env_prop"
-"origin" "-65276 -112 17"
+"origin" "-65276 -57 17"
 "kind" "notices"
 "angles" "0 270 0"
 "look" "150x44 liege"
@@ -36941,10 +36941,10 @@
 // entity 880
 {
 "classname" "env_prop"
-"origin" "-65276 464 17"
+"origin" "-65276 470 17"
 "kind" "notices"
 "angles" "0 270 0"
-"look" "172x44 liege"
+"look" "150x44 liege"
 "height" "58"
 }
 // Furniture of the gym and of its lobby

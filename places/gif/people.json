@@ -72,7 +72,9 @@
     {
       "students": 36,
       "tastes": {
-        "always": { "Pelouse*": 4, "Résidence A": 1, "Résidence B": 1, "Résidence C": 1, "Résidence I": 1, "Terrain de basket": 3, "Court de tennis": 3, "Parking": 4, "Parvis nord": 3 }
+        "always": { "Pelouse*": 4, "Résidence A": 1, "Résidence B": 1, "Résidence C": 1, "Résidence I": 1, "Terrain de basket": 3, "Court de tennis": 3, "Parking": 4, "Parvis nord": 3 },
+        "break": { "Cafétéria": 12, "Hall bleu": 6 },
+        "clubs": { "Terrain de basket": 9, "Gymnase": 5, "Couloir des assos": 5 }
       }
     }
   ],

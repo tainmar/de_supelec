@@ -65,7 +65,11 @@ fn whatever_one_answers_every_story_has_an_end_and_every_word_is_heard() {
     }
     let names: Vec<&str> = scenes.keys().map(String::as_str).collect();
     let mut r = seeded_room("campus", 7);
-    for _ in 0..40 {
+    for n in 0..200 {
+        // a throw of the dice comes when it comes
+        if n >= 40 && unheard.values().all(BTreeSet::is_empty) {
+            break;
+        }
         let visitor = Visitor::new(&mut r);
         let mut stories = json!([]);
         for _ in 0..400 {

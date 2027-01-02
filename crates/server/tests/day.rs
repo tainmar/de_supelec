@@ -10,6 +10,15 @@ use std::collections::{HashMap, HashSet};
 use std::sync::LazyLock;
 
 const SOUTH: [&str; 2] = ["Parvis", "Entrée sud"];
+/// Where one walks outdoors: the eyes of a visitor there.
+const OUTDOORS: [(&str, [f64; 3]); 6] = [
+    ("between the residences A and B", [-5350.0, 0.0, 124.0]),
+    ("west of the residence A", [-6500.0, -1000.0, 124.0]),
+    ("before the poly", [-5400.0, 1900.0, 124.0]),
+    ("behind the residence C", [-5300.0, -2200.0, 124.0]),
+    ("the road to the school", [-4050.0, -1600.0, 124.0]),
+    ("the lawn of the south forecourt", [-1100.0, -3280.0, 134.0]),
+];
 
 /// One day of a campus, watched once a second by somebody who has just arrived and does not move.
 struct Day {
@@ -18,6 +27,8 @@ struct Day {
     places: Vec<(&'static Hour, f64, HashMap<&'static str, usize>)>,
     /// how many can be seen from where one arrives
     south: Vec<usize>,
+    /// from each place of OUTDOORS
+    outdoors: Vec<[usize; OUTDOORS.len()]>,
     /// how long each of the queue has waited in it, once served (s)
     waited: Vec<usize>,
     /// what should never happen, with the second and who
@@ -47,6 +58,7 @@ fn live(seed: u64) -> Day {
     let mut day = Day {
         places: vec![],
         south: vec![],
+        outdoors: vec![],
         waited: vec![],
         wrong: vec![],
         inside: vec![],
@@ -125,10 +137,14 @@ fn live(seed: u64) -> Day {
             *places.entry(PATHS.places[p.place].name.as_str()).or_default() += 1;
         }
         day.places.push((now.hour, now.hour_ends - now.time, places));
-        let seen = |p: &&Person| {
-            hypot(&[p.x - eye[0], p.y - eye[1]]) < 1300.0 && r.world.trace_line(eye, [p.x, p.y, p.z + 60.0]).fraction > 0.99
+        let seen = |eye: [f64; 3], far: f64| {
+            let sees = |p: &&Person| {
+                hypot(&[p.x - eye[0], p.y - eye[1]]) < far && r.world.trace_line(eye, [p.x, p.y, p.z + 60.0]).fraction > 0.99
+            };
+            now.all.iter().filter(sees).count()
         };
-        day.south.push(now.all.iter().filter(seen).count());
+        day.south.push(seen(eye, 1300.0));
+        day.outdoors.push(OUTDOORS.map(|(_, eye)| seen(eye, 1800.0)));
     }
     day
 }
@@ -200,6 +216,22 @@ fn there_is_always_somebody_where_one_arrives() {
         let few = day.south.iter().filter(|n| **n < 6).count() as f64 / day.south.len() as f64;
         assert!(few < 0.01, "day {n}: fewer than six for {:.1} % of the day", few * 100.0);
         assert!(day.places.iter().any(|(_, _, p)| SOUTH.iter().any(|s| p.contains_key(s))));
+    }
+}
+
+/// The lawns and the residences were empty all day long but in the morning.
+#[test]
+fn there_is_life_outdoors_at_every_hour() {
+    for (k, (place, _)) in OUTDOORS.iter().enumerate() {
+        for hour in &GIF.day {
+            let here = |day: &Day| -> Vec<usize> {
+                let all = day.places.iter().zip(&day.outdoors).filter(|((h, ..), _)| **h == *hour);
+                all.map(|(_, seen)| seen[k]).collect()
+            };
+            let all: Vec<usize> = DAYS.iter().flat_map(here).collect();
+            let nobody = all.iter().filter(|n| **n == 0).count() as f64 / all.len() as f64;
+            assert!(nobody < 0.2, "{place}, {}: nobody in sight {:.0} % of the time", hour.name, nobody * 100.0);
+        }
     }
 }
 
@@ -303,25 +335,28 @@ fn friends_walk_together_and_stay_together_where_they_arrive() {
 fn friends_answer_together_on_their_way_too() {
     let days: Vec<_> = (1..=8).map(|seed| std::thread::spawn(move || pairs_heard(seed))).collect();
     let heard: Vec<usize> = days.into_iter().map(|d| d.join().unwrap()).collect();
-    assert!(heard.iter().sum::<usize>() >= 12, "{heard:?} pairs of 6 answer together");
+    assert!(heard.iter().sum::<usize>() >= 22, "{heard:?} pairs of 6 answer together");
 }
 fn pairs_heard(seed: u64) -> usize {
     let mut r = seeded_room("campus", seed);
     r.campus.as_mut().unwrap().people.curiosity = 0.0; // what they ask: tests/questions.rs
     let (a, ear) = join(&mut r, "Alice");
     let mut heard = 0;
+    let mut met: HashSet<usize> = HashSet::new(); // whoever has just answered only says so
     for _ in 0..6 {
         // two who have just set off for somewhere far
         let two = |r: &Room| {
             let all = &people(r).all;
             let sets_off = |p: &Person| p.job == Job::Student && !p.is_telling(r.time) && p.length() - p.s > 2500.0;
-            all.iter().enumerate().find_map(|(i, p)| p.friend().filter(|_| sets_off(p)).map(|f| [i, f]))
+            let new = |f: &usize, i| !met.contains(f) && !met.contains(&i);
+            all.iter().enumerate().find_map(|(i, p)| p.friend().filter(|f| sets_off(p) && new(f, i)).map(|f| [i, f]))
         };
         let pair = (0..600).find_map(|_| {
             r.steps(64);
             two(&r)
         });
         let pair = pair.expect("somebody sets off with a friend");
+        met.extend(pair);
         ear.forget();
         // once they are side by side
         for _ in 0..25 {

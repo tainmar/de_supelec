@@ -81,11 +81,14 @@ const WOMEN: [&str; 10] =
 const HER: &str = "Camille Julie Marion Pauline Claire Mathilde Laura Chloé Sarah Lucie Émilie Manon Élodie Charlotte Anaïs \
     Caroline Margaux Céline Alice Aurélie Justine Hélène Sophie Juliette Morgane Audrey Amandine Clémence Laure \
     Mélanie Léa Fanny Solène Marine Agathe Noémie Virginie Estelle Lise Inès Delphine Perrine Adèle Flore Capucine \
-    Ophélie";
+    Ophélie Amélie Cécile Lucile Louise Elsa Anne Sonia Nadia Leïla Myriam Laetitia Ludivine Maud Axelle Héloïse Constance \
+    Alix Charlène Stéphanie Jessica";
 const HIS: &str = "Thomas Nicolas Julien Alexandre Maxime Antoine Pierre Guillaume Clément Romain Kévin Quentin Florian Benjamin \
     Vincent Hugo Paul Simon Adrien Gaël Jérémy Arnaud Baptiste Rémi Damien Sylvain Valentin Alexis Loïc Bastien \
     Fabien Xavier Étienne Cédric Victor Grégoire Olivier Aurélien Samuel Yann François Charles Gautier Arthur \
-    Mehdi Karim Yassine Tristan Corentin Erwan Matthias Raphaël Denis Sébastien";
+    Mehdi Karim Yassine Tristan Corentin Erwan Matthias Raphaël Denis Sébastien Thibault Anthony Jonathan Michaël Ludovic \
+    David Jérôme Cyril Marc Gabriel Louis Théo Lucas Benoît Augustin Axel Malik Sofiane Timothée Ronan Édouard Frédéric Laurent \
+    Stéphane";
 /// The further it is, the fewer go there: about a third of them at that distance.
 const FAR: f64 = 4000.0;
 /// The queue: units from one to the next, how many at most, ms for each at the cash desk.

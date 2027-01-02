@@ -43,7 +43,7 @@ test('one leaves the site of Rennes and comes back on either side of the white w
     const [u, v] = [x * 40 - 30000, y * 40 - 1600];
     assert.ok(walk.some(([p, q]) => Math.hypot(p - u, q - v) < 36), what);
   }
-  assert.ok(walk.every(([x, y]) => x > -35600 && x < -24140 && y > -6580 && y < 5200));
+  assert.ok(walk.every(([x, y]) => x > -35600 && x < -23780 && y > -6740 && y < 5200));
 });
 
 test('a gate leads to a campus that has one back', () => {

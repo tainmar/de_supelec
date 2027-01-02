@@ -2378,6 +2378,42 @@ export const SCENARIOS = {
     }
   },
 
+  // The left thumb comes down while one writes, or stays down under a menu.
+  async 'held-stick'(phone, { shot }) {
+    await phone.page.setViewportSize({ width: 667, height: 375 }); // where the menu is longer than the screen
+    await phone.enter();
+    await phone.settle();
+    const at = () => phone.page.evaluate(() => [...window.__S.pred.origin]), [x, y] = [110, 290];
+    const walks = async () => { const a = await at(); for (let up = 8; up <= 40; up += 8) { await phone.move(1, x, y - up); await phone.frames(3); } await phone.frames(10); const b = await at(); return Math.hypot(b[0] - a[0], b[1] - a[1]); };
+    for (const wait of [0, 30]) {
+      await phone.tap('.t-chat'); await phone.frames(3);
+      assert.ok(await phone.visible('#chatLine'), 'one writes');
+      await phone.down(1, x, y); await phone.frames(wait);
+      const far = await walks();
+      assert.ok(!await phone.visible('#chatLine') && far > 10, `the thumb that closes the chat walks ${far.toFixed(1)}`);
+      await phone.up(1); await phone.frames(40);
+    }
+    const scrolled = () => phone.page.evaluate(() => document.querySelector('#pauseMenu .panel').scrollTop);
+    for (const held of [false, true]) {
+      const how = held ? ', a thumb on the stick' : '';
+      if (held) { await phone.down(1, x, y); await phone.frames(3); }
+      await phone.tap('.t-menu'); await phone.frames(5);
+      // a finger that goes away from the button and comes back has changed its mind
+      const [bx, by] = await phone.middle('#resumeBtn');
+      await phone.down(2, bx, by); for (const d of [15, 30, 15, 0]) { await phone.move(2, bx + d, by); await phone.frames(1); } await phone.up(2); await phone.frames(5);
+      assert.ok(await phone.visible('#pauseMenu'), 'nothing is pressed by a finger that slid' + how);
+      await phone.down(2, 300, 300); for (let up = 15; up <= 150; up += 15) { await phone.move(2, 300, 300 - up); await phone.frames(1); } await phone.up(2); await phone.frames(10);
+      assert.ok(await scrolled() > 60, `the menu scrolls by ${await scrolled()}${how}`);
+      await shot('the end of the menu' + how);
+      await phone.down(2, 300, 100); for (let down = 15; down <= 150; down += 15) { await phone.move(2, 300, 100 + down); await phone.frames(1); } await phone.up(2); await phone.frames(10);
+      assert.ok(await scrolled() < 5, 'and back' + how);
+      await phone.tap('#resumeBtn'); await phone.frames(5);
+      assert.ok(!await phone.visible('#pauseMenu'), 'one tap is enough to go on' + how);
+    }
+    assert.ok(await walks() > 10, 'and the thumb that never left walks on');
+    await phone.up(1);
+  },
+
   // On a computer, a mini-game leaves the mouse free, even for somebody who was writing in the chat when it came: the campus had
   // just asked for the mouse, and the browser gives it a moment later.
   async mouse(phone) {

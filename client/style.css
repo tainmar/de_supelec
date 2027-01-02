@@ -297,6 +297,7 @@ html.touch body { user-select: none; -webkit-user-select: none; -webkit-touch-ca
 html.touch input { user-select: text; -webkit-user-select: text; }
 html.touch input, html.touch select { font-size: 16px; } /* iOS zooms on smaller fields */
 html.touch.playing #touchZones, html.touch.playing #touchPad { display: block; }
+html.touch:has(#chatLine:not(.hidden)) #touchZones { display: block; } /* the thumb that closes the chat walks at once */
 #touchZones { position: fixed; inset: 0; z-index: 9; touch-action: none; }
 #touchPad { position: fixed; inset: 0; z-index: 11; pointer-events: none; touch-action: none; }
 .tzone { position: absolute; top: 0; bottom: 0; touch-action: none; }

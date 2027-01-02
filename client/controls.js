@@ -142,7 +142,7 @@ export const touch = new TouchControls({
     if (name === 'chat') openChat(false); // on release: iOS refuses to open its keyboard before that
     if (name === 'action' && pressed?.action === 'write' && ms < Infinity) writeTo(pressed.mate);
   },
-  onTap() { if (!S.alive) cycleSpectate(1); },
+  onTap() { if (!S.alive && !wrote) cycleSpectate(1); },
   watching: () => !S.alive && !!S.spectateId,
 });
 export const autoFire = new AutoFire();
@@ -165,6 +165,7 @@ export const facing = new FaceToFace($('talk'), {
   left() { S.faceTo = null; if (S.connected && !anyMenuOpen()) lockPointer(); },
 });
 export const answers = new Answers($('answers'), (n, a) => { audio.ui(); sendSurely({ t: 'reply', n, a }); }); // to a student who asks something
+let wrote = false; // the finger that came down last has closed the chat: it may walk or look around, not do anything else
 let pressed = null; // { action, mate }: what the thumb that is on it came for
 
 // What a press of that button means now, or null.
@@ -639,7 +640,8 @@ export function startControls() {
     if (!params.has('touch')) setTouchMode(e.pointerType !== 'mouse');
     if (!S.touch) return;
     if (facing.justOver() && e.target.closest('[data-t="map"]')) e.stopPropagation(); // it lies under « Partir »
-    if (S.chatOpen && !e.target.closest('#chatLine')) closeChat(false);
+    wrote = S.chatOpen && !e.target.closest('#chatLine');
+    if (wrote) closeChat(false);
     if (!e.target.closest('[data-t="score"]')) $('scoreboard').classList.add('hidden');
   }, true);
   window.addEventListener('pointerup', () => { if (S.touch && S.connected) audio.init(); }, true); // iOS suspends audio in the background

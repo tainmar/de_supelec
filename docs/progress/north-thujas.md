@@ -21,7 +21,7 @@ Along the long red forecourt of the north, dense evergreens in the shape of an e
 
 ## Where it stands
 
-`thuja`, a kind of `env_tree`: an egg closed down to the ground, its fans upright, its trunk hidden. Four of them stand along the forecourt, 118 to 152 units high, none like the next one. A phone draws each in 1,002 triangles, against 2,082 for a pine; in high quality, 23,208 against 24,408.
+`thuja`, a kind of `env_tree`: an egg closed down to the ground, its fans upright, more of them at the foot, which hide its trunk (`test/trees.test.mjs` looks for it from all around). Four of them stand along the forecourt, 118 to 152 units high, none like the next one. A phone draws each in 1,030 triangles, against 2,082 for a pine; in high quality, 23,848 against 24,408.
 
 The trees do have a part in the light computed ahead: they give shade in the scene that Blender lights. It is computed once for these, for the [rugby pitch](rugby-pitch.md) and for what hangs on the walls.
 

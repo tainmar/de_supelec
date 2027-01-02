@@ -18,7 +18,7 @@ export const KINDS = {
   pine: { variants: 1, limbs: 60, boughs: 5, sprays: 6, spray: 0.15, needles: 1 },
   willow: { variants: 1, limbs: 26, boughs: 6, sprays: 14, spray: 0.24, needles: 0 }, // its sprays hang
   bush: { variants: 2, limbs: 34, boughs: 7, sprays: 16, spray: 0.13, needles: 1 }, // clipped, thick from the foot up
-  thuja: { variants: 2, limbs: 72, boughs: 4, sprays: 10, spray: 0.18, needles: 1 }, // an egg, closed down to the ground
+  thuja: { variants: 2, limbs: 74, boughs: 4, sprays: 10, spray: 0.18, needles: 1 }, // an egg, closed down to the ground
   poplar: { variants: 1, limbs: 34, boughs: 3, sprays: 9, spray: 0.3, needles: 0 },
 };
 
@@ -79,7 +79,7 @@ export function grow(kind, { limbs, boughs, sprays, spray, needles }, seed, thin
     for (const q of fold > 1 ? [0] : [0, 1, 3, 4]) { const b = base + q; leaf.idx.push(b, b + 1, b + row + 1, b, b + row + 1, b + row); }
   };
   const lean = V((r() - 0.5) * 0.03, 0, (r() - 0.5) * 0.03), trunk = (t) => V(lean.x * t * t * 2, t, lean.z * t * t * 2);
-  const round = kind === 'oak' || kind === 'bush', topOf = kind === 'thuja' ? 0.5 : round ? 0.62 : 0.97, thick = kind === 'thuja' ? 0.014 : 0.03;
+  const round = kind === 'oak' || kind === 'bush', topOf = kind === 'thuja' ? 0.25 : round ? 0.62 : 0.97, thick = kind === 'thuja' ? 0.014 : 0.03;
   tube([trunk(0), trunk(topOf * 0.35), trunk(topOf * 0.7), trunk(topOf)], thick, round ? 0.011 : 0.002, thin === SIMPLEST ? 4 : thin > 1 ? 7 : 12, 0.45);
   for (let i = 0; i < limbs; i++) {
     const turn = i * 2.39996 + r() * 0.5, f = (i + 0.5) / limbs;
@@ -87,7 +87,7 @@ export function grow(kind, { limbs, boughs, sprays, spray, needles }, seed, thin
     let reach, len;
     if (kind === 'thuja') { // the widest at a third of its height. One limb out of three stays inside, so that one does not see through
       const less = thin > 1 ? 0.8 : 1; // its fewer fans are larger, and go further
-      const t = 0.03 + 0.97 * f, w = (t < 0.35 ? 0.75 + 0.25 * Math.sin((t / 0.35) * Math.PI / 2) : Math.cos(((t - 0.35) / 0.65) * Math.PI / 2)) * (i % 3 ? 0.76 + r() * 0.08 : 0.4) * less;
+      const t = 0.01 + 0.99 * f ** 1.5, w = (t < 0.35 ? 0.75 + 0.25 * Math.sin((t / 0.35) * Math.PI / 2) : Math.cos(((t - 0.35) / 0.65) * Math.PI / 2)) * (i % 3 ? 0.76 + r() * 0.08 : 0.4) * less;
       from.copy(trunk(t * 0.7));
       to.set(c * w * R, t * (thin > 1 ? 0.76 : 0.84), s * w * R);
       reach = R * 0.3;

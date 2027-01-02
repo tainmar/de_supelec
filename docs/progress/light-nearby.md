@@ -1,10 +1,11 @@
 ---
 title: A new room only has its own light computed
-status: ready
+status: done
 priority: P3
 domain: harness
 gpu: yes
-assignee: none
+assignee: JustinPar
+merged: 2027-01-02 13:23
 files: tools/scene/bake.mjs, tools/scene/bake.py, tools/scene/keep.py, docs/GRAPHICS.md
 ---
 
@@ -36,3 +37,9 @@ Measured on the passages of the east wing (pull request 253), whose light had be
 On the walls that kept their light, half of the samples differ by less than 0.001 stop and 99 in a hundred by less than 0.035. The worst place of 2.5 metres differs by 0.064 stop, which nobody sees. No place had to be added.
 
 The first time on a computer computes everything. A change of a few objects in a closed room gains more than those passages, which cross a whole wing.
+
+## Proof
+
+- The light of the passages of the east wing, computed in part, against the one computed whole: 99 samples in a hundred differ by less than 0.035 stop, in a third of the time (table above).
+- Nothing changes for the player: no picture of the light was replaced.
+- Not checked: a room added at Rennes or at Metz.

@@ -17,6 +17,8 @@ const V = new URL('./style.css', import.meta.url).href;
 
 export default class Relais {
   news = 'lance un Trophée Ricard à la coopé';
+  offer = 'un Trophée Ricard';
+  doing = 'dispute un Trophée Ricard';
   awaits = 'le Trophée Ricard t’attend à la coopé';
   opening = false;
   visit = null; // the one going on: play.js

@@ -34,6 +34,12 @@ const FRESH: [(header::HeaderName, &str); 1] = [(header::CACHE_CONTROL, "no-stor
 
 pub fn router(site: Arc<Site>, accounts: Accounts) -> Router {
     let crowd = Crowd::default();
+    let (football, relay) = (site.football.clone(), site.relay.clone());
+    site.hub.reserve_with(move |game| match game {
+        "football" => football.reserve(),
+        "relais" => relay.reserve(),
+        _ => None,
+    });
     Router::new()
         .route("/health", any(health))
         .route("/rooms", any(async |State(s): State<Arc<Site>>| (FRESH, axum::Json(s.hub.listed()))))

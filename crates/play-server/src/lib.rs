@@ -151,17 +151,31 @@ impl<G: Game> Rooms<G> {
                 .cloned()
                 .ok_or("notfound");
         }
-        let open = rooms.values().filter(|r| r.summary().players < G::SEATS).max_by_key(|r| r.summary().players);
+        // one that is kept for those who agreed on it opens to the others once they are there
+        let open = rooms.values().filter(|r| !r.is_kept() && r.summary().players < G::SEATS).max_by_key(|r| r.summary().players);
         if let Some(room) = open {
             return Ok(room.clone());
         }
+        self.open(&mut rooms, false).ok_or("full")
+    }
+
+    /// kept: for people who are on their way.
+    fn open(&self, rooms: &mut HashMap<String, Room>, kept: bool) -> Option<Room> {
         if rooms.len() >= MAX_ROOMS {
-            return Err("full");
+            return None;
         }
-        let code = (0..50).map(|_| room::new_code()).find(|c| !rooms.contains_key(c)).ok_or("full")?;
-        let room = Room::open::<G>(code.clone(), self.announce.clone(), self.keep.clone(), self.seed);
+        let code = (0..50).map(|_| room::new_code()).find(|c| !rooms.contains_key(c))?;
+        let room = Room::open::<G>(code.clone(), self.announce.clone(), self.keep.clone(), self.seed, kept);
         rooms.insert(code, room.clone());
-        Ok(room)
+        Some(room)
+    }
+
+    /// A room for people who have agreed to play together, and its code: it waits a minute for the first of them. Called from
+    /// within a tokio runtime, as the room is a task.
+    pub fn reserve(&self) -> Option<String> {
+        let mut rooms = self.rooms();
+        rooms.retain(|_, r| !r.is_over());
+        self.open(&mut rooms, true).map(|r| r.summary().code)
     }
 }
 

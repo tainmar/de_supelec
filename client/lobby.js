@@ -14,7 +14,7 @@ import { Deeds } from './answers.js';
 import { Link } from './link.js';
 import { asked } from './games/index.js';
 import { Back, setAddress, Version } from './page.js';
-import { $, CT, params, quality, S, saveSettings, settings, SPEC, store, T, visit } from './state.js';
+import { $, CT, params, quality, S, saveSettings, serverNow, settings, SPEC, store, T, visit } from './state.js';
 import {
   applyQuality, audio, camera, drawAtLevel, hud, labels, people, radar, renderer, resolution, scene, sharpness,
   utility,
@@ -108,36 +108,46 @@ export const useLobby = () => {
 
 
 // Someone starts a game: offers everyone else to join it. With the mouse captured, by pressing J.
-export let notice = null, noticeTimer = 0; // { code, sure }
+export let notice = null, noticeTimer = 0; // { code, sure }, with game for a mini-game; { from }: somebody proposes one to this player alone
 
 export function onNewGame(m) {
-  if (!Object.hasOwn(MAPS, m.map)) return;
+  if (!Object.hasOwn(MAPS, m.map) || notice?.from) return;
   notice = { code: m.code, sure: false };
   $('noticeName').textContent = m.n;
   showNotice(`lance une partie de Counter-Supélec (${MAPS[m.map].name})`);
 }
 export function onNewPlay(m) {
   const what = S.games.news?.(m);
-  if (!what) return;
+  if (!what || notice?.from) return;
   notice = { game: m.g, code: m.code, sure: false };
   $('noticeName').textContent = m.n;
   showNotice(what);
 }
-function showNotice(what) {
+function showNotice(what, ms = 15000) {
   $('noticeWhat').textContent = what;
   labelNotice();
   $('gameNotice').classList.remove('hidden');
   audio.notice();
   clearTimeout(noticeTimer);
-  noticeTimer = setTimeout(hideNotice, 15000);
+  noticeTimer = setTimeout(hideNotice, ms);
 }
-function labelNotice() { $('noticeJoin').textContent = (notice.sure ? 'Quitter mon match ?' : 'Rejoindre') + (S.touch ? '' : ' (J)'); }
+function labelNotice() { $('noticeJoin').textContent = (notice.from ? 'Accepter' : notice.sure ? 'Quitter mon match ?' : 'Rejoindre') + (S.touch ? '' : ' (J)'); }
 export function hideNotice() {
   notice = null;
   clearTimeout(noticeTimer);
   $('gameNotice').classList.add('hidden');
 }
+// The cross: whoever proposed a game is told, and does not wait for nothing.
+function closeNotice() {
+  if (notice?.from) sendSurely({ t: 'answer', p: notice.from });
+  hideNotice();
+}
 export function joinNotice() {
+  if (notice.from) {
+    sendSurely({ t: 'answer', p: notice.from, yes: true });
+    hideNotice();
+    return;
+  }
   if (!S.stroll && S.team !== SPEC && !notice.sure) { // leaving a match takes a second press
     notice.sure = true;
     labelNotice();
@@ -145,6 +155,10 @@ export function joinNotice() {
   }
   const { code, game } = notice;
   hideNotice();
+  goPlay(game, code);
+}
+// To a mini-game, or without one to a match of the old computer.
+function goPlay(game, code) {
   if (S.chatOpen) closeChat(false);
   if (game && S.stroll && S.mapId === 'campus') { S.games.play(game, code); return; }
   if (game) { // the mini-games are on the campus of Gif
@@ -161,6 +175,66 @@ export function joinNotice() {
   keys.clear();
   showScreen('pcMenu'); // shows the loading, or why one cannot enter
   connect('join');
+}
+
+// Who is there, and the games they propose to one another: crates/server/src/offers.rs.
+let waiting = null; // whom this player has asked
+const gamesToOffer = () => [['cs', 'un Counter'], ...[...S.games.all].filter(([, g]) => g.offer).map(([name, g]) => [name, g.offer])];
+const offerOf = (game) => gamesToOffer().find(([name]) => name === game)?.[1];
+
+export function refreshPresent() {
+  const others = S.roster.size - 1;
+  $('presentBadge').textContent = others > 0 ? others : '';
+  $('presentCount').textContent = others > 0 ? `${others} autre${others > 1 ? 's' : ''} personne${others > 1 ? 's' : ''} ici` : 'Personne d’autre ici';
+  if ($('presentMenu').classList.contains('hidden')) return;
+  const people = [...S.roster.values()].map(({ id, name, look, away, doing }) => {
+    const me = id === S.myId;
+    return { id, name, look, me, free: !away && !doing, note: me ? 'c’est toi' : doing ? S.games.get(doing)?.doing ?? 'est en train de jouer' : away ? 'absent pour le moment' : 'se promène' };
+  }).sort((a, b) => a.me - b.me || b.free - a.free || a.name.localeCompare(b.name));
+  import('./present.js').then(({ drawPresent }) => drawPresent({ people, games: gamesToOffer(), waiting, propose }), () => { $('presentAbout').textContent = 'La liste ne répond pas pour le moment.'; });
+}
+export function openPresent() {
+  unlockPointer();
+  keys.clear();
+  showScreen('presentMenu');
+  refreshPresent();
+}
+function propose(id, game) {
+  waiting = id;
+  sendSurely({ t: 'offer', p: id, g: game });
+  refreshPresent();
+}
+
+export function onOffer(ev) {
+  const what = offerOf(ev.g), left = ev.until - serverNow();
+  if (!what || left < 1000) return;
+  notice = { from: ev.p, sure: false };
+  $('noticeName').textContent = ev.n;
+  showNotice(`te propose ${what}`, left);
+}
+export function onUnoffer(ev) { if (notice?.from === ev.p) hideNotice(); }
+const BECAME = {
+  sent: (n) => `C’est proposé à ${n}`, no: (n) => `${n} ne peut pas pour le moment`, late: (n) => `${n} n’a pas répondu`, busy: (n) => `${n} est déjà pris ailleurs`,
+  gone: (n) => `${n} n’est plus sur le campus`, away: (n) => `${n} est absent pour le moment`, soon: (n) => `Tu viens de demander à ${n} : laisse-lui une minute`, full: () => 'Plus de place pour une nouvelle partie. Réessaie dans un instant',
+};
+export function onOffered(ev) {
+  if (ev.k !== 'sent') waiting = null;
+  if (Object.hasOwn(BECAME, ev.k)) toast(BECAME[ev.k](ev.n), 3500);
+  refreshPresent();
+}
+// Both have said yes. Whoever does something else meanwhile is not taken away from it.
+export function onMatch(ev) {
+  const game = ev.g === 'cs' ? undefined : ev.g;
+  waiting = null;
+  if (S.games.playing || quests.writing) {
+    notice = { game, code: ev.code, sure: false };
+    $('noticeName').textContent = ev.n;
+    showNotice(`t’attend pour ${offerOf(ev.g)}`, 45000);
+    return;
+  }
+  toast(`C’est parti avec ${ev.n} !`, 3500);
+  if (anyMenuOpen()) closeMenus();
+  goPlay(game, ev.code);
 }
 
 // Which place one walks in, or goes back to. A reload stays there: the address says so (/?rennes).
@@ -318,6 +392,7 @@ function resetGameState() {
   if (S.bombMesh) { scene.remove(S.bombMesh); S.bombMesh = null; }
   if (S.self) { scene.remove(S.self.root); S.self = null; }
   if (S.ownBody) { scene.remove(S.ownBody.root); S.ownBody = null; }
+  waiting = null;
   guide.leave(); answers.close(); people.clear(); labels.clear(); S.person = null; S.stroll = false; S.meals.clear(); S.slice?.update(camera, null);
   document.documentElement.classList.remove('campus', 'eyes');
   S.pred = null; S.pending = []; S.snaps = []; S.roster.clear(); S.game = null;
@@ -348,7 +423,7 @@ export const back = new Back(() => {
   return true;
 });
 
-const MENUS = ['lobby', 'pcMenu', 'teamMenu', 'buyMenu', 'pauseMenu', 'questMenu', 'ranksMenu', 'examMenu', 'projectionMenu', 'listsMenu'];
+const MENUS = ['lobby', 'pcMenu', 'teamMenu', 'buyMenu', 'pauseMenu', 'questMenu', 'presentMenu', 'ranksMenu', 'examMenu', 'projectionMenu', 'listsMenu'];
 // A second tap in the same place as the one that opened them would begin a match, or an exam, that nobody has read the name of.
 const TWICE = 600, SAME = 40; // ms, px
 let opened = null; // { at, x, y }: when a menu came up, and where the last finger was
@@ -374,12 +449,12 @@ export function updateClickToPlay() {
   document.documentElement.classList.toggle('playing', S.connected && inGame());
 }
 
-export function toast(text) {
+export function toast(text, ms = 1800) {
   const t = $('toast');
   t.textContent = text;
   t.classList.add('show');
   clearTimeout(toast._t);
-  toast._t = setTimeout(() => t.classList.remove('show'), 1800);
+  toast._t = setTimeout(() => t.classList.remove('show'), ms);
 }
 
 export async function copyInvite(url = inviteUrl(), text = 'Rejoins ma partie de_supelec') {
@@ -499,7 +574,7 @@ export function startLobby(load) {
   document.addEventListener('visibilitychange', useLobby);
   refreshRooms();
   onTap($('noticeJoin'), joinNotice);
-  onTap($('noticeClose'), hideNotice);
+  onTap($('noticeClose'), closeNotice);
   chooseCampus(campus);
   $('toGif').addEventListener('click', () => { chooseCampus('campus'); setAddress(homeAddress()); });
   for (const id of ['game', 'cut', 'gameNotice', 'chat', 'guideHint']) banner.observe($(id));
@@ -538,6 +613,9 @@ export function startLobby(load) {
     closeMenus();
   });
   $('projectionClose').addEventListener('click', closeMenus);
+  $('presentBtn').addEventListener('click', openPresent);
+  $('presentClose').addEventListener('click', closeMenus);
+  $('presentShare').addEventListener('click', () => copyInvite(location.origin + homeAddress(), 'Rejoins-moi sur le campus de Supélec'));
   $('questBtn').addEventListener('click', () => showScreen('questMenu'));
   for (const b of document.querySelectorAll('.ranksBtn')) b.addEventListener('click', () => {
     showScreen('ranksMenu');

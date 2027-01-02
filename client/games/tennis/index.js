@@ -13,6 +13,7 @@ const SEEN = 1500;         // from the middle of the court, to see the star at a
 const AGAIN = 10000;       // ms before asking again for a file that did not come
 
 export default class Tennis {
+  doing = 'sert au tennis';
   awaits = 'la star du campus t’attend sur le court de tennis';
   opening = false;
   court = null;

@@ -962,6 +962,67 @@ export const SCENARIOS = {
     } finally { other.close(); }
   },
 
+  // Who else is there, and a game proposed to them, then by them: both arrive in the same one.
+  async propose(phone, { shot }) {
+    await phone.enter('Alice');
+    await phone.settle();
+    const url = phone.server.url.replace('http', 'ws'), word = () => text(phone, '#toast');
+    const bob = new WebSocket(url + '/ws'), heard = [], say = (m) => bob.send(JSON.stringify(m));
+    bob.on('message', (d) => { const m = JSON.parse(d); if (m.t === 'welcome') bob.id = m.id; heard.push(...m.pev ?? []); });
+    const learns = async (e) => { for (let i = 0; i < 200; i++) { const at = heard.findIndex((x) => x.e === e); if (at >= 0) return heard.splice(at, 1)[0]; await phone.frames(2); } throw new Error(`Bob waits for ${e}`); };
+    const list = (what) => phone.until((w) => document.getElementById('presentList').textContent.includes(w), { seconds: 10, arg: what });
+    const open = new Promise((ok) => { bob.on('open', ok); });
+    try {
+      assert.ok(!await phone.visible('#presentBadge'), 'nobody else yet');
+      await phone.tap('.t-present');
+      await list('c’est toi');
+      assert.match(await text(phone, '#presentAbout'), /^Personne d’autre/);
+      await phone.tap('#presentClose');
+      await open;
+      say({ t: 'campus', name: 'Bob', look: 'etudiant1' });
+      await phone.until(() => document.getElementById('presentBadge').textContent === '1', { seconds: 10 });
+      await phone.frames(2, 16, { drawn: true }); await shot('somebody is there');
+      await phone.tap('.t-present');
+      await list('Bob');
+      await phone.tap('#presentList .who button');
+      for (const [width, height] of [[667, 375], [844, 390]]) {
+        await phone.page.setViewportSize({ width, height }); await sleep(200); await phone.frames(3);
+        assert.deepEqual(await misplaced(phone, '#presentMenu'), [], `at ${width}x${height}`);
+        await shot(`who is there ${width}x${height}`);
+      }
+      const alice = await phone.page.evaluate(() => window.__S.myId);
+      await phone.tap('#presentList .games button:first-child'); // a Counter, which Bob does not want
+      assert.equal((await learns('offer')).g, 'cs');
+      await list('on attend la réponse');
+      say({ t: 'answer', p: alice });
+      await phone.until(() => /Bob ne peut pas/.test(document.getElementById('toast').textContent), { seconds: 5 });
+      await phone.tap('#presentClose');
+
+      say({ t: 'offer', p: alice, g: 'relais' });
+      await phone.until(() => document.getElementById('gameNotice').checkVisibility(), { seconds: 5 });
+      assert.equal(await text(phone, '#gameNotice'), 'Bob te propose un Trophée Ricard\nAccepter\n✕');
+      await phone.frames(2, 16, { drawn: true }); await shot('an offer');
+      await phone.tap('#noticeJoin');
+      const { code, n } = await learns('match');
+      assert.equal(n, 'Alice');
+      assert.match(await word(), /^C’est parti avec Bob/);
+      await phone.until((code) => window.__S.games.get('relais').visit?.race?.code === code, { seconds: 60, arg: code });
+      await phone.until(() => window.__S.games.playing, { seconds: 30 });
+      say({ t: 'offer', p: alice, g: 'cs' });
+      for (let k; k !== 'busy';) ({ k } = await learns('offered')); // whoever plays is left alone
+      await phone.page.evaluate(() => { window.__S.games.leave(); });
+      await phone.frames(20);
+
+      await sleep(100);
+      say({ t: 'offer', p: alice, g: 'cs' });
+      await phone.until(() => document.getElementById('gameNotice').checkVisibility(), { seconds: 5 });
+      await phone.tap('#noticeJoin');
+      const match = await learns('match');
+      await phone.until((code) => window.__S.code === code && window.__S.mapReady && !document.getElementById('teamMenu').classList.contains('hidden'), { seconds: 120, arg: match.code });
+      await shot('in the same match');
+    } finally { bob.close(); }
+  },
+
   // Two quick taps on the button of the moment open what it says: the second one does not press what has just come under the thumb.
   async twice(phone, { shot }) {
     await phone.enter('Camille');

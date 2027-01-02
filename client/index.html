@@ -48,6 +48,7 @@
     <canvas id="plan" class="hidden"></canvas>
     <div id="roomBadge"></div>
     <div id="questHint"><span id="questCount"></span><span class="mouse-only"> (O)</span></div>
+    <div id="presentHint"><span id="presentCount"></span> (Tab)</div>
     <div id="netinfo"></div>
 
     <div id="killfeed"></div>
@@ -94,6 +95,7 @@
       <g id="f-tackle"><path d="M5 3v14h15c0-2.8-2-3.8-5-4.4L11 11V3M7 17v3.5M12 17v3.5M17 17v3.5"/></g>
       <g id="f-press"><path d="M12 2.5V9M9 6l3 3 3-3M12 21.5V15M9 18l3-3 3 3M2.5 12H8M21.5 12H16"/></g>
       <g id="f-slide"><circle cx="6" cy="6" r="2.2"/><path d="M7.5 10.5l4 4.5 9 1M11.5 15L5 16M3 20.5h18"/></g>
+      <g id="i-people"><circle cx="9" cy="7.5" r="3.5"/><path d="M2.5 20c0-4.5 2.5-7 6.5-7s6.5 2.5 6.5 7M15.5 4.4a3.5 3.5 0 0 1 0 6.2M18 13.6c2.3.9 3.5 3.2 3.5 6.4"/></g>
       <g id="i-chat"><path d="M4 5h16v11H11l-5 4v-4H4z"/></g>
       <g id="i-quest"><path d="M6 21V4M6 5h12l-3 4 3 4H6"/></g>
       <g id="i-buy"><path d="M3 4h3l2.5 11h10L21 7H7"/><circle cx="10" cy="19.5" r="1.5"/><circle cx="17" cy="19.5" r="1.5"/></g>
@@ -107,6 +109,7 @@
   <div id="touchPad">
     <button class="tb t-menu" data-t="menu" aria-label="Menu"><svg viewBox="0 0 24 24"><use href="#i-menu"/></svg></button>
     <button class="tb t-score" data-t="score" aria-label="Scores"><svg viewBox="0 0 24 24"><use href="#i-score"/></svg></button>
+    <button class="tb t-present" data-t="present" aria-label="Qui est là ?"><svg viewBox="0 0 24 24"><use href="#i-people"/></svg><b id="presentBadge"></b></button>
     <button class="t-map" data-t="map" aria-label="Plan"></button>
     <button class="tb t-chat" data-t="chat" aria-label="Chat"><svg viewBox="0 0 24 24"><use href="#i-chat"/></svg></button>
     <button class="tb t-quests" data-t="quests" aria-label="Missions"><svg viewBox="0 0 24 24"><use href="#i-quest"/></svg></button>
@@ -267,6 +270,17 @@
       <button id="ranksClose" class="primary">Fermer</button>
     </div>
   </div>
+  <div id="presentMenu" class="screen hidden">
+    <div class="panel">
+      <h2>Qui est là ?</h2>
+      <p id="presentAbout" class="hint"></p>
+      <ul id="presentList"></ul>
+      <div class="row">
+        <button id="presentShare">Inviter quelqu’un sur le campus</button>
+        <button id="presentClose" class="primary">Fermer</button>
+      </div>
+    </div>
+  </div>
   <div id="projectionMenu" class="screen hidden">
     <div class="panel">
       <div class="slide"><canvas id="projection" width="2560" height="720" role="img" aria-label="Électrisation main à main. Sous 230 V efficaces, une résistance de 1 000 ohms laisse passer 230 mA. En une seconde, les 52,9 joules dissipés augmentent la température moyenne du modèle de 0,00025 degré. Risque de fibrillation ventriculaire et de brûlures locales."></canvas></div>
@@ -308,6 +322,7 @@
       <h2>Pause</h2>
       <button id="resumeBtn" class="primary">Reprendre</button>
       <button id="unstuckBtn">Je suis coincé : me débloquer</button>
+      <button id="presentBtn" class="campus-only">Qui est là ?</button>
       <button id="questBtn">Missions</button>
       <button class="ranksBtn with-accounts">Classements</button>
       <button id="pauseTeamBtn" class="cs-only">Changer d’équipe</button>

@@ -11,6 +11,11 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::time::MissedTickBehavior;
 
+/// Seconds that a room stays open without anybody: once they have left, and before the first one when it is kept for them. A
+/// phone has the files of the game to fetch first.
+const LEFT: u32 = 5;
+const ON_THEIR_WAY: u32 = 60;
+
 const LETTERS: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
 /// The rules of a mini-game, as its room sees them. A place (`slot`) is where one person plays, from 0 to `SEATS` - 1. The
@@ -125,20 +130,27 @@ pub enum ToRoom {
 pub struct Room {
     to: mpsc::Sender<ToRoom>,
     summary: Arc<Mutex<Summary>>,
+    /// opened for people who are on their way
+    kept: bool,
 }
 
 impl Room {
-    /// seed: for the tests, see Rooms::by_hand.
-    pub fn open<G: Game>(code: String, announce: Announce, keep: Keep, seed: Option<u64>) -> Room {
+    /// seed: for the tests, see Rooms::by_hand. kept: for people who are on their way.
+    pub fn open<G: Game>(code: String, announce: Announce, keep: Keep, seed: Option<u64>, kept: bool) -> Room {
         let (to, inbox) = mpsc::channel(1024);
         let summary = Summary { code, host: String::new(), players: 0, max: G::SEATS, score: [0, 0], from: None };
         let summary = Arc::new(Mutex::new(summary));
-        tokio::spawn(Live::<G>::new(summary.clone(), announce, keep, seed).run(inbox));
-        Room { to, summary }
+        tokio::spawn(Live::<G>::new(summary.clone(), announce, keep, seed).run(inbox, if kept { ON_THEIR_WAY } else { LEFT }));
+        Room { to, summary, kept }
     }
 
     pub async fn send(&self, m: ToRoom) -> Result<(), ()> {
         self.to.send(m).await.map_err(|_| ())
+    }
+
+    /// Nobody is there yet, and it is not for whoever passes by.
+    pub fn is_kept(&self) -> bool {
+        self.kept && self.summary().players == 0
     }
 
     pub fn is_over(&self) -> bool {
@@ -219,7 +231,8 @@ impl<G: Game> Live<G> {
         }
     }
 
-    async fn run(mut self, mut inbox: mpsc::Receiver<ToRoom>) {
+    /// wait: how many seconds for the first one.
+    async fn run(mut self, mut inbox: mpsc::Receiver<ToRoom>, mut wait: u32) {
         let mut clock = tokio::time::interval(Duration::from_nanos(1_000_000_000 / G::RATE as u64));
         // after a hiccup, catch up a little and forget the rest
         clock.set_missed_tick_behavior(MissedTickBehavior::Burst);
@@ -237,8 +250,8 @@ impl<G: Game> Live<G> {
                     }
                     self.tick();
                     // nobody plays: the game ends, and those who watch go back to an empty place
-                    empty = if self.players() == 0 { empty + 1 } else { 0 };
-                    if empty > 5 * G::RATE {
+                    (empty, wait) = if self.players() == 0 { (empty + 1, wait) } else { (0, LEFT) };
+                    if empty > wait * G::RATE {
                         return;
                     }
                 }

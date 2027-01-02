@@ -31,7 +31,7 @@ The library of movements has nobody on the ground. The five poses are made in `t
 
 From a pose on the ground straight to standing, the whole body went up like a plank. In between there is now a squat (`squat`, half a second), and whoever arrives sits first and only lies down later. The server keeps them where they are meanwhile (`TURNS`, `GETS_UP` in `crates/server/src/people.rs`).
 
-Seen from behind the player, somebody who sits was hidden by the player's back. While one speaks to them, on the ground or on a chair, the camera comes beside the shoulder and looks a little down (`client/chase.js`).
+Seen from behind the player, somebody who sits was hidden by the player's back. While one speaks to them, on the ground or on a chair, the camera comes beside the shoulder and looks a little down (`client/chase.js`). It goes by where the player looks, never by what the camera sees: the first version came closer, lost sight of whoever sat, stepped back, saw them, and trembled. Whoever goes round them gets the other shoulder (« the camera makes up its mind once » in `test/chase.test.mjs`).
 
 The shadow on the ground was drawn for somebody who stands: two legs and seventy units high, behind people who sat. For those on the ground it now follows nine of their joints (`poseShadow` in `client/render/evening.js`), for the same shader and no more triangles. Chairs keep the other one: under a table, or in the steps of a lecture theatre, nobody sees it.
 

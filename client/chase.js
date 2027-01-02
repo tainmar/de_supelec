@@ -18,7 +18,7 @@ function roomBehind(world, b, forward, right, l) {
 
 export class ChaseCamera {
   constructor() { this.reset(); }
-  reset() { this.far = BACK; this.low = this.tilt = 0; this.hand = 1; }
+  reset() { this.far = BACK; this.low = this.tilt = 0; this.near = false; this.hand = this.shoulder = 1; }
 
   // eye: of the player, in game units. to: where somebody is who sits, and to whom they speak. Returns where the camera is;
   // this.far tells how far behind, this.tilt how much more it looks down.
@@ -26,9 +26,15 @@ export class ChaseCamera {
     const { forward, right } = angleVectors(pitch, yaw);
     // the shoulder first, or the camera could start on the other side of a wall
     const up = go(world, eye, [0, 0, 1], UP), a = [eye[0], eye[1], eye[2] + up];
-    // over the shoulder on their side, and it stays there as long as the conversation
-    if (to && this.low < 0.02) this.hand = (to[0] - eye[0]) * right[0] + (to[1] - eye[1]) * right[1] < -0.25 * Math.hypot(to[0] - eye[0], to[1] - eye[1]) ? -1 : 1;
-    this.low += ((to ? 1 : 0) - this.low) * (1 - Math.exp(-dt * 4));
+    const [x, y] = to ? [to[0] - eye[0], to[1] - eye[1]] : [0, 0], d = Math.hypot(x, y) || 1, aside = (x * right[0] + y * right[1]) / d, ahead = (y * right[0] - x * right[1]) / d;
+    // Only while one looks towards them. This goes by the player, never by what the camera sees: it would come closer, lose sight of
+    // them, step back, see them, and tremble.
+    this.near = !!to && ahead > (this.near ? 0 : 0.3);
+    // over the shoulder on their side, and over the other one for whoever goes round them
+    if (this.low < 0.02) this.hand = this.shoulder = 1;
+    if (this.near && aside * this.shoulder < -0.25) { this.shoulder = -this.shoulder; if (this.low < 0.02) this.hand = this.shoulder; }
+    this.hand += (this.shoulder - this.hand) * (1 - Math.exp(-dt * 4));
+    this.low += ((this.near ? 1 : 0) - this.low) * (1 - Math.exp(-dt * 4));
     this.tilt = DOWN * this.low;
     const wide = SIDE + (ASIDE_OF * this.hand - SIDE) * this.low, across = right.map((v) => v * Math.sign(wide));
     const side = go(world, a, across, Math.abs(wide)), b = a.map((v, i) => v + across[i] * side);

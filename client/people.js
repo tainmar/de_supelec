@@ -255,7 +255,7 @@ export class PeopleView {
   // Whether somebody is speaking to this player, or has just finished.
   talking(now) { return !!this.mine && now < this.all.get(this.mine.two[0])?.speaks; }
   // Where they are, when they sit: the player's own back would hide them.
-  talkingLow(now) { const p = this.talking(now) && this.all.get(this.mine.two[0]); return p?.pos && p.shown && heights(p.act) !== UPRIGHT ? p.pos : null; }
+  talkingLow(now) { const p = this.talking(now) && this.all.get(this.mine.two[0]); return p?.pos && heights(p.act) !== UPRIGHT ? p.pos : null; }
 
   // Nobody says anything any more.
   silence() { this.mine = null; for (const p of this.all.values()) if (p.story) this.hush(p.id); }

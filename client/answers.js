@@ -29,14 +29,15 @@ export class Answers {
   }
 
   // Somebody speaks. The ms that their bubble stays when it is the question; whoever says anything else no longer waits for an answer.
-  says(n, text, now) {
-    if (this.asked?.n !== n) return null;
+  // mine: it is said to this player. What they tell a friend beside them leaves the question as it is.
+  says(n, text, now, mine = true) {
+    if (!mine || this.asked?.n !== n) return null;
     if (this.asked.s === text) return this.asked.until - now;
     this.close();
     return null;
   }
 
-  // Somebody else spoke to them, or they ran away: no answer is expected any more.
+  // One spoke to somebody else, or they ran away: no answer is expected any more.
   letGo(n) { if (this.asked?.n === n) this.close(); }
 
   // Each picture. me: where one is; them: where the one who asks is, if they are to be seen. busy: something else is on the screen

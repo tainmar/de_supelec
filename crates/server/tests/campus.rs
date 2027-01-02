@@ -210,12 +210,16 @@ fn one_press_is_enough_to_hear_it_all_and_another_does_not_cut_it() {
     assert_eq!(&lines, story, "from the first line to the last");
     assert_eq!(bob.events("ev", "say").into_iter().filter(|e| *e == heard).count(), 1, "whoever is beside them hears the same");
     // a line is read in two seconds at least: they are still at it
-    for who in [a, b, a] {
-        r.seconds(0.4);
+    for who in [a, b, a, b] {
+        r.seconds(0.3);
         r.say(who, json!({ "t": "talk", "n": id }));
     }
     r.steps(4);
-    assert_eq!(spoken(&alice, id), [story[0].clone()], "nothing else before the end of it");
+    let to = |ear: &Ear, who: u32| ear.events("ev", "say").into_iter().filter(|e| e["to"] == who).collect::<Vec<_>>();
+    assert_eq!(to(&alice, a), std::slice::from_ref(&heard), "nothing else before the end of it");
+    let his = to(&bob, b);
+    assert_eq!(his.len(), 1, "her friend has his own, without waiting for the end of hers: {his:?}");
+    assert_ne!(his[0]["s"], heard["s"]);
 }
 
 #[test]

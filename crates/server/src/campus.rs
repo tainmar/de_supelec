@@ -127,6 +127,7 @@ impl Room {
         if let (Some(campus), Some(p)) = (&mut self.campus, self.players.get(&id)) {
             campus.people.met.retain(|(player, _), _| self.players.contains_key(player));
             campus.people.visits.retain(|player, _| self.players.contains_key(player));
+            campus.people.all.iter_mut().for_each(|p| p.with.retain(|player, _| self.players.contains_key(player)));
             let before = campus.people.question_to(id).map(|q| q.until);
             let news = campus.people.news_of(id);
             campus.people.talk(id, to, p.sim.origin);

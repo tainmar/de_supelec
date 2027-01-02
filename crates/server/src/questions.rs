@@ -152,19 +152,17 @@ impl People {
         let visit = self.visits.entry(player).or_default();
         visit.asked.insert(k);
         visit.pending = Some(Pending { person: i, question, until });
-        self.wait_for(i, until);
+        self.all[i].stay_for(player, 0.0, until);
         self.say(i, &question.ask);
         true
     }
 
-    /// This player speaks to this student: what either was waiting for is off. They would rather talk of something else.
-    pub(crate) fn drop_questions(&mut self, player: u32, i: usize) {
-        let mut left = vec![];
-        for (id, visit) in &mut self.visits {
-            left.extend(visit.pending.take_if(|p| *id == player || p.person == i).map(|p| (*id, p.person)));
-        }
-        left.iter().filter(|(_, j)| *j != i).for_each(|(_, j)| self.wait_for(*j, 0.0));
-        self.let_go.extend(left);
+    /// This player speaks to somebody: nobody waits for their answer any more. They would rather talk of something else.
+    /// What another player was asked is between the two of them.
+    pub(crate) fn drop_questions(&mut self, player: u32) {
+        let Some(asked) = self.visits.get_mut(&player).and_then(|v| v.pending.take()) else { return };
+        self.all[asked.person].leave_be(player);
+        self.let_go.push((player, asked.person));
     }
 
     /// The choice of a player, whose middle is at `o`, among those of the question that this person has just asked them.
@@ -187,7 +185,8 @@ impl People {
             Some(line) => visit.later.insert(person, line),
             None => visit.later.remove(&person),
         };
-        self.tells(person, &choice.then);
+        self.all[person].turn_to(o);
+        self.tells(player, person, &choice.then);
     }
 
     /// Whoever walks away is let go. Whoever only stands there is told something, and that is all.
@@ -203,7 +202,7 @@ impl People {
         visit.pending = None;
         self.let_go.push((player, i));
         if !busy {
-            self.wait_for(i, 0.0);
+            self.all[i].leave_be(player);
             if late {
                 self.speak(i, &self.town.book.silence);
             }

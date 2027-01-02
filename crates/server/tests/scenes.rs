@@ -196,6 +196,22 @@ fn a_question_waits_for_whoever_went_to_somebody_else_without_a_word() {
 }
 
 #[test]
+fn they_wait_for_the_answer_of_a_friend_when_one_has_finished_or_left() {
+    let mut r = seeded_room("campus", 1);
+    let (alice, bob) = (Visitor::new(&mut r), Visitor::new(&mut r));
+    let waits = |r: &Room, n: &Value| r.campus.as_ref().unwrap().people.all[n.as_u64().unwrap() as usize - 1].stays(r.time);
+    let question = alice.goes_to(&mut r, "L’ancien");
+    bob.goes_to(&mut r, "L’ancien");
+    r.say(bob.id, json!({ "t": "bye" }));
+    r.seconds(20.0);
+    assert!(waits(&r, &question["n"]), "she is still thinking");
+    alice.says(&mut r, &question, "C’était comment");
+    r.say(alice.id, json!({ "t": "bye" }));
+    r.steps(2);
+    assert!(!waits(&r, &question["n"]));
+}
+
+#[test]
 fn only_an_answer_that_was_offered_counts_and_only_from_whoever_was_asked() {
     let mut r = seeded_room("campus", 1);
     let (alice, bob) = (Visitor::new(&mut r), Visitor::new(&mut r));

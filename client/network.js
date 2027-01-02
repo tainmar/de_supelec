@@ -344,9 +344,11 @@ function handleEvent(ev, priv = false, late = 0) {
     case 'unoffer': onUnoffer(ev); break;
     case 'offered': onOffered(ev); break;
     case 'match': onMatch(ev); break;
-    case 'say':
-      people.say(ev.n, ev.s, { then: ev.then, other: ev.with ?? null, stays: answers.says(ev.n, ev.s, performance.now()), mine: ev.to === S.myId });
+    case 'say': {
+      const mine = ev.to === S.myId;
+      people.say(ev.n, ev.s, { then: ev.then, other: ev.with ?? null, stays: answers.says(ev.n, ev.s, performance.now(), mine), mine });
       break;
+    }
     case 'scene': people.silence(); facing.play(ev, people.all.get(ev.n), performance.now()); memory.keep(ev.k); break;
     case 'news': people.haveNews(ev.n); quests.told(ev.q); break;
     case 'letgo': answers.letGo(ev.n); people.hush(ev.n); break;

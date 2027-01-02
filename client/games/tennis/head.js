@@ -145,6 +145,20 @@ function* drawFace() {
   return picture;
 }
 
+// From afar the picture goes into the colours of the corners: whoever only walks by has neither a picture to send nor a program
+// to compile for it.
+const SMALL = 16;
+function takeColours(geo, { image }) {
+  const w = image.width / SMALL, h = image.height / SMALL, { data } = canvas(w, h, (of) => of.drawImage(image, 0, 0, w, h)).image.getContext('2d').getImageData(0, 0, w, h);
+  const { uv, color } = geo.attributes, c = new THREE.Color();
+  for (let i = 0; i < uv.count; i++) {
+    const at = 4 * (Math.min(h - 1, Math.floor((1 - uv.getY(i)) * h)) * w + Math.min(w - 1, Math.floor(uv.getX(i) * w)));
+    c.setRGB(data[at] / 255, data[at + 1] / 255, data[at + 2] / 255, THREE.SRGBColorSpace);
+    color.setXYZ(i, color.getX(i) * c.r, color.getY(i) * c.g, color.getZ(i) * c.b);
+  }
+  geo.deleteAttribute('uv');
+}
+
 const SKIN = new THREE.Color('#a0663f');
 function* skin(fine) {
   const NU = fine ? 116 : 46, NV = fine ? 112 : 44, at = [], normals = [], colors = [], uv = [], faces = [], c = new THREE.Color(), beard = new THREE.Color('#5b3a2c'), red = new THREE.Color('#a8583c');
@@ -339,7 +353,9 @@ export function* sculpt() {
   for (const fine of [true, false]) {
     const one = new THREE.Group();
     const add = (geo, of) => one.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, ...of })));
-    add(yield* skin(fine), { map, roughness: 0.62 }); yield;
+    const face = yield* skin(fine); yield;
+    if (!fine) takeColours(face, map);
+    add(face, { map: fine ? map : null, roughness: 0.62 }); yield;
     const parts = yield* eyes(fine); yield;
     for (const s of [-1, 1]) parts.push(plain(ear(s, fine)));
     yield;

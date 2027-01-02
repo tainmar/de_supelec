@@ -148,3 +148,25 @@ test('away from the campus, a game that is not set up is asked nothing', async (
   games.dispose();
   assert.ok(!games.hides('ROOM', 7) && !games.clears([0, 0, 0]));
 });
+
+test('a game says what it is from the moment it opens, and both end when one is expected elsewhere', async () => {
+  class Slow extends Darts { play() { this.opening = true; } end(reason) { super.end(reason); this.opening = false; } }
+  const { html, host } = page(), games = new Games(host, list({ darts: Darts, slow: Slow }));
+  await games.ready;
+  games.update(0.016);
+  assert.equal(games.doing, null);
+  await games.play('slow');
+  assert.equal(games.doing, 'slow');
+  assert.equal(games.near([0, 0, 0]), null, 'no button for another one meanwhile');
+  await games.play('darts');
+  assert.deepEqual([games.doing, games.get('slow').opening], ['darts', false], 'the last one chosen, alone');
+  games.stop();
+  await games.play('slow');
+  games.stop();
+  assert.deepEqual([games.doing, games.busy, games.get('slow').asked.at(-1)], [null, false, 'other']);
+  await games.play('darts');
+  assert.equal(games.doing, 'darts');
+  games.stop();
+  assert.deepEqual([games.doing, html.classList.all.has('minigame')], [null, false]);
+  games.dispose();
+});

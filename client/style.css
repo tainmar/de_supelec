@@ -341,10 +341,11 @@ html:not(.campus) .t-sprint { display: none; }
 }
 .t-action:hover:not(:disabled) { background: rgba(240, 185, 58, .88); }
 .t-action.down { background: #ffd06a; }
-.t-menu, .t-score, .t-chat, .t-buy { top: var(--Tp); width: 42px; height: 42px; border-radius: 10px; }
+.t-menu, .t-score, .t-present, .t-chat, .t-buy { top: var(--Tp); width: 42px; height: 42px; border-radius: 10px; }
 .t-menu { left: var(--L); }
-.t-score { left: calc(var(--L) + 50px); }
+.t-score, .t-present { left: calc(var(--L) + 50px); }
 .t-chat { left: calc(var(--L) + 100px); }
+html.campus .t-score, html:not(.campus) .t-present, html:not(.campus) .campus-only { display: none; }
 .t-buy { left: calc(var(--L) + 150px); border-color: #8fd48f; color: #8fd48f; }
 .t-drop { width: 40px; height: 40px; bottom: var(--B); border-radius: 10px; }
 /* spectating: aim and menus only */
@@ -476,7 +477,7 @@ html.touch #buyMenu #buyList .buyitem { min-height: 36px; }
 /* ------------------------------------------------ open campus */
 html.campus .cs-only, html.campus #topbar, html.campus #vitals, html.campus #moneyBox, html.campus #slots, html.campus #ammoBox, html.campus #killfeed, html.campus #roomBadge,
 html.campus:not(.eyes) #crosshair, html.campus .t-fire, html.campus .t-alt, html.campus .t-reload, html.campus .t-drop, html.campus .t-auto, html.campus .t-buy { display: none !important; }
-html.campus #netinfo { top: 242px; }
+html.campus #netinfo { top: 260px; }
 /* the map on the other side: one nearly always walks forward, and the stick climbs with the thumb to where it was */
 @media (orientation: landscape) { /* between the buttons and the map, above what the others say */
   html.touch.campus #gameNotice { max-width: min(560px, max(100vw - 240px, 260px)); }
@@ -581,6 +582,24 @@ html:has(.screen:not(.hidden)):has(#cut:not(.hidden)) #questDone { display: none
 #ranksBody small { display: block; color: var(--muted); }
 #ranksBody .me span { color: #8fd48f; }
 #lobby .ranksBtn { align-self: flex-start; }
+/* who is on the campus, and what to propose to them */
+#presentHint { position: absolute; top: 242px; left: 14px; color: var(--text); font-size: 12px; font-weight: 600; }
+html:not(.campus) #presentHint, html.touch #presentHint { display: none; }
+#presentBadge { position: absolute; right: -5px; top: -5px; min-width: 18px; padding: 0 4px; border-radius: 9px; background: var(--accent); color: #1b1404; font-size: 12px; line-height: 18px; text-align: center; }
+#presentBadge:empty { display: none; }
+#presentMenu .panel { width: min(540px, 100%); }
+#presentList { list-style: none; margin: 0; padding: 0; overflow: auto; }
+#presentList li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+#presentList .who { display: flex; align-items: center; gap: 10px; }
+#presentList i { flex: none; width: 40px; height: 40px; border-radius: 8px; background: rgba(255, 255, 255, .06) url(/client/assets/looks.webp) calc(var(--at) * 100% / (var(--many) - 1)) 0 / calc(var(--many) * 100%) auto no-repeat; }
+#presentList span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+#presentList small { display: block; color: var(--muted); font-size: 12px; }
+#presentList button { white-space: nowrap; }
+#presentList .me b { color: #8fd48f; }
+#presentList .games { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 0 4px; }
+html:has(#presentMenu:not(.hidden)) #toast { bottom: auto; top: calc(env(safe-area-inset-top, 0px) + 8px); } /* not over its buttons */
+html:has(#presentMenu:not(.hidden)):has(#gameNotice:not(.hidden)) #toast { top: 124px; } /* nor over the offer it speaks of */
+#presentMenu .row { flex-wrap: wrap; }
 .exampanel { width: min(720px, 100%); }
 #examBody { display: flex; flex-direction: column; gap: 14px; }
 /* the way out stays in sight under the long list of questions */

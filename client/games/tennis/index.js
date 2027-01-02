@@ -13,6 +13,7 @@ const SEEN = 1500;         // from the middle of the court, to see the star at a
 const AGAIN = 10000;       // ms before asking again for a file that did not come
 
 export default class Tennis {
+  doing = 'sert au tennis';
   awaits = 'la star du campus t’attend sur le court de tennis';
   opening = false;
   court = null;
@@ -43,7 +44,7 @@ export default class Tennis {
       console.warn('no tennis', e);
       if (turn === this.turn) this.game.toast('Le court de tennis est fermé pour le moment.');
     }
-    if (turn !== this.turn) return;
+    if (turn !== this.turn || !this.opening) return;
     this.opening = false;
     this.court?.play();
   }
@@ -54,7 +55,7 @@ export default class Tennis {
     else if (there && !this.coming && performance.now() - this.failed > AGAIN) this.load().catch((e) => console.warn('no tennis', e));
   }
 
-  end() { this.court?.stop(); }
+  end() { this.opening = false; this.court?.stop(); }
   score() { return this.court?.score() ?? null; }
   film(camera, dt) { this.court.film(camera, dt); }
   // What hides behind what is only known from where one can walk: the camera is too high, so somebody who stands below it.

@@ -27,7 +27,7 @@ The campus makes one of the class when the page opens, with no argument. Then:
 | `score()` | at any time, by the campus and the tests | `null` when one does not play; else `{ points: [one number per side], side: mine, over: whether it is finished }` |
 | `dispose()` | on leaving the campus, after `end('away')` if one was playing | leave nothing: see below. The same object gets `init` again at the next visit |
 
-What the campus reads besides. Only `playing`, `opening` and `play` are needed to be played at all. `playing`, `opening`, `news`, `awaits` and `walks` are read before `init` and away from the campus, so they are fields of the class; the rest is only asked of a game that is set up:
+What the campus reads besides. Only `playing`, `opening` and `play` are needed to be played at all. `playing`, `opening`, `news`, `awaits`, `offer`, `doing` and `walks` are read before `init` and away from the campus, so they are fields of the class; the rest is only asked of a game that is set up:
 
 | | |
 |---|---|
@@ -37,6 +37,8 @@ What the campus reads besides. Only `playing`, `opening` and `play` are needed t
 | `near(at)`, `label()` | whether one may start from this place of the campus (`[x, y, z]` in units), and what the button then says: « Jouer au foot » |
 | `news` | what the notice says when somebody else starts one: « lance un match de foot dans le Cratère… » |
 | `awaits` | what the lobby says to whoever came by an invitation: « le match de foot t’attend dans le Cratère » |
+| `offer` | how one proposes it to somebody in the list of who is there: « un match de foot ». Without it, it is not proposed: a game one plays alone. The server opens the room, see `reserve_with` in `crates/server/src/web.rs` |
+| `doing` | what that list says of whoever plays it: « joue au foot » |
 | `cut` | true while the game has lost its server: the campus shows « Reconnexion… » |
 | `walks` | true for a game played while walking: the campus keeps its camera, its controls and its screen |
 | `film(camera, dt)`, `ear`, `eye` | a camera of its own: place it each frame. `ear` is where one listens from, `eye` what the eye gets used to and where one stands to know what the walls hide: a place where one could walk, or the whole campus is drawn. Both default to the camera |
@@ -83,7 +85,7 @@ The server decides the result; the page shows it and, if the game needs it, play
 
 1. the rules in a crate without a clock nor a dependency, as `crates/football/`;
 2. a crate for its `Game`, and `pub type MyGame = Rooms<…>`;
-3. in `crates/server`, its router, its summary in `/health` and its announcement, beside those of football.
+3. in `crates/server`, its router, its summary in `/health`, its announcement and its line in `reserve_with`, beside those of football.
 
 **A game played in the room of the campus**, where everybody around sees it, needs neither a crate nor a connection of its own: `muscu/` is the example, with `crates/server/src/benchpress.rs`.
 

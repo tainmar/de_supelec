@@ -38,6 +38,8 @@ export class Games {
   get current() { for (const [name, g] of this.all) if (this.lent.has(name) && g.playing) return g; return null; }
   get playing() { return !!this.current; }
   get busy() { return this.playing || [...this.all.values()].some((g) => g.opening); }
+  // Its name, as soon as it opens: on a phone that takes seconds.
+  get doing() { for (const [name, g] of this.all) if (this.lent.has(name) && (g.playing || g.opening)) return name; return null; }
   // The game has the screen and the hands: the campus shows nothing of its own, and hears no key. Not so for a game
   // that is played while walking (walks).
   get taken() { const g = this.current; return !!g && !g.walks; }
@@ -86,6 +88,12 @@ export class Games {
   // The same, back to the campus.
   leave(reason = 'leave') { if (this.end(reason)) this.host.left(); }
 
+  // Out of everything, and of what was still opening: one is expected elsewhere.
+  stop() {
+    this.leave('other');
+    for (const g of this.set()) if (g.opening) g.end('other');
+  }
+
   // Away from the campus: nothing of any game stays.
   dispose() {
     this.end('away');
@@ -121,15 +129,15 @@ export class Games {
     const g = this.all.get(name);
     if (this.lent.has(name) && (g.playing || g.opening)) return; // whatever a game that has failed still says of itself
     if (g && !this.out.has(name)) {
-      this.leave('other');
+      this.stop();
       this.init();
       if (this.lent.has(name)) { g.play(code ?? undefined); return; }
     }
     this.host.toast('Impossible de jouer pour le moment.'); // it could not be downloaded, or it has failed since one came
   }
 
-  // The game one may start from this place of the campus, if any.
-  near(at) { for (const [name, g] of this.all) if (this.lent.has(name) && !g.playing && g.near?.(at)) return name; return null; }
+  // The game one may start from this place of the campus, if any. None while one opens: it would open on top of it.
+  near(at) { if (!this.busy) for (const [name, g] of this.all) if (this.lent.has(name) && !g.playing && g.near?.(at)) return name; return null; }
   label(name) { return this.all.get(name).label(); }
 
   // Somebody starts a game somewhere ({ g, code, n } from the server): what to tell, or null when it is of no use here.

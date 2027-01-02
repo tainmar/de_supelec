@@ -7,9 +7,14 @@ use serde_json::{Value, json};
 use sim::constants::{CLOSE_AGAIN, rules};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::time::MissedTickBehavior;
+
+/// Seconds that a room stays open without anybody: once they have left, and before the first one when it is kept for them. A
+/// phone has the files of the game to fetch first.
+const LEFT: u32 = 5;
+const ON_THEIR_WAY: u32 = 60;
 
 const LETTERS: &[u8] = b"ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
 
@@ -125,20 +130,29 @@ pub enum ToRoom {
 pub struct Room {
     to: mpsc::Sender<ToRoom>,
     summary: Arc<Mutex<Summary>>,
+    /// since when it is kept for two people who are on their way
+    kept: Option<Instant>,
 }
 
 impl Room {
-    /// seed: for the tests, see Rooms::by_hand.
-    pub fn open<G: Game>(code: String, announce: Announce, keep: Keep, seed: Option<u64>) -> Room {
+    /// seed: for the tests, see Rooms::by_hand. kept: for people who are on their way.
+    pub fn open<G: Game>(code: String, announce: Announce, keep: Keep, seed: Option<u64>, kept: bool) -> Room {
         let (to, inbox) = mpsc::channel(1024);
         let summary = Summary { code, host: String::new(), players: 0, max: G::SEATS, score: [0, 0], from: None };
         let summary = Arc::new(Mutex::new(summary));
-        tokio::spawn(Live::<G>::new(summary.clone(), announce, keep, seed).run(inbox));
-        Room { to, summary }
+        tokio::spawn(
+            Live::<G>::new(summary.clone(), announce, keep, seed, kept).run(inbox, if kept { ON_THEIR_WAY } else { LEFT }),
+        );
+        Room { to, summary, kept: kept.then(Instant::now) }
     }
 
     pub async fn send(&self, m: ToRoom) -> Result<(), ()> {
         self.to.send(m).await.map_err(|_| ())
+    }
+
+    /// One of the two is still on their way, and their place is not for whoever passes by.
+    pub fn is_kept(&self) -> bool {
+        self.kept.is_some_and(|since| since.elapsed().as_secs() < u64::from(ON_THEIR_WAY)) && self.summary().players < 2
     }
 
     pub fn is_over(&self) -> bool {
@@ -192,6 +206,8 @@ pub(crate) struct Live<G> {
     last: Option<Value>,
     dirty: bool, // who plays has changed
     seed: Option<u64>,
+    /// for two people who are on their way: it is announced once both are there
+    kept: bool,
 }
 
 impl<G: Game> Live<G> {
@@ -202,7 +218,7 @@ impl<G: Game> Live<G> {
     /// ticks at once: a browser has to follow
     const MOST_BY_HAND: u64 = G::RATE as u64;
 
-    fn new(summary: Arc<Mutex<Summary>>, announce: Announce, keep: Keep, seed: Option<u64>) -> Self {
+    fn new(summary: Arc<Mutex<Summary>>, announce: Announce, keep: Keep, seed: Option<u64>, kept: bool) -> Self {
         let code = summary.lock().unwrap_or_else(|e| e.into_inner()).code.clone();
         Live {
             game: G::new(seed.unwrap_or_else(random)),
@@ -216,10 +232,12 @@ impl<G: Game> Live<G> {
             last: None,
             dirty: true,
             seed,
+            kept,
         }
     }
 
-    async fn run(mut self, mut inbox: mpsc::Receiver<ToRoom>) {
+    /// wait: how many seconds for the first one.
+    async fn run(mut self, mut inbox: mpsc::Receiver<ToRoom>, mut wait: u32) {
         let mut clock = tokio::time::interval(Duration::from_nanos(1_000_000_000 / G::RATE as u64));
         // after a hiccup, catch up a little and forget the rest
         clock.set_missed_tick_behavior(MissedTickBehavior::Burst);
@@ -237,8 +255,8 @@ impl<G: Game> Live<G> {
                     }
                     self.tick();
                     // nobody plays: the game ends, and those who watch go back to an empty place
-                    empty = if self.players() == 0 { empty + 1 } else { 0 };
-                    if empty > 5 * G::RATE {
+                    (empty, wait) = if self.players() == 0 { (empty + 1, wait) } else { (0, LEFT) };
+                    if empty > wait * G::RATE {
                         return;
                     }
                 }
@@ -371,7 +389,9 @@ impl<G: Game> Live<G> {
             }
         }
         self.dirty = true;
-        if fresh {
+        let due = if self.kept { self.players() == 2 } else { fresh };
+        if due {
+            self.kept = false;
             let news = self.summary.lock().unwrap_or_else(|e| e.into_inner()).clone();
             (self.announce)(&news);
         }
@@ -614,7 +634,7 @@ mod tests {
         let kept = Arc::new(Mutex::new(vec![]));
         let book = kept.clone();
         let keep: Keep = Arc::new(move |p| book.lock().unwrap().push(p));
-        (Live::new(Arc::new(Mutex::new(summary)), Arc::new(|_| {}), keep, seed), kept)
+        (Live::new(Arc::new(Mutex::new(summary)), Arc::new(|_| {}), keep, seed, false), kept)
     }
 
     fn ask(live: &mut Live<Hundred>, team: Option<u8>, account: Option<i64>, back: Option<String>) -> Option<Seat> {

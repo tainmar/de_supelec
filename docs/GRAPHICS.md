@@ -26,7 +26,7 @@ And what pays for it:
 | --- | --- | --- |
 | For each campus, which places have the finest light, and where the light in the air is known | `client/render/area.js` | |
 | The scene as the browser draws it, for Blender | `tools/scene/export.mjs`, `scene.py` | |
-| Light on the walls and in the air | `tools/scene/bake.mjs`, `bake.py`, `finish.py`, `joins.mjs`, `cover.mjs` → `client/assets/light/` | `npm run light` |
+| Light on the walls and in the air | `tools/scene/bake.mjs`, `bake.py`, `keep.py`, `finish.py`, `joins.mjs`, `cover.mjs` → `client/assets/light/` | `npm run light` |
 | Panoramas for the reflections, and where they are taken | `tools/scene/shines.mjs`, `probes.mjs` → `client/assets/light/shine.webp`, `client/render/fine-print.js` | `npm run light`; alone, and after `tools/map/paths.mjs`: `node tools/scene/probes.mjs` |
 | Which wall lies where in the picture | `client/render/fine-layout.js` | |
 | Drawing with it | `client/render/fine.js`, `surface.js`, `probes.js`, `evening.js` | |
@@ -49,7 +49,9 @@ And what pays for it:
 
 They work on Gif. For Rennes, say so before them: `MAP=rennes npm run light`, `MAP=rennes npm run sight`. Their results are in `client/assets/light/rennes/` and `client/assets/sight-rennes.bin.gz`, and a phone only fetches those of the campus it is on. A trim or a material that both have is to be computed again for both.
 
-`npm run light` needs [Blender](https://www.blender.org) 5 (`BLENDER=/path/to/blender` if it is not in the PATH). With a good graphics card it takes about ten minutes for Gif; without one, even a trial (`SAMPLES=64`) takes more than ten on 30 cores. If yours has none, leave it out and say in the pull request that the light is to be computed again: someone who has a card will do it.
+`npm run light` needs [Blender](https://www.blender.org) 5 (`BLENDER=/path/to/blender` if it is not in the PATH). With a good graphics card it takes about fifteen minutes for the whole of Gif; without one, even a trial (`SAMPLES=64`) takes more than ten on 30 cores. If yours has none, leave it out and say in the pull request that the light is to be computed again: someone who has a card will do it.
+
+**Only what has changed is computed again**, on the computer that computed it the last time: nothing to say, `tools/scene/keep.py` compares the scene with the one it kept, in `~/.cache/de_supelec/light/`. It computes the light within ten metres of each change, and three samples in a hundred everywhere else, to find the places where a change reaches further. Another sun, another version of Blender or a change in `tools/scene/scene.py` makes it compute everything; so does `node tools/scene/bake.mjs --whole`, if you doubt.
 
 Compile the map without `--fast` before: Blender finds the faces that see the sky from the light of `npm run map`, and a light computed on a fast map is refused by the next one.
 

@@ -30,7 +30,7 @@ Whoever has never been here is met by a student with a football, who shows them 
 | 1 to 3 | answer a student who asks a question (on a phone: the answers are buttons) |
 | V | first person or third person |
 | O | the quests, **Missions** (on a phone: the flag button; also in the Escape menu) |
-| N / Tab / Enter or Y | large plan / who is there / say something: it shows in a bubble above your head |
+| N / Tab / Enter or Y | large plan / who is there, and a game to propose to them / say something: it shows in a bubble above your head |
 
 When **Continuer** appears, press **E** again within 10 seconds for the rest of the story. Other visitors can hear and continue it too. Students also talk among themselves when someone is within earshot.
 

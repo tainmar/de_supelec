@@ -1,5 +1,6 @@
 //! All the rooms, how one enters them, and the clock that runs them.
 use crate::link::Link;
+use crate::offers::Agreed;
 use crate::random::{self, Random, whole};
 use crate::results::Diary;
 use crate::room::Room;
@@ -10,7 +11,7 @@ use sim::mapdata::parse_map;
 use sim::maps::{CAMPUS, MAPS, map_named};
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
-use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -38,6 +39,9 @@ struct Rooms {
     announced: Instant,
 }
 
+/// Opens a mini-game for those who are about to come, and gives its code.
+type Reserve = dyn Fn(&str) -> Option<String> + Send + Sync;
+
 /// Lock the list before a room, never the other way round.
 pub struct Hub {
     maps: Vec<Arc<Map>>,
@@ -45,6 +49,7 @@ pub struct Hub {
     random: Random,
     diary: Diary,
     by_hand: bool,
+    reserve: OnceLock<Box<Reserve>>,
 }
 
 /// Somebody in a room.
@@ -69,7 +74,7 @@ impl Hub {
         };
         let maps = MAPS.iter().map(|m| load(m.file)).collect::<Result<_, _>>()?;
         let rooms = Rooms { all: vec![], announcements: ANNOUNCE_BURST, announced: Instant::now() };
-        Ok(Self { maps, rooms: Mutex::new(rooms), random: random::secret(), diary, by_hand: false })
+        Ok(Self { maps, rooms: Mutex::new(rooms), random: random::secret(), diary, by_hand: false, reserve: OnceLock::new() })
     }
 
     /// For the tests of tools/check: nothing is left to chance, and time only goes on when `test` is told so.
@@ -183,6 +188,35 @@ impl Hub {
             p.link.send(r.welcome(id).to_string());
             Some(Seat { room: room.clone(), id, visit: p.visit, players: r.players.len() })
         })
+    }
+
+    /// The mini-games have their rooms elsewhere: how to open one of them, by its name.
+    pub fn reserve_with(&self, reserve: impl Fn(&str) -> Option<String> + Send + Sync + 'static) {
+        drop(self.reserve.set(Box::new(reserve)));
+    }
+
+    /// Two people of this room have agreed on a game: opens it, and tells both where.
+    pub fn bring_together(&self, room: &SharedRoom, agreed: &Agreed) {
+        let code = if agreed.game == "cs" {
+            self.open_match(room, agreed)
+        } else {
+            self.reserve.get().and_then(|reserve| reserve(&agreed.game))
+        };
+        lock(room).tell_where(agreed, code.as_deref());
+    }
+
+    // On the first map, and open to the others, who are told as for any other match.
+    fn open_match(&self, room: &SharedRoom, agreed: &Agreed) -> Option<String> {
+        let mut rooms = lock(&self.rooms);
+        let opened = self.open(&mut rooms, 0, false, MAX_ROOMS)?;
+        let code = lock(&opened).code.clone();
+        let (campus, host) = {
+            let r = lock(room);
+            (r.code.clone(), r.players.get(&agreed.from)?.name.clone())
+        };
+        let news = json!({ "t": "newgame", "code": code, "n": host, "map": MAPS[0].id }).to_string();
+        Self::announce(&mut rooms, &news, |other, id| other == campus && (id == agreed.from || id == agreed.to));
+        Some(code)
     }
 
     /// Somebody starts a mini-game of the campus (g: its name in client/games/index.js), which begins soon. from: the room

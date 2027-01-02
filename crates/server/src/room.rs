@@ -3,6 +3,7 @@ use crate::benchpress::Lift;
 use crate::campus::{Campus, PEOPLE_EVERY};
 use crate::grenades::{Grenades, Target, shield_hit};
 use crate::link::Link;
+use crate::offers::{Agreed, Offer};
 use crate::quests::{EXAM_BURST, Sheet};
 use crate::random::{Random, key, shuffle, whole};
 use crate::results::Diary;
@@ -199,6 +200,14 @@ pub struct Player {
     pub sheets: u32,
     /// until when they are eating a slice of pizza
     pub full_until: f64,
+    /// the game they propose to somebody, until it is answered
+    pub offer: Option<Offer>,
+    /// whom they have asked lately and when
+    pub asked: Vec<(u32, f64)>,
+    /// when they last agreed on a game with somebody
+    pub agreed_at: f64,
+    /// the mini-game they are in, or "exam"
+    pub doing: Option<String>,
     /// none for someone who is not signed in
     pub account: Option<i64>,
 }
@@ -306,6 +315,8 @@ pub struct Room {
     pub random: Random,
     /// the open campus, instead of a match: no rounds, the warmup never ends
     pub campus: Option<Campus>,
+    /// games that two people have just agreed on, for the hub to open
+    pub agreed: Vec<Agreed>,
     pub diary: Diary,
 }
 
@@ -344,7 +355,10 @@ fn still_worth_telling(event: &Value) -> u64 {
 
 /// Of what was told to one player alone, what still counts after a cut: not the pain of a shot.
 fn counts_after_a_cut(event: &Value) -> bool {
-    matches!(event["e"].as_str(), Some("quest" | "spawn" | "unstuck" | "info" | "ask" | "letgo"))
+    matches!(
+        event["e"].as_str(),
+        Some("quest" | "spawn" | "unstuck" | "info" | "ask" | "letgo" | "offer" | "unoffer" | "offered" | "match")
+    )
 }
 
 /// The same event, with its tick: the page knows by it those that it has had.
@@ -398,6 +412,7 @@ impl Room {
             commencing: false,
             random,
             campus: None,
+            agreed: vec![],
             diary: Diary::default(),
         };
         room.cafe.slide(&mut room.world, 0.0);
@@ -479,6 +494,10 @@ impl Room {
             sheet: None,
             lift: None,
             sheets: 0,
+            offer: None,
+            asked: vec![],
+            agreed_at: f64::NEG_INFINITY,
+            doing: None,
             account: None,
             full_until: 0.0,
         };
@@ -495,6 +514,7 @@ impl Room {
             self.drop_on_death(id);
         }
         self.abort_defuse_of(id);
+        self.drop_offers(id, "gone");
         let p = self.players.remove(&id)?;
         self.roster_dirty = true;
         if !p.to_say.is_empty() && self.last_words.is_empty() {
@@ -1510,6 +1530,7 @@ impl Room {
             }
         }
         self.check_idle();
+        self.end_offers();
         self.wait_for_lost();
         self.ids().into_iter().for_each(|id| self.speak(id));
         self.say_last_words();
@@ -1684,6 +1705,7 @@ impl Room {
                     json!([p.id, p.name, p.team, p.kills, p.deaths, i32::from(p.alive), ping, i32::from(bomb), i32::from(p.away)]);
                 if let (Some(look), Some(row)) = (p.look, row.as_array_mut()) {
                     row.push(look.into());
+                    row.extend(p.doing.as_deref().map(Value::from));
                 }
                 row
             })
@@ -1816,6 +1838,9 @@ impl Room {
             "reply" => self.reply(id, &msg["n"], &msg["a"]),
             "deeds" => self.hear_of(id, &msg["d"]),
             "pizza" => self.take_slice(id),
+            "offer" => self.make_offer(id, &msg["p"], text("g")),
+            "answer" => self.answer_offer(id, &msg["p"], truthy(&msg["yes"])),
+            "doing" => self.now_doing(id, text("g")),
             "ping" => {
                 if let Some(rtt) = msg["rtt"].as_f64() {
                     p.ping = rtt.clamp(0.0, 9999.0);

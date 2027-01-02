@@ -5,7 +5,7 @@ import { atGate, facesGate, GATES, PC_REACH, PIZZA_REACH, TALK_REACH } from '/sh
 import { BTN, PLAYER_MINS, RULES, TICK_DT, VIEW_DUCK, WEAPONS } from '/shared/constants.js';
 import { hasShield } from '/shared/sim.js';
 import { assistStep, assistTarget, AutoFire, lookGain, nextShot, repeatTrigger, targetOnRay } from '/shared/touch-assist.js';
-import { BUY_LIST, renderPresent, renderScoreboard } from './hud.js';
+import { BUY_LIST, renderScoreboard } from './hud.js';
 import { noDefault, TouchControls } from './touch.js';
 import { LISTS, listsOf, watchable, YEARS } from '/shared/lists.js';
 import { drawSafetySlide } from './render/safety.js';
@@ -18,7 +18,7 @@ import { audio, hud, people, radar, renderer, utility, zoomFov } from './stage.j
 import { cycleSpectate, interpolatedBodies, mealOf } from './others.js';
 import {
   anyMenuOpen, buy, closeMenus, closeRanks, deeds, drawingLost, guide, joinNotice, layout, LAYOUTS, listsMenu,
-  lobbyMsg, notice, openBuyMenu, openQuests, openTeamMenu, quests, refreshRooms, showScreen, syncSettingsLabels,
+  lobbyMsg, notice, openBuyMenu, openPresent, openQuests, openTeamMenu, quests, refreshRooms, showScreen, syncSettingsLabels,
   travel, updateClickToPlay, useLobby,
 } from './lobby.js';
 import { sendSurely } from './network.js';
@@ -27,7 +27,7 @@ import { sendSurely } from './network.js';
 // ------------------------------------------------------------------ pointer lock & input
 
 export function showScores() {
-  if (S.stroll) renderPresent(S.roster, S.myId); else renderScoreboard(S.roster, S.myId, S.game ? S.game.sc : null);
+  renderScoreboard(S.roster, S.myId, S.game ? S.game.sc : null);
 }
 
 export const keys = new Set();
@@ -117,6 +117,7 @@ export const touch = new TouchControls({
         break;
       case 'menu': pauseGame(); break;
       case 'quests': openQuests(); break;
+      case 'present': openPresent(); break;
       case 'buy': openBuyMenu(); break;
       case 'auto': setAutoFire(!settings.autoFire); saveSettings(); break;
       case 'score':
@@ -528,6 +529,11 @@ export function startControls() {
     if (e.code === 'KeyJ' && notice && !S.buyOpen && !e.repeat && !e.target.closest?.('input, select')) { e.preventDefault(); joinNotice(); return; }
     if (e.code === 'Tab') {
       e.preventDefault();
+      if (S.stroll) {
+        if (e.repeat) return;
+        if (!$('presentMenu').classList.contains('hidden')) closeMenus(); else if (!anyMenuOpen()) openPresent();
+        return;
+      }
       $('scoreboard').classList.remove('hidden');
       showScores();
       return;
@@ -544,6 +550,7 @@ export function startControls() {
       }
     }
     if (e.code === 'Escape' && !$('pcMenu').classList.contains('hidden')) { closeMenus(); return; }
+    if (e.code === 'Escape' && !$('presentMenu').classList.contains('hidden')) { closeMenus(); return; }
     if (!$('questMenu').classList.contains('hidden') && (e.code === 'Escape' || e.code === 'KeyO')) { closeMenus(); return; }
     // not in the middle of an exam: the sheet would be lost
     if (!$('projectionMenu').classList.contains('hidden') && (e.code === 'Escape' || e.code === 'KeyE')) { closeMenus(); return; }

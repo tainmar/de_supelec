@@ -38,7 +38,7 @@ import {
   awayNote, cycleSpectate, mealOf, reflectSelf, toWatch, updateBodies, updateBomb, updateCorpses, updateSelf,
 } from './others.js';
 import {
-  anyMenuOpen, banners, connect, copyInvite, deeds, guide, hideNotice, isCut, lobbyMsg, quests, showCut, showQuality,
+  anyMenuOpen, banners, connect, copyInvite, deeds, guide, hideNotice, isCut, lobbyMsg, quests, showCut, showQuality, tellDoing,
   showScreen, startLobby, toast,
 } from './lobby.js';
 import {
@@ -454,6 +454,7 @@ function frame(now) {
     updateBomb(now);
     for (const gate of gateModels) gate.update(dt);
     if (S.stroll && S.mapId === 'campus') S.games.update(dt);
+    if (S.stroll) tellDoing();
     const filmed = S.games.taken && S.games.current.film ? S.games.current : null; // a game with a camera of its own
     if (filmed) {
       if (S.self) S.self.root.visible = !!S.games.poses(S.myId, S.self, dt);

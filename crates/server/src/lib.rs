@@ -11,6 +11,7 @@ pub mod guide;
 pub mod hub;
 pub mod link;
 pub mod mail;
+pub mod offers;
 pub mod people;
 pub mod questions;
 pub mod quests;

@@ -119,6 +119,9 @@ export class Quests {
   // Is there a sheet that would be lost by leaving now?
   get writing() { return !!this.sheet && !this.sheet.handed; }
 
+  // They went elsewhere, without a goodbye: to a match somebody starts, for instance.
+  forget() { this.sheet = null; }
+
   hand() {
     if (!this.writing) return;
     this.sheet.handed = true;

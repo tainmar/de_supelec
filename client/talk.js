@@ -15,11 +15,16 @@ const SHOTS = {
   them: { far: 52, aside: 0.34, over: 1, fov: 33, x: 0.34, y: 0.4 },
   me: { far: 50, aside: -0.34, over: 1, fov: 33, x: 0.62, y: 0.42 },
 };
-const up = new THREE.Vector3(0, 1, 0), v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), m0 = new THREE.Matrix4();
+// From where they can be filmed, the best first: how far to the side, in asides, then how far, in fars. And what one wants to see of
+// them, from the face: to the right, up, and how much it counts.
+const TURNS = [1, -1, 0.3, 2, -2, 3.2, -3.2], NEARER = [1, 0.8, 0.64];
+const SEEN = [[0, 1, 3], [-5, 2, 2], [5, 2, 2], [0, 8, 1], [0, -7, 1], [-7, -13, 0.5], [7, -13, 0.5], [0, -17, 0.5]];
+const up = new THREE.Vector3(0, 1, 0), v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), m0 = new THREE.Matrix4();
+const ray = new THREE.Ray(), [t0, t1, t2, t3] = Array.from({ length: 4 }, () => new THREE.Vector3());
 const smooth = (k) => { const t = Math.max(0, Math.min(1, k)); return t * t * (3 - 2 * t); };
 
 export class FaceToFace {
-  // host: { people, send(m), enter(), left(), remember(facts), me(): { root, body } or null, world(), tick() }
+  // host: { send(m), enter(), left(), me(): { pos, body } or null, world(), solids([x, y, z], reach): triangles of the furniture there, tick() }
   constructor(el, host) {
     Object.assign(this, { el, host, on: false, who: null, lines: [], k: 0, shown: 0, answers: [], mine: null, blend: 0, from: null, calm: false });
     el.innerHTML = '<div class="says"><b></b><small></small><p aria-live="polite"></p><i aria-hidden="true"></i></div><div class="replies"></div><p class="note" role="status"></p><button class="bye" aria-label="Partir">Partir</button>';
@@ -40,7 +45,7 @@ export class FaceToFace {
   }
 
   enter(p) {
-    Object.assign(this, { on: true, who: p, blend: 0, going: false, mine: null, pause: 0, since: performance.now() });
+    Object.assign(this, { on: true, who: p, blend: 0, going: false, mine: null, pause: 0, since: performance.now(), chosen: {} });
     this.says.children[0].textContent = typeset(p.name);
     this.says.children[1].textContent = typeset(p.role ?? '');
     this.el.classList.remove('hidden');
@@ -169,17 +174,47 @@ export class FaceToFace {
     if (me?.body) me.body.root.visible = reply || k < 0.35;
   }
 
-  // Where the camera goes for that face. A wall behind it brings it closer, or to the other side.
-  place(head, way, { far, aside, over, fov, x, y }, aspect, close) {
-    const world = this.host.world(), h = [head.x, -head.z, head.y + over];
-    const open = (a) => world.traceLine(h, [h[0] + Math.cos(a) * far, h[1] + Math.sin(a) * far, h[2]]).fraction;
-    const a = open(way + aside) >= Math.min(1, open(way - aside) - 0.05) ? way + aside : way - aside, d = Math.max(20, Math.min(far * close, far * open(a) - 3));
+  // Where the camera goes for that face: from where one sees it best, with no wall and no furniture in front. Chosen once, and again
+  // only if they move: the picture does not jump from one side to the other.
+  place(head, way, shot, aspect, close) {
+    const key = shot === SHOTS.me ? 'me' : 'them', was = this.chosen[key];
+    if (!was || was.head.distanceTo(head) > 12 || Math.abs(Math.sin((was.way - way) / 2)) > 0.2) this.chosen[key] = { head: head.clone(), way, ...this.best(head, way, shot, aspect) };
+    const { aside, near } = this.chosen[key];
+    return this.stand(head, way + aside, shot.far * near * close, shot, aspect);
+  }
+
+  best(head, way, shot, aspect) {
+    const solids = this.host.solids([head.x, -head.z, head.y], shot.far + 14);
+    let best = null;
+    for (const [j, near] of NEARER.entries()) for (const [i, turn] of TURNS.entries()) {
+      const aside = shot.aside * turn, { p, right } = this.stand(head, way + aside, shot.far * near, shot, aspect);
+      const hidden = SEEN.reduce((sum, [side, high, weight]) => sum + (this.hides(p, v2.copy(right).multiplyScalar(side).add(head).setY(head.y + high), solids) ? weight : 0), 0);
+      const cost = hidden + i * 0.04 + j * 0.1;
+      if (!best || cost < best.cost) best = { cost, aside, near };
+    }
+    return best;
+  }
+
+  // Is there something between these two points, or is the first one inside of something?
+  hides(from, to, solids) {
+    const a = [from.x, -from.z, from.y], b = [to.x, -to.z, to.y], world = this.host.world();
+    if (world.traceLine(b, a.map((v, i) => v + (v - b[i]) * 0.08)).fraction < 1) return true;
+    const way = to.clone().sub(from), far = way.length();
+    ray.set(from, way.divideScalar(far));
+    for (let i = 0; i < solids.length; i += 9) {
+      const hit = ray.intersectTriangle(t0.fromArray(solids, i), t1.fromArray(solids, i + 3), t2.fromArray(solids, i + 6), false, t3);
+      if (hit && hit.distanceTo(from) < far) return true;
+    }
+    return false;
+  }
+
+  // The camera at that distance of a face, seen from that side, the face where the shot wants it in the picture.
+  stand(head, a, d, { over, fov, x, y }, aspect) {
     const tall = 2 * d * Math.tan(fov * Math.PI / 360), wide = tall * aspect;
-    const p = new THREE.Vector3(h[0] + Math.cos(a) * d, h[2], -(h[1] + Math.sin(a) * d)), to = new THREE.Vector3(h[0], h[2], -h[1]);
-    const ahead = to.clone().sub(p).normalize(), right = ahead.clone().cross(up).normalize();
-    const shift = right.multiplyScalar((0.5 - x) * wide).add(new THREE.Vector3(0, (y - 0.5) * tall, 0));
+    const to = new THREE.Vector3(head.x, head.y + over, head.z), p = new THREE.Vector3(Math.cos(a) * d, 0, -Math.sin(a) * d).add(to);
+    const right = to.clone().sub(p).normalize().cross(up).normalize(), shift = right.clone().multiplyScalar((0.5 - x) * wide).setY((y - 0.5) * tall);
     p.add(shift); to.add(shift);
-    return { p, q: new THREE.Quaternion().setFromRotationMatrix(m0.lookAt(p, to, up)), fov };
+    return { p, q: new THREE.Quaternion().setFromRotationMatrix(m0.lookAt(p, to, up)), fov, right };
   }
 
   // Nobody passes between the camera and the face. list: bodies, { root, pos }

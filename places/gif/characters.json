@@ -1,7 +1,7 @@
 [
   {"name": "Hergé le Vil", "role": "Directeur de la résidence", "manager": true, "model": "cesal", "place": "CESAL", "at": [1520, 2912, 237, 149]},
   {"name": "Steph et Anne font du ski", "role": "Directeur des études", "model": "prof2", "place": "Grand hall", "at": [976, 1332, 237, 284]},
-  {"name": "John", "role": "Chevalier de la réserve", "model": "etudiant1", "item": "pint", "costume": "knight", "place": "La coopé", "at": [-5700, 2949, 64, 215]},
+  {"name": "John", "role": "Paladin du Gn’ohm", "model": "etudiant1", "item": "pint", "costume": "knight", "place": "La coopé", "at": [-5700, 2949, 64, 215]},
   {"name": "Gui père de l’eau", "role": "Gérant de la salle polyvalente", "model": "prof4", "item": "keys", "at": [-5380, 2584, 62, 302]},
   {"name": "Fred et Rick, boules en gel", "role": "Professeur d’informatique", "model": "prof1", "place": "Salles de TD", "at": [-1124, 2468, 16, 317]},
   {"name": "Yo ! La laine bourrée d’ail", "role": "Professeure et cheffe du département informatique", "model": "prof3", "place": "Bibliothèque", "at": [-802, 2090, 238, 140]},

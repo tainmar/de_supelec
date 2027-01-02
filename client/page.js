@@ -72,7 +72,9 @@ export class Version {
 // asking the network, until the page is reloaded. A phone cut off for a moment on the way would never get it. So before
 // `import`, the module and what it imports are fetched as plain files, those the page does not have yet; the import only
 // starts once all of them have come. It asks the server again whether each has changed (the code is served `no-cache`), but
-// nothing comes back whole a second time. A cut on the way leaves nothing behind: the next try asks the network again.
+// nothing comes back whole a second time. A cut, or a bad answer, while the files come leaves nothing behind: the next try
+// asks the network again. Only a cut during that last round, when the server is asked whether they changed, still leaves
+// the module failed until the page is reloaded.
 
 // The addresses that a module imports, in the order written: `import … from`, `export … from` and `import '…'`, over one
 // line or several. Only those of a file (./, ../ or /): the others are names that the import map gives.
@@ -84,12 +86,15 @@ export const imports = (text) => [...text.matchAll(FROM)].map((m) => m[2] ?? m[4
 let sure = null;
 const loaded = () => new Set(globalThis.performance.getEntriesByType('resource').filter((e) => e.decodedBodySize > 0).map((e) => e.name));
 // Each file fetched, once for all the late imports that need it at the same time: what it imports. Forgotten if the network
-// failed, so that the next try asks again. One that answers badly imports nothing: `import` will say what is wrong.
+// failed or the server answered badly, so that the next try asks again: `import` would keep that failure for good.
 const files = new Map();
 const file = (href) => {
   let f = files.get(href);
   if (!f) {
-    f = globalThis.fetch(href).then(async (answer) => answer.ok ? imports(await answer.text()).map((s) => new URL(s, href).href) : []);
+    f = globalThis.fetch(href).then(async (answer) => {
+      if (!answer.ok) throw new Error(`${new URL(href).pathname}: ${answer.status}`);
+      return imports(await answer.text()).map((s) => new URL(s, href).href);
+    });
     files.set(href, f);
     f.catch(() => files.delete(href));
   }

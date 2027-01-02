@@ -56,7 +56,7 @@ test('late(): a cut leaves nothing behind, each file is asked for once at a time
   write('leaf.js', "import { had } from './had.js';\nexport const leaf = had + 1;\n");
   write('a.js', "import { leaf } from './leaf.js';\nexport const a = leaf;\n");
   write('b.js', "import {\n  leaf,\n} from './leaf.js';\nexport { a } from './a.js';\nexport const b = leaf + 1;\n");
-  const asked = [], cut = new Set([at('leaf.js')]), { performance, fetch } = globalThis, preloaded = [];
+  const asked = [], cut = new Set([at('leaf.js')]), busy = new Set(), { performance, fetch } = globalThis, preloaded = [];
   globalThis.document = { // the page, for the files to check all at once before the import
     querySelector: (q) => preloaded.find((href) => q.includes(`"${href}"`)) ?? null,
     createElement: () => ({}),
@@ -68,6 +68,7 @@ test('late(): a cut leaves nothing behind, each file is asked for once at a time
   globalThis.fetch = async (href) => {
     asked.push(path.basename(new URL(href).pathname));
     if (cut.has(href)) throw new TypeError('Failed to fetch');
+    if (busy.has(href)) return { ok: false, status: 503, text: async () => 'busy' };
     return { ok: true, text: async () => fs.readFileSync(new URL(href), 'utf8') };
   };
   const both = () => Promise.all([late('./a.js', here), late('./b.js', here)]);
@@ -80,6 +81,13 @@ test('late(): a cut leaves nothing behind, each file is asked for once at a time
   assert.deepEqual([a, b], [2, 3]);
   assert.deepEqual(asked, ['leaf.js'], 'the next try asks again for what did not come, and only that');
   assert.deepEqual(preloaded.map((href) => path.basename(href)).sort(), ['a.js', 'b.js', 'leaf.js'], 'all checked at once, once each');
+
+  write('c.js', "import { leaf } from './leaf.js';\nexport const c = leaf + 2;\n");
+  busy.add(at('c.js')); asked.length = 0;
+  await assert.rejects(late('./c.js', here), /c\.js: 503/, 'the server answers badly');
+  busy.clear();
+  assert.equal((await late('./c.js', here)).c, 4, 'the next try asks again');
+  assert.deepEqual(asked, ['c.js', 'c.js']);
 
   asked.length = 0;
   assert.equal((await late('./b.js', here)).a, 2);

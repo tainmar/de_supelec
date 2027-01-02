@@ -1,10 +1,11 @@
 ---
 title: The entrance of the site of Rennes, with its white wall and its gatehouse
-status: in-progress
+status: done
 priority: P2
 domain: graphics
 gpu: no
 assignee: tainmar
+merged: 2027-01-02 02:02
 files: maps/src/rennes.map, maps/rennes.dsm, maps/rennes.light, maps/rennes.paths.json, places/rennes/place.js, client/objects/outdoors.js, client/render/textures.js, maps/textures.json, test/rennes.test.mjs
 after: rennes-campus
 ---
@@ -30,3 +31,10 @@ Taken out of `rennes-true-to-photos`, which waits for the inside of the lecture 
 - The asphalt of the loop is laid a second time over the old one: the light computed for the old one still had the shade of the trees that stood there, and a line crossed both lanes.
 
 ![From the street, and from the lane inside](img/rennes-entrance.webp)
+
+## Proof
+
+- `npm run check`: 65 steps, all well. From the street, 142 draws and 111 k triangles.
+- The `qa` agent refused the first version (a broken arrow on the blue sign, gates too pale in the sun, a line across the lanes), then accepted (graphics 4) after 17 simulated hours of running and jumping: nobody out, nobody stuck.
+- Left as it is, all small: now and then a pale line of one pixel on the blue sign, in line with its post; the end of the brown band is pale in the sun; a thin line where the new asphalt meets the old road; the joints of the boards break into dashes from far away.
+- Not checked: a real phone, high quality, two players at the entrance.

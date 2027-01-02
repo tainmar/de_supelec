@@ -495,13 +495,17 @@ export function develop(outputPass, camera) {
 // what it looks at: turning the head changes nothing.
 let wanted = 1, looked = 0;
 const AROUND = [[0, 0, 0], [110, 0, 0], [-110, 0, 0], [0, 110, 0], [0, -110, 0], [0, 0, 50], [0, 0, -40]];
+// The light the camera lets in where the air is this bright and this much of the sky is seen. In the shade outdoors, with the
+// same light as in a corridor, one expects the day: it opens more.
+const SHADE = 0.32; // in the open, in the sun as behind a tree, the air is brighter
+export const letIn = (bright, sky) => THREE.MathUtils.clamp(0.95 * (0.45 / bright) ** 0.55 * Math.max(SHADE / bright, 1) ** (1.2 * THREE.MathUtils.smoothstep(sky, 0.02, 0.3)), 0.9, 2.7);
 export function openEye(outputPass, fine, { x, y, z }, dt, now) { // now: milliseconds
   if (!evening) return;
   if (now > looked) {
     looked = now + 200;
-    let sum = 0;
-    for (const [a, b, c] of AROUND) sum += Math.log(Math.max(fine.bright(x + a, -z + b, y + c), 0.02)) / AROUND.length;
-    wanted = THREE.MathUtils.clamp(0.95 * (0.45 / Math.exp(sum)) ** 0.55, 0.9, 2);
+    let sum = 0, open = 0;
+    for (const [a, b, c] of AROUND) { const { bright, sky } = fine.air(x + a, -z + b, y + c); sum += Math.log(Math.max(bright, 0.02)) / AROUND.length; open += sky / AROUND.length; }
+    wanted = letIn(Math.exp(sum), open);
   }
   const { eye } = outputPass.uniforms;
   eye.value += (wanted - eye.value) * (1 - Math.exp(-dt * 2.5));

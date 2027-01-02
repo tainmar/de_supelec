@@ -7,16 +7,17 @@
 
 import { PLACES } from './places.js';
 
-// The subjects one can sit an exam in, taught to everyone in the first two years around 2010. Questions: crates/server/data/exams.json.
+// Courses everyone took in the first two years around 2010; the README says where each name comes from. Questions: crates/server/data/exams.json.
+// The ids are broader than the names, and stay: the grades already obtained are kept under them, here and in the database.
 export const EXAMS = {
-  maths: 'Mathématiques',
-  physique: 'Physique',
-  electronique: 'Électronique',
+  maths: 'Probabilités',
+  physique: 'Physique quantique',
+  electronique: 'Électronique analogique',
   electrotechnique: 'Électrotechnique',
-  informatique: 'Informatique',
-  signal: 'Traitement du signal',
+  informatique: 'Fondements de l’informatique',
+  signal: 'Signaux et systèmes',
   automatique: 'Automatique',
-  communications: 'Communications',
+  communications: 'Signal et communications',
 };
 export const EXAM_QUESTIONS = 10, EXAM_POINTS = 2; // out of 20
 export const passed = (grade) => grade > 10;

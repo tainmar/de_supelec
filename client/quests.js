@@ -90,7 +90,7 @@ export class Quests {
 
   chooseExam(note = '') {
     this.sheet = null;
-    this.page('Examens', note || 'Dix questions à choix multiple, 2 points chacune. Une seule bonne réponse, pas de point négatif. Il faut plus de 10.',
+    this.page('Examens', note || 'Dix questions, 2 points chacune, pas de point négatif. Il faut plus de 10.',
       [el('div', 'subjects', '', ...Object.entries(EXAMS).map(([id, title]) => {
         const g = this.progress.exams[id], b = el('button', g !== undefined && passed(g) ? 'done' : '', '', el('b', '', title), el('span', '', g === undefined ? 'Jamais passé' : `Meilleure note : ${g}/20`));
         b.addEventListener('click', () => this.send({ t: 'exam', s: id }));

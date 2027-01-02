@@ -593,13 +593,13 @@ html.touch #examButtons { bottom: -12px; margin: 0 -16px -12px; padding: 8px 16p
 .subjects button.done { border-color: #8fd48f; }
 @media (orientation: landscape) and (max-height: 500px) { /* all of them on a phone: nothing would say that the list goes on */
   html.touch .subjects { grid-template-columns: repeat(3, 1fr); }
-  html.touch .subjects button { padding: 8px 12px; text-align: left; }
-  html.touch .subjects b { font-size: 14px; }
+  html.touch .subjects button { padding: 6px 8px; text-align: left; line-height: 1.15; }
+  html.touch .subjects b { font-size: 13px; }
 }
 @media (orientation: landscape) and (max-height: 340px) { /* the smallest phones */
   html.touch .subjects { gap: 5px; }
-  html.touch .subjects button { padding: 2px 8px; min-height: 44px; justify-content: center; }
-  html.touch .subjects b { font-size: 13px; } /* they all fit, even when a wide font puts « Traitement du signal » on two lines */
+  html.touch .subjects button { padding: 2px 8px; min-height: 44px; justify-content: center; line-height: 1.15; }
+  html.touch .subjects b { font-size: 12px; } /* they all fit, even when a wide font puts « Fondements de l’informatique » on two lines */
   html.touch .exampanel:has(.subjects) { gap: 6px; padding-top: 8px; }
   html.touch .exampanel:has(.subjects) :is(h2, .hint) { margin: 0; line-height: 1.25; }
 }

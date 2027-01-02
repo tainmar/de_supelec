@@ -5,7 +5,7 @@ priority: P2
 domain: gameplay
 gpu: no
 assignee: none
-files: client/seated.js, client/people.js, client/chase.js, client/main.js, test/chase.test.mjs, client/render/players.js, client/render/evening.js, test/shade.test.mjs, client/assets/models/players/gestures.glb, shared/campus.js, crates/sim/src/campus.rs, crates/server/src/people.rs, crates/server/src/town.rs, crates/server/src/ways.rs, crates/server/tests/day.rs, places/gif/people.json, places/README.md, tools/characters/build.mjs, tools/characters/seated.mjs, test/seated.test.mjs
+files: client/seated.js, client/people.js, client/chase.js, client/main.js, test/chase.test.mjs, client/render/memory.js, client/render/surface.js, client/render/world.js, test/memory.test.mjs, client/render/players.js, client/render/evening.js, test/shade.test.mjs, client/assets/models/players/gestures.glb, shared/campus.js, crates/sim/src/campus.rs, crates/server/src/people.rs, crates/server/src/town.rs, crates/server/src/ways.rs, crates/server/tests/day.rs, places/gif/people.json, places/README.md, tools/characters/build.mjs, tools/characters/seated.mjs, test/seated.test.mjs
 after: life-outside
 ---
 
@@ -35,4 +35,4 @@ Seen from behind the player, somebody who sits was hidden by the player's back. 
 
 The shadow on the ground was drawn for somebody who stands: two legs and seventy units high, behind people who sat. For those on the ground it now follows nine of their joints (`poseShadow` in `client/render/evening.js`), for the same shader and no more triangles. Chairs keep the other one: under a table, or in the steps of a lecture theatre, nobody sees it.
 
-The whole check passes (79 steps). On a phone: 310 draws and 284,000 triangles at most; the buffers are at 114.9 MB of 115, so the next body or object has to take the place of another.
+The whole check passes (79 steps). On a phone: 310 draws and 284,000 triangles at most; the buffers are at 113.0 MB of 115. They had reached the limit: the walls sent two directions of their texture for each point, and the card now works out the second one from the first and the normal (`tangents` in `client/render/memory.js`), for 1.85 MB.

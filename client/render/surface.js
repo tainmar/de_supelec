@@ -22,8 +22,7 @@ vec3 haze(vec3 c, vec3 dir, float dist, vec3 sun) {
 
 export const VERT = /* glsl */`
 attribute vec2 lmuv;
-attribute vec3 tangentS;
-attribute vec3 tangentT;
+attribute vec4 tangentS; // where the texture goes to the right, and which way its top is
 #ifdef RUNS
 attribute float edge;
 varying float vEdge;
@@ -38,7 +37,8 @@ void main() {
   vUv = uv;
   vLm = lmuv;
   vN = mat3(modelMatrix) * normal; // doors turn; nothing is scaled
-  vec3 along = tangentS, up = tangentT;
+  vec3 along = tangentS.xyz, up = cross(normal, along) * tangentS.w;
+  up /= max(length(up), 0.05);
 #ifndef TRIM
   if (dot(along, along) < 0.1) { // the furniture has none, to weigh less: across what stands upright, then towards the top
     along = vec3(normal.z, 0.0, -normal.x);

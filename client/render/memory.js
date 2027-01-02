@@ -76,6 +76,9 @@ const bytes = (list, n, stride, of, scale) => {
 };
 // Unit vectors on four bytes instead of twelve; places in the lightmap, from 0 to 1, on four instead of eight.
 export const directions = (list) => new THREE.BufferAttribute(bytes(list, list.length / 3, 4, Int8Array, 127), 4, true);
+// Where a texture goes to the right on a face, and the side its top is on, 1 or -1: the normal gives the rest. n, s, t: of the face in the map.
+export const tangents = (list) => new THREE.BufferAttribute(bytes(list, list.length / 4, 4, Int8Array, 127), 4, true);
+export const handOf = (n, s, t) => ((n[1] * s[2] - n[2] * s[1]) * t[0] + (n[2] * s[0] - n[0] * s[2]) * t[1] + (n[0] * s[1] - n[1] * s[0]) * t[2] > 0 ? -1 : 1);
 // Places in a picture that repeats: half as many bytes, exact to an eighth of a unit up to 256.
 export function repeats(list) {
   const halves = new Uint16Array(list.length);

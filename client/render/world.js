@@ -34,7 +34,7 @@ import { SunMap } from './sun.js';
 import { Clouds } from './clouds.js';
 import { Occlusion } from './occlusion.js';
 import { lastFrame } from './post.js';
-import { Numbers, sentOnce, pictureSentOnce, paper, directions, places, repeats, send } from './memory.js';
+import { Numbers, sentOnce, pictureSentOnce, paper, directions, places, repeats, send, handOf, tangents } from './memory.js';
 import { EVENING_SKY, SUN_ANGLES, SUNLIGHT as EVENING_SUN, dressed, shareSun } from './evening.js';
 
 // Quake (x fwd, y left, z up) -> three (x, y up, z = -y)
@@ -485,7 +485,7 @@ export class WorldRenderer {
       const local = lookOf(baseTextureName(mt.name), lo, hi, [F[fo], F[fo + 1], F[fo + 2]], this.showcase && !modelIndex, this.trims?.outside.has(fi)), look = local?.look ?? null;
       const fine = !!this.fineLight && this.atlas.pos.has(fi), key = `${PHOTO[look] ? '' : mi} ${look} ${fine}`; // several textures may have the same look
       let batch = batches.get(key);
-      if (!batch) { batch = { mi, look, fine, photo: PHOTO[look ?? baseTextureName(mt.name)], pos: new Numbers(), uv: new Numbers(), lm: new Numbers(), idx: new Numbers(Uint32Array), nrm: new Numbers(), ts: new Numbers(), tt: new Numbers(), edge: new Numbers(), sides: new Map() }; batches.set(key, batch); }
+      if (!batch) { batch = { mi, look, fine, photo: PHOTO[look ?? baseTextureName(mt.name)], pos: new Numbers(), uv: new Numbers(), lm: new Numbers(), idx: new Numbers(Uint32Array), nrm: new Numbers(), ts: new Numbers(), edge: new Numbers(), sides: new Map() }; batches.set(key, batch); }
       const { photo } = batch, base = batch.pos.length / 3, lp = this.atlas.pos.get(fi);
       const axis = (o) => [F[fo + o], F[fo + o + 1], F[fo + o + 2], F[fo + o + 3]];
       const n = axis(0), s = local?.flat ? [1, 0, 0, 0] : local?.turned ? [0, 1, 0, 0] : local?.front ? [Math.abs(Math.round(n[1])), Math.abs(Math.round(n[0])), 0, 0] : axis(3), t = local?.flat ? [0, -1, 0, 0] : local?.turned ? [1, 0, 0, 0] : local?.front ? [0, 0, -1, 368] : axis(7), lu = axis(11), lv = axis(15);
@@ -493,8 +493,9 @@ export class WorldRenderer {
         this.lightFloors.push({ x0: lo[0], x1: hi[0], y0: lo[1], y1: hi[1], z: c[2], lu, lv, io });
       }
       const on = (a, p) => p[0] * a[0] + p[1] * a[1] + p[2] * a[2] + a[3];
-      // tangent frame in three.js space: s axis, and -t axis (v = -t)
+      // tangent frame in three.js space: s axis, and -t axis (v = -t), which is across it on one side or the other of the face
       const sl = Math.hypot(s[0], s[1], s[2]) || 1, tl = Math.hypot(t[0], t[1], t[2]) || 1;
+      const hand = handOf(n, s, t);
       // Photo materials tile by real-world size, so undo the mapper's per-face texture scale for them.
       const su = photo ? 1 / sl : 1, tu = photo ? 1 / tl : 1;
       // at: where the point is drawn, when an edge is rounded; p: where it falls on the texture and the lightmap
@@ -503,8 +504,7 @@ export class WorldRenderer {
         batch.pos.push(at[0] + offset[0], at[2] + offset[2], -(at[1] + offset[1]));
         batch.uv.push((on(s, p) * su) / textures[batch.mi].width, heightOn(mt.name, (on(t, p) * tu) / textures[batch.mi].height));
         batch.nrm.push(nm[0], nm[2], -nm[1]);
-        batch.ts.push(s[0] / sl, s[2] / sl, -s[1] / sl);
-        batch.tt.push(-t[0] / tl, -t[2] / tl, t[1] / tl);
+        batch.ts.push(s[0] / sl, s[2] / sl, -s[1] / sl, hand);
         if (lp) batch.lm.push((lp.x + within(on(lu, p), I[io + 4]) * lp.k + 0.5) / this.atlas.W, (lp.y + within(on(lv, p), I[io + 5]) * lp.k + 0.5) / this.atlas.H);
         else batch.lm.push(2 / this.atlas.W, 2 / this.atlas.H);
       };
@@ -540,8 +540,7 @@ export class WorldRenderer {
       g.setAttribute('uv', new THREE.BufferAttribute(batch.uv.done(), 2));
       g.setAttribute('lmuv', places(batch.lm.done()));
       g.setAttribute('normal', directions(batch.nrm.done()));
-      g.setAttribute('tangentS', directions(batch.ts.done()));
-      g.setAttribute('tangentT', directions(batch.tt.done()));
+      g.setAttribute('tangentS', tangents(batch.ts.done()));
       if (batch.photo?.runs) { while (batch.edge.length < batch.pos.length / 3) batch.edge.push(1e4); g.setAttribute('edge', new THREE.BufferAttribute(batch.edge.done(), 1)); }
       const tex = this.texture(batch.mi, batch.look);
       const idx = batch.idx.done(), lamp = { slatCeiling: 'tray', checkCeiling: 'dome', minerals: 'dome', tileCeiling: 'panel' }[tex.photo?.id];
@@ -584,7 +583,7 @@ export class WorldRenderer {
     const vertex = (fi, p, n, color) => {
       const lp = this.atlas.pos.get(fi), o = fi * FACE_FLOATS + 11, on = (k) => p[0] * F[o + k] + p[1] * F[o + k + 1] + p[2] * F[o + k + 2] + F[o + k + 3];
       const I = this.map.faceInts, w = I[fi * FACE_INTS + 4], h = I[fi * FACE_INTS + 5];
-      pos.push(p[0], p[2], -p[1]); nrm.push(n[0], n[2], -n[1]); uv.push(...(color.length ? color : [(color + 0.5) / PALETTE.length, 0.5])); tan.push(1, 0, 0);
+      pos.push(p[0], p[2], -p[1]); nrm.push(n[0], n[2], -n[1]); uv.push(...(color.length ? color : [(color + 0.5) / PALETTE.length, 0.5])); tan.push(1, 0, 0, 1);
       if (lp) lm.push((lp.x + Math.min(w - 1, Math.max(0, on(0))) * lp.k + 0.5) / W, (lp.y + Math.min(h - 1, Math.max(0, on(4))) * lp.k + 0.5) / H);
       else lm.push(2 / W, 2 / H);
     };
@@ -645,7 +644,7 @@ export class WorldRenderer {
     const mat = this.palette ??= this.paletteMaterial();
     const g = new THREE.BufferGeometry();
     for (const [name, a, n] of [['position', pos, 3], ['uv', uv, 2]]) g.setAttribute(name, new THREE.BufferAttribute(a.done(), n));
-    for (const [name, a] of Object.entries({ lmuv: places(lm.done()), normal: directions(nrm.done()), tangentS: directions(tan.done()), tangentT: directions(tan.done()) })) g.setAttribute(name, a);
+    for (const [name, a] of Object.entries({ lmuv: places(lm.done()), normal: directions(nrm.done()), tangentS: tangents(tan.done()) })) g.setAttribute(name, a);
     const parts = [[idx.done(), mat]];
     if (flat.sheet.length) {
       const sheet = new THREE.CanvasTexture(propsSheet());

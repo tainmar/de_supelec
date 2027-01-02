@@ -540,7 +540,10 @@ html.touch #talk kbd { display: none; }
   #talk .replies { width: 38vw; bottom: 12px; gap: 6px; }
   #talk .replies button { min-height: 44px; padding: 5px 12px; font-size: 15px; }
 }
-html.facing #hud, html.facing #touchZones, html.facing #touchPad, html.facing #labels, html.facing #clickToPlay, html.facing #gameNotice, html.facing #answers, html.facing #guideHint { display: none !important; }
+html.facing #hud, html.facing #touchZones, html.facing #touchPad, html.facing #labels, html.facing #clickToPlay, html.facing #gameNotice:not(.personal), html.facing #answers, html.facing #guideHint { display: none !important; }
+/* somebody proposes a game to this player, who has half a minute to answer: beside « Partir », off the face */
+html.facing #gameNotice { left: max(14px, env(safe-area-inset-left, 0px)); top: calc(env(safe-area-inset-top, 0px) + 12px); transform: none; max-width: calc(100vw - 150px - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)); }
+html.facing:has(#gameNotice.personal:not(.hidden)) #talk .note { top: calc(env(safe-area-inset-top, 0px) + 74px); }
 
 /* ------------------------------------------------ what one answers (answers.js) */
 #answers { position: fixed; left: 50%; bottom: 13%; transform: translateX(-50%); z-index: 12; display: flex; gap: 10px; animation: guide-in .2s ease-out; }

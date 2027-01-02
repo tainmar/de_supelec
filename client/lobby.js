@@ -110,7 +110,7 @@ export const useLobby = () => {
 // Someone starts a game: offers everyone else to join it. With the mouse captured, by pressing J.
 export let notice = null, noticeTimer = 0; // { code, sure }, with game for a mini-game, and agreed when somebody waits there; { from }: somebody proposes one to this player alone
 
-const personal = () => !!(notice?.from || notice?.agreed); // for this player alone: what is told to everybody does not take its place
+export const personal = () => !!(notice?.from || notice?.agreed); // for this player alone: what is told to everybody does not take its place, nor shows over a conversation
 
 export function onNewGame(m) {
   if (!Object.hasOwn(MAPS, m.map) || personal()) return;
@@ -128,6 +128,7 @@ export function onNewPlay(m) {
 function showNotice(what, ms = 15000) {
   $('noticeWhat').textContent = what;
   labelNotice();
+  $('gameNotice').classList.toggle('personal', personal());
   $('gameNotice').classList.remove('hidden');
   audio.notice();
   clearTimeout(noticeTimer);
@@ -162,6 +163,7 @@ export function joinNotice() {
 // To a mini-game, or without one to a match of the old computer.
 function goPlay(game, code) {
   if (S.chatOpen) closeChat(false);
+  if (facing.on) { facing.leave(); facing.drop(); }
   if (game && S.stroll && S.mapId === 'campus') { S.games.play(game, code); return; }
   if (game) { // the mini-games are on the campus of Gif
     chooseCampus('campus');

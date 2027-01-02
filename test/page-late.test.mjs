@@ -3,8 +3,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
-import { imports } from '../client/page.js';
+import { pathToFileURL } from 'node:url';
+import { imports, late } from '../client/page.js';
 
 const root = new URL('../client/', import.meta.url).pathname;
 const files = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => e.isDirectory() ? files(path.join(dir, e.name)) : e.name.endsWith('.js') ? [path.join(dir, e.name)] : []);
@@ -45,4 +47,41 @@ test('no late import of the page bypasses late(): a cut on the way would leave i
   const bypass = all.filter((f) => !once.includes(path.relative(root, f))).flatMap((file) => fs.readFileSync(file, 'utf8').split('\n')
     .map((l, i) => [l.replace(/\/\/.*$/, ''), i + 1]).filter(([l]) => /(?<![\w.$])import\s*\(/.test(l)).map(([, n]) => `${path.relative(root, file)}:${n}`));
   assert.deepEqual(bypass, []);
+});
+
+test('late(): a cut leaves nothing behind, each file is asked for once at a time, and what the page has is never asked for', async (t) => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'late-')), at = (name) => pathToFileURL(path.join(dir, name)).href, here = pathToFileURL(dir + path.sep).href;
+  const write = (name, text) => fs.writeFileSync(path.join(dir, name), text);
+  write('had.js', 'export const had = 1;\n');
+  write('leaf.js', "import { had } from './had.js';\nexport const leaf = had + 1;\n");
+  write('a.js', "import { leaf } from './leaf.js';\nexport const a = leaf;\n");
+  write('b.js', "import {\n  leaf,\n} from './leaf.js';\nexport { a } from './a.js';\nexport const b = leaf + 1;\n");
+  const asked = [], cut = new Set([at('leaf.js')]), { performance, fetch } = globalThis, preloaded = [];
+  globalThis.document = { // the page, for the files to check all at once before the import
+    querySelector: (q) => preloaded.find((href) => q.includes(`"${href}"`)) ?? null,
+    createElement: () => ({}),
+    head: { append: (link) => { assert.equal(link.rel, 'modulepreload'); preloaded.push(link.href); } },
+  };
+  t.after(() => { Object.defineProperty(globalThis, 'performance', { value: performance, configurable: true, writable: true }); globalThis.fetch = fetch; delete globalThis.document; });
+  // what the page loaded on arrival
+  Object.defineProperty(globalThis, 'performance', { value: { getEntriesByType: () => [{ name: at('had.js'), decodedBodySize: 24 }] }, configurable: true, writable: true });
+  globalThis.fetch = async (href) => {
+    asked.push(path.basename(new URL(href).pathname));
+    if (cut.has(href)) throw new TypeError('Failed to fetch');
+    return { ok: true, text: async () => fs.readFileSync(new URL(href), 'utf8') };
+  };
+  const both = () => Promise.all([late('./a.js', here), late('./b.js', here)]);
+
+  await assert.rejects(both(), /Failed to fetch/, 'cut off on the way');
+  assert.deepEqual(asked.sort(), ['a.js', 'b.js', 'leaf.js'], 'each file once for both, and never the one the page has');
+
+  cut.clear(); asked.length = 0;
+  const [{ a }, { b }] = await both();
+  assert.deepEqual([a, b], [2, 3]);
+  assert.deepEqual(asked, ['leaf.js'], 'the next try asks again for what did not come, and only that');
+  assert.deepEqual(preloaded.map((href) => path.basename(href)).sort(), ['a.js', 'b.js', 'leaf.js'], 'all checked at once, once each');
+
+  asked.length = 0;
+  assert.equal((await late('./b.js', here)).a, 2);
+  assert.deepEqual(asked, [], 'what came with a late import that went well is not asked for again');
 });

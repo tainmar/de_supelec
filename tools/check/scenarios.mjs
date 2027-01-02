@@ -1902,6 +1902,53 @@ export const SCENARIOS = {
     assert.equal((await ammo()).clip, 30);
   },
 
+  // A smoke grenade thrown in a match: seen in flight, then its smoke from outside, from inside, and gone.
+  async grenades(phone, { shot }) {
+    await phone.until(() => !document.getElementById('createBtn').disabled);
+    await phone.page.check('#privateInput');
+    await phone.tap('#createBtn');
+    await phone.until(() => window.__S.connected && window.__S.mapReady && !document.getElementById('teamMenu').classList.contains('hidden'), { seconds: 120 });
+    await phone.tap('[data-team="T"]');
+    await phone.until(() => window.__S.alive && window.__S.pred, { seconds: 20 });
+    await phone.seconds(2);
+    await phone.tap('.t-buy');
+    await phone.page.locator('#buyList button:not([disabled])', { hasText: 'Fumigène' }).first().tap();
+    await phone.page.locator('#buyClose').scrollIntoViewIfNeeded();
+    await phone.tap('#buyClose');
+    await phone.until(() => window.__S.pred.slots[4]?.id === 'smokegrenade', { seconds: 10 });
+    await phone.page.evaluate(async () => {
+      const { scene, utility } = await import('/client/stage.js');
+      window.__grenades = () => [...utility.active.values()].map((g) => ({ at: g.model.position.toArray(), drawn: g.model.parent === scene, rest: !!g.rest, density: g.density ?? 0, veil: utility.veil.visible ? utility.veil.material.opacity : 0 }));
+    });
+    await phone.page.evaluate(() => { window.__S.slotReq = 4; });
+    await phone.until(() => window.__S.pred.weapon === 'smokegrenade', { seconds: 10 });
+    await phone.seconds(1.5);
+    await phone.page.evaluate(() => { // towards the longest way, a little down: it lands in sight
+      const S = window.__S, [x, y, z] = S.pred.origin, far = (yaw) => { const a = yaw * Math.PI / 180; return S.world.traceLine([x, y, z + 20], [x + Math.cos(a) * 3000, y + Math.sin(a) * 3000, z + 20]).fraction; };
+      S.yaw = Array.from({ length: 72 }, (_, i) => i * 5).sort((a, b) => far(b) - far(a))[0];
+      S.pitch = 12;
+    });
+    await phone.down(5, ...await phone.middle('.t-fire')); await phone.seconds(0.5); await phone.up(5);
+    await phone.until(() => window.__grenades().some((g) => g.drawn && !g.rest), { seconds: 5 });
+    await phone.frames(1, 16, { drawn: true });
+    await shot('grenade-in-flight');
+    await phone.until(() => window.__grenades().some((g) => g.density > 0.99), { seconds: 20 });
+    await phone.frames(2, 16, { drawn: true });
+    await shot('smoke');
+    const away = () => phone.page.evaluate(() => { const S = window.__S, [x, , z] = window.__grenades()[0].at; S.yaw = Math.atan2(-z - S.pred.origin[1], x - S.pred.origin[0]) * 180 / Math.PI; return Math.hypot(x - S.pred.origin[0], -z - S.pred.origin[1]); });
+    for (const [name, near] of [['smoke, near', 330], ['smoke, inside', 30]]) {
+      await phone.stick(0, 1);
+      for (let i = 0; i < 300 && await away() > near; i++) await phone.seconds(0.05);
+      await phone.stick();
+      await phone.frames(2, 16, { drawn: true });
+      await shot(name);
+    }
+    assert.ok(await phone.page.evaluate(() => window.__grenades()[0].veil > 0.9), 'one sees nothing from inside');
+    await phone.until(() => !window.__grenades().length, { seconds: 40 });
+    await phone.frames(2, 16, { drawn: true });
+    await shot('smoke-gone');
+  },
+
   // What serves neither to walk nor to look is not asked for on arrival: the weapons wait for a match, football for whoever gets
   // near the Cratère. And without network at that moment, one is told so, and may try again.
   async 'when-needed'(phone, { note }) {
@@ -3374,4 +3421,4 @@ export const SCENARIOS = {
     assert.deepEqual(bad, []);
   },
 };
-export const OPTIONS = { mouse: { query: 'touch=0', touch: false, quality: 'low' }, football: { query: 'foot' }, upright: { query: 'foot' }, games: { query: 'game=football' }, room: { query: 'game=relais' }, drink: { query: 'game=relais' }, gestures: { query: 'game=relais' }, match: { query: 'cs' }, bench: { query: 'bench', sharp: 2 }, quality: { quality: '', sharp: 3 }, serves: { query: 'game=tennis', touch: false }, objects: { touch: false }, newcomer: { newcomer: true }, company: { newcomer: true }, invitation: { newcomer: true } };
+export const OPTIONS = { mouse: { query: 'touch=0', touch: false, quality: 'low' }, football: { query: 'foot' }, upright: { query: 'foot' }, games: { query: 'game=football' }, room: { query: 'game=relais' }, drink: { query: 'game=relais' }, gestures: { query: 'game=relais' }, match: { query: 'cs' }, grenades: { query: 'cs' }, bench: { query: 'bench', sharp: 2 }, quality: { quality: '', sharp: 3 }, serves: { query: 'game=tennis', touch: false }, objects: { touch: false }, newcomer: { newcomer: true }, company: { newcomer: true }, invitation: { newcomer: true } };

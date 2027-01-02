@@ -192,7 +192,7 @@ function updateCamera(now, alpha, dt) {
       S.rush += (fast - S.rush) * (1 - Math.exp(-dt * 4));
       if (!calmCamera.matches) fovH += 9 * S.rush;
     }
-    if (S.stroll && !S.firstPerson) setCameraFrom(chase.place(S.world, eye, S.pitch, S.yaw, dt, S.rush), S.pitch, S.yaw);
+    if (S.stroll && !S.firstPerson) { const at = chase.place(S.world, eye, S.pitch, S.yaw, dt, S.rush, people.talkingLow(performance.now())); setCameraFrom(at, S.pitch + chase.tilt, S.yaw); }
     else setCameraFrom(eye, S.pitch + pu[0] + (Math.random() - 0.5) * shake * 3, S.yaw + pu[1] + (Math.random() - 0.5) * shake * 3);
     if (S.stroll && (S.slice || S.meals.has(S.myId))) (S.slice ??= new SliceInView(scene)).update(camera, S.firstPerson ? mealOf(S.myId) : null);
     if (S.pred.zoom) fovH = zoomFov(S.pred);

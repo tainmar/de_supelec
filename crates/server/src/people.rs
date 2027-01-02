@@ -130,6 +130,9 @@ const NEXT_TO: f64 = 130.0;
 const DONE: f64 = 15_000.0;
 /// The first one slows down when somebody who came along is that far behind.
 const LOST: f64 = 90.0;
+/// ms to turn round before one sits down in the grass, and to get up from it
+const TURNS: f64 = 700.0;
+const GETS_UP: f64 = 1900.0;
 
 /// How long a line takes to read, in ms. The page counts as the server does: see `reading` in client/people.js.
 fn to_read(line: &str) -> f64 {
@@ -236,6 +239,8 @@ pub struct Person {
     to: Option<u32>,
     face: f64,
     next: f64,
+    /// until when they stand where they are: turned the right way before they sit down in the grass, or getting up from it
+    still: f64,
     solo: Option<&'static str>,
     pub said: Vec<String>,
     /// for their lunch
@@ -265,6 +270,10 @@ impl Person {
     /// Do they sit on the ground, in the grass?
     pub fn on_ground(&self) -> bool {
         !self.seated && !self.walking() && self.paths.places[self.place].is_ground(self.spot)
+    }
+    /// Do they stand where they are, for a moment: about to sit down in the grass, or getting up?
+    pub fn holds(&self, time: f64) -> bool {
+        time < self.still
     }
     /// What is left of the way.
     fn left_to_walk(&self) -> f64 {
@@ -719,6 +728,7 @@ impl People {
             to: None,
             face: 0.0,
             next: 0.0,
+            still: 0.0,
             solo: None,
             said: vec![],
             queueing: false,
@@ -1124,7 +1134,11 @@ impl People {
         let p = &mut self.all[i];
         p.length = at[at.len() - 1];
         p.way = Some(Way { points: way, at });
-        (p.s, p.leg, p.act) = (0.0, 0, "walk");
+        let low = matches!(p.act, "ground" | "tells");
+        if low {
+            p.still = self.time + GETS_UP;
+        }
+        (p.s, p.leg, p.act) = (0.0, 0, if low { "idle" } else { "walk" });
         (p.along, p.leads, p.joins) = (None, false, 0.0);
     }
 
@@ -1243,6 +1257,10 @@ impl People {
         p.push[1] += (wy * most - p.push[1]) * 0.3;
 
         let answering = time < p.answer;
+        if p.way.is_some() && p.holds(time) {
+            (p.act, p.speed) = ("idle", Some(0.0));
+            return;
+        }
         if p.way.is_some() {
             let scared = time < p.fear;
             let want = if answering {
@@ -1281,7 +1299,7 @@ impl People {
             }
             if p.s >= p.length && !p.queueing {
                 (p.way, p.hurry) = (None, false);
-                p.next = 0.0;
+                (p.next, p.still) = (0.0, time + TURNS);
                 self.all[i].until = self.stay(i);
                 self.greet(i);
                 self.all[i].solo = Some(*self.pick(&["phone", "text", "wait", "idle", "text"]));
@@ -1306,6 +1324,10 @@ impl People {
         p.y += (y + push[1] * 0.5 - p.y) * 0.25;
         p.z = z;
         p.yaw = if answering && !ground { p.face } else { yaw };
+        if ground && p.holds(time) {
+            p.act = "idle";
+            return;
+        }
         if answering {
             p.act = if ground { "tells" } else { "talk" };
             return;
@@ -1314,7 +1336,7 @@ impl People {
             p.act = "ground";
         }
         let at = (p.place, p.spot);
-        let there = |q: &Person| (q.place, q.spot) == at && !q.walking();
+        let there = |q: &Person| (q.place, q.spot) == at && !q.walking() && !(ground && q.holds(time)); // who is still on their feet neither speaks nor listens
         let here: Vec<usize> = self.settled.iter().copied().filter(|q| there(&self.all[*q])).collect();
         if here.len() < 2 {
             self.all[i].act = if ground { "ground" } else { self.all[i].solo.unwrap_or("wait") };

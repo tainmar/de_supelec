@@ -97,6 +97,11 @@ export const GROUND = {
     hips: 10.5, tip: -84, lean: 3 + wave(t, 4.1) * 0.5, head: [20, 10 * wave(t, 11), 0],
     LL: [[9, 9.5, 44], [0.15, 1, 0], [0.15, 0, 1], DOWN], RL: [[2, 46, 46 + wave(t, 2.6) * 0.8], [-0.35, 1, 0], [-0.35, 0.25, 1], [-0.1, -1, 0.25]],
     L: [[10, 7, -77], [-1, 0, 0.1], [0, 1, 0], [1, 0.1, -0.5]], R: [[-10, 7, -77], [1, 0, 0.1], [0, 1, 0], [-1, 0.1, -0.5]] }) },
+  // on the way down and on the way up: the weight over the feet, the hands on the knees
+  squat: { base: 'm_sit_chair_idle_neutral_01', seconds: 1, curl: { R: 0.25, L: 0.25 }, at: () => ({
+    hips: 40, tip: 22, lean: 34, head: [-26, 0, 0],
+    LL: [[10, 9.5, 14], [0.22, 0.2, 1], [0.2, 0, 1], DOWN], RL: [[-10, 9.5, 6], [-0.22, 0.2, 1], [-0.2, 0, 1], DOWN],
+    L: [[15, 52, 46], [0.7, -0.2, -0.4], [0, -0.45, 1], [-0.1, -0.9, -0.4]], R: [[-15, 50, 40], [-0.7, -0.2, -0.4], [0, -0.45, 1], [0.1, -0.9, -0.4]] }) },
 };
 
 // clip: of the library, already sampled. scene: the bare skeleton, at rest.

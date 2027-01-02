@@ -25,9 +25,11 @@ export const ONCE = new Set(['yawn', 'scratch', 'hair', 'around', 'stretch']); /
 export const SEATED = [...new Set([...Object.values(AT).flatMap(Object.keys), ...Object.keys(AWAY), 'aside'])];
 
 // On the ground, in the grass. Where several sit in a ring, only one at a time stretches the legs or lies down: there is no room for more.
-const GRASS = { ground: 4, round: 3, hands: 2.4, lies: 1 }, STRETCHED = new Set(['hands', 'lies']);
+const GRASS = { ground: 4, round: 3, hands: 2.4, lies: 1 };
+const STRETCHED = new Set(['hands', 'lies']); // one gets there from sitting, and sits up again before one stands
 const RING = 100; // units
-export const GROUND = [...Object.keys(GRASS), 'tells'];
+const SQUAT = ['squat', 0.5], SIT_UP = 0.6; // seconds
+export const GROUND = [...Object.keys(GRASS), 'tells', SQUAT[0]];
 
 // The tables of a map.
 export class Tables {
@@ -119,17 +121,18 @@ export class Sitter {
   }
 }
 
-// One person on the ground, as above. tells: they are speaking.
+// One person on the ground, as above. tells: they are speaking. comes: one has just seen them stand there.
 export class Lounger {
   seat = { shift: 0, turn: 0 };
 
-  constructor(id, pos) {
-    Object.assign(this, { id, pos: [...pos], r: rng(id * 6761 + 5), doing: null, until: -Infinity });
+  constructor(id, pos, comes = false) {
+    Object.assign(this, { id, pos: [...pos], comes, r: rng(id * 6761 + 5), doing: null, until: -Infinity });
     this.left = this.r() < 0.4 ? '~' : '';
   }
 
   pose(now, others, tells) {
     if (now >= this.until) this.change(now, others);
+    if (this.comes && now < (this.since ??= now) + SQUAT[1]) return SQUAT[0];
     if (!tells) return this.doing;
     if (STRETCHED.has(this.doing.replace('~', ''))) this.doing = 'ground' + this.left; // they have sat up to say it, and stay so
     return 'tells' + this.left;
@@ -139,8 +142,12 @@ export class Lounger {
     const list = { ...GRASS }, first = !this.doing, ring = others.filter((o) => o !== this && o.doing && Math.hypot(o.pos[0] - this.pos[0], o.pos[1] - this.pos[1]) < RING).map((o) => o.doing.replace('~', ''));
     if (!first) delete list[this.doing.replace('~', '')];
     if (ring.some((name) => STRETCHED.has(name))) for (const name of STRETCHED) delete list[name];
+    if (first && this.comes) for (const name of STRETCHED) delete list[name];
     for (const name of ring) if (name in list) list[name] *= 0.35;
     this.doing = draw(list, this.r) + this.left;
-    this.until = now + (25 + this.r() * 50) * (first ? this.r() : 1);
+    this.until = now + (25 + this.r() * 50) * (first && !this.comes ? this.r() : 1);
   }
+
+  // How they get up, each [clip, seconds]: whoever lies or leans back sits up first.
+  rises() { return [...(STRETCHED.has(this.doing?.replace('~', '')) ? [['ground' + this.left, SIT_UP]] : []), SQUAT]; }
 }

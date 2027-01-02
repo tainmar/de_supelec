@@ -6,7 +6,7 @@ import { ACTS, TALK_REACH } from '/shared/campus.js';
 import { Person, peopleReady, personReady, dressed } from './render/players.js';
 import { groundOf, JOINTS, layShadow, liftShadow, poseShadow } from './render/evening.js';
 import { accessory, costume, costumeReady } from './objects/accessories.js';
-import { Lounger, Tables, Sitter } from './seated.js';
+import { Lounger, Sitter, Tables } from './seated.js';
 
 const LATE = 160;      // ms behind the players: two positions are needed to move between them
 const GONE = 700;      // ms without news of them, when there are some of the others: they are out of range
@@ -168,6 +168,8 @@ export class Labels {
 // Units above the floor: where the bubbles of somebody are, and what one sees of them over a table, standing, on a chair or on the ground.
 const UPRIGHT = { over: 80, seen: [64, 46] }, LOW = { sit: { over: 58, seen: [46, 34] }, ground: { over: 50, seen: [30, 18] } };
 LOW.tells = LOW.ground;
+const RISE = 1.9; // seconds to stand up from the grass: the server lets them (GETS_UP in people.rs)
+const UNDER = 1.5; // units from the lowest joint to the ground, at rest
 const heights = (act) => LOW[ACTS[act]] ?? UPRIGHT;
 
 // Whether nothing but a counter or a table stands between a player, whose middle is at origin, and somebody of the campus: one does
@@ -252,6 +254,8 @@ export class PeopleView {
 
   // Whether somebody is speaking to this player, or has just finished.
   talking(now) { return !!this.mine && now < this.all.get(this.mine.two[0])?.speaks; }
+  // Where they are, when they sit: the player's own back would hide them.
+  talkingLow(now) { const p = this.talking(now) && this.all.get(this.mine.two[0]); return p?.pos && p.shown && heights(p.act) !== UPRIGHT ? p.pos : null; }
 
   // Nobody says anything any more.
   silence() { this.mine = null; for (const p of this.all.values()) if (p.story) this.hush(p.id); }
@@ -378,22 +382,27 @@ export class PeopleView {
       if (!inView) this.behind.push(p.body.root);
       let turn = ((p.want - p.yaw) % 360 + 540) % 360 - 180;
       p.yaw += turn * (1 - Math.exp(-dt * 7));
-      const { sits } = p, ground = sits instanceof Lounger, ease = 1 - Math.exp(-dt * 5);
+      const { sits, wasSitting: was } = p, ground = sits instanceof Lounger, ease = 1 - Math.exp(-dt * 5), now = performance.now() / 1000;
+      // one does not get up from the ground as from a chair
+      if (was instanceof Lounger && !ground) p.rising = { by: was.rises(), since: now };
+      const rising = !sits && p.rising && now < p.rising.since + RISE ? p.rising : null;
+      let step = null, left = rising ? now - rising.since : 0;
+      if (rising) for (const [clip, lasts] of rising.by) { if (left < lasts) { step = [clip, lasts]; break; } left -= lasts; }
       // on a chair, a little further ahead or turned, to be at the table
       p.slide = (p.slide ?? 0) + ((sits?.seat.shift ?? 0) - (p.slide ?? 0)) * ease;
       p.turn = (p.turn ?? 0) + ((sits?.seat.turn ?? 0) - (p.turn ?? 0)) * ease;
-      p.settled = (p.settled ?? 0) + ((sits ? 1 : 0) - (p.settled ?? 0)) * ease;
+      p.settled = (p.settled ?? 0) + ((sits || step ? 1 : 0) - (p.settled ?? 0)) * ease;
       p.body.settle(p.settled);
       const face = (p.yaw + p.turn) * DEG;
       // a chair is no step
       p.drop = p.d > TREAD || sits && !ground || ACTS[p.act] === 'sit' ? 0 : footing(p.drop, floor, p.pos, dt);
       const feet = [p.pos[0], p.pos[1], p.pos[2] + p.drop];
-      p.body.root.position.set(feet[0] + Math.cos(face) * p.slide, feet[2], -(feet[1] + Math.sin(face) * p.slide));
+      p.body.root.position.set(feet[0] + Math.cos(face) * p.slide, feet[2] + (p.lift ?? 0), -(feet[1] + Math.sin(face) * p.slide));
       p.body.root.rotation.y = face - Math.PI / 2;
       if (p.d > SHADE) liftShadow(p.body.shade); else if (laid < 2 && layShadow(p.body.shade, world, feet, 3)) laid++;
-      const now = performance.now() / 1000, slowly = ground || p.wasSitting instanceof Lounger; // one does not get up from the ground as from a chair
-      if (sits) p.body.do(ground ? sits.pose(now, sitters, ACTS[p.act] === 'tells') : sits.pose(now, sitters, (name) => p.body.lasts(name)), 0, p.wasSitting || slowly ? 0.9 : 0.3);
-      else p.body.do(ACTS[p.act], p.speed, slowly ? 0.7 : 0.3);
+      if (step) p.body.do(step[0], 0, step[1]);
+      else if (sits) p.body.do(ground ? sits.pose(now, sitters, ACTS[p.act] === 'tells') : sits.pose(now, sitters, (name) => p.body.lasts(name)), 0, was || ground ? 0.9 : 0.3);
+      else p.body.do(ACTS[p.act], p.speed, rising ? 0.7 : 0.3);
       p.wasSitting = sits;
       // from a chair, one only turns the head to whom one speaks to
       const [dx, dy] = me ? [me[0] - p.pos[0], me[1] - p.pos[1]] : [Infinity, 0];
@@ -407,9 +416,10 @@ export class PeopleView {
       const every = rank >= this.room.now ? 4 : [1, 1, 2, 4][level];
       if (!p.body.posed || (this.frame + p.id) % every === 0) { // at once the first time, or one saw them with their arms out
         p.body.update(p.late); p.late = 0; p.body.posed = true;
-        const low = (ground || p.low) && p.settled > 0.05;
-        if (low || p.low) poseShadow(p.body.shade, low ? p.body.joints(JOINTS) : null, world, feet);
+        const low = ground || !!rising, joints = low ? p.body.joints(JOINTS) : null;
+        if (low || p.low) poseShadow(p.body.shade, joints, world, feet);
         p.low = low;
+        p.lift = low ? Math.max(0, UNDER - Math.min(...joints.map((j) => j[1]))) : 0; // between two poses, the feet would go through the ground
       }
     }
     // the nearest of those behind the player, one at a time too: on turning round, they are there at once
@@ -430,7 +440,7 @@ export class PeopleView {
   // What they do on their chair or on the ground, if they sit: see seated.js.
   sitter(p) {
     const moved = p.sits ? Math.hypot(p.sits.pos[0] - p.pos[0], p.sits.pos[1] - p.pos[1]) : 0;
-    if (heights(p.act) === LOW.ground) { if (!(p.sits instanceof Lounger) || moved > 20) p.sits = new Lounger(p.id, p.pos); }
+    if (heights(p.act) === LOW.ground) { if (!(p.sits instanceof Lounger) || moved > 20) p.sits = new Lounger(p.id, p.pos, !!p.body?.posed && !p.sits); }
     else if (ACTS[p.act] !== 'sit' || !this.tables) p.sits = null;
     else if (!(p.sits instanceof Sitter) || moved > 3) p.sits = new Sitter(p.id, p.pos, p.want, this.tables);
     return p.sits;

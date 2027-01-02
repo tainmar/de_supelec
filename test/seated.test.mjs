@@ -134,6 +134,22 @@ test('on the grass, three in a ring have room for their legs, and sit up to spea
     }
   }
   const total = [...often.values()].reduce((a, b) => a + b);
-  for (const name of GROUND) if (name !== 'tells') assert.ok(often.get(name) > total * 0.03, `${name}: ${often.get(name)} of ${total}`);
+  for (const name of GROUND) if (!['tells', 'squat'].includes(name)) assert.ok(often.get(name) > total * 0.03, `${name}: ${often.get(name)} of ${total}`);
   assert.ok(changes > 60 * 3 * 4, `they stay as they are: ${changes} changes`);
+});
+
+test('one sits down in the grass before one lies there, and sits up before one stands', () => {
+  let low = 0;
+  for (let id = 0; id < 400; id++) {
+    const one = new Lounger(id, [id * 200, 0, 60], true), then = [0, 0.3, 0.6, 1].map((now) => plain(one.pose(now, [one], false)));
+    assert.deepEqual(then.slice(0, 2), ['squat', 'squat']);
+    assert.ok(['ground', 'round'].includes(then[2]) && then[3] === then[2], then.join(' '));
+    for (let now = 2; now < 200; now += 5) {
+      const does = plain(one.pose(now, [one], false)), up = one.rises().map(([name]) => plain(name));
+      assert.deepEqual(up, ['hands', 'lies'].includes(does) ? ['ground', 'squat'] : ['squat'], `from ${does}`);
+      low += up.length > 1;
+    }
+  }
+  assert.ok(low > 1000, 'they lie down all the same');
+  assert.ok(new Set(Array.from({ length: 200 }, (_, id) => plain(new Lounger(id, [0, 0, 60]).pose(0, [], false)))).has('lies'), 'those who were there before are as they are');
 });

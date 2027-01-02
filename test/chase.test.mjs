@@ -29,9 +29,27 @@ test('the camera behind the player does not see through walls, pillars and ceili
     const at = chase.place(world, eye, pitch, yaw, 1, n % 2);
     views++;
     if (throughWall(at, pitch, yaw)) bad.push([x, y, z, yaw, pitch].map(Math.round).join(' '));
+    const t = (yaw + n % 100 - 50) * Math.PI / 180, low = chase.place(world, eye, pitch, yaw, 1, 0, [x + Math.cos(t) * 60, y + Math.sin(t) * 60, z]); // speaking to somebody who sits
+    views++;
+    if (throughWall(low, pitch + chase.tilt, yaw)) bad.push(['low', x, y, z, yaw, pitch].map((v) => (v === 'low' ? v : Math.round(v))).join(' '));
   });
   assert.ok(views > 2000, `${views} views`);
   assert.ok(bad.length < views / 1000, `${bad.length} of ${views} views go through a wall: ${bad.slice(0, 5).join('; ')}`);
+});
+
+test('the back of the player does not hide somebody who sits, and to whom they speak', () => {
+  const open = { traceLine: () => ({ fraction: 1 }) }, chase = new ChaseCamera();
+  for (let bearing = -50; bearing <= 50; bearing += 5) for (const far of [50, 70, 95]) {
+    chase.reset();
+    const t = bearing * Math.PI / 180, to = [Math.cos(t) * far, Math.sin(t) * far, 0];
+    let at;
+    for (let i = 0; i < 90; i++) at = chase.place(open, [0, 0, 64], 6, 0, 1 / 60, 0, to);
+    const side = (p) => Math.atan2(p[1] - at[1], p[0] - at[0]) * 180 / Math.PI, body = side([0, 0]), them = side(to), half = Math.atan2(12, Math.hypot(at[0], at[1])) * 180 / Math.PI;
+    assert.ok(Math.abs(body - them) > half, `${bearing}° at ${far}: ${Math.abs(body - them).toFixed(0)}° from a back ${half.toFixed(0)}° wide`);
+    assert.ok(Math.abs(them) < 36, `${bearing}° at ${far}: they are ${them.toFixed(0)}° aside, out of the picture`);
+  }
+  for (let i = 0; i < 200; i++) chase.place(open, [0, 0, 64], 6, 0, 1 / 60);
+  assert.ok(chase.far > 103 && chase.tilt < 0.1, 'and it goes back behind them');
 });
 
 test('nothing beside the head brings the camera to the neck while the way behind is free', () => {

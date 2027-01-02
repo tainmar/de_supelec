@@ -399,7 +399,8 @@ fn on_the_lawns_one_sits_in_the_grass() {
         lawn += all.len();
         for p in all.iter().filter(|p| p.on_ground()) {
             seated += 1;
-            assert!(["ground", "tells"].contains(&p.act), "minute {minute}: {} does « {} » in the grass", p.name, p.act);
+            let does = if p.holds(r.time) { ["idle", "idle"] } else { ["ground", "tells"] };
+            assert!(does.contains(&p.act), "minute {minute}: {} does « {} » in the grass", p.name, p.act);
             for q in all.iter().filter(|q| q.id != p.id && p.is_with(q)) {
                 assert!(
                     q.on_ground() && apart(p, q) > 45.0,
@@ -429,4 +430,43 @@ fn on_the_lawns_one_sits_in_the_grass() {
         }
     }
     assert!(seated * 2 > lawn && seated > 20 && told > 4, "{seated} of {lawn} sit, {told} answer");
+}
+
+/// Nobody slides while they are still half on the ground: they turn, sit down, and only walk once they stand.
+#[test]
+fn one_gets_up_from_the_grass_before_one_walks() {
+    let mut r = seeded_room("campus", 6);
+    join(&mut r, "Alice");
+    r.steps(64);
+    type Was = (&'static str, [f64; 2], f64, f64); // what they did, where, towards where, and since when
+    let mut was: Vec<Was> = people(&r).all.iter().map(|p| (p.act, [p.x, p.y], p.yaw, 0.0)).collect();
+    let (mut up, mut down) = (0, 0);
+    for _ in 0..64 * 60 * 12 / 4 {
+        r.steps(4);
+        for (p, was) in people(&r).all.iter().zip(&mut was) {
+            let [low, before] = [p.act, was.0].map(|act| ["ground", "tells"].contains(&act));
+            let moved = (p.x - was.1[0]).hypot(p.y - was.1[1]);
+            if low && !before {
+                down += 1;
+                assert!(
+                    was.0 == "idle" && (p.yaw - was.2).abs() < 1e-6 && r.time - was.3 > 400.0,
+                    "{} sits down while « {} » for {:.0} ms, {} {} at {}",
+                    p.name,
+                    was.0,
+                    r.time - was.3,
+                    p.yaw,
+                    was.2,
+                    r.time
+                );
+            }
+            if before && !low {
+                up += 1;
+                assert!(p.act == "idle" && p.holds(r.time + 1500.0), "{} leaves the grass with « {} »", p.name, p.act);
+            }
+            assert!(!(p.walking() && p.holds(r.time)) || moved < 1.0, "{} slides by {moved:.1} while getting up", p.name);
+            let since = if p.act == was.0 { was.3 } else { r.time };
+            *was = (p.act, [p.x, p.y], p.yaw, since);
+        }
+    }
+    assert!(up > 20 && down > 20, "{down} sit down, {up} get up");
 }

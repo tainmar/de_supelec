@@ -52,7 +52,7 @@ Its second look (on f621e7f): approved, 4 everywhere. Then repaired: the buttons
 
 Straussette saw the new head and its trial page, and asked for the merge on 1 January 2027.
 
-It was merged into `dev` (#159) after the last delivery of that branch, so it never reached the website. Brought to `main` on top of the split of `client/main.js`: the rim of the players, which comes with the weapons, is now asked for by `client/others.js`.
+It was merged into `dev` (#159) after the last delivery of that branch, so it never reached the website. Brought to `main` on top of the split of `client/main.js`: the rim of the players, which comes with the weapons, is now asked for by `client/others.js`, and where the court is has gone to `places/gif/place.js`.
 
 ## Proof
 

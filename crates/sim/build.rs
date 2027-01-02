@@ -1,5 +1,6 @@
 //! Puts the files of the places in the program: those that places/index.js names, in its order, as the page has them, and what is
-//! for the server only, by name: every places/*.json and places/<folder>/*.json, and the ways of the people, maps/*.paths.json.
+//! for the server only, by name: every places/*.json and places/<folder>/*.json, the ways of the people, maps/*.paths.json, and those
+//! of the players of the computer, maps/*.ways.json.
 use std::path::{Path, PathBuf};
 use std::{env, fs};
 
@@ -23,7 +24,7 @@ fn main() {
         let name = folder.file_name().unwrap().to_string_lossy().into_owned();
         data.extend(named(&folder, &format!("{name}/"), ".json"));
     }
-    data.extend(named(&root.join("maps"), "maps/", ".paths.json"));
+    data.extend([".paths.json", ".ways.json"].iter().flat_map(|end| named(&root.join("maps"), "maps/", end)));
     fs::write(out.join("data.rs"), format!("[{}]", data.join(", "))).unwrap();
 }
 

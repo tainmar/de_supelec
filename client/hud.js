@@ -308,7 +308,7 @@ export function renderScoreboard(roster, myId, scores) {
       const tr = document.createElement('tr');
       if (p.id === myId) tr.className = 'me';
       if (!p.alive && team !== TEAM.SPEC) tr.classList.add('dead');
-      const cells = [p.name, (p.bomb ? 'Bombe' : '') + (!p.alive && team !== TEAM.SPEC ? ' Mort' : '') + (p.away ? ' Absent' : ''), p.kills, p.deaths, p.ping];
+      const cells = [p.name, (p.bomb ? 'Bombe' : '') + (!p.alive && team !== TEAM.SPEC ? ' Mort' : '') + (p.away ? ' Absent' : ''), p.kills, p.deaths, p.bot ? 'Ordi' : p.ping];
       for (const c of cells) { const td = document.createElement('td'); td.textContent = String(c); tr.append(td); }
       table.append(tr);
     }

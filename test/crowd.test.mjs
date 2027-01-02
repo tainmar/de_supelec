@@ -15,9 +15,9 @@ const { PeopleView, Room } = await import('../client/people.js');
 const DIR = new URL('../client/assets/models/players/', import.meta.url);
 const model = (file) => { const b = Buffer.from(read(new URL(file, DIR))), head = b.readUInt32LE(12); return { json: JSON.parse(b.subarray(20, 20 + head)), data: b.subarray(28 + head) }; };
 
-test('each body of the campus has its lighter ones, made from it', () => {
-  const bodies = fs.readdirSync(DIR).filter((f) => f.endsWith('.glb') && !/^(moves|gestures|police)/.test(f));
-  assert.ok(bodies.length >= 34);
+test('each body has its lighter ones, made from it', () => {
+  const bodies = fs.readdirSync(DIR).filter((f) => f.endsWith('.glb') && !/^(moves|gestures)/.test(f));
+  assert.ok(bodies.length >= 36);
   for (const file of bodies) {
     const { json: { meshes, accessors, bufferViews, extras }, data } = model(file), [part] = meshes[0].primitives, vertices = accessors[part.attributes.POSITION].count, whole = accessors[part.indices].count / 3;
     assert.ok(extras?.lighter, file + ' was built again: run tools/characters/lighter.mjs');

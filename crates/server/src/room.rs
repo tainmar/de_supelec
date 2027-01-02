@@ -1,4 +1,5 @@
 //! One game room: authoritative simulation of players, rounds, bomb and economy.
+use crate::bots::Crew;
 use crate::campus::{Campus, PEOPLE_EVERY};
 use crate::grenades::{Grenades, Target, shield_hit};
 use crate::link::Link;
@@ -207,12 +208,16 @@ pub struct Player {
     pub doing: Option<String>,
     /// none for someone who is not signed in
     pub account: Option<i64>,
+    /// played by the computer, see bots.rs
+    pub bot: bool,
+    /// by a flash, for the computer: a browser draws it
+    pub blind_until: f64,
 }
 
 impl Player {
     /// Something for them only, in the next snapshot.
     pub fn tell(&mut self, event: Value) {
-        if self.events.len() < MOST_EVENTS {
+        if self.events.len() < MOST_EVENTS && !self.bot {
             self.events.push(event);
         }
     }
@@ -222,6 +227,10 @@ impl Player {
     /// Not when the last snapshots are still on their way to a slow browser: the next one replaces them.
     fn is_ready(&self) -> bool {
         self.link.is_open() && !self.link.is_late() && self.link.waiting() < TOO_SLOW
+    }
+    /// Where they were so many ticks ago.
+    pub fn was(&self, ticks: usize) -> Option<V3> {
+        self.history.iter().rev().nth(ticks).map(|past| past.origin)
     }
     fn undress(&mut self) {
         (self.armor, self.helmet, self.defuser) = (0, false, false);
@@ -314,6 +323,8 @@ pub struct Room {
     pub campus: Option<Campus>,
     /// games that two people have just agreed on, for the hub to open
     pub agreed: Vec<Agreed>,
+    /// the players of the computer, where the match has any
+    pub crew: Option<Crew>,
     pub diary: Diary,
 }
 
@@ -410,6 +421,7 @@ impl Room {
             random,
             campus: None,
             agreed: vec![],
+            crew: None,
             diary: Diary::default(),
         };
         room.cafe.slide(&mut room.world, 0.0);
@@ -425,8 +437,8 @@ impl Room {
     /// What the lobby shows of a game in progress. The host is whoever has been there the longest.
     pub fn summary(&self) -> Value {
         json!({
-            "code": self.code, "map": self.map_id, "host": self.players.values().next().map_or("", |p| &p.name),
-            "players": self.players.len(), "max": self.max_players, "phase": self.phase.name(), "round": self.round,
+            "code": self.code, "map": self.map_id, "host": self.humans().next().map_or("", |p| &p.name),
+            "players": self.humans().count(), "max": self.max_players, "phase": self.phase.name(), "round": self.round,
             "score": [self.score[CT], self.score[T]],
         })
     }
@@ -436,20 +448,28 @@ impl Room {
     }
 
     pub fn add_player(&mut self, link: Box<dyn Link>, name: Option<&str>) -> Option<u32> {
-        if self.players.len() >= self.max_players {
+        if self.humans().count() >= self.max_players {
             return None;
         }
-        let id = self.next_id;
-        self.next_id += 1;
         let name = clean(name.unwrap_or(""), &['<', '>']);
         let name = if name.is_empty() { "Joueur" } else { cut(&name, 20) }.to_owned();
+        let id = self.seat(link, name.clone(), false);
+        self.empty_since = None;
+        self.tell_all(json!({ "e": "info", "k": "join", "n": name }));
+        Some(id)
+    }
+
+    /// Somebody new, or the computer, who is in no team yet.
+    pub fn seat(&mut self, link: Box<dyn Link>, name: String, bot: bool) -> u32 {
+        let id = self.next_id;
+        self.next_id += 1;
         let p = Player {
             id,
             link,
             key: key(),
             visit: 0,
             lost: None,
-            name: name.clone(),
+            name,
             team: SPEC,
             alive: false,
             sim: Sim::default(),
@@ -496,15 +516,15 @@ impl Room {
             doing: None,
             account: None,
             full_until: 0.0,
+            bot,
+            blind_until: 0.0,
         };
         self.players.insert(id, p);
         self.roster_dirty = true;
-        self.empty_since = None;
-        self.tell_all(json!({ "e": "info", "k": "join", "n": name }));
-        Some(id)
+        id
     }
 
-    /// why: "leave", or "idle" when the room decided it.
+    /// why: "leave", or "idle" when the room decided it. Nobody is told of a bot who gives up its place.
     pub fn remove_player(&mut self, id: u32, why: &str) -> Option<Player> {
         if self.players.get(&id)?.alive {
             self.drop_on_death(id);
@@ -519,8 +539,10 @@ impl Room {
         let room = WORDS_KEPT.saturating_sub(self.last_words.len());
         let last = p.to_say.iter().take(room);
         self.last_words.extend(last.map(|words| LastWords { id, name: p.name.clone(), dead: !p.alive, words: words.clone() }));
-        self.tell_all(json!({ "e": "info", "k": why, "n": p.name }));
-        if self.players.is_empty() {
+        if !p.bot {
+            self.tell_all(json!({ "e": "info", "k": why, "n": p.name }));
+        }
+        if self.humans().next().is_none() {
             self.empty_since = Some(Instant::now());
             self.last_words.clear();
         }
@@ -652,7 +674,7 @@ impl Room {
             Some("CT") => CT,
             Some("SPEC") => SPEC,
             _ => {
-                let others = |team| self.players.values().filter(|p| p.id != id && p.team == team).count();
+                let others = |team| self.humans().filter(|p| p.id != id && p.team == team).count();
                 match others(T).cmp(&others(CT)) {
                     std::cmp::Ordering::Less => T,
                     std::cmp::Ordering::Greater => CT,
@@ -664,7 +686,7 @@ impl Room {
         if team == current {
             return;
         }
-        let full = team != SPEC && self.team_count(team) >= rules::MAX_PER_TEAM;
+        let full = team != SPEC && self.humans().filter(|p| p.team == team).count() >= rules::MAX_PER_TEAM;
         let Some(p) = self.players.get_mut(&id) else { return };
         if full {
             return p.tell(json!({ "e": "info", "k": "teamfull" }));
@@ -691,6 +713,7 @@ impl Room {
         if self.phase == Phase::Freeze && team != SPEC {
             self.spawn_player(id, true, None);
         }
+        self.fill_places();
         self.check_teams_for_warmup();
     }
 
@@ -889,12 +912,13 @@ impl Room {
 
     pub fn start_round(&mut self) {
         self.round += 1;
+        self.phase = Phase::Freeze;
+        self.fill_places();
         self.cafe.state = cafeteria::State::default();
         self.cafe.slide(&mut self.world, self.time);
         self.restore_breakables();
         self.clear_items();
         self.bomb = Bomb::None;
-        self.phase = Phase::Freeze;
         let mut taken = vec![];
         for id in self.ids() {
             self.spawn_player(id, true, Some(&mut taken));
@@ -1103,7 +1127,7 @@ impl Room {
         alive.map(|p| player::Body { o: p.sim.origin, ext: PLAYER_MAXS[p.sim.usehull] }).collect()
     }
 
-    fn run(&mut self, id: u32, cmd: &Cmd, rt: f64) {
+    pub fn run(&mut self, id: u32, cmd: &Cmd, rt: f64) {
         let boxes = self.boxes_for(id);
         let live = self.phase == Phase::Live;
         let Some(p) = self.players.get_mut(&id) else { return };
@@ -1526,6 +1550,7 @@ impl Room {
         self.check_idle();
         self.end_offers();
         self.wait_for_lost();
+        self.step_bots();
         self.ids().into_iter().for_each(|id| self.speak(id));
         self.say_last_words();
         let bodies = self.player_bodies();
@@ -1694,7 +1719,7 @@ impl Room {
             .values()
             .map(|p| {
                 let bomb = show_bomb && p.team == T && p.sim.slots[5].is_some();
-                let ping = num(round(p.ping));
+                let ping = if p.bot { json!(-1) } else { num(round(p.ping)) }; // shown as « BOT »
                 let mut row =
                     json!([p.id, p.name, p.team, p.kills, p.deaths, i32::from(p.alive), ping, i32::from(bomb), i32::from(p.away)]);
                 if let (Some(look), Some(row)) = (p.look, row.as_array_mut()) {

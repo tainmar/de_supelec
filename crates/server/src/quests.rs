@@ -86,16 +86,17 @@ impl Room {
         self.diary.write(p.account, Feat::Exam { subject: sheet.subject, grade });
     }
 
-    /// At the end of each round: it counts for those who had someone in front of them, there and not away.
+    /// At the end of each round: it counts for those who had someone in front of them, there and not away. The computer is
+    /// nobody.
     pub fn count_round(&mut self) {
-        let there: Vec<Team> = self.players.values().filter(|p| p.team != SPEC && !p.away).map(|p| p.team).collect();
+        let there: Vec<Team> = self.humans().filter(|p| p.team != SPEC && !p.away).map(|p| p.team).collect();
         for p in self.players.values_mut().filter(|p| p.team != SPEC) {
             p.rounds += u32::from(there.iter().any(|t| *t != p.team));
         }
     }
 
     pub fn reward_winners(&mut self, winner: Team) {
-        let count = |team: Team| self.players.values().filter(|p| p.team == team).count();
+        let count = |team: Team| self.humans().filter(|p| p.team == team).count();
         let sides = [T, CT].map(|team| (team, count(if team == T { CT } else { T })));
         for p in self.players.values_mut().filter(|p| p.rounds >= ROUNDS_TO_WIN) {
             let Some((_, against)) = sides.into_iter().find(|(team, _)| *team == p.team) else { continue };

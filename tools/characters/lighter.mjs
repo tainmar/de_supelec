@@ -1,6 +1,6 @@
 // The bodies with fewer triangles, for people seen from further away:
-//   node tools/characters/lighter.mjs        (after build.mjs, and before fold.mjs; twenty seconds)
-// Adds them to each .glb of client/assets/models/players/, but the police, who are only met in a match. Nothing moves and no vertex is added: a lighter body only leaves some
+//   node tools/characters/lighter.mjs [police1 …]        (after build.mjs, and before fold.mjs; twenty seconds)
+// Adds them to each .glb of client/assets/models/players/, or to those named. Nothing moves and no vertex is added: a lighter body only leaves some
 // of them out, so it is another list of triangles over the vertices that the graphics card already has.
 // Edges are collapsed one by one, starting with those that change the shape least (Garland and Heckbert, Surface Simplification
 // Using Quadric Error Metrics, 1997).
@@ -13,7 +13,7 @@ import { read } from './fold.mjs';
 
 const DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../client/assets/models/players');
 // Triangles: from near by, the head as it is and 1500 for the rest; then for all of it.
-export const LEVELS = [{ rest: 1500 }, 2500, 600];
+export const LEVELS = [{ rest: 1500 }, 2500, 600], POLICE = [{ rest: 900 }, 1800, 500]; // the police are the heaviest files
 const FACE = 25, HAND = 4; // how much more a mistake costs on the head, and on the fingers
 
 class Heap {
@@ -229,13 +229,13 @@ function join(file, levels) {
   fs.writeFileSync(file, Buffer.concat([head, body]));
 }
 
-async function all() {
-  for (const name of fs.readdirSync(DIR).filter((f) => f.endsWith('.glb') && !/^(moves|gestures)/.test(f)).sort()) {
+async function all(only) {
+  for (const name of fs.readdirSync(DIR).filter((f) => f.endsWith('.glb') && !/^(moves|gestures)/.test(f) && (!only.length || only.includes(f.slice(0, -4)))).sort()) {
     const file = path.join(DIR, name), { scene } = await new GLTFLoader().parseAsync(read(file), '');
     const { geometry, skeleton } = scene.getObjectByProperty('isSkinnedMesh', true);
-    const bones = skeleton.bones.map((b) => b.name), hands = [...bones.keys()].filter((i) => /Hand|Finger/.test(bones[i])), levels = /^police/.test(name) ? [] : lighter(geometry, LEVELS, bones.indexOf('Bip01_Head'), hands);
+    const bones = skeleton.bones.map((b) => b.name), hands = [...bones.keys()].filter((i) => /Hand|Finger/.test(bones[i])), levels = lighter(geometry, /^police/.test(name) ? POLICE : LEVELS, bones.indexOf('Bip01_Head'), hands);
     join(file, levels);
     console.log(name, [geometry.index.count, ...levels.map((l) => l.length)].map((v) => v / 3).join(' > '), 'triangles');
   }
 }
-if (process.argv[1] === fileURLToPath(import.meta.url)) await all();
+if (process.argv[1] === fileURLToPath(import.meta.url)) await all(process.argv.slice(2));

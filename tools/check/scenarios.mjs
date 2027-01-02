@@ -2217,6 +2217,57 @@ export const SCENARIOS = {
     assert.equal((await ammo()).clip, 30);
   },
 
+  // Nobody else is there: the computer fills the two teams, comes, shoots, and can be shot.
+  async alone(phone, { shot, note }) {
+    await phone.until(() => !document.getElementById('createBtn').disabled);
+    assert.equal(await phone.page.inputValue('#botsInput'), 'easy', 'the last choice is kept');
+    await phone.page.check('#privateInput');
+    await phone.tap('#createBtn');
+    await phone.until(() => window.__S.connected && window.__S.mapReady && !document.getElementById('teamMenu').classList.contains('hidden'), { seconds: 120 });
+    await phone.tap('[data-team="CT"]');
+    await phone.until(() => window.__S.game.ph === 'freeze', { seconds: 30 });
+    await phone.seconds(0.5);
+    assert.doesNotMatch(await phone.page.textContent('body'), /−\$/, 'nothing was spent');
+    await phone.tap('.t-score'); await phone.seconds(0.5);
+    await phone.frames(1, 16, { drawn: true });
+    await shot('the two teams');
+    assert.equal((await phone.page.textContent('#scoreboard')).match(/Ordi/g)?.length, 9, 'five a side, the player included');
+    await phone.tap('.t-score');
+    await phone.until(() => window.__S.game.ph === 'live', { seconds: 30 });
+    await phone.stand([1072, 900, 237], 90, 0); // the corridor they come by
+    // the nearest enemy in sight, if any: one looks at them
+    const aim = () => phone.page.evaluate(() => {
+      const S = window.__S;
+      if (!S.alive) return { dead: true };
+      const [x, y, z] = S.pred.origin, eye = [x, y, z + S.pred.viewOfs];
+      const seen = [...S.bodies].filter(([id, b]) => b.visible && S.roster.get(id)?.team === 1 && S.world.traceLine(eye, b.pos).fraction === 1).map(([id, { pos: p }]) => ({ id, d: Math.hypot(p[0] - eye[0], p[1] - eye[1]), p })).sort((a, b) => a.d - b.d)[0];
+      if (!seen) return {};
+      S.yaw = (Math.atan2(seen.p[1] - eye[1], seen.p[0] - eye[0]) * 180 / Math.PI + 360) % 360;
+      S.pitch = -Math.atan2(seen.p[2] + 8 - eye[2], seen.d) * 180 / Math.PI;
+      return { d: Math.round(seen.d) };
+    });
+    let now, met = 0, shown = false;
+    const end = () => phone.page.evaluate(() => ({ hp: window.__S.priv.hp, alive: window.__S.alive }));
+    for (let i = 0; i < 300; i++) {
+      now = await aim();
+      if (now.dead) break;
+      if (now.d) {
+        met++;
+        if (!shown && now.d < 2600) { shown = true; await phone.frames(1, 16, { drawn: true }); await shot('one of them'); }
+        await phone.down(5, ...await phone.middle('.t-fire')); await phone.frames(4); await phone.up(5); await phone.frames(8);
+      } else await phone.seconds(0.25);
+      if (shown && (await end()).hp < 100) break;
+    }
+    const { hp, alive } = await end();
+    assert.ok(met > 0, 'nobody came');
+    assert.ok(hp < 100 || !alive, 'nobody shot');
+    // from afar, a body has fewer triangles
+    const bodies = await phone.page.evaluate(() => [...window.__S.bodies.values()].filter((b) => b.visible && b.soldier).map(({ model: m }) => ({ level: m.level, triangles: m.mesh.geometry.index.count / 3 })));
+    for (const b of bodies) assert.ok(b.triangles <= [10000, 5200, 2500, 600][b.level], JSON.stringify(b));
+    assert.ok(bodies.some((b) => b.level > 0), 'the whole body for everybody');
+    note(`met ${met} times, health ${hp}`);
+  },
+
   // A smoke grenade thrown in a match: seen in flight, then its smoke from outside, from inside, and gone.
   async grenades(phone, { shot }) {
     await phone.until(() => !document.getElementById('createBtn').disabled);
@@ -3736,4 +3787,4 @@ export const SCENARIOS = {
     assert.deepEqual(bad, []);
   },
 };
-export const OPTIONS = { mouse: { query: 'touch=0', touch: false, quality: 'low' }, football: { query: 'foot' }, upright: { query: 'foot' }, games: { query: 'game=football' }, room: { query: 'game=relais' }, drink: { query: 'game=relais' }, gestures: { query: 'game=relais' }, match: { query: 'cs' }, grenades: { query: 'cs' }, bench: { query: 'bench', sharp: 2 }, quality: { quality: '', sharp: 3 }, serves: { query: 'game=tennis', touch: false }, objects: { touch: false }, newcomer: { newcomer: true }, company: { newcomer: true }, invitation: { newcomer: true } };
+export const OPTIONS = { mouse: { query: 'touch=0', touch: false, quality: 'low' }, football: { query: 'foot' }, upright: { query: 'foot' }, games: { query: 'game=football' }, room: { query: 'game=relais' }, drink: { query: 'game=relais' }, gestures: { query: 'game=relais' }, match: { query: 'cs' }, alone: { query: 'cs', bots: 'easy' }, grenades: { query: 'cs' }, bench: { query: 'bench', sharp: 2 }, quality: { quality: '', sharp: 3 }, serves: { query: 'game=tennis', touch: false }, objects: { touch: false }, newcomer: { newcomer: true }, company: { newcomer: true }, invitation: { newcomer: true } };

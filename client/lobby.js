@@ -67,7 +67,7 @@ function inviteUrl() {
 }
 
 export function lobbyBusy(busy) {
-  for (const id of ['campusBtn', 'createBtn', 'joinBtn', 'mapInput', 'privateInput', 'pcClose']) $(id).disabled = busy;
+  for (const id of ['campusBtn', 'createBtn', 'joinBtn', 'mapInput', 'botsInput', 'privateInput', 'pcClose']) $(id).disabled = busy;
   $('looks').disabled = busy;
   for (const input of qualityInputs) input.disabled = busy;
   for (const b of $('roomList').children) b.disabled = busy || 'full' in b.dataset;
@@ -309,7 +309,7 @@ export async function connect(mode, button = $(mode + 'Btn'), at = undefined) {
   } finally {
     button.textContent = label;
   }
-  const hello = mode === 'campus' ? { t: 'campus', name, at, look: S.look, map: campus } : mode === 'create' ? { t: 'create', name, map: S.mapId, private: $('privateInput').checked } : { t: 'join', code, name };
+  const hello = mode === 'campus' ? { t: 'campus', name, at, look: S.look, map: campus } : mode === 'create' ? { t: 'create', name, map: S.mapId, bots: $('botsInput').value, private: $('privateInput').checked } : { t: 'join', code, name };
   const link = S.link = new Link('/ws', { ...hello, was: lastVisit() }, { message: onMessage, lost: onLost, over });
   function over(ended) {
     const wasConnected = S.connected, { stroll, code: lost } = S;
@@ -529,11 +529,15 @@ function setLayout(name) {
   $('keyboardAbout').textContent = `${LAYOUTS[name].move} pour se déplacer, ${LAYOUTS[name].last} pour l’arme précédente`;
 }
 
+// The players of each team. Those of the computer leave their place to whoever comes.
+export function countTeams() {
+  const many = (team) => [...S.roster.values()].filter((p) => p.team === team && !p.bot).length;
+  $('countT').textContent = many(T); $('countCT').textContent = many(CT);
+}
+
 export function openTeamMenu() {
   unlockPointer();
-  let t = 0, ct = 0;
-  for (const p of S.roster.values()) { if (p.team === T) t++; else if (p.team === CT) ct++; }
-  $('countT').textContent = t; $('countCT').textContent = ct;
+  countTeams();
   $('inviteLink').value = inviteUrl();
   showScreen('teamMenu');
 }
@@ -569,6 +573,8 @@ export const deeds = new Deeds((d) => { if (S.connected && S.stroll) S.link?.kee
 // The first minute of a newcomer, see guide.js.
 export const guide = new Guide({ store, send: (m) => S.link?.keep(m), people, labels, keys: () => LAYOUTS[layout].move, touch: () => S.touch, scene, floor: (x, y, z) => S.world.traceLine([x, y, z + 20], [x, y, z - 20]).endpos[2] });
 
+const BOTS = 'desupelec.bots'; // who takes the empty places of a match: the last choice
+
 // load(id, show): loads a map, see main.js.
 export function startLobby(load) {
   loadMap = load;
@@ -576,6 +582,9 @@ export function startLobby(load) {
   $('mapInput').value = DEFAULT_MAP;
   $('mapInput').addEventListener('change', aboutMap);
   aboutMap();
+  try { const last = localStorage.getItem(BOTS); if (last) $('botsInput').value = last; } catch { /* ignore */ }
+  $('botsInput').value ||= 'normal';
+  $('botsInput').addEventListener('change', () => { try { localStorage.setItem(BOTS, $('botsInput').value); } catch { /* ignore */ } });
   try { savedName = localStorage.getItem('desupelec.name') || ''; } catch { /* ignore */ }
   $('nameInput').value ||= savedName || 'Joueur' + Math.floor(100 + Math.random() * 900); // or what was typed before this file came
   try { S.look = localStorage.getItem('desupelec.look'); } catch { /* ignore */ }

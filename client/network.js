@@ -18,7 +18,7 @@ import { $, CT, DEG, params, playerName, playerTeam, quality, renderTime, S, ser
 import { arms, audio, bodyNormals, chase, effects, fallen, hud, people, renderer, scene, utility, viewModel } from './stage.js';
 import { muzzleOf, sayAloud, spawnCorpse, viewMuzzleWorld } from './others.js';
 import {
-  account, back, buy, campus, deeds, guide, homeAddress, isCut, lobbyBusy, lobbyMsg, memory, onMatch, onNewGame, onNewPlay,
+  account, back, buy, campus, countTeams, deeds, guide, homeAddress, isCut, lobbyBusy, lobbyMsg, memory, onMatch, onNewGame, onNewPlay,
   onOffer, onOffered, onUnoffer, openTeamMenu, quests, refreshPresent, savedName, showScreen, startDoing, toast, VISIT,
 } from './lobby.js';
 import { answers, autoFire, currentButtons, facing, lockPointer, showScores, touch } from './controls.js';
@@ -129,18 +129,14 @@ function onRoster(m) {
   for (const r of m.l) {
     const [id, name, team, kills, deaths, alive, ping, bomb, away, look, doing] = r;
     seen.add(id);
-    S.roster.set(id, { id, name, team, kills, deaths, alive: !!alive, ping, bomb: !!bomb, away: !!away, look, doing });
+    S.roster.set(id, { id, name, team, kills, deaths, alive: !!alive, ping, bot: ping < 0, bomb: !!bomb, away: !!away, look, doing });
     if (look && !hasBody(look)) loadPlayers(renderer, { normals: bodyNormals(), teams: [], looks: [look] }).catch(() => { /* asked again with the next list */ });
   }
   for (const id of [...S.roster.keys()]) if (!seen.has(id)) S.roster.delete(id);
   if (S.idleWarned && !S.roster.get(S.myId)?.away) { S.idleWarned = false; hud.center('', '', 0); }
   if (!$('scoreboard').classList.contains('hidden')) showScores();
   if (S.stroll) refreshPresent();
-  if (S.teamOpen) {
-    let t = 0, ct = 0;
-    for (const p of S.roster.values()) { if (p.team === T) t++; else if (p.team === CT) ct++; }
-    $('countT').textContent = t; $('countCT').textContent = ct;
-  }
+  if (S.teamOpen) countTeams();
 }
 
 function predictCtx() {
@@ -438,7 +434,7 @@ function handleEvent(ev, priv = false, late = 0) {
       }
       break;
     }
-    case 'round': break;
+    case 'round': if (ev.n === 1) hud.lastMoney = null; break; // everybody starts again with the same: nothing was spent
     case 'quest': quests.achieved(ev.q); deeds.did(ev.q); break;
     case 'guide': guide.stage(ev.s, ev.n); break;
     case 'way': guide.way(ev.p); break;

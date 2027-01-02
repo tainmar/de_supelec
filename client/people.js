@@ -13,6 +13,8 @@ const GONE = 700;      // ms without news of them, when there are some of the ot
 const DEG = Math.PI / 180;
 // Units from the eye, 5, 10 and 18 metres, from which a lighter body is enough. On a computer, where they are seen larger: 10, 20 and 50.
 const LIGHTER = { phone: [197, 394, 700], computer: [394, 788, 1968] };
+// The level of somebody at d units, who has the level was now (-1: none yet).
+export const levelAt = (d, was, phone) => LIGHTER[phone ? 'phone' : 'computer'].filter((least, i) => d > least * (was > i ? BACK : 1)).length;
 // In a crowd, a phone only gives the whole body to so many of the nearest, and the whole head to so many. One more keeps it.
 const WHOLE = [2, 10];
 const SPARE = 6;       // more than the room there is, for those already in sight when nearer ones arrive
@@ -393,7 +395,7 @@ export class PeopleView {
       const [dx, dy] = me ? [me[0] - p.pos[0], me[1] - p.pos[1]] : [Infinity, 0];
       const spoken = sits && p.speaks > performance.now() && Math.hypot(dx, dy) < TALK_REACH * 1.5;
       if (spoken || p.body.gaze) p.body.look(spoken ? (((Math.atan2(dy, dx) - face) / DEG % 360 + 540) % 360 - 180) * DEG : null, dt);
-      let level = this.lighter.filter((d, i) => p.d > d * (p.level > i ? BACK : 1)).length;
+      let level = levelAt(p.d, p.level ?? -1, this.phone);
       if (this.phone) WHOLE.forEach((most, i) => { if (rank >= most + (p.level >= 0 && p.level <= i ? 1 : 0)) level = Math.max(level, i + 1); });
       if (rank >= this.room.most) level = this.lighter.length;
       if (level !== p.level) p.body.detail(p.level = level);

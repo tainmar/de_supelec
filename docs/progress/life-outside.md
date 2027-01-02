@@ -29,10 +29,10 @@ Students on the lawns, before the halls of residence, by the courts and on the c
 
 | Nobody in sight | before | after |
 |---|---|---|
-| between the residences A and B | 82 to 86 % of the time | 1 to 7 % |
-| west of the residence A | 89 to 92 % | 4 to 12 % |
-| behind the residence C | 87 to 95 % | 0 % |
-| the road to the school | 84 to 87 % | 0 to 1 % |
+| between the residences A and B | 82 to 86 % of the time | 0 to 4 % |
+| west of the residence A | 89 to 92 % | 0 to 9 % |
+| behind the residence C | 87 to 95 % | 0 to 2 % |
+| the road to the school | 84 to 87 % | 0 to 2 % |
 
 Everybody had the same tastes, and a place where few people go was nearly always empty.
 

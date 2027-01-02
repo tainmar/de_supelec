@@ -46,7 +46,7 @@ Janet hosts welcomes, performances and one lecture on electrical safety. Press *
 
 ### Quests
 
-- **Gagner un match de Counter-Supélec**: be in the team that wins a match (16 rounds) at the old computer, after at least 8 rounds in that team against somebody, not the computer, who was not away.
+- **Gagner un match de Counter-Supélec**: be in the team that wins a match (16 rounds, or 5 in a short one) at the old computer, after at least 8 rounds in that team (3 in a short one) against somebody, not the computer, who was not away.
 - **Gagner un match de foot**: be in the team that wins a football match in the Cratère, after playing at least the length of a half (2 minutes) of it. Beating the computer counts.
 - **Gagner le Trophée Ricard**: be in the team that wins a [relay](#trophée-ricard), after at least six sips of one's own. Beating the computer counts.
 - **Valider le tronc commun**: get more than 10/20 in each of the 8 exams. Press **E** in Mesny, Ferrié, Blondel or Boucherot to sit one. Each exam has 10 multiple-choice questions out of 15, 2 points each, nothing taken off for a mistake, as many attempts as needed. The correction comes with the grade.
@@ -125,11 +125,11 @@ On the campus and in a match, someone who touches nothing (keyboard, mouse, scre
 
 The match game is not in the menu: it is on the old computer in the BDE (student union) room. Sit down in front of it with **E**. When you leave the match, you are back in front of the computer. An invite link still opens the match directly, and so does `/?cs`.
 
-1. On the computer, choose a map under **Carte** (École or Résidences, see [Editing the map](#editing-the-map)) and who takes the free places under **Places libres**, then **Créer une partie** (create a game).
+1. On the computer, choose a map under **Carte** (École or Résidences, see [Editing the map](#editing-the-map)), who takes the free places under **Places libres** and how long it lasts under **Durée**, then **Créer une partie** (create a game).
 2. Copy the invite link (`/?r=CODE`) and send it. The others can also type the code, or pick the game under **Parties en cours** (games in progress) on the computer. Every game is listed there for all visitors, except those created with the **Partie privée** (private game) box. Everyone on the campus or in another match is also told when a game is created, private ones aside.
 3. Choose a team: up to 6 players a side, 12 in a game. The match starts as soon as there is at least one player on each side (until then it is the warmup: players respawn and have $16,000).
 
-The computer fills the free places, up to five a side, so that one can play alone. Three levels (*Ordinateur, tranquille*, *sérieux* or *sans pitié*), or nobody (*Vides, entre amis*). Whoever joins takes the place of one of them. They are called Ampère, Fourier or Thévenin, and the scores say **Ordi** where the others have their ping. They go by ways computed ahead, buy, attack and defend the two sites, plant, defuse and miss. They only know what a player would see or hear (`crates/server/src/bots.rs`).
+The computer fills the free places, up to five a side, so that one can play alone. Three levels (*Ordi tranquille*, *sérieux* or *sans pitié*), or nobody (*Vides, entre amis*). Whoever joins takes the place of one of them. They are called Ampère, Fourier or Thévenin, and the scores say **Ordi** where the others have their ping. They go by ways computed ahead, buy, attack and defend the two sites, plant, defuse and miss. They only know what a player would see or hear (`crates/server/src/bots.rs`).
 
 | Key | Action |
 |---|---|
@@ -176,7 +176,7 @@ The same link works on mobile: the touch controls appear by themselves (`?touch=
 - Android switches to landscape full screen. The iPhone does not allow a web page to do so: use Share → "Add to Home Screen" to play in full screen.
 - The resolution drops by itself if the phone cannot keep up.
 
-The rules come from CS 1.6: freeze time, buying in the spawn zone, economy ($800 at the start, $300 per kill, increasing loss bonus), C4 bomb (planted in 3 s on sites A/B, explodes after 40 s, defused in 10 s, or 5 s with the kit), breakable windows, bottles and cups (those only to be looked at: they stop no bullet), marks of bullets that depend on the wall, weapons that can be picked up, no friendly fire. The first team to win 16 rounds wins the match.
+The rules come from CS 1.6: freeze time, buying in the spawn zone, economy ($800 at the start, $300 per kill, increasing loss bonus), C4 bomb (planted in 3 s on sites A/B, explodes after 40 s, defused in 10 s, or 5 s with the kit), breakable windows, bottles and cups (those only to be looked at: they stop no bullet), marks of bullets that depend on the wall, weapons that can be picked up, no friendly fire. The first team to win 16 rounds wins the match, or 5 in a short match, chosen under **Durée** when the game is created.
 
 ## Running it locally
 

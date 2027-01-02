@@ -100,6 +100,7 @@ function onWelcome(m) {
   S.code = m.code;
   S.name = m.name;
   S.stroll = !!m.stroll;
+  S.winRounds = m.rounds;
   S.clockOffset = m.tm - performance.now();
   setAddress(S.stroll ? homeAddress() : '/?r=' + encodeURIComponent(m.code));
   back.arrive();
@@ -292,7 +293,7 @@ function newRound() {
 
 function onPhase(prev, ph) {
   if (ph === 'freeze') {
-    hud.center('Manche ' + S.game.rn, S.touch ? 'Achetez votre équipement' : 'Achetez votre équipement (B)', 2500);
+    hud.center('Manche ' + S.game.rn + (S.game.rn === 1 ? ` · match en ${S.winRounds} gagnantes` : ''), S.touch ? 'Achetez votre équipement' : 'Achetez votre équipement (B)', 2500);
   }
   if (ph === 'live' && prev === 'freeze') audio.radio('go');
 }

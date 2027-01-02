@@ -2221,6 +2221,7 @@ export const SCENARIOS = {
   async alone(phone, { shot, note }) {
     await phone.until(() => !document.getElementById('createBtn').disabled);
     assert.equal(await phone.page.inputValue('#botsInput'), 'hard', 'the last choice is kept');
+    await phone.page.selectOption('#roundsInput', '5');
     await phone.page.check('#privateInput');
     await phone.tap('#createBtn');
     await phone.until(() => window.__S.connected && window.__S.mapReady && !document.getElementById('teamMenu').classList.contains('hidden'), { seconds: 120 });
@@ -2232,6 +2233,7 @@ export const SCENARIOS = {
     await phone.frames(1, 16, { drawn: true });
     await shot('the two teams');
     assert.equal((await phone.page.textContent('#scoreboard')).match(/Ordi/g)?.length, 9, 'five a side, the player included');
+    assert.match(await phone.page.textContent('#scoreboardTitle'), /match en 5 manches gagnantes$/);
     await phone.tap('.t-score');
     await phone.until(() => window.__S.game.ph === 'live', { seconds: 30 });
     await phone.stand([1072, 900, 237], 90, 0); // the corridor they come by

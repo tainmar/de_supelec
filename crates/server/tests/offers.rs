@@ -173,6 +173,9 @@ fn the_hub_opens_what_they_agreed_on() {
     let [code, same] = [&alice, &bob].map(|ear| ear.events("pev", "match").pop().unwrap()["code"].as_str().unwrap().to_owned());
     assert_eq!(code, same);
     assert_eq!(hub.map_of(&code), Some(sim::maps::MAPS[0].id));
+    let (joined, _) = enter(json!({ "t": "join", "code": code, "name": "Alice" }));
+    lock(&joined.room).on_message(joined.id, &json!({ "t": "team", "team": "CT" }));
+    assert_eq!(lock(&joined.room).players.len(), 1, "nobody of the computer comes between the two");
     let news = carl.of_type("newgame").pop().expect("the others may join them");
     assert_eq!((&news["code"], &news["n"]), (&json!(code), &json!("Bob")));
     assert!(alice.of_type("newgame").is_empty() && bob.of_type("newgame").is_empty(), "they know already");

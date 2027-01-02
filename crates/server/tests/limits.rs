@@ -75,3 +75,23 @@ fn exams_are_handed_out_at_the_speed_of_somebody_who_reads() {
     room.seconds(10.0);
     assert!((1..=10).contains(&ask(&mut room, 500)), "some more later");
 }
+
+#[test]
+fn a_match_is_what_was_chosen_in_the_menu_and_nothing_else() {
+    let hub = hub();
+    let open = |chosen: Value| {
+        let mut hello = json!({ "t": "create", "name": "Alice", "private": true });
+        hello.as_object_mut().unwrap().extend(chosen.as_object().unwrap().clone());
+        let seat = enter(&hub, hello).unwrap();
+        let mut room = lock(&seat.room);
+        room.say(seat.id, json!({ "t": "team", "team": "CT" }));
+        (room.win_rounds, room.players.len())
+    };
+    assert_eq!(open(json!({})), (16, 1), "as in CS 1.6");
+    assert_eq!(open(json!({ "rounds": 5, "bots": "easy" })), (5, 10));
+    for nonsense in
+        [json!({ "rounds": 1, "bots": "none" }), json!({ "rounds": 0, "bots": 3 }), json!({ "rounds": "5", "bots": "Easy" })]
+    {
+        assert_eq!(open(nonsense), (16, 1));
+    }
+}

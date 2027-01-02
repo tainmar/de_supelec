@@ -68,7 +68,7 @@ test('the lobby lists the games one can join, and only those with someone in the
     await Promise.all([a.connect(), b.connect()]);
     a.send({ t: 'create', name: 'Alice', map: 'residences' });
     const { code } = await a.waitFor((m) => m.t === 'welcome');
-    const alone = { code, map: 'residences', host: 'Alice', players: 1, max: 12, phase: 'warmup', round: 0, score: [0, 0] };
+    const alone = { code, map: 'residences', host: 'Alice', players: 1, max: 12, phase: 'warmup', round: 0, score: [0, 0], rounds: 16 };
     assert.deepEqual(await rooms(), [alone]);
     b.send({ t: 'join', name: 'Bob', code });
     await b.waitFor((m) => m.t === 'welcome');

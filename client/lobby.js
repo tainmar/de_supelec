@@ -451,6 +451,7 @@ export function showScreen(name) {
   if (name && $(name).classList.contains('hidden')) opened = { at: performance.now(), ...finger };
   if (name === 'lobby' || name === 'pcMenu') $(name).querySelector('.nameSlot').append($('nameBox')); // the same field on both
   if (name !== 'listsMenu') listsMenu.closed();
+  if (name !== 'examMenu') quests.forget();
   for (const id of MENUS) $(id).classList.toggle('hidden', id !== name);
   S.teamOpen = name === 'teamMenu';
   S.buyOpen = name === 'buyMenu';

@@ -82,6 +82,7 @@ fn an_offer_ends_by_itself_or_with_either_of_them() {
     room.say(b, json!({ "t": "offer", "p": a, "g": "cs" }));
     room.say(b, json!({ "t": "doing", "g": "tennis" }));
     assert_eq!(told(&mut room, &alice, "unoffer").len(), 1, "Bob plays something else meanwhile");
+    assert_eq!(became(&mut room, &bob), ["sent", "over"], "and waits for no answer");
 
     let (c, carl) = join(&mut room, "Carl");
     room.say(a, json!({ "t": "offer", "p": c, "g": "cs" }));

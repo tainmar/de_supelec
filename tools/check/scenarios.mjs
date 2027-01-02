@@ -1047,6 +1047,28 @@ export const SCENARIOS = {
       await phone.page.setViewportSize({ width: phone.width, height: phone.height });
       await phone.frames(20); await sleep(100);
 
+      // nobody disturbs an exam, and whoever left it for something else may be asked again
+      heard.length = 0;
+      await phone.page.evaluate(() => { window.__S.quests.onExam({ n: 1, s: 'maths', q: [{ q: '1 + 1 ?', c: ['2', '3'] }] }); document.getElementById('examMenu').classList.remove('hidden'); });
+      await phone.frames(20); await sleep(100);
+      say({ t: 'offer', p: alice, g: 'cs' });
+      assert.equal((await learns('offered')).k, 'busy');
+      await phone.page.evaluate(() => { window.__S.games.play('relais'); });
+      await phone.until(() => window.__S.games.playing, { seconds: 30 });
+      await phone.page.evaluate(() => { window.__S.games.leave(); });
+      await phone.frames(20); await sleep(100);
+      // both propose at once, not the same game: what one is told does not hide what one has to answer
+      ann.send(JSON.stringify({ t: 'offer', p: alice, g: 'football' }));
+      await phone.until(() => document.getElementById('gameNotice').checkVisibility(), { seconds: 5 });
+      await phone.tap('.t-present');
+      await list('Visiteur');
+      await phone.page.locator(`${row} .who button`).scrollIntoViewIfNeeded();
+      await phone.tap(`${row} .who button`); await phone.tap(`${row} .games button`);
+      await phone.until(() => /à toi de répondre/.test(document.getElementById('toast').textContent), { seconds: 5 });
+      assert.deepEqual(await hiddenBy(phone, 'toast', '#noticeJoin', '#noticeClose', '#presentClose'), []);
+      await shot('both at once');
+      await phone.tap('#noticeClose');
+      await phone.tap('#presentClose');
       say({ t: 'offer', p: alice, g: 'cs' });
       await phone.until(() => document.getElementById('gameNotice').checkVisibility(), { seconds: 5 });
       await phone.tap('#noticeJoin');

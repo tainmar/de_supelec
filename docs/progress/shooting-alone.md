@@ -39,7 +39,7 @@ The players of the computer:
 The first review, by a collaborator who played it, found four faults, repaired with a test each:
 
 - the match did not begin again when a whole team of friends left at once;
-- at Résidences most rounds ended for lack of time: whoever had somebody in sight stood still, even 90 metres away. An attack now goes on, and the one who has the bomb stops for nobody in the last 35 seconds. None of about 290 rounds ended so afterwards, with somebody who never moves in the other team;
+- at Résidences most rounds ended for lack of time: whoever had somebody in sight stood still, even 90 metres away. An attack now goes on, and the one who has the bomb stops for nobody in the last 35 seconds. One of about 290 rounds ended so afterwards, with somebody who never moves in the other team;
 - kills of the computer counted in the leaderboards;
 - a friend who arrived could take the place of the one who had the bomb, which fell there.
 

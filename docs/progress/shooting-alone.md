@@ -43,4 +43,15 @@ The first review, by a collaborator who played it, found four faults, repaired w
 - kills of the computer counted in the leaderboards;
 - a friend who arrived could take the place of the one who had the bomb, which fell there.
 
-The matches, played by the computer alone for 40 minutes at each level: both teams win rounds on both maps, and bombs are planted, defused and explode. At Résidences the terrorists win more often, nearly always in « tranquille »: the two sites are far apart. Between good ones it is even.
+Nobody of the computer has the name of a player, and in « tranquille » the terrorists leave one after the other: five together against two who miss took the site nearly every time.
+
+Who wins between them, in four times 15 minutes, terrorists first:
+
+| | tranquille | sérieux | sans pitié |
+|---|---|---|---|
+| École | 20 to 32 | 22 to 44 | 19 to 61 |
+| Résidences | 36 to 7 | 37 to 18 | 22 to 37 |
+
+At Résidences the two sites are far apart, and those who defend the other one come too late.
+
+A Counter that somebody proposes to somebody else on the campus stays for the two of them: the computer only comes where it was asked for, in the menu.

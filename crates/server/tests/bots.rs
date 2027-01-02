@@ -105,6 +105,20 @@ fn the_match_goes_on_when_a_whole_team_of_friends_leaves() {
 }
 
 #[test]
+fn none_of_them_has_the_name_of_somebody() {
+    for seed in 0..6 {
+        let mut room = seeded_room("ecole", seed);
+        room.invite_bots(Level::Normal);
+        for (name, team) in [("Ampère", "CT"), ("fourier", "T")] {
+            let (id, _) = join(&mut room, name);
+            room.say(id, json!({ "t": "team", "team": team }));
+        }
+        let names: BTreeSet<_> = room.players.values().map(|p| p.name.to_lowercase()).collect();
+        assert_eq!(names.len(), 2 * SIDE, "{names:?}");
+    }
+}
+
+#[test]
 fn whoever_comes_never_takes_the_place_of_the_one_who_has_the_bomb() {
     for seed in 0..12 {
         let (mut room, _, _) = match_on("ecole", Level::Normal, seed);
@@ -297,6 +311,24 @@ fn how_many_rounds_end_for_lack_of_time() {
     for map in ["ecole", "residences"] {
         for level in LEVELS {
             println!("{map}, {level:?}: {:?}", [1, 2, 3].map(|seed| by_time(map, level, seed, 1200)));
+        }
+    }
+}
+
+#[test]
+#[ignore = "a measure"]
+fn who_wins_between_them() {
+    for map in ["ecole", "residences"] {
+        for level in LEVELS {
+            let won = [1, 2, 3, 4].map(|seed| {
+                let (mut room, me, ear) = match_on(map, level, seed);
+                until(&mut room, Phase::Freeze);
+                room.say(me, json!({ "t": "team", "team": "SPEC" }));
+                room.seconds(900.0);
+                let won = |team| ear.events("ev", "msg").iter().filter(|e| e["w"] == team && e["k"] != "matchwin").count();
+                [won(T), won(CT)]
+            });
+            println!("{map}, {level:?}: {won:?}");
         }
     }
 }

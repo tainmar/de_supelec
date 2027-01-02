@@ -1,11 +1,12 @@
 ---
 title: The grenades in flight and the smoke are never drawn in a match
-status: in-progress
+status: done
 priority: P2
 domain: bugs
 gpu: no
 assignee: tainmar
-files: client/render/utility.js, test/grenades.test.mjs, tools/check/scenarios.mjs
+merged: 2027-01-02 11:10
+files: client/render/utility.js, client/render/effects.js, test/grenades.test.mjs, tools/check/scenarios.mjs
 ---
 
 ## What the player will see
@@ -30,3 +31,9 @@ From inside, the cloud is no longer drawn: the veil already hides everything, an
 First review: refused, the logo of the gym showed through the cloud. What floats, smoke, sparks and explosions, is now drawn after the signs and the panes of the world.
 
 Left: at the edge of a cloud, its puffs fill the screen about ten times. Whether a phone minds is to be measured. The bottom of the cloud is cut straight by the floor.
+
+## Proof
+
+- `test/grenades.test.mjs`: four tests, each failed before its repair. The scenario `grenades` throws a smoke on a phone and looks at it from afar, from near, from inside, and once it has cleared.
+- The `qa` agent played it with two players in low and medium: smoke, flashbang and HE, two of each at once, a round that starts again, a newcomer, somebody who leaves from inside. Help with aiming and automatic fire do not see through the cloud. Refused once, then accepted (4 everywhere). The same bottles broken on the campus: not one pixel differs.
+- Not checked: a real phone, with several smokes at once.

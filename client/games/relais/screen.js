@@ -141,6 +141,9 @@ export class Screen {
       const half = c.measureText(word).width / 2 + 4, px = Math.max(half, Math.min(wide - half, tx));
       c.lineWidth = 4; c.strokeStyle = 'rgba(0,0,0,.65)'; c.strokeText(word, px, ty); c.fillStyle = ink; c.fillText(word, px, ty);
     };
+    // What is written over the lane is placed at the end, what matters most first: { rank, forms: from the longest to the shortest,
+    // at, ink, size }. No word is ever over another one: it goes to the right of it, or is shorter, or waits.
+    const words = [];
     // the lane, and the beats that go by on it whether one drinks or not
     const path = () => { c.beginPath(); c.roundRect(2, y - lane / 2, wide - 4, lane, lane / 2); };
     c.fillStyle = DARK; path(); c.fill();
@@ -179,7 +182,8 @@ export class Screen {
       const label = !n.long || !(mine ? turn : drinks(n.glass)) ? (first && !mine && !(owed[0].down && nx < x0 + 240) ? tag(n.glass) : '') // not under what the finger is told
         : n.down ? (end - tick <= every * 0.6 ? 'LÂCHE !' : 'TIENS…')
         : (last ? 'CUL SEC : ' : n.whole ? 'GLOTTE BLOQUÉE : ' : '') + (keys ? 'GARDE ESPACE' : 'APPUIE ET TIENS');
-      this.shown.push({ tick: n.tick, glass: n.glass, slam: !!n.long, long: n.long, end: x(end), x: nx, label });
+      const item = { tick: n.tick, glass: n.glass, slam: !!n.long, long: n.long, end: x(end), x: nx, label: '' };
+      this.shown.push(item);
       c.globalAlpha = alpha;
       if (n.long) {
         if (n.down) this.bar(c, x0, Math.max(x0, x(end)), y, wide, 1, true, now);
@@ -189,9 +193,9 @@ export class Screen {
         const added = this.extra?.tick === n.tick && now - this.extra.at < 900;
         c.beginPath(); c.arc(nx, y, TRACK.sip, 0, 7); c.fillStyle = added ? RED : DRINK; c.fill(); c.lineWidth = 2.5; c.strokeStyle = 'rgba(40,30,0,.75)'; c.stroke();
         c.beginPath(); c.arc(nx - 4.5, y - 5, 4, 0, 7); c.fillStyle = 'rgba(255,255,255,.75)'; c.fill();
-        if (added) text('+1 gorgée', nx, above, RED, 14);
+        if (added) words.push({ rank: 3, forms: ['+1 gorgée'], at: nx, ink: RED, size: 14, alpha });
       }
-      if (label) text(label, n.long ? Math.max(nx, x0 + (n.down ? 150 : 84)) : nx + 8, above, n.long ? AMBER : '#ecebe6', n.long ? 18 : 14);
+      if (label) words.push({ rank: n.down ? 0 : n.long ? 2 : 4, forms: [label, ...(/ : /.test(label) ? [label.split(' : ')[0]] : [])], at: n.long ? Math.max(nx, x0 + (n.down ? 150 : 84)) : nx + 8, ink: n.long ? AMBER : '#ecebe6', size: n.long ? 18 : 14, alpha, item });
     }
     c.globalAlpha = 1;
     if (tick < team.beat - every / 2 && !team.glass && !this.quiet) { // the count before the first sip
@@ -208,13 +212,33 @@ export class Screen {
         c.lineWidth = 3; c.strokeStyle = ink2; c.beginPath(); c.arc(px, y, TRACK.sip + (verdict <= GOOD ? 16 : 3) * k, 0, 7); c.stroke();
         if (verdict > GOOD) { c.beginPath(); c.arc(px, y, TRACK.sip, 0, 7); c.fillStyle = ink2; c.fill(); }
       }
-      if (word) text(word, x0 + 6, above - 6 * Math.min(1, age * 2.5), ink2, 22 * (0.7 + 0.45 * k - 0.15 * Math.min(1, age * 4.5)));
+      if (word) words.push({ rank: 1, forms: [word], at: x0 + 6, up: 6 * Math.min(1, age * 2.5), ink: ink2, size: 22 * (0.7 + 0.45 * k - 0.15 * Math.min(1, age * 4.5)), most: 22, alpha: c.globalAlpha });
     }
     c.globalAlpha = 1;
     if (show && turn) { // the lesson: the word for it, as it comes
-      if (!next.long && Math.abs(next.tick - tick) < every * 0.45 && age >= POP) text(keys ? 'ESPACE' : 'TAPE', x0 + 6, above, '#fff', 18);
+      if (!next.long && Math.abs(next.tick - tick) < every * 0.45 && age >= POP) words.push({ rank: 1, forms: [keys ? 'ESPACE' : 'TAPE'], at: x0 + 6, ink: '#fff', size: 18, alpha: 1 });
       this.finger(c, x0, y, next.tick - tick, next.down ? next.long : 0, every, !!next.long && !next.down);
     }
+    this.place(c, words, wide, text, above);
+  }
+
+  // Writes the words over the lane, none over another. `written`: where, for whoever checks it.
+  place(c, words, wide, text, above) {
+    const taken = this.written = [], free = (from, to) => from >= 0 && to <= wide && taken.every((t) => to < t.from || from > t.to);
+    for (const w of words.sort((a, b) => a.rank - b.rank)) {
+      const half = (form) => { c.font = `800 ${w.most ?? w.size}px system-ui, sans-serif`; return c.measureText(form).width / 2 + 4; };
+      for (const form of w.forms) {
+        const h = half(form), near = Math.max(h, Math.min(wide - h, w.at)), beside = [near, ...taken.map((t) => t.to + h + 6).sort((a, b) => a - b)].filter((px) => px >= near);
+        const px = beside.find((px) => free(px - h, px + h));
+        if (px === undefined) continue;
+        taken.push({ from: px - h, to: px + h, word: form });
+        if (w.item) w.item.label = form;
+        c.globalAlpha = w.alpha;
+        text(form, px, above - (w.up ?? 0), w.ink, w.size);
+        break;
+      }
+    }
+    c.globalAlpha = 1;
   }
 
   // Where the finger leaves, and the glass is slammed: a block, with the way the glass goes.

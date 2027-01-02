@@ -41,6 +41,10 @@ A collaborator asked, after playing: « c'est pas ouf », one does not understan
 
 **How a hand holds** (`hold.js`, `people.js`, `face.js`). Everything is read on the skin of each body, once: where the lips are, how far the palm has to be for the skin to touch, how much each finger can close. Three things to know: bodies are scaled evenly (stretched one way, a hand changes with where it points); a turn whose length is not quite 1 makes what it turns larger, twice as much at each bone, and the hand grew by 5 %: `Body.setTurn` puts it back to 1; the scenario `drink` measures hands, lips, face, table and feet on the fifteen bodies.
 
+**From one pose to the next.** A review found that arms jumped by 16 to 24 units in one tick at every win, that the empty glass went through the face on its way to the top of the head, and that the left hand jumped on the table. `Body.raise` takes a hand through the air in front of them, `ontoHead` takes the glass around the face, and the scenario `gestures` follows both hands of the six at every tick: no jolt over 5 units (41 before).
+
+**No word over another.** What is written over the lane is placed by `place` (`screen.js`), what matters most first: it moves to the right, is said shorter, or waits.
+
 **The picture in two** (`halves` in `client/stage.js`, `Stage.show`). Each half draws only who is in it, and nobody before the face it films: in a real race the elbow of who drinks across the table filled our half. The two are resolved once, together: 270,000 triangles and 7 passes in low and medium quality, as `drink` checks.
 
 **Still to do.** The pressure (the other team felt, the élan lost that hurts); the numbers of a good player and of a beginner at each level.

@@ -199,6 +199,48 @@ const drinking = () => {
   return out;
 };
 
+// In the page: a glass from the table to the lips and back, tick by tick, and the last one of a race. end: it is 'won', 'lost' in the
+// middle of our glass, or 'close': we empty ours as they win. For each of
+// the six: the worst jolt of a hand (how much its way changes from one tick to the next, in units), when, and how deep the glass goes in
+// their head while it is not on it. The hand that slams a glass stops dead, as it should: it is left out then.
+const moving = ({ n, end }) => {
+  const { stage, table: { glasses }, race: { rules } } = window.__S.games.get('relais').visit, T = 2e5, FIRST = 20, PACE = rules.paces[5], GULPS = 6, END = FIRST + (GULPS - 1) * PACE, v = stage.root.position.clone(), { high, wide, narrow } = glasses.shape;
+  const side = stage.side, base = { glass: n, left: rules.glass, pace: 5, choked: false, beat: T + FIRST, perfect: 0, kept: 0, drinker: 0, told: null }, theirs = { ...base, glass: end ? 5 : 0, beat: end ? T + FIRST : T + 9999 };
+  stage.start([0, 1].map((s) => ({ ...(s === side ? base : theirs) })));
+  const line = stage.lines[side], beaten = end && end !== 'won', all = stage.seats.map((b, seat) => ({ look: b.look, seat, jolt: 0, head: 0, b, L: [], R: [] })), one = rules.drinkers[n] + side * 3;
+  for (let t = -60; t < END + 130; t++) {
+    const gulps = Math.max(0, Math.min(end === 'lost' ? 3 : GULPS, Math.floor((t - FIRST) / PACE) + 1)), team = { ...base }, other = { ...theirs }, k = T + FIRST + (gulps - 1) * PACE;
+    line.glasses[n].from = T;
+    if (end) stage.lines[1 - side].glasses[5].from = T;
+    if (end && t >= FIRST) { // they drink as we do; beaten, they stop in the middle
+      const of = Math.min(beaten ? GULPS : 3, Math.floor((t - FIRST) / PACE) + 1), at = T + FIRST + (of - 1) * PACE;
+      Object.assign(other, { glass: of === GULPS ? 6 : 5, left: of === GULPS ? rules.glass : Math.round(rules.glass * (1 - of / GULPS)), told: { tick: at, verdict: 0, passed: of === GULPS ? true : null, held: false }, beat: at + PACE });
+    }
+    if (gulps) { team.left = Math.round(rules.glass * (1 - gulps / GULPS)); team.told = { tick: k, verdict: 0, passed: gulps === GULPS ? true : null, held: false }; team.beat = k + PACE; if (gulps === GULPS) { team.glass = n + 1; team.left = rules.glass; } }
+    if (end && t === END + 2) stage.end(end === 'won' ? side : 1 - side, T + t);
+    stage.draw([0, 1].map((s) => (s === side ? team : other)), T + t, 1 / 64, () => {});
+    for (const o of all) for (const h of ['L', 'R']) {
+      const p = o.b.placeOf(o.b.bones[`${h}_Hand`], v.clone()), w = o[h];
+      w.push(p);
+      if (t < -20 || (h === 'R' && o.seat === one && !end && t > END)) continue;
+      const [x, y] = w.slice(-3), jolt = Math.hypot(p.x - 2 * y.x + x.x, p.y - 2 * y.y + x.y, p.z - 2 * y.z + x.z);
+      if (jolt > o.jolt) { o.jolt = jolt; o.when = `${h} ${t - END}`; }
+    }
+    if (end && t > FIRST && t < END + 24) { // then it is on the hair
+      const o = all[one], { b } = o, g = glasses.all[(side === stage.side ? 0 : 6) + n], inv = g.turn.clone().invert(), { position, skinIndex, skinWeight } = b.mesh.geometry.attributes;
+      b.root.updateMatrixWorld(true);
+      o.skin ??= Array.from({ length: position.count }, (_, i) => i).filter((i) => { let m = 0; for (let k = 1; k < 4; k++) if (skinWeight.getComponent(i, k) > skinWeight.getComponent(i, m)) m = k; return b.mesh.skeleton.bones[skinIndex.getComponent(i, m)].name.endsWith('Head'); });
+      for (const i of o.skin) {
+        glasses.root.worldToLocal(b.mesh.localToWorld(b.mesh.applyBoneTransform(i, v.fromBufferAttribute(position, i)))).sub(g.at).applyQuaternion(inv);
+        if (v.y < 0 || v.y > high) continue;
+        const deep = Math.min(high - v.y, narrow + (wide - narrow) * v.y / high - Math.hypot(v.x, v.z));
+        if (deep > o.head) { o.head = deep; o.at = t - END; }
+      }
+    }
+  }
+  return all.map(({ look, seat, jolt, when, head, at }) => ({ look, seat, one: seat === one, jolt: +jolt.toFixed(1), when, head: +head.toFixed(2), at }));
+};
+
 const table = (phone) => phone.page.evaluate(() => { const { race } = window.__S.games.get('relais').visit; return { side: race.side, code: race.code, teams: race.teams.map(({ glass, left, perfect, kept }) => [glass, left, perfect, kept]) }; });
 
 // A server whose time passes as the clock does, or faster: a minute goes by while the phone waits a few seconds.
@@ -1573,6 +1615,24 @@ export const SCENARIOS = {
     assert.equal(before.back, before.shown, 'everybody is there again after the two halves');
     const most = await phone.hide(); for (const [k, v] of Object.entries(most)) tell(k, v);
     note(`the last glass in two halves: ${before.out.map((h) => h.seen).join(' and ')} people of ${before.shown}, ${most.draws} draw calls, ${most.triangles} triangles, ${most.passes} passes`);
+  },
+
+  // Between two poses: nobody's hand jumps, and the empty glass goes around the face of who has won, not through it.
+  async gestures(phone, { note }) {
+    await phone.page.evaluate(() => localStorage.setItem('relais.learnt', '1'));
+    await phone.enter('Soif');
+    await phone.until(() => { const v = window.__S.games.get('relais').visit; return v?.race?.ready && v.stage?.seats.every(Boolean); }, { seconds: 60 });
+    const looks = await phone.page.evaluate(async () => (await import('/shared/campus.js')).LOOKS.map(([l]) => l)), all = [];
+    for (let i = 0; i < looks.length; i += 3) { // the one who empties the last glass is the first of their team
+      const six = Array.from({ length: 6 }, (_, k) => looks[(i + k) % looks.length]);
+      await phone.page.evaluate((six) => window.__S.games.get('relais').visit.stage.dress(six, []), six);
+      await phone.until(() => { const { stage } = window.__S.games.get('relais').visit; stage.gather(); return stage.seats.every((b, k) => b?.look === stage.looks[k]); }, { seconds: 60 });
+      for (const way of [{ n: 0 }, { n: 1 }, { n: 5, end: 'won' }, { n: 5, end: 'lost' }, { n: 5, end: 'close' }]) all.push(...(await phone.page.evaluate(moving, way)).map((o) => ({ ...way, ...o })));
+    }
+    const worst = (k) => all.reduce((a, b) => (b[k] > a[k] ? b : a)), say = (o) => JSON.stringify(o);
+    note(`from one pose to the next: a hand is jolted by ${worst('jolt').jolt} at worst, the glass is ${worst('head').head} in a head`);
+    assert.ok(worst('jolt').jolt < 5, `a hand jumps: ${say(worst('jolt'))}`);
+    assert.ok(worst('head').head < 1, `the glass goes through their head: ${say(worst('head'))}`);
   },
 
   async games(phone, { note }) {
@@ -3028,4 +3088,4 @@ export const SCENARIOS = {
     assert.deepEqual(bad, []);
   },
 };
-export const OPTIONS = { mouse: { query: 'touch=0', touch: false, quality: 'low' }, football: { query: 'foot' }, upright: { query: 'foot' }, games: { query: 'game=football' }, room: { query: 'game=relais' }, drink: { query: 'game=relais' }, match: { query: 'cs' }, bench: { query: 'bench', sharp: 2 }, quality: { quality: '', sharp: 3 }, objects: { touch: false }, newcomer: { newcomer: true }, company: { newcomer: true }, invitation: { newcomer: true } };
+export const OPTIONS = { mouse: { query: 'touch=0', touch: false, quality: 'low' }, football: { query: 'foot' }, upright: { query: 'foot' }, games: { query: 'game=football' }, room: { query: 'game=relais' }, drink: { query: 'game=relais' }, gestures: { query: 'game=relais' }, match: { query: 'cs' }, bench: { query: 'bench', sharp: 2 }, quality: { quality: '', sharp: 3 }, objects: { touch: false }, newcomer: { newcomer: true }, company: { newcomer: true }, invitation: { newcomer: true } };

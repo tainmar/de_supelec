@@ -7,9 +7,10 @@ import { nightfall } from '../../render/evening.js';
 import { CHOKED, held } from './rules.js';
 import { GLASS, tiltFor } from './level.js';
 import { EMPTY, FULL, SEATS, STAND, spot } from './table.js';
-import { Body, LEFT, RIM, atMouth, clamp, smooth } from './people.js';
+import { Body, LEFT, RIM, atMouth, clamp, ontoHead, smooth } from './people.js';
 import { Crowd } from './crowd.js';
 
+const CROWN = 24;                         // ticks for the last glass to go from the lips to the top of the head
 const SIP = 5, SLAM = 12;                 // ticks: how long the glass stays tilted for the last sip, and until it hits the table
 const LIFT = 14;                          // then the next one is up, sooner when its first gulp is due sooner
 const TRAVEL = 10;                        // units up or down that make a lift or a descent of a glass, for who counts them
@@ -181,6 +182,7 @@ export class Stage {
         o.at.set(x * cos - z * sin, o.at.y, x * sin + z * cos);
         return o;
       };
+      act.rest = world({ at: new THREE.Vector3(b.root.position.x + LEFT.x * back, LEFT.y, b.root.position.z + LEFT.z * back) }).at; // the left hand lies at one place of the table, whatever the right one does
       const put = { at: table, turn: new THREE.Quaternion() };
       world(put);
       const since = tick - g.from, sip = g.sips.at(-1), k = sip ? tick - sip.tick : Infinity, level = line.level(i, tick);
@@ -188,7 +190,6 @@ export class Stage {
       const done = g.to === null ? -1 : tick - g.to;
       if (done < 0 && since < 0) { // the hand is on it: ready
         act.stoop = 1; act.table = 1; act.look = open + (act.look - open) * 0.8;
-        act.rest = world({ at: new THREE.Vector3(b.root.position.x + LEFT.x * back, LEFT.y, b.root.position.z + LEFT.z * back) }).at;
         act.glass = put;
         if (since > -AGAIN && drinkers[i - 1] === seat) act.quick = 20;
       } else if (done < 0) {
@@ -208,18 +209,16 @@ export class Stage {
           return o;
         };
       } else {
-        const drained = mix(tiltFor(0) + 0.04, DRAINED, smooth(done / 3)), down = i === last ? smooth((done - SIP) / 17) : clamp((done - SIP) / (SLAM - SIP)) ** 1.7;
-        act.back = thrown(drained) * (1 - down) + (i === last ? 0.04 * down : 0);
+        const drained = mix(tiltFor(0) + 0.04, DRAINED, smooth(done / 3)), down = i === last ? clamp((done - SIP) / CROWN) : clamp((done - SIP) / (SLAM - SIP)) ** 1.7;
+        act.back = thrown(drained) * (1 - (i === last ? smooth(down) : down)) + (i === last ? 0.04 * down : 0);
         act.look = open * (0.35 + 0.65 * down);
         act.stoop = i === last ? 0 : 1.1 * down; act.free = i === last ? 0 : 1 - down; act.table = i === last ? 0 : down;
         act.quick = 24;
         act.glass = (head) => {
-          const { top } = head, o = atMouth(head, drained, { at: new THREE.Vector3(), turn: new THREE.Quaternion() });
-          if (i === last) { // the empty glass ends on their head
-            o.at.lerpVectors(o.at, v1.copy(top).setY(top.y + GLASS.high - 0.5), down);
-            o.at.z -= 3 * Math.sin(down * Math.PI);
-            o.turn.setFromAxisAngle(v2.set(1, 0, 0), mix(drained, Math.PI, down));
-          } else { o.at.lerpVectors(o.at, put.at, down); o.at.z -= 2.5 * Math.sin(down * Math.PI); o.turn.slerp(put.turn, Math.min(1, down * 1.3)); }
+          const o = { at: new THREE.Vector3(), turn: new THREE.Quaternion() };
+          if (i === last) return ontoHead(head, drained, down, o); // the empty glass ends on their head
+          atMouth(head, drained, o);
+          o.at.lerpVectors(o.at, put.at, down); o.at.z -= 2.5 * Math.sin(down * Math.PI); o.turn.slerp(put.turn, Math.min(1, down * 1.3));
           return o;
         };
         if (i !== last && done > SLAM) { act.reach = act.stoop = act.table = 0; act.quick = 15; } // they stand up before the hand comes down: it would go through the table
@@ -246,10 +245,10 @@ export class Stage {
       else if (!over) act.clap = clapping(line, tick);
     }
     if (line.choked !== undefined && drinker === seat && tick - line.choked < 45) { const k = (tick - line.choked) / 45; act.nod = 0.35 * Math.abs(Math.sin(k * 9)) * (1 - k); act.back = 0; act.lean = 0.12 * (1 - k); }
-    const holds = active && (g.to === null ? home < 1 : won);
+    const holds = active && (g.to === null ? home < 1 : won || i === last); // who empties the last one just after the others keeps it
     if (home) { act.stoop = mix(act.stoop ?? 0, 1, home); act.back = mix(act.back ?? 0, 0, home); }
     if (over && !holds) act.reach = 0;
-    if (won) { act.hop = holds && g.to === null ? 0 : 1; if (!holds) { act.up = 1; act.fist = b.place % 3 !== 2; act.only = b.place % 3 === 1 ? 'R' : null; } act.look = open * 0.4; }
+    if (won) { act.hop = holds && g.to === null ? 0 : 1; if (!holds) { act.up = b.ease.reach > 0.05 ? 0 : 1; /* the hand lets go of the glass first */ act.fist = b.place % 3 !== 2; act.only = b.place % 3 === 1 ? 'R' : null; } act.look = open * 0.4; }
     else if (over) { act.droop = holds || active && i === last ? 0.3 : 1; act.clap = null; act.up = 0; }
     b.pose(dt, act);
   }
@@ -289,7 +288,7 @@ export class Stage {
     return this.pair.map((one, n) => {
       const side = n ? 1 - this.side : this.side, b = this.seats[side * 3 + seat], { half } = one, { mouth } = b.head, sway = this.close * 9 + n * 2;
       if (!this.halves) one.mouth = null;
-      (one.mouth ??= mouth.clone()).lerp(mouth, 1 - Math.exp(-dt * 4)); // it follows the head, late
+      (one.mouth ??= mouth.clone()).lerp(mouth, 1 - Math.exp(-dt * (4 + 12 * b.ease.stoop))); // it follows the head, late
       // around the face as it drinks, from the front left: the right hand and the glass hide nothing
       const yaw = (b.root.position.z > 0 ? -OPEN : OPEN) * 0.35 + FACE.aside, far = mix(FACE.far, FACE.near, this.close);
       v0.set(-Math.sin(yaw) * far, FACE.above + 0.25 * Math.sin(sway), -Math.cos(yaw) * far).add(one.mouth);

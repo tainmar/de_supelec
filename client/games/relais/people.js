@@ -46,7 +46,7 @@ export class Body extends Person {
     this.ease = { reach: 0, clap: 0, lean: 0, stoop: 0, table: 0, free: 0, up: 0, wipe: 0, droop: 0, yaw: 0, hop: 0 }; // from one pose to the next, never at once
     this.carry(new THREE.Group()); // measures the bones; what the right hand holds
     this.face = faceOf(this); // and where the lips are
-    this.head = { mouth: new THREE.Vector3(), top: new THREE.Vector3(), turn: new THREE.Quaternion() };
+    this.head = { mouth: new THREE.Vector3(), top: new THREE.Vector3(), middle: new THREE.Vector3(), turn: new THREE.Quaternion() };
     this.held = holdOf(this, GLASS, GRIP, PALM, OUT); // and how the right hand closes on a glass
     this.flat = flatOf(this, FLAT, FLAT.shut); // how high the left palm is over the table
     this.headHigh = this.placeOf(this.bones.Head, v0).y; // standing straight; `tall` is a share, of Person
@@ -133,7 +133,9 @@ export class Body extends Person {
     const e = this.ease, to = (k, want, speed) => (e[k] += (want - e[k]) * (1 - Math.exp(-dt * speed)));
     to('reach', reach, reach ? 16 : 8); to('clap', clap === null ? 0 : 1, 7); to('lean', lean + stoop * LEAN, quick); to('stoop', stoop, quick); to('table', table, table ? 9 : 14); to('free', free, 9); to('up', up, 9); to('wipe', wipe === null ? 0 : 1, 12);
     to('droop', droop, 4); to('yaw', look, 6); to('hop', hop, 8);
-    Object.assign(this, { style, only, fist, high, wave: at });
+    if (up || e.up < 0.02) Object.assign(this, { only, fist, high }); // the arms come down as they went up
+    if (clap !== null) this.apart = clap; // who stops clapping leaves their hands as they are
+    Object.assign(this, { style, wave: at });
     this.do(clip, speed);
     const { hips, bones: { Bip01 } } = this;
     for (const [bone, was] of this.kept) bone.quaternion.copy(was); // the clip only writes what it changes
@@ -153,22 +155,23 @@ export class Body extends Person {
     this.head.turn.copy(way);
     this.head.mouth.copy(this.face.lips).applyQuaternion(way).add(head);
     this.head.top.copy(TOP).applyQuaternion(way).add(head);
+    this.head.middle.set(0, (TOP.y + this.face.lips.y) / 2, TOP.z).applyQuaternion(way).add(head);
 
     // the right arm, then the left one: one gesture over the other, so that they go from one to the next
-    const placed = typeof glass === 'function' ? glass(this.head) : glass, hold = this.gun.position;
+    const placed = typeof glass === 'function' ? glass(this.head) : glass, hold = this.gun.position, reached = smooth(e.reach); // a hand sets off gently
     for (const arm of ['L', 'R']) for (const [bone, closed, open] of this.rest[arm].fingers) bone.quaternion.copy(open).slerp(closed, 0.22);
-    this.clapping('R', clap);
+    this.clapping('R');
     if (e.wipe > 0.01 && !(e.reach > 0.5 && reach)) {
       hold.set(0, 0, 0);
-      this.arm('R', e.wipe, WIPE, v1.copy(this.head.mouth).add(v2.set(6 - 5.5 * (wipe ?? 1), -0.2, -2.1)), still, 0.45);
+      this.arm('R', smooth(e.wipe), WIPE, v1.copy(this.head.mouth).add(v2.set(6 - 5.5 * (wipe ?? 1), -0.2, -2.1)), still, 0.45);
     }
     if (placed && e.reach > 0.001) {
       hold.copy(placed.at);
-      if (placed.phone) this.arm('R', e.reach, PHONE, v1.copy(PHONE.palm), placed.turn, 0.16); else this.grasp(e.reach, placed);
+      if (placed.phone) this.arm('R', reached, PHONE, v1.copy(PHONE.palm), placed.turn, 0.16); else this.grasp(reached, placed);
     }
-    this.clapping('L', clap);
-    if (e.free > 0.01) this.waiting(e.free);
-    if (e.table > 0.01) { hold.set(0, 0, 0); this.arm('L', e.table, FLAT, v1.copy(rest ?? LEFT).add(v2.set(0, this.flat, 0)), still, FLAT.shut); }
+    this.clapping('L');
+    if (e.free > 0.01) this.waiting(smooth(e.free));
+    if (e.table > 0.01) { hold.set(0, 0, 0); this.arm('L', smooth(e.table), FLAT, v1.copy(rest ?? LEFT).add(v2.set(0, this.flat, 0)), still, FLAT.shut); }
     this.gun.position.set(0, 0, 0);
   }
 
@@ -188,16 +191,30 @@ export class Body extends Person {
     else this.arm('L', w, HANG, this.placeOf(this.bones[upper], v1).add(v2.set(-2.6, -(l1 + l2) * 0.96 - WRIST, 1.2)), still, 0.45);
   }
 
-  clapping(s, apart) {
+  clapping(s) {
     const e = this.ease, side = s === 'R' ? 1 : -1, hold = this.gun.position.set(0, 0, 0);
     const chest = this.placeOf(this.bones.Spine2, v0);
-    const { style, only } = this;
-    if (e.up > 0.02 && (e.up > e.clap || only) && (!only || only === s)) {
-      const { fist } = this, beat = Math.sin(this.wave * (fist ? 1.9 : 1.15) + side * (fist ? 0.2 : 1));
-      this.arm(s, e.up, HIGH[s], v1.set(side * (fist ? 9.5 : 11), chest.y + 24 + this.high + (fist ? -5 + 6 * Math.abs(beat) : 1.5 * beat), chest.z - (fist ? 6 : 3)), still, fist || only ? 1 : 0.12); return hold; }
-    const open = (apart ?? 0.6) * (style?.wide ?? 1);
-    this.arm(s, e.clap, CLAP[s], v1.set(side * (0.55 + 5.6 * open) - 0.8, chest.y + 1.5 + (style?.high ?? 0) - 1.2 * open, chest.z - 10.5 + 0.8 * open), still, 0.1);
+    const { style, only, fist } = this, open = (this.apart ?? 0.6) * (style?.wide ?? 1);
+    this.arm(s, smooth(e.clap), CLAP[s], v1.set(side * (0.55 + 5.6 * open) - 0.8, chest.y + 1.5 + (style?.high ?? 0) - 1.2 * open, chest.z - 10.5 + 0.8 * open), still, 0.1);
+    if (e.up > 0.005 && (!only || only === s)) {
+      const beat = Math.sin(this.wave * (fist ? 1.9 : 1.15) + side * (fist ? 0.2 : 1));
+      this.raise(s, smooth(e.up), HIGH[s], v1.set(side * (fist ? 9.5 : 11), chest.y + 24 + this.high + (fist ? -5 + 6 * Math.abs(beat) : 1.5 * beat), chest.z - (fist ? 6 : 3)).clone(), fist || only ? 1 : 0.12);
+    }
     return hold;
+  }
+
+  // An arm goes up, or comes back: the hand goes through the air in front of them, from wherever it is now. Joint by joint, as
+  // arm() does between two poses that are close, both arms went out like those of a scarecrow on the way.
+  raise(s, k, how, palm, shut) {
+    this.gun.position.set(0, 0, 0);
+    const arm = this.rest[s], bones = [arm.upper, arm.fore, arm.hand].map((n) => this.bones[n]), from = this.placeOf(bones[2], new THREE.Vector3()), elbow = this.placeOf(bones[1], new THREE.Vector3()).sub(this.placeOf(bones[0], v2)).normalize();
+    const was = this.turnOf(bones[2], new THREE.Quaternion()), fingers = v3.copy(how.fingers).normalize().clone(), to = palm.clone().addScaledVector(fingers, -WRIST);
+    this.hand(s, how, palm, still); // how the hand is turned there
+    const aim = was.multiply(this.turnOf(bones[2], q2).invert()).slerp(still, k).clone(), at = from.lerp(to, k);
+    at.z -= 7 * Math.sin(Math.PI * k);
+    at.add(fingers.applyQuaternion(aim).multiplyScalar(WRIST)).applyQuaternion(q2.copy(aim).invert()); // hand() turns the point as well
+    this.hand(s, { ...how, elbow: elbow.lerp(v2.copy(how.elbow).normalize(), k) }, at, aim);
+    for (const [bone, closed, open] of arm.fingers) bone.quaternion.slerp(q2.copy(open).slerp(closed, shut), k);
   }
 
   // Person leaves its bones as a picture on the graphics card, and the shadow at the feet.
@@ -223,3 +240,18 @@ export function atMouth({ mouth, turn }, tilt, out) {
   out.at.copy(mouth).sub(v2.copy(RIM).applyQuaternion(out.turn));
   return out;
 }
+
+// The empty glass goes from the lips to the top of the head, k from 0 to 1: away from the face, up around it, down on the hair.
+// Straight there, it went through the nose and the eyes.
+export function ontoHead(head, tilt, k, out) {
+  const ahead = v2.set(0, 0, -1).applyQuaternion(head.turn).setY(0).normalize().clone(), { middle, top } = head;
+  atMouth(head, tilt, out);
+  const from = v0.set(0, GLASS.high / 2, 0).applyQuaternion(out.turn).add(out.at).sub(middle), x0 = from.dot(ahead), y0 = from.y, aside = from.clone().addScaledVector(ahead, -x0).setY(0);
+  const to = v1.copy(top).sub(middle), x1 = to.dot(ahead), y1 = to.y + GLASS.high / 2 - 0.5;
+  const away = smooth(k / 0.3), over = smooth((k - 0.1) / 0.7), down = smooth((k - 0.7) / 0.3), mix = (a, b, w) => a + (b - a) * w;
+  const far = mix(mix(Math.hypot(x0, y0), AROUND_HEAD, away), Math.hypot(x1, y1), down), angle = mix(Math.atan2(y0, x0), Math.atan2(y1, x1), over);
+  out.turn.setFromAxisAngle(Y, Math.atan2(-ahead.x, -ahead.z)).multiply(q2.setFromAxisAngle(X, mix(tilt, Math.PI, smooth(k / 0.85))));
+  out.at.copy(middle).addScaledVector(ahead, far * Math.cos(angle)).addScaledVector(aside, 1 - over).add(v2.set(0, far * Math.sin(angle), 0)).sub(v2.set(0, GLASS.high / 2, 0).applyQuaternion(out.turn));
+  return out;
+}
+const AROUND_HEAD = 11; // from the middle of the head to that of the glass, for it to pass the nose and the peak of a cap

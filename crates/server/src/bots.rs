@@ -9,7 +9,7 @@ use crate::ways::{ASIDE, straight};
 use sim::constants::*;
 use sim::math::{V3, aim, angle_vectors, atan2, cos, dist, dot, exp, hypot, sin, sub};
 use sim::sim::Cmd;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 /// In each team, with the players.
 pub const SIDE: usize = 5;
@@ -55,6 +55,7 @@ impl Level {
                 head: 0.05,
                 click: 330.0,
                 rest: 750.0,
+                spread: 25000.0,
                 view: 50.0,
             },
             Self::Normal => Skill {
@@ -68,6 +69,7 @@ impl Level {
                 head: 0.2,
                 click: 240.0,
                 rest: 480.0,
+                spread: 0.0,
                 view: 60.0,
             },
             Self::Hard => Skill {
@@ -81,6 +83,7 @@ impl Level {
                 head: 0.35,
                 click: 180.0,
                 rest: 330.0,
+                spread: 0.0,
                 view: 70.0,
             },
         }
@@ -106,6 +109,8 @@ struct Skill {
     click: f64,
     /// ms between two bursts
     rest: f64,
+    /// ms within which the terrorists leave, one after the other
+    spread: f64,
     /// degrees on each side of where they look
     view: f64,
 }
@@ -805,16 +810,34 @@ impl Room {
                 came = true;
             }
         }
+        // somebody has come with the name of one of them
+        let theirs: BTreeSet<_> = self.humans().map(|p| p.name.to_lowercase()).collect();
+        let same: Vec<_> =
+            self.players.values().filter(|p| p.bot && theirs.contains(&p.name.to_lowercase())).map(|p| p.id).collect();
+        for id in same {
+            let name = self.free_name();
+            if let Some(p) = self.players.get_mut(&id) {
+                p.name = name;
+                self.roster_dirty = true;
+            }
+        }
         // a whole team of friends may have left: the match begins again with those who come in their place
         if came {
             self.check_teams_for_warmup();
         }
     }
 
-    fn add_bot(&mut self, team: Team) {
-        let mut names: Vec<_> = NAMES.into_iter().filter(|n| !self.players.values().any(|p| p.bot && p.name == *n)).collect();
+    /// One that nobody has, somebody included.
+    fn free_name(&self) -> String {
+        let taken = |n: &str| self.players.values().any(|p| p.name.to_lowercase() == n.to_lowercase());
+        let mut names: Vec<_> = NAMES.into_iter().filter(|n| !taken(n)).collect();
         shuffle(&self.random, &mut names);
-        let id = self.seat(Box::new(Nobody), names.first().copied().unwrap_or("Ohm").to_owned(), true);
+        names.first().copied().unwrap_or("Ohm").to_owned()
+    }
+
+    fn add_bot(&mut self, team: Team) {
+        let name = self.free_name();
+        let id = self.seat(Box::new(Nobody), name, true);
         let time = self.time;
         if let Some(crew) = &mut self.crew {
             crew.minds.insert(id, Mind::new(time));
@@ -871,6 +894,8 @@ impl Room {
                 mind.taste = whole(&self.random, 1 << 30) as u64;
                 let leads = matches!(self.bomb, Bomb::Carried(carrier) if carrier != id);
                 let late = between(&self.random, 0.0, if leads { 1200.0 } else { 2500.0 });
+                // five together against two who miss would take the site every time
+                let late = late + if p.team == T && skill.spread > 0.0 { between(&self.random, 0.0, skill.spread) } else { 0.0 };
                 mind.start = self.time.max(if self.phase == Phase::Freeze { self.phase_end } else { 0.0 }) + late;
             }
             let shops = !mind.bought && self.phase == Phase::Freeze && self.phase_end - self.time < 3500.0 - 250.0 * k as f64;

@@ -5,7 +5,7 @@ priority: P2
 domain: graphics
 gpu: no
 assignee: none
-files: client/render/world.js, client/render/surface.js, client/main.js, tools/check/views.json
+files: client/render/evening.js, client/render/fine.js, test/shade.test.mjs, docs/ART.md
 after: light-nearby
 ---
 
@@ -26,4 +26,17 @@ The four views: `[1440, 4345, 237, -22]`, `[913, 4294, 237, -90]`, `[1170, 4407,
 
 ## Where it stands
 
-Found among 72 views taken at random. The light is right in itself: the sun never comes there, and what is left is the sky. What is missing is the eye, which gets used to the shade. A way to try first: the exposure follows, slowly, how light the air is around the camera, which the page already knows for the people (`light-nearby`). It is one number for the whole picture, worked out once per picture.
+Found among 72 views taken at random. The light is right in itself: the sun never comes there, and what is left is the sky. What was missing is the eye, which gets used to the shade.
+
+The camera already let in more light where the air is dim, by the same amount in a corridor and under a porch. But in a corridor one expects lamps, and outdoors the day. The light computed for the campus also says how much of the sky is seen from each point: where there is sky and the air is darker than in the open, the eye now opens more (`letIn` in `client/render/evening.js`). It is still one number for the whole picture, worked out five times a second, and it moves slowly.
+
+| Place | Air | Sky seen | Eye before | Eye now |
+|---|---|---|---|---|
+| Porch of the north entrance | 0.181 | 0.454 | 1.57 | 2.70 |
+| East inner court | 0.186 | 0.437 | 1.54 | 2.70 |
+| Half-way up the stairs of the north | 0.156 | 0.303 | 1.70 | 2.70 |
+| Bottom of these stairs | 0.091 | 0.01 | 2.00 | 2.29 |
+| South forecourt | 0.436 | 0.784 | 0.97 | 0.97 |
+| North path | 0.33 | 0.754 | 1.13 | 1.13 |
+| Grand hall | 0.181 | 0.018 | 1.57 | 1.57 |
+| Cafeteria | 0.291 | 0.003 | 1.21 | 1.21 |

@@ -5,7 +5,7 @@ import { registerHooks } from 'node:module';
 import { openMap } from './map-tools.mjs';
 
 registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) });
-const { flatShadow, lay, castShadow, layShadow, liftShadow } = await import('../client/render/evening.js');
+const { flatShadow, lay, castShadow, layShadow, letIn, liftShadow } = await import('../client/render/evening.js');
 
 const LONG = 200, away = [1, 0];
 // ground: the height of the floor at a place of the map, null where there is none
@@ -119,4 +119,19 @@ test('on steps that go down, the front of a step is not drawn through the step f
     if (n[1] / size > 0.5) treads++; else { fronts++; assert.ok(n[0] / size > 0.9, `a front that faces ${n.map((x) => (x / size).toFixed(1))}`); }
   }
   assert.ok(treads > 20 && fronts > 10, `${treads} on steps, ${fronts} in front of them`);
+});
+
+// bright: how bright the air is around, without the sun. sky: how much of it one sees. As openEye reads them at these places of the campus.
+test('the eye opens in the shade outdoors, and nowhere else', () => {
+  const before = (bright) => Math.min(Math.max(0.95 * (0.45 / bright) ** 0.55, 0.9), 2);
+  const same = { 'the south forecourt': [0.436, 0.784], 'the north path': [0.33, 0.754], 'between the residences': [0.398, 0.548], 'the sports grounds': [0.423, 0.859],
+    'the cafeteria': [0.291, 0.003], 'the grand hall': [0.181, 0.018], 'the Cratère': [0.163, 0.016], 'the room of the BDE': [0.236, 0.002] };
+  for (const [place, [bright, sky]] of Object.entries(same)) assert.equal(letIn(bright, sky), before(bright), `${place}: as before`);
+  const shade = { 'the porch of the north entrance': [0.181, 0.454], 'the east inner court': [0.186, 0.437], 'half-way up the stairs of the north': [0.156, 0.303] };
+  for (const [place, [bright, sky]] of Object.entries(shade)) assert.ok(letIn(bright, sky) > 1.5 * before(bright), `${place}: seen by day, not by night`);
+  // and it is no switch: a step further, nobody sees the picture jump
+  for (let bright = 0.05; bright < 0.6; bright += 0.005) for (let sky = 0; sky < 0.6; sky += 0.01) {
+    const here = letIn(bright, sky), further = [letIn(bright + 0.005, sky), letIn(bright, sky + 0.01)];
+    assert.ok(further.every((v) => Math.abs(v / here - 1) < 0.16), `${bright.toFixed(3)}, ${sky.toFixed(2)}`);
+  }
 });

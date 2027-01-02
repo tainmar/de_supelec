@@ -39,7 +39,7 @@ The gym and the lecture theatres looked red in the lipdub because of coloured li
 - **Late afternoon, end of spring.** A low sun, warm but not orange, from the south-west; blue shade. White paint in the sun reads as white.
 - Computed ahead by Blender on exactly what the game draws: soft shadows where things meet, the sun through the panes, the red ground that colours the canopy. Every object touches the ground by a shadow.
 - Indoors, the lamps give the light and the floor gives it back in soft stains. **A room must not turn yellow**: a sheet of paper on a table looks white.
-- The eye adapts: brighter when one enters, darker when one comes out. Nothing is pitch black, nothing burnt out but the lamps.
+- The eye adapts: brighter when one enters, darker when one comes out. Outdoors in the shade it opens more than in a room with the same light (`letIn` in `client/render/evening.js`): under a sunny sky, a porch must look like day. Nothing is pitch black, nothing burnt out but the lamps.
 - A match keeps the plain light of its map: an enemy must stay visible.
 
 ## Natural

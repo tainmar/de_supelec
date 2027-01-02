@@ -92,11 +92,14 @@ export class FineLight {
     return t;
   }
 
-  // How bright the air is at a point of the map, without the sun.
-  bright(...p) {
+  // The air at a point of the map, without the sun: how bright it is, and how much of the sky is seen from there (0 to 1).
+  air(...p) {
     const [i, j, k] = p.map((v, a) => { let q = 0; for (const [from, to, step] of this.area.air[a]) q += Math.min(Math.max(v - from, 0), to - from) / step; return Math.round(q); });
-    return this.level[i + this.size[0] * (j + this.size[1] * k)];
+    const at = i + this.size[0] * (j + this.size[1] * k);
+    return { bright: this.level[at], sky: this.uniforms.airMean.value.image.data[at * 4 + 3] / 255 };
   }
+
+  bright(...p) { return this.air(...p).bright; }
 
   dispose() { this.atlas.tex.dispose(); for (const u of Object.values(this.uniforms)) u.value.dispose?.(); }
 }

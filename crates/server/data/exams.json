@@ -1,7 +1,7 @@
 {
 "maths": [
 ["On lance un dé équilibré. Quelle est la probabilité d’obtenir un 6 ?", "1/6", "1/2", "1/3", "6", "Six faces, toutes aussi probables."],
-["Entre quelles valeurs une probabilité est-elle toujours comprise ?", "0 et 1", "−1 et 1", "0 et l’infini", "1 et 20", "0 pour l’impossible, 1 pour le certain."],
+["Quelles sont la plus petite et la plus grande valeur possibles d’une probabilité ?", "0 et 1", "−1 et 1", "0 et l’infini", "1 et 20", "0 pour l’impossible, 1 pour le certain."],
 ["Quel est l’autre nom de la loi normale ?", "Loi de Gauss", "Loi de Poisson", "Loi d’Ohm", "Loi de Murphy", "La fameuse gaussienne."],
 ["Quelle forme a la courbe d’une gaussienne ?", "Une cloche", "Un escalier", "Une dent de scie", "Une droite", "La courbe en cloche, symétrique autour de la moyenne."],
 ["Deux événements A et B sont indépendants. Que vaut P(A et B) ?", "P(A) × P(B)", "P(A) + P(B)", "P(A) − P(B)", "0", "C’est la définition de l’indépendance."],
@@ -25,7 +25,7 @@
 ["Par quelle lettre note-t-on d’habitude la fonction d’onde ?", "ψ", "π", "Ω", "μ", "Psi, comme dans l’équation de Schrödinger."],
 ["Que donne le carré du module de la fonction d’onde ?", "Une densité de probabilité de présence", "Une vitesse", "Une température", "Une charge électrique", "On ne dit plus où est la particule, mais où l’on a des chances de la trouver."],
 ["Une particule traverse une barrière qu’elle n’a pas l’énergie de franchir. C’est…", "l’effet tunnel", "l’effet Doppler", "l’effet Joule", "l’effet de serre", "Le microscope à effet tunnel s’en sert."],
-["Dans un atome, les niveaux d’énergie des électrons sont…", "quantifiés", "continus", "tous égaux", "infinis", "Seules certaines valeurs sont permises."],
+["Dans un atome, les niveaux d’énergie des électrons sont…", "quantifiés", "continus", "tous égaux", "nuls", "Seules certaines valeurs sont permises."],
 ["Deux électrons ne peuvent pas être dans le même état quantique. Qui l’a énoncé ?", "Pauli", "Ohm", "Faraday", "Galilée", "C’est le principe d’exclusion de Pauli."],
 ["Pour quel effet Einstein a-t-il reçu le prix Nobel ?", "L’effet photoélectrique", "L’effet Joule", "L’effet tunnel", "L’effet Venturi", "Nobel de 1921 : la lumière arrache des électrons par paquets d’énergie."],
 ["Un électron passe à un niveau d’énergie plus bas. Que peut-il émettre ?", "Un photon", "Un neutron", "Un atome", "Un son", "L’énergie perdue part en lumière."],
@@ -35,7 +35,7 @@
 ],
 "electronique": [
 ["Quelle est la loi d’Ohm ?", "U = R·I", "U = R/I", "U = R + I", "P = m·g", "Tension égale résistance fois courant."],
-["Combien de pattes utiles a un transistor bipolaire ?", "3", "2", "4", "8", "Base, collecteur et émetteur."],
+["Combien de bornes a un transistor bipolaire ?", "3", "2", "4", "8", "Base, collecteur et émetteur."],
 ["Que fait une diode idéale ?", "Elle laisse passer le courant dans un seul sens", "Elle amplifie le courant", "Elle stocke l’énergie", "Elle mesure la tension", "Passante dans un sens, bloquée dans l’autre."],
 ["Dans quelle unité mesure-t-on une capacité ?", "Le farad", "Le henry", "L’ohm", "Le tesla", "En pratique, plutôt des µF, des nF ou des pF."],
 ["À quoi sert un amplificateur ?", "À augmenter l’amplitude d’un signal", "À l’enregistrer", "À le chiffrer", "À le retarder", "Le gain dit de combien."],
@@ -61,7 +61,7 @@
 ["En continu, la puissance électrique est le produit…", "de la tension et du courant", "de la tension et du temps", "du courant et de la masse", "de deux résistances", "P = U·I."],
 ["Dans quelle unité compte-t-on l’énergie sur une facture d’électricité ?", "Le kilowattheure", "Le kilowatt", "Le volt", "L’ampère", "Une puissance multipliée par un temps."],
 ["Que fait un redresseur ?", "Il transforme l’alternatif en continu", "Il transforme le continu en alternatif", "Il élève la tension", "Il inverse le sens du moteur", "L’onduleur fait le contraire."],
-["Que fait un onduleur ?", "Il transforme le continu en alternatif", "Il transforme l’alternatif en continu", "Il mesure la puissance", "Il stocke le courant", "Il y en a un derrière chaque panneau solaire relié au réseau."],
+["Que fait un onduleur ?", "Il transforme le continu en alternatif", "Il transforme l’alternatif en continu", "Il mesure la puissance", "Il stocke le courant", "Il en faut un pour relier des panneaux solaires au réseau."],
 ["Un transformateur branché sur une tension continue constante…", "ne transforme rien", "double la tension", "marche deux fois mieux", "devient un moteur", "Sans variation de flux, pas de tension au secondaire."],
 ["Comment s’appelle la machine qui produit le courant alternatif dans une centrale ?", "L’alternateur", "Le hacheur", "Le condensateur", "Le disjoncteur", "La turbine l’entraîne."],
 ["L’échauffement d’un fil parcouru par un courant est…", "l’effet Joule", "l’effet Hall", "l’effet tunnel", "l’effet papillon", "P = R·I²."],
@@ -94,10 +94,10 @@
 ["Quel est le spectre d’une sinusoïde pure ?", "Une raie à sa fréquence", "Un spectre plat", "Une cloche", "Un escalier", "Une seule fréquence, donc une seule raie (et sa symétrique)."],
 ["Que contient un bruit blanc ?", "Toutes les fréquences, à parts égales", "Une seule fréquence", "Seulement les graves", "Rien du tout", "Par analogie avec la lumière blanche."],
 ["Un filtre qui garde les aigus et coupe les graves est un filtre…", "passe-haut", "passe-bas", "coupe-bande", "à café", "Il laisse passer les hautes fréquences."],
-["La sortie d’un filtre linéaire invariant est l’entrée… par la réponse impulsionnelle.", "convoluée", "divisée", "remplacée", "additionnée", "Le fameux produit de convolution."],
+["Quelle opération combine l’entrée d’un filtre linéaire et sa réponse impulsionnelle pour donner la sortie ?", "Une convolution", "Une division", "Une soustraction", "Une dérivation", "Le fameux produit de convolution."],
 ["Une convolution dans le temps devient, en fréquence…", "un produit", "une somme", "une dérivée", "une division", "C’est tout l’intérêt de Fourier."],
 ["Quel nom porte l’impulsion infiniment brève, notée δ ?", "Dirac", "Fourier", "Laplace", "Shannon", "Son spectre contient toutes les fréquences."],
-["Système linéaire : on double l’entrée. Que fait la sortie ?", "Elle double", "Elle quadruple", "Elle ne change pas", "Elle s’annule", "C’est la définition de la linéarité."],
+["Système linéaire : on double l’entrée. Que fait la sortie ?", "Elle double", "Elle quadruple", "Elle ne change pas", "Elle s’annule", "La sortie est proportionnelle à l’entrée, et les effets s’ajoutent."],
 ["Un système causal…", "ne réagit pas avant son entrée", "réagit toujours en retard d’une seconde", "amplifie toujours", "connaît l’avenir", "L’effet ne précède pas la cause."],
 ["Numériser un signal, c’est l’échantillonner puis…", "le quantifier", "l’amplifier", "le dériver", "l’imprimer", "Chaque échantillon est arrondi à un nombre fini de bits."]
 ],
@@ -111,11 +111,11 @@
 ["En boucle fermée, qu’est-ce que l’erreur ?", "La consigne moins la mesure", "Une panne du capteur", "La vitesse de la sortie", "Le nombre d’essais ratés", "C’est elle que le correcteur cherche à annuler."],
 ["Un système est instable quand, après une petite secousse, sa sortie…", "diverge", "revient au repos", "ne bouge pas", "devient négative", "Il s’emballe au lieu de se calmer."],
 ["Quelle transformée sert à écrire les fonctions de transfert en p ?", "Laplace", "Fourier", "Bayes", "Gauss", "En p à la française, en s pour les Anglais."],
-["Un système à temps continu est stable si ses pôles ont une partie réelle…", "négative", "positive", "nulle", "infinie", "À gauche du plan complexe, tout va bien."],
+["Un système à temps continu est stable si ses pôles ont une partie réelle…", "strictement négative", "strictement positive", "nulle", "infinie", "À gauche du plan complexe, tout va bien."],
 ["À quoi sert surtout l’action intégrale ?", "À annuler l’erreur en régime permanent", "À rendre le système muet", "À réduire la facture", "À supprimer le capteur", "Tant qu’il reste une erreur, elle s’accumule et agit."],
 ["On augmente beaucoup trop le gain d’une boucle. En général, le système…", "oscille", "s’endort", "devient plus stable", "change de consigne", "Trop de gain mange les marges de stabilité."],
 ["Que trace un diagramme de Bode ?", "Le gain et la phase selon la fréquence", "La position selon le temps", "Le prix selon la quantité", "La température selon l’altitude", "Deux courbes, fréquence en échelle logarithmique."],
-["La sortie dépasse la consigne avant d’y revenir. C’est…", "un dépassement", "un retard", "un bruit blanc", "un redoublement", "Classique d’un système peu amorti."],
+["La sortie monte au-dessus de la consigne, puis y revient. C’est…", "un dépassement", "un retard", "un bruit blanc", "un redoublement", "Classique d’un système peu amorti."],
 ["Le régulateur de vitesse d’une voiture aborde une côte. La côte est…", "une perturbation", "une consigne", "un capteur", "un correcteur", "Il remet des gaz pour la compenser."]
 ],
 "communications": [
@@ -131,8 +131,8 @@
 ["À bruit égal, une bande passante plus large permet…", "un débit plus grand", "un débit plus petit", "une antenne plus lourde", "un son plus grave", "C’est dans la formule de capacité de Shannon."],
 ["À quelle vitesse se propage une onde radio dans le vide ?", "Celle de la lumière", "Celle du son", "10 km/s", "Cela dépend de l’antenne", "Environ 300 000 km/s."],
 ["Comment appelle-t-on l’onde que l’on module pour transporter un message ?", "La porteuse", "La passagère", "L’escorte", "La coureuse", "Le message voyage dessus."],
-["Combien de symboles différents pour coder 2 bits à la fois ?", "4", "2", "3", "8", "00, 01, 10 et 11."],
-["Combien d’entropie a une source qui envoie toujours le même symbole ?", "Aucune", "1 bit", "8 bits", "Une infinité", "Aucune surprise, donc aucune information."],
+["Combien de symboles différents faut-il pour coder 2 bits à la fois ?", "4", "2", "3", "8", "00, 01, 10 et 11."],
+["Une source envoie toujours le même symbole. Que vaut son entropie ?", "0", "1 bit", "8 bits", "L’infini", "Aucune surprise, donc aucune information."],
 ["Que transporte une fibre optique ?", "De la lumière", "Des électrons", "Du son", "De l’eau", "Un laser à un bout, un détecteur à l’autre."]
 ]
 }

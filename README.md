@@ -53,16 +53,16 @@ Janet hosts welcomes, performances and one lecture on electrical safety. Press *
 
 The server draws the questions, grades the sheets and decides who won (`crates/server/src/quests.rs`, and `crates/play-server/src/room.rs` for football and the relay); the questions and their answers are in `crates/server/data/exams.json`, which is never served. The first answer of each line is the right one; choices are shuffled. The browser keeps the progress: without a [reserved nickname](#reserved-nicknames), it does not follow the player to another device, and someone who wants to cheat can edit it.
 
-The 8 exams are courses everyone took in the first two years. Where their names come from:
+The 8 exams are named after courses of the first two years. Where the names come from:
 
 | Exam | Source |
 |---|---|
 | Fondements de l'informatique | [a teacher's record](https://research.jacquet.xyz/teaching/resume/) of 2009 to 2013: *Fondements de l'informatique, structures de données et algorithmes*, first year |
-| Électronique analogique, Signal et communications | [a teacher's record](https://moychristophe.wordpress.com/cursus-supelec/) of 2005 to 2014, first and second year |
-| Probabilités, Physique quantique, Signaux et systèmes | [the courses of a student](https://crteknologies.fr/auteur/pgm_supelec.php) of 2004 to 2006, and the examples of [the Wikipedia article of about 2010](https://fr-academic.com/dic.nsf/frwiki/1478803) |
-| Électrotechnique, Automatique | the headings of [the school's 2009-2010 brochure](https://fondationmoulayyoussef.com/documents/supelec.pdf). In 2004 to 2006 the first one was called *Principes et composants de l'électrotechnique* |
+| Électronique analogique, Signal et communications | [the courses](https://moychristophe.wordpress.com/cursus-supelec/) of somebody who taught there from 2005 to 2014, first and second year |
+| Probabilités, Physique quantique, Signaux et systèmes | [the courses of a student](https://crteknologies.fr/auteur/pgm_supelec.php), from 2004 to 2006 by the CV on the same site, and the examples of [the Wikipedia article of about 2010](https://fr-academic.com/dic.nsf/frwiki/1478803) |
+| Électrotechnique, Automatique | the same student, for whom the first one was *Principes et composants de l'électrotechnique*, and the headings of [the school's 2009-2010 brochure](https://fondationmoulayyoussef.com/documents/supelec.pdf) |
 
-The questions are original and easy on purpose: a former student answers them from memory on a phone, ten years later, without paper. They are not taken from real exams. To add a quest, see `shared/quests.js`.
+The questions are original and easy on purpose: a former student should answer them from memory on a phone, ten years later, without paper. What each exam covers is a guess, not the real syllabus. To add a quest, see `shared/quests.js`.
 
 ### Student lists and lipdub
 

@@ -27064,9 +27064,9 @@
 // entity 103
 {
 "classname" "env_prop"
-"origin" "-29528 972 185"
+"origin" "-29424.8 850 185"
 "kind" "notices"
-"angles" "0 0 0"
+"angles" "0 270 0"
 "look" "150x44"
 "height" "58"
 }
@@ -27157,18 +27157,18 @@
 // entity 115
 {
 "classname" "env_prop"
-"origin" "-29700 684 185"
+"origin" "-30032.8 1112 185"
 "kind" "notices"
-"angles" "0 180 0"
+"angles" "0 90 0"
 "look" "150x44"
 "height" "58"
 }
 // entity 116
 {
 "classname" "env_prop"
-"origin" "-29928 972 185"
+"origin" "-29794 684 185"
 "kind" "notices"
-"angles" "0 0 0"
+"angles" "0 180 0"
 "look" "110x44"
 "height" "58"
 }
@@ -31674,16 +31674,16 @@
 // entity 710
 {
 "classname" "env_prop"
-"origin" "-29940 -1586 185"
+"origin" "-29876.8 -1706 185"
 "kind" "notices"
-"angles" "0 180 0"
+"angles" "0 90 0"
 "look" "172x44"
 "height" "58"
 }
 // entity 711
 {
 "classname" "env_prop"
-"origin" "-30120 -1586 185"
+"origin" "-29690 -1852.8 185"
 "kind" "trophies"
 "angles" "0 180 0"
 "height" "60"

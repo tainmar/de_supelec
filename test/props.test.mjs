@@ -21,7 +21,7 @@ test('posters, extinguishers and switches hang in rooms, not out in the open air
 
 // At nine points of each of them, seen from the front, something solid behind. The balloons of the poly are tied to the railing by their strings.
 test('the boards, the flyers and the extinguishers hang on a wall, and never over a door or in the air', () => {
-  for (const id of ['campus', 'metz']) { // Rennes: see docs/progress/boards-on-walls.md
+  for (const [id, many] of [['campus', 30], ['metz', 30], ['rennes', 15]]) {
     const { map, world } = openMap(id), bad = [];
     let all = 0;
     for (const e of map.entities) {
@@ -36,7 +36,7 @@ test('the boards, the flyers and the extinguishers hang on a wall, and never ove
       if ([l + 1, (l + r) / 2, r - 1].some((s) => [b + 1, (b + t) / 2, t - 1].some((h) => world.traceLine(at(s, h, -3), at(s, h, 6)).fraction === 1))) bad.push(`${e.kind} at ${e.origin}`);
       all++;
     }
-    assert.ok(all > 30, `${id}: ${all}`);
+    assert.ok(all > many, `${id}: ${all}`);
     assert.deepEqual(bad, [], id);
   }
 });

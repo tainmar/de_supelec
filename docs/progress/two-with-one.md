@@ -27,3 +27,5 @@ It serves the first goal of the game: one walks around the campus with others.
 Found with two players on a lawn, while `on-the-grass` was being judged.
 
 The server kept one moment until which somebody stays, whoever they speak with: the last word, or the first who left, decided for everybody. It now keeps one for each player (`with` in `crates/server/src/people.rs`). The body still turns towards whoever spoke last.
+
+Played by two emulated phones beside the same student, on the graphics card: a question to one and a story to the other at once, both whole; the answer given afterwards has its reply. Left to the judgement of the `qa` agent.

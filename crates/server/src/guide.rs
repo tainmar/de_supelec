@@ -398,11 +398,15 @@ impl People {
         let keeps_off = matches!(stage, Stage::Lead | Stage::Door) && tour.opened(&open).is_none();
         self.all[i].hands_off = tour.door.filter(|_| keeps_off).map_or(f64::INFINITY, |(_, at)| at + BEFORE_DOOR / 2.0);
         self.walk_ahead(i, want, o);
+        let before = self.words.len();
         self.remark(player, i, stage);
+        if next != stage {
+            self.begin(player, i, stage, next, world, &open);
+        }
+        self.said_to(player, before);
         if next == stage {
             return None;
         }
-        self.begin(player, i, stage, next, world, &open);
         Some(next)
     }
 

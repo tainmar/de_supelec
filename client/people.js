@@ -206,6 +206,7 @@ export class PeopleView {
   }
 
   clear() {
+    this.mine = null;
     for (const p of this.all.values()) if (p.body) this.scene.remove(p.body.root);
     this.all.clear();
   }
@@ -229,17 +230,26 @@ export class PeopleView {
   }
 
   // What somebody says. then: the rest of it, each line once the one before has been read; the bubble grows, nothing of it goes away
-  // before the end. other: the friend who says every other line, in the same bubble: as a dialogue in a book. stays: ms, for a question that waits for its answer
-  say(id, text, { then = [], other = null, stays = null } = {}) {
+  // before the end. other: the friend who says every other line, in the same bubble: as a dialogue in a book. stays: ms, for a question that waits for its answer.
+  // mine: it is said to this player. One has one conversation at a time: theirs ends what they were reading, and what is said to others around waits for the end of it
+  say(id, text, { then = [], other = null, stays = null, mine = false } = {}) {
     const p = this.all.get(id);
-    if (!p?.pos) return;
+    if (!p?.pos || !mine && this.talking(performance.now())) return;
+    if (mine) this.silence();
     const now = performance.now(), lines = [text, ...then], two = other !== null && this.all.get(other)?.pos ? [id, other] : [id];
     let at = now;
-    const story = { lines: lines.map((line) => { const due = at; at += reading(line); return { line, due }; }), two, k: 0 };
+    const story = { mine, lines: lines.map((line) => { const due = at; at += reading(line); return { line, due }; }), two, k: 0 };
     story.until = at + (stays ?? 5000);
     for (const q of two) { this.labels.remove('p' + q); const one = this.all.get(q); one.story = story; one.speaks = stays === null ? story.until : now + stays; }
+    if (mine) { this.mine = story; if (stays === null) for (const q of two) this.all.get(q).said = now; } // one is not offered to speak to them again at once
     this.tell(story, now);
   }
+
+  // Whether somebody is speaking to this player, or has just finished.
+  talking(now) { return !!this.mine && now < this.all.get(this.mine.two[0])?.speaks; }
+
+  // Nobody says anything any more.
+  silence() { this.mine = null; for (const p of this.all.values()) if (p.story) this.hush(p.id); }
 
   // Shows what it is time to read.
   tell(story, now) {
@@ -253,7 +263,7 @@ export class PeopleView {
   }
 
   // They no longer wait for an answer: their question goes away.
-  hush(id) { const p = this.all.get(id); if (p) { this.labels.remove('p' + id); p.story = null; p.speaks = 0; } }
+  hush(id) { const p = this.all.get(id); if (!p) return; if (this.mine && p.story === this.mine) this.mine = null; this.labels.remove('p' + id); p.story = null; p.speaks = 0; }
 
   // Whether they have something left to say; and the next line of it at once, for those who read faster.
   tells(p) { return !!p.story && p.story.k < p.story.lines.length; }
@@ -261,11 +271,9 @@ export class PeopleView {
     const { lines, k } = p.story, early = lines[k].due - now;
     for (const l of lines.slice(k)) l.due -= early;
     p.story.until -= early;
+    for (const q of p.story.two) this.all.get(q).speaks = p.story.until;
     this.tell(p.story, now);
   }
-
-  // Who has just spoken to this player has said what they had to: one is not offered to speak to them again at once.
-  heard(id) { const p = this.all.get(id); if (p?.story) for (const q of p.story.two) this.all.get(q).said = performance.now(); }
 
   // Who has something to say that this player does not know: a sign over their head, until one has spoken to them.
   haveNews(list) { for (const p of this.all.values()) p.fresh = list.includes(p.id); }
@@ -285,6 +293,7 @@ export class PeopleView {
       // Favour a speaker we're facing over someone brushing past us in a group, and who came for us over somebody else's guide.
       const tells = this.tells(p);
       if (!tells && performance.now() - p.said < SAID) continue;
+      if (tells && p.story === this.mine && (!this.world || hears(this.world, origin, p))) return p; // they have not finished: nobody else is offered
       const score = d + (1 - ahead) * 60 - (ahead <= 0.8 ? 0 : p.id === this.expected ? 60 : tells ? 35 : 0);
       if (score < least && (!this.world || hears(this.world, origin, p))) { least = score; best = p; }
     }

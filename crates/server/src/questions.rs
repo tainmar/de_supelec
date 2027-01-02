@@ -167,6 +167,12 @@ impl People {
 
     /// The choice of a player, whose middle is at `o`, among those of the question that this person has just asked them.
     pub fn reply(&mut self, player: u32, id: usize, choice: usize, o: V3) {
+        let before = self.words.len();
+        self.answered(player, id, choice, o);
+        self.said_to(player, before);
+    }
+
+    fn answered(&mut self, player: u32, id: usize, choice: usize, o: V3) {
         if id.checked_sub(1).is_some_and(|i| self.answer(player, i, choice)) {
             return;
         }

@@ -326,7 +326,6 @@ function useCampus(action) {
   else if (action === 'talk') {
     if (people.tells(S.person)) { people.hurry(S.person); return true; }
     sendSurely({ t: 'talk', n: S.person.id });
-    S.spokenTo = S.person.id;
     S.faceTo = { pos: S.person.pos, until: performance.now() + 1500 };
   } else return false;
   return true;

@@ -1,124 +1,112 @@
 {
   "John": {
     "starts": [
-      { "if": "john-chevalier", "at": "confrere" },
-      { "if": "john-gagne", "at": "nouvelle" },
-      { "if": "john-compte", "at": "alors" },
-      { "at": "chut" }
+      { "if": "john-niveau", "at": "garde" },
+      { "if": "john-chips", "at": "chips" },
+      { "if": "john-quete", "at": "alors" },
+      { "at": "halte" }
     ],
     "steps": {
-      "chut": {
-        "say": ["Chut. Baisse-toi.", "Ils me cherchent."],
+      "halte": {
+        "say": ["Halte !", "Décline ta classe, voyageur."],
         "answers": [
-          { "say": "Qui ça ?", "to": "qui" },
-          { "say": "Depuis quand ?", "to": "depuis" },
-          { "say": "Pourquoi t’es en chevalier ?", "to": "armure" }
+          { "say": "Guerrier.", "to": "guerrier" },
+          { "say": "Magicien.", "to": "magicien" },
+          { "say": "Élève ingénieur.", "to": "ingenieur" }
         ]
       },
-      "qui": {
-        "say": ["Tout le bar.", "Enfin, au début. Là, ça fait un moment que j’entends plus personne compter."],
+      "guerrier": { "say": ["Avec ces bras-là ?", "Bon. Le Gn’ohm est ouvert à tous."], "as": "laugh", "then": "accueil" },
+      "magicien": { "say": ["Parfait. Fais apparaître des chips.", "…", "Niveau 1, donc."], "as": "talk2", "then": "accueil" },
+      "ingenieur": { "say": ["Ah.", "Un mort-vivant."], "then": "accueil" },
+      "accueil": {
+        "say": ["Moi, c’est John. Paladin du Gn’ohm, le club de jeu de rôle.", "Je garde le trésor."],
+        "as": "talk3",
         "answers": [
-          { "say": "C’est un cache-cache ?", "to": "cache" },
-          { "say": "Un moment, c’est combien ?", "to": "depuis" }
+          { "say": "Quel trésor ?", "to": "tresor" },
+          { "say": "Tu le gardes depuis quand ?", "to": "depuis" },
+          { "say": "Tu peux pas sortir ?", "to": "porte" }
         ]
       },
-      "armure": {
-        "say": ["Le thème de la soirée, c’était « chevaliers ».", "J’ai été le seul à lire l’affiche."],
+      "tresor": {
+        "say": ["Six fûts de cinquante litres.", "Dans le livre, c’était de l’or et un dragon. On joue avec ce qu’on a."],
         "as": "talk2",
-        "answers": [
-          { "say": "Et du coup, tu te caches ?", "to": "cache" },
-          { "say": "C’était quand, la soirée ?", "to": "depuis" }
-        ]
+        "then": "quete"
       },
       "depuis": {
-        "say": ["Jeudi soir.", "On est quel jour ?"],
-        "as": "talk3",
+        "say": ["Depuis la partie de jeudi.", "Le maître du jeu m’a dit : « Toi, tu gardes la réserve. Moi, je vais chercher des chips. »", "C’est un très bon maître du jeu. On sent qu’il prépare quelque chose."],
+        "then": "quete"
+      },
+      "porte": {
+        "say": ["J’ai essayé. Pour ouvrir la porte, il faut faire plus de dix au dé.", "J’ai fait trois."],
         "answers": [
-          { "say": "Jeudi.", "to": "jeudi" },
-          { "say": "Mercredi.", "to": "mercredi" }
+          { "say": "Elle est déjà ouverte, la porte.", "to": "piege" },
+          { "say": "Je lance le dé pour toi.", "to": ["de-vingt", "de-douze", "de-un"] }
         ]
       },
-      "jeudi": { "say": ["Ah, ça va, alors.", "Attends. Le même ?"], "then": "cache" },
-      "mercredi": { "say": ["Donc demain, c’est jeudi.", "Je vais pas sortir maintenant, ils vont revenir."], "then": "cache" },
-      "cache": {
-        "say": ["C’est le plus beau cache-cache de l’histoire de la coopé.", "Je suis tellement bien caché que personne est venu."],
-        "as": "talk2",
+      "piege": { "say": ["C’est exactement ce que dirait un piège."], "then": "quete" },
+      "de-vingt": {
+        "say": ["Vingt ! Réussite critique !", "La porte est ouverte. Elle l’était déjà, mais maintenant elle te respecte."],
+        "as": "laugh",
+        "then": "quete"
+      },
+      "de-douze": { "say": ["Douze. Ça passe.", "Tu as le droit de franchir une porte ouverte. Une fois."], "as": "talk2", "then": "quete" },
+      "de-un": { "say": ["Un. Échec critique.", "La porte va bien. Toi, tu perds deux points de vie."], "as": "talk3", "then": "quete" },
+      "quete": {
+        "say": ["J’ai une quête pour toi.", "Va voir la tavernière, et rapporte des chips. Sans chips, la partie ne reprendra jamais."],
         "answers": [
-          { "say": "John, ils t’ont oublié.", "to": "oublie" },
-          { "say": "Bouge pas. Je vais leur demander.", "to": "compte" },
-          { "say": "Je te remplace, va boire un coup.", "to": "remplace" }
+          { "say": "J’accepte la quête.", "to": "accepte" },
+          { "say": "J’y gagne quoi ?", "to": "gagne" }
         ]
       },
-      "oublie": {
-        "say": ["On n’oublie pas un chevalier.", "On le met en réserve."],
-        "then": "compte"
+      "gagne": {
+        "say": ["De l’expérience.", "C’est comme un stage : beaucoup d’expérience, et pas d’or."],
+        "as": "laugh",
+        "then": "accepte"
       },
-      "remplace": {
-        "say": ["Toi ? Ils te trouveraient en deux minutes.", "T’as pas le mental. Et puis tu respires fort."],
-        "as": "talk3",
-        "then": "compte"
-      },
-      "compte": {
-        "say": ["Écoute. Va voir la barmaid, l’air de rien. Demande-lui s’ils cherchent encore.", "Et si elle te demande où je suis, tu m’as pas vu."],
-        "keep": "john-compte",
-        "note": "John compte sur toi."
+      "accepte": {
+        "say": ["Va. Et prends garde : elle demande toujours si ton compte est crédité."],
+        "keep": "john-quete",
+        "note": "Quête : rapporter des chips à John."
       },
       "alors": {
-        "say": ["Alors ? Ils sont où ?"],
+        "say": ["Alors, voyageur ? Les chips ?"],
         "answers": [
-          { "say": "J’ai pas encore demandé.", "to": "pas-encore" },
-          { "say": "Demander à qui, déjà ?", "to": "rappel" }
+          { "say": "Pas encore.", "to": "pas-encore" },
+          { "say": "C’est qui, la tavernière ?", "to": "rappel" }
         ]
       },
-      "pas-encore": { "say": ["Prends ton temps.", "Moi, je bouge pas."] },
-      "rappel": {
-        "say": ["La barmaid. Juste derrière la porte.", "Je l’entends rire. Ça fait trois soirées que je me demande si c’est de moi."]
-      },
-      "nouvelle": {
-        "say": ["T’as une tête de messager.", "Vas-y. Je suis prêt."],
+      "pas-encore": { "say": ["Prends ton temps.", "Un paladin ne mange pas pendant le service. Il y pense, c’est tout."] },
+      "rappel": { "say": ["Celle qui sert les potions. Juste derrière la porte.", "Dans ton monde, je crois qu’on dit « la barmaid »."] },
+      "chips": {
+        "say": ["Des chips.", "Goût barbecue… La légende disait « nature ». Mais la légende date de jeudi."],
         "answers": [
-          { "say": "T’as gagné, John.", "to": "gagne" },
-          { "say": "La partie est finie.", "to": "finie" }
+          { "say": "Le maître du jeu est rentré dormir.", "to": "maitre" },
+          { "say": "Je les ai gagnées au combat.", "to": "combat" }
         ]
       },
-      "finie": { "say": ["Finie ?", "Et c’est moi qui suis encore là. Donc…"], "then": "gagne" },
-      "gagne": {
-        "say": ["J’ai gagné.", "Ils m’ont cherché longtemps ?"],
-        "answers": [
-          { "say": "Toute la nuit.", "to": "nuit" },
-          { "say": "Dix minutes.", "to": "minutes" }
-        ]
-      },
-      "nuit": { "say": ["Toute la nuit…", "Je savais que c’étaient des vrais."], "as": "talk2", "keep": "john-nuit", "then": "genoux" },
-      "minutes": {
-        "say": ["Dix minutes ?", "L’an dernier, ils avaient même pas compté jusqu’à cent. Je progresse."],
+      "maitre": { "say": ["Alors la partie est à moi.", "C’est la règle : le maître du jeu, c’est celui qui a les chips."], "as": "talk2", "then": "niveau" },
+      "combat": {
+        "say": ["Contre la tavernière ?", "Personne n’a jamais gagné contre la tavernière. Tu as payé, comme tout le monde."],
         "as": "laugh",
-        "keep": "john-minutes",
-        "then": "genoux"
+        "then": "niveau"
       },
-      "genoux": {
-        "say": ["Approche. Ça mérite une cérémonie.", "À genoux. Et tiens-moi ma pinte, bien droite."],
-        "answers": [
-          { "say": "À genoux, alors.", "to": "chevalier" },
-          { "say": "Pas avec mes genoux.", "to": "debout" }
-        ]
-      },
-      "debout": { "say": ["Debout, alors. Un chevalier s’adapte."], "then": "chevalier" },
-      "chevalier": {
-        "say": ["Au nom du fût de gauche, et de celui de droite, qui est vide…", "Je te fais chevalier de la réserve."],
+      "niveau": {
+        "say": ["Approche, voyageur.", "Je te passe niveau 2. Ça ne donne aucun pouvoir, mais tu peux le mettre sur ton CV."],
         "as": "talk3",
-        "keep": "john-chevalier",
-        "note": "Tu es chevalier de la réserve."
+        "keep": "john-niveau",
+        "note": "Tu passes niveau 2."
       },
-      "confrere": {
-        "say": ["Chevalier.", "Rien à signaler. Et de ton côté ?"],
+      "garde": {
+        "say": ["Voyageur de niveau 2.", "Le trésor n’a pas bougé."],
         "answers": [
-          { "say": "Rien à signaler.", "to": "rien" },
+          { "say": "Il en manque pas un peu ?", "to": "manque" },
+          { "say": "La partie reprend quand ?", "to": "reprend" },
           { "say": "Tu peux sortir, maintenant.", "to": "sortir" }
         ]
       },
-      "rien": { "say": ["C’est bien.", "C’est même un peu inquiétant."] },
-      "sortir": { "say": ["Pour quoi faire ?", "Il fait frais, c’est calme, et je suis à deux mètres des fûts. J’ai jamais été aussi bien logé."], "as": "talk2" }
+      "manque": { "say": ["Ça s’évapore.", "C’est de la magie."] },
+      "reprend": { "say": ["Jeudi, quatorze heures. Le vendredi soir, c’est jeux de société.", "Viens. On a toujours besoin de quelqu’un pour mourir en premier."], "as": "talk2" },
+      "sortir": { "say": ["Je sais.", "Mais ici il fait frais, c’est calme, et j’ai une armure. Dehors, j’ai partiel."], "as": "talk3" }
     }
   },
 
@@ -167,7 +155,7 @@
       "autre-chose": {
         "say": ["Autre chose ?"],
         "answers": [
-          { "say": "Vous cherchez encore John ?", "to": "john", "if": "john-compte", "unless": "john-gagne" },
+          { "say": "Il me faudrait des chips, pour John.", "to": "chips", "if": "john-quete", "unless": "john-chips" },
           { "say": "Il se passe quoi, ce soir ?", "to": "ce-soir" },
           { "say": "Non, c’est bon.", "to": "salut" }
         ]
@@ -177,25 +165,25 @@
         "as": "talk2"
       },
       "salut": { "say": ["Alors pousse-toi un peu. Y a du monde derrière."] },
-      "john": {
-        "say": ["John ?", "On a arrêté de le chercher au bout de dix minutes. On avait soif."],
+      "chips": {
+        "say": ["Encore le Gn’ohm ?", "Leur maître du jeu est venu en prendre jeudi. Il les a mangées en route, et il est rentré dormir."],
         "answers": [
-          { "say": "Il est toujours caché.", "to": "toujours" },
-          { "say": "Moi, je l’ai pas vu.", "to": "pas-vu" }
+          { "say": "John l’attend toujours.", "to": "attend" },
+          { "say": "John vous appelle « la tavernière ».", "to": "taverniere" }
         ]
       },
-      "toujours": { "say": ["Depuis jeudi ?", "On s’était dit qu’il avait un truc. Le truc, c’était nous."], "as": "talk3", "then": "dis-lui" },
-      "pas-vu": { "say": ["Bien sûr. Et il t’a dit de me répondre ça.", "Il est dans la réserve, derrière moi. Je vois son pied."], "as": "laugh", "then": "dis-lui" },
-      "dis-lui": {
-        "say": ["Va lui dire qu’il a gagné.", "Et s’il demande combien de temps on a cherché… t’inventes."],
-        "keep": "john-gagne",
-        "note": "Tu as une nouvelle pour John."
+      "attend": { "say": ["Je sais. Il garde mes fûts gratuitement depuis jeudi.", "Alors surtout, tu lui dis rien trop vite."], "as": "laugh", "then": "barbecue" },
+      "taverniere": { "say": ["Je sais. Et moi je l’appelle « le chevalier qui me doit douze pintes ».", "Chacun son personnage."], "as": "talk3", "then": "barbecue" },
+      "barbecue": {
+        "say": ["Tiens, tes chips. Barbecue, c’est tout ce qui reste."],
+        "keep": "john-chips",
+        "note": "Tu as les chips de John."
       },
       "encore-eau": {
         "say": ["Un verre d’eau. Comme d’habitude ?"],
         "answers": [
           { "say": "Comme d’habitude.", "to": "servi" },
-          { "say": "Vous cherchez encore John ?", "to": "john", "if": "john-compte", "unless": "john-gagne" },
+          { "say": "Il me faudrait des chips, pour John.", "to": "chips", "if": "john-quete", "unless": "john-chips" },
           { "say": "Il se passe quoi, ce soir ?", "to": "ce-soir" }
         ]
       },
@@ -203,7 +191,7 @@
         "say": ["Une pinte. Et ton compte, « normalement », il va bien ?"],
         "answers": [
           { "say": "Oui.", "to": "oui" },
-          { "say": "Vous cherchez encore John ?", "to": "john", "if": "john-compte", "unless": "john-gagne" },
+          { "say": "Il me faudrait des chips, pour John.", "to": "chips", "if": "john-quete", "unless": "john-chips" },
           { "say": "Il se passe quoi, ce soir ?", "to": "ce-soir" }
         ]
       },
@@ -211,7 +199,7 @@
         "say": ["Tiens. « Comme d’habitude. »", "La deuxième fois, ça commence à être vrai."],
         "answers": [
           { "say": "Comme d’habitude, alors.", "to": "servi" },
-          { "say": "Vous cherchez encore John ?", "to": "john", "if": "john-compte", "unless": "john-gagne" },
+          { "say": "Il me faudrait des chips, pour John.", "to": "chips", "if": "john-quete", "unless": "john-chips" },
           { "say": "Il se passe quoi, ce soir ?", "to": "ce-soir" }
         ]
       },

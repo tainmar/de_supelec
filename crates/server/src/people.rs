@@ -227,6 +227,8 @@ pub struct Person {
     pub(crate) answer: f64,
     /// until when they have something to finish
     telling: f64,
+    /// the player they last spoke to
+    to: Option<u32>,
     face: f64,
     next: f64,
     solo: Option<&'static str>,
@@ -524,6 +526,8 @@ pub struct People {
 pub struct Words {
     pub who: usize,
     pub with: Option<usize>,
+    /// the player they speak to; the others only hear it
+    pub to: Option<u32>,
     pub lines: Vec<String>,
 }
 
@@ -698,6 +702,7 @@ impl People {
             spoke: NEVER,
             answer: 0.0,
             telling: 0.0,
+            to: None,
             face: 0.0,
             next: 0.0,
             solo: None,
@@ -1431,7 +1436,7 @@ impl People {
 
     pub(crate) fn say(&mut self, i: usize, text: &'static str) {
         self.hear(i, text);
-        self.words.push(Words { who: self.all[i].id, with: None, lines: vec![text.to_owned()] });
+        self.words.push(Words { who: self.all[i].id, with: None, to: None, lines: vec![text.to_owned()] });
     }
 
     fn hear(&mut self, i: usize, text: &'static str) {
@@ -1446,6 +1451,36 @@ impl People {
 
     /// A player, whose middle is at `o`, speaks to them.
     pub fn talk(&mut self, player: u32, id: i32, o: V3) {
+        let before = self.words.len();
+        self.spoken_to(player, id, o);
+        self.said_to(player, before);
+    }
+
+    /// What was said since then is for this player.
+    pub(crate) fn said_to(&mut self, player: u32, before: usize) {
+        let mut with = vec![];
+        for w in self.words.iter_mut().skip(before) {
+            w.to = Some(player);
+            with.extend([Some(w.who), w.with].into_iter().flatten().map(|id| id - 1));
+        }
+        if !with.is_empty() {
+            self.only_with(player, &with);
+        }
+    }
+
+    /// A player has one conversation at a time: whoever was telling them something else stops there.
+    pub(crate) fn only_with(&mut self, player: u32, with: &[usize]) {
+        let time = self.time;
+        for (i, p) in self.all.iter_mut().enumerate() {
+            if with.contains(&i) {
+                p.to = Some(player);
+            } else if p.to.take_if(|to| *to == player).is_some() && time < p.telling {
+                (p.telling, p.answer) = (time, time);
+            }
+        }
+    }
+
+    fn spoken_to(&mut self, player: u32, id: i32, o: V3) {
         let Some(i) = usize::try_from(id).ok().and_then(|id| id.checked_sub(1)).filter(|i| *i < self.all.len()) else { return };
         let time = self.time;
         let p = &mut self.all[i];
@@ -1526,7 +1561,7 @@ impl People {
         lines.iter().for_each(|l| self.hear(i, l));
         let p = &mut self.all[i];
         (p.telling, p.answer) = (until - 900.0, until + 1500.0);
-        self.words.push(Words { who: p.id, with: None, lines: lines.to_vec() });
+        self.words.push(Words { who: p.id, with: None, to: None, lines: lines.to_vec() });
     }
 
     // A friend who is there too, and what the two of them have to say to one another.
@@ -1549,7 +1584,8 @@ impl People {
             (p.telling, p.answer) = (until - 900.0, until + 1500.0);
             p.face = direction(y - p.y, x - p.x);
         }
-        self.words.push(Words { who: self.all[pair[0]].id, with: Some(self.all[pair[1]].id), lines: lines.to_vec() });
+        let [who, with] = pair.map(|i| self.all[i].id);
+        self.words.push(Words { who, with: Some(with), to: None, lines: lines.to_vec() });
     }
 
     /// Stays there, turned towards whoever speaks to them.

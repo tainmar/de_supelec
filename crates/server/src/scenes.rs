@@ -1,7 +1,8 @@
 //! A conversation face to face with a character: what they say depends on what one answers, and on what one has done or said
 //! before. Everything is in the file that the people.json of the place names: to add a conversation, a name there.
-//! The page (client/face.js) only knows the words it has to show: the next ones come with each answer.
+//! The page (client/talk.js) only knows the words it has to show: the next ones come with each answer.
 use crate::people::People;
+use crate::random;
 use serde::{Deserialize, Deserializer};
 use serde_json::{Value, json};
 use std::collections::{BTreeMap, BTreeSet};
@@ -14,7 +15,9 @@ const PATIENT: f64 = 120_000.0;
 #[derive(Deserialize)]
 pub struct Answer {
     pub say: String,
-    pub to: String,
+    /// what comes next; one of these by chance when there are several: a throw of the dice
+    #[serde(deserialize_with = "one_or_more")]
+    pub to: Vec<String>,
     #[serde(flatten)]
     when: When,
 }
@@ -127,9 +130,10 @@ pub fn check(scenes: &Scenes, file: &str, characters: &[&str]) {
                 step.answers.is_empty() || step.then.is_none(),
                 "{file}: {name}, « {at} »: an answer or what comes next, not both"
             );
+            assert!(step.answers.iter().all(|a| !a.to.is_empty()), "{file}: {name}, « {at} »: an answer leads nowhere");
             let free = step.answers.iter().filter(|a| a.when.is_free()).count();
             assert!(step.answers.is_empty() || free > 0, "{file}: {name}, « {at} »: there may be nothing to answer");
-            next.extend(step.answers.iter().map(|a| a.to.as_str()).chain(step.then.as_deref()));
+            next.extend(step.answers.iter().flat_map(|a| &a.to).map(String::as_str).chain(step.then.as_deref()));
         }
         let lost = scene.steps.keys().find(|k| !reached.contains(k.as_str()));
         assert!(lost.is_none(), "{file}: {name} never comes to « {} »", lost.unwrap());
@@ -150,6 +154,7 @@ impl People {
         let at = visit.left.remove(&i).or_else(|| scene.start(&visit.facts));
         if let Some(at) = at {
             visit.heard.insert(i, at);
+            self.only_with(player, &[i]);
             self.play(player, i, at);
         }
     }
@@ -202,7 +207,10 @@ impl People {
         let Some(talk) = visit.talk.take_if(|t| t.person == i) else { return false };
         let Some(step) = self.town.scenes.get(self.all[i].name).and_then(|s| s.steps.get(talk.at)) else { return false };
         match step.answers.iter().filter(|a| a.when.is_met(&visit.facts)).take(MOST).nth(choice) {
-            Some(answer) => self.play(player, i, &answer.to),
+            Some(answer) => {
+                let k = random::whole(&self.chance, answer.to.len());
+                self.play(player, i, &answer.to[k]);
+            }
             None => visit.talk = Some(talk),
         }
         true

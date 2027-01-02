@@ -3,6 +3,7 @@ import { WEAPON_IDS, SMOKE_LIFE, SMOKE_RADIUS, SHIELD_TIME, SHIELD, EQUIPMENT_FL
 import { mulberry32 } from '/shared/sim.js';
 import { studioHeld } from './studio.js';
 import { equipment } from './equipment.js';
+import { IN_THE_AIR } from './effects.js';
 import { paper } from './memory.js';
 import { q2t } from './world.js';
 
@@ -38,6 +39,7 @@ function cloudFor(id, center, world) {
   cloud.userData.material = material;
   for (let i = 0; i < 15; i++) {
     const sprite = new THREE.Sprite(material);
+    sprite.renderOrder = IN_THE_AIR;
     const angle = i * 2.4,
       r = SMOKE_RADIUS * 0.6 * Math.sqrt(i / 15);
     const end = [center[0] + Math.cos(angle) * r, center[1] + Math.sin(angle) * r, center[2] + 26 + rng() * 55];

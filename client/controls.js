@@ -12,6 +12,7 @@ import { drawSafetySlide } from './render/safety.js';
 import { Offer } from './press.js';
 import { Answers } from './answers.js';
 import { FaceToFace } from './talk.js';
+import { solidsAround } from './objects/index.js';
 import {
   $, CT, DEG, HANDHELD, params, playerName, playerTeam, renderTime, S, saveSettings, serverNow, settings, SPEC, T,
 } from './state.js';
@@ -141,7 +142,7 @@ export const autoFire = new AutoFire();
 export const offer = new Offer(); // what the button of the moment says on the campus
 // face to face with a character: talk.js
 export const facing = new FaceToFace($('talk'), {
-  send: sendSurely, world: () => S.world, tick: () => audio.ui(),
+  send: sendSurely, world: () => S.world, solids: (at, reach) => solidsAround(S.map.entities, at, reach), tick: () => audio.ui(),
   me: () => (S.pred ? { pos: S.renderOrigin ?? S.pred.origin, body: S.self } : null),
   enter() { hud.forget(); keys.clear(); held.buttons = held.clicks = 0; held.tap = false; answers.close(); unlockPointer(); S.faceTo = { pos: facing.who.pos, until: Infinity }; },
   left() { S.faceTo = null; if (S.connected && !anyMenuOpen()) lockPointer(); },

@@ -22,6 +22,8 @@ const LOST: f64 = 2500.0; // ms without seeing somebody, before they are forgott
 const GUNSHOT: f64 = 1500.0; // how far one hears
 const FOOTSTEPS: f64 = 420.0;
 const SMOKE: f64 = 120.0; // around the middle of a cloud, one sees nothing
+const LONG: f64 = 1200.0; // from how far somebody in sight no longer stops an attack
+const SHORT: f64 = 35000.0; // ms left in the round, when the bomb comes before everything else
 const EYES: f64 = 28.0; // over the middle of a body
 const FEET: f64 = 36.0; // under it
 const RUN: f64 = 215.0; // units a second, corners included
@@ -644,10 +646,19 @@ impl Mind {
             (Errand::Defuse, Bomb::Planted(b)) => b.defuser == me.id && b.defuse_end - now < 2500.0,
             _ => false,
         };
-        let foe = self.foe.filter(|f| !busy && now - f.seen < 900.0);
+        let late = self.errand == Errand::Plant && room.phase_end - now < SHORT;
+        let plants = self.errand == Errand::Plant && next.is_none();
+        let foe = self.foe.filter(|f| !busy && now - f.seen < 900.0 && !(plants && (late || dist(here, f.at) > LONG)));
         if let Some(foe) = foe {
             out.slot = self.arm(me, true);
             self.fight(room, me, foe, skill, &mut out);
+            // Somebody at the other end of a long corridor does not stop an attack: one aims at them, shoots, and goes on. Nor does
+            // anybody, for the one who has the bomb when time is short.
+            let attacks = me.team == T && !matches!(room.bomb, Bomb::Planted(_));
+            if let Some(next) = next.filter(|_| now >= self.start && (late || attacks && dist(here, foe.at) > LONG)) {
+                self.walk(room, ground, here, next, &mut out);
+                return out;
+            }
             self.was = (here, now);
             let knife = s.def().slot == 3;
             if knife && let Some(q) = room.players.get(&foe.id) {
@@ -714,13 +725,17 @@ impl Mind {
             self.was = (here, now);
             return out;
         }
+        self.walk(room, ground, here, next, &mut out);
+        out
+    }
+
+    fn walk(&mut self, room: &Room, ground: &Ground, here: V3, next: V3, out: &mut Move) {
         out.buttons |= Self::step(here, next, out.yaw);
-        if now < self.aside_until {
+        if room.time < self.aside_until {
             out.buttons |= if self.side > 0.0 { btn::LEFT } else { btn::RIGHT };
             out.buttons |= if self.stuck > 1 { btn::JUMP } else { 0 };
         }
         self.unstick(room, here, ground);
-        out
     }
 }
 
@@ -774,17 +789,25 @@ impl Room {
         let quiet = matches!(self.phase, Phase::Warmup | Phase::Freeze);
         // they begin with somebody, and go on for whoever watches
         let plays = self.humans().any(|p| p.team != SPEC) || (self.phase != Phase::Warmup && self.humans().next().is_some());
+        let mut came = false;
         for team in [T, CT] {
             let taken = self.humans().filter(|p| p.team == team).count();
             let wanted = if plays { SIDE.saturating_sub(taken) } else { 0 };
-            let mut bots: Vec<_> = self.players.values().filter(|p| p.bot && p.team == team).map(|p| (p.alive, p.id)).collect();
-            bots.sort_unstable(); // the dead first
+            let carries = |id: u32| matches!(self.bomb, Bomb::Carried(who) if who == id);
+            let all = self.players.values().filter(|p| p.bot && p.team == team);
+            let mut bots: Vec<_> = all.map(|p| (p.alive, carries(p.id), p.id)).collect();
+            bots.sort_unstable(); // the dead first, and last the one who has the bomb
             while bots.len() > wanted && (quiet || !plays || !bots[0].0) {
-                self.remove_player(bots.remove(0).1, "bot");
+                self.remove_player(bots.remove(0).2, "bot");
             }
             for _ in bots.len()..if quiet { wanted } else { 0 } {
                 self.add_bot(team);
+                came = true;
             }
+        }
+        // a whole team of friends may have left: the match begins again with those who come in their place
+        if came {
+            self.check_teams_for_warmup();
         }
     }
 

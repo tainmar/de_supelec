@@ -32,8 +32,15 @@ The players of the computer:
 - They play through the same commands as a browser, one per tick: they can do nothing that a player cannot. They see what is before them and not behind a wall, a smoke grenade or a flash; they hear shots.
 - A level changes how long they take to react, how wide they aim, how they hold the recoil and how often they aim at the head. Against somebody who stands still 12 metres away: six seconds or so, two, or a little more than one.
 - Five a side, where there is room for six: a friend who comes takes the place of one of them.
-- A round or a match counts for the quest and the leaderboards only against somebody.
+- A round or a match counts for the quest and the leaderboards only against somebody, and a kill of the computer is worth nothing there.
 - On a phone, a match now draws bodies with fewer triangles from afar, as the campus does, and none behind the back: nine of them cost 11 draws and 4000 triangles in the corridor of the library, and 15 and 78,000 before. The two police officers got their lighter bodies.
 - Found on the way: « −$15200 » was shown at the start of each match, when the money of the warm-up goes.
 
-The matches, played by the computer alone for 40 minutes: both teams win rounds on both maps, bombs are planted, defused and explode, and a round lasts about a minute. At Résidences the terrorists win two out of three between good ones: the two sites are far apart.
+The first review, by a collaborator who played it, found four faults, repaired with a test each:
+
+- the match did not begin again when a whole team of friends left at once;
+- at Résidences most rounds ended for lack of time: whoever had somebody in sight stood still, even 90 metres away. An attack now goes on, and the one who has the bomb stops for nobody in the last 35 seconds. None of about 290 rounds ended so afterwards, with somebody who never moves in the other team;
+- kills of the computer counted in the leaderboards;
+- a friend who arrived could take the place of the one who had the bomb, which fell there.
+
+The matches, played by the computer alone for 40 minutes at each level: both teams win rounds on both maps, and bombs are planted, defused and explode. At Résidences the terrorists win more often, nearly always in « tranquille »: the two sites are far apart. Between good ones it is even.

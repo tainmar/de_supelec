@@ -100,7 +100,7 @@ impl Room {
         let sides = [T, CT].map(|team| (team, count(if team == T { CT } else { T })));
         for p in self.players.values_mut().filter(|p| p.rounds >= ROUNDS_TO_WIN) {
             let Some((_, against)) = sides.into_iter().find(|(team, _)| *team == p.team) else { continue };
-            let (won, points) = (p.team == winner, p.kills.max(0) as u32);
+            let (won, points) = (p.team == winner, (p.kills - p.easy_kills).max(0) as u32);
             self.diary.write(p.account, Feat::Match { game: "cs", won, points, against });
             if won {
                 p.tell(json!({ "e": "quest", "q": "cs" }));

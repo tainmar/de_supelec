@@ -153,6 +153,8 @@ pub struct Player {
     pub defuser: bool,
     pub money: i32,
     pub kills: i32,
+    /// how many of them were the computer: they are worth nothing in the leaderboards
+    pub easy_kills: i32,
     pub deaths: i32,
     pub seed: u32,
     pub last_seq: i32,
@@ -479,6 +481,7 @@ impl Room {
             defuser: false,
             money: if self.phase == Phase::Warmup { rules::WARMUP_MONEY } else { rules::START_MONEY },
             kills: 0,
+            easy_kills: 0,
             deaths: 0,
             seed: whole(&self.random, 1 << 31) as u32,
             last_seq: 0,
@@ -849,7 +852,7 @@ impl Room {
 
     // ---------------------------------------------------------------- rounds
 
-    fn check_teams_for_warmup(&mut self) {
+    pub fn check_teams_for_warmup(&mut self) {
         if self.campus.is_some() {
             return;
         }
@@ -903,7 +906,7 @@ impl Room {
         self.round = 0;
         for p in self.players.values_mut() {
             p.money = rules::START_MONEY;
-            (p.kills, p.deaths, p.rounds, p.alive) = (0, 0, 0, false);
+            (p.kills, p.easy_kills, p.deaths, p.rounds, p.alive) = (0, 0, 0, 0, false);
             p.undress();
             p.sim = Sim::default();
         }
@@ -1016,6 +1019,7 @@ impl Room {
 
     fn kill(&mut self, victim: u32, attacker: Option<u32>, weapon: &str, headshot: bool) {
         let Some(p) = self.players.get_mut(&victim) else { return };
+        let bot = p.bot;
         p.alive = false;
         p.deaths += 1;
         if self.phase == Phase::Warmup {
@@ -1024,6 +1028,7 @@ impl Room {
         // Only an enemy can kill: there is no friendly fire.
         if let Some(a) = attacker.filter(|a| *a != victim).and_then(|a| self.players.get_mut(&a)) {
             a.kills += 1;
+            a.easy_kills += i32::from(bot);
             a.add_money(rules::KILL_REWARD);
         }
         self.drop_on_death(victim);
@@ -1719,7 +1724,7 @@ impl Room {
             .values()
             .map(|p| {
                 let bomb = show_bomb && p.team == T && p.sim.slots[5].is_some();
-                let ping = if p.bot { json!(-1) } else { num(round(p.ping)) }; // shown as « BOT »
+                let ping = if p.bot { json!(-1) } else { num(round(p.ping)) }; // shown as « Ordi »
                 let mut row =
                     json!([p.id, p.name, p.team, p.kills, p.deaths, i32::from(p.alive), ping, i32::from(bomb), i32::from(p.away)]);
                 if let (Some(look), Some(row)) = (p.look, row.as_array_mut()) {

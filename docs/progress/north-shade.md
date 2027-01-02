@@ -30,6 +30,8 @@ Found among 72 views taken at random. The light is right in itself: the sun neve
 
 The camera already let in more light where the air is dim, by the same amount in a corridor and under a porch. But in a corridor one expects lamps, and outdoors the day. The light computed for the campus also says how much of the sky is seen from each point: where there is sky and the air is darker than in the open, the eye now opens more (`letIn` in `client/render/evening.js`). It is still one number for the whole picture, worked out five times a second, and it moves slowly.
 
+![The same four places, before on the left, now on the right](img/north-shade-after.webp)
+
 | Place | Air | Sky seen | Eye before | Eye now |
 |---|---|---|---|---|
 | Porch of the north entrance | 0.181 | 0.454 | 1.57 | 2.70 |

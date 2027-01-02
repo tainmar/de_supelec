@@ -4,7 +4,7 @@
 import * as THREE from '/vendor/three.module.js';
 import { ACTS, TALK_REACH } from '/shared/campus.js';
 import { Person, peopleReady, personReady, dressed } from './render/players.js';
-import { groundOf, layShadow, liftShadow } from './render/evening.js';
+import { groundOf, JOINTS, layShadow, liftShadow, poseShadow } from './render/evening.js';
 import { accessory, costume, costumeReady } from './objects/accessories.js';
 import { Lounger, Tables, Sitter } from './seated.js';
 
@@ -405,7 +405,12 @@ export class PeopleView {
       if (level !== p.level) p.body.detail(p.level = level);
       p.late = (p.late || 0) + dt;
       const every = rank >= this.room.now ? 4 : [1, 1, 2, 4][level];
-      if (!p.body.posed || (this.frame + p.id) % every === 0) { p.body.update(p.late); p.late = 0; p.body.posed = true; } // at once the first time, or one saw them with their arms out
+      if (!p.body.posed || (this.frame + p.id) % every === 0) { // at once the first time, or one saw them with their arms out
+        p.body.update(p.late); p.late = 0; p.body.posed = true;
+        const low = (ground || p.low) && p.settled > 0.05;
+        if (low || p.low) poseShadow(p.body.shade, low ? p.body.joints(JOINTS) : null, world, feet);
+        p.low = low;
+      }
     }
     // the nearest of those behind the player, one at a time too: on turning round, they are there at once
     const next = !built && near.slice(0, this.room.now).find((p) => !p.body && p.ready && p.seen);

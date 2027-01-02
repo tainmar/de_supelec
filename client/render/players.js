@@ -419,6 +419,12 @@ export class Person extends Bones {
   // On a chair they are nearly all as tall, or their hands would be in the table or above it. k: 0 standing, 1 seated.
   settle(k) { this.inner.scale.y = SCALE * (1 + (this.tall - 1) * (1 - 0.8 * k)); }
 
+  // Where these bones are, from the feet, turned as the body is.
+  joints(names) {
+    this.bones ??= bonesOf(this.inner);
+    return names.map((name) => this.placeOf(this.bones[name], v1).applyQuaternion(this.root.quaternion).toArray());
+  }
+
   // Seconds that a clip lasts.
   lasts(name) { return clipOf(name).duration; }
 

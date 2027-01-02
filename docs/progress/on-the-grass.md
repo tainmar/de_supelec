@@ -5,7 +5,7 @@ priority: P2
 domain: gameplay
 gpu: no
 assignee: none
-files: client/seated.js, client/people.js, client/render/players.js, client/assets/models/players/gestures.glb, shared/campus.js, crates/sim/src/campus.rs, crates/server/src/people.rs, crates/server/src/town.rs, crates/server/src/ways.rs, crates/server/tests/day.rs, places/gif/people.json, places/README.md, tools/characters/build.mjs, tools/characters/seated.mjs, test/seated.test.mjs
+files: client/seated.js, client/people.js, client/render/players.js, client/render/evening.js, test/shade.test.mjs, client/assets/models/players/gestures.glb, shared/campus.js, crates/sim/src/campus.rs, crates/server/src/people.rs, crates/server/src/town.rs, crates/server/src/ways.rs, crates/server/tests/day.rs, places/gif/people.json, places/README.md, tools/characters/build.mjs, tools/characters/seated.mjs, test/seated.test.mjs
 after: life-outside
 ---
 
@@ -18,9 +18,12 @@ On the lawns, most of the students sit in the grass: cross-legged, the arms roun
 - More than half of those on the lawns sit, and the three of a ring have room for their legs (`on_the_lawns_one_sits_in_the_grass` in `crates/server/tests/day.rs`, `test/seated.test.mjs`).
 - Seen from two steps away, nothing goes through the ground or through another limb, on the smallest and on the tallest.
 - Nobody jumps from one pose to another: they sit down, change and get up.
+- Their shadow is that of the pose they have, not of somebody who stands.
 - The speech bubble and the name are over the head, not where it would be if they stood.
 - Another place only needs `ground` in the `habits` of its `people.json`.
 
 ## Where it stands
 
 The library of movements has nobody on the ground. The five poses are made in `tools/characters/seated.mjs` (`GROUND`), as those of the chairs: one writes where the hands, the knees and the feet go, and the limbs follow. They weigh 30 KB.
+
+The shadow on the ground was drawn for somebody who stands: two legs and seventy units high, behind people who sat. For those on the ground it now follows nine of their joints (`poseShadow` in `client/render/evening.js`), for the same shader and no more triangles. Chairs keep the other one: under a table, or in the steps of a lecture theatre, nobody sees it.

@@ -5,7 +5,7 @@ priority: P1
 domain: story
 gpu: no
 assignee: none
-files: client/talk.js, client/people.js, client/quests.js, client/controls.js, client/style.css, crates/server/src/scenes.rs, crates/server/src/people.rs, crates/server/src/town.rs, places/gif/scenes.json, places/gif/lines.json, places/gif/characters.json, places/README.md, tools/check/scenarios.mjs
+files: client/talk.js, client/people.js, client/quests.js, client/controls.js, client/touch.js, client/style.css, crates/server/src/scenes.rs, crates/server/src/people.rs, crates/server/src/town.rs, places/gif/scenes.json, places/gif/lines.json, places/gif/characters.json, places/README.md, tools/check/scenarios.mjs
 after: campus-regulars
 ---
 
@@ -39,4 +39,6 @@ Everything above is written. The texts were read and accepted by the collaborato
 
 Ideas that were left out: lips that move in close-up, a die that one sees roll.
 
-Not explained: once, while trying a first version, running and jumping no longer worked. It could not be reproduced. The scenario `face` runs and jumps after a conversation.
+A first version lost the legs of the player: the keys pressed during the 0.4 s in which the picture comes back were ignored for as long as they were held, and on a phone a thumb that had stayed on the stick was forgotten. The scenario `face` leaves with a thumb on the stick, then with the keyboard, and runs and jumps each time. Phones make no click while another finger is down: `clickAlways` in `client/touch.js` now makes it for every button that comes up over the walk.
+
+Left as it is: whoever leaves in the middle of a text that asks nothing does not hear the rest of it. Missions says what is left to do.

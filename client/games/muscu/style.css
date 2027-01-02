@@ -16,6 +16,6 @@
 .muscu .energy i { display: block; height: 100%; background: #5fd35f; }
 .muscu.losing .energy i { background: var(--danger); }
 .muscu.losing .hint { color: #ffb0a8; }
-.muscu .push { right: var(--right); bottom: var(--bottom); width: clamp(92px, 30vmin, 150px); height: clamp(92px, 30vmin, 150px); border-radius: 50%; border: 2px solid rgba(255, 255, 255, .55); background: rgba(205, 55, 40, .7); display: grid; place-items: center; font-weight: 800; font-size: clamp(12px, 3.4vmin, 16px); }
+.muscu .push { right: var(--right); bottom: var(--bottom); width: clamp(92px, 30vmin, 150px); height: clamp(92px, 30vmin, 150px); border-radius: 50%; border: 2px solid rgba(255, 255, 255, .55); background: rgba(205, 55, 40, .7); display: grid; place-items: center; font-weight: 800; font-size: clamp(10px, 3.2vmin, 16px); }
 .muscu.pushing .push { background: rgba(255, 120, 90, .85); }
 .muscu .up { position: absolute; top: var(--top); left: var(--left); min-height: 44px; background: rgba(13, 15, 18, .62); }

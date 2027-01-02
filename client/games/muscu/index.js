@@ -3,7 +3,6 @@
 // It is a mini-game like the others (../README.md), played in the room of the campus: everybody sees who lies there.
 import * as THREE from '/vendor/three.module.js';
 import { LIFT, findBenches, newSet, stepSet } from '/shared/benchpress.js';
-import { Screen } from './screen.js';
 
 const KEY = 'desupelec.benchpress'; // the best set of this browser
 const REACH = 95;                   // from the middle of the bench, on the plan
@@ -49,12 +48,13 @@ export default class Muscu {
   near(at) { return this.ahead(at) >= 0; }
   label() { return 'S’allonger au développé couché'; }
 
-  play() {
+  async play() {
     if (this.playing || this.opening) return;
     const at = this.game.at(), i = at ? this.ahead(at) : -1, bench = i >= 0 ? i : this.benches.findIndex((_, k) => this.free(k));
     if (bench < 0) { this.game.toast('Les bancs sont déjà pris.'); return; }
-    this.asked = performance.now();
-    this.game.send({ b: bench });
+    const asked = this.asked = performance.now();
+    try { this.Screen ??= (await import('./screen.js')).Screen; } catch (e) { console.error(e); this.asked = 0; this.game?.toast('Le banc ne répond pas. Réessaie.'); return; }
+    if (this.asked === asked) this.game.send({ b: bench }); // they may have left meanwhile
   }
 
   // Something the server tells this player only.
@@ -67,7 +67,7 @@ export default class Muscu {
       const was = this.playing;
       this.mine = { bench: ev.b, set: newSet(), start: performance.now(), ended: 0, asked: false, record: false };
       if (was) return;
-      this.screen = new Screen(this.game, { push: (on) => this.push(on), leave: () => this.getUp() });
+      this.screen = new this.Screen(this.game, { push: (on) => this.push(on), leave: () => this.getUp() });
       this.game.enter();
     } else if (this.mine) {
       const s = this.mine.set;

@@ -1,6 +1,7 @@
 // What one sees while lifting: the count, where the bar is, the energy left and a word of what to do. The whole screen is the
 // button: on a phone the thumb may be anywhere.
 import { LIFT } from '/shared/benchpress.js';
+import { onTap } from '../../touch.js';
 
 const STYLE = new URL('./style.css', import.meta.url).href;
 
@@ -27,7 +28,7 @@ export class Screen {
     });
     for (const type of ['pointerup', 'pointercancel']) box.addEventListener(type, (e) => { if (e.pointerId === this.finger) on.push(false); });
     box.addEventListener('contextmenu', (e) => e.preventDefault());
-    box.querySelector('.up').addEventListener('click', () => on.leave());
+    onTap(box.querySelector('.up'), () => on.leave());
     game.root.append(box);
   }
 

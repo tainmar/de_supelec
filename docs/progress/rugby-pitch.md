@@ -5,7 +5,7 @@ priority: P2
 domain: graphics
 gpu: yes
 assignee: none
-files: maps/src/rugby.map, maps/src/exterieur.map, client/objects/outdoors.js, places/gif/place.js, tools/map/paths.mjs
+files: maps/src/rugby.map, maps/src/exterieur.map, maps/src/nord.map, client/objects/outdoors.js, client/render/materials.js, places/gif/place.js, tools/map/paths.mjs
 ---
 
 ## What the player will see
@@ -30,5 +30,9 @@ Serves: a campus that a former student recognises.
 - The lawn stopped 50 m from the building. The hedge of the west, its sky and its line of trees are 900 units (23 m) further west, from x = -12200 to -13100. The match in the halls of residence has its own hedge, at -10340, and does not change.
 - Eleven trees that stood on the pitch moved, most to its south and east, where the photos have trees.
 - Posts, goals and lines are objects (`rugbyPosts`, `smallGoal`, `pitchLine`). Nobody is sent there by the timetable of the campus: the place is in `quiet`, in `places/gif/place.js`, with « Terrain de sport ».
+
+- The chalk is a veil that multiplies the light of the grass (`chalk`, `client/render/materials.js`): worn from near, and it fades from afar.
+
+**Proof**: two players on an emulated phone walked there, read the name of the place and were stopped by a post. Five views of the pitch take 161 draws and 137,071 triangles at most. Judged by another agent: interest 4, readability 4, graphics 4, stability 5, fluidity 4, to be confirmed on a real phone.
 
 **Left**: `npm run light`, on a computer with a graphics card. Until then the walls are not those of the light by Blender, `test/light.test.mjs` fails, and the campus is drawn like a match: not to be merged before.

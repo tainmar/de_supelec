@@ -84,7 +84,7 @@ function show(kind, look = CATALOG[kind].looks[0]) {
   }
   scene.add(shown);
   const box = new THREE.Box3().setFromObject(shown), size = box.getSize(new THREE.Vector3()), mid = box.getCenter(new THREE.Vector3()), r = size.length() / 2;
-  floor.position.set(mid.x, box.min.y - 0.02, mid.z);
+  floor.position.set(mid.x, box.min.y - 0.1, mid.z);
   floor.scale.setScalar(r * 3);
   sun.target.position.copy(mid);
   sun.position.copy(mid).add(new THREE.Vector3(0.7, 1.3, 0.9).multiplyScalar(r * 2));

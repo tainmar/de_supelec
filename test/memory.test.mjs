@@ -188,3 +188,11 @@ test('places in a picture that repeats: whoever reads them finds what was given,
     }
   });
 });
+
+test('the chalk of the lines is drawn on paper: the browser may empty any other canvas before it is sent', async () => {
+  const { chalk } = await import('../client/render/materials.js'), asked = [];
+  const context = { createImageData: (w, h) => ({ data: new Uint8ClampedArray(w * h * 4) }), putImageData() {}, canvas: {} };
+  globalThis.document = { createElement: () => ({ getContext: (...how) => { asked.push(how); return context; } }) };
+  try { chalk(); } finally { delete globalThis.document; }
+  assert.deepEqual(asked, [['2d', { willReadFrequently: true }]]);
+});

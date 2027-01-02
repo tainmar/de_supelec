@@ -812,6 +812,7 @@ export const SCENARIOS = {
     const speaks = async () => await phone.visible('.t-action') && /^(Parler|Continuer)/.test(await text(phone, '.t-action'));
     // a word with a student who sits somewhere, the next one each time, then the first one again: returns their number
     let next = 0;
+    const spoken = new Set();
     const talk = async () => {
       for (;;) {
         assert.ok(next < 80, 'nobody to talk to');
@@ -827,7 +828,7 @@ export const SCENARIOS = {
         }
       }
     };
-    const question = async () => { for (;;) { const n = await talk(); if (await asked()) return n; } };
+    const question = async () => { for (;;) { const n = await talk(); spoken.add(n); if (await asked()) return n; } };
 
     const n = await question(), { s, a } = await asked(), { answers } = questions.find((q) => q.ask === s);
     assert.deepEqual(a, answers.map((one) => one.say));
@@ -892,7 +893,7 @@ export const SCENARIOS = {
     await phone.page.evaluate(() => { const { __S: s } = window; s.pc = s.far; });
     await phone.until(() => document.querySelector('#answers').checkVisibility(), { seconds: 2 });
 
-    // there: the next one they talk to has heard of it
+    // there: the next one they talk to has heard of it; only a student who had begun a story may end it first
     const pc = await phone.page.evaluate(() => window.__S.pc);
     await phone.stand([pc.stand[0], pc.stand[1], pc.stand[2] - 36], pc.yaw);
     await phone.until(() => document.querySelector('.t-action').checkVisibility(), { seconds: 4 });
@@ -900,8 +901,12 @@ export const SCENARIOS = {
     assert.ok(await phone.visible('#pcMenu'));
     await phone.page.keyboard.press('Escape');
     await phone.frames(20);
-    const news = await words(await talk());
-    assert.ok(deeds.pc.some(([first]) => first === news), `« ${news} »`);
+    let news;
+    for (const known = (line) => deeds.pc.some(([first]) => first === line); !known(news);) {
+      const teller = await talk();
+      news = await words(teller);
+      assert.ok(known(news) || spoken.has(teller), `« ${news} »`);
+    }
     await phone.frames(1, 16, { drawn: true });
     await shot('they know');
     note(`« ${s} », « ${heard} », and « ${news} »`);

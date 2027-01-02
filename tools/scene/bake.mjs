@@ -1,6 +1,8 @@
 // The light of the campus, computed by Blender (Cycles) on what the browser draws:
 //   npm run light, for this and what the floors reflect (probes.mjs). MAP=rennes npm run light: the campus of Rennes
 //   node tools/scene/bake.mjs [folder to keep the scene in]   → client/assets/light/ (rennes/ in it), client/render/fine-print.js
+// Only the light around what has changed since the last time is computed, on the computer that did it then: keep.py compares the two
+// scenes. --whole: all of it.
 //   node tools/scene/bake.mjs <that folder> --finish: only what finish.py does, in a minute, from what Blender has already computed
 // BLENDER: where it is, if it is not in the PATH. SAMPLES: rays per sample of light, 2048 by default.
 import fs from 'node:fs';
@@ -94,7 +96,8 @@ function squares(share, of) {
 if (!isMainThread) {
   parentPort.postMessage(squares(workerData.share, workerData.of));
 } else {
-  const [kept] = process.argv.slice(2).filter((a) => a !== '--finish'), again = process.argv.includes('--finish'), folder = kept ?? fs.mkdtempSync(path.join(os.tmpdir(), 'scene-'));
+  const [kept] = process.argv.slice(2).filter((a) => !a.startsWith('--')), again = process.argv.includes('--finish'), folder = kept ?? fs.mkdtempSync(path.join(os.tmpdir(), 'scene-'));
+  const samples = Number(process.env.SAMPLES ?? 2048), last = path.join(process.env.XDG_CACHE_HOME ?? path.join(os.homedir(), '.cache'), 'de_supelec/light', `${id}-${samples}.npz`);
   if (!again) execFileSync(process.execPath, [path.join(HERE, 'export.mjs'), folder], { stdio: 'inherit' });
   const of = Math.max(1, Math.min(16, os.availableParallelism() - 2)), rows = height + Math.ceil((nx * ny * nz * 6) / WIDTH);
   const parts = await Promise.all(Array.from({ length: of }, (_, share) => new Promise((ok, ko) => { const w = new Worker(new URL(import.meta.url), { workerData: { share, of, folder } }); w.once('message', ok); w.once('error', ko); })));
@@ -103,9 +106,9 @@ if (!isMainThread) {
   const { sun, sunlight } = JSON.parse(fs.readFileSync(path.join(folder, 'scene.json'))), out = path.join(ROOT, 'client/assets/light', id === 'campus' ? '' : id); // the sun: axes of three.js
   fs.mkdirSync(out, { recursive: true });
   const facing = [...faces.keys()].map((fi) => { const n = F.subarray(fi * FACE_FLOATS, fi * FACE_FLOATS + 3); return (n[0] * sun[0] - n[1] * sun[2] + n[2] * sun[1]) * Math.max(...sunlight); });
-  fs.writeFileSync(path.join(folder, 'plan.json'), JSON.stringify({ width: WIDTH, height, rows, points: [nx, ny, nz], faces: [...faces.values()].map(({ x, y, w, h, e, sharp }) => [x, y, w, h, e, sharp ? 1 : 0]), facing, outdoor: [...faces.values()].map(({ outdoor }) => (outdoor ? 1 : 0)), samples: Number(process.env.SAMPLES ?? 2048), out }));
+  fs.writeFileSync(path.join(folder, 'plan.json'), JSON.stringify({ width: WIDTH, height, rows, points: [nx, ny, nz], faces: [...faces.values()].map(({ x, y, w, h, e, sharp }) => [x, y, w, h, e, sharp ? 1 : 0]), facing, outdoor: [...faces.values()].map(({ outdoor }) => (outdoor ? 1 : 0)), samples, out }));
   console.log(`${faces.size} faces, ${parts.reduce((t, p) => t + p.pixels.length, 0)} samples of light, picture of ${WIDTH} x ${height}`);
-  await alone(() => execFileSync(process.env.BLENDER ?? 'blender', ['-b', '--factory-startup', '--python-exit-code', '1', '-P', path.join(HERE, again ? 'finish.py' : 'bake.py'), '--', HERE, folder], { stdio: 'inherit' }));
+  await alone(() => execFileSync(process.env.BLENDER ?? 'blender', ['-b', '--factory-startup', '--python-exit-code', '1', '-P', path.join(HERE, again ? 'finish.py' : 'bake.py'), '--', HERE, folder, last, process.argv.includes('--whole') ? 'whole' : 'near'], { stdio: 'inherit' }));
   await writePrint(id, { print });
   process.exit(0);
 }

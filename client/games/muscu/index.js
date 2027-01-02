@@ -13,6 +13,7 @@ const AGAIN = 700;                  // ms after a set before a push starts anoth
 const PATIENCE = 5000;              // ms for the server to answer
 
 export default class Muscu {
+  doing = 'soulève de la fonte';
   awaits = 'le développé couché t’attend dans la salle de muscu';
   asked = 0;    // when one asked for a bench, 0 once the server has answered
   mine = null;  // one's own set

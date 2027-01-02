@@ -88,6 +88,56 @@ fn the_place_of_one_of_them_goes_to_whoever_joins_and_they_come_back_after() {
 }
 
 #[test]
+fn the_match_goes_on_when_a_whole_team_of_friends_leaves() {
+    let (mut room, _, _) = match_on("ecole", Level::Normal, 4);
+    let all: Vec<_> = (0..SIDE).map(|i| join(&mut room, &format!("P{i}")).0).collect();
+    for id in &all {
+        room.say(*id, json!({ "t": "team", "team": "T" }));
+    }
+    until(&mut room, Phase::Live);
+    assert_eq!(sides(&room), [0, SIDE - 1, SIDE, 1]);
+    for id in all {
+        room.remove_player(id, "leave");
+    }
+    room.seconds(1.0);
+    assert_eq!(sides(&room), [SIDE, SIDE - 1, 0, 1]);
+    until(&mut room, Phase::Live);
+}
+
+#[test]
+fn whoever_comes_never_takes_the_place_of_the_one_who_has_the_bomb() {
+    for seed in 0..12 {
+        let (mut room, _, _) = match_on("ecole", Level::Normal, seed);
+        until(&mut room, Phase::Freeze);
+        let (friend, _) = join(&mut room, "Ami");
+        room.say(friend, json!({ "t": "team", "team": "T" }));
+        room.steps(4);
+        assert!(matches!(room.bomb, Bomb::Carried(_)), "{seed}: {:?}", room.bomb);
+    }
+}
+
+/// How many rounds ended, and how many of them for lack of time, with somebody who never moves among the counter-terrorists.
+fn by_time(map: &str, level: Level, seed: u64, seconds: usize) -> (usize, usize) {
+    let (mut room, _, ear) = match_on(map, level, seed);
+    let (mut rounds, mut late) = (0, 0);
+    for _ in 0..seconds {
+        room.seconds(1.0);
+        for e in ear.events("ev", "msg") {
+            rounds += usize::from(["elim", "bombed", "defused", "time"].iter().any(|k| e["k"] == *k));
+            late += usize::from(e["k"] == "time");
+        }
+        ear.forget();
+    }
+    (rounds, late)
+}
+
+#[test]
+fn an_attack_does_not_stop_for_somebody_seen_from_far_away() {
+    let (rounds, late) = by_time("residences", Level::Easy, 1, 1200);
+    assert!(rounds >= 8 && late * 3 <= rounds, "{late} of {rounds} rounds end for lack of time");
+}
+
+#[test]
 fn without_anybody_left_they_go_too_and_the_room_closes() {
     let (mut room, me, _) = match_on("ecole", Level::Easy, 3);
     until(&mut room, Phase::Live);
@@ -239,6 +289,16 @@ fn one_of_them_defuses_a_bomb_that_nobody_guards() {
     until(&mut room, Phase::Over);
     assert!(matches!(room.bomb, Bomb::Defused(_)), "{:?} {:?}", room.bomb, room.minds());
     assert!(dist(room.p(me).sim.origin, before) < 100.0, "without any help");
+}
+
+#[test]
+#[ignore = "a measure"]
+fn how_many_rounds_end_for_lack_of_time() {
+    for map in ["ecole", "residences"] {
+        for level in LEVELS {
+            println!("{map}, {level:?}: {:?}", [1, 2, 3].map(|seed| by_time(map, level, seed, 1200)));
+        }
+    }
 }
 
 #[test]

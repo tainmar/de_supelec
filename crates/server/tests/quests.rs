@@ -195,6 +195,32 @@ fn a_match_against_the_computer_counts_for_nothing() {
 }
 
 #[test]
+fn players_of_the_computer_are_worth_no_kill_in_the_leaderboards() {
+    let mut room = room("ecole");
+    room.invite_bots(server::bots::Level::Easy);
+    let (diary, mut feats) = Diary::new();
+    room.diary = diary;
+    let [alice, bob] = ["Alice", "Bob"].map(|name| join(&mut room, name).0);
+    room.p(alice).account = Some(7);
+    room.set_team(alice, Some("T"));
+    room.set_team(bob, Some("CT"));
+    rounds(&mut room, rules::WIN_ROUNDS - 1, T);
+    while room.phase != Phase::Live {
+        room.step();
+    }
+    (room.p(alice).kills, room.p(alice).easy_kills) = (0, 0);
+    let bot = room.players.values().find(|p| p.bot && p.team == CT).unwrap().id;
+    for victim in [bob, bot] {
+        let shot =
+            server::room::Damage { amount: 500.0, weapon: "ak47", group: sim::constants::HitGroup::Chest, from: None, pen: 1.0 };
+        room.damage(victim, Some(alice), shot);
+    }
+    assert_eq!(room.p(alice).kills, 2, "both show on the scoreboard");
+    room.end_round(T, "elim");
+    assert_eq!(feats.try_recv(), Ok((7, Feat::Match { game: "cs", won: true, points: 1, against: 1 })));
+}
+
+#[test]
 fn matches_and_exams_are_written_down_for_those_who_are_signed_in() {
     let (mut room, p) = match_of(&[("Alice", "T"), ("Bob", "CT"), ("Carl", "T"), ("Dan", "CT")]);
     let (diary, mut feats) = Diary::new();

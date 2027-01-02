@@ -135,7 +135,7 @@ export class Crowd {
 
   // The phone held up between them and who drinks.
   film(one, act) {
-    const { body: b } = one, { phone } = this, aim = act.look * 0.75;
+    const { body: b } = one, { phone } = this, aim = b.ease.yaw * 0.75; // with their head, which turns little by little
     act.reach = 1;
     act.glass = ({ mouth }) => {
       const o = { at: new THREE.Vector3(), turn: new THREE.Quaternion().setFromAxisAngle(Y, aim), phone: true };

@@ -1625,6 +1625,8 @@ export const SCENARIOS = {
     await phone.page.evaluate(() => localStorage.setItem('relais.learnt', '1'));
     await phone.enter('Soif');
     await phone.until(() => { const v = window.__S.games.get('relais').visit; return v?.race?.ready && v.stage?.seats.every(Boolean); }, { seconds: 60 });
+    // those who watch too, and nobody still on their way in
+    await phone.until(() => { const { stage } = window.__S.games.get('relais').visit, { crowd } = stage; stage.gather(); for (const c of crowd.all) c.late = false; return crowd.all.some((c) => c.spec.role === 'film') && crowd.all.length > 5; }, { seconds: 60 });
     const looks = await phone.page.evaluate(async () => (await import('/shared/campus.js')).LOOKS.map(([l]) => l)), all = [];
     for (let i = 0; i < looks.length; i += 3) { // the one who empties the last glass is the first of their team
       const six = Array.from({ length: 6 }, (_, k) => looks[(i + k) % looks.length]);
@@ -1632,8 +1634,9 @@ export const SCENARIOS = {
       await phone.until(() => { const { stage } = window.__S.games.get('relais').visit; stage.gather(); return stage.seats.every((b, k) => b?.look === stage.looks[k]); }, { seconds: 60 });
       for (const way of [{ n: 0 }, { n: 1 }, { n: 5, end: 'won' }, { n: 2 }, { n: 5, end: 'won', early: true }, { n: 5, end: 'lost' }, { n: 5, end: 'close' }]) all.push(...(await phone.page.evaluate(moving, way)).map((o) => ({ ...way, ...o })));
     }
-    const worst = (k) => all.reduce((a, b) => (b[k] > a[k] ? b : a)), say = (o) => JSON.stringify(o);
-    note(`from one pose to the next: a hand is jolted by ${worst('jolt').jolt} at worst, the glass is ${worst('head').head} in a head`);
+    const worst = (k) => all.reduce((a, b) => (b[k] > a[k] ? b : a)), say = (o) => JSON.stringify(o), watch = new Set(all.map((o) => o.seat).filter((o) => typeof o === 'string'));
+    note(`from one pose to the next, the six and ${[...watch].join(', ')}: a hand is jolted by ${worst('jolt').jolt} at worst, the glass is ${worst('head').head} in a head`);
+    assert.ok(watch.has('film'), `nobody films: ${[...watch]}`);
     // At the fastest pace, who drinks two in a row has six ticks to have the second one at the lips: that hand is quick, as it has to be.
     const jumps = all.filter((o) => o.jolt >= (o.n === 2 && o.one ? 6 : 5));
     assert.ok(!jumps.length, `a hand jumps: ${say(jumps[0])}`);

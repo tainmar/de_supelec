@@ -131,7 +131,7 @@ export class Body extends Person {
   //   which: the number of the glass: from one to the next the hand slides; rest: where the left hand lies when it is not on the table of the race; high: how much higher the arms go up
   pose(dt, { clip = 'idle', clap = null, look = 0, reach = 0, glass = null, back = 0, lean = 0, stoop = 0, nod = 0, table = 0, free = 0, up = 0, wipe = null, droop = 0, hop = 0, at = 0, quick = 9, speed = 0, style = null, only = null, fist = false, rest = null, high = 0, which = null }) {
     const e = this.ease, to = (k, want, speed) => (e[k] += (want - e[k]) * (1 - Math.exp(-dt * speed)));
-    to('reach', reach, reach ? 16 : 8); to('clap', clap === null ? 0 : 1, 7); to('lean', lean + stoop * LEAN, quick); to('stoop', stoop, quick); to('table', table, table ? 9 : 14); to('free', free, 9); to('up', up, 9); to('wipe', wipe === null ? 0 : 1, 12);
+    to('reach', reach, reach ? 16 : 8); to('clap', clap === null ? 0 : 1, 7); to('lean', lean + stoop * LEAN, quick); to('stoop', stoop, quick); to('table', table, table ? 9 : 14); to('free', free, 9); to('up', up, up ? 9 : 5); to('wipe', wipe === null ? 0 : 1, 12);
     to('droop', droop, 4); to('yaw', look, 6); to('hop', hop, 8);
     if (up || e.up < 0.02) Object.assign(this, { only, fist, high }); // the arms come down as they went up
     if (clap !== null) this.apart = clap; // who stops clapping leaves their hands as they are

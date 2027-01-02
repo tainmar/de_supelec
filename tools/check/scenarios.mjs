@@ -2220,7 +2220,7 @@ export const SCENARIOS = {
   // Nobody else is there: the computer fills the two teams, comes, shoots, and can be shot.
   async alone(phone, { shot, note }) {
     await phone.until(() => !document.getElementById('createBtn').disabled);
-    assert.equal(await phone.page.inputValue('#botsInput'), 'easy', 'the last choice is kept');
+    assert.equal(await phone.page.inputValue('#botsInput'), 'hard', 'the last choice is kept');
     await phone.page.check('#privateInput');
     await phone.tap('#createBtn');
     await phone.until(() => window.__S.connected && window.__S.mapReady && !document.getElementById('teamMenu').classList.contains('hidden'), { seconds: 120 });
@@ -3787,4 +3787,4 @@ export const SCENARIOS = {
     assert.deepEqual(bad, []);
   },
 };
-export const OPTIONS = { mouse: { query: 'touch=0', touch: false, quality: 'low' }, football: { query: 'foot' }, upright: { query: 'foot' }, games: { query: 'game=football' }, room: { query: 'game=relais' }, drink: { query: 'game=relais' }, gestures: { query: 'game=relais' }, match: { query: 'cs' }, alone: { query: 'cs', bots: 'easy' }, grenades: { query: 'cs' }, bench: { query: 'bench', sharp: 2 }, quality: { quality: '', sharp: 3 }, serves: { query: 'game=tennis', touch: false }, objects: { touch: false }, newcomer: { newcomer: true }, company: { newcomer: true }, invitation: { newcomer: true } };
+export const OPTIONS = { mouse: { query: 'touch=0', touch: false, quality: 'low' }, football: { query: 'foot' }, upright: { query: 'foot' }, games: { query: 'game=football' }, room: { query: 'game=relais' }, drink: { query: 'game=relais' }, gestures: { query: 'game=relais' }, match: { query: 'cs' }, alone: { query: 'cs', bots: 'hard' }, grenades: { query: 'cs' }, bench: { query: 'bench', sharp: 2 }, quality: { quality: '', sharp: 3 }, serves: { query: 'game=tennis', touch: false }, objects: { touch: false }, newcomer: { newcomer: true }, company: { newcomer: true }, invitation: { newcomer: true } };

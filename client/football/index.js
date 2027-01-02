@@ -4,7 +4,7 @@
 import * as THREE from '/vendor/three.module.js';
 import { PITCH, toMap } from './floor.js';
 import { floodlight } from '../render/evening.js';
-import { setAddress } from '../page.js';
+import { setAddress, late } from '../page.js';
 import { CLOSE_IDLE } from '/shared/constants.js';
 
 const $ = (id) => document.getElementById(id);
@@ -15,7 +15,7 @@ const SEEN = 3000;       // units from the pitch: closer, its goals may be in si
 
 // What a match is made of. Most visitors never go there: it comes when they get near the pitch, or play.
 let ACT, PHASE, FootballMatch, Stage, TEAMS, ground, Controls, Flow, MOVES, here = false, coming = null;
-const fetched = () => coming ??= Promise.all([import('./match.js'), import('./stage.js'), import('./controls.js'), import('./flow.js')]).then(([match, stage, controls, flow]) => {
+const fetched = () => coming ??= Promise.all([late('./match.js', import.meta.url), late('./stage.js', import.meta.url), late('./controls.js', import.meta.url), late('./flow.js', import.meta.url)]).then(([match, stage, controls, flow]) => {
   ({ ACT, PHASE, FootballMatch } = match); ({ Stage, TEAMS, ground } = stage); ({ Controls } = controls); ({ Flow } = flow);
   MOVES = { [ACT.NUTMEG]: 'Petit pont !', [ACT.ELASTICO]: 'Crochet !', [ACT.ROULETTE]: 'Roulette !', [ACT.FLICK]: 'Sombrero !' };
   here = true;

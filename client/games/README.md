@@ -21,7 +21,7 @@ The campus makes one of the class when the page opens, with no argument. Then:
 
 | | When | What it may expect |
 |---|---|---|
-| `init(game)` | on arriving on the campus, once its map is there, and again after each `dispose()` | `game` (below) is its only door to the rest. Show what is there even when nobody plays: a table, a target, the match of the others. **Be cheap**: no download here, load sounds and models when one plays |
+| `init(game)` | on arriving on the campus, once its map is there, and again after each `dispose()` | `game` (below) is its only door to the rest. Show what is there even when nobody plays: a table, a target, the match of the others. **Be cheap**: no download here, load sounds and models when one plays, with `late()` of `client/page.js` in place of `import()`: a module that failed once would stay failed after a cut |
 | `update(dt)` | every frame on the campus, played or not; `dt` in seconds, 0.25 at most | `game.at()` says where the player is. Time is `performance.now()`, chance comes from the server or from a seed |
 | `end(reason)` | the campus takes the player out: `'away'` they leave the campus, `'other'` they start another game, `'leave'` by any other way | stop at once, tell the server, give the screen back. Do not call `game.left()`: the campus knows |
 | `score()` | at any time, by the campus and the tests | `null` when one does not play; else `{ points: [one number per side], side: mine, over: whether it is finished }` |

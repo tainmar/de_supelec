@@ -1,6 +1,7 @@
 // The first minute of a newcomer, as they see it: which gesture to show now, a mark over the student who came for them, and
 // a way to be left alone. The walk itself belongs to the server (crates/server/src/guide.rs), which tells each stage.
 // Nothing here is a page to read: one gesture at a time, when it is of use, gone as soon as it is made.
+import { late } from './page.js';
 import * as THREE from '/vendor/three.module.js';
 import { onTap } from './touch.js';
 
@@ -118,7 +119,7 @@ export class Guide {
   start() {
     Object.assign(this, { lesson: new Lesson(), who: null, asked: false, away: true });
     // the line of light on the floor, for them only
-    import('./render/trail.js').then(({ Trail }) => { this.trail ??= new Trail(this.scene); }, () => { /* no network: the guide waits and calls all the same */ });
+    late('./render/trail.js', import.meta.url).then(({ Trail }) => { this.trail ??= new Trail(this.scene); }, () => { /* no network: the guide waits and calls all the same */ });
   }
 
   // A stage has just begun, says the server. id: who comes

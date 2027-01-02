@@ -13,7 +13,7 @@ import { Guide } from './guide.js';
 import { Deeds, Memory } from './answers.js';
 import { Link } from './link.js';
 import { asked } from './games/index.js';
-import { Back, setAddress, Version } from './page.js';
+import { Back, setAddress, Version, late } from './page.js';
 import { $, CT, params, quality, S, saveSettings, serverNow, settings, SPEC, store, T, visit } from './state.js';
 import {
   applyQuality, audio, camera, drawAtLevel, hud, labels, people, radar, renderer, resolution, scene, sharpness,
@@ -210,7 +210,7 @@ export function refreshPresent(fresh = false) {
     const me = id === S.myId;
     return { id, name, look, me, free: !away && !doing, note: me ? 'c’est toi' : doing === 'exam' ? 'passe un examen' : doing ? S.games.get(doing)?.doing ?? 'est en train de jouer' : away ? 'n’est pas devant son écran' : 'se promène' };
   }).sort((a, b) => a.me - b.me || b.free - a.free || a.name.localeCompare(b.name));
-  import('./present.js').then(({ drawPresent }) => drawPresent({ people, games: gamesToOffer(), waiting, propose, fresh }), () => { $('presentAbout').textContent = 'La liste ne répond pas pour le moment.'; });
+  late('./present.js', import.meta.url).then(({ drawPresent }) => drawPresent({ people, games: gamesToOffer(), waiting, propose, fresh }), () => { $('presentAbout').textContent = 'La liste ne répond pas pour le moment.'; });
 }
 export function openPresent() {
   unlockPointer();
@@ -643,7 +643,7 @@ export function startLobby(load) {
   $('questBtn').addEventListener('click', () => showScreen('questMenu'));
   for (const b of document.querySelectorAll('.ranksBtn')) b.addEventListener('click', () => {
     showScreen('ranksMenu');
-    import('./ranks.js').then(({ loadRanks }) => loadRanks(account.name), () => { $('ranksBody').textContent = 'Les classements ne répondent pas pour le moment.'; });
+    late('./ranks.js', import.meta.url).then(({ loadRanks }) => loadRanks(account.name), () => { $('ranksBody').textContent = 'Les classements ne répondent pas pour le moment.'; });
   });
   $('ranksClose').addEventListener('click', closeRanks);
   $('pauseTeamBtn').addEventListener('click', () => openTeamMenu());

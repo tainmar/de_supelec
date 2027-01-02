@@ -3,6 +3,8 @@
 // It is a mini-game like the others: ../README.md says what the campus asks of it, and what `game` gives.
 
 // Where its table stands on the map: the middle of it on the floor, and how much it is turned. In the « coopé », on the free
+import { late } from '../../page.js';
+
 // floor between the low seats and the bar, which is behind our team in the picture.
 export const PLACE = { at: [-5842, 3265, 64], yaw: 180 };
 // A point of the map, seen from the table: x along it, y across it, towards the camera.
@@ -29,7 +31,7 @@ export default class Relais {
   // Its table and its style are fetched once one comes close enough to see them: most visitors never go there.
   lay() {
     const { game } = this;
-    return this.laid ??= import('./table.js').then(async ({ Table }) => {
+    return this.laid ??= late('./table.js', import.meta.url).then(async ({ Table }) => {
       if (this.game !== game) return; // they have left the campus meanwhile
       this.table = new Table();
       game.scene.add(this.table.root);
@@ -53,7 +55,7 @@ export default class Relais {
     const turn = ++this.turn;
     this.opening = true;
     try {
-      const [{ Play }] = await Promise.all([import('./play.js'), this.lay()]);
+      const [{ Play }] = await Promise.all([late('./play.js', import.meta.url), this.lay()]);
       if (turn !== this.turn) return;
       this.visit = new Play(this.game, this.table, code, {
         enter: () => { this.opening = false; this.game.enter(); },

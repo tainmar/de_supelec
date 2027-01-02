@@ -18,6 +18,10 @@ The campus of Supélec at Gif-sur-Yvette, and two matches played in parts of it.
 - « Résidence D » is closed: this is the ground around it.
 - The rooms of the poly do not stand along the axes, hence their `outlines`.
 
+## Games
+
+- `tennis`: the star waits on the court nearer to the school.
+
 ## Area
 
 - The showcase is the forecourt and the south entrance.

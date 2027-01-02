@@ -45,6 +45,7 @@ Then `npm test`, and restart the server. After a change of zones, `npm run map` 
 | `outlines` | `[name, corners]`, for the places whose walls do not follow the axes |
 | `matches` | for each map without `stroll`. `shows`: the plan names the places that end between these two `x`. `sites`: the letter of each bomb site, and where |
 | `quiet` | the places where the people of the campus are never sent |
+| `games` | where a mini-game is played, under the name it has in `client/games/index.js`. `tennis`: `at`, the middle and the ground of the court of the star, and `other`, the `x` of the court beside it |
 | `shut` | the places that are closed in every match: the plan does not name them |
 | `area` | what is computed ahead for the picture, and how closely |
 

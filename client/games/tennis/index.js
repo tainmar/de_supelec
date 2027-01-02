@@ -4,9 +4,10 @@
 // is downloaded to walk on the campus; the rest comes when one is near the court.
 
 import { Vector3 } from '/vendor/three.module.js';
+import { GROUNDS } from '/shared/places.js';
 
 // The court on the map, the one nearer to the school: its middle, its ground. Then the middle of the other one, across.
-export const PLACE = { at: [-4732, -3924, 62.1], other: -5382 };
+export const PLACE = GROUNDS.tennis;
 const HALF = [230, 640];   // units: half of a court and what is around it, across and along
 const SEEN = 1500;         // from the middle of the court, to see the star at all
 const AGAIN = 10000;       // ms before asking again for a file that did not come

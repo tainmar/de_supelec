@@ -7,6 +7,15 @@
   "characters": "gif/characters.json",
   "questions": "gif/questions.json",
   "scenes": "gif/scenes.json",
+  "spots": [
+    ["Pelouse entre A et B", -5640, -880, -5130, 760, 40, 90],
+    ["Pelouse devant la poly", -6900, 1960, -4700, 2620, 40, 90],
+    ["Pelouse derrière C", -6700, -3250, -4300, -2150, 40, 90],
+    ["Pelouse du parvis", -3900, -3300, -1500, -2150, 40, 90],
+    ["Pelouse du parking", -4900, 3500, -3600, 5000, 40, 90],
+    ["Pelouse devant I", -8350, -3200, -7100, -2120, 40, 90],
+    ["Pelouse à l’est de C", -4300, -2100, -3650, -1100, 40, 90]
+  ],
   "day": [
     { "name": "break", "minutes": 2 },
     { "name": "class", "minutes": 3, "class": ["Amphi Boucherot", "Amphi Ferrié"] },
@@ -59,6 +68,14 @@
     },
     "cook": { "always": { "Self du RU": 1 } }
   },
+  "groups": [
+    {
+      "students": 36,
+      "tastes": {
+        "always": { "Pelouse*": 4, "Résidence A": 1, "Résidence B": 1, "Résidence C": 1, "Résidence I": 1, "Terrain de basket": 3, "Court de tennis": 3, "Parking": 4, "Parvis nord": 3 }
+      }
+    }
+  ],
   "arrival": { "places": ["Parvis"], "least": 15, "last": 10 },
   "gatherings": [
     { "places": ["La fosse"], "least": 4, "when": { "break": [0, 120] } },

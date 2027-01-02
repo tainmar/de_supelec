@@ -14,7 +14,10 @@ import { OUTLINES, placeAt, placeOf, placesOf } from '../../shared/places.js';
 import { mulberry32 as rng } from '../../shared/sim.js';
 import { G, walkable } from './walkable.mjs';
 
-const FEET = 36, gif = process.argv[2] !== 'rennes', id = gif ? 'campus' : 'rennes', PLACED = placesOf(id);
+const FEET = 36, gif = process.argv[2] !== 'rennes', id = gif ? 'campus' : 'rennes';
+const inPlaces = (name) => JSON.parse(fs.readFileSync(new URL(`../../places/${name}`, import.meta.url)));
+const { characters, spots: unnamed = [] } = inPlaces(`${placeOf(id).id}/people.json`);
+const PLACED = placesOf(id).concat(unnamed); // those that the visitor knows by no name come last: the numbers of the others stay
 // Nobody goes there: passages rather than places, or locked away from the people.
 const SKIP = new Set((!gif ? ['Couloir', 'Sous le hall', 'Hall du gymnase', 'Parking'] : ['Escalier du RU', 'Sous-sol', 'Aile est', 'Aile ouest', 'Bureaux', 'Salles est']).concat(placeOf(id).quiet ?? []));
 const MAX_SPOTS = 7;
@@ -327,8 +330,7 @@ function traffic(x, y, z) {
   return { near: Math.min(near, ASIDE), many: through.size };
 }
 // Not against those who always stand at the same place either.
-const inPlaces = (name) => JSON.parse(fs.readFileSync(new URL(`../../places/${name}`, import.meta.url)));
-const { characters } = inPlaces(`${placeOf(id).id}/people.json`), ALWAYS_THERE = characters ? inPlaces(characters).map(({ at }) => at) : [];
+const ALWAYS_THERE = characters ? inPlaces(characters).map(({ at }) => at) : [];
 const besideOne = (x, y, z) => ALWAYS_THERE.some((c) => Math.hypot(c[0] - x, c[1] - y) < 60 && Math.abs(c[2] - z) < 40);
 // Whoever arrives has to see somebody: where one arrives (`arrival` in people.json), a group stays in sight, further if need be.
 const ARRIVAL = ['Parvis', 'Entrée sud'];

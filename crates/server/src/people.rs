@@ -4,7 +4,7 @@
 use crate::guide::{Stage, Tour};
 use crate::questions::Visit;
 use crate::random::{self, Random};
-use crate::town::{Character, Gathering, Hour, Town, Year};
+use crate::town::{Character, GROUPS, Gathering, Hour, Town, Year, said_in};
 use crate::ways::{ASIDE, Near, Paths, PlacePaths, Point, length, nearest};
 use serde_json::{Value, json};
 use sim::campus::{ACTS, TALK_REACH, place_at};
@@ -182,6 +182,8 @@ pub struct Person {
     paths: &'static Paths,
     pub id: usize,
     pub job: Job,
+    /// where they like to be: which of the tables of the town (Town::taste)
+    pub likes: usize,
     pub model: &'static str,
     pub name: &'static str,
     character: Option<&'static Character>,
@@ -607,16 +609,16 @@ impl People {
             this.post(c, Job::Manager);
         }
         this.reserved.extend(town.characters.iter().map(|Character { at: [x, y, z, _], .. }| [*x, *y, *z, 44.0]));
-        for i in this.all.len()..town.people {
-            let job = if i >= town.people - town.cooks {
-                Job::Cook
-            } else if i % 8 == 4 && !town.teachers.is_empty() {
-                Job::Teacher
-            } else {
-                Job::Student
-            };
-            let place = this.choose(job, None);
+        let others = town.groups.iter().zip(GROUPS..).flat_map(|(n, likes)| std::iter::repeat_n(likes, *n));
+        let all = (this.all.len()..town.people).map(|i| match i {
+            i if i >= town.people - town.cooks => (Job::Cook, 2),
+            i if i % 8 == 4 && !town.teachers.is_empty() => (Job::Teacher, 1),
+            _ => (Job::Student, 0),
+        });
+        for (i, (job, likes)) in (this.all.len()..).zip(all.chain(others.map(|likes| (Job::Student, likes)))) {
+            let place = this.choose(job, likes, None);
             let p = this.add(job, place, None);
+            this.all[p].likes = likes;
             this.settle(p);
             let [x, y, z, _] = this.slot(p);
             (this.all[p].x, this.all[p].y, this.all[p].z) = (x, y, z);
@@ -671,6 +673,7 @@ impl People {
             paths: &self.town.paths,
             id: self.all.len() + 1,
             job,
+            likes: 0,
             model,
             name,
             character,
@@ -729,7 +732,7 @@ impl People {
 
     // ---- where to go
 
-    fn choose(&mut self, job: Job, not: Option<usize>) -> usize {
+    fn choose(&mut self, job: Job, likes: usize, not: Option<usize>) -> usize {
         let town = self.town;
         // no chair left where one comes to sit, too many who wait, or nowhere to stand either
         let taken = self.taken();
@@ -740,7 +743,7 @@ impl People {
             let mut open = (0..p.spots.len() + p.seats.len()).filter(|k| !to_sit || p.is_seat(*k));
             habit.queue && waiting() || !open.any(|k| (0..p.room(k)).any(|seat| is_clear(&taken, p.slot(k, seat), p.is_seat(k))))
         };
-        if job == Job::Student {
+        if job == Job::Student && likes == 0 {
             // which of its places have room, when too few are there. Those who never leave are not counted: they are there whatever
             // the hour, and a place is not livelier for it
             let missing = |g: &Gathering| -> Vec<usize> {
@@ -767,7 +770,7 @@ impl People {
                 if stay(i) || full(i) {
                     0.0
                 } else {
-                    town.taste(job, i, self.hour) * not.map_or(1.0, |from| exp(-town.apart[from][i] / far))
+                    town.taste(likes, i, self.hour) * not.map_or(1.0, |from| exp(-town.apart[from][i] / far))
                 }
             })
             .collect();
@@ -781,8 +784,8 @@ impl People {
             }
         }
         // nowhere else, as in a small house: they stay where they like to be
-        let likes = |i: &usize| town.taste(job, *i, self.hour) > 0.0;
-        not.filter(likes).or_else(|| (0..town.paths.places.len()).find(likes)).unwrap_or(0)
+        let liked = |i: &usize| town.taste(likes, *i, self.hour) > 0.0;
+        not.filter(liked).or_else(|| (0..town.paths.places.len()).find(liked)).unwrap_or(0)
     }
 
     // Where there must be so many at this moment.
@@ -977,11 +980,11 @@ impl People {
     }
 
     fn leave_with(&mut self, i: usize, friends: usize) {
-        let (from, job) = (self.all[i].place, self.all[i].job);
+        let (from, job, likes) = (self.all[i].place, self.all[i].job, self.all[i].likes);
         let mut way = self.last_steps(i);
         way.reverse();
         self.unsettle(i);
-        let to = self.choose(job, Some(from));
+        let to = self.choose(job, likes, Some(from));
         self.all[i].place = to;
         self.settle_with(i, friends); // its place there is kept
         self.set_off(i, from, way);
@@ -1093,7 +1096,7 @@ impl People {
                 && !p.seated
                 && !p.guide
                 && p.posted.is_none()
-                && self.town.taste(p.job, p.place, self.hour) < self.town.taste(p.job, p.place, before)
+                && self.town.taste(p.likes, p.place, self.hour) < self.town.taste(p.likes, p.place, before)
             {
                 let soon = self.time + self.between(0.0, 40.0) * 1000.0;
                 self.all[i].until = self.all[i].until.min(soon);
@@ -1573,7 +1576,7 @@ impl People {
         let p = &self.all[i];
         let free = |q: &Person| q.job == Job::Student && !q.guide && !q.queueing && self.time >= q.answer.max(q.fear);
         let j = (0..self.all.len()).find(|&j| j != i && free(&self.all[j]) && p.is_with(&self.all[j]))?;
-        let local = place.filter(|_| !p.walking()).and_then(|name| self.town.lines.between.get(name));
+        let local = place.filter(|_| !p.walking()).and_then(|name| said_in(&self.town.lines.between, name));
         let anywhere = (!place.is_some_and(|p| self.town.speaks_only_of(p))).then_some(&self.town.lines.chatter);
         let new = [local, anywhere].into_iter().flatten().find(|all| all.iter().any(|s| !self.lately(&s[0])))?;
         ((self.chance)() < 0.7).then(|| (j, self.story(new)))
@@ -1599,7 +1602,7 @@ impl People {
 
     // What a student talks about: where they are above all, then the moment, then the rest. In some places, of nothing else.
     fn subject(&self, place: Option<&'static str>) -> &'static [Vec<String>] {
-        let local = place.and_then(|name| self.town.lines.places.get(name));
+        let local = place.and_then(|name| said_in(&self.town.lines.places, name));
         if let Some(stories) = local.filter(|_| place.is_some_and(|p| self.town.speaks_only_of(p))) {
             return stories;
         }

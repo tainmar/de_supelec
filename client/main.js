@@ -512,7 +512,8 @@ function frame(now) {
   }
   bench?.worked(performance.now() - began);
 }
-halves.before = (half) => S.worldRenderer.seen(half, true);
+halves.before = (half) => { S.worldRenderer.seen(half, true); S.games.current?.show?.(half); };
+halves.after = () => S.games.current?.show?.(null);
 requestAnimationFrame(frame);
 // The game is there. Who tapped before (early.js) enters, unless the page opened on the old computer: an invitation to a match, or ?cs.
 $('campusBtn').dataset.there = '';

@@ -1534,7 +1534,7 @@ export const SCENARIOS = {
 
   // How one drinks: every body of the campus takes a glass from the table and empties it. The glass is between the lips and not in
   // the face, the hand is around it and not in it.
-  async drink(phone, { note, shot }) {
+  async drink(phone, { note, tell }) {
     await phone.page.evaluate(() => localStorage.setItem('relais.learnt', '1'));
     await phone.enter('Soif');
     await phone.until(() => { const v = window.__S.games.get('relais').visit; return v?.race?.ready && v.stage?.seats.every(Boolean); }, { seconds: 60 });
@@ -1554,6 +1554,25 @@ export const SCENARIOS = {
       assert.ok(o.table === 0, `part of them is in the table: ${say(o)}`);
       assert.ok(o.feet < 1.6, `their feet slide: ${say(o)}`); // the clip they stand in moves them by an inch
     }
+    // the last glass, in two halves: nobody passes before the face of a half, and the two together cost no more than any other picture
+    await phone.page.evaluate(() => { window.__relaisView = '3'; });
+    await phone.frames(30, 1000 / 60);
+    const before = await phone.page.evaluate(() => {
+      const { stage } = window.__S.games.get('relais').visit, { halves, side } = stage, last = stage.rules.drinkers.at(-1), v = stage.root.position.clone(), out = [], people = () => [...stage.seats, ...stage.crowd.all.map((s) => s.body)];
+      if (!halves) return null;
+      const shown = people().filter((b) => b.root.visible).length;
+      for (const [n, half] of halves.entries()) {
+        const one = stage.seats[(n ? 1 - side : side) * 3 + last], far = (b) => -b.placeOf(b.bones.Spine2, v).applyMatrix4(b.root.matrixWorld).applyMatrix4(half.matrixWorldInverse).z;
+        stage.show(half);
+        out.push({ there: one.root.visible, nearer: people().filter((b) => b !== one && b.root.visible && far(b) < far(one) - 8).map((b) => b.look), seen: people().filter((b) => b.root.visible).length });
+      }
+      stage.show(null);
+      return { out, shown, back: people().filter((b) => b.root.visible).length };
+    });
+    assert.ok(before?.out.every((h) => h.there && !h.nearer.length), `somebody is before the face of a half: ${say(before)}`);
+    assert.equal(before.back, before.shown, 'everybody is there again after the two halves');
+    const most = await phone.hide(); for (const [k, v] of Object.entries(most)) tell(k, v);
+    note(`the last glass in two halves: ${before.out.map((h) => h.seen).join(' and ')} people of ${before.shown}, ${most.draws} draw calls, ${most.triangles} triangles, ${most.passes} passes`);
   },
 
   async games(phone, { note }) {

@@ -108,3 +108,4 @@
 .relais.duel .name { display: block; max-width: 52px; }
 .relais.duel .name::before { font-size: 10px; }
 .relais.duel .pace { display: none; }
+.relais.duel .turn { top: calc(var(--top) + 104px); } /* under the two glasses, not on them */

@@ -18,7 +18,8 @@ const AGAIN = 3;                          // for the hand of whoever drinks two 
 const PATIENCE = 9000;                    // ms for a body to come; then another one stands in for it
 // Lying and upright: where the camera is and looks from the place of who drinks, how much it shows across there, and at the end
 const VIEW = [{ from: [-38, 104, 112], to: [4, 47, -14], across: 172, all: 184 }, { from: [-34, 112, 108], to: [0, 50, -14], across: 72, all: 100 }];
-const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), q0 = new THREE.Quaternion();
+const v0 = new THREE.Vector3(), v1 = new THREE.Vector3(), v2 = new THREE.Vector3(), q0 = new THREE.Quaternion(), m0 = new THREE.Matrix4(), frustum = new THREE.Frustum(), around = new THREE.Sphere();
+const CHEST = 45, ROOM = 52;              // a ball that holds anybody, arms up: how high its middle is, and its radius
 const mix = (a, b, k) => a + (b - a) * k;
 const DRAINED = 1.72;                     // rad: how far the glass is tilted for the last drop
 const thrown = (tilt) => 0.62 * Math.max(0, tilt - 0.62); // the head goes back with the glass: past that, the glass would be in the nose
@@ -288,7 +289,7 @@ export class Stage {
     return this.pair.map((one, n) => {
       const side = n ? 1 - this.side : this.side, b = this.seats[side * 3 + seat], { half } = one, { mouth } = b.head, sway = this.close * 9 + n * 2;
       if (!this.halves) one.mouth = null;
-      (one.mouth ??= mouth.clone()).lerp(mouth, 1 - Math.exp(-dt * 2.5)); // it follows the head, late
+      (one.mouth ??= mouth.clone()).lerp(mouth, 1 - Math.exp(-dt * 4)); // it follows the head, late
       // around the face as it drinks, from the front left: the right hand and the glass hide nothing
       const yaw = (b.root.position.z > 0 ? -OPEN : OPEN) * 0.35 + FACE.aside, far = mix(FACE.far, FACE.near, this.close);
       v0.set(-Math.sin(yaw) * far, FACE.above + 0.25 * Math.sin(sway), -Math.cos(yaw) * far).add(one.mouth);
@@ -302,6 +303,17 @@ export class Stage {
       half.updateMatrixWorld();
       return half;
     });
+  }
+
+  // Who is in one half of the duel: those in the picture, and nobody before the face it films. The elbow of who drinks across the
+  // table went right in front of the camera. null: everybody again. Twice the bodies is also too much for a phone.
+  show(half) {
+    const all = this.there ??= [...this.seats, ...this.crowd.all.map((s) => s.body)].filter((b) => b.root.visible);
+    if (!half) { for (const b of all) b.root.visible = true; this.there = null; return; }
+    const n = this.halves.indexOf(half), last = this.rules.drinkers.at(-1), one = this.seats[(n ? 1 - this.side : this.side) * 3 + last], other = this.seats[(n ? this.side : 1 - this.side) * 3 + last];
+    const chest = (b) => b.root.localToWorld(v2.set(0, CHEST, 0)), far = (b) => -chest(b).applyMatrix4(half.matrixWorldInverse).z, face = far(one);
+    frustum.setFromProjectionMatrix(m0.multiplyMatrices(half.projectionMatrix, half.matrixWorldInverse));
+    for (const b of all) b.root.visible = b === one || (b !== other && far(b) > face - 4 && frustum.intersectsSphere(around.set(chest(b), ROOM)));
   }
 
   // at(x): where the camera is and what it looks at, for somebody who drinks at x along the table.

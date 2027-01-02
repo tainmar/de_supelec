@@ -92,15 +92,14 @@ export async function surroundings() {
 export const composerTarget = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(1, 1, THREE.UnsignedIntType) });
 export const composer = new EffectComposer(renderer, composerTarget);
 // A game can film two things at once, side by side: two cameras here, and what each sees fills its half of the picture.
-// before(camera): called before a half is drawn.
-export const halves = { cameras: null, before: null };
+// before(camera): called before a half is drawn; after(): once both are.
+export const halves = { cameras: null, before: null, after: null };
+const NOBODY = new THREE.Scene();
 class WorldPass extends RenderPass {
   render(renderer, write, read, ...rest) {
-    const { cameras, before } = halves;
+    const { cameras, before, after } = halves;
     if (!cameras) return super.render(renderer, write, read, ...rest);
-    const { viewport, scissor, scissorTest } = read, whole = viewport.clone(), cut = scissor.clone(), middle = Math.round(whole.z / 2), clears = renderer.autoClear;
-    renderer.setRenderTarget(read);
-    renderer.clear();
+    const { viewport, scissor, scissorTest, samples } = read, whole = viewport.clone(), cut = scissor.clone(), middle = Math.round(whole.z / 2), clears = renderer.autoClear;
     renderer.autoClear = false;
     read.scissorTest = true;
     cameras.forEach((camera, i) => {
@@ -108,9 +107,15 @@ class WorldPass extends RenderPass {
       viewport.set(whole.x + i * middle, whole.y, i ? whole.z - middle : middle, whole.w);
       scissor.copy(viewport);
       renderer.setRenderTarget(read);
+      renderer.clear();
+      read.samples = 0; // three.js resolves the picture at the end of each render of a target that has samples: here once, below
       renderer.render(this.scene, camera);
+      read.samples = samples;
     });
+    after?.();
     viewport.copy(whole); scissor.copy(cut); read.scissorTest = scissorTest;
+    renderer.setRenderTarget(read);
+    renderer.render(NOBODY, cameras[0]);
     renderer.autoClear = clears;
   }
 }

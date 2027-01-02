@@ -9,6 +9,13 @@ export const FACE_FLOATS = 19; // normal, texture s and t axes (4 each, in texel
 export const FACE_LIGHT = { SKY: 1, NONE: 2 }; // map.faceLight, for each face: lit by the sky, not lit at all
 export const BRUSH_INTS = 4; // first plane, plane count, count of real sides (the others only bevel player boxes), contents
 
+// Whether a face of sky closes a window: it is there for the light and the matches, and whoever looks out must see the lawn.
+// The sky around and above a place is far larger, or a mere strip where it stands out of the ground.
+export function isPane(pts) {
+  const [x, y, z] = [0, 1, 2].map((c) => Math.max(...pts.map((p) => p[c])) - Math.min(...pts.map((p) => p[c])));
+  return z > 60 && z < 110 && Math.max(x, y) > 200 && Math.max(x, y) < 500;
+}
+
 export function parseMap(input) {
   // a plain view even for a Node Buffer, whose slice() would not copy
   const u8 = input instanceof Uint8Array ? new Uint8Array(input.buffer, input.byteOffset, input.byteLength) : new Uint8Array(input);

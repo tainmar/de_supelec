@@ -7,7 +7,7 @@ import { CafeView } from './cafeteria.js';
 import { cafeSheet } from '../objects/cafe-print.js';
 import { carSheets } from '../objects/car.js';
 import { pcScreen } from '../objects/old-pc.js';
-import { FACE_INTS, FACE_FLOATS, crown } from '/shared/mapdata.js';
+import { FACE_INTS, FACE_FLOATS, crown, isPane } from '/shared/mapdata.js';
 import { generateTexture, isTransparentName, isLightName, isSky, baseTextureName, drawSupelecLogo, drawMural, LOGO_ASPECT } from './textures.js';
 import { drawPizza } from './pizza-top.js';
 import { Trees } from './trees.js';
@@ -475,6 +475,7 @@ export class WorldRenderer {
       // the goals of the gym, bars and wire: football/stage.js has better ones
       if (this.stroll && (mt.name === 'but' || (mt.name === '{fence2' && pts.every((p) => Math.abs(p[0] - 36) < 120 && p[2] < 140 && (Math.abs(p[1] - GYM.courtY0) < 90 || Math.abs(p[1] - GYM.courtY1) < 90))))) continue;
       if (isSky(mt.name)) {
+        if (this.stroll && isPane(pts)) continue;
         const base = skyBatch.pos.length / 3;
         for (const p of pts) skyBatch.pos.push(p[0] + offset[0], p[2] + offset[2], -(p[1] + offset[1]));
         fan(skyBatch.idx, base);

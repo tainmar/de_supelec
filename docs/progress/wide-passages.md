@@ -1,11 +1,11 @@
 ---
 title: Casings for the wide passages, a view from the east wing
-status: ready
+status: in-progress
 priority: P3
 domain: graphics
 gpu: no
-assignee: none
-files: client/render/trim.js, client/render/fronts.js
+assignee: tainmar
+files: client/render/trim.js, client/render/world.js, shared/mapdata.js, tools/map/sight.mjs, maps/src/balade.map, test/trim.test.mjs, test/sight.test.mjs
 after: new-version, true-materials
 ---
 
@@ -21,4 +21,8 @@ A frame around the openings between two halls, like the other doors, and somethi
 
 ## Where it stands
 
-Not started. After `true-materials`, which decides the colour of the casings.
+- **The passages.** Seven openings, 166 to 189 units wide, now have the casing of the other doors on both sides (`trim.js`). Boards on a wall and windows have a lintel of the same size: what has a wall under it gets none.
+- **The windows.** The map closes them with sky, for its light and for the matches. On the campus that sky is no longer drawn (`isPane` in `shared/mapdata.js`), and what is seen from there was computed again with them open: the lawn, the woods, and the front of the building across, which nobody had seen.
+- **A wall with no outside.** From those windows one saw through the wall of the room beside them. Two thin faces close it, as a `func_wall` of `balade.map`, so that the light computed with Blender still holds.
+
+![Before, and after](img/wide-passages.webp)

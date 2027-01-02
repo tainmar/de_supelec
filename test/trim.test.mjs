@@ -348,6 +348,17 @@ test('the grass that climbs to a slab is a low bank, not a wall, on every campus
   }
 });
 
+test('the passages between two halls have a casing on both sides, the boards on the walls have none', () => {
+  const posts = [...corners()].filter((c) => c.name === 'doorway').map((c) => c.p), at = (x, y) => posts.filter((p) => Math.hypot(p[0] - x, p[1] - y) < 6);
+  // [along x or y, from, to, one side of the wall, the other]
+  for (const [axis, a, b, ...sides] of [[1, 753, 942, -749, -740], [0, -1160, -971, 481, 490], [1, 755, 944, 842, 851], [0, 1069, 1258, 481, 490], [1, 3428, 3594, 843, 852], [0, 952, 1141, 1211, 1220], [0, 959, 1148, 3198, 3207]])
+    for (const side of sides) for (const end of [a, b]) {
+      const z = at(...(axis ? [side, end] : [end, side])).map((p) => p[2]);
+      assert.ok(Math.min(...z) < 240 && Math.max(...z) > 340, `${axis ? [side, end] : [end, side]}`);
+    }
+  for (const y of [1364, 1388, 1695, 2013, 2037, 2341, 2665, 2990]) for (const x of [807, 983]) assert.equal(at(x, y).length, 0, `a board at ${x}, ${y}`);
+});
+
 // A wall that a slope cuts keeps its texture, and its painted windows stood there without posts nor rails, in low quality.
 test('where trim.js puts the windows of the school, its walls have none painted on them', async () => {
   const { generateTexture } = await import('../client/render/textures.js'), { document } = globalThis, glass = ['#12161a', '#20272d', '#3a464e', '#2a2c2c'];

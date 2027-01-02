@@ -501,13 +501,16 @@ export function trims(map) {
     inside = true;
     for (const f of ceilings) {
       const { lo, hi } = f, thin = hi[0] - lo[0] < hi[1] - lo[1] ? 0 : 1, long = 1 - thin, width = hi[long] - lo[long];
-      if (hi[thin] - lo[thin] < 4 || hi[thin] - lo[thin] > 20 || width < 35 || width > 130 || !(near(f) || (PLASTER.has(f.name) && inSchool(lo[0])))) continue;
+      if (hi[thin] - lo[thin] < 4 || hi[thin] - lo[thin] > 20 || width < 35 || width > 190 || !(near(f) || (PLASTER.has(f.name) && inSchool(lo[0])))) continue;
       for (const w of walls) {
         if (Math.abs(w.n[thin]) < 0.9 || !close(w.lo[2], lo[2], 0.5) || !close(w.out, w.n[thin] * (w.n[thin] > 0 ? hi : lo)[thin], 1.2)) continue;
         const ends = [lo[long], hi[long]].map((v) => v * w.along[long]).sort((p, q) => p - q);
         if (w.a0 > ends[0] + 1 || w.a1 < ends[1] - 1) continue;
         const floor = ground.over(...pointOn(w, (ends[0] + ends[1]) / 2, 0, 2).slice(0, 2), lo[2] - 105, 26);
         if (!floor || !WALKED.has(floor.name)) continue;
+        // as wide as a passage between two halls, it may also be a window or a board on the wall: a wall is then under it
+        const middle = (ends[0] + ends[1]) / 2;
+        if (width > 130 && walls.some((o) => dot(o.n, w.n) > 0.9 && o.out < w.out + 1 && o.out > w.out - 30 && o.a0 < middle && o.a1 > middle && o.lo[2] < floor.lo[2] + 20 && o.hi[2] > floor.lo[2] + 10)) continue;
         for (const [a, half, z0, z1] of [[ends[0] - 1.4, 1.6, floor.lo[2], lo[2] + 3], [ends[1] + 1.4, 1.6, floor.lo[2], lo[2] + 3], [(ends[0] + ends[1]) / 2, width / 2, lo[2] - 0.2, lo[2] + 3]]) {
           post(w, a, half, z0, z1, 0, 1.4);
           const c = Math.min(half * 0.5, 0.5);

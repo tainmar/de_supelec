@@ -6,7 +6,7 @@ import { gunzipSync } from 'node:zlib';
 import { registerHooks } from 'node:module';
 
 registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL(`..${name}`, import.meta.url).href : name, context) });
-const { parseMap, FACE_INTS } = await import('../shared/mapdata.js');
+const { parseMap, isPane, FACE_INTS } = await import('../shared/mapdata.js');
 const { World } = await import('../shared/collision.js');
 const { boxesOf, sightPrint, sightFile, Sight, sees, both } = await import('../client/render/sight.js');
 const { Walls, Lists, MOVE } = await import('../client/render/walls.js');
@@ -82,6 +82,20 @@ test('a room behind a wall is not drawn, and someone nowhere sees everything', (
   assert.ok(seen > 50 && seen < all / 2, `${seen} boxes seen out of ${all}`);
   assert.equal(sight.from(99999, 99999, 9999), null);
   assert.ok(sees(null, [3]) && sees(row, null));
+});
+
+test('from the windows that the map closes with sky, one sees what stands outside', () => {
+  const panesOf = ({ textures, faceInts: I, verts, models: [{ firstface, numfaces }] }) => Array.from({ length: numfaces }, (_, i) => (firstface + i) * FACE_INTS).filter((o) => textures[I[o + 2]].name.toLowerCase() === 'sky')
+    .map((o) => Array.from({ length: I[o + 1] }, (_, k) => [...verts.subarray((I[o] + k) * 3, (I[o] + k) * 3 + 3)])).filter(isPane);
+  for (const id of Object.keys(MAPS).filter((id) => MAPS[id].fine)) {
+    const panes = panesOf(open(id).map);
+    assert.equal(panes.length, { campus: 2 }[id] ?? 0, `${id}: the edge of the sky is not a window`);
+    assert.ok(panes.flat().every(([x]) => Math.round(x) === 1594), 'the windows of the east wing');
+  }
+  const sight = new Sight(boxesOf(map), data());
+  // what one sees from [1560, y]: the lawn and the front across it, then the lawn and the woods
+  for (const [y, ...spots] of [[-800, [1900, -800, 140], [1991, -800, 300]], [-430, [2000, -100, 140], [3696, 600, 300]]])
+    for (const spot of spots) assert.ok(sees(sight.from(1560, y, 301), sight.touched(spot, spot)), `${spot} from 1560, ${y}`);
 });
 
 test('what is seen from two places is seen from either, and is the same row the next time', () => {

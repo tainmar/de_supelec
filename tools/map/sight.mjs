@@ -13,7 +13,7 @@ import { gzipSync } from 'node:zlib';
 import { Worker, isMainThread, parentPort, workerData } from 'node:worker_threads';
 import { registerHooks } from 'node:module';
 import { fileURLToPath } from 'node:url';
-import { parseMap, FACE_INTS, FACE_FLOATS } from '../../shared/mapdata.js';
+import { parseMap, isPane, FACE_INTS, FACE_FLOATS } from '../../shared/mapdata.js';
 import { MAPS } from '../../shared/maps.js';
 import { World } from '../../shared/collision.js';
 import { walkable } from './walkable.mjs';
@@ -31,6 +31,7 @@ function wallsOf(map) {
     const o = f * FACE_INTS, name = textures[I[o + 2]].name;
     if (name.startsWith('{')) continue; // leaves and wire: one sees through
     const p = (k) => [...V.subarray((I[o] + k) * 3, (I[o] + k) * 3 + 3)], n = F.subarray(f * FACE_FLOATS, f * FACE_FLOATS + 3), a = p(0);
+    if (name.toLowerCase() === 'sky' && isPane(Array.from({ length: I[o + 1] }, (_, k) => p(k)))) continue; // a window
     for (let k = 1; k + 1 < I[o + 1]; k++) { const b = p(k), c = p(k + 1); tri.push([...a, ...b.map((v, i) => v - a[i]), ...c.map((v, i) => v - a[i]), ...n]); }
   }
   const nodes = [], sorted = [], none = () => [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];

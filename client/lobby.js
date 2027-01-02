@@ -10,7 +10,7 @@ import { Account } from './account.js';
 import { Quests } from './quests.js';
 import { ListsMenu } from './lists.js';
 import { Guide } from './guide.js';
-import { Deeds } from './answers.js';
+import { Deeds, Memory } from './answers.js';
 import { Link } from './link.js';
 import { asked } from './games/index.js';
 import { Back, setAddress, Version } from './page.js';
@@ -19,7 +19,7 @@ import {
   applyQuality, audio, camera, drawAtLevel, hud, labels, people, radar, renderer, resolution, scene, sharpness,
   utility,
 } from './stage.js';
-import { answers, closeChat, held, inGame, keys, lockPointer, pauseGame, setAutoFire, touch, unlockPointer } from './controls.js';
+import { answers, closeChat, facing, held, inGame, keys, lockPointer, pauseGame, setAutoFire, touch, unlockPointer } from './controls.js';
 import { onMessage, reportInput, send, sendSurely } from './network.js';
 
 const version = new Version(visit); // of the server this page came from
@@ -110,7 +110,7 @@ export const useLobby = () => {
 // Someone starts a game: offers everyone else to join it. With the mouse captured, by pressing J.
 export let notice = null, noticeTimer = 0; // { code, sure }, with game for a mini-game, and agreed when somebody waits there; { from }: somebody proposes one to this player alone
 
-const personal = () => !!(notice?.from || notice?.agreed); // for this player alone: what is told to everybody does not take its place
+export const personal = () => !!(notice?.from || notice?.agreed); // for this player alone: what is told to everybody does not take its place, nor shows over a conversation
 
 export function onNewGame(m) {
   if (!Object.hasOwn(MAPS, m.map) || personal()) return;
@@ -128,6 +128,7 @@ export function onNewPlay(m) {
 function showNotice(what, ms = 15000) {
   $('noticeWhat').textContent = what;
   labelNotice();
+  $('gameNotice').classList.toggle('personal', personal());
   $('gameNotice').classList.remove('hidden');
   audio.notice();
   clearTimeout(noticeTimer);
@@ -162,6 +163,7 @@ export function joinNotice() {
 // To a mini-game, or without one to a match of the old computer.
 function goPlay(game, code) {
   if (S.chatOpen) closeChat(false);
+  if (facing.on) { facing.leave(); facing.drop(); }
   if (game && S.stroll && S.mapId === 'campus') { S.games.play(game, code); return; }
   if (game) { // the mini-games are on the campus of Gif
     chooseCampus('campus');
@@ -412,7 +414,7 @@ function resetGameState() {
   if (S.self) { scene.remove(S.self.root); S.self = null; }
   if (S.ownBody) { scene.remove(S.ownBody.root); S.ownBody = null; }
   waitFor(null);
-  guide.leave(); answers.close(); people.clear(); labels.clear(); S.person = null; S.stroll = false; S.meals.clear(); S.slice?.update(camera, null);
+  guide.leave(); answers.close(); facing.drop(); people.clear(); labels.clear(); S.person = null; S.stroll = false; S.meals.clear(); S.slice?.update(camera, null);
   document.documentElement.classList.remove('campus', 'eyes');
   S.pred = null; S.pending = []; S.snaps = []; S.roster.clear(); S.game = null;
   // player ids and the clock start again in another game: a death left here would hide a player there
@@ -428,7 +430,8 @@ function resetGameState() {
 export const back = new Back(() => {
   const open = (id) => !$(id).classList.contains('hidden');
   if (!S.connected) return null;
-  if (S.games.taken) document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', cancelable: true })); // the game has the keys
+  if (facing.on) facing.leave();
+  else if (S.games.taken) document.dispatchEvent(new KeyboardEvent('keydown', { code: 'Escape', key: 'Escape', cancelable: true })); // the game has the keys
   else if (S.chatOpen) closeChat(false);
   else if (open('plan')) radar.toggle();
   else if (open('scoreboard')) $('scoreboard').classList.add('hidden');
@@ -464,7 +467,7 @@ export function anyMenuOpen() {
 }
 
 export function updateClickToPlay() {
-  const show = S.connected && !anyMenuOpen() && !inGame() && !S.chatOpen && !S.games.taken;
+  const show = S.connected && !anyMenuOpen() && !inGame() && !S.chatOpen && !S.games.taken && !facing.on;
   $('clickToPlay').classList.toggle('hidden', !show);
   document.documentElement.classList.toggle('playing', S.connected && inGame());
 }
@@ -560,6 +563,7 @@ export function closeMenus() {
   lockPointer();
 }
 
+export const memory = new Memory(store, (k) => { if (S.connected && S.stroll) S.link?.keep({ t: 'remind', facts: k }); });
 export const deeds = new Deeds((d) => { if (S.connected && S.stroll) S.link?.keep({ t: 'deeds', d }); });
 
 // The first minute of a newcomer, see guide.js.

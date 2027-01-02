@@ -1,7 +1,8 @@
 //! A day of the campus: where its people are at each hour, and how they get there: places/gif/people.json, crates/server/src/people.rs.
 mod common;
 use common::{Drive, GIF, PATHS, join, seeded_room};
-use server::people::Person;
+use serde_json::json;
+use server::people::{Job, Person};
 use server::room::Room;
 use server::town::Hour;
 use sim::math::{cos, hypot, sin};
@@ -296,22 +297,25 @@ fn friends_walk_together_and_stay_together_where_they_arrive() {
     assert_eq!(inside, 0, "times somebody walks in a wall");
 }
 
-/// And they talk on the way: whoever walks behind them hears it.
+/// Whoever speaks to one of them on their way is sometimes answered by both.
 /// On eight campuses: on one, it depends on who meets whom.
 #[test]
-fn friends_talk_while_they_walk() {
+fn friends_answer_together_on_their_way_too() {
     let days: Vec<_> = (1..=8).map(|seed| std::thread::spawn(move || pairs_heard(seed))).collect();
     let heard: Vec<usize> = days.into_iter().map(|d| d.join().unwrap()).collect();
-    assert!(heard.iter().sum::<usize>() >= 24, "{heard:?} pairs of 6 speak on their way");
+    assert!(heard.iter().sum::<usize>() >= 12, "{heard:?} pairs of 6 answer together");
 }
 fn pairs_heard(seed: u64) -> usize {
     let mut r = seeded_room("campus", seed);
+    r.campus.as_mut().unwrap().people.curiosity = 0.0; // what they ask: tests/questions.rs
     let (a, ear) = join(&mut r, "Alice");
     let mut heard = 0;
     for _ in 0..6 {
         // two who have just set off for somewhere far
         let two = |r: &Room| {
-            people(r).all.iter().enumerate().find_map(|(i, p)| p.friend().filter(|_| p.length() - p.s > 2500.0).map(|f| [i, f]))
+            let all = &people(r).all;
+            let sets_off = |p: &Person| p.job == Job::Student && !p.is_telling(r.time) && p.length() - p.s > 2500.0;
+            all.iter().enumerate().find_map(|(i, p)| p.friend().filter(|_| sets_off(p)).map(|f| [i, f]))
         };
         let pair = (0..600).find_map(|_| {
             r.steps(64);
@@ -319,15 +323,30 @@ fn pairs_heard(seed: u64) -> usize {
         });
         let pair = pair.expect("somebody sets off with a friend");
         ear.forget();
+        // once they are side by side
         for _ in 0..25 {
-            let p = &people(&r).all[pair[0]];
-            let at = [p.x - cos(p.yaw.to_radians()) * 120.0, p.y - sin(p.yaw.to_radians()) * 120.0, p.z + 36.0];
-            r.put(a, at);
+            let [p, q] = pair.map(|i| &people(&r).all[i]);
+            if p.is_with(q) {
+                break;
+            }
             r.steps(64);
         }
-        let ids = pair.map(|i| people(&r).all[i].id);
-        let says = |id: usize| ear.events("ev", "say").iter().any(|e| e["n"] == id);
-        heard += usize::from(ids.into_iter().all(says));
+        let all = &people(&r).all;
+        let ids = pair.map(|i| all[i].id);
+        let p = &all[pair[0]];
+        let at = [p.x - cos(p.yaw.to_radians()) * 60.0, p.y - sin(p.yaw.to_radians()) * 60.0, p.z + 36.0];
+        r.put(a, at);
+        r.say(a, json!({ "t": "talk", "n": ids[0] }));
+        r.steps(2);
+        let both = ear.events("ev", "say").iter().any(|e| e["n"] == ids[0] && e["with"] == ids[1]);
+        heard += usize::from(both);
+        if both {
+            // they stop for it, and then go on together
+            let before = pair.map(|i| [people(&r).all[i].x, people(&r).all[i].y]);
+            r.steps(64);
+            let after = pair.map(|i| [people(&r).all[i].x, people(&r).all[i].y]);
+            assert!((0..2).all(|k| hypot(&[after[k][0] - before[k][0], after[k][1] - before[k][1]]) < 30.0), "they stay to answer");
+        }
     }
     heard
 }

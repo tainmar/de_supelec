@@ -18,6 +18,7 @@ pub mod quests;
 pub mod random;
 pub mod results;
 pub mod room;
+pub mod scenes;
 pub mod telemetry;
 pub mod town;
 pub mod ways;

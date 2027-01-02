@@ -15,10 +15,35 @@ export function noDefault(e) { if (e.cancelable) e.preventDefault(); }
 export function onTap(button, f) {
   button.addEventListener('touchend', (e) => {
     noDefault(e); // or the click would come too, when there is one
-    const { clientX, clientY } = e.changedTouches[0];
+    const { clientX, clientY } = [...e.changedTouches].find((t) => button.contains(t.target)); // another one may leave at the same time
     if (button.contains(document.elementFromPoint(clientX, clientY))) f();
   }, { passive: false });
   button.addEventListener('click', f);
+}
+
+// The same for every other button of the page: what comes up while one walks finds a thumb on the stick, and its way out must answer,
+// whichever of the two leaves first. The click says where the finger is, as one of the browser: a menu that has just come up does not
+// take the second tap of a finger that is still there (lobby.js).
+export function clickAlways() {
+  const ours = new Map(); // finger -> the button it came down on
+  let several = false; // since the first finger of those on the screen: the browser makes no click for any of them
+  document.addEventListener('touchstart', (e) => {
+    several = e.touches.length > 1;
+    if (!several) ours.clear();
+    const button = e.target.closest?.('button');
+    if (button && !e.defaultPrevented) for (const t of e.changedTouches) if (button.contains(t.target)) ours.set(t.identifier, button); // the others answer by themselves
+  }, { passive: true });
+  document.addEventListener('touchcancel', (e) => { for (const t of e.changedTouches) ours.delete(t.identifier); });
+  document.addEventListener('touchend', (e) => {
+    for (const { identifier, target, clientX, clientY } of e.changedTouches) {
+      if (!e.target.contains(target)) continue; // two that leave at once: each has its own event, some browsers name both in each
+      const button = ours.get(identifier);
+      ours.delete(identifier);
+      if (!button || !several || button.disabled || !e.cancelable || e.defaultPrevented || !button.contains(document.elementFromPoint(clientX, clientY))) continue;
+      e.preventDefault();
+      button.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true, composed: true, view: window, detail: 1, clientX, clientY }));
+    }
+  }, { passive: false });
 }
 
 export class TouchControls {
@@ -33,6 +58,7 @@ export class TouchControls {
     this.el = {};
     for (const b of this.pad.querySelectorAll('[data-t]')) this.el[b.dataset.t] = b;
     this.fingers = new Map(); // pointerId -> { role, el, x, y, ... }
+    this.resting = new Map(); // the same, for a thumb on the stick while something else has the screen: see rest()
     this.ducked = false;
     this.sprint = false; // a tap starts it, letting go of the stick ends it
     this.clicks = 0; // buttons pressed since the last command: a tap shorter than a tick still counts
@@ -49,6 +75,8 @@ export class TouchControls {
     document.addEventListener('pointermove', (e) => this.move(e));
     document.addEventListener('pointerup', (e) => this.up(e));
     document.addEventListener('pointercancel', (e) => this.up(e, true));
+    // the only finger on the screen: if another one was resting, nobody was told that it left
+    document.addEventListener('touchstart', (e) => { if (e.touches.length === 1) this.resting.clear(); }, { capture: true, passive: true });
   }
 
   down(e) {
@@ -78,7 +106,7 @@ export class TouchControls {
   }
 
   move(e) {
-    const f = this.fingers.get(e.pointerId);
+    const f = this.fingers.get(e.pointerId) ?? this.resting.get(e.pointerId);
     if (!f) return;
     // a thumb that comes down on the small map and slides did not want the plan (radar.js): it does what it would do beside it
     if (f.role === 'map' && Math.hypot(e.clientX - f.x0, e.clientY - f.y0) >= TAP_PX) {
@@ -96,7 +124,7 @@ export class TouchControls {
       // the base follows a thumb that slides past the rim, so reversing direction is immediate
       const dx = f.x - f.cx, dy = f.y - f.cy, d = Math.hypot(dx, dy);
       if (d > STICK.radius) { f.cx += dx * (1 - STICK.radius / d); f.cy += dy * (1 - STICK.radius / d); }
-      this.drawStick(f);
+      if (this.fingers.has(e.pointerId)) this.drawStick(f);
       return;
     }
     if (f.role !== 'look' && !LOOK_FROM.has(f.role)) return;
@@ -113,6 +141,7 @@ export class TouchControls {
   }
 
   up(e, cancelled = false) {
+    this.resting.delete(e.pointerId);
     const f = this.fingers.get(e.pointerId);
     if (!f) return;
     this.fingers.delete(e.pointerId);
@@ -171,16 +200,31 @@ export class TouchControls {
 
   // Buttons for the next command.
   take() {
+    for (const [id, f] of this.resting) {
+      this.fingers.set(id, f);
+      this.stick.classList.add('on');
+      this.drawStick(f);
+    }
+    this.resting.clear();
     let b = this.moveBits | this.clicks | (this.ducked ? BTN.DUCK : 0);
     for (const f of this.fingers.values()) b |= HOLD[f.role] || 0;
     this.clicks = 0;
     return b;
   }
 
-  // Lift every finger: a menu opened, the app went to the background...
+  // Something else takes the screen, a menu or somebody who speaks: every button is let go of. A thumb that stays on the stick until
+  // it is over walks on: one has not lifted it, and nothing else would move.
+  rest() {
+    const stay = [...this.resting, ...[...this.fingers].filter(([, f]) => f.role === 'move')];
+    this.reset();
+    this.resting = new Map(stay);
+  }
+
+  // Lift every finger: the app went to the background...
   reset() {
     for (const f of this.fingers.values()) f.el.classList.remove('down');
     this.fingers.clear();
+    this.resting.clear();
     this.clicks = 0;
     this.resetStick();
   }

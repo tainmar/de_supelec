@@ -79,8 +79,7 @@ export function* furnish(entities, lightAt, coarse, simpler = false) {
     if (!card) continue;
     const look = e.look || card.looks[0], seed = seedOf(e.kind, i), name = `${e.kind} ${look} ${seed}`, far = e.kind === 'car' || !!card.far;
     if (!models.has(name)) { models.set(name, { parts: drawObject(e.kind, look, seed, coarse), afar: () => drawObject(e.kind, look, seed, 3) }); yield null; }
-    const o = e.origin.split(/\s+/).map(Number), [lean = 0, a = 0, tilt = 0] = (e.angles ?? '').split(/\s+/).map((v) => (Number(v) * Math.PI) / 180);
-    const place = { i, x: o[0], y: o[2] + Number(e.height ?? 0), z: -o[1], c: Math.cos(a), s: Math.sin(a), tc: Math.cos(tilt), ts: Math.sin(tilt), lc: Math.cos(lean), ls: Math.sin(lean), light: lightAt(o[0], o[1], o[2], REACH[e.kind] ?? 24) };
+    const o = e.origin.split(/\s+/).map(Number), place = placeOf(e, i, o, lightAt(o[0], o[1], o[2], REACH[e.kind] ?? 24));
     const model = models.get(name);
     const side = simpler && card.part || SIDE; // smaller parts: only the nearest ones have to be whole
     for (const part of model.parts) {
@@ -102,6 +101,32 @@ export function* furnish(entities, lightAt, coarse, simpler = false) {
     const [w, r, s] = [whole, rest, simple].map((parts) => parts.reduce((sum, [part]) => sum + part.idx.length, 0));
     yield { ...gather({ ...b, parts: [...whole, ...rest, ...simple] }), afar: b.afar, near: [0, w + r], beyond: [w, r + s] };
   }
+}
+
+// The triangles of what stands around a place of the map, [x, y, z], as three points each, in the axes of three.js: for who asks what
+// hides what. The objects are looked for a little further, since the origin of a long one can be far from its end.
+export function solidsAround(entities, [x, y, z], reach) {
+  const parts = [];
+  for (const [i, e] of entities.entries()) {
+    if (e.classname !== 'env_prop' || !CATALOG[e.kind]) continue;
+    const o = e.origin.split(/\s+/).map(Number);
+    if (Math.hypot(o[0] - x, o[1] - y) > reach + 90 || Math.abs(o[2] - z) > HIGH) continue;
+    const place = placeOf(e, i, o);
+    for (const part of drawObject(e.kind, e.look || CATALOG[e.kind].looks[0], seedOf(e.kind, i), 3)) parts.push([part, place]);
+  }
+  const { pos, idx } = gather({ parts }), near = [];
+  for (let k = 0; k < idx.length; k += 3) {
+    const t = [idx[k] * 3, idx[k + 1] * 3, idx[k + 2] * 3];
+    const apart = [x, z, -y].some((c, j) => t.every((v) => pos[v + j] < c - reach) || t.every((v) => pos[v + j] > c + reach));
+    if (!apart) for (const v of t) near.push(pos[v], pos[v + 1], pos[v + 2]);
+  }
+  return new Float32Array(near);
+}
+
+// Where an object of the map is and how it is turned. o: its origin.
+function placeOf(e, i, o, light = [0, 0]) {
+  const [lean = 0, a = 0, tilt = 0] = (e.angles ?? '').split(/\s+/).map((v) => (Number(v) * Math.PI) / 180);
+  return { i, x: o[0], y: o[2] + Number(e.height ?? 0), z: -o[1], c: Math.cos(a), s: Math.sin(a), tc: Math.cos(tilt), ts: Math.sin(tilt), lc: Math.cos(lean), ls: Math.sin(lean), light };
 }
 
 // Copies the parts of a batch to their places.

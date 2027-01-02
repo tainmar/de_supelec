@@ -1,6 +1,6 @@
 //! The open campus: everyone walks around unarmed, among its people. A room without teams, rounds, weapons or damage.
 use crate::link::Link;
-use crate::people::People;
+use crate::people::{People, Words};
 use crate::room::{Player, Room};
 use crate::town::town;
 use serde_json::{Value, json};
@@ -165,6 +165,22 @@ impl Room {
         }
     }
 
+    /// They walk away from a conversation.
+    pub fn leave_scene(&mut self, id: u32) {
+        if let Some(campus) = &mut self.campus {
+            campus.people.leave_scene(id);
+        }
+        self.pass_on_words();
+    }
+
+    /// What their page remembers of earlier visits.
+    pub fn remind(&mut self, id: u32, facts: &Value) {
+        if let Some(campus) = self.campus.as_mut().filter(|_| self.players.contains_key(&id)) {
+            campus.people.remind(id, facts);
+        }
+        self.pass_on_words();
+    }
+
     /// A newcomer would like to be shown around, or no longer.
     pub fn guide(&mut self, id: u32, no: bool) {
         let doors: Vec<_> = self.doors.all.iter().map(sim::doors::Door::body).collect();
@@ -191,8 +207,25 @@ impl Room {
 
     fn pass_on_words(&mut self) {
         let words = self.campus.as_mut().map(|c| std::mem::take(&mut c.people.words)).unwrap_or_default();
-        for (who, text, more) in words {
-            self.tell_all(json!({ "e": "say", "n": who, "s": text, "more": more }));
+        for Words { who, with, to, mut lines } in words {
+            let then = lines.split_off(1);
+            let mut say = json!({ "e": "say", "n": who, "s": lines[0] });
+            if !then.is_empty() {
+                say["then"] = json!(then);
+            }
+            if let Some(with) = with {
+                say["with"] = json!(with);
+            }
+            if let Some(to) = to {
+                say["to"] = json!(to);
+            }
+            self.tell_all(say);
+        }
+        let aside = self.campus.as_mut().map(|c| std::mem::take(&mut c.people.aside)).unwrap_or_default();
+        for (id, event) in aside {
+            if let Some(p) = self.players.get_mut(&id) {
+                p.tell(event);
+            }
         }
     }
 }

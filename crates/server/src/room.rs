@@ -1837,6 +1837,8 @@ impl Room {
             "talk" => self.talk(id, msg["n"].as_f64().map_or(0, int32)),
             "reply" => self.reply(id, &msg["n"], &msg["a"]),
             "deeds" => self.hear_of(id, &msg["d"]),
+            "remind" => self.remind(id, &msg["facts"]),
+            "bye" => self.leave_scene(id),
             "pizza" => self.take_slice(id),
             "offer" => self.make_offer(id, &msg["p"], text("g")),
             "answer" => self.answer_offer(id, &msg["p"], truthy(&msg["yes"])),

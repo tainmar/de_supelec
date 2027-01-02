@@ -6,6 +6,7 @@
   "lines": ["gif/lines.json", "school-lines.json"],
   "characters": "gif/characters.json",
   "questions": "gif/questions.json",
+  "scenes": "gif/scenes.json",
   "day": [
     { "name": "break", "minutes": 2 },
     { "name": "class", "minutes": 3, "class": ["Amphi Boucherot", "Amphi Ferrié"] },

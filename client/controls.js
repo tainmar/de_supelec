@@ -6,11 +6,13 @@ import { BTN, PLAYER_MINS, RULES, TICK_DT, VIEW_DUCK, WEAPONS } from '/shared/co
 import { hasShield } from '/shared/sim.js';
 import { assistStep, assistTarget, AutoFire, lookGain, nextShot, repeatTrigger, targetOnRay } from '/shared/touch-assist.js';
 import { BUY_LIST, renderScoreboard } from './hud.js';
-import { noDefault, TouchControls } from './touch.js';
+import { clickAlways, noDefault, TouchControls } from './touch.js';
 import { LISTS, listsOf, watchable, YEARS } from '/shared/lists.js';
 import { drawSafetySlide } from './render/safety.js';
 import { Offer } from './press.js';
 import { Answers } from './answers.js';
+import { FaceToFace } from './talk.js';
+import { solidsAround } from './objects/index.js';
 import {
   $, CT, DEG, HANDHELD, params, playerName, playerTeam, renderTime, S, saveSettings, serverNow, settings, SPEC, T,
 } from './state.js';
@@ -18,7 +20,7 @@ import { audio, hud, people, radar, renderer, utility, zoomFov } from './stage.j
 import { cycleSpectate, interpolatedBodies, mealOf } from './others.js';
 import {
   anyMenuOpen, buy, closeMenus, closeRanks, deeds, drawingLost, guide, joinNotice, layout, LAYOUTS, listsMenu,
-  lobbyMsg, notice, openBuyMenu, openPresent, openQuests, openTeamMenu, quests, refreshRooms, showScreen, syncSettingsLabels,
+  lobbyMsg, notice, openBuyMenu, openPresent, openQuests, openTeamMenu, personal, quests, refreshRooms, showScreen, syncSettingsLabels,
   travel, updateClickToPlay, useLobby,
 } from './lobby.js';
 import { sendSurely } from './network.js';
@@ -72,7 +74,7 @@ export function unlockPointer() {
   clearTimeout(S.lockTimer);
   S.lockPending = S.lockWanted = false;
   held.tap = false;
-  touch.reset();
+  touch.rest();
   if (document.pointerLockElement) document.exitPointerLock();
   updateClickToPlay();
 }
@@ -81,12 +83,19 @@ export function pauseGame() {
   unlockPointer();
   held.buttons = 0;
   held.clicks = 0;
-  if (S.connected && !anyMenuOpen() && !S.chatOpen && !S.games.taken) {
+  if (S.connected && !anyMenuOpen() && !S.chatOpen && !S.games.taken && !facing.on) {
     $('pauseCode').textContent = S.code;
     $('unstuckBtn').classList.toggle('hidden', !S.alive);
     $('leaveBtn').textContent = S.stroll ? 'Quitter le campus' : 'Quitter la partie et revenir sur le campus';
     showScreen('pauseMenu');
+    $('pauseMenu').querySelector('.panel').scrollTop = 0; // « Reprendre » is at the top, wherever one had left it
   }
+}
+
+function press(e) {
+  if (!GAME_KEYS.has(e.code)) return;
+  keys.add(e.code);
+  if (e.code.startsWith('Control') || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
 }
 
 function cycleWeapon(dir) {
@@ -138,12 +147,29 @@ export const touch = new TouchControls({
 });
 export const autoFire = new AutoFire();
 export const offer = new Offer(); // what the button of the moment says on the campus
+// face to face with a character: talk.js
+export const facing = new FaceToFace($('talk'), {
+  send: sendSurely, world: () => S.world, solids: (at, reach) => solidsAround(S.map.entities, at, reach), tick: () => audio.ui(),
+  me: () => (S.pred ? { pos: S.renderOrigin ?? S.pred.origin, body: S.self } : null),
+  enter() {
+    hud.forget(); answers.close();
+    if (S.chatOpen) closeChat(false); // opened while the first word was on its way
+    if (anyMenuOpen()) showScreen(null);
+    radar.close();
+    $('scoreboard').classList.add('hidden');
+    keys.delete('KeyE'); keys.delete('Space'); // they read on. The others are still held once it is over
+    held.buttons = held.clicks = 0;
+    unlockPointer();
+    S.faceTo = { pos: facing.who.pos, until: Infinity };
+  },
+  left() { S.faceTo = null; if (S.connected && !anyMenuOpen()) lockPointer(); },
+});
 export const answers = new Answers($('answers'), (n, a) => { audio.ui(); sendSurely({ t: 'reply', n, a }); }); // to a student who asks something
 let pressed = null; // { action, mate }: what the thumb that is on it came for
 
 // What a press of that button means now, or null.
 function meant() {
-  if (!S.pred || anyMenuOpen()) return null;
+  if (!S.pred || anyMenuOpen() || facing.justOver()) return null;
   return S.stroll ? offer.pressed(performance.now()) : availableAction(S.pred);
 }
 
@@ -274,7 +300,7 @@ function writeTo(mate) {
   openChat(false);
 }
 export function actionLabel(action) {
-  if (action === 'talk') return (S.person.more > serverNow() ? 'Continuer · ' : 'Parler · ') + S.person.name;
+  if (action === 'talk') return (people.tells(S.person) ? 'Suite · ' : 'Parler · ') + S.person.name;
   return action === 'game' ? S.games.label(S.mini) : action === 'write' ? 'Écrire à ' + playerName(S.mate) : action === 'lists' ? listsLabel(S.watch.year) : action === 'gate' ? WORDS[S.gate.to].go : useLabels[action];
 }
 function listsLabel(year) { return `Listes ${year} : ${listsOf(YEARS.find((y) => y.year === year)).map((id) => LISTS[id].name).join(' et ')}`; }
@@ -316,6 +342,8 @@ function useCampus(action) {
   } else if (action === 'write') writeTo(S.mate);
   else if (action === 'pizza') sendSurely({ t: 'pizza' });
   else if (action === 'talk') {
+    if (people.tells(S.person)) { people.hurry(S.person); return true; }
+    facing.wants = S.person.id;
     sendSurely({ t: 'talk', n: S.person.id });
     S.faceTo = { pos: S.person.pos, until: performance.now() + 1500 };
   } else return false;
@@ -328,7 +356,7 @@ function serviceAction(st) { return S.cafe.action(st, S, serverNow()) ?? S.doors
 // What the contextual button does here, if anything.
 export function availableAction(st) {
   const g = S.game;
-  if (!g || (g.ph !== 'live' && g.ph !== 'warmup')) return null;
+  if (!g || (g.ph !== 'live' && g.ph !== 'warmup') || facing.justOver()) return null; // no button before it answers
   if (g.ph === 'warmup' || st.onground === -1) return serviceAction(st) ?? campusAction(st);
   if (S.team === T && st.slots[5] && S.world.inBombTarget(st.origin)) return 'plant';
   if (S.team === CT && g.b.s === 'planted') {
@@ -451,7 +479,7 @@ export function closeChat(sendIt) {
 export function currentButtons() {
   const tapped = held.tap;
   held.tap = false;
-  if (S.chatOpen || S.games.taken || (anyMenuOpen() && !S.buyOpen)) return 0;
+  if (S.chatOpen || S.games.taken || facing.on || (anyMenuOpen() && !S.buyOpen)) return 0;
   let b = 0;
   if (keys.has('KeyW')) b |= BTN.FORWARD;
   if (keys.has('KeyS')) b |= BTN.BACK;
@@ -521,7 +549,8 @@ export function startControls() {
   }, { passive: true });
 
   document.addEventListener('keydown', (e) => {
-    if (!S.connected || S.games.taken) return;
+    if (!S.connected || S.games.taken || facing.key(e)) return;
+    if (facing.on && !(e.code === 'KeyJ' && personal())) { if (e.code !== 'KeyE' && e.code !== 'Space') press(e); return; }
     if (S.chatOpen) {
       if (e.code === 'Escape') { $('chatInput').value = ''; closeChat(false); e.preventDefault(); }
       return;
@@ -563,10 +592,7 @@ export function startControls() {
     }
     if (anyMenuOpen() && !S.buyOpen) return;
     if (e.code === 'Escape' && S.playingFree) { e.preventDefault(); pauseGame(); return; }
-    if (GAME_KEYS.has(e.code)) {
-      keys.add(e.code);
-      if (e.code.startsWith('Control') || e.code === 'Space' || e.code.startsWith('Arrow')) e.preventDefault();
-    }
+    press(e);
     if (e.repeat) return;
     if (e.code === LAYOUTS[layout].team && !S.stroll) { openTeamMenu(); return; }
     const choice = /^(?:Digit|Numpad)([1-3])$/.exec(e.code);
@@ -612,10 +638,12 @@ export function startControls() {
   window.addEventListener('pointerdown', (e) => {
     if (!params.has('touch')) setTouchMode(e.pointerType !== 'mouse');
     if (!S.touch) return;
+    if (facing.justOver() && e.target.closest('[data-t="map"]')) e.stopPropagation(); // it lies under « Partir »
     if (S.chatOpen && !e.target.closest('#chatLine')) closeChat(false);
     if (!e.target.closest('[data-t="score"]')) $('scoreboard').classList.add('hidden');
   }, true);
   window.addEventListener('pointerup', () => { if (S.touch && S.connected) audio.init(); }, true); // iOS suspends audio in the background
+  clickAlways();
 
   $('slots').addEventListener('pointerdown', (e) => {
     const el = e.target.closest('[data-slot]');

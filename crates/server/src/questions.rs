@@ -2,6 +2,7 @@
 //! One answers with one of two or three words (client/answers.js). Everything is in the file that the people.json of the place
 //! names: to add a question, a line there. What is known of a visitor is forgotten when they leave.
 use crate::people::People;
+use crate::scenes::Talk;
 use crate::town::Year;
 use serde::Deserialize;
 use sim::campus::TALK_REACH;
@@ -85,6 +86,15 @@ pub struct Visit {
     /// what they have achieved and nobody has talked to them about; then all they have achieved
     news: Vec<&'static str>,
     deeds: BTreeSet<&'static str>,
+    /// what they said or did that somebody may speak of: scenes.rs
+    pub(crate) facts: BTreeSet<&'static str>,
+    pub(crate) talk: Option<Talk>,
+    /// the last conversation they went to: with whom, how it began and when
+    pub(crate) began: Option<(usize, &'static str, f64)>,
+    /// how each conversation last began
+    pub(crate) heard: BTreeMap<usize, &'static str>,
+    /// the conversations they walked away from
+    pub(crate) left: BTreeMap<usize, &'static str>,
 }
 
 impl People {
@@ -159,6 +169,15 @@ impl People {
 
     /// The choice of a player, whose middle is at `o`, among those of the question that this person has just asked them.
     pub fn reply(&mut self, player: u32, id: usize, choice: usize, o: V3) {
+        let before = self.words.len();
+        self.answered(player, id, choice, o);
+        self.said_to(player, before);
+    }
+
+    fn answered(&mut self, player: u32, id: usize, choice: usize, o: V3) {
+        if id.checked_sub(1).is_some_and(|i| self.answer(player, i, choice)) {
+            return;
+        }
         let Some(visit) = self.visits.get_mut(&player) else { return };
         let Some(p) = visit.pending.as_ref().filter(|p| p.person + 1 == id) else { return };
         let (person, late) = (p.person, self.time >= p.until);
@@ -168,7 +187,6 @@ impl People {
             Some(line) => visit.later.insert(person, line),
             None => visit.later.remove(&person),
         };
-        self.interrupt(person);
         self.tells(person, &choice.then);
     }
 

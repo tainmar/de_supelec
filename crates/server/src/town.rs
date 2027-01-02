@@ -4,6 +4,7 @@
 //! A day starts with its first hour; every room has its own, from the moment it opens.
 use crate::people::{Job, students};
 use crate::questions::Book;
+use crate::scenes::{self, Scenes};
 use crate::ways::{Paths, Queue, length};
 use serde::de::{DeserializeOwned, Error, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer};
@@ -23,24 +24,20 @@ pub struct Lines {
     pub student: Vec<Story>,
     pub teacher: Vec<Story>,
     pub cook: Vec<String>,
-    /// by the one who keeps an office, to whoever comes in, and to whoever stays
-    pub welcome: Vec<String>,
-    pub manager: Vec<String>,
     /// what a student says about the place they are in
     pub places: HashMap<String, Vec<Story>>,
     /// what a student says about the moment, by name of the hour
     pub hours: HashMap<String, Vec<Story>>,
-    /// to a player who comes back to them
+    /// to a player who asks for more at once
     pub again: Vec<String>,
+    /// what somebody one can come back to tells, one story at each visit, unless they have a conversation of their own (scenes.rs)
     pub characters: HashMap<String, Vec<Story>>,
-    pub pairs: HashMap<String, Vec<Story>>,
     /// what students say to one another, anywhere
     pub chatter: Vec<Story>,
     /// and in one place only
     pub between: HashMap<String, Vec<Story>>,
     pub bump: Vec<String>,
     pub flee: Vec<String>,
-    pub late: Vec<String>,
     pub guide: GuideLines,
 }
 
@@ -55,7 +52,6 @@ impl Lines {
         none(&self.between, "place of place.js", &|name| places.contains(&name));
         none(&self.hours, "hour of the day", &|name| day.iter().any(|h| h.name == name));
         none(&self.characters, "character", &|name| characters.iter().any(|c| c.name == name));
-        none(&self.pairs, "character", &|name| characters.iter().any(|c| c.name == name));
     }
 }
 
@@ -90,8 +86,7 @@ pub struct Character {
     pub at: [f64; 4], // x, y, feet, yaw
     pub item: Option<String>,
     pub costume: Option<String>,
-    pub partner: Option<String>,
-    /// keeps an office: greets whoever comes in before they ask anything
+    /// keeps an office
     #[serde(default)]
     pub manager: bool,
 }
@@ -185,6 +180,8 @@ pub struct Town {
     pub teachers: Vec<String>,
     /// what students ask, and say of what one has done: see questions.rs
     pub book: Book,
+    /// the conversations face to face, by the name of the character: see scenes.rs
+    pub scenes: Scenes,
     pub day: Vec<Hour>,
     /// where visitors arrive: never empty, whatever the hour
     pub arrival: Option<Gathering>,
@@ -219,6 +216,7 @@ struct Folk {
     lines: Vec<String>,
     characters: Option<String>,
     questions: Option<String>,
+    scenes: Option<String>,
     day: Vec<FolkHour>,
     tastes: Tastes,
     arrival: Option<FolkGathering>,
@@ -411,6 +409,7 @@ impl Town {
             students: vec![],
             teachers: vec![],
             book: Book::default(),
+            scenes: Scenes::default(),
             day: vec![Hour { name: "day".into(), lasts: 60.0 * MINUTE, class: vec![], home: false, rank: 0 }],
             arrival: None,
             gatherings: vec![],
@@ -511,6 +510,11 @@ impl Town {
                 .filter(|name| *name != "class" && !name.ends_with('*'))
                 .for_each(|name| _ = index(name));
         }
+        let talks = folk.scenes.as_deref().map_or_else(Scenes::default, |name| {
+            let all = parsed(files, name);
+            scenes::check(&all, name, &characters.iter().map(|c| c.name.as_str()).collect::<Vec<_>>());
+            all
+        });
         let Queue { line, arrive, .. } = &paths.queue;
         let queue: Vec<_> = arrive.iter().chain(line.iter().rev()).copied().collect();
         let town = Self {
@@ -532,8 +536,9 @@ impl Town {
             teachers: folk.teachers,
             book: folk.questions.as_deref().map_or_else(Book::default, |name| parsed(files, name)),
             seated: folk.seated,
+            scenes: talks,
         };
-        town.check(&file, who);
+        town.check(&file);
         if let Some(name) = &folk.questions {
             all_said(name, &parsed(files, name));
             town.book.check(name, &named, &folk.years);
@@ -542,12 +547,12 @@ impl Town {
     }
 
     // Nobody is there without something to say: better no server than one that stops at the first word.
-    fn check(&self, file: &str, characters: &str) {
+    fn check(&self, file: &str) {
         let l = &self.lines;
         let said = |who: &str, n: usize| assert!(n > 0, "{file}: none of its lines are for « {who} »");
         if self.people > 0 {
             let all = [("student", l.student.len()), ("chatter", l.chatter.len()), ("again", l.again.len())];
-            let all = all.into_iter().chain([("bump", l.bump.len()), ("flee", l.flee.len()), ("late", l.late.len())]);
+            let all = all.into_iter().chain([("bump", l.bump.len()), ("flee", l.flee.len())]);
             all.for_each(|(who, n)| said(who, n));
         }
         if !self.teachers.is_empty() {
@@ -557,14 +562,8 @@ impl Town {
             said("cook", l.cook.len());
         }
         for c in &self.characters {
-            said(&c.name, l.characters.get(&c.name).map_or(0, Vec::len));
-            if c.manager {
-                said("welcome", l.welcome.len());
-                said("manager", l.manager.len());
-            }
-            if let Some(partner) = &c.partner {
-                said(&format!("pairs: {}", c.name), l.pairs.get(&c.name).map_or(0, Vec::len));
-                assert!(self.characters.iter().any(|o| o.name == *partner), "{characters}: {} has an unknown partner", c.name);
+            if !self.scenes.people.contains_key(&c.name) {
+                said(&c.name, l.characters.get(&c.name).map_or(0, Vec::len));
             }
         }
         if let Some(Guide { remarks, .. }) = &self.guide {

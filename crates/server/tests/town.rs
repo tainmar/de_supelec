@@ -9,7 +9,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 
 type Change = (&'static str, fn(&mut Value));
 
-/// Three rooms in a row, four people who have three meals a day, and a grandmother in her armchair.
+/// Three rooms in a row, four people who have three meals a day, a grandmother in her armchair, and a grandfather with whom one can have a conversation.
 fn house(changes: &[Change]) -> Result<&'static Town, String> {
     let way = |to: f64| json!([[0, 0, 0, 30], [to, 0, 0, 30]]);
     let room =
@@ -27,6 +27,7 @@ fn house(changes: &[Change]) -> Result<&'static Town, String> {
             "lines": ["maison/lines.json", "maison/more.json"],
             "characters": "maison/characters.json",
             "questions": "maison/questions.json",
+            "scenes": "maison/scenes.json",
             "day": [{ "name": "meal", "minutes": 2 }, { "name": "nap", "minutes": 2, "home": true }],
             "tastes": { "student": { "meal": { "Cuisine": 1 }, "nap": { "Chambre*": 1, "Chambre bleue": 0 } } },
             "habits": { "Chambre*": { "sits": 0.2, "stays": [10, 20] }, "Chambre verte": { "sits": 0.9 } },
@@ -35,12 +36,27 @@ fn house(changes: &[Change]) -> Result<&'static Town, String> {
             "student": said("On mange quand ?"), "chatter": said("T’as vu la mer ?"), "again": ["Encore toi !"], "bump": ["Aïe !"],
             "characters": { "Mamie": said("Mets un gilet.") },
         },
-        "maison/more.json": { "student": said("Qui a fini le beurre ?"), "late": ["À table !"], "flee": ["Ah !"] },
-        "maison/characters.json": [{ "name": "Mamie", "role": "La maison est à elle", "model": "arctic", "place": "Cuisine", "at": [40, 40, 0, 90] }],
+        "maison/more.json": { "student": said("Qui a fini le beurre ?"), "flee": ["Ah !"] },
+        "maison/characters.json": [
+            { "name": "Mamie", "role": "La maison est à elle", "model": "arctic", "place": "Cuisine", "at": [40, 40, 0, 90] },
+            { "name": "Papi", "role": "Il a toujours froid", "model": "arctic", "place": "Cuisine", "at": [-40, 40, 0, 90] },
+        ],
         "maison/questions.json": {
             "questions": [{ "ask": "Tu fais la vaisselle ?", "answers": [{ "say": "Oui", "then": ["Merci."] }, { "say": "Non", "then": ["Ah."] }] }],
             "silence": ["Bon."],
             "deeds": { "foot": [["Bravo !"]] },
+        },
+        "maison/scenes.json": {
+            "stories": [{ "title": "Le gilet", "steps": [{ "if": "gilet", "say": "Le trouver" }, { "if": "chaud", "say": "Il gratte", "done": true }] }],
+            "people": { "Papi": {
+                "starts": [{ "if": "gilet", "at": "trouve" }, { "at": "froid" }],
+                "steps": {
+                    "froid": { "say": ["Tu as froid ?"], "answers": [{ "say": "Oui", "to": "gilet" }, { "say": "Non", "to": ["gilet", "trouve"] }] },
+                    "gilet": { "say": ["Prends un gilet."], "keep": "gilet" },
+                    "trouve": { "say": ["Alors ?"], "then": "bien" },
+                    "bien": { "say": ["Il te va bien."], "keep": ["chaud"] },
+                },
+            } },
         },
         "maps/maison.paths.json": {
             "places": [room("Cuisine", 0.0), room("Chambre verte", 300.0), room("Chambre bleue", 600.0)],
@@ -109,7 +125,36 @@ fn a_mistake_in_the_files_is_told_in_plain_words() {
     fn gather(f: &mut Value, gathering: Value) {
         f["gatherings"] = json!([gathering]);
     }
-    let wrong: [(Change, &str); 40] = [
+    const TALKS: &str = "maison/scenes.json";
+    fn steps(f: &mut Value) -> &mut Value {
+        &mut f["people"]["Papi"]["steps"]
+    }
+    let wrong: [(Change, &str); 51] = [
+        // a conversation that would go nowhere
+        ((FOLK, |f| f["scenes"] = Value::Null), "none of its lines are for « Papi »"),
+        ((TALKS, |f| f["people"]["Tonton"] = f["people"]["Papi"].clone()), "no character is called « Tonton »"),
+        ((TALKS, |f| steps(f)["froid"]["answers"][0]["to"] = json!("gile")), "Papi has no step « gile »"),
+        ((TALKS, |f| steps(f)["froid"]["answers"][1]["to"] = json!([])), "an answer leads nowhere"),
+        (
+            (TALKS, |f| steps(f)["froid"]["answers"][0]["unless"] = json!("gile")),
+            "speaks of « gile », that nothing makes one remember",
+        ),
+        (
+            (TALKS, |f| {
+                steps(f)["froid"]["answers"][0]["if"] = json!("chaud");
+                steps(f)["froid"]["answers"][1]["if"] = json!("chaud");
+            }),
+            "there may be nothing to answer",
+        ),
+        ((TALKS, |f| steps(f)["bien"]["then"] = json!("trouve")), "Papi never stops talking after « bien »"),
+        ((TALKS, |f| steps(f)["froid"]["then"] = json!("bien")), "an answer or what comes next, not both"),
+        ((TALKS, |f| steps(f)["seul"] = json!({ "say": ["Oh."] })), "Papi never comes to « seul »"),
+        (
+            (TALKS, |f| f["people"]["Papi"]["starts"] = json!([{ "if": "gilet", "at": "froid" }])),
+            "nothing to say to whoever comes for the first time",
+        ),
+        ((TALKS, |f| f["stories"][0]["steps"][0]["if"] = json!("gile")), "« Le gilet » waits for « gile »"),
+        ((TALKS, |f| f["stories"][0]["steps"][1]["done"] = json!(false)), "« Le gilet » has no end"),
         ((FOLK, |f| f["tastes"]["student"]["meal"] = json!({ "Cuisin": 1 })), "no place of place.js is called « Cuisin »"),
         ((FOLK, |f| f["habits"] = json!({ "Salon*": {} })), "no place of place.js is called « Salon* »"),
         ((FOLK, |f| f["habits"] = json!({ "Cuisine": { "sit": 1 } })), "habits of « Cuisine »: unknown field `sit`"),
@@ -134,8 +179,7 @@ fn a_mistake_in_the_files_is_told_in_plain_words() {
         ((SAID, |f| f["places"] = json!({ "Cuisin": [["Oh."]] })), "maison/lines.json: no place of place.js is called « Cuisin »"),
         ((SAID, |f| f["between"] = json!({ "Cuisin": [["Oh."]] })), "no place of place.js is called « Cuisin »"),
         ((SAID, |f| f["hours"] = json!({ "diner": [["Oh."]] })), "no hour of the day is called « diner »"),
-        ((SAID, |f| f["characters"]["Papi"] = json!([["Oh."]])), "no character is called « Papi »"),
-        ((SAID, |f| f["pairs"] = json!({ "Papi": [["Oh."]] })), "no character is called « Papi »"),
+        ((SAID, |f| f["characters"]["Tata"] = json!([["Oh."]])), "no character is called « Tata »"),
         (
             ("maison/questions.json", |f| f["questions"][0]["not_by"] = json!("voisin")),
             "maison/questions.json: « Tu fais la vaisselle ? » is not asked by « voisin », and nobody is",

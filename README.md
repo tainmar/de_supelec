@@ -27,18 +27,18 @@ Whoever has never been here is met by a student with a football, who shows them 
 | WASD / ZQSD, Space, Ctrl or C | move, jump, crouch |
 | Shift | sprint (on a phone: the runner button) |
 | E | talk to someone, write to the player in front of you, use a door, a machine or a computer, take a slice of pizza at the stand of the cafeteria |
-| 1 to 3 | answer a student who asks a question (on a phone: the answers are buttons) |
+| 1 to 3 | answer somebody who asks a question (on a phone: the answers are buttons) |
 | V | first person or third person |
 | O | the quests, **Missions** (on a phone: the flag button; also in the Escape menu) |
 | N / Tab / Enter or Y | large plan / who is there, and a game to propose to them / say something: it shows in a bubble above your head |
 
-When **Continuer** appears, press **E** again within 10 seconds for the rest of the story. Other visitors can hear and continue it too. Students also talk among themselves when someone is within earshot.
+Nobody writes on the screen before one goes to them. One press of **E** and they say what they have to say, line after line, to the end; **Suite** only hurries them. Two friends answer together and take turns. Speak to somebody else, and the first conversation stops: one has a single one at a time.
 
-The lines in `places/gif/lines.json`, and in `places/school-lines.json` those that any school could have, are fictional conversations inspired by memories of Gif in 2009–2010. Each array in `student`, `teacher`, `places` and `characters` follows one speaker, one press at a time. In `chatter`, and in `between` for one place, two students alternate automatically; one who interrupts them hears the rest on leaving. `hours` is what they tell at one hour of the day of the campus (`day` in `places/gif/people.json`), `again` how they greet somebody they have already spoken to. Keep each bubble under 110 characters.
+The lines in `places/gif/lines.json`, and in `places/school-lines.json` those that any school could have, are fictional conversations inspired by memories of Gif in 2009–2010. Each array in `student`, `teacher` and `places` is one thing that somebody tells: a single story, whole, since one press gives all of it. In `chatter`, and in `between` for one place, two friends say one line each. `hours` is what they tell at one hour of the day of the campus (`day` in `places/gif/people.json`), `again` how they greet somebody they have already spoken to. Keep each line under 110 characters.
 
 Some students ask a question instead, which one answers with one of two or three words: a tap on a phone, the keys 1 to 3 on a computer. They are in `places/gif/questions.json`: `at` are the places where it is asked (anywhere at Gif when there is none), `not_by` the year of those who would not ask it, `say` is the answer on the button (18 characters at most), `then` what they reply and `later` what they say when one comes back. `silence` is for whoever does not answer, and `deeds` what they say, once, of a match won, a quest finished or the old computer found.
 
-To add someone visitors can find again, put their alias, role, model and position `[x, y, floor, yaw]` in `places/gif/characters.json`. Include the name of the place where it has paths. Give the same alias an entry in `characters` in the lines file. For two people who talk when a visitor comes near, set `partner` on the first speaker and put the alternating lines under that speaker’s alias in `pairs`. Pressing **E** on either one starts their own conversation. Restart the server after editing either file.
+The characters are the people one finds again at the same place: their alias, role, model and position `[x, y, floor, yaw]` are in `places/gif/characters.json`, with the name of the place where it has paths. With them one is **face to face**: the picture comes close, they wait, and what one answers changes what they say, there or later with somebody else. Three dots above a character mean that they have something new to say. **Partir**, or Escape, leaves at any time, and they go on from there when one comes back. What they say is in `places/gif/scenes.json`, and the stories one has begun are listed in **Missions** with what is left to do. `places/README.md` says how to write one. Restart the server after editing any of these files.
 
 Keep campus anecdotes and club stories in the dialogue. The eight classroom blackboards in `client/render/boards.js` are for course material only. The current diagrams are provisional until examples from the period are available.
 

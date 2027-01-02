@@ -18,10 +18,10 @@ import { $, CT, DEG, params, playerName, playerTeam, quality, renderTime, S, ser
 import { arms, audio, bodyNormals, chase, effects, fallen, hud, people, renderer, scene, utility, viewModel } from './stage.js';
 import { muzzleOf, sayAloud, spawnCorpse, viewMuzzleWorld } from './others.js';
 import {
-  account, back, buy, campus, deeds, guide, homeAddress, isCut, lobbyBusy, lobbyMsg, onMatch, onNewGame, onNewPlay,
-  onOffer, onOffered, onUnoffer, openTeamMenu, refreshPresent, startDoing, quests, savedName, showScreen, toast, VISIT,
+  account, back, buy, campus, deeds, guide, homeAddress, isCut, lobbyBusy, lobbyMsg, memory, onMatch, onNewGame, onNewPlay,
+  onOffer, onOffered, onUnoffer, openTeamMenu, quests, refreshPresent, savedName, showScreen, startDoing, toast, VISIT,
 } from './lobby.js';
-import { answers, autoFire, currentButtons, lockPointer, showScores, touch } from './controls.js';
+import { answers, autoFire, currentButtons, facing, lockPointer, showScores, touch } from './controls.js';
 
 
 // ------------------------------------------------------------------ networking
@@ -117,6 +117,7 @@ function onWelcome(m) {
   lockPointer();
   if (S.invited) { S.games.play(S.invited.name, S.invited.code); S.invited = null; return; }
   deeds.tell();
+  memory.tell();
   if (WORDS[campus].welcome) { hud.center(...WORDS[campus].welcome, 5000); return; }
   const met = isNewcomer(store, { name: savedName, progress: quests.progress, measuring: params.has('bench') });
   if (met) guide.start();
@@ -340,12 +341,16 @@ function handleEvent(ev, priv = false, late = 0) {
       hud.center(S.stroll ? 'Tu es toujours là ?' : 'Vous êtes toujours là ?', `${S.touch ? 'Touche' + (S.stroll ? '' : 'z') + ' l’écran' : 'Bouge' + (S.stroll ? '' : 'z') + ' la souris'} pour rester : sortie dans ${ev.s} s`, 10500);
       break;
     case 'ask': if (ev.until > serverNow()) answers.ask(ev, ev.until - serverNow(), performance.now()); break;
-    case 'say': people.say(ev.n, ev.s, ev.more, answers.says(ev.n, ev.s, performance.now())); break;
     case 'offer': onOffer(ev); break;
     case 'unoffer': onUnoffer(ev); break;
     case 'offered': onOffered(ev); break;
     case 'match': onMatch(ev); break;
-    case 'letgo': answers.letGo(ev.n); break;
+    case 'say':
+      people.say(ev.n, ev.s, { then: ev.then, other: ev.with ?? null, stays: answers.says(ev.n, ev.s, performance.now()), mine: ev.to === S.myId });
+      break;
+    case 'scene': people.silence(); facing.play(ev, people.all.get(ev.n), performance.now()); memory.keep(ev.k); break;
+    case 'news': people.haveNews(ev.n); quests.told(ev.q); break;
+    case 'letgo': answers.letGo(ev.n); people.hush(ev.n); break;
     case 'told': deeds.spokenOf(ev.d); break;
     case 'pizza': S.meals.set(ev.p, performance.now() - late); break;
     case 'blind':

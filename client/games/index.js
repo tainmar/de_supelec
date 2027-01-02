@@ -54,7 +54,7 @@ export class Games {
       this.guard(name, () => g.init({
         ...this.host, name, root, scene,
         on(target, type, heed, options) { target.addEventListener(type, heed, options); heard.push([target, type, heed, options]); },
-        enter: () => { if (!g.walks) document.documentElement.classList.add('minigame'); this.host.enter(g); },
+        enter: () => { if (!g.walks) document.documentElement.classList.add('minigame'); this.host.enter(g, name); },
         left: (message) => { document.documentElement.classList.remove('minigame'); this.host.left(message); },
       }));
     }

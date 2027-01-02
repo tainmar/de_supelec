@@ -352,7 +352,8 @@ S.games = new Games({
   hello: () => ({ name: S.name, look: S.look, campus: [S.code, S.myId] }),
   at: () => S.pred?.origin,
   lost: showCut,
-  enter(game) {
+  enter(game, name) {
+    S.link?.keep({ t: 'doing', g: name }); // the others read it in the list of who is there
     hideNotice();
     if (guide.on) guide.skip(); // there they are
     answers.close();
@@ -368,7 +369,9 @@ S.games = new Games({
   },
   left(message) {
     if (message) toast(message);
-    if (S.connected) lockPointer();
+    if (!S.connected) return;
+    S.link?.keep({ t: 'doing' });
+    lockPointer();
   },
   quest: (id) => { quests.achieved(id); deeds.did(id); },
   toast,

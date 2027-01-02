@@ -190,3 +190,22 @@ async fn a_reserved_nickname_does_not_get_on_the_pitch() {
     let mut max = Client::new(&url, json!({ "t": "play", "name": "Max" })).await;
     assert_eq!(max.text("roster").await["humans"][0]["name"], "Max!");
 }
+
+#[tokio::test]
+async fn a_room_kept_for_two_people_waits_for_them_and_for_nobody_else() {
+    let (football, url) = server().await;
+    let code = football.reserve().expect("a room");
+    assert_eq!(football.matches(), 0, "a deployment does not wait for it");
+    let mut passer = Client::new(&url, json!({ "t": "play", "name": "Carl" })).await;
+    assert_ne!(passer.text("welcome").await["code"], code, "whoever passes by gets a room of their own");
+    tokio::time::sleep(std::time::Duration::from_secs(7)).await; // longer than a room that everybody has left
+    for name in ["Alice", "Bob"] {
+        let mut friend = Client::new(&url, json!({ "t": "play", "name": name, "code": code })).await;
+        assert_eq!(friend.text("welcome").await["code"], code);
+        if name == "Bob" {
+            assert_eq!(friend.text("roster").await["humans"].as_array().unwrap().len(), 2);
+        } else {
+            tokio::spawn(async move { while friend.ws.next().await.is_some() {} });
+        }
+    }
+}

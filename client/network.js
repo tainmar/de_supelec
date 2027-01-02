@@ -18,8 +18,8 @@ import { $, CT, DEG, params, playerName, playerTeam, quality, renderTime, S, ser
 import { arms, audio, bodyNormals, chase, effects, fallen, hud, people, renderer, scene, utility, viewModel } from './stage.js';
 import { muzzleOf, sayAloud, spawnCorpse, viewMuzzleWorld } from './others.js';
 import {
-  account, back, buy, campus, deeds, guide, homeAddress, isCut, lobbyBusy, lobbyMsg, onNewGame, onNewPlay,
-  openTeamMenu, quests, savedName, showScreen, toast, VISIT,
+  account, back, buy, campus, deeds, guide, homeAddress, isCut, lobbyBusy, lobbyMsg, onMatch, onNewGame, onNewPlay,
+  onOffer, onOffered, onUnoffer, openTeamMenu, refreshPresent, quests, savedName, showScreen, toast, VISIT,
 } from './lobby.js';
 import { answers, autoFire, currentButtons, lockPointer, showScores, touch } from './controls.js';
 
@@ -125,14 +125,15 @@ function onWelcome(m) {
 function onRoster(m) {
   const seen = new Set();
   for (const r of m.l) {
-    const [id, name, team, kills, deaths, alive, ping, bomb, away, look] = r;
+    const [id, name, team, kills, deaths, alive, ping, bomb, away, look, doing] = r;
     seen.add(id);
-    S.roster.set(id, { id, name, team, kills, deaths, alive: !!alive, ping, bomb: !!bomb, away: !!away, look });
+    S.roster.set(id, { id, name, team, kills, deaths, alive: !!alive, ping, bomb: !!bomb, away: !!away, look, doing });
     if (look && !hasBody(look)) loadPlayers(renderer, { normals: bodyNormals(), teams: [], looks: [look] }).catch(() => { /* asked again with the next list */ });
   }
   for (const id of [...S.roster.keys()]) if (!seen.has(id)) S.roster.delete(id);
   if (S.idleWarned && !S.roster.get(S.myId)?.away) { S.idleWarned = false; hud.center('', '', 0); }
   if (!$('scoreboard').classList.contains('hidden')) showScores();
+  if (S.stroll) refreshPresent();
   if (S.teamOpen) {
     let t = 0, ct = 0;
     for (const p of S.roster.values()) { if (p.team === T) t++; else if (p.team === CT) ct++; }
@@ -338,6 +339,10 @@ function handleEvent(ev, priv = false, late = 0) {
       break;
     case 'ask': if (ev.until > serverNow()) answers.ask(ev, ev.until - serverNow(), performance.now()); break;
     case 'say': people.say(ev.n, ev.s, ev.more, answers.says(ev.n, ev.s, performance.now())); break;
+    case 'offer': onOffer(ev); break;
+    case 'unoffer': onUnoffer(ev); break;
+    case 'offered': onOffered(ev); break;
+    case 'match': onMatch(ev); break;
     case 'letgo': answers.letGo(ev.n); break;
     case 'told': deeds.spokenOf(ev.d); break;
     case 'pizza': S.meals.set(ev.p, performance.now() - late); break;

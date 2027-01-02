@@ -168,6 +168,9 @@ async fn read(
                 if room.is_theirs(seat.id, seat.visit) {
                     room.on_message(seat.id, &msg);
                 }
+                let agreed = std::mem::take(&mut room.agreed);
+                drop(room); // the hub locks its list first
+                agreed.iter().for_each(|a| hub.bring_together(&seat.room, a));
             }
             None => player.seat = enter(msg, outbox, hub, visitor, headers),
         }));

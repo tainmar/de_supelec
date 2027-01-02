@@ -23,6 +23,8 @@ const fetched = () => coming ??= Promise.all([import('./match.js'), import('./st
 
 export default class Football {
   news = 'lance un match de foot dans le Cratère : viens, il reste des places';
+  offer = 'un match de foot';
+  doing = 'joue au foot';
   awaits = 'le match de foot t’attend dans le Cratère';
   playing = false;
   opening = false;

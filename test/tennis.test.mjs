@@ -124,9 +124,10 @@ test('a hand that aims while it watches the gauge makes few aces, and a better o
 test('the head of the star is made in short steps, and is light from the other end of the court', async () => {
   const { registerHooks } = await import('node:module');
   registerHooks({ resolve: (name, context, next) => next(/^\/(shared|vendor)\//.test(name) ? new URL('..' + name, import.meta.url).href : name, context) });
-  const kept = globalThis.document, pen = new Proxy({}, { get: (_, k) => (k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : () => {}), set: () => true });
+  const kept = globalThis.document, pen = (page) => new Proxy({}, { get: (_, k) => (k === 'canvas' ? page : k === 'createRadialGradient' ? () => ({ addColorStop() {} }) : k === 'getImageData' ? (x, y, w, h) => ({ data: new Uint8ClampedArray(w * h * 4).fill(255) }) : () => {}), set: () => true });
   globalThis.Path2D ??= class {};
-  globalThis.document = { createElement: () => ({ getContext: () => pen }), createElementNS: () => ({ getContext: () => pen }) };
+  const page = () => { const c = { getContext: () => pen(c) }; return c; };
+  globalThis.document = { createElement: page, createElementNS: page };
   try {
     const { sculpt } = await import('../client/games/tennis/head.js');
     const steps = [[], [], []]; // the same work three times: what the computer does meanwhile does not last
@@ -139,6 +140,7 @@ test('the head of the star is made in short steps, and is light from the other e
     assert.ok(fine < 85000 && light < 18000, `${fine} triangles close, ${light} from afar`);
     // the light one stays in the memory of whoever walked by: corners are shared, not written again for each triangle
     const weight = top.children[0].children[1].children.reduce((n, { geometry: { index, attributes } }) => n + [index, ...Object.values(attributes)].reduce((m, a) => m + (a?.array.byteLength ?? 0), 0), 0);
+    assert.ok(top.children[0].children[1].children.every((o) => !o.material.map), 'whoever only walks by has no picture of the face to hold, nor a program for it');
     assert.ok(weight < 450000, `${weight} bytes from afar`);
     for (const { geometry } of top.children[0].children.flatMap((g) => g.children)) assert.ok(geometry.attributes.position.array.every(Number.isFinite), 'every point is somewhere');
   } finally { globalThis.document = kept; }

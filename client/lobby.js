@@ -634,7 +634,7 @@ export function startLobby(load) {
   $('projectionClose').addEventListener('click', closeMenus);
   $('presentBtn').addEventListener('click', openPresent);
   $('presentClose').addEventListener('click', closeMenus);
-  $('presentShare').addEventListener('click', () => copyInvite(location.origin + homeAddress(), 'Rejoins-moi sur le campus de Supélec'));
+  $('presentShare').addEventListener('click', () => copyInvite(location.origin + homeAddress(), 'Rejoins-moi sur le campus'));
   $('questBtn').addEventListener('click', () => showScreen('questMenu'));
   for (const b of document.querySelectorAll('.ranksBtn')) b.addEventListener('click', () => {
     showScreen('ranksMenu');

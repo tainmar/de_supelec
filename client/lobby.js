@@ -561,7 +561,7 @@ export function closeMenus() {
   lockPointer();
 }
 
-export const memory = new Memory(store, (k) => { if (S.connected && S.stroll) S.link?.keep({ t: 'remind', k }); });
+export const memory = new Memory(store, (k) => { if (S.connected && S.stroll) S.link?.keep({ t: 'remind', facts: k }); });
 export const deeds = new Deeds((d) => { if (S.connected && S.stroll) S.link?.keep({ t: 'deeds', d }); });
 
 // The first minute of a newcomer, see guide.js.

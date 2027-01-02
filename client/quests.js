@@ -1,6 +1,7 @@
 // The quests on screen: the list, the exam and its correction, and the banner when one is achieved.
 // The server draws the questions and grades them (crates/server/src/quests.rs); the browser keeps the progress,
 // and so does the server for somebody signed in.
+import { typeset } from './people.js';
 import { EXAMS, QUESTS, cleanProgress, passed, questDone, questState } from '/shared/quests.js';
 
 const KEY = 'desupelec.quests';
@@ -19,6 +20,7 @@ export class Quests {
     Object.assign(this, { send, onDone, close });
     this.load();
     this.sheet = null; // the exam in progress: { subject, questions, answers }
+    this.stories = []; // what the people of the campus have asked: [title, what is left to do, whether it is done]
     // another tab may have played meanwhile
     window.addEventListener('storage', (e) => { if (e.key === KEY) { this.load(); this.render(); } });
     $('questClose').addEventListener('click', close);
@@ -69,9 +71,12 @@ export class Quests {
   render() {
     const done = QUESTS.filter((q) => questDone(q, this.progress)).length;
     $('questCount').textContent = `Missions ${done}/${QUESTS.length}`;
-    $('questList').replaceChildren(...QUESTS.map((q) => el('li', questDone(q, this.progress) ? 'done' : '', '',
-      el('span', '', q.title), el('small', '', q.where), el('b', '', questState(q, this.progress)))));
+    const line = (done, name, where, state, story = '') => el('li', `${story}${done ? ' done' : ''}`.trim(), '', el('span', '', name), el('small', '', where), el('b', '', state));
+    const stories = (over) => this.stories.filter(([, , done]) => !!done === over).map(([title, now, done]) => line(done, title, typeset(now), done ? '✓' : '', 'story'));
+    // what one is in the middle of comes first
+    $('questList').replaceChildren(...stories(false), ...QUESTS.map((q) => line(questDone(q, this.progress), q.title, q.where, questState(q, this.progress))), ...stories(true));
   }
+  told(stories) { this.stories = stories; this.render(); }
 
   // ---------------------------------------------------------------- exams
 

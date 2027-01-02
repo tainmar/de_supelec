@@ -415,7 +415,7 @@ impl Town {
             students: vec![],
             teachers: vec![],
             book: Book::default(),
-            scenes: Scenes::new(),
+            scenes: Scenes::default(),
             day: vec![Hour { name: "day".into(), lasts: 60.0 * MINUTE, class: vec![], home: false, rank: 0 }],
             arrival: None,
             gatherings: vec![],
@@ -516,7 +516,7 @@ impl Town {
                 .filter(|name| *name != "class" && !name.ends_with('*'))
                 .for_each(|name| _ = index(name));
         }
-        let talks = folk.scenes.as_deref().map_or_else(Scenes::new, |name| {
+        let talks = folk.scenes.as_deref().map_or_else(Scenes::default, |name| {
             let all = parsed(files, name);
             scenes::check(&all, name, &characters.iter().map(|c| c.name.as_str()).collect::<Vec<_>>());
             all

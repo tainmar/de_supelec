@@ -95,17 +95,54 @@ impl When {
     }
 }
 
-pub type Scenes = BTreeMap<String, Scene>;
+/// What one has been asked to do, and has to remember: the page lists those one has begun.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Story {
+    title: String,
+    /// in their order: the last one whose fact is known says what is left to do
+    steps: Vec<Chapter>,
+}
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct Chapter {
+    #[serde(rename = "if")]
+    with: String,
+    say: String,
+    #[serde(default)]
+    done: bool,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Scenes {
+    #[serde(default)]
+    stories: Vec<Story>,
+    /// by the name of the character
+    pub people: BTreeMap<String, Scene>,
+}
+
+impl Scenes {
+    fn steps(&self) -> impl Iterator<Item = &Step> {
+        self.people.values().flat_map(|s| s.steps.values())
+    }
+}
 
 /// Everything that may be remembered.
 pub fn facts(scenes: &'static Scenes) -> BTreeSet<&'static str> {
-    scenes.values().flat_map(|s| s.steps.values()).flat_map(|s| &s.keep).map(String::as_str).collect()
+    scenes.steps().flat_map(|s| &s.keep).map(String::as_str).collect()
 }
 
 /// Stops at the first thing that is wrong, and says what.
 pub fn check(scenes: &Scenes, file: &str, characters: &[&str]) {
-    let kept: BTreeSet<&String> = scenes.values().flat_map(|s| s.steps.values()).flat_map(|s| &s.keep).collect();
-    for (name, scene) in scenes {
+    let kept: BTreeSet<&String> = scenes.steps().flat_map(|s| &s.keep).collect();
+    for Story { title, steps } in &scenes.stories {
+        let lost = steps.iter().find(|c| !kept.contains(&c.with));
+        assert!(lost.is_none(), "{file}: « {title} » waits for « {} », that nothing makes one remember", lost.unwrap().with);
+        assert!(steps.last().is_some_and(|c| c.done), "{file}: « {title} » has no end");
+    }
+    for (name, scene) in &scenes.people {
         assert!(characters.contains(&name.as_str()), "{file}: no character is called « {name} »");
         assert!(
             scene.starts.last().is_some_and(|s| s.when.is_free()),
@@ -149,7 +186,7 @@ pub struct Talk {
 impl People {
     /// Goes on from where they had left, or starts.
     pub(crate) fn open_scene(&mut self, player: u32, i: usize) {
-        let Some(scene) = self.town.scenes.get(self.all[i].name) else { return };
+        let Some(scene) = self.town.scenes.people.get(self.all[i].name) else { return };
         let visit = self.visits.entry(player).or_default();
         let at = visit.left.remove(&i).or_else(|| scene.start(&visit.facts));
         if let Some(at) = at {
@@ -163,15 +200,20 @@ impl People {
     pub(crate) fn tell_who_has_news(&mut self, player: u32) {
         let visit = self.visits.entry(player).or_default();
         let has = |(i, name): (usize, &str)| {
-            let start = self.town.scenes.get(name)?.start(&visit.facts);
+            let start = self.town.scenes.people.get(name)?.start(&visit.facts);
             (visit.left.contains_key(&i) || start != visit.heard.get(&i).copied()).then_some(i + 1)
         };
         let who: Vec<usize> = self.all.iter().map(|p| p.name).enumerate().filter_map(has).collect();
-        self.aside.push((player, json!({ "e": "news", "n": who })));
+        let begun = |s: &'static Story| {
+            let now = s.steps.iter().rfind(|c| visit.facts.contains(c.with.as_str()))?;
+            Some(json!([s.title, now.say, now.done]))
+        };
+        let stories: Vec<Value> = self.town.scenes.stories.iter().filter_map(begun).collect();
+        self.aside.push((player, json!({ "e": "news", "n": who, "q": stories })));
     }
 
     fn play(&mut self, player: u32, i: usize, mut at: &'static str) {
-        let Some(scene) = self.town.scenes.get(self.all[i].name) else { return };
+        let Some(scene) = self.town.scenes.people.get(self.all[i].name) else { return };
         let visit = self.visits.entry(player).or_default();
         let (mut lines, mut kept, mut note) = (vec![], vec![], None);
         let step = loop {
@@ -205,7 +247,7 @@ impl People {
     pub(crate) fn answer(&mut self, player: u32, i: usize, choice: usize) -> bool {
         let Some(visit) = self.visits.get_mut(&player) else { return false };
         let Some(talk) = visit.talk.take_if(|t| t.person == i) else { return false };
-        let Some(step) = self.town.scenes.get(self.all[i].name).and_then(|s| s.steps.get(talk.at)) else { return false };
+        let Some(step) = self.town.scenes.people.get(self.all[i].name).and_then(|s| s.steps.get(talk.at)) else { return false };
         match step.answers.iter().filter(|a| a.when.is_met(&visit.facts)).take(MOST).nth(choice) {
             Some(answer) => {
                 let k = random::whole(&self.chance, answer.to.len());

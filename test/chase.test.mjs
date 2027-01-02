@@ -68,6 +68,17 @@ test('whoever turns their back, or steps aside, while somebody who sits still sp
       last = at;
     }
   }
+  // once it is over, over either shoulder, it goes back in one glide: each picture moves less than the one before
+  for (const side of [-40, 40]) {
+    const chase = new ChaseCamera();
+    for (let i = 0; i < 120; i++) chase.place(open, still, 6, 0, dt, 0, [60, side, 0]);
+    let last = chase.place(open, still, 6, 0, dt, 0, [60, side, 0]), before = Infinity;
+    for (let i = 0; i < 240; i++) {
+      const at = chase.place(open, still, 6, 0, dt), moved = Math.hypot(...at.map((v, k) => v - last[k]));
+      assert.ok(moved < before + 0.15, `${side > 0 ? 'left' : 'right'}: ${moved.toFixed(2)} after ${before.toFixed(2)}, ${i} pictures later`);
+      [last, before] = [at, moved];
+    }
+  }
   const people = { talking: () => true, mine: { two: [7] }, all: new Map([[7, { pos: [1, 2, 3], act: ACTS.indexOf('ground'), shown: false }]]) };
   assert.deepEqual(PeopleView.prototype.talkingLow.call(people, 0), [1, 2, 3], 'whether the camera sees them or not');
   // a step to either side, without turning: they stay beside the player in the picture

@@ -31,8 +31,9 @@ export class ChaseCamera {
     // them, step back, see them, and tremble.
     this.near = !!to && ahead > (this.near ? 0 : 0.3);
     // over the shoulder on their side, and over the other one for whoever goes round them
-    if (this.low < 0.02) this.hand = this.shoulder = 1;
-    if (this.near && aside * this.shoulder < -0.25) { this.shoulder = -this.shoulder; if (this.low < 0.02) this.hand = this.shoulder; }
+    const gone = this.low < 0.001; // from that far, changing shoulder moves nothing
+    if (gone) this.hand = this.shoulder = 1;
+    if (this.near && aside * this.shoulder < -0.25) { this.shoulder = -this.shoulder; if (gone) this.hand = this.shoulder; }
     this.hand += (this.shoulder - this.hand) * (1 - Math.exp(-dt * 4));
     this.low += ((this.near ? 1 : 0) - this.low) * (1 - Math.exp(-dt * 4));
     this.tilt = DOWN * this.low;
